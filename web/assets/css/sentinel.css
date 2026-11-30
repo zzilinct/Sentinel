@@ -884,17 +884,6 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 .nav.is-scrolled { box-shadow: 0 10px 30px -18px var(--neu-lo); }
 .skip-link { box-shadow: var(--raise-sm), 0 0 0 2px var(--gold-400); }
 
-/* ------------------------------------------------------------- manifesto */
-
-/* Three screens tall; the words stay pinned while the mask turns under each colour's light (home.js picks the line). */
-.manifesto { position: relative; }
-.manifesto__line { margin: 0; padding: 12vh 24px; text-align: center; font: 400 var(--t-d0)/var(--lh-display) var(--display); --track: var(--tr-display); color: var(--c-ink, var(--c)); text-shadow: 0 0 80px color-mix(in srgb, var(--c) 35%, transparent); }
-.manifesto__line span { display: block; margin-bottom: 18px; --track: var(--tr-text); font: 500 var(--t-ui)/1 var(--sans); color: var(--text-2); text-shadow: none; }
-.js:not(.no-io) .manifesto { height: 300vh; }
-.js:not(.no-io) .manifesto__stick { position: sticky; top: 0; height: 100vh; display: grid; align-items: end; overflow: hidden; }
-.js:not(.no-io) .manifesto__line { grid-area: 1 / 1; padding-bottom: 14vh; opacity: 0; transform: translateY(40px) scale(.98); filter: blur(8px); transition: opacity .7s var(--ease-out), transform .9s var(--ease-out), filter .7s var(--ease-out); }
-.js:not(.no-io) .manifesto__line.is-on { opacity: 1; transform: none; filter: none; }
-
 /* --------------------------------------------------------------- marquee */
 
 .marquee { overflow: hidden; padding: 70px 0; border-block: 1px solid var(--line); }
@@ -1154,7 +1143,6 @@ html.intro-ink.intro-ink-go body > :not(.intro-cover) { filter: none; transition
 /* The plates and the colour reading hold several pictures; the model takes the whole frame. */
 .plate__art.mask3d { --m3w: 96%; --m3h: 96%; }
 .plate__art > .mask3d__canvas { z-index: 1; }
-.manifesto__mask.mask3d { --m3w: 140%; --m3h: 140%; }
 .lockart__core .m3 { width: 80%; }
 .lockart__core .m3 > img { width: 100%; height: auto; }
 
@@ -1180,4 +1168,3 @@ html.intro-ink.intro-ink-go body > :not(.intro-cover) { filter: none; transition
 .hero__mask:has(.mask3d--ready), .page-head__mask.mask3d--ready, .lux-mask:has(.mask3d--ready) { filter: none !important; }
 .mask3d--ready::before { content: ''; position: absolute; left: 18%; right: 18%; bottom: -6%; height: 14%; border-radius: 50%; pointer-events: none; z-index: 0;
   background: radial-gradient(closest-side, rgb(0 0 0 / .5), rgb(0 0 0 / 0)); }
-.manifesto__mask.mask3d--ready::before { bottom: -14%; }

@@ -111,9 +111,6 @@
 /* A row in the search demo: its verdict mask flinches toward the pointer, as if caught. */
 .hv .demo-row .m { transition: transform .45s cubic-bezier(.34, 1.8, .5, 1); }
 .hv .demo-row:hover .m { transform: scale(1.18) rotate(-8deg); }
-/* The colour reading: the word in each line underlines itself in its own colour. */
-.hv .manifesto__line span { background: linear-gradient(var(--c), var(--c)) 0 100% / 0 2px no-repeat; transition: background-size .5s cubic-bezier(.16, 1, .3, 1); }
-.hv .manifesto__line:hover span { background-size: 100% 2px; }
 /* A question opens with its cross turning a quarter further than it needs to, then back. */
 .hv .faq summary i { transition: transform .6s cubic-bezier(.34, 1.8, .5, 1); }
 .hv .faq summary:hover i { transform: rotate(90deg) scale(1.15); }

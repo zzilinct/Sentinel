@@ -632,28 +632,62 @@
     row.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); toggle(); } });
   });
 
-  /* =========================================================== manifesto */
+  /* ======================================================= the colours: a product flip */
 
-  // One line per colour, chosen by how far through the pinned section the reader has scrolled.
-  const manifesto = $('[data-manifesto]');
-  if (manifesto) {
-    const lines = $$('.manifesto__line', manifesto);
-    let queued = false;
-    const pick = () => {
-      queued = false;
-      const r = manifesto.getBoundingClientRect();
-      const p = Math.min(0.999, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)));
-      const at = Math.floor(p * lines.length);
-      lines.forEach((line, i) => line.classList.toggle('is-on', i === at));
-      // The 3D mask (cosmos.js, mask3d.js) turns the colour of the line being read, smoothly, as it watches you.
-      if (manifesto.dataset.on !== String(at)) {
-        const m3 = window.SentinelMask3D && window.SentinelMask3D.get($('.manifesto__mask', manifesto));
-        if (m3) m3.blend(['yellow', 'orange', 'red'][at], 700);
+  // The plate turns half a turn at each colour change as the pinned section scrolls (yellow, orange, red), caught up
+  // to the scroll by a damped glide, so it has weight and can be reversed mid-turn. It is drawn only while it is
+  // still catching up: no loop at rest, none off screen (scroll events stop there), none in a hidden tab.
+  const flip = $('[data-flip]');
+  if (flip) {
+    const plate = $('.flip__plate', flip);
+    const floor = $('.flip__floor', flip);
+    const front = $$('.flip__face--a img', flip);
+    const items = $$('.flip__item', flip);
+    const EDGE = 0.07;   // how much of the scroll one turn takes, either side of its colour change
+    const smooth = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
+    let aim = 0;
+    let deg = 0;
+    let at = -1;
+    let last = 0;
+    let raf = 0;
+    const show = () => {
+      const level = deg < 90 ? 0 : deg < 270 ? 1 : 2;
+      if (level !== at) {
+        at = level;
+        flip.dataset.on = String(level);
+        items.forEach((li, i) => li.classList.toggle('is-on', i === level));
+        front.forEach((img, i) => img.classList.toggle('is-on', i === (level === 2 ? 1 : 0)));
       }
-      manifesto.dataset.on = String(at);
+      flip.classList.toggle('is-calm', reduced());
+      if (reduced()) return;
+      const edge = Math.abs(Math.cos(deg * Math.PI / 180));
+      plate.style.transform = `rotateX(-5deg) scale(${(1.04 - 0.04 * edge).toFixed(3)}) rotateY(${deg.toFixed(2)}deg)`;
+      floor.style.transform = `scaleX(${(0.55 + 0.45 * edge).toFixed(3)})`;
     };
-    addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(pick); } }, { passive: true });
+    const tick = (now) => {
+      raf = 0;
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      deg += (aim - deg) * (1 - Math.exp(-dt * 7));
+      if (Math.abs(aim - deg) < 0.05) deg = aim;
+      show();
+      if (deg !== aim) raf = requestAnimationFrame(tick);
+    };
+    const pick = () => {
+      const r = flip.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)));
+      aim = 180 * smooth((p - (1 / 3 - EDGE)) / (2 * EDGE)) + 180 * smooth((p - (2 / 3 - EDGE)) / (2 * EDGE));
+      if (reduced()) deg = aim;
+      if (deg === aim) show();
+      else if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+    };
+    let queued = false;
+    addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; pick(); }); } }, { passive: true });
+    addEventListener('resize', pick);
     pick();
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    deg = aim;   // a page opened part way down starts there, not at yellow
+    show();
   }
 
   /* ============================================== the hero: unmask and dots */
