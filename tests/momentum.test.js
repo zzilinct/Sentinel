@@ -240,3 +240,14 @@ test('the old spiral is gone: its script, check and pictures that nothing shows'
   assert.doesNotMatch(read('web', 'assets', 'css', 'home.css'), /\.galaxy/);
   assert.doesNotMatch(read('web', 'index.html'), /galaxy\.js|data-galaxy/);
 });
+
+test('1.22.1: the findings are unseen and out of the way until built, so the juggled pictures can be caught anywhere; a resting pointer does not keep the full rate', () => {
+  // The unseen picture frame and findings (opacity 0) used to sit over the pictures and take their clicks: on a phone, nearly everywhere.
+  const css = read('web', 'assets', 'css', 'home.css');
+  assert.match(css, /\.mb__shot, \.mb__panel \{ pointer-events: none; \}/);
+  assert.match(css, /\.mb__shot\.is-in, \.mb__panel\.is-in \{ pointer-events: auto; \}/);
+  const src = read('web', 'assets', 'js', 'momentum.js');
+  assert.match(src, /now - lastMove < 1500/, 'a pointer that has stopped is not busy');
+  assert.doesNotMatch(src, /function busy\(now\) \{ return ptr \|\|/);
+  assert.match(src, /wd\.energy > 25/, 'masks still moving are');
+});

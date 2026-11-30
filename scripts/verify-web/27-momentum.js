@@ -73,9 +73,9 @@ async function checkMomentum() {
     for (let i = 0; i < 8; i++) {
       const st = await p.st();
       if (!st.check || st.check.phase !== 'juggle') return aimed;
-      const hit = await p.ev(`(() => { return ${JSON.stringify(st.check.pics)}.map((q) => { const e = document.elementFromPoint(${st.stage.left} + q.x, ${st.stage.top} + q.y); const b = e && e.closest('.mb__pic'); return b ? b.querySelector('img').src.split('/').pop().replace('.webp', '') : null; }); })()`);
+      const hit = await p.ev(`(() => { return ${JSON.stringify(st.check.pics)}.map((q) => { const e = document.elementFromPoint(${st.stage.left} + q.x, ${st.stage.top} + q.y); const b = e && e.closest('.mb__pic'); return b ? b.querySelector('img').src.split('/').pop().replace('.webp', '') : (e ? '~' + e.tagName + '.' + e.className : null); }); })()`);
       // Whatever lies on top at a picture's middle is what a click there catches.
-      const ok = st.check.pics.map((q, j) => ({ ...q, id: hit[j] })).filter((q) => q.id && q.x > 30 && q.x < st.stage.width - 30 && q.y > 120 && q.y < st.stage.height - 40);
+      const ok = st.check.pics.map((q, j) => ({ ...q, id: hit[j] })).filter((q) => q.id && !/^~/.test(q.id) && q.x > 30 && q.x < st.stage.width - 30 && q.y > 120 && q.y < st.stage.height - 40);
       const q = ok.find((k) => k.id !== notId) || ok[0];
       catchLog.push({ try: i, pics: st.check.pics.map((k) => [k.id, Math.round(k.x), Math.round(k.y)]), hit, top: Math.round(st.stage.top) });
       if (!q) { await sleep(200); continue; }
@@ -340,7 +340,7 @@ async function checkMomentum() {
         const q2 = await p.st();
         const f2 = q2.frames;
         const q0 = idleMark;
-        result(`momentum (${label}): main-thread cost, at rest and while the pointer pushes (a loose gate; the numbers are the report)`, idle < 0.6 && busy < 0.9, { restShareOfOneCore: +idle.toFixed(3), restFramesPerSecond: +((q1.frames - q0.frames) / 5).toFixed(1), restMsPerFrame: +((q1.work - q0.work) / Math.max(1, q1.frames - q0.frames)).toFixed(2), pushedShareOfOneCore: +busy.toFixed(3), framesWhilePushed: f2 - f1, pushedMsPerFrame: +((q2.work - q1.work) / Math.max(1, f2 - f1)).toFixed(2) });
+        result(`momentum (${label}): main-thread cost, at rest and while the pointer pushes (a loose gate; the numbers are the report)`, idle < 0.6 && busy < 0.9 && (q1.frames - q0.frames) / 5 <= (x.phone ? 12 : 18), { restShareOfOneCore: +idle.toFixed(3), restFramesPerSecond: +((q1.frames - q0.frames) / 5).toFixed(1), restMsPerFrame: +((q1.work - q0.work) / Math.max(1, q1.frames - q0.frames)).toFixed(2), pushedShareOfOneCore: +busy.toFixed(3), framesWhilePushed: f2 - f1, pushedMsPerFrame: +((q2.work - q1.work) / Math.max(1, f2 - f1)).toFixed(2) });
       }
       await p.close();
     }

@@ -367,7 +367,9 @@ body:has(.nav) .trio { display: grid; gap: 40px; margin-top: 30px; background: n
 .mb__pic { animation: mb-fade .35s ease both; }
 .mb__pic img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .mb__shot { position: absolute; opacity: 0; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); box-shadow: 0 30px 60px -26px rgb(0 0 0 / .75); }
-.mb__shot.is-in { opacity: 1; }
+.mb__shot.is-in { opacity: 1; } /* Unseen until built, and then not in the way of the pictures juggled over it. */
+.mb__shot, .mb__panel { pointer-events: none; }
+.mb__shot.is-in, .mb__panel.is-in { pointer-events: auto; }
 .mb__shot img { display: block; width: 100%; height: 100%; border-radius: 5px; }
 .mb__flags { position: absolute; inset: 0; pointer-events: none; }
 .mb__flag { position: absolute; border: 1.5px solid rgb(var(--gold-rgb)); border-radius: 2px; background: rgb(var(--gold-rgb) / .14); opacity: 0; transform: scale(.6); transform-origin: top left;

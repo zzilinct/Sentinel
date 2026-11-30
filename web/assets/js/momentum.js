@@ -125,7 +125,7 @@
     var bodies = L.homes.map(function (h, i) {
       return { i: i, x: cx, y: cy, vx: 0, vy: 0, a: 0, av: 0, hx: h.x, hy: h.y, r: L.r, sc: 0, t: -(0.15 + 0.11 * i), hv: 0, phase: i * 2.399 };
     });
-    return { W: W, H: H, D: L.D, r: L.r, bodies: bodies, time: 0, cx: cx, cy: cy };
+    return { W: W, H: H, D: L.D, r: L.r, bodies: bodies, time: 0, cx: cx, cy: cy, energy: 99 };
   }
 
   /** The masks as they are when everything has settled (a still arrangement). */
@@ -188,6 +188,7 @@
       if (b.x < m) { b.x = m; b.vx = Math.abs(b.vx) * PHY.wall; } else if (b.x > w.W - m) { b.x = w.W - m; b.vx = -Math.abs(b.vx) * PHY.wall; }
       if (b.y < m) { b.y = m; b.vy = Math.abs(b.vy) * PHY.wall; } else if (b.y > w.H - m) { b.y = w.H - m; b.vy = -Math.abs(b.vy) * PHY.wall; }
     }
+    w.energy = B.reduce(function (e, q) { return Math.max(e, Math.abs(q.vx) + Math.abs(q.vy), q.t < 0 ? 99 : 0); }, 0);
     return w;
   }
 
@@ -550,7 +551,13 @@
   /* ------------------------------------------------------------------- loop */
 
   function running() { return seen && arrived && !document.hidden && !reduced && !frozen; }
-  function busy(now) { return ptr || held || kick > 0.02 || now - lastClick < 2500 || now - started < 4200; }
+  // Busy: the arrival, a pointer that moved lately, a verdict still easing in or out, a push or scroll still dying away, masks still
+  // moving. A pointer resting over the stage, or a mask held by it, does not keep the full rate.
+  var lastMove = -1e9, heldSeen = null, heldAt = -1e9;
+  function busy(now) {
+    if (held !== heldSeen) { heldSeen = held; heldAt = now; }
+    return now - started < 4200 || now - lastMove < 1500 || now - heldAt < 700 || kick > 0.02 || now - lastClick < 2500 || wd.energy > 25;
+  }
   var govAcc = 0, govN = 0, govSlow = 0;
   function frame(now) {
     raf = 0;
@@ -628,6 +635,7 @@
   addEventListener('pointermove', function (e) {
     if (e.pointerType !== 'mouse') return;
     client = { x: e.clientX, y: e.clientY };
+    lastMove = performance.now();
     locate();
   }, { passive: true });
   rootEl.addEventListener('pointerleave', function () { client = null; locate(); });
