@@ -112,7 +112,7 @@
       for (var c = 0; c < count; c++, k++) {
         var jx = (frac(k * 0.618034) - 0.5) * Math.min(span - D, 90) * 0.9 + (r % 2 ? 0.1 : -0.1) * Math.min(span - D, 90);
         var jy = (frac(k * 0.754877 + 0.3) - 0.5) * Math.max(0, cellH - D) * 0.9;
-        homes.push({ x: clamp((c + 0.5) * span + jx, D / 2 + 4, W - D / 2 - 4), y: clamp((r + 0.5) * cellH + jy, D / 2 + 4, H - D / 2 - 4) });
+        homes.push({ x: clamp((c + 0.5) * span + jx, D * 0.535 + 16, W - D * 0.535 - 16), y: clamp((r + 0.5) * cellH + jy, D * 0.535 + 16, H - D * 0.535 - 16) });
       }
     }
     return { D: D, r: D * PHY.hit, rows: rows, cols: cols, homes: homes };
@@ -184,9 +184,11 @@
     for (i = 0; i < B.length; i++) {
       b = B[i];
       if (b.t < 0.2) continue;
-      var m = b.r * b.sc + 2;
-      if (b.x < m) { b.x = m; b.vx = Math.abs(b.vx) * PHY.wall; } else if (b.x > w.W - m) { b.x = w.W - m; b.vx = -Math.abs(b.vx) * PHY.wall; }
-      if (b.y < m) { b.y = m; b.vy = Math.abs(b.vy) * PHY.wall; } else if (b.y > w.H - m) { b.y = w.H - m; b.vy = -Math.abs(b.vy) * PHY.wall; }
+      // The wall meets what is drawn: the mask's own picture, turned as it is, at the size it is drawn (hover swell included).
+      var k = (0.35 + 0.65 * b.sc) * (1 + 0.07 * b.hv), ca = Math.abs(Math.cos(b.a)), sa = Math.abs(Math.sin(b.a)), sw = b.sw || w.D, sh = b.sh || w.D;
+      var mx = b.ex = (sw * ca + sh * sa) / 2 * k + 2, my = b.ey = (sw * sa + sh * ca) / 2 * k + 2;
+      if (b.x < mx) { b.x = mx; b.vx = Math.abs(b.vx) * PHY.wall; } else if (b.x > w.W - mx) { b.x = w.W - mx; b.vx = -Math.abs(b.vx) * PHY.wall; }
+      if (b.y < my) { b.y = my; b.vy = Math.abs(b.vy) * PHY.wall; } else if (b.y > w.H - my) { b.y = w.H - my; b.vy = -Math.abs(b.vy) * PHY.wall; }
     }
     w.energy = B.reduce(function (e, q) { return Math.max(e, Math.abs(q.vx) + Math.abs(q.vy), q.t < 0 ? 99 : 0); }, 0);
     return w;
@@ -559,6 +561,7 @@
     if (held !== heldSeen) { heldSeen = held; heldAt = now; }
     return now - started < 4200 || now - lastMove < 1500 || now - heldAt < 700 || kick > 0.02 || now - lastClick < 2500 || wd.energy > 60;
   }
+  var QUIET_MS = 3000, lastActive = 0, resting = false;
   var govAcc = 0, govN = 0, govSlow = 0;
   function frame(now) {
     raf = 0;
@@ -571,6 +574,10 @@
       govAcc += gdt; govN++;
       if (govAcc >= 1) { if (govN / govAcc < 30) { if (++govSlow >= 2) lite = true; } else govSlow = 0; govAcc = 0; govN = 0; }
     }
+    // Nothing has touched it for a while and everything has settled: the loop stops outright (the picture stays), and any touch of
+    // the page over it wakes it with a small push.
+    if (busy(now)) lastActive = now;
+    else if (now - lastActive > QUIET_MS) { resting = true; last = lastDraw = 0; return; }
     raf = requestAnimationFrame(frame);
     if (lastDraw && now - lastDraw < IDLE_MS - 4 && !busy(now)) return;
     var dt = lastDraw ? Math.min(0.1, (now - lastDraw) / 1000) : 1 / 60;
@@ -587,12 +594,21 @@
       hover();
     } else ptrPrev = null;
     step(wd, dt, p, false);
-    bodies.forEach(function (b) { b.hv += (((b === held) ? 1 : 0) - b.hv) * ease(dt, 0.12); });
+    bodies.forEach(function (b) { b.hv += (((b === held) ? 1 : 0) - b.hv) * ease(dt, 0.12); var sp = shown[b.i].sprite; if (sp) { b.sw = sp.w; b.sh = sp.h; } });
     draw(now, t, speed, dt);
     frames++;
     work += performance.now() - w0;
   }
-  function wake() { if (!raf && running()) raf = requestAnimationFrame(frame); }
+  // Every call is a reason to run: a touch of the page over the field, a scroll, a click, a new picture, a change of colour or size.
+  function wake() {
+    if (!running()) return;
+    lastActive = performance.now();
+    if (resting) {
+      resting = false;
+      wd.bodies.forEach(function (b) { if (b.t >= 0) { b.vx += Math.cos(b.phase) * 22; b.vy += Math.sin(b.phase * 1.3) * 22; } });
+    }
+    if (!raf) raf = requestAnimationFrame(frame);
+  }
 
   // Reduced motion: one still arrangement, drawn again only when something changes.
   var stillQueued = false;
@@ -632,7 +648,7 @@
     if (was && !ptr && !focused) held = null;
     if (reduced && ptr) { held = pick(wd, ptr.x, ptr.y); freezeStill(); }
     if (reduced && !ptr && was) freezeStill();
-    wake();
+    if (ptr || was) wake();
   }
   addEventListener('pointermove', function (e) {
     if (e.pointerType !== 'mouse') return;
@@ -1069,7 +1085,7 @@
         loaded: items.filter(function (i) { return i.mask; }).length, pics: items.filter(function (i) { return i.pic; }).length,
         stage: { left: r.left, top: r.top, width: W, height: H }, pointer: ptr, held: held ? held.i : null, speed: tunnelSpeed(started ? (performance.now() - started) / 1000 : 0, kick), ph: ph,
         tag: tagEl.classList.contains('is-on') ? tagEl.textContent : '', status: STATUS, line: ink.line,
-        masks: bodies.map(function (m) { var it = shown[m.i]; return { i: m.i, id: it.id, kind: it.kind, tint: it.tint, finish: it.finish, x: m.x, y: m.y, r: m.r * m.sc, sc: m.sc, vx: m.vx, vy: m.vy, a: m.a, eyes: it.finish === 'colour' ? null : STATUS[it.tint], ready: Boolean(it.mask) }; }),
+        masks: bodies.map(function (m) { var it = shown[m.i]; return { i: m.i, id: it.id, kind: it.kind, tint: it.tint, finish: it.finish, x: m.x, y: m.y, r: m.r * m.sc, sc: m.sc, vx: m.vx, vy: m.vy, a: m.a, eyes: it.finish === 'colour' ? null : STATUS[it.tint], ready: Boolean(it.mask), ex: m.ex, ey: m.ey }; }),
         check: b ? { open: b.open, phase: b.phase, id: b.it && b.it.id, pics: b.pic.map(function (p) { var q = p.el.getBoundingClientRect(); return { id: p.it.id, x: q.left - r.left + q.width / 2, y: q.top - r.top + q.height / 2, w: q.width, h: q.height }; }),
           falling: b.fall.length, ask: b.askTyped.textContent, rows: Array.prototype.map.call(b.rows.children, function (x) { return x.querySelector('.mb__line').textContent; }), link: b.link.lastChild.textContent,
           flags: Array.prototype.filter.call(b.flags.children, function (x) { return x.classList.contains('is-in'); }).length, verdict: b.verdict.textContent, busy: b.panel.getAttribute('aria-busy'),

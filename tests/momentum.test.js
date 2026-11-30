@@ -251,3 +251,27 @@ test('1.22.1: the findings are unseen and out of the way until built, so the jug
   assert.doesNotMatch(src, /function busy\(now\) \{ return ptr \|\|/);
   assert.match(src, /wd\.energy > 60/, 'masks still moving are');
 });
+
+test('1.22.1: the walls meet what is drawn (the picture, turned, at its drawn size), so a mask is never cut at the edge', () => {
+  const w = G.settle(G.world(1366, 700, 12));
+  w.bodies.forEach((b, i) => { b.sw = 120; b.sh = 190; b.a = 0.6; b.vx = (i % 2 ? 1 : -1) * 900; b.vy = (i % 3 ? 1 : -1) * 700; });
+  for (let t = 0; t < 3; t += 1 / 60) {
+    G.step(w, 1 / 60, null, true);
+    for (const b of w.bodies) {
+      const k = (0.35 + 0.65 * b.sc) * (1 + 0.07 * b.hv);
+      const ex = (120 * Math.abs(Math.cos(b.a)) + 190 * Math.abs(Math.sin(b.a))) / 2 * k, ey = (120 * Math.abs(Math.sin(b.a)) + 190 * Math.abs(Math.cos(b.a))) / 2 * k;
+      assert.ok(b.x - ex >= -0.5 && b.x + ex <= w.W + 0.5 && b.y - ey >= -0.5 && b.y + ey <= w.H + 0.5, `mask ${b.i} is cut at the edge`);
+    }
+  }
+});
+
+test('1.22.1: left alone for three seconds with nothing moving, the loop stops outright; a touch of the page over it wakes it with a push', () => {
+  const src = read('web', 'assets', 'js', 'momentum.js');
+  assert.match(src, /else if \(now - lastActive > QUIET_MS\) \{ resting = true; last = lastDraw = 0; return; \}/);
+  assert.match(src, /QUIET_MS = 3000/);
+  assert.match(src, /if \(resting\) \{\s*resting = false;[\s\S]*b\.vx \+= Math\.cos\(b\.phase\) \* 22/);
+  assert.match(src, /if \(ptr \|\| was\) wake\(\);/, 'a pointer elsewhere on the page does not wake it');
+  const w = G.settle(G.world(1366, 700, 12));
+  run(w, 3, null, false);
+  assert.ok(w.energy < 60, 'a settled field is quiet, so the loop may stop');
+});

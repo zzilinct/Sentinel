@@ -132,7 +132,7 @@ async function checkMomentum() {
       await shot(browser, p.s, `${name}-field`);
       const W = b.stage.width, H = b.stage.height;
       const want = x.phone ? 8 : 12;
-      const whole = b.masks.filter((m) => m.sc > 0.99 && m.ready && m.x - m.r * 1.19 >= -12 && m.x + m.r * 1.19 <= W + 12 && m.y - m.r * 1.19 >= -12 && m.y + m.r * 1.19 <= H + 12);
+      const whole = b.masks.filter((m) => m.sc > 0.99 && m.ready && m.x - m.ex >= -1 && m.x + m.ex <= W + 1 && m.y - m.ey >= -1 && m.y + m.ey <= H + 1);
       let closest = Infinity;
       for (const m of b.masks) for (const o of b.masks) if (m.i < o.i) closest = Math.min(closest, Math.hypot(m.x - o.x, m.y - o.y) / (m.r + o.r));
       const finishes = new Set(b.masks.map((m) => m.finish));
