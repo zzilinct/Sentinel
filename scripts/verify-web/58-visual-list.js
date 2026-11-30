@@ -50,7 +50,7 @@ const PUBLIC = [
     ['hero buttons', '.hero .hero__cta .btn', { n: 2, text: true, top: true }], ['hero essentials', '.hero__fine li', { n: 3, text: true, top: true }],
     ['hero 3D mask', '[data-hero-mask] .mask3d--ready .mask3d__canvas', { canvas: true, top: true }], ['hero what Sentinel sees', '.hero__unmask', { bg: true }],
     ['demo heading', '.sec-demo h2', { text: true }], ['galaxy', '.galaxy__canvas', { canvas: true, bg: true }], ['galaxy heading', '.sec-galaxy h2', { text: true }],
-    ['masks heading', '.sec-masks h2', { text: true }], ['masks 3D', '.plate__art .mask3d__canvas', { canvas: true, n: 3 }],
+    ['masks heading', '.sec-masks h2', { text: true }], ['masks 3D', '.plate__art .mask3d__canvas', { canvas: true, n: 3 }] ['severity buttons (they turn the mask to dust and back)', '.plate [data-sev]', { n: 9, text: true }],
     ['colour coins', '.colour__pick .swatch', { n: COINS }], ['colour preview', '.colour__crest', { text: true }], ['colour note', '.colour__note', { text: true }],
     ['how heading', '.sec-how h2', { text: true }], ['game heading', '.sec-game h2', { text: true }],
     ['try modes', '[data-try-mode]', { n: 2, text: true }], ['pricing heading', '.sec-pricing h2', { text: true }],

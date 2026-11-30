@@ -108,7 +108,7 @@ html.lux-app[data-theme="light"] {
 /* ------------------------------------------- a wipe when the page changes */
 
 /* A soft dark circle grows from the pressed sidebar link and passes over the new page (already drawn, and answering
-   the pointer through it): dark at its edge with a faint gold rim, clear in its middle, as the black hole is. It
+   the pointer through it): dark at its edge with a faint gold rim, clear in its middle. It
    is drawn small and scaled up (app-lux.js sets --x, --y and --s), which only moves a layer and softens the edge. */
 .lux-wipe { position: fixed; top: 0; right: 0; bottom: 0; z-index: 40; overflow: hidden; pointer-events: none; contain: strict; }
 .lux-wipe i {

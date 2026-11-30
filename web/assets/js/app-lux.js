@@ -150,7 +150,7 @@
 
   /* -------------------------------------------- the wipe, between pages */
 
-  // A soft dark circle, rimmed in faint gold like the black hole, grows from the sidebar link that was pressed and
+  // A soft dark circle, rimmed in faint gold, grows from the sidebar link that was pressed and
   // passes over the new page, which is already drawn and answering beneath it: the wipe never takes the pointer.
   let pressed = null;
   document.addEventListener('click', (e) => {

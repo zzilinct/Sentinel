@@ -277,14 +277,15 @@
       const sev = b.dataset.sev;
       card.dataset.status = sev;
       // The mask itself takes the colour: each card carries a render in every severity colour, and in 3D the model
-      // changes. A choice the reader makes, and the stages wrapping round from confirmed back to suspicious, open a
-      // black hole that takes the old mask and gives back the new one (cosmos.js); the steps up glow and shift.
+      // changes. A choice the reader makes, and the stages wrapping round from confirmed back to suspicious, break the
+      // old mask into dust that falls and rises as the new one (dust.js); the steps up just shift colour.
       $$('[data-tint]', card).forEach((img) => img.classList.toggle('is-on', img.dataset.tint === sev));
       const before = shown;
       shown = sev;
-      if (window.SentinelBlackHole && sev !== before) {
-        if (how === 'user' || (before === 'red' && sev === 'yellow')) window.SentinelBlackHole.play(card, sev);
-        else window.SentinelBlackHole.pulse(card, sev);
+      if (sev !== before) {
+        const m3 = window.SentinelMask3D && window.SentinelMask3D.get($('.plate__art', card));
+        if (window.SentinelDust && (how === 'user' || (before === 'red' && sev === 'yellow'))) window.SentinelDust.play(card, sev);
+        else if (m3) m3.blend(sev, 900);
       }
 
       const d = await examples;
@@ -324,8 +325,8 @@
       cycle.textContent = 'Pause stages';
       cycle.setAttribute('aria-label', `Pause ${name} severity stages`);
       timer = setInterval(() => {
-        // Never in the middle of a black hole.
-        if (card.classList.contains('is-singular')) return;
+        // Never in the middle of the dust.
+        if (card.classList.contains('is-dust')) return;
         const at = buttons.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
         choose(buttons[(at + 1) % buttons.length], false, 'auto');
       }, 4400);

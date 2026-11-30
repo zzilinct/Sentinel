@@ -14,7 +14,7 @@
  *
  * The <img> inside stays until the model is drawn (and stays for good without WebGL or with Calm or Off motion: a
  * still render is the right answer there). window.SentinelMask3D.get(el) returns the mask's controls: tint(name),
- * swallow(newTint, ms) for the threat plates' black hole, and mix(a, b, t) for the colour reading.
+ * blend(newTint, ms) for a smooth change of colour, and mix(a, b, t) for the colour reading.
  */
 import {
   WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, MeshPhysicalMaterial, Color, Group, Mesh, PlaneGeometry,
@@ -47,13 +47,13 @@ const RISE_TURN = 0.42;
 // reflects (web/assets/models/studio-*.hdr, masks.py --env): the gold one, or the onyx one, with its key light and
 // room turned down so the black lacquer stays black and only the softboxes and gold cards show in it.
 const FINISH = {
-  onyx: { color: '#0b0a09', metalness: 0, roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.03, rim: '#ffb455', studio: 'onyx' },
-  scam: { color: '#f2b64b', metalness: 1, roughness: 0.16, clearcoat: 0.4, clearcoatRoughness: 0.03, rim: '#ffa04a', studio: 'scam' },
-  virus: { color: '#ff5a10', metalness: 1, roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.03, rim: '#ff7a2a', studio: 'scam' },
-  malware: { color: '#a1040c', metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.03, rim: '#ff2a20', studio: 'scam' },
-  yellow: { color: '#ffbf1f', metalness: 1, roughness: 0.18, clearcoat: 0.5, clearcoatRoughness: 0.03, rim: '#ffd060', studio: 'scam' },
-  orange: { color: '#ff5a0a', metalness: 1, roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.03, rim: '#ff7a24', studio: 'scam' },
-  red: { color: '#a3030b', metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.03, rim: '#ff2a20', studio: 'scam' }
+  onyx: { color: '#0b0a09', metalness: 0, roughness: 0.25, clearcoat: 0.6, clearcoatRoughness: 0.03, studio: 'onyx' },
+  scam: { color: '#f2b64b', metalness: 1, roughness: 0.16, clearcoat: 0.4, clearcoatRoughness: 0.03, studio: 'scam' },
+  virus: { color: '#ff5a10', metalness: 1, roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.03, studio: 'scam' },
+  malware: { color: '#a1040c', metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.03, studio: 'scam' },
+  yellow: { color: '#ffbf1f', metalness: 1, roughness: 0.18, clearcoat: 0.5, clearcoatRoughness: 0.03, studio: 'scam' },
+  orange: { color: '#ff5a0a', metalness: 1, roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.03, studio: 'scam' },
+  red: { color: '#a3030b', metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.03, studio: 'scam' }
 };
 const GEOMETRY = { onyx: 'scam', scam: 'scam', virus: 'virus', malware: 'malware' };
 
@@ -79,48 +79,6 @@ const studio = (name) => {
   }
   return studios.get(name);
 };
-
-/* ----------------------------------------------- the black hole's shader */
-
-// Added to the physical material. Consumed: a horizon (uEat) grows from the middle and everything inside it is gone,
-// while the metal just outside is dragged round and in toward it. Reborn: a radius (uRadius) grows from the middle
-// with a swirl that unwinds, so the new mask comes out of the hole. Both edges burn in the hole's colour.
-function swallowable(material, state) {
-  material.onBeforeCompile = (shader) => {
-    shader.uniforms.uRadius = state.radius;
-    shader.uniforms.uSwirl = state.swirl;
-    shader.uniforms.uRim = state.rim;
-    shader.uniforms.uEat = state.eat;
-    shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nuniform float uSwirl;\nuniform float uEat;\nvarying vec3 vMaskPos;')
-      .replace('#include <begin_vertex>', `#include <begin_vertex>
-        float r = length(transformed.xy);
-        float a = uSwirl * 2.6 / (r + 0.22);
-        float s = sin(a), c = cos(a);
-        transformed.xy = mat2(c, s, -s, c) * transformed.xy * (1.0 - 0.55 * uSwirl * (1.0 - smoothstep(0.0, 1.3, r)));
-        transformed.z *= 1.0 - 0.6 * uSwirl;
-        // Tidal pull: within reach of the horizon the metal is dragged round and in, harder the closer it is.
-        float rr = length(transformed.xy);
-        // The pull eases in as the hole grows, so nothing is bent before it is there to bend it.
-        float pull = uEat > 0.0 ? (1.0 - smoothstep(uEat, uEat + 0.8, rr)) * smoothstep(0.0, 0.45, uEat) : 0.0;
-        float tw = pull * pull * 2.2;
-        float ts = sin(tw), tc = cos(tw);
-        transformed.xy = mat2(tc, ts, -ts, tc) * transformed.xy * (1.0 - 0.3 * pull);
-        transformed.z -= pull * 0.35;
-        vMaskPos = transformed;`);
-    shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform float uRadius;\nuniform float uEat;\nuniform vec3 uRim;\nvarying vec3 vMaskPos;')
-      .replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
-        float edge = uRadius - length(vMaskPos.xy);
-        if (edge < 0.0) discard;
-        float eaten = length(vMaskPos.xy) - uEat;
-        if (uEat > 0.0 && eaten < 0.0) discard;`)
-      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += uRim * (1.0 - smoothstep(0.0, 0.09, edge)) * 4.0 * step(uRadius, 1.6);
-        if (uEat > 0.0) totalEmissiveRadiance += uRim * (1.0 - smoothstep(0.0, 0.14, eaten)) * 5.0;`);
-  };
-  material.customProgramCacheKey = () => 'sentinel-swallow';
-}
 
 /* -------------------------------------------------------------- a glow */
 
@@ -185,7 +143,7 @@ function fit(w, h) {
 const all = new Set();
 let raf = 0;
 // While the page scrolls, the idle drifting (breathing, swaying) waits: frames go to the scroll, and nothing is lost
-// by a mask holding still for the moment it moves past. Anything that is happening (a turn, the black hole) goes on.
+// by a mask holding still for the moment it moves past. Anything that is happening (a turn, a change of colour) goes on.
 let scrollingUntil = 0;
 let awakeUntil = 0;
 let rest = 0;
@@ -249,12 +207,10 @@ async function build(el) {
 
   const finishName = el.dataset.tint || kind;
   const f = FINISH[finishName] || FINISH.scam;
-  const state = { radius: { value: 9 }, swirl: { value: 0 }, eat: { value: 0 }, rim: { value: new Color(f.rim) } };
   const material = new MeshPhysicalMaterial({
     color: new Color(f.color), metalness: f.metalness, roughness: f.roughness, clearcoat: f.clearcoat,
     clearcoatRoughness: f.clearcoatRoughness
   });
-  swallowable(material, state);
 
   // pivot: where the mask looks; holder: its resting pose.
   const pivot = new Group();
@@ -351,8 +307,7 @@ async function build(el) {
   let drawnAt = 0;
   let shown = false;
   const t0 = performance.now();
-  let anim = null;   // a running swallow or colour change
-  let swallowing = null;   // the black hole, while it runs
+  let anim = null;   // a running colour change
   const still = el.dataset.rise !== undefined;
   let riseFrom = still && !reduced() && performance.now() - Number(el.dataset.rise) < RISE_LATE_MS ? performance.now() : 0;
   const colorFrom = new Color();
@@ -458,7 +413,6 @@ async function build(el) {
     material.metalness = fin.metalness;
     material.roughness = fin.roughness;
     material.clearcoat = fin.clearcoat;
-    state.rim.value.set(fin.rim);
     // Into or out of onyx: that finish's studio (fetched once, the first time any mask needs it).
     studio(fin.studio).then((env) => { if (current === name) { scene.environment = env; dirty = true; stir(); } }, () => {});
   };
@@ -466,11 +420,9 @@ async function build(el) {
   const api = {
     el,
     // Straight to a finish (no transition).
-    tint(name) { setFinish(name); dirty = true; stir(); },
+    tint(name) { anim = null; setFinish(name); dirty = true; stir(); },
     // A smooth change of colour, for the colour reading and the plates' quieter steps.
     blend(name, ms = 900) {
-      // Not over the black hole: replacing it mid-way left the mask swallowed (radius 0) for good. It follows after.
-      if (swallowing) { swallowing.then(() => api.blend(name, ms)); return; }
       const fin = FINISH[name] || FINISH.scam;
       colorFrom.copy(material.color);
       colorTo.set(fin.color);
@@ -482,42 +434,6 @@ async function build(el) {
         return true;
       };
       stir();
-    },
-    // The black hole: the mask is pulled in and vanishes from the outside in (out, ms), then the new one grows from
-    // the inside out (in). Returns when the new mask is whole.
-    swallow(name, { out = 1100, gap = 250, grow = 1100 } = {}) {
-      swallowing = new Promise((done) => {
-        const start = performance.now();
-        const next = FINISH[name] || FINISH.scam;
-        let swapped = false;
-        anim = (now) => {
-          const e = now - start;
-          if (e < out) {
-            // Consumed: the horizon grows from the middle, in step with the hole drawn over it (cosmos.js), until
-            // nothing of the mask is left.
-            const u = ease(e / out);
-            // From nothing: no sudden bite out of the middle when the hole starts to feed.
-            state.eat.value = 1.1 * u;
-          } else if (e < out + gap) {
-            state.eat.value = 0;
-            state.radius.value = 0;
-            if (!swapped) { setFinish(name); state.rim.value.set(next.rim); swapped = true; }
-          } else if (e < out + gap + grow) {
-            const u = ease((e - out - gap) / grow);
-            state.radius.value = 1.5 * u + 0.001;
-            state.swirl.value = 1 - u;
-          } else {
-            state.radius.value = 9;
-            state.swirl.value = 0;
-            swallowing = null;
-            done();
-            return false;
-          }
-          return true;
-        };
-        stir();
-      });
-      return swallowing;
     }
   };
   masks.set(el, api);
