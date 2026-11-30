@@ -1,0 +1,24 @@
+/* The face behind the mask (reveal.js). The painting is dark in both themes; the page around it takes the theme. */
+
+.reveal { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 480px); gap: clamp(32px, 6vw, 96px); align-items: center; }
+.reveal__copy h2 { font-size: var(--t-d2); }
+.reveal__copy p { font-size: var(--t-lead); line-height: var(--lh-lead); max-width: 34em; }
+.reveal__hint { color: var(--gold-300); }
+.reveal__hint--touch { display: none; }
+@media (hover: none) { .reveal__hint--mouse { display: none; } .reveal__hint--touch { display: inline; } }
+.reveal__copy .btn { margin-top: 12px; }
+
+.reveal__fig { margin: 0; }
+.reveal__plane { position: relative; aspect-ratio: 1000 / 1227; touch-action: pan-y; cursor: crosshair; }
+/* The frame is the only thing that tilts (reveal.js); the plane under it keeps still, so the pointer's place stays true. */
+.reveal__frame { position: absolute; inset: 0; border-radius: 10px; overflow: hidden; background: #120d09; transform-origin: 50% 50%;
+  box-shadow: 0 0 0 1px rgb(var(--gold-rgb) / .35), 0 0 0 7px rgb(var(--gold-rgb) / .08), 0 30px 60px -24px var(--lo), 10px 14px 28px var(--lo); }
+.reveal__frame::after { content: ''; position: absolute; inset: 8px; border: 1px solid rgb(var(--gold-rgb) / .22); border-radius: 5px; pointer-events: none; }
+.reveal__frame img, .reveal__frame canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.reveal__frame canvas[hidden] { display: none; }
+.reveal__fig figcaption { margin-top: 18px; font: 400 var(--t-note) var(--sans); color: var(--muted); }
+
+@media (max-width: 860px) {
+  .reveal { grid-template-columns: 1fr; }
+  .reveal__fig { width: min(100%, 420px); margin-inline: auto; }
+}
