@@ -382,7 +382,7 @@ test('a colour changes the whole look: its own pastel words, tinted grounds and 
   assert.doesNotMatch(cosmos, /fillStyle = s\.warm > 0\.7 \? '#ffe2b0'/, 'the stars are not locked to gold');
   assert.match(cosmos, /getPropertyValue\(`--star-\$\{n\}`\)/);
   assert.match(cosmos, /attributeFilter: \['data-theme', 'data-accent'\]/, 'the sky is drawn again when the colour changes');
-  assert.match(read('web', 'assets', 'js', 'galaxy.js'), /attributeFilter: \['data-theme', 'data-accent'\]/);
+  assert.match(read('web', 'assets', 'js', 'momentum.js'), /attributeFilter: \['data-theme', 'data-accent'\]/);
   assert.match(read('web', 'assets', 'js', 'binary.js'), /getPropertyValue\('--live'\)/, 'the scanning digits are the colour');
   // The marketing pages and boot.js keep and draw every one of these names, not only the gold ramp.
   assert.match(read('web', 'assets', 'js', 'look-site.js'), /text\|muted\|faint\|bg\|surface/);
