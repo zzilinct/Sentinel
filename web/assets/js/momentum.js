@@ -303,6 +303,7 @@
   var seen = false, arrived = false, started = 0, raf = 0, last = 0, lastDraw = 0, frames = 0, drawn = 0;
   var ptr = null, client = null, ptrPrev = null;
   var held = null, focused = false, lastClick = -1e9;
+  var ticks = 0;   // animation callbacks run, drawn or not (for the checks: a resting field runs none)
   var kick = 0, ph = 0.37, lite = false, frozen = false, work = 0;   // work: ms spent in the frames drawn (script and canvas commands)
   var near = false;
 
@@ -561,6 +562,7 @@
   var govAcc = 0, govN = 0, govSlow = 0;
   function frame(now) {
     raf = 0;
+    ticks++;
     if (!running()) { last = lastDraw = 0; return; }
     var gdt = last ? (now - last) / 1000 : 0;
     last = now;
@@ -1063,7 +1065,7 @@
       var r = host.getBoundingClientRect();
       var b = built;
       return {
-        running: Boolean(raf) || running(), seen: seen, arrived: arrived, reduced: reduced, frames: frames, drawn: drawn, work: work, energy: wd.energy, mobile: W < 640, n: bodies.length, lite: lite,
+        running: Boolean(raf) || running(), seen: seen, arrived: arrived, reduced: reduced, frames: frames, drawn: drawn, ticks: ticks, work: work, energy: wd.energy, mobile: W < 640, n: bodies.length, lite: lite,
         loaded: items.filter(function (i) { return i.mask; }).length, pics: items.filter(function (i) { return i.pic; }).length,
         stage: { left: r.left, top: r.top, width: W, height: H }, pointer: ptr, held: held ? held.i : null, speed: tunnelSpeed(started ? (performance.now() - started) / 1000 : 0, kick), ph: ph,
         tag: tagEl.classList.contains('is-on') ? tagEl.textContent : '', status: STATUS, line: ink.line,

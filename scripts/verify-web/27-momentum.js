@@ -325,22 +325,32 @@ async function checkMomentum() {
       result(`momentum (${label}): it draws nothing off screen or in a hidden tab, and wakes when back`,
         !o2.running && o2.frames === o1.frames && back.frames > o2.frames && !v2.running && v2.frames === v1.frames, { offscreen: [o1.frames, o2.frames, o2.running], back: back.frames, hidden: [v1.frames, v2.frames, v2.running] });
 
-      /* What it costs: the main thread at rest, and while the pointer pushes the masks about. */
+      /* What it costs: with nothing touching it the loop stops (no frames, no callbacks), it wakes on a touch of the page with a small push, and the pointer pushes cost a frame budget. */
       if (x.full) {
         await p.ev(INTO_VIEW);
-        await sleep(4500);
+        if (!x.phone) await mouse(p.s, 'mouseMoved', 3, 3);
+        await sleep(7000);
         await browser.send('Performance.enable', {}, p.s);
         const task = async () => { const { metrics } = await browser.send('Performance.getMetrics', {}, p.s); return metrics.find((m) => m.name === 'TaskDuration').value; };
-        const idleMark = await p.st(); const t1 = await task(); const w1 = Date.now(); await sleep(5000); const idle = ((await task()) - t1) / ((Date.now() - w1) / 1000);
+        const q0 = await p.st(); const t1 = await task(); const w1 = Date.now(); await sleep(5000); const idle = ((await task()) - t1) / ((Date.now() - w1) / 1000);
         const q1 = await p.st();
-        const f1 = q1.frames;
+        const rp = await p.ev(PROBE);
+        await shot(browser, p.s, `${name}-idle`);
+        result(`momentum (${label}): left alone the field rests: no frames and no animation callbacks for 5 s, and the stage stays drawn`,
+          q1.ticks === q0.ticks && q1.frames === q0.frames && q1.ticks > 0 && rp.lit > 0.05, { ticks: [q0.ticks, q1.ticks], frames: [q0.frames, q1.frames], lit: +rp.lit.toFixed(3), restShareOfOneCore: +idle.toFixed(3) });
+        if (!x.phone) await mouse(p.s, 'mouseMoved', q1.stage.left + 40, q1.stage.top + q1.stage.height - 40); else await p.ev('scrollBy(0, 4); true');
+        await sleep(700);
+        const wk = await p.st();
+        await shot(browser, p.s, `${name}-woken`);
+        const shift = Math.max(...wk.masks.map((m, i) => Math.hypot(m.x - q1.masks[i].x, m.y - q1.masks[i].y)));
+        result(`momentum (${label}): a pointer over the stage or a scroll wakes it with a small push, so it never looks frozen`, wk.ticks > q1.ticks + 5 && shift > 0.5 && shift < 60, { ticks: [q1.ticks, wk.ticks], movedPx: +shift.toFixed(1) });
+        const f1 = wk.frames;
         const t2 = await task(); const w2 = Date.now();
         if (!x.phone) { const st = await p.st(); for (let i = 0; i < 60; i++) { await mouse(p.s, 'mouseMoved', st.stage.left + 150 + (i % 30) * 36, st.stage.top + 250 + Math.sin(i / 4) * 160); await sleep(50); } } else await sleep(3000);
         const busy = ((await task()) - t2) / ((Date.now() - w2) / 1000);
         const q2 = await p.st();
-        const f2 = q2.frames;
-        const q0 = idleMark;
-        result(`momentum (${label}): main-thread cost, at rest and while the pointer pushes (a loose gate; the numbers are the report)`, idle < 0.6 && busy < 0.9 && (q1.frames - q0.frames) / 5 <= (x.phone ? 14 : 18), { restShareOfOneCore: +idle.toFixed(3), restFramesPerSecond: +((q1.frames - q0.frames) / 5).toFixed(1), energy: [Math.round(q0.energy), Math.round(q1.energy)], restMsPerFrame: +((q1.work - q0.work) / Math.max(1, q1.frames - q0.frames)).toFixed(2), pushedShareOfOneCore: +busy.toFixed(3), framesWhilePushed: f2 - f1, pushedMsPerFrame: +((q2.work - q1.work) / Math.max(1, f2 - f1)).toFixed(2) });
+        result(`momentum (${label}): main-thread cost while the pointer pushes (a loose gate; the numbers are the report)`, busy < 0.9,
+          { pushedShareOfOneCore: +busy.toFixed(3), framesWhilePushed: q2.frames - f1, pushedMsPerFrame: +((q2.work - wk.work) / Math.max(1, q2.frames - f1)).toFixed(2) });
       }
       await p.close();
     }
