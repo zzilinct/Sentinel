@@ -15,7 +15,8 @@ const SETUPS = [
   { id: 'computer-dark-gold', phone: false, theme: 'dark', accent: 'gold' },
   { id: 'computer-light-sapphire', phone: false, theme: 'light', accent: 'sapphire' },
   { id: 'phone-dark-gold', phone: true, theme: 'dark', accent: 'gold' },
-  { id: 'phone-light-sapphire', phone: true, theme: 'light', accent: 'sapphire' }
+  { id: 'phone-light-sapphire', phone: true, theme: 'light', accent: 'sapphire' },
+  { id: 'phone-dark-larger-rose', phone: true, theme: 'dark', accent: 'rose', larger: true }
 ];
 const INTO_VIEW = "document.querySelector('.reveal__plane').scrollIntoView({ block: 'center', behavior: 'instant' }); true";
 const S = 'window.SentinelReveal && window.SentinelReveal.state()';
@@ -29,7 +30,7 @@ async function checkReveal() {
   browser.on('Runtime.exceptionThrown', (p) => errors.push(`exception: ${p.exceptionDetails.exception ? p.exceptionDetails.exception.description : p.exceptionDetails.text}`));
   browser.on('Runtime.consoleAPICalled', (p) => { if (p.type === 'error' || p.type === 'assert') errors.push(`console.${p.type}: ${p.args.map((a) => a.value || a.description || '').join(' ')}`); });
 
-  const open = async ({ phone, theme, accent, reduce, block }) => {
+  const open = async ({ phone, theme, accent, reduce, block, larger }) => {
     const { targetId, sessionId: s } = await openPage(browser);
     await browser.send('Runtime.enable', {}, s);
     await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'prefers-reduced-motion', value: reduce ? 'reduce' : 'no-preference' }] }, s);
@@ -37,7 +38,7 @@ async function checkReveal() {
       await browser.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 740, deviceScaleFactor: 2, mobile: true }, s);
       await browser.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, s);
     } else await browser.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }, s);
-    await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('sentinel:accent', '${accent}'); } catch (e) {}` }, s);
+    await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('sentinel:accent', '${accent}'); ${larger ? "localStorage.setItem('sentinel:type', JSON.stringify({ text: 'larger', density: 'comfortable' }));" : ''} } catch (e) {}` }, s);
     if (block) { await browser.send('Network.enable', {}, s); await browser.send('Network.setBlockedURLs', { urls: ['*reveal.js'] }, s); }
     await goto(browser, s, `${files.base}/index.html`, "document.querySelector('.reveal__plane')");
     return { s, ev: (e) => evalIn(browser, s, e), close: () => browser.send('Target.closeTarget', { targetId }).catch(() => {}) };
@@ -69,7 +70,9 @@ async function checkReveal() {
     const f1 = (await p.ev(S)).frames; await sleep(1200); const f2 = (await p.ev(S)).frames;
     if (f2 !== f1) bad.push(`frames ran at rest (${f1} then ${f2})`);
     // The sweep paints the mask over the face, then it heals by itself.
+    await p.ev('window.SentinelReveal.cost(true)');
     await sweep(p, phone);
+    p.cost = await p.ev('window.SentinelReveal.cost(false)');
     const p1 = await probe(p);
     const d1 = diff(p0, p1);
     if (!(d1 > 4)) bad.push(`the sweep did not change the face (mean change ${d1.toFixed(1)})`);
@@ -82,6 +85,22 @@ async function checkReveal() {
     const p3 = await probe(p);
     if (!(diff(p0, p3) > 6)) bad.push('the face did not change with the button pressed');
     if ((await p.ev("document.querySelector('[data-reveal-toggle]').getAttribute('aria-pressed')")) !== 'true') bad.push('the button does not say it is pressed');
+    // The holographic touches are really there: the same mask without them differs by a measurable amount, and on a
+    // computer the sheen moves when the pointer does (a different place, a different tilt).
+    const plain = await p.ev('window.SentinelReveal.probe(true)');
+    const ds = diff(p3, plain);
+    if (!(ds > 3)) bad.push(`the sheen and scan lines add nothing visible to the mask (mean ${ds.toFixed(1)} from the plain mask)`);
+    p.sheen = +ds.toFixed(1);
+    if (!phone) {
+      const f = await p.ev('window.SentinelReveal.face()');
+      const pl = await p.ev("(() => { const r = document.querySelector('.reveal__plane').getBoundingClientRect(); return { l: r.left, t: r.top, w: r.width, h: r.height }; })()");
+      await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pl.l + pl.w * 0.08, y: f.y, button: 'none' }, p.s);
+      await rest(p); const a1 = await probe(p);
+      await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: pl.l + pl.w * 0.92, y: f.y, button: 'none' }, p.s);
+      await rest(p); const a2 = await probe(p);
+      p.tilt = +diff(a1, a2).toFixed(1);
+      if (!(p.tilt > 1.5)) bad.push(`the sheen does not follow the pointer (mean change ${p.tilt})`);
+    }
     await shot(browser, p.s, `reveal-${p.id}`);
     await press(p);
     await rest(p);
@@ -94,15 +113,20 @@ async function checkReveal() {
   };
 
   try {
-    const colours = {};
+    const colours = {}, costs = [];
     for (const setup of SETUPS) {
       const p = { ...(await open(setup)), id: setup.id };
       const bad = await exercise(p, setup.phone);
       colours[setup.accent] = p.colour;
-      result(`reveal (${setup.id}): the pointer paints the mask over the face, it heals, the button does the same, no frame runs at rest, and the touches take the page's colour`, !bad.length, bad.concat(p.colour ? `colour ${p.colour}` : []));
+      result(`reveal (${setup.id}): the pointer paints the mask over the face, it heals, the button does the same, no frame runs at rest, and the touches take the page's colour`, !bad.length, bad.concat(p.colour ? `colour ${p.colour}, sheen adds ${p.sheen} (mean over the face), pointer moves it ${p.tilt === undefined ? 'n/a' : p.tilt}` : []));
+      if (p.cost) costs.push([setup.id, p.cost]);
       await p.close();
     }
     result('reveal: gold and sapphire give different touches', colours.gold && colours.sapphire && diff(colours.gold, colours.sapphire) > 20, colours);
+
+    // What a frame costs while the pointer paints (the loop's own work with the draw call, in ms, and the gap between frames).
+    // A software GL on a CI runner is the slow end of a modest PC, so it is shown, with a ceiling only to catch a blow-up.
+    result('reveal: the cost of a frame while painting', costs.length > 0 && costs.every(([, c]) => c.n >= 10 && c.p95 < 50), costs.map(([id, c]) => `${id}: ${JSON.stringify(c)}`));
 
     // Calm motion: no WebGL, no frame, the picture swaps with the button.
     const r = await open({ phone: false, theme: 'dark', accent: 'gold', reduce: true });

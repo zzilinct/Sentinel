@@ -79,6 +79,7 @@
   var seen = false, gl = null, prog = null, tex = {}, U = {}, loaded = false, started = false;
   var raf = 0, last = 0, clock = 0, frames = 0, drawn = 0;
   var ptr = null, prev = null, tilt = [0, 0], tiltTo = [0, 0], tiltCss = [0, 0];
+  var sheenOn = 1, costs = [], gaps = [];
   var scale = 1, slow = 0, touched = false, tease = -1;
   var col = [0.82, 0.67, 0.39];
 
@@ -92,7 +93,8 @@
   var VS = 'attribute vec2 p;varying vec2 uv;void main(){uv=p*.5+.5;gl_Position=vec4(p,0.,1.);}';
   var FS = [
     'precision mediump float;varying vec2 uv;',
-    'uniform sampler2D tA,tB,tM,tF;uniform vec2 e;uniform float uSw,uT,uH;uniform vec3 uC;uniform vec2 uTilt;',
+    'uniform sampler2D tA,tB,tM,tF;uniform vec2 e;uniform float uSw,uT,uH,uS;uniform vec3 uC;uniform vec2 uTilt;',
+    'vec3 rot(vec3 c,float a){vec3 k=vec3(.57735);return c*cos(a)+cross(k,c)*sin(a)+k*dot(k,c)*(1.-cos(a));}',
     'float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}',
     'float nz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);}',
     'void main(){',
@@ -112,13 +114,17 @@
     ' c+=uC*rim*.26;',
     ' float ma=texture2D(tM,st).a*m;',
     ' vec2 ee=vec2(.0035,.0029);float ea=length(vec2(texture2D(tM,st+vec2(ee.x,0.)).a-texture2D(tM,st-vec2(ee.x,0.)).a,texture2D(tM,st+vec2(0.,ee.y)).a-texture2D(tM,st-vec2(0.,ee.y)).a));',
-    ' float ph=dot(st,vec2(.82,.57))*13.+uTilt.x*2.6+uTilt.y*1.7;',
-    ' float glint=pow(max(0.,sin(ph)),28.);',
-    ' float scan=.5+.5*sin(6.2832*st.y*uH/3.);',
-    ' vec3 hot=mix(uC,vec3(1.),.45);',
-    ' c+=hot*(glint*.34+(.5+.5*sin(ph*.3))*.04)*ma;',
-    ' c*=1.-.07*scan*ma;',
-    ' c+=uC*ea*m*(.6+.2*sin(uT*1.3))*.55;',
+    // a thin sheen band that slides with the tilt, its hue turning a little (about 30 degrees) around the accent
+    ' float ph=dot(st,vec2(.82,.57))/.11+uTilt.x*1.9+uTilt.y*1.2;',
+    ' float d=abs(fract(ph/6.2832)-.5)*2.;',
+    ' float band=1.-smoothstep(0.,.09,d),soft=1.-smoothstep(0.,.5,d);',
+    ' vec3 cH=clamp(rot(uC,sin(ph*.5)*.5+uTilt.x*.3),0.,1.);',
+    ' vec3 hot=mix(cH,vec3(1.),.35);',
+    ' c+=hot*(band*.62+soft*.14)*ma*uS;',
+    // scan lines: one dark line in three pixels
+    ' float lines=smoothstep(.55,.75,fract(st.y*uH/3.));',
+    ' c*=1.-.2*lines*ma*uS;',
+    ' c+=uC*ea*m*(.6+.2*sin(uT*1.3))*.55*uS;',
     ' gl_FragColor=vec4(c,1.);',
     '}'
   ].join('\n');
@@ -152,7 +158,7 @@
       var buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       var loc = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-      ['tA', 'tB', 'tM', 'tF', 'e', 'uSw', 'uT', 'uH', 'uC', 'uTilt'].forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
+      ['tA', 'tB', 'tM', 'tF', 'e', 'uSw', 'uT', 'uH', 'uS', 'uC', 'uTilt'].forEach(function (k) { U[k] = gl.getUniformLocation(prog, k); });
       gl.uniform1i(U.tA, 0); gl.uniform1i(U.tB, 1); gl.uniform1i(U.tM, 2); gl.uniform1i(U.tF, 3);
       gl.uniform2f(U.e, 1 / FW, 1 / FH);
       canvas.addEventListener('webglcontextlost', function (ev) { ev.preventDefault(); gl = null; loaded = false; fallback(); });
@@ -196,7 +202,7 @@
     for (var i = 0; i < bytes.length; i++) { var q = field.v[i] * 255; bytes[i] = q > 255 ? 255 : q; }
     gl.activeTexture(gl.TEXTURE3);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, FW, FH, gl.LUMINANCE, gl.UNSIGNED_BYTE, bytes);
-    gl.uniform1f(U.uSw, sweep); gl.uniform1f(U.uT, clock); gl.uniform1f(U.uH, plane.clientHeight);
+    gl.uniform1f(U.uSw, sweep); gl.uniform1f(U.uT, clock); gl.uniform1f(U.uH, plane.clientHeight); gl.uniform1f(U.uS, sheenOn);
     gl.uniform3f(U.uC, col[0], col[1], col[2]); gl.uniform2f(U.uTilt, tilt[0], tilt[1]);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     drawn++;
@@ -210,7 +216,9 @@
   function tick(now) {
     raf = 0;
     if (!running()) { last = 0; return; }
+    var t0 = performance.now();
     var dt = last ? Math.min(0.1, (now - last) / 1000) : 1 / 60;
+    if (last) { gaps.push(now - last); if (gaps.length > 300) gaps.shift(); }
     last = now; clock += dt; frames++;
     // The governor: if the machine cannot hold 40 frames a second, the picture is drawn a third smaller, once.
     if (scale === 1 && frames > 20) { slow += dt > 0.025 ? 1 : -1; slow = clamp(slow, 0, 40); if (slow >= 40) { scale = 0.67; size(); } }
@@ -231,6 +239,7 @@
       frame.style.transform = 'perspective(1100px) rotateX(' + (-tilt[1] * 2.2).toFixed(2) + 'deg) rotateY(' + (tilt[0] * 2.6).toFixed(2) + 'deg)';
     }
     draw();
+    costs.push(performance.now() - t0); if (costs.length > 300) costs.shift();
     if (!settled()) raf = requestAnimationFrame(tick);
   }
   function wake() { if (!raf && running()) raf = requestAnimationFrame(tick); }
@@ -294,15 +303,24 @@
   // What the checks look at: the numbers, and a read of the pixels over the mask (a fresh draw, so it can be read).
   root.SentinelReveal = {
     state: function () { return { reduced: reduced, live: loaded, frames: frames, drawn: drawn, running: Boolean(raf), mass: field.mass(), held: held, sweep: sweep, tease: tease, colour: col.map(function (c) { return Math.round(c * 255); }) }; },
-    probe: function () {
+    // plain: the same pixels without the sheen, scan lines and lit edge, to tell what the touches add
+    probe: function (plain) {
       if (!gl || !loaded) return null;
-      draw();
+      sheenOn = plain ? 0 : 1; draw(); 
       var W = canvas.width, H = canvas.height, out = [], px = new Uint8Array(4);
       for (var j = 0; j < 8; j++) for (var i = 0; i < 8; i++) {
         var x = Math.round((BOX.x0 + (BOX.x1 - BOX.x0) * (i + 0.5) / 8) * W), y = Math.round((1 - (BOX.y0 + (BOX.y1 - BOX.y0) * (j + 0.5) / 8)) * H);
         gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); out.push(px[0], px[1], px[2]);
       }
+      sheenOn = 1;
       return out;
+    },
+    // The cost of a frame (the loop's own work, in ms, the draw call included) and the gap between frames, since the last reset.
+    cost: function (reset) {
+      var q = function (a, p) { var b = a.slice().sort(function (x, y) { return x - y; }); return b.length ? +b[Math.min(b.length - 1, Math.floor(b.length * p))].toFixed(2) : 0; };
+      var r = { n: costs.length, median: q(costs, 0.5), p95: q(costs, 0.95), gapMedian: q(gaps, 0.5), gapP95: q(gaps, 0.95) };
+      if (reset) { costs = []; gaps = []; }
+      return r;
     },
     // Where to point to stir the mask (page pixels), for the checks.
     face: function () { var r = plane.getBoundingClientRect(); return { x: r.left + r.width * (BOX.x0 + BOX.x1) / 2, y: r.top + r.height * (BOX.y0 + BOX.y1) / 2, w: r.width * (BOX.x1 - BOX.x0), h: r.height * (BOX.y1 - BOX.y0) }; }
