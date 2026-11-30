@@ -103,15 +103,15 @@
     var cols = Math.ceil(Math.sqrt(n * W / H));
     var rows = Math.ceil(n / cols);
     var cellW = W / cols, cellH = H / rows;
-    var D = Math.min(cellW * 0.92, cellH * 0.86, 210);
+    var D = Math.min(cellW * 0.92, cellH * 0.8, 200);
     var homes = [];
     var k = 0;
     for (var r = 0; r < rows; r++) {
       var count = Math.floor(n / rows) + (r < n % rows ? 1 : 0);
       var span = W / count;
       for (var c = 0; c < count; c++, k++) {
-        var jx = (frac(k * 0.618034) - 0.5) * Math.min(span - D, 70) * 0.5;
-        var jy = (frac(k * 0.754877 + 0.3) - 0.5) * Math.max(0, cellH - D) * 0.5;
+        var jx = (frac(k * 0.618034) - 0.5) * Math.min(span - D, 90) * 0.9 + (r % 2 ? 0.1 : -0.1) * Math.min(span - D, 90);
+        var jy = (frac(k * 0.754877 + 0.3) - 0.5) * Math.max(0, cellH - D) * 0.9;
         homes.push({ x: clamp((c + 0.5) * span + jx, D / 2 + 4, W - D / 2 - 4), y: clamp((r + 0.5) * cellH + jy, D / 2 + 4, H - D / 2 - 4) });
       }
     }
@@ -514,7 +514,7 @@
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    var amt = reduced ? 0.55 : 0.4 + 0.6 * smooth(0, 1, speed / 1.2);
+    var amt = reduced ? 0.7 : 0.62 + 0.38 * smooth(0, 1, speed / 1.2);
     drawTunnel(t, amt, dt, speed);
     drawMasks(now);
     drawn++;
@@ -842,7 +842,7 @@
     chip.querySelector('i').textContent = o.it.tag;
     b.pic.forEach(function (p) {
       if (p === o) return;
-      p.fall = { vx: (p.x - p.px) * 40 + (p.j % 2 ? 90 : -90), vy: (p.y - p.py) * 40 - 180, rv: (p.j % 2 ? 1 : -1) * (1.2 + p.j * 0.3) };
+      p.fall = { vx: (p.x - p.px) * 40 + (p.j % 2 ? 90 : -90), vy: (p.y - p.py) * 40 - 260, rv: (p.j % 2 ? 1 : -1) * (1.2 + p.j * 0.3) };
       b.fall.push(p);
       p.el.disabled = true;
     });
@@ -1000,7 +1000,7 @@
     }
     for (var f = b.fall.length - 1; f >= 0; f--) {
       var p = b.fall[f], fl = p.fall;
-      fl.vy += 2600 * dt;
+      fl.vy += 1900 * dt;
       p.x += fl.vx * dt; p.y += fl.vy * dt; p.rot += fl.rv * dt;
       p.el.style.transform = 'translate3d(' + Math.round(p.x - p.w / 2) + 'px,' + Math.round(p.y - p.h / 2) + 'px,0) rotate(' + p.rot.toFixed(3) + 'rad)';
       if (p.y - p.h > H) { p.el.hidden = true; b.fall.splice(f, 1); } else moving = true;

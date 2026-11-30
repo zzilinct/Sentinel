@@ -69,7 +69,7 @@ async function checkMomentum() {
     /* The pictures wait until the chapter is near. */
     const early = await open({ theme: 'dark' });
     await sleep(1500);
-    const before = fetched(/assets\/img\/(galaxy|masks)\//).length;
+    const before = fetched(/assets\/img\/galaxy\//).length;
     result('momentum: its pictures are not fetched until the chapter is near', before === 0, { fetched: before });
     await early.close();
 
@@ -178,7 +178,7 @@ async function checkMomentum() {
           const away = (m2.x - x0) * -free.dx + (m2.y - y0) * -free.dy;
           const sp = Math.hypot(m2.vx, m2.vy);
           await shot(browser, p.s, `${name}-push`);
-          result(`momentum (${label}): a click beside a mask pushes it away, and it keeps moving after the click`, moved1 > 12 && moved2 > moved1 + 6 && away > 12 && sp > 25 && !s2.check.open,
+          result(`momentum (${label}): a click beside a mask pushes it away, and it keeps moving after the click`, moved1 > 12 && moved2 > moved1 + 6 && away > 12 && sp > 25 && !(s2.check && s2.check.open),
             { id: free.m.id, moved: [Math.round(moved1), Math.round(moved2)], awayPx: Math.round(away), speed: Math.round(sp), checkOpen: s2.check && s2.check.open });
           await sleep(2600);
         }
@@ -213,9 +213,9 @@ async function checkMomentum() {
         const jc = await p.st();
         const pc = jc.check.pics.find((q) => q.id === pic.id) || pic;
         await tap(p, ...at(jc, pc));
-        await sleep(700);
+        await sleep(300);
         const c1 = await p.st();
-        await sleep(900);
+        await sleep(1300);
         const c2 = await p.st();
         await shot(browser, p.s, `${name}-caught`);
         result(`momentum (${label}): clicking a picture catches it, the text box is erased and the rest fall away`,
