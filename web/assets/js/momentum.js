@@ -556,7 +556,7 @@
   var lastMove = -1e9, heldSeen = null, heldAt = -1e9;
   function busy(now) {
     if (held !== heldSeen) { heldSeen = held; heldAt = now; }
-    return now - started < 4200 || now - lastMove < 1500 || now - heldAt < 700 || kick > 0.02 || now - lastClick < 2500 || wd.energy > 25;
+    return now - started < 4200 || now - lastMove < 1500 || now - heldAt < 700 || kick > 0.02 || now - lastClick < 2500 || wd.energy > 60;
   }
   var govAcc = 0, govN = 0, govSlow = 0;
   function frame(now) {
@@ -1063,7 +1063,7 @@
       var r = host.getBoundingClientRect();
       var b = built;
       return {
-        running: Boolean(raf) || running(), seen: seen, arrived: arrived, reduced: reduced, frames: frames, drawn: drawn, work: work, mobile: W < 640, n: bodies.length, lite: lite,
+        running: Boolean(raf) || running(), seen: seen, arrived: arrived, reduced: reduced, frames: frames, drawn: drawn, work: work, energy: wd.energy, mobile: W < 640, n: bodies.length, lite: lite,
         loaded: items.filter(function (i) { return i.mask; }).length, pics: items.filter(function (i) { return i.pic; }).length,
         stage: { left: r.left, top: r.top, width: W, height: H }, pointer: ptr, held: held ? held.i : null, speed: tunnelSpeed(started ? (performance.now() - started) / 1000 : 0, kick), ph: ph,
         tag: tagEl.classList.contains('is-on') ? tagEl.textContent : '', status: STATUS, line: ink.line,

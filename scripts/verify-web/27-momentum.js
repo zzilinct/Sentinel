@@ -340,7 +340,7 @@ async function checkMomentum() {
         const q2 = await p.st();
         const f2 = q2.frames;
         const q0 = idleMark;
-        result(`momentum (${label}): main-thread cost, at rest and while the pointer pushes (a loose gate; the numbers are the report)`, idle < 0.6 && busy < 0.9 && (q1.frames - q0.frames) / 5 <= (x.phone ? 12 : 18), { restShareOfOneCore: +idle.toFixed(3), restFramesPerSecond: +((q1.frames - q0.frames) / 5).toFixed(1), restMsPerFrame: +((q1.work - q0.work) / Math.max(1, q1.frames - q0.frames)).toFixed(2), pushedShareOfOneCore: +busy.toFixed(3), framesWhilePushed: f2 - f1, pushedMsPerFrame: +((q2.work - q1.work) / Math.max(1, f2 - f1)).toFixed(2) });
+        result(`momentum (${label}): main-thread cost, at rest and while the pointer pushes (a loose gate; the numbers are the report)`, idle < 0.6 && busy < 0.9 && (q1.frames - q0.frames) / 5 <= (x.phone ? 12 : 18), { restShareOfOneCore: +idle.toFixed(3), restFramesPerSecond: +((q1.frames - q0.frames) / 5).toFixed(1), energy: [Math.round(q0.energy), Math.round(q1.energy)], restMsPerFrame: +((q1.work - q0.work) / Math.max(1, q1.frames - q0.frames)).toFixed(2), pushedShareOfOneCore: +busy.toFixed(3), framesWhilePushed: f2 - f1, pushedMsPerFrame: +((q2.work - q1.work) / Math.max(1, f2 - f1)).toFixed(2) });
       }
       await p.close();
     }

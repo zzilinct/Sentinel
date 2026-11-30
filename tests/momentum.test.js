@@ -249,5 +249,5 @@ test('1.22.1: the findings are unseen and out of the way until built, so the jug
   const src = read('web', 'assets', 'js', 'momentum.js');
   assert.match(src, /now - lastMove < 1500/, 'a pointer that has stopped is not busy');
   assert.doesNotMatch(src, /function busy\(now\) \{ return ptr \|\|/);
-  assert.match(src, /wd\.energy > 25/, 'masks still moving are');
+  assert.match(src, /wd\.energy > 60/, 'masks still moving are');
 });
