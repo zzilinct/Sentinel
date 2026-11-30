@@ -19,8 +19,13 @@ const SETUPS = [
   { id: 'desk-dark-gold-still', w: 1366, h: 900, phone: false, scheme: 'dark', accent: 'gold', motion: 'reduce' }
 ];
 const ART = "document.querySelector('.plate .plate__art')";
-// What the dust canvas holds: how many pixels are lit, and how many of them are low (on the floor) and high (where the mask is).
-const DUST = `(() => { const c = ${ART}.querySelector('.dust'); if (!c) return null; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let lit = 0, low = 0, top = 0; for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) if (d[(y * c.width + x) * 4 + 3]) { lit++; if (y > c.height * 0.82) low++; if (y < c.height * 0.4) top++; } return { lit, low, top }; })()`;
+// What the dust canvas holds: how many pixels are lit, how many of them are low (on the floor) and high (where the mask is),
+// and the hue (degrees) of the mean colour of all of them and of the low ones.
+const DUST = `(() => { const c = ${ART}.querySelector('.dust'); if (!c) return null; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+  let lit = 0, low = 0, top = 0; const all = [0, 0, 0, 0], fl = [0, 0, 0, 0];
+  for (let y = 0; y < c.height; y += 2) for (let x = 0; x < c.width; x += 2) { const o = (y * c.width + x) * 4; if (d[o + 3] > 200) { lit++; all[0] += d[o]; all[1] += d[o + 1]; all[2] += d[o + 2]; all[3]++; if (y > c.height * 0.82) { low++; fl[0] += d[o]; fl[1] += d[o + 1]; fl[2] += d[o + 2]; fl[3]++; } if (y < c.height * 0.4) top++; } }
+  const hue = (m) => { if (!m[3]) return null; const r = m[0] / m[3], g = m[1] / m[3], b = m[2] / m[3], mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0; if (mx !== mn) h = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; return Math.round(((h * 60) + 360) % 360); };
+  return { lit, low, top, hue: hue(all), hueLow: hue(fl) }; })()`;
 // The hue (degrees) of the live mask's mean colour, and the status colours as the page has them.
 const HUE = `(() => { const c = ${ART}.querySelector('.mask3d__canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 200) { r += d[i]; g += d[i + 1]; b += d[i + 2]; n++; } if (!n) return null; r /= n; g /= n; b /= n; const mx = Math.max(r, g, b), mn = Math.min(r, g, b); let h = 0; if (mx !== mn) { h = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4; } return Math.round(((h * 60) + 360) % 360); })()`;
 const STATUS = "['--yellow', '--orange', '--red'].map((k) => getComputedStyle(document.documentElement).getPropertyValue(k).trim()).join(' ')";
@@ -55,8 +60,8 @@ async function checkDust() {
       statuses[x.scheme] = statuses[x.scheme] || look.status;
       if (look.status !== statuses[x.scheme]) note.push(`the status colours moved in ${x.accent}: ${look.status} against ${statuses[x.scheme]}`);
       const before = await ev(HUE);
-      // Samples of the dust every 100 ms, from the page itself, so nothing waits on this script.
-      await ev(`window.__dust = []; const t0 = performance.now(); window.__dustTimer = setInterval(() => { window.__dust.push({ t: Math.round(performance.now() - t0), m: ${DUST}, s: window.SentinelDust.state() }); }, 100); true`);
+      // Samples of the dust every 60 ms, from the page itself, so nothing waits on this script.
+      await ev(`window.__dust = []; const t0 = performance.now(); window.__dustTimer = setInterval(() => { window.__dust.push({ t: Math.round(performance.now() - t0), m: ${DUST}, s: window.SentinelDust.state() }); }, 60); true`);
       await ev("document.querySelector('.plate [data-sev=\"yellow\"]').click(); true");
       const box = await ev(`(() => { const r = ${ART}.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
       const upTo = async (T) => { for (let i = 0; i < 120; i++) { const st = await ev('window.SentinelDust.state()'); if (st && st.T >= T) return st; await sleep(50); } return null; };
@@ -74,8 +79,8 @@ async function checkDust() {
       }
 
       await photo('0-press');
-      await upTo(0.45); await photo('1-breaking');
-      await upTo(0.9);
+      await upTo(0.25); await photo('1-breaking');
+      await upTo(0.7);
       // A pointer, or a finger, sweeps through the pile.
       const y = box.y + box.h * 0.9;
       const xs = Array.from({ length: 14 }, (_, i) => box.x + box.w * (0.15 + i * 0.05));
@@ -87,7 +92,7 @@ async function checkDust() {
         for (const px of xs) { await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: px, y, button: 'none' }, s); await sleep(25); }
       }
       await photo('2-swept');
-      await upTo(1.9); await photo('3-rising');
+      await upTo(1.45); await photo('3-rising');
       // Until the dust is gone (the plate is back), then a calm moment, then the live mask.
       let gone = false;
       for (let i = 0; i < 160 && !gone; i++) { gone = !(await ev(`Boolean(${ART}.querySelector('.dust'))`)); if (!gone) await sleep(100); }
@@ -103,15 +108,20 @@ async function checkDust() {
       const last = states[states.length - 1] || {};
       const pushed = Math.max(0, ...states.map((st) => st.pushed));
       const worstMs = Math.max(0, ...states.map((st) => st.maxMs));
+      // The new colour comes while the heap lies on the floor (before anything has been lifted), and the dust that rises is it.
+      const floorTurn = series.some((p) => p.s && p.m && p.s.T > 0.5 && p.s.T < p.s.lift - 0.03 && p.m.low >= p.m.lit * 0.4 && p.m.hueLow !== null && p.m.hueLow >= before + 8);
+      const early = drawn[0] ? drawn[0].m.hue : null;
+      const rising = series.filter((p) => p.s && p.m && p.s.T >= p.s.lift + 0.25 && p.m.hue !== null);
+      const risingNew = rising.length > 0 && rising.every((p) => Math.abs(p.m.hue - after) <= 15);
       const lowShare = drawn.map((p) => p.m.low / Math.max(1, p.m.lit));
       const peak = lowShare.indexOf(Math.max(...lowShare));
       const risen = lowShare.slice(peak + 1).some((v) => v < 0.35);
       const after2 = await ev(STATUS);
       if (after2 !== look.status) note.push('the status colours moved');
       result(`dust (${x.id}): the mask breaks into dust that is drawn, falls, is pushed, rises, and the plate is whole in the new colour`,
-        Boolean(first) && first.lit > 400 && first.low < first.lit * 0.2 && Math.max(...lowShare) >= 0.5 && risen && pushed > 0 && gone
+        Boolean(first) && first.lit > 400 && first.low < first.lit * 0.2 && Math.max(...lowShare) >= 0.5 && risen && floorTurn && risingNew && early !== null && early <= before + 15 && pushed > 0 && gone
           && after - before >= 15 && !/is-dust/.test(classes) && !note.length,
-        { firstFrame: first, floorShareAtPeak: Number(Math.max(...lowShare).toFixed(2)), rose: risen, framesPushedByPointer: pushed, finished: gone, hueBefore: before, hueAfter: after,
+        { firstFrame: first, floorShareAtPeak: Number(Math.max(...lowShare).toFixed(2)), rose: risen, turnedOnTheFloor: floorTurn, dustHueAtFirst: early, hueOfRisingDust: rising.map((p) => p.m.hue).slice(0, 6), framesPushedByPointer: pushed, finished: gone, hueBefore: before, hueAfter: after,
           avgFrameMs: Number(last.avgMs ? last.avgMs.toFixed(2) : -1), worstFrameMs: Number(worstMs.toFixed(1)), particles: last.n, pictures: `dust-${x.id}-0..4.jpg`, note });
       result(`dust (${x.id}): a frame of the effect costs little (measured in the page)`, states.length > 5 && Math.max(...states.map((st) => st.avgMs)) < 12, { avgMs: states.length ? Number(Math.max(...states.map((st) => st.avgMs)).toFixed(2)) : null });
     }

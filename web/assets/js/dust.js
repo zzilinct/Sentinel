@@ -17,10 +17,13 @@
 
   const FLOOR = 0.95;      // the floor, as a share of the plate's height
   const HEAP = 0.07;       // how high the pile stands at its middle, as a share of the height
-  const SPRING = 28;       // the pull of the new mask on a rising particle, and the drag that stops it overshooting
-  const DRAG = 9.5;
-  const LIFT = 1.25;       // seconds of simulated time before the first particle rises
-  const RISE_SPREAD = 0.45;// the pile lifts bottom first over this long
+  const SPRING = 70;       // the pull of the new mask on a rising particle, and the drag that stops it overshooting
+  const DRAG = 15;
+  const LIFT = 1.0;        // seconds of simulated time before the first particle rises
+  const RISE_SPREAD = 0.3; // the pile lifts bottom first over this long
+  const CHANGE = 0.65;     // the heap takes the new colour from the floor up: it starts here, spreads over CHANGE_SPREAD,
+  const CHANGE_SPREAD = 0.25;   // and each grain takes CHANGE_LEN to turn (so it is new before it is lifted)
+  const CHANGE_LEN = 0.3;
 
   /** a, b: { n, x, y, c } sampled column by column, so the i-th of one is near the i-th of the other. */
   function make(a, b, W, H, rand = Math.random) {
@@ -33,7 +36,7 @@
       n, W, H, T: 0, floor: H * FLOOR, done: false,
       x: Float32Array.from(a.x), y: Float32Array.from(a.y), vx: new Float32Array(n), vy: new Float32Array(n),
       hx: new Float32Array(n), hy: new Float32Array(n), yl: new Float32Array(n), rel: new Float32Array(n), up: new Float32Array(n),
-      col: Uint32Array.from(a.c), c1: new Uint32Array(n)
+      col: Uint32Array.from(a.c), c0: Uint32Array.from(a.c), c1: new Uint32Array(n), cs: new Float32Array(n), g: new Uint8Array(n)
     };
     let hy0 = Infinity; let hy1 = -Infinity;
     for (let i = 0; i < b.n; i++) { hy0 = Math.min(hy0, b.y[i]); hy1 = Math.max(hy1, b.y[i]); }
@@ -42,21 +45,30 @@
       const j = Math.min(b.n - 1, Math.floor((i * b.n) / n));
       s.hx[i] = b.x[j]; s.hy[i] = b.y[j]; s.c1[i] = b.c[j];
       // A front sweeps the mask from its top left corner: each particle lets go as it reaches it.
-      s.rel[i] = ((a.y[i] - y0) / bh * 0.7 + (a.x[i] - x0) / bw * 0.3) * 0.6 + rand() * 0.12;
+      s.rel[i] = ((a.y[i] - y0) / bh * 0.7 + (a.x[i] - x0) / bw * 0.3) * 0.35 + rand() * 0.08;
       s.vx[i] = (rand() - 0.5) * 70;
       s.vy[i] = -rand() * 60;
       const m = (a.x[i] - (x0 + x1) / 2) / (bw * 0.9);
-      s.yl[i] = s.floor - H * HEAP * Math.max(0, 1 - m * m) * rand();
+      const h = Math.max(0, 1 - m * m) * rand();
+      s.yl[i] = s.floor - H * HEAP * h;
+      // The lowest grains turn first.
+      s.cs[i] = CHANGE + h * CHANGE_SPREAD + rand() * 0.05;
       // The pile lifts from the bottom of the new mask upward.
       s.up[i] = LIFT + (1 - (b.y[j] - hy0) / hh) * RISE_SPREAD + rand() * 0.1;
     }
     return s;
   }
 
-  /** One step of dt seconds. ptr: { on, x, y, vx, vy } in plate pixels. Sets s.done when every particle is home. */
+  // A colour (packed, opaque) a share u of the way from a to b.
+function mix(a, b, u) {
+  const ch = (sh) => Math.round(((a >>> sh) & 255) * (1 - u) + ((b >>> sh) & 255) * u);
+  return ((255 << 24) | (ch(16) << 16) | (ch(8) << 8) | ch(0)) >>> 0;
+}
+
+/** One step of dt seconds. ptr: { on, x, y, vx, vy } in plate pixels. Sets s.done when every particle is home. */
   function step(s, dt, ptr) {
-    const { n, x, y, vx, vy, hx, hy, yl, rel, up, col, c1 } = s;
-    const g = s.H * 3.2;
+    const { n, x, y, vx, vy, hx, hy, yl, rel, up, col, c0, c1, cs, g: grain } = s;
+    const g = s.H * 5.5;
     const R = s.W * 0.13;
     const R2 = R * R;
     s.T += dt;
@@ -66,8 +78,10 @@
       let ax = 0;
       let ay = 0;
       const rising = s.T >= up[i];
+      grain[i] = 1;
+      const turned = (s.T - cs[i]) / CHANGE_LEN;
+      col[i] = turned >= 1 ? c1[i] : turned > 0 ? mix(c0[i], c1[i], turned) : c0[i];
       if (rising) {
-        col[i] = c1[i];
         ax = SPRING * (hx[i] - x[i]) - DRAG * vx[i];
         ay = SPRING * (hy[i] - y[i]) - DRAG * vy[i];
       } else ay = g;
@@ -95,14 +109,14 @@
       }
       if (x[i] < 0) { x[i] = 0; vx[i] = 0; } else if (x[i] > s.W) { x[i] = s.W; vx[i] = 0; }
       if (rising) {
-        if (Math.abs(hx[i] - x[i]) + Math.abs(hy[i] - y[i]) < 0.6 && Math.abs(vx[i]) + Math.abs(vy[i]) < 8) { x[i] = hx[i]; y[i] = hy[i]; vx[i] = vy[i] = 0; } else away++;
+        if (Math.abs(hx[i] - x[i]) + Math.abs(hy[i] - y[i]) < 0.6 && Math.abs(vx[i]) + Math.abs(vy[i]) < 8) { x[i] = hx[i]; y[i] = hy[i]; vx[i] = vy[i] = 0; grain[i] = 0; } else away++;
       } else away++;
     }
     s.done = away === 0;
     return s.done;
   }
 
-  if (typeof window === 'undefined') { module.exports = { make, step, LIFT, RISE_SPREAD }; return; }
+  if (typeof window === 'undefined') { module.exports = { make, step, LIFT, RISE_SPREAD, CHANGE_SPREAD, CHANGE }; return; }
 
   /* ------------------------------------------------------------------------------ in the page */
 
@@ -161,13 +175,27 @@
     const ctx = cv.getContext('2d');
     const img = ctx.createImageData(cv.width, cv.height);
     const buf = new Uint32Array(img.data.buffer);
-    const draw = (x, y, c, n) => {
+    // A piece still in the mask, or home again in the new one, is a solid block (so the mask is whole); a loose grain is
+    // one device pixel with a soft, round halo of half-strength pixels round it (never over a pixel already lit).
+    const cw = cv.width;
+    const draw = (x, y, c, n, grain) => {
       buf.fill(0);
       for (let i = 0; i < n; i++) {
         const X = (x[i] * dpr) | 0;
         const Y = (y[i] * dpr) | 0;
-        if (X < 0 || Y < 0 || X + sz > cv.width || Y + sz > cv.height) continue;
-        for (let r = 0; r < sz; r++) buf.fill(c[i], (Y + r) * cv.width + X, (Y + r) * cv.width + X + sz);
+        if (grain && grain[i]) {
+          if (X < 1 || Y < 1 || X >= cw - 1 || Y >= cv.height - 1) continue;
+          const o = Y * cw + X;
+          const soft = ((c[i] & 0x00ffffff) | 0x70000000) >>> 0;
+          if (!buf[o - 1]) buf[o - 1] = soft;
+          if (!buf[o + 1]) buf[o + 1] = soft;
+          if (!buf[o - cw]) buf[o - cw] = soft;
+          if (!buf[o + cw]) buf[o + cw] = soft;
+          buf[o] = c[i];
+          continue;
+        }
+        if (X < 0 || Y < 0 || X + sz > cw || Y + sz > cv.height) continue;
+        for (let r = 0; r < sz; r++) buf.fill(c[i], (Y + r) * cw + X, (Y + r) * cw + X + sz);
       }
       ctx.putImageData(img, 0, 0);
     };
@@ -208,7 +236,7 @@
           const t0 = performance.now();
           if (ptr.on) live.pushed++;
           step(s, dt, ptr);
-          draw(s.x, s.y, s.col, s.n);
+          draw(s.x, s.y, s.col, s.n, s.g);
           const took = performance.now() - t0;
           live.frames++; live.ms += took; live.max = Math.max(live.max, took);
           if (s.done || s.T > 6) resolve(); else requestAnimationFrame(tick);
@@ -232,5 +260,5 @@
     if (q && q !== sev) play(card, q);
   }
   // For scripts/verify-web/63-dust.js: how far the dust has got, how many frames the pointer pushed it, and what a frame cost.
-  window.SentinelDust = { play, state: () => (live ? { T: live.s.T, n: live.s.n, pushed: live.pushed, frames: live.frames, avgMs: live.ms / Math.max(1, live.frames), maxMs: live.max } : null) };
+  window.SentinelDust = { play, state: () => (live ? { T: live.s.T, lift: LIFT, n: live.s.n, pushed: live.pushed, frames: live.frames, avgMs: live.ms / Math.max(1, live.frames), maxMs: live.max } : null) };
 })();
