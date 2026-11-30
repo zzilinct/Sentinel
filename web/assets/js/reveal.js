@@ -111,14 +111,14 @@
     ' float rim=smoothstep(.3,.4,v)*(1.-smoothstep(.42,.6,v));',
     ' c+=uC*rim*.26;',
     ' float ma=texture2D(tM,st).a*m;',
-    ' float ea=length(vec2(texture2D(tM,st+vec2(e.x*2.,0.)).a-texture2D(tM,st-vec2(e.x*2.,0.)).a,texture2D(tM,st+vec2(0.,e.y*2.)).a-texture2D(tM,st-vec2(0.,e.y*2.)).a));',
+    ' vec2 ee=vec2(.0035,.0029);float ea=length(vec2(texture2D(tM,st+vec2(ee.x,0.)).a-texture2D(tM,st-vec2(ee.x,0.)).a,texture2D(tM,st+vec2(0.,ee.y)).a-texture2D(tM,st-vec2(0.,ee.y)).a));',
     ' float ph=dot(st,vec2(.82,.57))*13.+uTilt.x*2.6+uTilt.y*1.7;',
     ' float glint=pow(max(0.,sin(ph)),28.);',
     ' float scan=.5+.5*sin(6.2832*st.y*uH/3.);',
     ' vec3 hot=mix(uC,vec3(1.),.45);',
     ' c+=hot*(glint*.34+(.5+.5*sin(ph*.3))*.04)*ma;',
     ' c*=1.-.07*scan*ma;',
-    ' c+=uC*ea*m*(.55+.25*sin(uT*1.3))*.9;',
+    ' c+=uC*ea*m*(.6+.2*sin(uT*1.3))*.55;',
     ' gl_FragColor=vec4(c,1.);',
     '}'
   ].join('\n');
