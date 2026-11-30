@@ -643,6 +643,8 @@
     const floor = $('.flip__floor', flip);
     const front = $$('.flip__face--a img', flip);
     const items = $$('.flip__item', flip);
+    // The body between the two faces: 21 slices of the mask's own outline (home.css .flip__slice), made here, not in the page.
+    for (let k = -10; k <= 10; k++) plate.insertBefore(Object.assign(document.createElement('i'), { className: 'flip__slice' }), $('.flip__face--b', flip)).style.setProperty('--k', k);
     const EDGE = 0.07;   // how much of the scroll one turn takes, either side of its colour change
     const smooth = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
     let aim = 0;

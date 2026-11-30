@@ -48,6 +48,9 @@ const LOOK = `(async (p, still) => {
     nz: Number(nz().toFixed(3)), calm: f.classList.contains('is-calm'), on: f.dataset.on, status: on && on.dataset.status, words: on && on.querySelector('.flip__say').textContent,
     seen: imgs.length, src: img ? img.getAttribute('src').replace(/.*\\//, '') : '', loaded: Boolean(img && img.complete && img.naturalWidth > 0),
     inside: Boolean(r && r.width > 40 && r.height > 40 && r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1),
+    // How wide the plate's body shows (all its slices together) and how wide one face is: a solid piece keeps width edge-on.
+    body: (() => { const r = [...f.querySelectorAll('.flip__slice')].map((e) => e.getBoundingClientRect()); return r.length ? Number((Math.max(...r.map((q) => q.right)) - Math.min(...r.map((q) => q.left))).toFixed(1)) : 0; })(),
+    stage: Number(f.querySelector('.flip__stage').getBoundingClientRect().width.toFixed(1)),
     inline: plate.style.transform, faces
   };
 })`;
@@ -88,14 +91,22 @@ async function checkFlip() {
         if (stop.level === 1 && !still) {
           // Edge-on at the change: half way between the first and second colour.
           const mid = await ev(`(${LOOK})(0.3333, false)`);
-          got.push({ at: 'change', ok: Math.abs(mid.nz) < 0.25, nz: mid.nz });
+          got.push({ at: 'change', ok: Math.abs(mid.nz) < 0.25 && mid.body >= mid.stage * 0.05, nz: mid.nz, body: mid.body });
           await ev(`(${LOOK})(0.5, false)`);
         }
         await shot(browser, s, `flip-${x.id}-${stop.level}`);
+        if (stop.level === 0 && !still && x.id !== 'phone-dark-gold-still') {
+          // The turn itself: five frames through the first change, 130 ms apart, as the plate catches up with the scroll.
+          for (const [i, p] of [0.28, 0.31, 0.3333, 0.355, 0.39].entries()) {
+            await ev(`(() => { const f = document.querySelector('[data-flip]'); scrollTo({ top: scrollY - f.getBoundingClientRect().top + ${p} * (f.offsetHeight - innerHeight), behavior: 'instant' }); return true; })()`);
+            await sleep(130);
+            await shot(browser, s, `flip-${x.id}-turn-${i}`);
+          }
+        }
         got.push({ at: stop.status, bad: judge(stop, m, still), m: { nz: m.nz, on: m.on, src: m.src } });
       }
       const bad = got.filter((g) => (g.bad && g.bad.length) || g.ok === false);
-      result(`flip: ${x.id}: the plate turns to each colour and shows its own words and picture${still ? ' (still: no turn, the pictures take turns)' : ''}`, bad.length === 0, bad.length ? bad : got.map((g) => `${g.at}: ${g.m ? `faces ${g.m.nz}, ${g.m.src}` : `edge-on ${g.nz}`}`));
+      result(`flip: ${x.id}: the plate turns to each colour and shows its own words and picture${still ? ' (still: no turn, the pictures take turns)' : ''}`, bad.length === 0, bad.length ? bad : got.map((g) => `${g.at}: ${g.m ? `faces ${g.m.nz}, ${g.m.src}` : `edge-on ${g.nz}, body ${g.body} px`}`));
 
       // The control: the same measurement with the plate's turn taken away must be caught.
       await ev(`(() => { const st = document.createElement('style'); st.id = 'flip-control'; st.textContent = '${still ? '.flip__face--b { opacity: 0 !important; }' : '.flip__plate { transform: none !important; }'}'; document.head.append(st); return true; })()`);
@@ -104,6 +115,13 @@ async function checkFlip() {
       const caught = control.some((b) => b.length);
       result(`flip: ${x.id}: with the ${still ? "second picture's turn" : "plate's turn"} taken away the check fails (it can see the effect missing)`, caught, control.map((b) => b.join('; ') || 'nothing wrong'));
       await ev(`document.getElementById('flip-control').remove(); true`);
+      if (!still) {
+        // And with the body's slices taken away (the plate still turning), edge-on it must be seen to have no body.
+        await ev(`(() => { const st = document.createElement('style'); st.id = 'flip-control'; st.textContent = '.flip__slice { display: none !important; }'; document.head.append(st); return true; })()`);
+        const mid = await ev(`(${LOOK})(0.3333, false)`);
+        result(`flip: ${x.id}: with the body taken away the check fails (a flat sheet is caught edge-on)`, !(mid.body >= mid.stage * 0.05), `edge-on body ${mid.body} px of ${mid.stage}`);
+        await ev(`document.getElementById('flip-control').remove(); true`);
+      }
     }
   } finally { await close(); files.server.close(); }
 }
