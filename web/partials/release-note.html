@@ -1,40 +1,46 @@
-<!-- Generated from changelog/1.21.5.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.21.5">
+<!-- Generated from changelog/1.22.0.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.22.0">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.21.5 Argus</h2>
-    <p class="relnote__lead">Your colour reaches the real app window, and marks follow a Page Down.</p>
+    <h2 id="relnote-title">New in Sentinel 1.22.0 Argus</h2>
+    <p class="relnote__lead">Safer updates and downloads, a companion that checks on your device, and a calmer Settings.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
       <div class="relnote__groups">
         <section>
-          <h3>Your colour</h3>
+          <h3>Updates</h3>
           <ul>
-            <li>Your colour now reaches the real app window: the title bar, the side bar, the Check button, the tray and the taskbar.</li>
-            <li>The delicate-scan digits follow your colour.</li>
+            <li>If an update will not start properly, Sentinel goes back to the last version that worked and skips the bad one. The kept copy is checked by its fingerprint before it runs.</li>
           </ul>
         </section>
         <section>
-          <h3>The website</h3>
+          <h3>Downloads</h3>
           <ul>
-            <li>The phone bottom bar keeps its icons and names on one line.</li>
-            <li>The hero name no longer slides when fonts arrive.</li>
-            <li>Blueprint labels stay off the words at Larger text.</li>
+            <li>Files unpacked from downloaded archives, and files saved to your browser's own download folder, are checked like any other download, including scripts and shortcuts.</li>
           </ul>
         </section>
         <section>
-          <h3>Search results and updates</h3>
+          <h3>The browser companion</h3>
           <ul>
-            <li>Marks follow a Page Down after the page has been quiet.</li>
-            <li>If an update's leftover installer is still busy, the downloaded update is cleared again shortly after instead of being left behind.</li>
+            <li>It checks known threat sites and fake brand addresses on your own device, without asking Sentinel's scanner.</li>
+            <li>The threat list it uses is downloaded once an hour.</li>
+            <li>A site you open by hand can still be reached by the browser before Sentinel replaces the page.</li>
+            <li>When Sentinel cannot reach its scanner, it says so plainly instead of showing protected, and search results say they could not be checked.</li>
           </ul>
         </section>
         <section>
-          <h3>Behind the scenes</h3>
+          <h3>Detection</h3>
           <ul>
-            <li>A new check photographs the real app window in five colours.</li>
-            <li>Detection is now also scored with no list loaded, with a fingerprint of the verdicts and the list snapshot dates, so releases compare.</li>
-            <li>A flaky colour check and the honest-sites check were made steady at their causes.</li>
+            <li>Every release is held to fixed accuracy numbers.</li>
+            <li>Ordinary developer sites and previews on free hosting are no longer marked.</li>
+            <li>The companion can spot a copied sign-in page by reading a few yes-or-no facts about the page on your computer. The facts sent are only yes or no and a brand name, never page text.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Settings</h3>
+          <ul>
+            <li>A short list of sections, each its own page, and every old link still works.</li>
+            <li>Appearance puts colour, theme and text size in one place, with a live preview that fades when the colour changes.</li>
           </ul>
         </section>
       </div>
