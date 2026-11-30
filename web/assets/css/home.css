@@ -409,7 +409,7 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
 .flip__list { list-style: none; margin: 0; padding: 0 24px; display: grid; gap: 12vh; max-width: 1100px; margin-inline: auto; }
 .flip__item { max-width: 34ch; }
 .flip__item span { display: table; margin: 0 0 18px; padding: 6px 16px; border-radius: 999px; font: 500 var(--t-note) var(--sans); color: var(--c-ink, var(--c)); background-color: var(--c-wash, transparent); box-shadow: var(--press); }
-.flip__item h3 { margin: 0 0 14px; font: 400 var(--t-d0)/1.04 var(--display); color: var(--c-ink, var(--c)); text-shadow: 0 0 80px color-mix(in srgb, var(--c) 35%, transparent); }
+.flip__say { display: block; margin: 0 0 14px; font: 400 var(--t-d0)/1.04 var(--display); color: var(--c-ink, var(--c)); text-shadow: 0 0 80px color-mix(in srgb, var(--c) 35%, transparent); }
 .flip__item p { margin: 0; font: 400 var(--t-body)/1.55 var(--sans); color: var(--text-2); }
 .js:not(.no-io) .flip { height: 300vh; }
 .js:not(.no-io) .flip__stick { position: sticky; top: 0; height: 100vh; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 4vw; padding-inline: max(24px, 6vw); }

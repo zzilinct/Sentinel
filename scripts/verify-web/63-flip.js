@@ -45,7 +45,7 @@ const LOOK = `(async (p, still) => {
   for (let i = 0; i < 50 && img && !img.complete; i++) await new Promise((r) => setTimeout(r, 100));
   const r = img && img.getBoundingClientRect();
   return {
-    nz: Number(nz().toFixed(3)), calm: f.classList.contains('is-calm'), on: f.dataset.on, status: on && on.dataset.status, words: on && on.querySelector('h3').textContent,
+    nz: Number(nz().toFixed(3)), calm: f.classList.contains('is-calm'), on: f.dataset.on, status: on && on.dataset.status, words: on && on.querySelector('.flip__say').textContent,
     seen: imgs.length, src: img ? img.getAttribute('src').replace(/.*\\//, '') : '', loaded: Boolean(img && img.complete && img.naturalWidth > 0),
     inside: Boolean(r && r.width > 40 && r.height > 40 && r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1),
     inline: plate.style.transform, faces
