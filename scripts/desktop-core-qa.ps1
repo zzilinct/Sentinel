@@ -320,6 +320,8 @@ if ($Part -eq 'install') {
   [void](Until 30 { (Info 'info()').live.active })
   Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
   Page '/app/protection'
+  # The page's own controls are drawn once the app has answered (async): wait for the button, as a person does.
+  [void](Until 20 { (Cdp '127.0.0.1:4782' "Boolean(document.querySelector('[data-live-toggle]'))").value -eq $true })
   $h0 = @(Helpers).Count
   [void](Cdp '127.0.0.1:4782' "(document.querySelector('[data-live-toggle]').click(), 1)")
   $off = Until 15 { -not (Info 'info()').live.active }

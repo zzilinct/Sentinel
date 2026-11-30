@@ -175,9 +175,18 @@ function Front($proc) {
   $script:p = $null
   [void](Until 40 { $script:p = Get-Process $proc -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1; [bool]$script:p })
   if (-not $script:p) { Say "no window for $proc"; return $false }
-  [K]::Tap(0x12); [K]::ShowWindow($script:p.MainWindowHandle, 3) | Out-Null; [K]::SetForegroundWindow($script:p.MainWindowHandle) | Out-Null
-  Start-Sleep 1
-  return [K]::GetForegroundWindow() -eq $script:p.MainWindowHandle
+  # Windows sometimes keeps the window that was in front (a notification's host, the app's own window) for a moment longer:
+  # asked again, a few times, it hands the front over; when it never does, say who holds it.
+  for ($try = 1; $try -le 4; $try++) {
+    $script:p = Get-Process $proc -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+    if (-not $script:p) { Start-Sleep 1; continue }
+    [K]::Tap(0x12); [K]::ShowWindow($script:p.MainWindowHandle, 3) | Out-Null; [K]::SetForegroundWindow($script:p.MainWindowHandle) | Out-Null
+    Start-Sleep 1
+    if ([K]::GetForegroundWindow() -eq $script:p.MainWindowHandle) { return $true }
+  }
+  $fp = 0; [void][K]::GetWindowThreadProcessId([K]::GetForegroundWindow(), [ref]$fp)
+  Say "front: $proc never got the front; it is held by $((Get-Process -Id $fp -ErrorAction SilentlyContinue).ProcessName)"
+  return $false
 }
 # Edge on its own, in front. Started while the last Edge is still closing, the new one hands its page to the dying one
 # and no window comes (my-sites-real-site, and the screen check reading the last section's shop): so every Edge is gone
