@@ -96,7 +96,7 @@
 
   /* ------------------------------------------------------------- the pure parts */
 
-  var PHY = { drag: 0.9, spin: 1.1, spring: 0.55, push: 3000, reach: 150, swipe: 3.2, restitution: 0.72, wall: 0.55, shove: 560, blast: 480, bob: 16, bobHz: 0.33, hit: 0.42 };
+  var PHY = { drag: 0.9, spin: 1.1, spring: 0.55, push: 3000, reach: 150, swipe: 3.2, restitution: 0.72, wall: 0.55, shove: 560, blast: 480, bob: 14, bobHz: 0.33, hit: 0.42 };
 
   /** Where each of n masks rests, and their size (the longest side), for a stage W x H: rows of an even count, a little off the grid. */
   function layout(W, H, n) {
@@ -184,7 +184,7 @@
     for (i = 0; i < B.length; i++) {
       b = B[i];
       if (b.t < 0.2) continue;
-      var m = b.r * b.sc * 1.15 + 4;
+      var m = b.r * b.sc * 0.9 + 2;
       if (b.x < m) { b.x = m; b.vx = Math.abs(b.vx) * PHY.wall; } else if (b.x > w.W - m) { b.x = w.W - m; b.vx = -Math.abs(b.vx) * PHY.wall; }
       if (b.y < m) { b.y = m; b.vy = Math.abs(b.vy) * PHY.wall; } else if (b.y > w.H - m) { b.y = w.H - m; b.vy = -Math.abs(b.vy) * PHY.wall; }
     }
