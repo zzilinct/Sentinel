@@ -114,13 +114,14 @@
     ' c+=uC*rim*.26;',
     ' float ma=texture2D(tM,st).a*m;',
     ' vec2 ee=vec2(.0035,.0029);float ea=length(vec2(texture2D(tM,st+vec2(ee.x,0.)).a-texture2D(tM,st-vec2(ee.x,0.)).a,texture2D(tM,st+vec2(0.,ee.y)).a-texture2D(tM,st-vec2(0.,ee.y)).a));',
-    // a thin sheen band that slides with the tilt, its hue turning a little (about 30 degrees) around the accent
+    // a thin sheen band that slides with the tilt, its hue turning a little (about 30 degrees) around the accent; mixed in, not
+    // added, because added light vanishes on the white mask
     ' float ph=dot(st,vec2(.82,.57))/.11+uTilt.x*1.9+uTilt.y*1.2;',
     ' float d=abs(fract(ph/6.2832)-.5)*2.;',
     ' float band=1.-smoothstep(0.,.09,d),soft=1.-smoothstep(0.,.5,d);',
     ' vec3 cH=clamp(rot(uC,sin(ph*.5)*.5+uTilt.x*.3),0.,1.);',
-    ' vec3 hot=mix(cH,vec3(1.),.35);',
-    ' c+=hot*(band*.62+soft*.14)*ma*uS;',
+    ' vec3 hot=mix(cH,vec3(1.),.12);',
+    ' c=mix(c,hot,clamp(band*.7+soft*.14,0.,1.)*ma*uS);',
     // scan lines: one dark line in three pixels
     ' float lines=smoothstep(.55,.75,fract(st.y*uH/3.));',
     ' c*=1.-.2*lines*ma*uS;',
