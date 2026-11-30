@@ -474,6 +474,7 @@
   }
 
   function drawMasks(now) {
+    return;   // MUTATION for the proof run: the masks are not drawn
     var order = bodies.slice().sort(function (p, q) { return (p === held) - (q === held) || p.sc - q.sc; });
     for (var i = 0; i < order.length; i++) {
       var b = order[i];
