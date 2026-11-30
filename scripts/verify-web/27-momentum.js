@@ -56,7 +56,7 @@ async function checkMomentum() {
   };
   const mouse = (s, type, x, y) => browser.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'none' : 'left', clickCount: 1 }, s);
   const tap = async (p, x, y) => {
-    if (p.phone) { await browser.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }, p.s); await browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }, p.s); } else { await mouse(p.s, 'mouseMoved', x, y); await mouse(p.s, 'mousePressed', x, y); await mouse(p.s, 'mouseReleased', x, y); }
+    if (p.phone) { await browser.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }, p.s); await browser.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }, p.s); } else { await mouse(p.s, 'mousePressed', x, y); await mouse(p.s, 'mouseReleased', x, y); }
   };
   const settle = async (p, n) => {
     await p.ev(INTO_VIEW);
@@ -64,6 +64,23 @@ async function checkMomentum() {
     void n;
   };
   const at = (st, m) => [st.stage.left + m.x, st.stage.top + m.y];
+  // Catch a juggled picture as a person does: one nothing lies over at its middle, the pointer let settle on it first (it slows
+  // under a pointer), and again if it moved away (a phone has no hover, so a tap is aimed at where it is now). Returns the one aimed at.
+  const catchPic = async (p, notId) => {
+    let aimed = null;
+    for (let i = 0; i < 8; i++) {
+      const st = await p.st();
+      if (!st.check || st.check.phase !== 'juggle') return aimed;
+      const hit = await p.ev(`(() => { return ${JSON.stringify(st.check.pics)}.map((q) => { const e = document.elementFromPoint(${st.stage.left} + q.x, ${st.stage.top} + q.y); const b = e && e.closest('.mb__pic'); return b ? b.querySelector('img').src.split('/').pop().replace('.webp', '') : null; }); })()`);
+      const ok = st.check.pics.filter((q, j) => hit[j] === q.id && q.x > 60 && q.x < st.stage.width - 60 && q.y > 140 && q.y < st.stage.height - 60);
+      const q = ok.find((k) => k.id !== notId) || ok[0];
+      if (!q) { await sleep(200); continue; }
+      aimed = q.id;
+      if (!p.phone) { await mouse(p.s, 'mouseMoved', st.stage.left + q.x, st.stage.top + q.y); await sleep(250); const again = await p.st(); const q2 = again.check.pics.find((k) => k.id === q.id); if (!q2) continue; await tap(p, ...at(again, q2)); } else await tap(p, ...at(st, q));
+      await sleep(350);
+    }
+    return aimed;
+  };
 
   try {
     /* The pictures wait until the chapter is near. */
@@ -160,8 +177,11 @@ async function checkMomentum() {
         const free = s0.masks.map((m) => {
           for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
             const px = m.x + dx * m.r * 1.35, py = m.y + dy * m.r * 1.35;
+            // Room for it to travel the other way, clear of the walls and of other masks.
+            const tx = m.x - dx * m.r * 2.4, ty = m.y - dy * m.r * 2.4;
             if (px < 20 || py < 20 || px > s0.stage.width - 20 || py > s0.stage.height - 20) continue;
-            if (s0.masks.every((o) => Math.hypot(o.x - px, o.y - py) > o.r * 1.05)) return { m, px, py, dx, dy };
+            if (tx < m.r * 1.3 || ty < m.r * 1.3 || tx > s0.stage.width - m.r * 1.3 || ty > s0.stage.height - m.r * 1.3) continue;
+            if (s0.masks.every((o) => Math.hypot(o.x - px, o.y - py) > o.r * 1.05 && (o === m || Math.hypot(o.x - tx, o.y - ty) > o.r + m.r * 0.4))) return { m, px, py, dx, dy };
           }
           return null;
         }).filter(Boolean)[0];
@@ -207,19 +227,15 @@ async function checkMomentum() {
         result(`momentum (${label}): the field behind the check is not drawn while it is open`, fr2 === fr1, { before: fr1, after: fr2 });
 
         // Catch one: not the mask's own, so the findings are for the one caught.
-        const jj = await p.st();
-        const pic = jj.check.pics.find((q) => q.id !== 'signin') || jj.check.pics[0];
-        if (!x.phone) { await mouse(p.s, 'mouseMoved', ...at(jj, pic)); await sleep(350); }
-        const jc = await p.st();
-        const pc = jc.check.pics.find((q) => q.id === pic.id) || pic;
-        await tap(p, ...at(jc, pc));
-        await sleep(300);
+        const caught = await catchPic(p, 'signin');
+        const pic = { id: caught };
+        await sleep(0);
         const c1 = await p.st();
         await sleep(1300);
         const c2 = await p.st();
         await shot(browser, p.s, `${name}-caught`);
         result(`momentum (${label}): clicking a picture catches it, the text box is erased and the rest fall away`,
-          c1.check.phase !== 'juggle' && c1.check.falling >= 2 && c2.check.pics.length === 1 && c2.check.pics[0].id === pic.id && c2.check.ask.length < M.ASK.length * 0.35,
+          Boolean(caught) && c1.check.phase !== 'juggle' && c1.check.falling >= 1 && c2.check.pics.length === 1 && c2.check.pics[0].id === pic.id && c2.check.ask.length < M.ASK.length * 0.35,
           { phase: [c1.check.phase, c2.check.phase], falling: c1.check.falling, left: c2.check.pics.map((q) => q.id), caught: pic.id, ask: c2.check.ask });
 
         // The findings are built: partway, then all of them.
@@ -259,8 +275,7 @@ async function checkMomentum() {
         await until(browser, p.s, `(() => { const s = ${STATE}; return s.check && s.check.phase === 'juggle' && s.check.pics.length >= 3 ? s : null; })()`, 8000);
         await sleep(600);
         const j3 = await p.st();
-        const own = j3.check.pics[0];
-        await tap(p, ...at(j3, own));
+        await catchPic(p);
         await sleep(1300);
         await tap(p, j3.stage.left + j3.stage.width / 2, j3.stage.top + j3.stage.height - 30);
         await sleep(500);

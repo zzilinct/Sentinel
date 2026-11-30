@@ -421,7 +421,7 @@
       var um = frac(ph + m / rings);
       if (prevRing[m] !== undefined && um < prevRing[m]) tunnel.gen[m]++;
       prevRing[m] = um;
-      var fade = smooth(0, 0.16, um) * (1 - smooth(0.82, 1, um)) * amt;
+      var fade = smooth(0, 0.16, um) * (1 - smooth(0.5, 0.86, um)) * amt;
       if (fade < 0.01) continue;
       var pr = project(0, um, rMax);
       ctx.beginPath();
@@ -658,7 +658,7 @@
     var b = bodies[i];
     press(b, b.x, b.y + b.r);
   });
-  host.addEventListener('keydown', function (e) { if (e.key === 'Escape' && built && built.open) closeBuild(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && built && built.open) closeBuild(); });
 
   /* ------------------------------------------------------------- the check */
 
@@ -694,7 +694,6 @@
       if (b.phase === 'building') finishNow();
       else if (b.phase === 'done' && !e.target.closest('.mb__shot, .mb__panel, .mb__chip')) closeBuild();
     });
-    root_.addEventListener('keydown', function (e) { if (e.key === 'Escape') { e.stopPropagation(); closeBuild(); } });
     return b;
   }
 
@@ -851,18 +850,18 @@
     b.landAt = t;
     var s = plan.shot, pn = plan.panel;
     var after = function (at, fn) { b.steps.push({ at: (t - b.t0) / 1000 + at, run: fn }); };
-    after(0.35, function () { curTo(0, s.x + 8, s.y + 8); curTo(1, pn.x + 12, pn.y + 90); curTo(2, pn.x + 12, pn.y + 40); b.ask.classList.add('is-out'); });
+    after(0.35, function () { curTo(0, s.x + 8, s.y + 8); curTo(1, pn.x + pn.w - 60, pn.y + 90); curTo(2, pn.x + pn.w - 60, pn.y + 40); b.ask.classList.add('is-out'); });
     after(0.85, function () { o.el.hidden = true; b.shot.classList.add('is-in'); b.panel.classList.add('is-in'); b.phase = 'building'; typeTitle(); });
     var f = FOUND[o.it.id];
     var at = 1.0;
     f.flags.forEach(function (fl, i) {
       var k = plan.shot.w / PIC_W;
-      after(at, function () { curTo(0, plan.shot.x + fl[0] * k, plan.shot.y + fl[1] * k); });
+      after(at, function () { curTo(0, plan.shot.x + (fl[0] + fl[2]) * k + 4, plan.shot.y + fl[1] * k - 2); });
       after(at + 0.4, function () { b.flags.children[i].classList.add('is-in'); });
       after(at + 0.55, function () {
         var row = b.rows.children[i]; row.classList.add('is-in');
         var rect = row.getBoundingClientRect(), hr = host.getBoundingClientRect();
-        curTo(2, rect.left - hr.left + 16, rect.top - hr.top + 30);
+        curTo(2, Math.min(rect.right - hr.left + 6, W - 70), rect.top - hr.top + 4);
         b.typers.push({ el: row.querySelector('.mb__line'), text: fl[5], start: now(), cps: 70 });
       });
       at += 1.05;
@@ -870,7 +869,7 @@
     after(at + 0.2, function () {
       var rect = b.link.getBoundingClientRect(), hr = host.getBoundingClientRect();
       b.link.classList.add('is-in');
-      curTo(1, rect.left - hr.left + 60, rect.top - hr.top + 14);
+      curTo(1, Math.min(rect.right - hr.left + 6, W - 70), rect.top - hr.top + 8);
       b.typers.push({ el: b.link.lastChild, text: f.link[1].join(''), start: now(), cps: 60 });
     });
     after(at + 1.5, function () { b.verdict.classList.add('is-in'); b.note.classList.add('is-in'); });
@@ -981,7 +980,7 @@
       cur.forEach(function (c, k) { var cc = b.cur[k]; cc.x = c.x; cc.y = c.y; cc.el.classList.add('is-on'); cc.el.style.transform = 'translate3d(' + Math.round(c.x) + 'px,' + Math.round(c.y) + 'px,0)'; });
       b.pic.forEach(function (p) {
         p.clock += dt * (p.hot ? 0.06 : 1);
-        var q = juggle(p.j, p.clock, cur, 2.2);
+        var q = juggle(p.j, p.clock, cur, coarse ? 3.1 : 2.2);
         p.px = p.x; p.py = p.y;
         p.x = q.x; p.y = q.y; p.rot = q.rot;
         p.el.style.transform = 'translate3d(' + Math.round(p.x - p.w / 2) + 'px,' + Math.round(p.y - p.h / 2) + 'px,0) rotate(' + p.rot.toFixed(3) + 'rad)';
