@@ -284,7 +284,9 @@
     if (reduced) { freezeStill(); } else wake();
   });
   var coarse = matchMedia('(pointer: coarse)').matches;
-  var IDLE_MS = coarse ? 66 : 33;
+  // A quiet field only drifts (the masks float, the tunnel creeps), so it is drawn fifteen times a second (ten on a phone) and the
+  // page's main thread and the battery get the rest; a pointer, a click, a scroll or the arrival draws every frame the browser offers.
+  var IDLE_MS = coarse ? 100 : 66;
 
   var items = Array.prototype.map.call(listEl.querySelectorAll('button'), function (b, i) {
     var kind = b.dataset.kind, tint = b.dataset.tint, finish = b.dataset.finish;
@@ -300,7 +302,7 @@
   var seen = false, arrived = false, started = 0, raf = 0, last = 0, lastDraw = 0, frames = 0, drawn = 0;
   var ptr = null, client = null, ptrPrev = null;
   var held = null, focused = false, lastClick = -1e9;
-  var kick = 0, ph = 0.37, lite = false, frozen = false;
+  var kick = 0, ph = 0.37, lite = false, frozen = false, work = 0;   // work: ms spent in the frames drawn (script and canvas commands)
   var near = false;
 
   /* -------------------------------------------------------------- pictures */
@@ -564,6 +566,7 @@
     if (lastDraw && now - lastDraw < IDLE_MS - 4 && !busy(now)) return;
     var dt = lastDraw ? Math.min(0.1, (now - lastDraw) / 1000) : 1 / 60;
     lastDraw = now;
+    var w0 = performance.now();
     var t = (now - started) / 1000;
     kick *= Math.exp(-dt / 0.7);
     var speed = tunnelSpeed(t, kick);
@@ -578,6 +581,7 @@
     bodies.forEach(function (b) { b.hv += (((b === held) ? 1 : 0) - b.hv) * ease(dt, 0.12); });
     draw(now, t, speed, dt);
     frames++;
+    work += performance.now() - w0;
   }
   function wake() { if (!raf && running()) raf = requestAnimationFrame(frame); }
 
@@ -705,7 +709,8 @@
     built.shot.style.cssText = 'left:' + s.x + 'px;top:' + s.y + 'px;width:' + s.w + 'px;height:' + s.h + 'px';
     built.panel.style.cssText = 'left:' + p.x + 'px;top:' + p.y + 'px;width:' + p.w + 'px;max-height:' + Math.max(120, p.h) + 'px';
     var askW = Math.min(W - 32, 560);
-    built.ask.style.cssText = 'left:' + Math.round((W - askW) / 2) + 'px;top:64px;width:' + askW + 'px';
+    var askTop = W < 640 ? 88 : 64;
+    built.ask.style.cssText = 'left:' + Math.round((W - askW) / 2) + 'px;top:' + askTop + 'px;width:' + askW + 'px';
     built.askDim.textContent = Math.round(askW) + ' × 56';
     // Each finding keeps the room its words will need, so nothing below it shifts while they are typed.
     var lines = built.rows.querySelectorAll('.mb__line').length ? Array.prototype.slice.call(built.rows.querySelectorAll('.mb__line')) : [];
@@ -714,7 +719,7 @@
       lines.forEach(function (ln, i) { reserve(ln, fi.flags[i][5]); });
       reserve(built.link.lastChild, fi.link[1].join(''));
     }
-    var area = { top: 64 + 56 + 24, bottom: H - 24 };
+    var area = { top: askTop + 56 + 24, bottom: H - 24 };
     cursorBox = { cx: W / 2, cy: (area.top + area.bottom) / 2 + 10, rx: Math.min(W * 0.34, 440), ry: Math.max(40, Math.min((area.bottom - area.top) * 0.34, 150)) };
     if (built.pic.length) { var pw = picSize(); built.pic.forEach(function (p_) { p_.el.style.width = pw.w + 'px'; p_.el.style.height = pw.h + 'px'; p_.w = pw.w; p_.h = pw.h; }); }
     // The frames' sizes, as drawn, read as the tags on them.
@@ -753,7 +758,7 @@
     fillCase(it);
     layoutCase();
     host.classList.add('is-checking');
-    frozenSoon = performance.now();
+    inView();
     var instant = reduced;
     if (instant) { b.root.classList.add('is-open', 'is-final'); finalState(); b.close.focus({ preventScroll: true }); wakeBuild(); return; }
     // The field has a moment to take the shove, then the check comes over it.
@@ -772,8 +777,13 @@
     }, 420);
     setTimeout(function () { if (b.open) { frozen = true; } }, 1000);
   }
-  var frozenSoon = 0;
   function now() { return performance.now(); }
+  // The check is built to fill the stage: if the page's own bar covers its top (or the viewport cuts its bottom), the page eases to it.
+  function inView() {
+    var r = host.getBoundingClientRect(), bar = 84;
+    var by = r.top < bar ? r.top - bar : r.bottom > innerHeight && r.height <= innerHeight - bar ? r.bottom - innerHeight : 0;
+    if (by) scrollBy({ top: by, behavior: reduced ? 'instant' : 'smooth' });
+  }
 
   function fillCase(it) {
     var b = built, f = FOUND[it.id];
@@ -1045,7 +1055,7 @@
       var r = host.getBoundingClientRect();
       var b = built;
       return {
-        running: Boolean(raf) || running(), seen: seen, arrived: arrived, reduced: reduced, frames: frames, drawn: drawn, mobile: W < 640, n: bodies.length, lite: lite,
+        running: Boolean(raf) || running(), seen: seen, arrived: arrived, reduced: reduced, frames: frames, drawn: drawn, work: work, mobile: W < 640, n: bodies.length, lite: lite,
         loaded: items.filter(function (i) { return i.mask; }).length, pics: items.filter(function (i) { return i.pic; }).length,
         stage: { left: r.left, top: r.top, width: W, height: H }, pointer: ptr, held: held ? held.i : null, speed: tunnelSpeed(started ? (performance.now() - started) / 1000 : 0, kick), ph: ph,
         tag: tagEl.classList.contains('is-on') ? tagEl.textContent : '', status: STATUS, line: ink.line,

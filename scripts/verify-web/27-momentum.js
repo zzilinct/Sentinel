@@ -66,17 +66,21 @@ async function checkMomentum() {
   const at = (st, m) => [st.stage.left + m.x, st.stage.top + m.y];
   // Catch a juggled picture as a person does: one nothing lies over at its middle, the pointer let settle on it first (it slows
   // under a pointer), and again if it moved away (a phone has no hover, so a tap is aimed at where it is now). Returns the one aimed at.
+  const catchLog = [];
   const catchPic = async (p, notId) => {
     let aimed = null;
+    catchLog.length = 0;
     for (let i = 0; i < 8; i++) {
       const st = await p.st();
       if (!st.check || st.check.phase !== 'juggle') return aimed;
       const hit = await p.ev(`(() => { return ${JSON.stringify(st.check.pics)}.map((q) => { const e = document.elementFromPoint(${st.stage.left} + q.x, ${st.stage.top} + q.y); const b = e && e.closest('.mb__pic'); return b ? b.querySelector('img').src.split('/').pop().replace('.webp', '') : null; }); })()`);
-      const ok = st.check.pics.filter((q, j) => hit[j] === q.id && q.x > 60 && q.x < st.stage.width - 60 && q.y > 140 && q.y < st.stage.height - 60);
+      // Whatever lies on top at a picture's middle is what a click there catches.
+      const ok = st.check.pics.map((q, j) => ({ ...q, id: hit[j] })).filter((q) => q.id && q.x > 30 && q.x < st.stage.width - 30 && q.y > 120 && q.y < st.stage.height - 40);
       const q = ok.find((k) => k.id !== notId) || ok[0];
+      catchLog.push({ try: i, pics: st.check.pics.map((k) => [k.id, Math.round(k.x), Math.round(k.y)]), hit, top: Math.round(st.stage.top) });
       if (!q) { await sleep(200); continue; }
       aimed = q.id;
-      if (!p.phone) { await mouse(p.s, 'mouseMoved', st.stage.left + q.x, st.stage.top + q.y); await sleep(250); const again = await p.st(); const q2 = again.check.pics.find((k) => k.id === q.id); if (!q2) continue; await tap(p, ...at(again, q2)); } else await tap(p, ...at(st, q));
+      if (!p.phone) { await mouse(p.s, 'mouseMoved', st.stage.left + q.x, st.stage.top + q.y); await sleep(250); const again = await p.st(); const q2 = again.check.pics.find((k) => Math.hypot(k.x - q.x, k.y - q.y) < 40); if (!q2) continue; await tap(p, ...at(again, q2)); } else await tap(p, ...at(st, q));
       await sleep(350);
     }
     return aimed;
@@ -280,7 +284,7 @@ async function checkMomentum() {
         await tap(p, j3.stage.left + j3.stage.width / 2, j3.stage.top + j3.stage.height - 30);
         await sleep(500);
         const fin = await p.st();
-        result(`momentum (${label}): a click during the build finishes it at once`, fin.check.phase === 'done' && fin.check.rows.every((r) => r.length > 20) && fin.check.link.length > 5, { phase: fin.check.phase, rows: fin.check.rows.map((r) => r.length), link: fin.check.link });
+        result(`momentum (${label}): a click during the build finishes it at once`, fin.check.phase === 'done' && fin.check.rows.every((r) => r.length > 20) && fin.check.link.length > 5, { phase: fin.check.phase, rows: fin.check.rows.map((r) => r.length), link: fin.check.link, tries: catchLog.slice(0, 3) });
         await pressKey(browser, p.s, 'Escape');
         await sleep(700);
         const esc = await p.st();
@@ -327,13 +331,16 @@ async function checkMomentum() {
         await sleep(2500);
         await browser.send('Performance.enable', {}, p.s);
         const task = async () => { const { metrics } = await browser.send('Performance.getMetrics', {}, p.s); return metrics.find((m) => m.name === 'TaskDuration').value; };
-        const t1 = await task(); const w1 = Date.now(); await sleep(5000); const idle = ((await task()) - t1) / ((Date.now() - w1) / 1000);
-        const f1 = (await p.st()).frames;
+        const idleMark = await p.st(); const t1 = await task(); const w1 = Date.now(); await sleep(5000); const idle = ((await task()) - t1) / ((Date.now() - w1) / 1000);
+        const q1 = await p.st();
+        const f1 = q1.frames;
         const t2 = await task(); const w2 = Date.now();
         if (!x.phone) { const st = await p.st(); for (let i = 0; i < 60; i++) { await mouse(p.s, 'mouseMoved', st.stage.left + 150 + (i % 30) * 36, st.stage.top + 250 + Math.sin(i / 4) * 160); await sleep(50); } } else await sleep(3000);
         const busy = ((await task()) - t2) / ((Date.now() - w2) / 1000);
-        const f2 = (await p.st()).frames;
-        result(`momentum (${label}): main-thread cost, at rest and while the pointer pushes (a loose gate; the numbers are the report)`, idle < 0.6 && busy < 0.9, { restShareOfOneCore: +idle.toFixed(3), pushedShareOfOneCore: +busy.toFixed(3), framesWhilePushed: f2 - f1 });
+        const q2 = await p.st();
+        const f2 = q2.frames;
+        const q0 = idleMark;
+        result(`momentum (${label}): main-thread cost, at rest and while the pointer pushes (a loose gate; the numbers are the report)`, idle < 0.6 && busy < 0.9, { restShareOfOneCore: +idle.toFixed(3), restFramesPerSecond: +((q1.frames - q0.frames) / 5).toFixed(1), restMsPerFrame: +((q1.work - q0.work) / Math.max(1, q1.frames - q0.frames)).toFixed(2), pushedShareOfOneCore: +busy.toFixed(3), framesWhilePushed: f2 - f1, pushedMsPerFrame: +((q2.work - q1.work) / Math.max(1, f2 - f1)).toFixed(2) });
       }
       await p.close();
     }
