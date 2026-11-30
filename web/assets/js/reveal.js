@@ -118,10 +118,10 @@
     // added, because added light vanishes on the white mask
     ' float ph=dot(st,vec2(.82,.57))/.019+uTilt.x*1.9+uTilt.y*1.2;',
     ' float d=abs(fract(ph/6.2832)-.5)*2.;',
-    ' float band=1.-smoothstep(0.,.12,d),soft=1.-smoothstep(0.,.5,d);',
-    ' vec3 cH=clamp(rot(uC,sin(ph*.5)*.5+uTilt.x*.3),0.,1.);',
+    ' float band=1.-smoothstep(0.,.2,d),soft=1.-smoothstep(0.,.5,d);',
+    ' vec3 cH=clamp(rot(uC,sin(ph*.5)*.22+uTilt.x*.12),0.,1.);',
     ' vec3 hot=mix(cH,vec3(1.),.12);',
-    ' c=mix(c,hot,clamp(band*.7+soft*.14,0.,1.)*ma*uS);',
+    ' c=mix(c,hot,clamp(band*.5+soft*.12,0.,1.)*ma*uS);',
     // scan lines: one dark line in three pixels
     ' float lines=smoothstep(.55,.75,fract(st.y*uH/3.));',
     ' c*=1.-.2*lines*ma*uS;',
@@ -313,7 +313,7 @@
         var x = Math.round((BOX.x0 + (BOX.x1 - BOX.x0) * (i + 0.5) / 8) * W), y = Math.round((1 - (BOX.y0 + (BOX.y1 - BOX.y0) * (j + 0.5) / 8)) * H);
         gl.readPixels(x, y, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); out.push(px[0], px[1], px[2]);
       }
-      sheenOn = 1;
+      sheenOn = 1; draw();                                       // what is on screen is the full picture again
       return out;
     },
     // The cost of a frame (the loop's own work, in ms, the draw call included) and the gap between frames, since the last reset.
