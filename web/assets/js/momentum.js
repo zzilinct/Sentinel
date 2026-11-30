@@ -184,7 +184,7 @@
     for (i = 0; i < B.length; i++) {
       b = B[i];
       if (b.t < 0.2) continue;
-      var m = b.r * b.sc * 0.9 + 2;
+      var m = b.r * b.sc + 2;
       if (b.x < m) { b.x = m; b.vx = Math.abs(b.vx) * PHY.wall; } else if (b.x > w.W - m) { b.x = w.W - m; b.vx = -Math.abs(b.vx) * PHY.wall; }
       if (b.y < m) { b.y = m; b.vy = Math.abs(b.vy) * PHY.wall; } else if (b.y > w.H - m) { b.y = w.H - m; b.vy = -Math.abs(b.vy) * PHY.wall; }
     }
