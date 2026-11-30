@@ -98,7 +98,7 @@ async function checkFlip() {
         if (stop.level === 0 && !still && x.id !== 'phone-dark-gold-still') {
           // The turn itself: five frames through the first change, 130 ms apart, as the plate catches up with the scroll.
           for (const [i, p] of [0.28, 0.31, 0.3333, 0.355, 0.39].entries()) {
-            await ev(`(() => { const f = document.querySelector('[data-flip]'); scrollTo({ top: scrollY - f.getBoundingClientRect().top + ${p} * (f.offsetHeight - innerHeight), behavior: 'instant' }); return true; })()`);
+            await ev(`(() => { const f = document.querySelector('[data-flip]'); scrollTo({ top: scrollY + f.getBoundingClientRect().top + ${p} * (f.offsetHeight - innerHeight), behavior: 'instant' }); return true; })()`);
             await sleep(130);
             await shot(browser, s, `flip-${x.id}-turn-${i}`);
           }
