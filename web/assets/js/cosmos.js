@@ -6,7 +6,7 @@
  *   3D masks     mask3d.js (three.js and the Blender models, about 160 KB compressed) is fetched only on a page that
  *                has a mask, and for a mask the app adds later.   window.SentinelLoadMask3D()
  *
- * The threat plates' change of colour is dust.js. The stars stay still, as they always are, in reduced motion too.
+ * The threat plates' change of colour is in mask3d.js (their masks are particles). The stars stay still, as they always are, in reduced motion too.
  */
 (() => {
   'use strict';

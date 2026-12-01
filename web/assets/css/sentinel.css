@@ -1146,14 +1146,11 @@ html.intro-ink.intro-ink-go body > :not(.intro-cover) { filter: none; transition
 .lockart__core .m3 { width: 80%; }
 .lockart__core .m3 > img { width: 100%; height: auto; }
 
-/* ---------------------------------------------------- stars, dust */
-/* cosmos.js: distant stars behind the page (dark theme). dust.js: the threat plates' change of colour, the mask
-   broken into dust over the live mask, which fades away under it (and back as the dust fades out). */
+/* ---------------------------------------------------- stars, particles */
+/* cosmos.js: distant stars behind the page (dark theme). The threat plates' masks are made of particles (mask3d.js, data-points):
+   a finger knocks them about, and a page that scrolls up and down still scrolls, so only sideways drags are the mask's. */
 .cosmos { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
-.dust { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; transition: opacity .28s linear; }
-.plate.is-dust .plate__art > .mask3d__canvas, .plate.is-dust-out .plate__art > .mask3d__canvas { transition: opacity .28s linear; }
-.plate.is-dust .plate__art > .mask3d__canvas { opacity: 0; }
-.plate.is-dust .plate__art { touch-action: pan-y; }
+.plate__art[data-points] { touch-action: pan-y; }
 /* A live 3D mask redraws many times a second, and a drop-shadow filter over it would be recomputed on every one of
    those frames: once the model is up the filters come off, and a still, soft shadow lies under the mask instead. */
 .hero__mask:has(.mask3d--ready), .page-head__mask.mask3d--ready, .lux-mask:has(.mask3d--ready) { filter: none !important; }
