@@ -86,3 +86,18 @@ input:checked + .call__tick--checkbox::after { transform: rotate(40deg) scale(1)
   .call__verdict, .call__mark { animation: none !important; }
   .call__plate::after, .call__tick, .call__tick::after { transition: none; }
 }
+
+/* Check a phone number (number.html, numbercheck.js): the same answer plate and chips, with a field and what the number shows. */
+.num__field { width: 100%; display: grid; gap: 12px; }
+.num__field label h2 { margin: 0; font: 400 var(--t-title-s)/1.2 var(--display); color: var(--text); }
+.num__in { font-size: max(16px, var(--t-body)); min-height: 56px; letter-spacing: .02em; }
+.num__facts { width: 100%; margin: 0; display: grid; gap: 10px; }
+.num__facts[hidden] { display: none; }
+.num__facts div { display: grid; gap: 2px; padding: 12px 14px; border-radius: var(--r-lg); background: var(--relief), var(--surface-2); box-shadow: var(--raise-sm); }
+.num__facts dt { font-size: var(--t-text); color: var(--text-2); }
+.num__facts dd { margin: 0; font-size: var(--t-body); line-height: 1.35; color: var(--text); overflow-wrap: anywhere; }
+.num__note { margin: 0; max-width: 60ch; font-size: var(--t-text); line-height: 1.45; color: var(--text-2); }
+.num__note[hidden] { display: none; }
+.num__note a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.call-page > .call-page__after { margin-top: -12px; }
+.call-page__after a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }

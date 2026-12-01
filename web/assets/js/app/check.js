@@ -85,7 +85,7 @@
       case 'email': return ['An email.', r.limited
         ? `Sentinel checks its words and links as a message. Checking who really sent it is part of Max. ${spends(r.meter)}`
         : `Sentinel checks the sender, the words, every link and attachment name, and with its headers, who really sent it. ${spends(r.meter)}`];
-      case 'number': return ['A phone number.', 'Sentinel cannot look a number up. Calling you now? Use the call check below. Sent you a message? Paste the whole message.'];
+      case 'number': return ['A phone number.', 'Sentinel reads what the number shows, here on this device. Nothing is sent and no check is used. Sent you a message too? Paste the whole message instead.'];
       case 'file': return [`${file.name}, ${bytes(file.size)}.`, file.size > 25 * 1024 * 1024
         ? 'Files up to 25 MB can be checked here.'
         : `Sentinel checks it for viruses, malware and files in disguise. ${spends(r.meter)}`];
@@ -145,6 +145,8 @@
     const asEl = $('[data-as]', el);
     const deeperBtn = $('[data-deeper]', el);
     const fromBox = $('[data-from]', el);
+    // Who the text was from, handed over by the number check when its "Check what it says" link was pressed: taken once.
+    try { const who = sessionStorage.getItem('sentinel:from'); if (who) { $('[name=from]', el).value = who; sessionStorage.removeItem('sentinel:from'); } } catch { /* nothing handed over */ }
     const tryEl = $('[data-try]', el);
     const go = $('.ask__go', el);
     const preview = $('[data-shot-preview]', el);
@@ -220,7 +222,8 @@
       const key = [r.kind, r.path, r.url || '', r.mode || '', file ? `${file.name}:${file.size}` : box.value].join('|');
       if (r.path && key === last.key && performance.now() - last.at < 1500) return;
       if (r.kind === 'empty') { toast('Paste a link, a message or an email first, or add a file.', 'info'); box.focus(); return; }
-      if (r.kind === 'number') { $('.ask__call a', el).focus(); return; }
+      // A number is read on this device, by the public number check: it takes the number and nothing else goes with it.
+      if (r.kind === 'number') { try { sessionStorage.setItem('sentinel:number', box.value.trim()); } catch { /* the page opens empty */ } location.assign('/number'); return; }
       if (r.kind === 'file' && file.size > 25 * 1024 * 1024) { toast('Files up to 25 MB can be checked.', 'error'); return; }
       running = true;
       if (!fromQr) qrOut.innerHTML = '';
@@ -898,9 +901,11 @@
     const f = r.flag;
     const red = r.links.some((l) => l.badge === 'red');
     const tone = !f ? 'clear' : red ? 'red' : f.level === 'danger' ? 'orange' : 'yellow';
-    const who = !from ? 'No sender given' : `From ${from}${r.sender === 'number' ? ', a phone number' : r.sender === 'shortcode' ? ', a business short code' : r.sender === 'email' ? ', an email address' : ''}`;
+    // A phone number is also read for what its own digits show (numbercheck.js, on this device).
+    const num = r.sender === 'number' && from && window.SentinelNumber ? window.SentinelNumber.judge(from) : null;
+    const who = !from ? 'No sender given' : `From ${from}${r.sender === 'number' ? `, a phone number${num && num.facts[0] ? ` from ${num.facts[0][1]}` : ''}` : r.sender === 'shortcode' ? ', a business short code' : r.sender === 'email' ? ', an email address' : ''}`;
     const linkLine = (l) => `${l.host || l.url}: ${l.badge ? `${l.label}${l.reason ? `. ${l.reason}` : ''}` : l.label === 'Not checked' ? 'could not be checked just now' : 'no threat found'}`;
-    const reasons = [...(f ? [[f.detail, tone]] : []), ...r.links.map((l) => [linkLine(l), l.badge])];
+    const reasons = [...(f ? [[f.detail, tone]] : []), ...(num && num.verdict !== 'hold' ? [[`The number: ${num.reason}`, num.verdict === 'hangup' ? 'red' : 'orange']] : []), ...r.links.map((l) => [linkLine(l), l.badge])];
     // Family on a "new number" and slow scams want money sent; the rest want a card number or a sign-in.
     const happened = f && (/family/i.test(f.title) || r.conversation) ? 'bank' : 'card,password';
     const scam = f && (f.level === 'danger' || red);

@@ -87,7 +87,7 @@ async function checkCheck() {
     const said = { parcel: await put(PARCEL), exe: await put(EXE), number: await put('+1 415 555 0199'), email: await put(EMAIL), link: await put('paypa1-secure-login.com/account') };
     result('check: a parcel text is named a message, with the fast scan it uses and a box for who sent it', said.parcel.kind === 'message' && /^A message\./.test(said.parcel.says) && /Uses 1 fast scan: \d+ of 10 left this week/.test(said.parcel.says) && said.parcel.from, said.parcel);
     result('check: an .exe link on Free is named a download and uses a virus scan', said.exe.kind === 'download' && /viruses and malware/.test(said.exe.says) && /virus scan: \d+ of 5 left/.test(said.exe.says), said.exe);
-    result('check: a phone number is sent nowhere and points to the call check', said.number.kind === 'number' && /cannot look a number up/.test(said.number.says), said.number);
+    result('check: a phone number is read on this device, sent nowhere, and spends no check', said.number.kind === 'number' && /here on this device/.test(said.number.says) && /no check is used/.test(said.number.says), said.number);
     result('check: an email on Free is checked as a message and says who sent it is Max, never a locked wall', said.email.kind === 'email' && /as a message/.test(said.email.says) && /part of Max/.test(said.email.says) && said.email.pressed === 'Email', said.email);
     result('check: a bare link is a link', said.link.kind === 'link' && said.link.pressed === 'Link', said.link);
 
