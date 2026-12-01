@@ -1,13 +1,18 @@
 'use strict';
 /**
- * flip  The home page's colour section (index.html [data-flip]): the mask stands on a plate that turns over as the page
- *       scrolls, yellow on the front, orange on the back, red on the front again, and the words change with it. Each
- *       reading is opened as a person scrolls to it (a computer and a 360 px phone, light and dark, gold and two other
- *       colours, with and without motion): the plate faces the way that colour needs (read from its drawn transform,
- *       not from the script's own number), edge-on at the change, the right picture is the one showing, loaded and
- *       inside the window, and the right words are on. With motion reduced the plate does not turn and the pictures
- *       take turns. Each setup is then measured again with the plate's turn taken away, and that run must fail: the
- *       check sees what a missing effect looks like. Pictures: flip-<setup>-<level>.png.
+ * flip  The home page's colour section (index.html [data-flip]): a real 3D mask (mask3d.js, data-fall) falls down the
+ *       pinned screen as the page scrolls and turns on several axes, yellow, then orange, then red, changing colour half
+ *       way round at each change, with the words of that colour beside it. Each reading is opened as a person scrolls to
+ *       it (a computer and a 360 px phone, light and dark, gold and two other accents, with and without motion), and
+ *       what is read is the 3D canvas itself, its pixels and the pose it reports, not the page's own numbers: the mask is
+ *       really drawn, whole (nothing touches the canvas edge), at a size worth seeing, in three different colours, lower
+ *       on the screen at each reading and on the far side from the words, and the words match the colour. Through a
+ *       change its silhouette really changes (face-on, then edge-on) while it tips and rolls too. With motion reduced it
+ *       stays still and faces front at every reading and only its colour changes. Then, on the first setup, the masks
+ *       rest: nothing is drawn while it is settled or off screen, and the cost of a drawn frame is reported.
+ *       Each setup is measured again with the scroll no longer driving the mask, and again with its canvas gone, and
+ *       both runs must fail: the check sees what a missing effect looks like. Pictures: flip-<setup>-<level>.png and a
+ *       frame sequence of the fall, flip-<setup>-fall-<n>.png.
  */
 const { sleep, result, serveFiles, launch, evalIn, openPage, goto, shot } = require('./_shared');
 const fs = require('fs');
@@ -22,48 +27,76 @@ const SETUPS = [
   { id: 'desk-light-rose-still', size: DESKTOP, scheme: 'light', accent: 'rose', motion: 'reduce' },
   { id: 'phone-dark-gold-still', size: PHONE, scheme: 'dark', accent: 'gold', motion: 'reduce' }
 ];
-// Scroll position through the section, the colour it should read, the side of the plate that faces us.
-const STOPS = [{ p: 0.04, level: 0, status: 'yellow', facing: 1 }, { p: 0.5, level: 1, status: 'orange', facing: -1 }, { p: 0.96, level: 2, status: 'red', facing: 1 }];
+// Scroll position through the section and the colour it should read.
+const STOPS = [{ p: 0.04, level: 0, status: 'yellow' }, { p: 0.5, level: 1, status: 'orange' }, { p: 0.96, level: 2, status: 'red' }];
+// Through the first change: face-on, edge-on (a quarter of the way round), back to us (half way: the colour changes),
+// edge-on again, face-on.
+const TURN = [0.22, 0.2833, 0.3333, 0.3833, 0.45];
+const FALL = [0.02, 0.14, 0.26, 0.38, 0.5, 0.62, 0.74, 0.86, 0.98];
 
-/** Runs in the page: goes to a stop, waits for the plate to settle, and says what it sees. */
-const LOOK = `(async (p, still) => {
+const STAGE = "document.querySelector('[data-flip] .flip__stage')";
+
+/** Runs in the page: goes to p, waits for the mask to catch up and stop changing, and says what it draws. */
+const LOOK = `(async (p) => {
   const f = document.querySelector('[data-flip]');
-  const plate = f.querySelector('.flip__plate');
-  const top = scrollY + f.getBoundingClientRect().top;
-  scrollTo({ top: top + p * (f.offsetHeight - innerHeight), behavior: 'instant' });
-  const nz = () => { const m = new DOMMatrix(getComputedStyle(plate).transform); const a = m.transformPoint(new DOMPoint(0, 0, 0)); const b = m.transformPoint(new DOMPoint(0, 0, 1)); return b.z - a.z; };
-  let prev = 9, still3 = 0;
-  for (let i = 0; i < 80 && still3 < 4; i++) { await new Promise((r) => setTimeout(r, 100)); const v = nz(); still3 = Math.abs(v - prev) < 0.0005 ? still3 + 1 : 0; prev = v; }
-  const on = f.querySelector('.flip__item.is-on');
-  const faces = [...f.querySelectorAll('.flip__face')].map((e) => ({ op: Number(getComputedStyle(e).opacity) }));
-  const op = (e) => { let o = 1; for (let n = e; n && n.nodeType === 1; n = n.parentElement) o *= Number(getComputedStyle(n).opacity); return o; };
-  // The picture a person sees: the one on the side facing us (or, with motion reduced, the face that is opaque), not faded out.
-  const calm = f.classList.contains('is-calm');
-  const side = calm ? '.flip__face' : nz() > 0 ? '.flip__face--a' : '.flip__face--b';
-  const imgs = [...f.querySelectorAll(side + ' img')].filter((i) => op(i) > 0.9);
-  const img = imgs[0];
-  for (let i = 0; i < 50 && img && !img.complete; i++) await new Promise((r) => setTimeout(r, 100));
-  const r = img && img.getBoundingClientRect();
-  return {
-    nz: Number(nz().toFixed(3)), calm: f.classList.contains('is-calm'), on: f.dataset.on, status: on && on.dataset.status, words: on && on.querySelector('.flip__say').textContent,
-    seen: imgs.length, src: img ? img.getAttribute('src').replace(/.*\\//, '') : '', loaded: Boolean(img && img.complete && img.naturalWidth > 0),
-    inside: Boolean(r && r.width > 40 && r.height > 40 && r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1),
-    // How wide the plate's body shows (all its slices together) and how wide one face is: a solid piece keeps width edge-on.
-    body: (() => { const r = [...f.querySelectorAll('.flip__slice')].map((e) => e.getBoundingClientRect()); return r.length ? Number((Math.max(...r.map((q) => q.right)) - Math.min(...r.map((q) => q.left))).toFixed(1)) : 0; })(),
-    stage: Number(f.querySelector('.flip__stage').getBoundingClientRect().width.toFixed(1)),
-    inline: plate.style.transform, faces
+  const st = ${STAGE};
+  scrollTo({ top: scrollY + f.getBoundingClientRect().top + p * (f.offsetHeight - innerHeight), behavior: 'instant' });
+  const read = () => {
+    const c = st.querySelector('canvas');
+    const pose = window.SentinelMask3D.state(st).masks[0] && window.SentinelMask3D.state(st).masks[0].pose;
+    if (!c || !pose) return { drawn: false, pose, ready: st.classList.contains('mask3d--ready') };
+    const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data;
+    let n = 0, sx = 0, sy = 0, r = 0, g = 0, b = 0, x0 = W, x1 = -1, y0 = H, y1 = -1, edge = 0, cells = 0;
+    for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
+      cells++;
+      const i = (y * W + x) * 4;
+      if (d[i + 3] < 128) continue;
+      n++; sx += x; sy += y; r += d[i]; g += d[i + 1]; b += d[i + 2];
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      if (x < 3 || y < 3 || x > W - 4 || y > H - 4) edge++;
+    }
+    return {
+      drawn: n > 0, ready: st.classList.contains('mask3d--ready'), pose, area: n / cells, edge,
+      cx: n ? sx / n / W : 0, cy: n ? sy / n / H : 0, w: n ? (x1 - x0) / W : 0, h: n ? (y1 - y0) / H : 0,
+      rgb: n ? [r / n, g / n, b / n] : [0, 0, 0]
+    };
   };
+  const key = (m) => m.drawn ? [m.cx, m.cy, m.w, m.h, ...m.rgb.map((v) => v / 255)].map((v) => v.toFixed(3)).join() : 'none';
+  let prev = '', same = 0, m = read();
+  for (let i = 0; i < 100 && same < 4; i++) {
+    await new Promise((res) => setTimeout(res, 120));
+    m = read();
+    const k = key(m) + (m.pose ? Math.abs(m.pose.p - m.pose.to) < 0.001 : '');
+    same = k === prev ? same + 1 : 0;
+    prev = k;
+  }
+  const on = f.querySelector('.flip__item.is-on');
+  return Object.assign(m, { status: on && on.dataset.status, words: on && on.querySelector('.flip__say').textContent, calm: f.classList.contains('is-calm'), vw: innerWidth });
 })`;
 
-const judge = (stop, m, still) => {
+const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+/** What is wrong with the measurements at the three stops (an empty list: nothing). */
+const judge = (ms, still) => {
   const bad = [];
-  if (m.status !== stop.status) bad.push(`words are ${m.status}, wanted ${stop.status}`);
-  if (m.seen !== 1) bad.push(`${m.seen} pictures show, wanted 1`);
-  if (!m.src.includes(`scam-${stop.status}`)) bad.push(`picture is ${m.src}, wanted scam-${stop.status}`);
-  if (!m.loaded) bad.push('picture not loaded');
-  if (!m.inside) bad.push('picture is not inside the window');
-  if (still) { if (!m.calm || m.inline) bad.push('with motion reduced the plate must not turn'); }
-  else if (m.calm || m.nz * stop.facing < 0.85) bad.push(`plate faces ${m.nz} (wanted ${stop.facing > 0 ? 'front' : 'back'})`);
+  ms.forEach((m, i) => {
+    const s = STOPS[i];
+    if (m.status !== s.status) bad.push(`${s.status}: the words are ${m.status}`);
+    if (!m.drawn) { bad.push(`${s.status}: nothing is drawn in the 3D canvas (ready: ${m.ready})`); return; }
+    if (m.pose.level !== s.level) bad.push(`${s.status}: the mask reports reading ${m.pose.level}`);
+    if (m.area < 0.01) bad.push(`${s.status}: the mask fills only ${(m.area * 100).toFixed(2)}% of the screen`);
+    if (m.edge > 0) bad.push(`${s.status}: the mask touches the canvas edge (${m.edge} pixels)`);
+  });
+  if (bad.length) return bad;
+  for (const [a, b] of [[0, 1], [1, 2], [0, 2]]) if (dist(ms[a].rgb, ms[b].rgb) < 25) bad.push(`${STOPS[a].status} and ${STOPS[b].status} are the same colour (${ms[a].rgb.map(Math.round)} / ${ms[b].rgb.map(Math.round)})`);
+  if (still) {
+    for (const m of ms) if (Math.abs(m.pose.ry) > 0.001 || Math.abs(m.pose.rx) > 0.001) bad.push('with motion reduced the mask must stay facing front');
+    if (Math.abs(ms[0].cy - ms[2].cy) > 0.01) bad.push('with motion reduced the mask must stay where it is');
+  } else {
+    if (!(ms[1].cy > ms[0].cy + 0.02 && ms[2].cy > ms[1].cy + 0.02)) bad.push(`it does not fall: height ${ms.map((m) => m.cy.toFixed(3))}`);
+    // On a computer it swings to the side the words are not on: left, right, left.
+    if (ms[0].vw > 760 && !(ms[0].cx < 0.4 && ms[1].cx > 0.6 && ms[2].cx < 0.4)) bad.push(`it is not on the far side from the words: ${ms.map((m) => m.cx.toFixed(2))}`);
+  }
   return bad;
 };
 
@@ -73,7 +106,9 @@ async function checkFlip() {
   const { browser, close } = await launch();
   try {
     const { sessionId: s } = await openPage(browser);
+    await browser.send('Performance.enable', {}, s);
     const ev = (expr) => evalIn(browser, s, expr);
+    const stops = async () => { const out = []; for (const stop of STOPS) out.push(await ev(`(${LOOK})(${stop.p})`)); return out; };
     for (const x of SETUPS) {
       const z = x.size;
       const still = x.motion === 'reduce';
@@ -82,46 +117,73 @@ async function checkFlip() {
       await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: x.scheme }, { name: 'prefers-reduced-motion', value: x.motion }] }, s);
       await goto(browser, s, `${files.base}/robots.txt`);
       await ev(`(() => { localStorage.setItem('sentinel:theme', '${x.scheme}'); ${x.accent === 'gold' ? "localStorage.removeItem('sentinel:accent')" : `localStorage.setItem('sentinel:accent', '${x.accent}')`}; return true; })()`);
-      await goto(browser, s, `${files.base}/index.html`, "window.SentinelMask3D && document.querySelector('[data-flip] .flip__plate')");
+      await goto(browser, s, `${files.base}/index.html`, `window.SentinelMask3D && ${STAGE}`);
       await ev(`document.querySelector('[data-flip]').scrollIntoView({ behavior: 'instant' }); true`);
+      let ready = false;
+      for (let i = 0; i < 160 && !ready; i++) { ready = await ev(`${STAGE}.classList.contains('mask3d--ready')`); if (!ready) await sleep(250); }
+      if (!ready) { result(`flip: ${x.id}: the colours mask is drawn in 3D`, false, 'no mask3d--ready on the colours stage after 40 s'); continue; }
       await sleep(600);
-      const got = [];
-      for (const stop of STOPS) {
-        const m = await ev(`(${LOOK})(${stop.p}, ${still})`);
-        if (stop.level === 1 && !still) {
-          // Edge-on at the change: half way between the first and second colour.
-          const mid = await ev(`(${LOOK})(0.3333, false)`);
-          got.push({ at: 'change', ok: Math.abs(mid.nz) < 0.25 && mid.body >= mid.stage * 0.05, nz: mid.nz, body: mid.body });
-          await ev(`(${LOOK})(0.5, false)`);
-        }
-        await shot(browser, s, `flip-${x.id}-${stop.level}`);
-        if (stop.level === 0 && !still && x.id !== 'phone-dark-gold-still') {
-          // The turn itself: five frames through the first change, 130 ms apart, as the plate catches up with the scroll.
-          for (const [i, p] of [0.28, 0.31, 0.3333, 0.355, 0.39].entries()) {
-            await ev(`(() => { const f = document.querySelector('[data-flip]'); scrollTo({ top: scrollY + f.getBoundingClientRect().top + ${p} * (f.offsetHeight - innerHeight), behavior: 'instant' }); return true; })()`);
-            await sleep(130);
-            await shot(browser, s, `flip-${x.id}-turn-${i}`);
-          }
-        }
-        got.push({ at: stop.status, bad: judge(stop, m, still), m: { nz: m.nz, on: m.on, src: m.src } });
-      }
-      const bad = got.filter((g) => (g.bad && g.bad.length) || g.ok === false);
-      result(`flip: ${x.id}: the plate turns to each colour and shows its own words and picture${still ? ' (still: no turn, the pictures take turns)' : ''}`, bad.length === 0, bad.length ? bad : got.map((g) => `${g.at}: ${g.m ? `faces ${g.m.nz}, ${g.m.src}` : `edge-on ${g.nz}, body ${g.body} px`}`));
 
-      // The control: the same measurement with the plate's turn taken away must be caught.
-      await ev(`(() => { const st = document.createElement('style'); st.id = 'flip-control'; st.textContent = '${still ? '.flip__face--b { opacity: 0 !important; }' : '.flip__plate { transform: none !important; }'}'; document.head.append(st); return true; })()`);
-      const control = [];
-      for (const stop of STOPS) control.push(judge(stop, await ev(`(${LOOK})(${stop.p}, ${still})`), still));
-      const caught = control.some((b) => b.length);
-      result(`flip: ${x.id}: with the ${still ? "second picture's turn" : "plate's turn"} taken away the check fails (it can see the effect missing)`, caught, control.map((b) => b.join('; ') || 'nothing wrong'));
-      await ev(`document.getElementById('flip-control').remove(); true`);
+      const got = await stops();
+      for (const [i, stop] of STOPS.entries()) { await ev(`(${LOOK})(${stop.p})`); await shot(browser, s, `flip-${x.id}-${i}`); }
+      const bad = judge(got, still);
+      result(`flip: ${x.id}: the 3D mask falls and turns to each colour, drawn whole, with its own words${still ? ' (still: it stays facing front, only its colour changes)' : ''}`, bad.length === 0,
+        bad.length ? bad : got.map((m, i) => `${STOPS[i].status}: x ${m.cx.toFixed(2)} y ${m.cy.toFixed(2)}, ${(m.area * 100).toFixed(1)}% of the screen, colour ${m.rgb.map(Math.round)}`));
+
       if (!still) {
-        // And with the body's slices taken away (the plate still turning), edge-on it must be seen to have no body.
-        await ev(`(() => { const st = document.createElement('style'); st.id = 'flip-control'; st.textContent = '.flip__slice { display: none !important; }'; document.head.append(st); return true; })()`);
-        const mid = await ev(`(${LOOK})(0.3333, false)`);
-        result(`flip: ${x.id}: with the body taken away the check fails (a flat sheet is caught edge-on)`, !(mid.body >= mid.stage * 0.05), `edge-on body ${mid.body} px of ${mid.stage}`);
-        await ev(`document.getElementById('flip-control').remove(); true`);
+        // The turn itself: silhouette and pose through the first change, on more than one axis.
+        const seq = [];
+        for (const [i, p] of TURN.entries()) { const m = await ev(`(${LOOK})(${p})`); seq.push(m); await shot(browser, s, `flip-${x.id}-turn-${i}`); }
+        const widths = seq.map((m) => m.w);
+        const range = (k) => Math.max(...seq.map((m) => m.pose[k])) - Math.min(...seq.map((m) => m.pose[k]));
+        const colours = seq.map((m) => m.pose.level);
+        const tbad = [];
+        if (Math.max(...widths) / Math.max(0.001, Math.min(...widths)) < 1.3) tbad.push(`its width barely changes through the turn: ${widths.map((v) => v.toFixed(3))}`);
+        if (range('ry') < 4 || range('rx') < 0.3 || range('rz') < 0.15) tbad.push(`it does not turn on three axes: ry ${range('ry').toFixed(2)}, rx ${range('rx').toFixed(2)}, rz ${range('rz').toFixed(2)}`);
+        if (!(colours[0] === 0 && colours[1] === 0 && colours[3] === 1 && colours[4] === 1)) tbad.push(`its colour does not change half way round: ${colours}`);
+        if (seq.some((m) => m.edge > 0)) tbad.push('it touches the canvas edge while turning');
+        result(`flip: ${x.id}: through a change it turns face-on, edge-on, back to us and round, on three axes, and changes colour half way`, tbad.length === 0, tbad.length ? tbad : `widths ${widths.map((v) => v.toFixed(2))}`);
+
+        // The fall, photographed.
+        for (const [i, p] of FALL.entries()) {
+          await ev(`(() => { const f = document.querySelector('[data-flip]'); scrollTo({ top: scrollY + f.getBoundingClientRect().top + ${p} * (f.offsetHeight - innerHeight), behavior: 'instant' }); return true; })()`);
+          await sleep(500);
+          await shot(browser, s, `flip-${x.id}-fall-${i}`);
+        }
       }
+
+      if (x.id === SETUPS[0].id) {
+        // Rest: settled, or off screen, nothing is drawn; while it is catching up, what a frame costs.
+        const draws = () => ev(`window.SentinelMask3D.state(${STAGE}).masks[0].draws`);
+        const busy = async () => (await browser.send('Performance.getMetrics', {}, s)).metrics.find((m) => m.name === 'TaskDuration').value;
+        await ev(`(${LOOK})(0.5)`);
+        await sleep(3500);
+        const d0 = await draws();
+        await sleep(2000);
+        const rested = (await draws()) - d0;
+        const b0 = await busy();
+        const e0 = await draws();
+        await ev(`(async () => { const f = document.querySelector('[data-flip]'); const t = scrollY + f.getBoundingClientRect().top; for (let i = 0; i <= 60; i++) { scrollTo({ top: t + (0.2 + 0.0067 * i) * (f.offsetHeight - innerHeight), behavior: 'instant' }); await new Promise((r) => setTimeout(r, 16)); } return true; })()`);
+        await sleep(1500);
+        const moved = (await draws()) - e0;
+        const cost = (await busy()) - b0;
+        await ev("scrollTo({ top: 0, behavior: 'instant' }); true");
+        await sleep(1500);
+        const o0 = await draws();
+        await sleep(2000);
+        const off = (await draws()) - o0;
+        result('flip: settled, or off screen, the falling mask is not drawn; catching up with the scroll it is', rested === 0 && off === 0 && moved > 3,
+          `settled ${rested} draws in 2 s, off screen ${off} in 2 s, scrolling ${moved} draws and ${cost.toFixed(3)} s of main thread over about 3 s (${moved ? ((cost / moved) * 1000).toFixed(1) : 0} ms per draw, software WebGL)`);
+      }
+
+      // The controls: the same measurement with the scroll no longer driving the mask, and with its canvas gone.
+      await ev(`(${LOOK})(0.04)`);
+      await ev(`(() => { window.SentinelMask3D.get(${STAGE}).fall = () => {}; return true; })()`);
+      const noDrive = judge(await stops(), still);
+      result(`flip: ${x.id}: with the scroll no longer driving the mask the check fails (it can see the effect missing)`, noDrive.length > 0, noDrive.length ? noDrive : 'nothing wrong');
+      await ev(`(() => { ${STAGE}.querySelector('canvas').remove(); return true; })()`);
+      const noMask = judge(await stops(), still);
+      result(`flip: ${x.id}: with the 3D canvas gone the check fails`, noMask.length > 0, noMask.length ? noMask : 'nothing wrong');
     }
   } finally { await close(); files.server.close(); }
 }

@@ -11,6 +11,10 @@
  *   data-eyes                               glowing eyes, brighter while it watches (the hero only)
  *   data-rise="<performance.now()>"         a verdict's mask, from that moment: rises into place if the model is ready
  *                                           soon enough, then holds still (no drift, and no more frames drawn)
+ *   data-fall                               the colours section's mask: the element is the whole pinned screen, and the
+ *                                           page drives the mask with get(el).fall(p), p = 0 to 1 through the section
+ *                                           (pose.js fallPose): it falls, turns on several axes, changes colour half way
+ *                                           round. It glides to p, and draws only while it is still catching up.
  *
  * The <img> inside stays until the model is drawn (and stays for good without WebGL or with Calm or Off motion: a
  * still render is the right answer there). window.SentinelMask3D.get(el) returns the mask's controls: tint(name),
@@ -18,11 +22,11 @@
  */
 import {
   WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, MeshPhysicalMaterial, Color, Group, Mesh, PlaneGeometry,
-  MeshBasicMaterial, AdditiveBlending, CanvasTexture, SpriteMaterial, Sprite, SRGBColorSpace, AgXToneMapping, DoubleSide
+  MeshBasicMaterial, AdditiveBlending, CanvasTexture, SpriteMaterial, Sprite, SRGBColorSpace, AgXToneMapping, DoubleSide, Box3, Vector3
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { CAMERA, POSES, halfView, drift } from './pose.js';
+import { CAMERA, POSES, halfView, drift, fallPose } from './pose.js';
 
 const BASE = (document.currentScript && document.currentScript.src) ? new URL('../models/', document.currentScript.src).href : '/assets/models/';
 // Calm and Off (boot.js data-motion): a still render, posed, that neither drifts nor turns to the pointer. Asked each
@@ -55,6 +59,7 @@ const FINISH = {
   orange: { color: '#ff5a0a', metalness: 1, roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.03, studio: 'scam' },
   red: { color: '#a3030b', metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.03, studio: 'scam' }
 };
+const FALL_LEVELS = ['yellow', 'orange', 'red'];
 const GEOMETRY = { onyx: 'scam', scam: 'scam', virus: 'virus', malware: 'malware' };
 
 /* ------------------------------------------------------------- models */
@@ -195,7 +200,8 @@ async function build(el) {
   // Sharp on a high-density screen without drawing every physical pixel of it.
   const dpr = Math.min(devicePixelRatio || 1, 1.5);
   const lay = el.dataset.pose === 'lay';
-  const { rest, frame, zoom } = lay ? POSES.lay : el.classList.contains('plate__art') ? POSES.plate : POSES.stand;
+  const fall = el.hasAttribute('data-fall');
+  const { rest, frame, zoom } = fall ? POSES.fall : lay ? POSES.lay : el.classList.contains('plate__art') ? POSES.plate : POSES.stand;
   const canvas = document.createElement('canvas');
   canvas.className = 'mask3d__canvas';
   canvas.setAttribute('aria-hidden', 'true');
@@ -224,6 +230,7 @@ async function build(el) {
   pivot.position.x = frame.x;
 
   let eyes = null;
+  let fallSize = 1;   // data-fall: the model's larger side, in its own units
   try {
     const [src, env] = await Promise.all([model(geom), studio(f.studio)]);
     scene.environment = env;
@@ -244,6 +251,12 @@ async function build(el) {
       o.material = material;
     });
     holder.add(m);
+    if (fall) {
+      // Turns about its own middle, and is sized from its own box (fitFall, on every resize).
+      const box = new Box3().setFromObject(m);
+      m.position.sub(box.getCenter(new Vector3()));
+      fallSize = Math.max(...box.getSize(new Vector3()).toArray().slice(0, 2));
+    }
     if (el.hasAttribute('data-eyes')) {
       // Light inside the mask, seen through its eyes; and a glow over each eye, always lit and brighter as it watches.
       // The light is drawn last and over the metal's inside, so the eyes read clearly against a bright finish.
@@ -277,6 +290,10 @@ async function build(el) {
   let w = 1;
   let h = 1;
   let dirty = true;
+  let fallTo = 0;      // data-fall: where the page says it is (0 to 1), where the mask has glided to, the colour it wears
+  let fallP = 0;
+  let fallShown = -1;
+  const fallHalf = { x: 1, y: 1 };   // data-fall: half the view's width and height, in world units, at the mask
   const resize = () => {
     // Drawn at the size the canvas is shown (sentinel.css --m3w/--m3h, a little larger than the box, times the zoom),
     // pixel for pixel: drawn at the box's size and stretched over the larger canvas, it was soft.
@@ -288,6 +305,12 @@ async function build(el) {
     // The whole mask in frame whatever the box's shape and however it turns (tests/mask-frame.test.js).
     camera.fov = (Math.atan(halfView(w / h, zoom)) * 360) / Math.PI;
     camera.updateProjectionMatrix();
+    if (fall) {
+      // data-fall: the mask is about a third of the screen's height, or two fifths of its width on a narrow one.
+      fallHalf.y = Math.tan((camera.fov * Math.PI) / 360) * CAMERA.z;
+      fallHalf.x = fallHalf.y * camera.aspect;
+      holder.scale.setScalar((Math.min(0.34 * fallHalf.y, 0.4 * fallHalf.x) * 2) / fallSize);
+    }
     dirty = true;
     stir();
   };
@@ -349,6 +372,8 @@ async function build(el) {
     last: performance.now(),
     draws: 0,
     onScreen: () => visible,
+    // data-fall: what it is showing now (for the site's checks, scripts/verify-web/63-flip.js).
+    pose: fall ? () => ({ p: fallP, to: fallTo, level: fallShown, rx: pivot.rotation.x, ry: pivot.rotation.y, rz: pivot.rotation.z, x: pivot.position.x / fallHalf.x, y: pivot.position.y / fallHalf.y }) : null,
     // One frame of this mask: 2 while it is moving (every frame wanted), 1 while it only drifts, 0 when it is still.
     step(now, resting) {
       if (!visible) return 0;
@@ -367,6 +392,18 @@ async function build(el) {
         look.vw += ((tw - look.w) * k * 0.6 - look.vw * c) * s; look.w += look.vw * s;
       }
       const t = (now - t0) / 1000;
+      if (fall) {
+        /* data-fall: glide to the page's p (a damped catch-up, the same either way the page scrolls), then pose it. */
+        fallP += (fallTo - fallP) * (reduced() ? 1 : 1 - Math.exp(-dt * 7));
+        if (Math.abs(fallTo - fallP) < 0.0005) fallP = fallTo;
+        const q = fallPose(fallP, reduced(), w >= h);
+        pivot.rotation.set(q.rx, q.ry, q.rz);
+        pivot.position.set(q.x * fallHalf.x, q.y * fallHalf.y, 0);
+        if (fallShown !== q.level) {
+          fallShown = q.level;
+          if (reduced()) api.blend(FALL_LEVELS[q.level], 500); else api.tint(FALL_LEVELS[q.level]);
+        }
+      } else {
       // Watching: the mask lifts part way out of its resting pose to face the pointer, and turns with it.
       const face = look.w * 0.5;
       holder.rotation.set(rest.x * (1 - face), rest.y * (1 - face), rest.z * (1 - face));
@@ -374,6 +411,7 @@ async function build(el) {
       const d = drift(t, look, !reach, reduced() || still);
       pivot.rotation.set(d.x, d.y, d.z);
       pivot.position.y = frame.y + d.lift;
+      }
       if (riseFrom) {
         const u = Math.min(1, (now - riseFrom) / RISE_MS);
         const left = Math.pow(1 - u, 3);
@@ -392,10 +430,10 @@ async function build(el) {
       const moving = Math.abs(tx - look.x) + Math.abs(ty - look.y) + Math.abs(tw - look.w) + Math.abs(look.vx) + Math.abs(look.vy) > 0.0005;
       // Only drifting (breathing, swaying, the eyes' flicker): half the frames are plenty, fewer at rest, and none
       // while scrolling. (At rest the timer is a little late or early: a frame's slack.)
-      const idle = !moving && !anim && !riseFrom;
+      const idle = !moving && !anim && !riseFrom && fallP === fallTo;
       const scrolling = now < scrollingUntil;
       const every = resting ? REST_MS - 8 : IDLE_MS;
-      const fixed = reduced() || still;
+      const fixed = reduced() || still || fall;
       if (dirty || !idle || (!fixed && !scrolling && now - drawnAt > every)) { draw(); drawnAt = now; dirty = false; }
       return !idle ? 2 : (!fixed || eyes) ? 1 : 0;
     }
@@ -421,6 +459,11 @@ async function build(el) {
     el,
     // Straight to a finish (no transition).
     tint(name) { anim = null; setFinish(name); dirty = true; stir(); },
+    // data-fall: the page's place in the colours section, 0 to 1. Opened part way down, the mask starts there.
+    fall(p) {
+      if (fallShown < 0 && !fallTo) fallP = p;
+      fallTo = p; dirty = true; stir();
+    },
     // A smooth change of colour, for the colour reading and the plates' quieter steps.
     blend(name, ms = 900) {
       const fin = FINISH[name] || FINISH.scam;
@@ -465,6 +508,6 @@ window.SentinelMask3D = {
   mount, get: (el) => masks.get(el) || null, scan: start, FINISH: Object.keys(FINISH),
   // For the site's checks (scripts/verify-web/45-mask-rest.js): whether the masks rest, and how often each (or el's) was
   // drawn.
-  state: (el) => ({ resting: performance.now() > awakeUntil, masks: [...all].filter((m) => !el || m.el === el).map((m) => ({ kind: m.el.dataset.mask3d, draws: m.draws, onScreen: m.onScreen() })) })
+  state: (el) => ({ resting: performance.now() > awakeUntil, masks: [...all].filter((m) => !el || m.el === el).map((m) => ({ kind: m.el.dataset.mask3d, draws: m.draws, onScreen: m.onScreen(), pose: m.pose && m.pose() })) })
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

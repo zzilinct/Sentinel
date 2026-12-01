@@ -16,7 +16,9 @@ const CAMERA = { z: 7.6, fov: 20, minAspect: 0.72 };
 const POSES = {
   lay: { rest: { x: -0.42, y: 0.28, z: -0.49 }, frame: { x: -0.17, y: -0.19, s: 1.15 }, zoom: 1.3 },
   plate: { rest: { x: 0, y: 0, z: 0 }, frame: { x: 0, y: 0, s: 1 }, zoom: 1.08 },
-  stand: { rest: { x: 0, y: -0.18, z: 0 }, frame: { x: 0, y: 0, s: 1 }, zoom: 1 }
+  stand: { rest: { x: 0, y: -0.18, z: 0 }, frame: { x: 0, y: 0, s: 1 }, zoom: 1 },
+  // The colours section's falling mask: one canvas over the whole pinned screen; fallPose places it in that.
+  fall: { rest: { x: 0, y: 0, z: 0 }, frame: { x: 0, y: 0, s: 1 }, zoom: 1 }
 };
 
 // tan of half the vertical view for a canvas of this shape.
@@ -38,4 +40,30 @@ function drift(t, look, sway, reduced) {
   };
 }
 
-module.exports = { CAMERA, POSES, halfView, drift };
+// The falling mask (the colours section), p = how far through the section (0 to 1). x and y are shares of the half
+// view (-1 to 1, y up); rx, ry, rz are its turns in radians; level is the colour it wears (0 yellow, 1 orange, 2 red).
+// It falls the length of the section, swings from the side one reading is not on to the other, and at each change
+// (p = 1/3 and 2/3) turns once about its upright while tipping forward and rolling, so no two axes agree; the colour
+// changes half way round (its back to us). Still (reduced motion): the same place at every reading, facing front.
+// wide: a landscape screen (the mask swings far to either side); a portrait one keeps it near the middle.
+const EDGE = 0.1;
+const smooth = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
+function fallPose(p, still, wide) {
+  p = Math.min(1, Math.max(0, p));
+  const a = smooth((p - (1 / 3 - EDGE)) / (2 * EDGE));
+  const b = smooth((p - (2 / 3 - EDGE)) / (2 * EDGE));
+  const level = (a > 0.5 ? 1 : 0) + (b > 0.5 ? 1 : 0);
+  const reach = wide ? 0.45 : 0.12;
+  if (still) return { x: -reach, y: 0, rx: 0, ry: 0, rz: 0, level };
+  const f = wide ? 0.24 + 0.52 * p : 0.32 + 0.26 * p;
+  return {
+    x: -reach * Math.cos(Math.PI * (3 * p - 0.5)),
+    y: 1 - 2 * f,
+    rx: 0.9 * (Math.sin(Math.PI * a) + Math.sin(Math.PI * b)) - 0.1,
+    ry: 2 * Math.PI * (a + b),
+    rz: 0.6 * (Math.sin(2 * Math.PI * a) - Math.sin(2 * Math.PI * b)) + 0.1 * Math.sin(9 * p),
+    level
+  };
+}
+
+module.exports = { CAMERA, POSES, halfView, drift, fallPose };
