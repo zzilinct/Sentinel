@@ -443,8 +443,8 @@ async function main() {
         await send('Runtime.evaluate', { expression: 'scrollTo(0, 0)' }, sessionId);
         await sleep(600);
       }
-      // A threat plate: its mask turning on hover, then a severity chosen, and the black hole frame by frame
-      // (cosmos.js, mask3d.js). The software renderer of a headless browser is slow, so the frames are approximate.
+      // A threat plate: its mask turning on hover, then a severity chosen, and the dust frame by frame
+      // (dust.js, mask3d.js). The software renderer of a headless browser is slow, so the frames are approximate.
       const plate = await rect('.plate .plate__art');
       if (plate) {
         await sleep(2500);
@@ -454,7 +454,7 @@ async function main() {
         const t0 = Date.now();
         for (const ms of [400, 900, 1300, 1700, 2200, 2700, 3200, 3700, 4300, 5200]) {
           await sleep(Math.max(0, ms - (Date.now() - t0)));
-          await shoot(`blackhole-${String(ms).padStart(4, '0')}ms`, pad(plate, 60));
+          await shoot(`dust-${String(ms).padStart(4, '0')}ms`, pad(plate, 60));
         }
         const { result: m3 } = await send('Runtime.evaluate', { returnByValue: true, expression: "[!!window.SentinelMask3D, document.querySelectorAll('.mask3d--ready').length, document.querySelectorAll('[data-mask3d]').length].join(' ')" }, sessionId);
         console.log(`3D masks (loaded, ready, total): ${m3.value}`);
