@@ -219,7 +219,7 @@
       facts.replaceChildren(...r.facts.map(([k, v]) => { const row = document.createElement('div'); for (const [tag, t] of [['dt', k], ['dd', v]]) row.append(Object.assign(document.createElement(tag), { textContent: t })); return row; }));
       const report = root.querySelector('[data-report]');
       report.hidden = !r.report;
-      report.textContent = r.report ? `Report it: ${r.report}` : '';
+      report.textContent = r.report;
       root.querySelector('[data-text-link]').hidden = r.kind !== 'number' && r.kind !== 'name' && r.kind !== 'short';
     };
 
