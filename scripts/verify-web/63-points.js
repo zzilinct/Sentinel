@@ -135,7 +135,10 @@ async function checkPoints() {
 
       /* A severity press. */
       await ev('window.__series.length = 0; window.__watch(true)');
-      await ev("document.querySelector('.plate [data-sev=\"yellow\"]').click(); true");
+      // The colour to press: one the mask is not already (the plate's own walk through its stages may have reached yellow before it was
+      // paused, and a press of the colour shown changes nothing).
+      const target = base.hue !== null && dist(base.hue, 42) < 25 ? 'red' : 'yellow';
+      await ev(`document.querySelector('.plate [data-sev="${target}"]').click(); true`);
       const t0 = Date.now();
       const upTo = async (T) => { for (let i = 0; i < 160; i++) { const p = (await ev(STATE)).points; if (p && p.T >= T) return p; await sleep(40); } return null; };
       if (x.motion !== 'reduce' && !x.control) {
