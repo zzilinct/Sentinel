@@ -46,11 +46,13 @@ const LOOK = `(async (p) => {
     const pose = window.SentinelMask3D.state(st).masks[0] && window.SentinelMask3D.state(st).masks[0].pose;
     if (!c || !pose) return { drawn: false, pose, ready: st.classList.contains('mask3d--ready') };
     const W = c.width, H = c.height, d = c.getContext('2d').getImageData(0, 0, W, H).data;
-    let n = 0, sx = 0, sy = 0, r = 0, g = 0, b = 0, x0 = W, x1 = -1, y0 = H, y1 = -1, edge = 0, cells = 0;
+    let n = 0, sn = 0, hr = 0, hg = 0, hb = 0, sx = 0, sy = 0, r = 0, g = 0, b = 0, x0 = W, x1 = -1, y0 = H, y1 = -1, edge = 0, cells = 0;
     for (let y = 0; y < H; y += 2) for (let x = 0; x < W; x += 2) {
       cells++;
       const i = (y * W + x) * 4;
       if (d[i + 3] < 128) continue;
+      const hi = Math.max(d[i], d[i + 1], d[i + 2]), lo = Math.min(d[i], d[i + 1], d[i + 2]);
+      if (hi > 60 && (hi - lo) / hi > 0.35) { sn++; hr += d[i]; hg += d[i + 1]; hb += d[i + 2]; }
       n++; sx += x; sy += y; r += d[i]; g += d[i + 1]; b += d[i + 2];
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       if (x < 3 || y < 3 || x > W - 4 || y > H - 4) edge++;
@@ -61,7 +63,9 @@ const LOOK = `(async (p) => {
     return {
       grid, drawn: n > 0, ready: st.classList.contains('mask3d--ready'), pose, area: n / cells, edge,
       cx: n ? sx / n / W : 0, cy: n ? sy / n / H : 0, w: n ? (x1 - x0) / W : 0, h: n ? (y1 - y0) / H : 0,
-      rgb: n ? [r / n, g / n, b / n] : [0, 0, 0]
+      rgb: n ? [r / n, g / n, b / n] : [0, 0, 0],
+      // The hue (degrees, red 0, yellow 60) of the average of its clearly coloured pixels: the colour as seen.
+      hue: (() => { if (!sn) return null; const R = hr / sn, G = hg / sn, B = hb / sn, mx = Math.max(R, G, B), mn = Math.min(R, G, B); const h = mx === R ? ((G - B) / (mx - mn)) * 60 : mx === G ? (2 + (B - R) / (mx - mn)) * 60 : (4 + (R - G) / (mx - mn)) * 60; return h > 180 ? h - 360 : h; })()
     };
   };
   const key = (m) => m.drawn ? [m.cx, m.cy, m.w, m.h, ...m.rgb.map((v) => v / 255)].map((v) => v.toFixed(3)).join() : 'none';
@@ -77,9 +81,9 @@ const LOOK = `(async (p) => {
   return Object.assign(m, { status: on && on.dataset.status, words: on && on.querySelector('.flip__say').textContent, calm: f.classList.contains('is-calm'), vw: innerWidth });
 })`;
 
-// Yellow is greener than orange, and orange than red: green over red in the mask's average colour (lit metal is
-// never the paint's own colour, but the order and the gaps hold).
-const warmth = (m) => m.rgb[1] / Math.max(1, m.rgb[0]);
+// The colour as seen: yellow, orange and red must be told apart by hue, with a clear gap each (lit metal is never the
+// paint's own colour, so what is measured is the picture).
+const GAP = [{ from: 0, to: 1, deg: 10 }, { from: 1, to: 2, deg: 15 }];
 const differ = (a, b) => { let d = 0, u = 0; for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) d++; if (a[i] === '1' || b[i] === '1') u++; } return d / Math.max(1, u); };
 
 /** What is wrong with the measurements at the three stops (an empty list: nothing). */
@@ -94,7 +98,8 @@ const judge = (ms, still) => {
     if (m.edge > 0) bad.push(`${s.status}: the mask touches the canvas edge (${m.edge} pixels)`);
   });
   if (bad.length) return bad;
-  for (const [a, b] of [[0, 1], [1, 2]]) if (warmth(ms[a]) - warmth(ms[b]) < 0.06) bad.push(`${STOPS[a].status} and ${STOPS[b].status} are not told apart (green over red ${warmth(ms[a]).toFixed(2)} and ${warmth(ms[b]).toFixed(2)})`);
+  for (const g of GAP) if (ms[g.from].hue === null || ms[g.to].hue === null || ms[g.from].hue - ms[g.to].hue < g.deg) bad.push(`${STOPS[g.from].status} and ${STOPS[g.to].status} are not clearly different colours: hue ${ms.map((m) => m.hue === null ? 'none' : m.hue.toFixed(1))}, wanted a gap of ${g.deg} degrees`);
+  for (const m of ms) if (m.h < (m.vw > 760 ? 0.45 : 0.18)) bad.push(`the mask is only ${(m.h * 100).toFixed(0)}% of the screen's height`);
   if (still) {
     for (const m of ms) if (Math.abs(m.pose.ry) > 0.001 || Math.abs(m.pose.rx) > 0.001) bad.push('with motion reduced the mask must stay facing front');
     if (Math.abs(ms[0].cy - ms[2].cy) > 0.01) bad.push('with motion reduced the mask must stay where it is');
@@ -134,7 +139,7 @@ async function checkFlip() {
       for (const [i, stop] of STOPS.entries()) { await ev(`(${LOOK})(${stop.p})`); await shot(browser, s, `flip-${x.id}-${i}`); }
       const bad = judge(got, still);
       result(`flip: ${x.id}: the 3D mask falls and turns to each colour, drawn whole, with its own words${still ? ' (still: it stays facing front, only its colour changes)' : ''}`, bad.length === 0,
-        bad.length ? bad : got.map((m, i) => `${STOPS[i].status}: x ${m.cx.toFixed(2)} y ${m.cy.toFixed(2)}, ${(m.area * 100).toFixed(1)}% of the screen, colour ${m.rgb.map(Math.round)}`));
+        bad.length ? bad : got.map((m, i) => `${STOPS[i].status}: x ${m.cx.toFixed(2)} y ${m.cy.toFixed(2)}, ${(m.area * 100).toFixed(1)}% of the screen, ${(m.h * 100).toFixed(0)}% tall, hue ${m.hue === null ? 'none' : m.hue.toFixed(1)}`));
 
       if (!still) {
         // The turn itself: silhouette and pose through the first change, on more than one axis.

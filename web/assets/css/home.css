@@ -497,7 +497,7 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
 .js:not(.no-io) .flip:not(.is-calm) .flip__item:nth-child(2) { justify-self: start; }
 .js:not(.no-io) .flip__item.is-on { opacity: 1; transform: none; pointer-events: auto; }
 @media (max-width: 760px) {
-  .js:not(.no-io) .flip__stick { padding-block: 9vh 7vh; }
+  .js:not(.no-io) .flip__stick { padding-block: 14vh 15vh; }
   .js:not(.no-io) .flip__stage img { left: 50%; }
   .js:not(.no-io) .flip__list { align-self: stretch; }
   .flip { --fw: min(40vw, 190px); }

@@ -45,17 +45,19 @@ function drift(t, look, sway, reduced) {
 // It falls the length of the section, swings from the side one reading is not on to the other, and at each change
 // (p = 1/3 and 2/3) turns once about its upright while tipping forward and rolling, so no two axes agree; the colour
 // changes half way round (its back to us). Still (reduced motion): the same place at every reading, facing front.
-// wide: a landscape screen (the mask swings far to either side); a portrait one keeps it near the middle.
+// aspect: the screen's width over its height; the mask swings as far to either side as the screen is wide (a phone's
+// keeps it near the middle, between its words).
 const EDGE = 0.1;
 const smooth = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
-function fallPose(p, still, wide) {
+function fallPose(p, still, aspect) {
   p = Math.min(1, Math.max(0, p));
   const a = smooth((p - (1 / 3 - EDGE)) / (2 * EDGE));
   const b = smooth((p - (2 / 3 - EDGE)) / (2 * EDGE));
   const level = (a > 0.5 ? 1 : 0) + (b > 0.5 ? 1 : 0);
-  const reach = wide ? 0.45 : 0.12;
+  const wide = aspect >= 1;
+  const reach = Math.min(0.45, Math.max(0.1, 0.3 * aspect));
   if (still) return { x: -reach, y: 0, rx: 0, ry: 0, rz: 0, level };
-  const f = wide ? 0.3 + 0.46 * p : 0.32 + 0.26 * p;
+  const f = wide ? 0.37 + 0.26 * p : 0.44 + 0.12 * p;
   return {
     x: -reach * Math.cos(Math.PI * (3 * p - 0.5)),
     y: 1 - 2 * f,
@@ -66,4 +68,8 @@ function fallPose(p, still, wide) {
   };
 }
 
-module.exports = { CAMERA, POSES, halfView, drift, fallPose };
+// The falling mask's larger side in world units, given half the view's height and width there: over half the screen's
+// height on a computer; on a phone about a quarter of it (its words take the rest) or seven tenths of its width.
+const fallDiameter = (half, wide) => (wide ? 0.56 * half.y : Math.min(0.26 * half.y, 0.7 * half.x)) * 2;
+
+module.exports = { CAMERA, POSES, halfView, drift, fallPose, fallDiameter };

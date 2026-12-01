@@ -96,11 +96,11 @@ for (const name of ['scam', 'onyx']) {
 
 // The colours section's falling mask (pose.js fallPose, mask3d.js data-fall): it falls the length of the section, turns
 // on three axes, changes colour with its back to us, and stays inside the screen the whole way, on a computer and a phone.
-const { fallPose } = require('../scripts/mask3d/pose.js');
+const { fallPose, fallDiameter } = require('../scripts/mask3d/pose.js');
 const STEPS = Array.from({ length: 101 }, (_, i) => i / 100);
 
 test('fall: it falls with the scroll and turns on all three axes', () => {
-  const poses = STEPS.map((p) => fallPose(p, false, true));
+  const poses = STEPS.map((p) => fallPose(p, false, 1.5));
   for (let i = 1; i < poses.length; i++) assert.ok(poses[i].y < poses[i - 1].y, `still falling at ${STEPS[i]}`);
   for (const axis of ['rx', 'ry', 'rz']) assert.ok(Math.max(...poses.map((q) => Math.abs(q[axis]))) > 0.5, `turns about ${axis}`);
   assert.ok(Math.max(...poses.map((q) => q.ry)) > 4 * Math.PI - 0.01, 'two full turns');
@@ -108,20 +108,20 @@ test('fall: it falls with the scroll and turns on all three axes', () => {
 
 test('fall: the colour changes when it is turned away, and each reading faces front', () => {
   for (const [p, level] of [[0, 0], [0.5, 1], [1, 2]]) {
-    const q = fallPose(p, false, true);
+    const q = fallPose(p, false, 1.5);
     assert.equal(q.level, level);
     assert.ok(Math.abs(Math.cos(q.ry / 2)) > 0.99, `reading ${level} faces front`);
   }
   for (let i = 1; i < STEPS.length; i++) {
-    const a = fallPose(STEPS[i - 1], false, true);
-    const b = fallPose(STEPS[i], false, true);
+    const a = fallPose(STEPS[i - 1], false, 1.5);
+    const b = fallPose(STEPS[i], false, 1.5);
     if (a.level !== b.level) assert.ok(Math.abs((b.ry % (2 * Math.PI)) - Math.PI) < 0.4, `changes colour at ry ${b.ry}`);
   }
 });
 
 test('fall: reduced motion keeps it still and facing front at every reading', () => {
-  const a = fallPose(0.1, true, true);
-  const b = fallPose(0.9, true, true);
+  const a = fallPose(0.1, true, 1.5);
+  const b = fallPose(0.9, true, 1.5);
   assert.deepEqual({ ...a, level: 0 }, { ...b, level: 0 });
   assert.equal(a.ry, 0);
 });
@@ -135,10 +135,10 @@ for (const [name, aspect] of [['computer', 1366 / 900], ['phone', 360 / 740]]) {
     const half = halfView(aspect, 1);
     const hy = half * CAMERA.z;
     const hx = hy * aspect;
-    const k = (Math.min(0.34 * hy, 0.4 * hx) * 2) / Math.max(hi[0] - lo[0], hi[1] - lo[1]);   // as mask3d.js sizes it
+    const k = fallDiameter({ x: hx, y: hy }, aspect >= 1) / Math.max(hi[0] - lo[0], hi[1] - lo[1]);   // as mask3d.js sizes it
     let worst = 0;
     for (const p of STEPS) {
-      const q = fallPose(p, false, aspect >= 1);
+      const q = fallPose(p, false, aspect);
       const M = mul(mul(rot('x', q.rx), rot('y', q.ry)), rot('z', q.rz));
       for (const v of verts) {
         const r = apply(M, v.map((c, i) => (c - mid[i]) * k));
@@ -149,3 +149,10 @@ for (const [name, aspect] of [['computer', 1366 / 900], ['phone', 360 / 740]]) {
     assert.ok(worst < 0.98, `reaches ${(worst * 100).toFixed(1)}% of the way to the screen's edge`);
   });
 }
+
+test('fall: the swing to either side grows with the screen width, and the mask is the hero of a computer screen', () => {
+  const swing = (aspect) => Math.abs(fallPose(1 / 6, false, aspect).x);
+  assert.ok(swing(0.49) < swing(1) && swing(1) < swing(1.52), `${swing(0.49)} ${swing(1)} ${swing(1.52)}`);
+  const half = halfView(1366 / 900, 1) * CAMERA.z;
+  assert.ok(fallDiameter({ x: half * 1.5, y: half }, true) / (2 * half) >= 0.55, 'over 55% of the screen height on a computer');
+});

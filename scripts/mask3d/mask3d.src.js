@@ -26,7 +26,7 @@ import {
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
-import { CAMERA, POSES, halfView, drift, fallPose } from './pose.js';
+import { CAMERA, POSES, halfView, drift, fallPose, fallDiameter } from './pose.js';
 
 const BASE = (document.currentScript && document.currentScript.src) ? new URL('../models/', document.currentScript.src).href : '/assets/models/';
 // Calm and Off (boot.js data-motion): a still render, posed, that neither drifts nor turns to the pointer. Asked each
@@ -57,9 +57,13 @@ const FINISH = {
   malware: { color: '#a1040c', metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.03, studio: 'scam' },
   yellow: { color: '#ffbf1f', metalness: 1, roughness: 0.18, clearcoat: 0.5, clearcoatRoughness: 0.03, studio: 'scam' },
   orange: { color: '#ff5a0a', metalness: 1, roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.03, studio: 'scam' },
-  red: { color: '#a3030b', metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.03, studio: 'scam' }
+  red: { color: '#a3030b', metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.03, studio: 'scam' },
+  // The colours section's orange and red, tinted so the metal reads as the status colours (amber, then a clear red)
+  // under the gold studio, which turns plain orange and red paint to copper: less metal, so more of the paint shows.
+  'fall-orange': { color: '#ff8a14', metalness: 0.5, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.03, studio: 'scam' },
+  'fall-red': { color: '#d4111c', metalness: 0.4, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, studio: 'scam' }
 };
-const FALL_LEVELS = ['yellow', 'orange', 'red'];
+const FALL_LEVELS = ['yellow', 'fall-orange', 'fall-red'];
 const GEOMETRY = { onyx: 'scam', scam: 'scam', virus: 'virus', malware: 'malware' };
 
 /* ------------------------------------------------------------- models */
@@ -306,10 +310,11 @@ async function build(el) {
     camera.fov = (Math.atan(halfView(w / h, zoom)) * 360) / Math.PI;
     camera.updateProjectionMatrix();
     if (fall) {
-      // data-fall: the mask is about a third of the screen's height, or two fifths of its width on a narrow one.
+      // data-fall: the mask is over half the screen's height; on a narrow one about a quarter of it (the words take the rest), or
+      // seven tenths of its width.
       fallHalf.y = Math.tan((camera.fov * Math.PI) / 360) * CAMERA.z;
       fallHalf.x = fallHalf.y * camera.aspect;
-      holder.scale.setScalar((Math.min(0.34 * fallHalf.y, 0.4 * fallHalf.x) * 2) / fallSize);
+      holder.scale.setScalar(fallDiameter(fallHalf, w >= h) / fallSize);
     }
     dirty = true;
     stir();
@@ -396,7 +401,7 @@ async function build(el) {
         /* data-fall: glide to the page's p (a damped catch-up, the same either way the page scrolls), then pose it. */
         fallP += (fallTo - fallP) * (reduced() ? 1 : 1 - Math.exp(-dt * 7));
         if (Math.abs(fallTo - fallP) < 0.0005) fallP = fallTo;
-        const q = fallPose(fallP, reduced(), w >= h);
+        const q = fallPose(fallP, reduced(), w / h);
         pivot.rotation.set(q.rx, q.ry, q.rz);
         pivot.position.set(q.x * fallHalf.x, q.y * fallHalf.y, 0);
         if (fallShown !== q.level) {
