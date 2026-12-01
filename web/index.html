@@ -492,13 +492,21 @@
     </div>
   </section>
 
-    <!-- ========================================================== manifesto -->
-  <section class="manifesto" data-manifesto aria-label="What the colours mean">
-    <div class="manifesto__stick">
-      <div class="manifesto__mask" data-mask3d="scam" data-tint="yellow" data-look="480" aria-hidden="true"><img src="/assets/img/masks/scam-yellow.webp" width="700" height="1000" alt="" loading="lazy"><img src="/assets/img/masks/scam-orange.webp" width="700" height="1000" alt="" loading="lazy"><img src="/assets/img/masks/scam-red.webp" width="700" height="1000" alt="" loading="lazy"></div>
-      <p class="manifesto__line" data-status="yellow"><span>Yellow</span>Look closer.</p>
-      <p class="manifesto__line" data-status="orange"><span>Orange</span>Probably dangerous.</p>
-      <p class="manifesto__line" data-status="red"><span>Red</span>Proven threat.</p>
+    <!-- ============================================================ product flip -->
+  <section class="flip" data-flip aria-label="What the colours mean">
+    <div class="flip__stick">
+      <div class="flip__stage" aria-hidden="true">
+        <div class="flip__plate">
+          <div class="flip__face flip__face--a"><img class="is-on" src="/assets/img/masks/scam-yellow.webp" width="700" height="1000" alt="" loading="lazy"><img src="/assets/img/masks/scam-red.webp" width="700" height="1000" alt="" loading="lazy"></div>
+          <div class="flip__face flip__face--b"><img src="/assets/img/masks/scam-orange.webp" width="700" height="1000" alt="" loading="lazy"></div>
+        </div>
+        <i class="flip__floor"></i>
+      </div>
+      <ol class="flip__list">
+        <li class="flip__item is-on" data-status="yellow"><span>Yellow</span><strong class="flip__say">Look closer.</strong><p>Something is off, but Sentinel has no proof. Check it before you trust it.</p></li>
+        <li class="flip__item" data-status="orange"><span>Orange</span><strong class="flip__say">Probably dangerous.</strong><p>It matches the habits of a known threat. Leave it alone unless you are sure.</p></li>
+        <li class="flip__item" data-status="red"><span>Red</span><strong class="flip__say">Proven threat.</strong><p>Sentinel has proof. Do not open it.</p></li>
+      </ol>
     </div>
   </section>
 
