@@ -120,9 +120,11 @@ async function checkCheck() {
     u0 = await used();
     await clickSel(browser, s, '.ask__go');
     await sleep(500);
-    const num = await evalIn(browser, s, "({ focus: document.activeElement.getAttribute('href'), out: document.querySelector('[data-out]').textContent.trim().length })");
+    // The page goes to the number check, which reads the number on this device: no scan is spent.
+    const num = await until(browser, s, "location.pathname === '/number' && document.querySelector('#num-in') && { at: location.pathname, shown: document.querySelector('#num-in').value }", 15000);
     u1 = await used();
-    result('check: Check on a phone number spends nothing and takes the keyboard to the call check', num.focus === '/call' && u1.link === u0.link && u1.file === u0.file, { ...num, before: u0, after: u1 });
+    result('check: Check on a phone number spends nothing and opens the number check with that number in it', Boolean(num) && num.shown === '+1 415 555 0199' && u1.link === u0.link && u1.file === u0.file, { num, before: u0, after: u1 });
+    await goto(browser, s, `${base}/app/check`, ready);
 
     /* ------------------------------------------------------------- pictures */
 

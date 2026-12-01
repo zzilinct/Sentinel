@@ -10,7 +10,8 @@
  * change carrier, and a lookup costs money), or whether others reported it. So it can warn, and it never says safe.
  *
  *   judge(raw, { how, home }) -> { verdict: 'hangup' | 'callback' | 'hold', big, reason, next, facts: [[label, value]], kind }
- *   how: 'call' | 'text' | 'missed' | undefined. home: the person's own calling code ('44'), when known.
+ *   how: 'call' | 'text' | 'missed' | undefined. home: the person's own calling code ('44'), only to read a number typed with no +.
+ *   report: where to report it, for the countries whose bodies are known.
  */
 (() => {
   'use strict';
@@ -109,13 +110,13 @@
     61: 'Report it at scamwatch.gov.au.'
   };
 
-  const next = (how, cc) => {
+  const next = (how) => {
     const who = how === 'text'
       ? 'Do not tap a link or reply. If it says it is from a company, open that company\'s own app or website, or call the number on your card or bill.'
       : how === 'missed'
         ? 'Do not call it back. Scammers ring once and wait for you to call a number that charges you. If it matters, they will leave a message.'
         : 'You can let it ring out. If it matters, they will leave a message, and you can call the company on a number from your card, bill or its own website.';
-    return REPORT[cc] ? `${who} ${REPORT[cc]}` : who;
+    return who;
   };
 
   function judge(raw, { how, home } = {}) {
@@ -130,7 +131,7 @@
     const parsed = digitsOf(text);
     const { d } = parsed;
     if (d.length >= 3 && d.length <= 6 && !parsed.intl) {
-      return { verdict: 'hold', big: 'A short code.', reason: 'Short codes are how companies text many people at once. They cannot be called back, and a scammer can pay for one too.', next: next('text', home), facts: [['Kind', 'a short code (3 to 6 digits)']], kind: 'short' };
+      return { verdict: 'hold', big: 'A short code.', reason: 'Short codes are how companies text many people at once. They cannot be called back, and a scammer can pay for one too.', next: next('text'), facts: [['Kind', 'a short code (3 to 6 digits)']], kind: 'short' };
     }
     if (d.length < 7) return { ...empty, big: 'That is too short.', reason: 'A phone number has at least 7 digits. Check that all of it was pasted.', kind: 'short' };
 
@@ -156,15 +157,14 @@
       [risk >= 3 ? 3 : risk ? 2 : 0, `${sentence}.`],
       [fake ? 3 : 0, `No real line has this number: ${fake}. Whoever dialled made up what your phone shows.`],
       [wrongLength ? 2 : 0, 'This is not the length a number from there has, so it may be made up or mistyped. Check the digits.'],
-      [CARIBBEAN[area] ? 2 : 0, `It looks like an American number but it is in ${place}. Calling it back is charged as an international call.`],
-      [home && home !== cc ? 1 : 0, `It is from ${place}. Your phone's language suggests you are somewhere else, so it may be a call from abroad.`]
+      [CARIBBEAN[area] ? 2 : 0, `It looks like an American number but it is in ${place}. Calling it back is charged as an international call.`]
     ].filter(([n]) => n);
     // A single ring is how "one ring" scams work: whatever else is odd makes it worse, and nothing odd still leaves care.
     if (how === 'missed') found.push(found.length ? [3, `It rang once, and it is from ${place}. This is how "one ring" scams work: you call back and the call is charged.`] : [2, 'It rang once and stopped. A real caller leaves a message or sends a text, and scammers ring once so that you call back.']);
     const [sev, why] = found.reduce((a, b) => (b[0] > a[0] ? b : a), [0, 'Nothing in the digits is unusual. That does not make the caller safe: anyone can use an ordinary number.']);
 
     const big = sev >= 3 ? (how === 'text' ? 'Do not trust this text.' : 'Do not call it back.') : sev === 2 ? 'Be careful with this number.' : 'Cannot tell from the number.';
-    return { verdict: sev >= 3 ? 'hangup' : sev === 2 ? 'callback' : 'hold', big, reason: why, next: next(how, cc), facts: how ? [['How it reached you', SENDS[how]], ...facts] : facts, kind: 'number', cc };
+    return { verdict: sev >= 3 ? 'hangup' : sev === 2 ? 'callback' : 'hold', big, reason: why, next: next(how), report: REPORT[cc] || '', facts: how ? [['How it reached you', SENDS[how]], ...facts] : facts, kind: 'number', cc };
   }
 
   /** The person's own calling code from the browser's language ("en-GB" is +44), for the few countries the page knows. */
@@ -196,6 +196,7 @@
         </fieldset>
         <dl class="num__facts" data-facts hidden></dl>
         <p class="num__note">Sentinel reads only the digits you typed. It cannot see who is behind a number, and a number that looks ordinary can still be a scammer's.</p>
+        <p class="num__note" data-report hidden></p>
         <p class="num__note" data-text-link hidden>Got the message too? <a href="/app/check">Check what it says</a>. The words are sent to Sentinel for that check, after you press Check.</p>
         <button type="reset" class="btn btn--ghost btn--sm">Start over</button>
       </div>`;
@@ -216,6 +217,9 @@
       put('.call__next', r.next);
       facts.hidden = !r.facts.length;
       facts.replaceChildren(...r.facts.map(([k, v]) => { const row = document.createElement('div'); for (const [tag, t] of [['dt', k], ['dd', v]]) row.append(Object.assign(document.createElement(tag), { textContent: t })); return row; }));
+      const report = root.querySelector('[data-report]');
+      report.hidden = !r.report;
+      report.textContent = r.report ? `Report it: ${r.report}` : '';
       root.querySelector('[data-text-link]').hidden = r.kind !== 'number' && r.kind !== 'name' && r.kind !== 'short';
     };
 

@@ -90,10 +90,8 @@ test('number check: a number no real line can have is called made up, and its re
   assert.equal(made(num('+1', '000', '234', '5678')).verdict, 'hangup');
 });
 
-test('number check: a country shown on a phone in another country is a word of care, not an alarm', () => {
-  const r = judge(num('+44', '7911', '123456'), { home: '1' });
-  assert.equal(r.verdict, 'hold');
-  assert.match(r.reason, /call from abroad/);
+test('number check: the browser language only reads a number typed without a +, and never makes an alarm of where a call is from', () => {
+  for (const home of [undefined, '1', '44', '61']) assert.equal(judge(num('+44', '7911', '123456'), { home }).verdict, 'hold', String(home));
   assert.equal(homeOf('en-GB'), '44');
   assert.equal(homeOf('en-US'), '1');
   assert.equal(homeOf('de'), undefined);
@@ -116,9 +114,9 @@ test('number check: names, short codes and emails are told apart from numbers', 
 test('number check: the advice depends on how it reached the person, and names the right place to report', () => {
   const n = num('+1', '415', '234', '5678');
   assert.match(judge(n, { how: 'text' }).next, /Do not tap a link or reply/);
-  assert.match(judge(n, { how: 'text' }).next, /ReportFraud\.ftc\.gov/);
-  assert.match(judge(num('+44', '7911', '123456'), { how: 'text' }).next, /7726/);
-  assert.match(judge(num('+61', '412', '345', '678'), { how: 'call' }).next, /scamwatch\.gov\.au/);
+  assert.match(judge(n, { how: 'text' }).report, /ReportFraud\.ftc\.gov/);
+  assert.match(judge(num('+44', '7911', '123456'), { how: 'text' }).report, /7726/);
+  assert.match(judge(num('+61', '412', '345', '678'), { how: 'call' }).report, /scamwatch\.gov\.au/);
   assert.match(judge(n, { how: 'call' }).next, /let it ring out/i);
 });
 

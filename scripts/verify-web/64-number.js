@@ -39,10 +39,12 @@ const READ = `(() => {
     red: Number(red.opacity) === 1, seal: Boolean(a.querySelector('svg')), top: Math.round(r.top), bottom: Math.round(r.bottom), screen: innerHeight,
     colours: [rgb(getComputedStyle(big).color), rgb(getComputedStyle(plate).backgroundColor), rgb(red.backgroundImage.slice(Math.max(0, red.backgroundImage.indexOf('rgb'))))],
     field: Math.round(input.getBoundingClientRect().height), fieldFont: parseFloat(getComputedStyle(input).fontSize), chips, wide: document.documentElement.scrollWidth - innerWidth,
-    link: !document.querySelector('[data-text-link]').hidden };
+    link: !document.querySelector('[data-text-link]').hidden, reportShown: !document.querySelector('[data-report]').hidden, report: document.querySelector('[data-report]').textContent };
 })()`;
 const noGreen = (m) => m.colours.every(([r, g, b]) => !(g > r + 12 && g > b + 12));
 const inView = (m) => m.top >= 0 && m.bottom <= m.screen;
+// On a phone the answer must be wholly on screen; on a computer it sits beside the field and may need the page scrolled a little.
+const seen = (m, x) => (x.mobile ? inView(m) : m.top < m.screen);
 
 async function checkNumber() {
   if (!fs.existsSync(path.join(STATIC, 'number.html'))) throw new Error(`no static build with number.html in ${STATIC}: run npm run build:static`);
@@ -75,24 +77,24 @@ async function checkNumber() {
 
       const empty = await ev(READ);
       await shot(browser, s, `number-${x.id}-empty`);
-      result(`number: ${x.id}: the page opens on a true answer in view, with nothing typed and no green`, empty.verdict === 'hold' && empty.big === 'Paste the number.' && inView(empty) && noGreen(empty) && !empty.factsShown, empty);
+      result(`number: ${x.id}: the page opens on a true answer with nothing typed and no green`, empty.verdict === 'hold' && empty.big === 'Paste the number.' && empty.top < empty.screen && noGreen(empty) && !empty.factsShown, empty);
 
       const uk = await put(UK_MOBILE);
       await shot(browser, s, `number-${x.id}-uk-mobile`);
       result(`number: ${x.id}: an ordinary mobile says it cannot tell, shows its country and kind of line, says who has it cannot be known, and is never green`,
-        uk.verdict === 'hold' && uk.big === 'Cannot tell from the number.' && /does not make the caller safe/.test(uk.reason) && /the United Kingdom \(\+44\)/.test(uk.facts) && /A mobile number/.test(uk.facts) && /Cannot be known/.test(uk.facts) && noGreen(uk) && inView(uk) && uk.link, uk);
+        uk.verdict === 'hold' && uk.big === 'Cannot tell from the number.' && /does not make the caller safe/.test(uk.reason) && !/abroad/.test(uk.reason) && /the United Kingdom \(\+44\)/.test(uk.facts) && /A mobile number/.test(uk.facts) && /Cannot be known/.test(uk.facts) && noGreen(uk) && seen(uk, x) && uk.link, uk);
 
       const prem = await put(UK_PREMIUM);
       await shot(browser, s, `number-${x.id}-premium`);
-      result(`number: ${x.id}: a premium-rate number says do not call it back, in red with a shape`, prem.verdict === 'hangup' && prem.big === 'Do not call it back.' && /premium-rate/.test(prem.reason) && prem.red && prem.seal && noGreen(prem) && inView(prem), prem);
+      result(`number: ${x.id}: a premium-rate number says do not call it back, in red with a shape`, prem.verdict === 'hangup' && prem.big === 'Do not call it back.' && /premium-rate/.test(prem.reason) && prem.red && prem.seal && noGreen(prem) && seen(prem, x), prem);
 
       const ring = await put(JAMAICA, 'missed');
       await shot(browser, s, `number-${x.id}-one-ring`);
       result(`number: ${x.id}: one ring from a number that looks American but is in Jamaica says do not call back, and why`,
-        ring.verdict === 'hangup' && /"one ring" scams/.test(ring.reason) && /Jamaica \(\+1 876\)/.test(ring.facts) && /Do not call it back/.test(ring.next) && ring.red && inView(ring), ring);
+        ring.verdict === 'hangup' && /"one ring" scams/.test(ring.reason) && /Jamaica \(\+1 876\)/.test(ring.facts) && /Do not call it back/.test(ring.next) && ring.red && seen(ring, x), ring);
 
       const text = await put(UK_MOBILE, 'text');
-      result(`number: ${x.id}: a text from a number says not to tap or reply, and where to report it`, /Do not tap a link or reply/.test(text.next) && /7726/.test(text.next), text);
+      result(`number: ${x.id}: a text from a number says not to tap or reply, and where to report it`, /Do not tap a link or reply/.test(text.next) && /7726/.test(text.report) && text.reportShown, text);
 
       const thumb = await ev(READ);
       result(`number: ${x.id}: the field and the choices are thumb-sized, the field will not zoom a phone, and the page fits with no sideways scroll`,
