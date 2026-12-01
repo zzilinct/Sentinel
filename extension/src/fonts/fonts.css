@@ -35,10 +35,10 @@
    over a sample of English (scripts/verify-web/58-visual-list.js proves the swap moves nothing); Georgia and Arial cover Windows, Mac and iPhone, Noto Serif and Roboto Android. */
 @font-face { font-family: 'Newsreader Stand-in'; src: local('Georgia'); size-adjust: 92.5%; ascent-override: 79.46%; descent-override: 28.65%; line-gap-override: 0%; }
 @font-face { font-family: 'Newsreader Stand-in Android'; src: local('Noto Serif'), local('NotoSerif'), local('Noto Serif Regular'), local('NotoSerif-Regular'); size-adjust: 84.8%; ascent-override: 86.67%; descent-override: 31.25%; line-gap-override: 0%; }
-@font-face { font-family: 'Geist Stand-in'; font-weight: 100 499; src: local('Arial'); size-adjust: 102.5%; ascent-override: 98%; descent-override: 28.8%; line-gap-override: 0%; }
-@font-face { font-family: 'Geist Stand-in'; font-weight: 500 599; src: local('Arial'); size-adjust: 104.9%; ascent-override: 95.8%; descent-override: 28.1%; line-gap-override: 0%; }
-@font-face { font-family: 'Geist Stand-in'; font-weight: 600 900; src: local('Arial Bold'), local('Arial-BoldMT'); size-adjust: 99.9%; ascent-override: 100.6%; descent-override: 29.5%; line-gap-override: 0%; }
-@font-face { font-family: 'Geist Stand-in Android'; src: local('Roboto'), local('Roboto Regular'), local('Roboto-Regular'); size-adjust: 103.1%; ascent-override: 97.5%; descent-override: 28.6%; line-gap-override: 0%; }
+@font-face { font-family: 'Geist Stand-in'; font-weight: 100 499; src: local('Arial'); size-adjust: 102%; ascent-override: 98.5%; descent-override: 28.9%; line-gap-override: 0%; }
+@font-face { font-family: 'Geist Stand-in'; font-weight: 500 599; src: local('Arial'); size-adjust: 104.4%; ascent-override: 96.3%; descent-override: 28.2%; line-gap-override: 0%; }
+@font-face { font-family: 'Geist Stand-in'; font-weight: 600 900; src: local('Arial Bold'), local('Arial-BoldMT'); size-adjust: 99.45%; ascent-override: 101%; descent-override: 29.6%; line-gap-override: 0%; }
+@font-face { font-family: 'Geist Stand-in Android'; src: local('Roboto'), local('Roboto Regular'), local('Roboto-Regular'); size-adjust: 102.15%; ascent-override: 98.4%; descent-override: 28.9%; line-gap-override: 0%; }
 @font-face { font-family: 'Geist Mono Stand-in'; src: local('Consolas'); size-adjust: 109.13%; ascent-override: 92.09%; descent-override: 27.03%; line-gap-override: 0%; }
 
 :root {
