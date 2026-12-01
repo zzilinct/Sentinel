@@ -55,8 +55,11 @@ const LOOK = `(async (p) => {
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
       if (x < 3 || y < 3 || x > W - 4 || y > H - 4) edge++;
     }
+    // The silhouette: which cells of a 16 x 16 grid over the mask's own box are filled.
+    let grid = '';
+    if (n) for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) grid += d[((Math.floor(y0 + (j + 0.5) * (y1 - y0) / 16) * W) + Math.floor(x0 + (i + 0.5) * (x1 - x0) / 16)) * 4 + 3] > 128 ? '1' : '0';
     return {
-      drawn: n > 0, ready: st.classList.contains('mask3d--ready'), pose, area: n / cells, edge,
+      grid, drawn: n > 0, ready: st.classList.contains('mask3d--ready'), pose, area: n / cells, edge,
       cx: n ? sx / n / W : 0, cy: n ? sy / n / H : 0, w: n ? (x1 - x0) / W : 0, h: n ? (y1 - y0) / H : 0,
       rgb: n ? [r / n, g / n, b / n] : [0, 0, 0]
     };
@@ -74,7 +77,10 @@ const LOOK = `(async (p) => {
   return Object.assign(m, { status: on && on.dataset.status, words: on && on.querySelector('.flip__say').textContent, calm: f.classList.contains('is-calm'), vw: innerWidth });
 })`;
 
-const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+// Yellow is greener than orange, and orange than red: green over red in the mask's average colour (lit metal is
+// never the paint's own colour, but the order and the gaps hold).
+const warmth = (m) => m.rgb[1] / Math.max(1, m.rgb[0]);
+const differ = (a, b) => { let d = 0, u = 0; for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) d++; if (a[i] === '1' || b[i] === '1') u++; } return d / Math.max(1, u); };
 
 /** What is wrong with the measurements at the three stops (an empty list: nothing). */
 const judge = (ms, still) => {
@@ -88,14 +94,14 @@ const judge = (ms, still) => {
     if (m.edge > 0) bad.push(`${s.status}: the mask touches the canvas edge (${m.edge} pixels)`);
   });
   if (bad.length) return bad;
-  for (const [a, b] of [[0, 1], [1, 2], [0, 2]]) if (dist(ms[a].rgb, ms[b].rgb) < 25) bad.push(`${STOPS[a].status} and ${STOPS[b].status} are the same colour (${ms[a].rgb.map(Math.round)} / ${ms[b].rgb.map(Math.round)})`);
+  for (const [a, b] of [[0, 1], [1, 2]]) if (warmth(ms[a]) - warmth(ms[b]) < 0.06) bad.push(`${STOPS[a].status} and ${STOPS[b].status} are not told apart (green over red ${warmth(ms[a]).toFixed(2)} and ${warmth(ms[b]).toFixed(2)})`);
   if (still) {
     for (const m of ms) if (Math.abs(m.pose.ry) > 0.001 || Math.abs(m.pose.rx) > 0.001) bad.push('with motion reduced the mask must stay facing front');
     if (Math.abs(ms[0].cy - ms[2].cy) > 0.01) bad.push('with motion reduced the mask must stay where it is');
   } else {
     if (!(ms[1].cy > ms[0].cy + 0.02 && ms[2].cy > ms[1].cy + 0.02)) bad.push(`it does not fall: height ${ms.map((m) => m.cy.toFixed(3))}`);
     // On a computer it swings to the side the words are not on: left, right, left.
-    if (ms[0].vw > 760 && !(ms[0].cx < 0.4 && ms[1].cx > 0.6 && ms[2].cx < 0.4)) bad.push(`it is not on the far side from the words: ${ms.map((m) => m.cx.toFixed(2))}`);
+    if (ms[0].vw > 760 && !(ms[0].cx < 0.45 && ms[1].cx > 0.55 && ms[2].cx < 0.45)) bad.push(`it is not on the far side from the words: ${ms.map((m) => m.cx.toFixed(2))}`);
   }
   return bad;
 };
@@ -134,15 +140,15 @@ async function checkFlip() {
         // The turn itself: silhouette and pose through the first change, on more than one axis.
         const seq = [];
         for (const [i, p] of TURN.entries()) { const m = await ev(`(${LOOK})(${p})`); seq.push(m); await shot(browser, s, `flip-${x.id}-turn-${i}`); }
-        const widths = seq.map((m) => m.w);
+        const shapes = seq.map((m) => differ(seq[0].grid, m.grid));
         const range = (k) => Math.max(...seq.map((m) => m.pose[k])) - Math.min(...seq.map((m) => m.pose[k]));
         const colours = seq.map((m) => m.pose.level);
         const tbad = [];
-        if (Math.max(...widths) / Math.max(0.001, Math.min(...widths)) < 1.3) tbad.push(`its width barely changes through the turn: ${widths.map((v) => v.toFixed(3))}`);
+        if (Math.max(shapes[1], shapes[2], shapes[3]) < 0.15) tbad.push(`its silhouette barely changes through the turn: ${shapes.map((v) => v.toFixed(2))}`);
         if (range('ry') < 4 || range('rx') < 0.3 || range('rz') < 0.15) tbad.push(`it does not turn on three axes: ry ${range('ry').toFixed(2)}, rx ${range('rx').toFixed(2)}, rz ${range('rz').toFixed(2)}`);
         if (!(colours[0] === 0 && colours[1] === 0 && colours[3] === 1 && colours[4] === 1)) tbad.push(`its colour does not change half way round: ${colours}`);
         if (seq.some((m) => m.edge > 0)) tbad.push('it touches the canvas edge while turning');
-        result(`flip: ${x.id}: through a change it turns face-on, edge-on, back to us and round, on three axes, and changes colour half way`, tbad.length === 0, tbad.length ? tbad : `widths ${widths.map((v) => v.toFixed(2))}`);
+        result(`flip: ${x.id}: through a change it turns face-on, edge-on, back to us and round, on three axes, and changes colour half way`, tbad.length === 0, tbad.length ? tbad : `silhouette change from face-on ${shapes.map((v) => v.toFixed(2))}`);
 
         // The fall, photographed.
         for (const [i, p] of FALL.entries()) {

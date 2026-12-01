@@ -55,7 +55,7 @@ function fallPose(p, still, wide) {
   const level = (a > 0.5 ? 1 : 0) + (b > 0.5 ? 1 : 0);
   const reach = wide ? 0.45 : 0.12;
   if (still) return { x: -reach, y: 0, rx: 0, ry: 0, rz: 0, level };
-  const f = wide ? 0.24 + 0.52 * p : 0.32 + 0.26 * p;
+  const f = wide ? 0.3 + 0.46 * p : 0.32 + 0.26 * p;
   return {
     x: -reach * Math.cos(Math.PI * (3 * p - 0.5)),
     y: 1 - 2 * f,
