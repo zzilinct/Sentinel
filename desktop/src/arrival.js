@@ -7,8 +7,8 @@
  * report subfolders: the classic route (download a zip, extract it, run what is inside) was never looked at. And a
  * browser can be set to save somewhere other than Windows' Downloads folder, which nobody looked at either.
  *
- * One watch per folder, shared: Downloads is wanted by both modules and is opened once. A folder is watched with its
- * subfolders on Windows, and everything is decided from the name Windows reports, with no look-up on the disk (one
+ * One watch per folder, shared: Downloads is wanted by both modules and is opened once, in a worker thread. A folder is
+ * watched with its subfolders on Windows, and everything is decided from the name Windows reports, with no look-up on the disk (one
  * look-up once held the main thread for 4.8 seconds, see defense.js folders()). A file inside a subfolder is passed on
  * only when it can run or start something (PROGRAM, the list Defense uses at the top level: programs, installers,
  * scripts, shortcuts), at most 4 folders deep, not in a hidden folder or a node_modules, and at most
@@ -27,7 +27,7 @@ const PROGRAM = /\.(exe|msi|msix|scr|com|pif|bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta|
 const NOISY = /\.(dll|js)$/i;
 const SKIPPED = /(^|[\\/])(\.[^\\/]+|node_modules|\$RECYCLE\.BIN)([\\/]|$)/i;
 
-const watches = new Map();   // folder -> { watcher, subs: Set of { onFile, onError } }
+const watches = new Map();   // folder -> { subs: Set of { onFile, onError } }
 const nestedSeen = new Map();   // relative path -> when it was first counted this minute
 
 /** True when a file inside a subfolder is worth looking at, and the minute's allowance is not used up. */
@@ -45,38 +45,59 @@ function nestedAccepted(relative, now = Date.now()) {
 }
 
 /**
+ * The watching itself happens in a worker thread (arrival-worker.js), with the name filter above: on the runner a burst
+ * of 3000 small files cost the main process 1.3 to 1.5 s of processor time, in native code (the profile of its
+ * JavaScript was 99.9 % idle), while a bare node process spent a third of that on the same events. Electron wakes its
+ * main thread for every change Windows reports; a worker has a loop of its own, and the main thread hears only the
+ * names that pass the filter.
+ */
+let worker = null;
+function ensureWorker() {
+  if (worker) return worker;
+  const { Worker } = require('worker_threads');
+  const w = new Worker(path.join(__dirname, 'arrival-worker.js'), { resourceLimits: { maxOldGenerationSizeMb: 32 } });
+  worker = w;
+  w.on('message', (m) => {
+    const e = watches.get(m.dir);
+    if (!e) return;
+    if (m.error) { close(m.dir); for (const s of e.subs) s.onError(); return; }
+    const full = path.join(m.dir, m.name);
+    for (const s of e.subs) s.onFile(full);
+  });
+  // The worker ended on its own: every watch ended with it, and each listener is told.
+  const gone = () => {
+    if (worker !== w) return;
+    worker = null;
+    for (const [dir, e] of [...watches]) { watches.delete(dir); for (const s of e.subs) s.onError(); }
+  };
+  w.on('error', gone);
+  w.on('exit', gone);
+  return w;
+}
+
+/**
  * Tell onFile(fullPath) about each change under `dir` (subfolders too when `recursive`). Returns the function that
- * stops listening; the folder's watch is closed when nobody is left. onError() is told when Windows ends the watch.
+ * stops listening; the folder's watch is closed when nobody is left. onError() is told when the folder cannot be
+ * watched (not there) or Windows ends the watch: that is said a moment later, not by throwing.
  */
 function watch(dir, recursive, onFile, onError = () => {}) {
   const sub = { onFile, onError };
   let entry = watches.get(dir);
   if (!entry) {
-    const handler = (event, filename) => {
-      if (!filename) return;
-      const name = String(filename);
-      const nested = /[\\/]/.test(name);
-      if (nested && !nestedAccepted(name)) return;
-      const full = path.join(dir, name);
-      for (const s of entry.subs) s.onFile(full);
-    };
-    let watcher;
-    try { watcher = fs.watch(dir, { persistent: true, recursive }, handler); } catch (err) {
-      if (!recursive) throw err;
-      watcher = fs.watch(dir, { persistent: true }, handler);   // a platform that cannot watch subfolders: this folder only
-    }
-    watcher.on('error', () => { const e = watches.get(dir); close(dir); if (e) for (const s of e.subs) s.onError(); });
-    entry = { watcher, subs: new Set() };
+    entry = { subs: new Set() };
     watches.set(dir, entry);
+    ensureWorker().postMessage({ op: 'open', dir, recursive });
   }
   entry.subs.add(sub);
   return () => { entry.subs.delete(sub); if (!entry.subs.size && watches.get(dir) === entry) close(dir); };
 }
 
 function close(dir) {
-  const e = watches.get(dir);
   watches.delete(dir);
-  if (e) try { e.watcher.close(); } catch { /* closed */ }
+  if (!worker) return;
+  const w = worker;
+  try { w.postMessage({ op: 'close', dir }); } catch { /* ended */ }
+  if (!watches.size) { worker = null; w.terminate(); }
 }
 
 /* ------------------------------------------------------------ where browsers save */
@@ -135,4 +156,4 @@ async function saveFolders({ exclude = [], local = process.env.LOCALAPPDATA, roa
   return found.slice(0, 3);
 }
 
-module.exports = { watch, saveFolders, PROGRAM, _test: { nestedAccepted, savedBy, usable, reset: () => nestedSeen.clear() } };
+module.exports = { watch, saveFolders, nestedAccepted, PROGRAM, _test: { nestedAccepted, savedBy, usable, reset: () => nestedSeen.clear() } };

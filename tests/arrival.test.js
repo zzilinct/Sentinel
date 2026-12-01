@@ -69,6 +69,7 @@ test('one watch serves both modules: a program unpacked into a subfolder is hear
   const stop = [arrival.watch(dir, true, (f) => heard[0].push(path.relative(dir, f))), arrival.watch(dir, true, (f) => heard[1].push(path.relative(dir, f)))];
   try {
     reset();
+    await new Promise((r) => setTimeout(r, 1000));   // the worker is starting: it watches a moment after the call
     fs.mkdirSync(path.join(dir, 'unpacked'));
     fs.writeFileSync(path.join(dir, 'unpacked', 'notes.txt'), 'x');
     fs.writeFileSync(path.join(dir, 'unpacked', 'tool.exe'), 'x');
@@ -82,6 +83,32 @@ test('one watch serves both modules: a program unpacked into a subfolder is hear
     }
   } finally {
     stop.forEach((s) => s());
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('the watching is done in a worker, not on the main thread, and a folder that is not there says so by its error callback', async () => {
+  // Every change Windows reports in a watched folder wakes the thread that listens: on the main thread a burst of 3000
+  // small files cost it 1.3 to 1.5 s of processor time (desktop-e2e arrival-big-tree-quiet). With fs.watch unusable
+  // here, only a worker can still hear.
+  const realWatch = fs.watch;
+  fs.watch = () => { throw new Error('the main thread must not watch folders'); };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-arr-'));
+  const heard = [];
+  let missing = null;
+  const stop = [arrival.watch(dir, true, (f) => heard.push(path.relative(dir, f))), arrival.watch(path.join(dir, 'not-there'), true, () => {}, () => { missing = true; })];
+  try {
+    reset();
+    await new Promise((r) => setTimeout(r, 1000));   // the worker is starting: it watches a moment after the call
+    fs.mkdirSync(path.join(dir, 'unpacked'));
+    fs.writeFileSync(path.join(dir, 'unpacked', 'tool.exe'), 'x');
+    const until = Date.now() + 8000;
+    while (Date.now() < until && !(missing && heard.includes(path.join('unpacked', 'tool.exe')))) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(heard.includes(path.join('unpacked', 'tool.exe')), `heard from the worker: ${heard}`);
+    assert.equal(missing, true, 'a folder that is not there is reported, not thrown');
+  } finally {
+    stop.forEach((s) => s());
+    fs.watch = realWatch;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

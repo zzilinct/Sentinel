@@ -128,7 +128,8 @@ async function restart() {
   for (const f of folders()) {
     try {
       // With its subfolders, except Startup: what is unpacked there is where the programs people open are found.
-      watchers.push(arrival.watch(f.dir, !f.flat, schedule));
+      // A folder that is not there says so a moment later: it is then left out of what status() lists.
+      watchers.push(arrival.watch(f.dir, !f.flat, schedule, () => { const i = watched.indexOf(f.label); if (i >= 0) watched.splice(i, 1); }));
       watched.push(f.label);
     } catch { /* a folder we cannot watch, or not there */ }
   }

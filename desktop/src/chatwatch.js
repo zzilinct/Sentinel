@@ -654,7 +654,7 @@ function onMessage(msg) {
     if (typeof msg.menu === 'boolean') { roblox.menu = msg.menu; opts.onState(robloxState(roblox.flags)); return; }
     const { open, messages } = robloxMessages(msg.lines);
     // A closed chat box is not read: the reader is told, and looks only for it coming back.
-    if (open !== roblox.open) { roblox.open = open; send(open ? 'chat open' : 'chat closed'); }
+    if (open !== roblox.open) { roblox.open = open; opts.log(`chat safety: Roblox chat box ${open ? 'open' : 'closed'}`); send(open ? 'chat open' : 'chat closed'); }
     roblox.win = msg.win;
     seen.reading = open;
     noteSeen();
