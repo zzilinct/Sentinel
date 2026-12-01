@@ -80,7 +80,7 @@ async function checkMomentum() {
       catchLog.push({ try: i, pics: st.check.pics.map((k) => [k.id, Math.round(k.x), Math.round(k.y)]), hit, top: Math.round(st.stage.top) });
       if (!q) { await sleep(200); continue; }
       aimed = q.id;
-      if (!p.phone) { await mouse(p.s, 'mouseMoved', st.stage.left + q.x, st.stage.top + q.y); await sleep(250); const again = await p.st(); const q2 = again.check.pics.find((k) => Math.hypot(k.x - q.x, k.y - q.y) < 40); if (!q2) continue; await tap(p, ...at(again, q2)); } else await tap(p, ...at(st, q));
+      if (!p.phone) { await mouse(p.s, 'mouseMoved', st.stage.left + q.x, st.stage.top + q.y); await sleep(250); const again = await p.st(); const q2 = again.check.pics.find((k) => Math.hypot(k.x - q.x, k.y - q.y) < 40); if (!q2) continue; aimed = q2.id; await tap(p, ...at(again, q2)); } else await tap(p, ...at(st, q));
       await sleep(350);
     }
     return aimed;
