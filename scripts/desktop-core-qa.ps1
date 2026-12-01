@@ -501,8 +501,9 @@ if ($Part -eq 'use') {
     if (Test-Path $file) { node (Join-Path $PSScriptRoot 'e2e-prof.js') $file | ForEach-Object { Say "  prof ${label}: $_" } }
   }
   # Processor time across Sentinel while $make runs and for 20 s after, and which process spent it.
+  function MainThreads { $h = @{}; foreach ($m in @(MainProcs)) { $p = Get-Process -Id $m.ProcessId -ErrorAction SilentlyContinue; if ($p) { foreach ($t in $p.Threads) { try { $h[$t.Id] = $t.TotalProcessorTime.TotalSeconds } catch {} } } }; return $h }
   function Window($label, [scriptblock]$make, [bool]$prof) {
-    $a = CpuByProcess
+    $a = CpuByProcess; $ta = MainThreads
     if ($prof) { ProfStart }
     & $make
     Start-Sleep 20
@@ -511,6 +512,12 @@ if ($Part -eq 'use') {
     $sum = 0.0; $parts = @()
     foreach ($id in $b.Keys) { $d = $b[$id] - $(if ($a.ContainsKey($id)) { $a[$id] } else { 0 }); $sum += $d; if ($d -ge 0.05) { $parts += ('{0}#{1}={2:N2}' -f $(if ($mains -contains $id) { 'main' } else { 'other' }), $id, $d) } }
     Say ('  {0}: {1:N2} s; {2}' -f $label, $sum, ($parts -join ', '))
+    if ($prof) {
+      # Which threads of the main process spent it: a thread id and its seconds, busiest first.
+      $tb = MainThreads
+      $rows = @($tb.Keys | ForEach-Object { [pscustomobject]@{ id = $_; s = $tb[$_] - $(if ($ta.ContainsKey($_)) { $ta[$_] } else { 0 }) } } | Where-Object { $_.s -ge 0.05 } | Sort-Object s -Descending | Select-Object -First 6)
+      Say ('  {0} threads of the main process: {1}' -f $label, (($rows | ForEach-Object { '{0}={1:N2}' -f $_.id, $_.s }) -join ', '))
+    }
     return $sum
   }
   function BigTree($prof = $false) {
@@ -523,6 +530,15 @@ if ($Part -eq 'use') {
     $cpuDesk = Window 'desktop' { MakeTree $desk } $prof
     $scansAfter = ([regex]::Matches((AppLog), 'download scanned:')).Count
     $extra = $cpuDesk - $cpuControl
+    if ($prof) {
+      # The same files on the Desktop with Sentinel's own folder watches stopped: whatever is left is not the watch.
+      [void](Cdp 'main' "(process.mainModule.require('./defense').stop(null, true), process.mainModule.require('./downloads').stop(null, true), 1)")
+      $desk2 = Join-Path $env:USERPROFILE 'Desktopigtree2'
+      [void](Window 'desktop-unwatched' { MakeTree $desk2 } $true)
+      Remove-Item $desk2 -Recurse -Force -ErrorAction SilentlyContinue
+      [void](Cdp 'main' "(process.mainModule.require('./defense').restart(), process.mainModule.require('./downloads').restart(), 1)")
+      Start-Sleep 10
+    }
     Check 'arrival-big-tree-quiet' ($scansAfter -eq $scansBefore -and $extra -lt 1.5) ("3000 small files: {0} scans; processor time across Sentinel in 20 s: {1:N2} s at rest, {2:N2} s with the files made in an unwatched folder, {3:N2} s on the Desktop (the watch adds {4:N2} s)" -f ($scansAfter - $scansBefore), $cpuRest, $cpuControl, $cpuDesk, $extra)
     Remove-Item $desk, $control -Recurse -Force -ErrorAction SilentlyContinue
     Start-Sleep 20
