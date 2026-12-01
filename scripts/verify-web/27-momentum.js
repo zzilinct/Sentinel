@@ -81,7 +81,7 @@ async function checkMomentum() {
       catchLog.push({ try: i, pics: st.check.pics.map((k) => [k.id, Math.round(k.x), Math.round(k.y)]), hit, top: Math.round(st.stage.top) });
       if (!q) { await sleep(200); continue; }
       aimed = q.id;
-      if (!p.phone) { await mouse(p.s, 'mouseMoved', st.stage.left + q.x, st.stage.top + q.y); await sleep(450); const again = await p.st(); const q2 = again.check.pics.find((k) => k.hot); if (!q2) continue; await sleep(120); const held = await p.st(); const q3 = held.check.pics.find((k) => k.id === q2.id && k.hot); if (!q3) continue; holdSeen = { id: q3.id, rate: q3.rate, movedPx: Math.hypot(q3.x - q2.x, q3.y - q2.y) }; aimed = q3.id; await tap(p, ...at(held, q3)); } else await tap(p, ...at(st, q));
+      if (!p.phone) { await mouse(p.s, 'mouseMoved', st.stage.left + q.x, st.stage.top + q.y); await sleep(450); const again = await p.st(); const q2 = again.check.pics.find((k) => k.hot); if (!q2) continue; let still = q2; for (let w = 0; w < 20 && still.rate >= 0.05; w++) { await sleep(60); still = (await p.st()).check.pics.find((k) => k.id === q2.id) || still; } await sleep(120); const held = await p.st(); const q3 = held.check.pics.find((k) => k.id === q2.id && k.hot); if (!q3) continue; holdSeen = { id: q3.id, rate: q3.rate, movedPx: Math.hypot(q3.x - still.x, q3.y - still.y) }; aimed = q3.id; await tap(p, ...at(held, q3)); } else await tap(p, ...at(st, q));
       await sleep(350);
     }
     return aimed;
