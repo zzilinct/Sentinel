@@ -399,7 +399,7 @@ def web_still(src, dest, lay):
     out = bpy.data.images.new('still', cw, ch, alpha=True)
     out.pixels[:] = canvas.ravel()
     # Saved through the scene's output settings, the only way the WebP quality is honoured. The galaxy's pictures,
-    # these among them, have a size budget (tests/galaxy.test.js).
+    # these among them, have a size budget (tests/momentum.test.js).
     st = bpy.context.scene.render.image_settings
     st.file_format = 'WEBP'
     st.color_mode = 'RGBA'

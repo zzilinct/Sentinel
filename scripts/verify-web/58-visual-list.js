@@ -49,7 +49,7 @@ const PUBLIC = [
     ['hero name', '[data-hero-word]', { top: true }], ['hero words', '.hero__lede', { text: true, top: true }],
     ['hero buttons', '.hero .hero__cta .btn', { n: 2, text: true, top: true }], ['hero essentials', '.hero__fine li', { n: 3, text: true, top: true }],
     ['hero 3D mask', '[data-hero-mask] .mask3d--ready .mask3d__canvas', { canvas: true, top: true }], ['hero what Sentinel sees', '.hero__unmask', { bg: true }],
-    ['demo heading', '.sec-demo h2', { text: true }], ['reveal heading', '.sec-reveal h2', { text: true }], ['reveal painting', '.reveal__frame', {}], ['reveal button', '[data-reveal-toggle]', { text: true }], ['galaxy', '.galaxy__canvas', { canvas: true, bg: true }], ['galaxy heading', '.sec-galaxy h2', { text: true }],
+    ['demo heading', '.sec-demo h2', { text: true }], ['reveal heading', '.sec-reveal h2', { text: true }], ['reveal painting', '.reveal__frame', {}], ['reveal button', '[data-reveal-toggle]', { text: true }], ['mask field', '.momentum__canvas', { canvas: true, bg: true }], ['mask field heading', '.sec-momentum h2', { text: true }], ['mask field hint', '.momentum__hint', { text: true }],
     ['colours plate', '.flip__plate', { bg: true }], ['colours words', '.flip__item.is-on', { text: true, bg: true }],
     ['masks heading', '.sec-masks h2', { text: true }], ['masks 3D', '.plate__art .mask3d__canvas', { canvas: true, n: 3 }], ['severity buttons (they turn the mask to dust and back)', '.plate [data-sev]', { n: 9, text: true }],
     ['colour coins', '.colour__pick .swatch', { n: COINS }], ['colour preview', '.colour__crest', { text: true }], ['colour note', '.colour__note', { text: true }],

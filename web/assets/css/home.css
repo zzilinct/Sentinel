@@ -281,52 +281,125 @@ body:has(.nav) .trio { display: grid; gap: 40px; margin-top: 30px; background: n
   .unmasked { display: none; }
 }
 
-/* ------------------------------------------- the galaxy: every scam wears a mask (galaxy.js) */
-.sec-galaxy { padding-bottom: 40px; }
-.sec-galaxy .section__head { margin-bottom: 0; }
-.galaxy { --galaxy-line: var(--gold-rgb); --galaxy-card: var(--surface-2); --galaxy-dark: 1; --core: var(--gold-400);
-  position: relative; height: clamp(480px, 72vh, 820px); margin-top: 28px; overflow: hidden; touch-action: pan-y; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .galaxy { --galaxy-line: var(--words-rgb, 60 45 20); --galaxy-dark: 0; --core: var(--gold-600, #8a6420); } }
-:root[data-theme="light"] .galaxy { --galaxy-line: var(--words-rgb, 60 45 20); --galaxy-dark: 0; --core: var(--gold-600, #8a6420); }
-/* The cards fly out past the stage's edges: they dissolve into the page there rather than being cut. */
-.galaxy__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: default;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent);
-  mask-image: linear-gradient(to bottom, transparent, #000 14%, #000 86%, transparent); }
-/* Sentinel's mark at the centre, over the pocket where the cards are born; it takes the held card's colour. */
-.galaxy__core { position: absolute; inset: 0; margin: auto; width: 150px; height: 150px; display: grid; place-items: center; pointer-events: none;
-  border-radius: 50%; background: radial-gradient(closest-side, var(--bg) 46%, color-mix(in srgb, var(--bg) 70%, transparent) 66%, transparent); color: var(--core);
-  transition: color .5s ease; }
-.galaxy__core svg { width: 74px; height: 74px; filter: drop-shadow(0 0 18px color-mix(in srgb, var(--core) 45%, transparent)); transition: filter .5s ease; }
-/* The verdict tag over the held card, and the caption under an enlarged one. Placed by galaxy.js (a transform). */
-.galaxy__tag { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px 5px 5px;
-  border-radius: 999px; background: color-mix(in srgb, var(--surface) 92%, transparent); border: 1px solid var(--line-2);
-  box-shadow: 0 10px 30px -12px rgb(0 0 0 / .6); font: 500 var(--t-note)/1.2 var(--sans); color: var(--text); white-space: nowrap;
+/* ------------------------------------------- the mask field: every scam wears a mask (momentum.js) */
+.sec-momentum { padding-bottom: 40px; }
+.sec-momentum .section__head { margin-bottom: 0; }
+.momentum { --momentum-line: var(--gold-rgb); --momentum-dark: 1;
+  position: relative; height: clamp(520px, 78vh, 760px); margin-top: 28px; overflow: hidden; touch-action: pan-y; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .momentum { --momentum-line: var(--words-rgb, 60 45 20); --momentum-dark: 0; } }
+:root[data-theme="light"] .momentum { --momentum-line: var(--words-rgb, 60 45 20); --momentum-dark: 0; }
+/* Sentinel's mark at the tunnel's far end, under the canvas: the masks fly out of it. */
+.momentum__core { position: absolute; inset: 0; margin: auto; width: 64px; height: 64px; display: grid; place-items: center; pointer-events: none; color: rgb(var(--momentum-line) / .85); }
+.momentum__core svg { width: 100%; height: 100%; filter: drop-shadow(0 0 16px rgb(var(--gold-rgb) / .45)); }
+/* The tunnel and masks fade into the page at the top and bottom of the stage rather than being cut. */
+.momentum__canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: default; transition: opacity .35s ease;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, #000 7%, #000 93%, transparent); }
+.momentum.is-checking .momentum__canvas { opacity: .2; }
+.momentum.is-checking .momentum__core { opacity: .3; }
+/* The verdict beside the held mask: its rating, and why. Placed by momentum.js (a transform). */
+.momentum__tag { position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 10px; padding: 6px 16px 6px 6px; max-width: calc(100% - 16px);
+  border-radius: 999px; background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--line-2);
+  box-shadow: 0 10px 30px -12px rgb(0 0 0 / .6); font: 500 var(--t-note)/1.25 var(--sans); color: var(--text); white-space: nowrap;
   pointer-events: none; opacity: 0; transition: opacity .18s ease; z-index: 2; }
-.galaxy__tag.is-on { opacity: 1; }
-.galaxy__tag .m { width: 24px; height: 24px; transform: none; opacity: 1; }
-.galaxy__tag .m svg { width: 15px; height: 15px; }
-.galaxy__caption { position: absolute; left: 0; top: 0; max-width: min(340px, calc(100% - 16px)); margin: 0; padding: 8px 14px; border-radius: 10px;
-  background: var(--surface); border: 1px solid var(--line-2); font-size: var(--t-ui); line-height: 1.45; color: var(--text);
-  pointer-events: none; opacity: 0; transition: opacity .2s ease; z-index: 2; }
-.galaxy__caption.is-on { opacity: 1; }
-/* The same scenes as a list, for the keyboard and screen readers: unseen, and the canvas shows the focused card. */
-/* Each button is hidden the screen-reader-only way, not the list behind opacity or a 1 px box: hidden like that, axe and
-   some readers treat the buttons as having no name. */
-.galaxy__list { position: absolute; left: 50%; top: 50%; margin: 0; padding: 0; list-style: none; pointer-events: none; }
-.galaxy__list button { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-/* Below the stage, on the page, where nothing passes behind it. */
-.galaxy__hint { margin: 14px 0 0; padding: 0 16px; text-align: center; font-size: var(--t-ui); color: var(--text-2); }
-/* The chapter rail (site.js) steps aside while the galaxy is on screen, so its dots never sit on the cards. */
+.momentum__tag.is-on { opacity: 1; }
+.momentum.is-checking .momentum__tag { opacity: 0; }
+.momentum__tag .m { width: 28px; height: 28px; transform: none; opacity: 1; flex: none; }
+.momentum__tag .m svg { width: 17px; height: 17px; }
+.momentum__why { display: grid; min-width: 0; }
+.momentum__why b { font-weight: 600; }
+.momentum__why i { font-style: normal; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
+/* The same masks as a list, for the keyboard and screen readers: unseen, and the canvas shows the focused mask. Each button is
+   hidden the screen-reader-only way, not the list behind opacity or a 1 px box: hidden like that, axe and some readers treat
+   the buttons as having no name. */
+.momentum__list { position: absolute; left: 50%; top: 50%; margin: 0; padding: 0; list-style: none; pointer-events: none; }
+.momentum__list li[hidden] { display: none; }
+.momentum__list button { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; border: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.momentum__hint { margin: 14px 0 0; padding: 0 16px; text-align: center; font-size: var(--t-ui); color: var(--text-2); }
+/* The chapter rail (site.js) steps aside while the field is on screen, so its dots never sit on the masks. */
 .rail { transition: opacity .3s ease, visibility .3s; }
-.galaxy-in-view .rail { opacity: 0; visibility: hidden; }
-.galaxy__hint--touch { display: none; }
-@media (hover: none) { .galaxy__hint--mouse { display: none; } .galaxy__hint--touch { display: inline; } }
+.momentum-in-view .rail { opacity: 0; visibility: hidden; }
+.momentum__hint--touch { display: none; }
+@media (hover: none) { .momentum__hint--mouse { display: none; } .momentum__hint--touch { display: inline; } }
+
+/* The check: Sentinel's cursors build a text box, juggle pictures, then build what they find in the one that is caught. */
+.mb { position: absolute; inset: 0; z-index: 3; pointer-events: none; opacity: 0; transition: opacity .3s ease; }
+.mb[hidden] { display: none; }
+.mb.is-open { opacity: 1; pointer-events: auto; }
+.mb::before { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--bg) 46%, transparent); }
+.mb__chip { position: absolute; left: 16px; top: 14px; max-width: calc(100% - 72px); display: inline-flex; align-items: center; gap: 10px; padding: 5px 16px 5px 5px; border-radius: 999px;
+  background: color-mix(in srgb, var(--surface) 94%, transparent); border: 1px solid var(--line-2); font: 500 var(--t-note)/1.25 var(--sans); color: var(--text); z-index: 2; }
+.mb__chip .m { width: 28px; height: 28px; transform: none; opacity: 1; flex: none; }
+.mb__chip .m svg { width: 17px; height: 17px; }
+.mb__chiptext { display: grid; min-width: 0; }
+.mb__chiptext b { font-weight: 600; }
+.mb__chiptext i { font-style: normal; color: var(--text-2); }
+.mb__close { position: absolute; right: 14px; top: 12px; width: 36px; height: 36px; display: grid; place-items: center; padding: 0; border-radius: 50%; z-index: 4; cursor: pointer;
+  border: 1px solid var(--line-2); background: var(--surface); color: var(--text); }
+.mb__close svg { width: 14px; height: 14px; }
+.mb__close:focus-visible, .mb__pic:focus-visible { outline: 2px solid rgb(var(--gold-rgb)); outline-offset: 2px; }
+/* The text box as a design tool draws it: a dashed frame, handles at the corners, its size on a tag. */
+.mb__ask { --h: rgb(var(--gold-rgb)); position: absolute; height: 56px; display: flex; align-items: center; padding: 0 20px; border: 1px dashed rgb(var(--gold-rgb) / .75); border-radius: 4px;
+  background: linear-gradient(var(--h), var(--h)) 0 0 / 7px 7px no-repeat, linear-gradient(var(--h), var(--h)) 100% 0 / 7px 7px no-repeat, linear-gradient(var(--h), var(--h)) 0 100% / 7px 7px no-repeat,
+    linear-gradient(var(--h), var(--h)) 100% 100% / 7px 7px no-repeat, color-mix(in srgb, var(--surface) 82%, transparent);
+  font: 500 var(--t-body)/1.3 var(--sans); color: var(--text); opacity: 0; transform: scale(.97); transform-origin: top center; transition: opacity .25s ease, transform .35s cubic-bezier(.2, .9, .2, 1); z-index: 1; }
+.mb__ask.is-in { opacity: 1; transform: none; }
+.mb__ask.is-out { opacity: 0; transform: scaleY(.15); transition-duration: .3s; }
+.mb__dim { position: absolute; left: -1px; top: -20px; padding: 1px 7px; border-radius: 3px; background: var(--text); color: var(--bg); font: 500 var(--t-micro)/1.6 var(--mono); font-style: normal; }
+.mb__typed.is-typing::after, .mb__line.is-typing::after, .mb__link code.is-typing::after { content: ""; display: inline-block; width: 2px; height: 1.05em; margin-left: 2px; vertical-align: -.15em; background: rgb(var(--gold-rgb)); animation: mb-caret 1s steps(2, jump-none) infinite; }
+@keyframes mb-caret { 50% { opacity: 0; } }
+.mb__pics { position: absolute; inset: 0; pointer-events: none; }
+.mb__pic { position: absolute; left: 0; top: 0; padding: 0; border: 1px solid var(--line-2); border-radius: 6px; overflow: hidden; background: var(--surface); cursor: pointer; pointer-events: auto;
+  box-shadow: 0 16px 34px -14px rgb(0 0 0 / .7); will-change: transform; }
+.mb__pic[hidden] { display: none; }
+@keyframes mb-fade { from { opacity: 0; } }
+.mb__pic { animation: mb-fade .35s ease both; }
+.mb__pic img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+.mb__shot { position: absolute; opacity: 0; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); box-shadow: 0 30px 60px -26px rgb(0 0 0 / .75); }
+.mb__shot.is-in { opacity: 1; } /* Unseen until built, and then not in the way of the pictures juggled over it. */
+.mb__shot, .mb__panel { pointer-events: none; }
+.mb__shot.is-in, .mb__panel.is-in { pointer-events: auto; }
+.mb__shot img { display: block; width: 100%; height: 100%; border-radius: 5px; }
+.mb__flags { position: absolute; inset: 0; pointer-events: none; }
+.mb__flag { position: absolute; border: 1.5px solid rgb(var(--gold-rgb)); border-radius: 2px; background: rgb(var(--gold-rgb) / .14); opacity: 0; transform: scale(.6); transform-origin: top left;
+  transition: opacity .2s ease, transform .4s cubic-bezier(.2, .9, .2, 1); }
+.mb__flag.is-in { opacity: 1; transform: none; }
+.mb__flag b { position: absolute; left: -1.5px; top: -17px; min-width: 16px; padding: 0 4px; border-radius: 3px; background: var(--text); color: var(--bg); font: 600 var(--t-micro)/17px var(--mono); text-align: center; }
+.mb__flag em { position: absolute; right: -1.5px; bottom: -17px; padding: 0 5px; border-radius: 3px; background: var(--text); color: var(--bg); font: 500 var(--t-micro)/17px var(--mono); font-style: normal; white-space: nowrap; }
+.mb__panel { position: absolute; overflow: auto; opacity: 0; padding: 2px 4px 2px 2px; transition: opacity .3s ease; }
+.mb__panel.is-in { opacity: 1; }
+.mb__title { margin: 0; font: 400 var(--t-title-s)/1.25 var(--display); color: var(--text); opacity: 0; transition: opacity .3s ease; }
+.mb__title.is-in { opacity: 1; }
+.mb__rows { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.mb__row { opacity: 0; transform: translateY(6px); transition: opacity .25s ease, transform .35s cubic-bezier(.2, .9, .2, 1); }
+.mb__row.is-in { opacity: 1; transform: none; }
+.mb__row b { display: block; font: 600 var(--t-note)/1.3 var(--sans); color: var(--text); }
+.mb__line { display: block; margin-top: 2px; font: 400 var(--t-ui)/1.45 var(--sans); color: var(--text-2); }
+.mb__link { margin: 14px 0 0; opacity: 0; transition: opacity .25s ease; }
+.mb__link.is-in { opacity: 1; }
+.mb__link b { display: block; font: 600 var(--t-note)/1.3 var(--sans); color: var(--text); }
+.mb__link code { display: block; margin-top: 4px; padding: 8px 10px; border: 1px dashed rgb(var(--gold-rgb) / .6); border-radius: 6px; font: 500 var(--t-label)/1.5 var(--mono); color: var(--text); word-break: break-all; }
+.mb__verdict { display: flex; align-items: flex-start; gap: 10px; margin: 16px 0 0; font: 400 var(--t-ui)/1.45 var(--sans); color: var(--text); opacity: 0; transition: opacity .3s ease; }
+.mb__verdict.is-in { opacity: 1; }
+.mb__verdict .m { width: 28px; height: 28px; transform: none; opacity: 1; flex: none; }
+.mb__verdict .m svg { width: 17px; height: 17px; }
+.mb__note { margin: 8px 0 0; font: 400 var(--t-note)/1.4 var(--sans); color: var(--muted); opacity: 0; transition: opacity .3s ease; }
+.mb__note.is-in { opacity: 1; }
+.mb__cursors { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+.mb__cur { position: absolute; left: 0; top: 0; opacity: 0; color: var(--cur); transition: opacity .25s ease, transform .6s cubic-bezier(.2, .8, .2, 1); }
+.mb__cur.is-on { opacity: 1; }
+.mb.is-juggle .mb__cur { transition: opacity .25s ease; }
+.mb__cur--0 { --cur: rgb(var(--gold-rgb)); } .mb__cur--1 { --cur: var(--text); } .mb__cur--2 { --cur: var(--muted); }
+.mb__cur svg { display: block; width: 16px; height: 20px; filter: drop-shadow(0 2px 3px rgb(0 0 0 / .4)); }
+.mb__cur path { stroke: var(--bg); }
+.mb__cur span { position: absolute; left: 13px; top: 17px; padding: 0 7px; border-radius: 999px; background: var(--text); color: var(--bg); font: 600 var(--t-micro)/17px var(--sans); white-space: nowrap; }
 @media (max-width: 640px) {
-  .galaxy { height: clamp(440px, 70vh, 640px); margin-top: 20px; }
-  .galaxy__core { width: 112px; height: 112px; }
-  .galaxy__core svg { width: 54px; height: 54px; }
+  .momentum { height: clamp(620px, 88vh, 760px); margin-top: 20px; }
+  .momentum__core { width: 48px; height: 48px; }
+  .mb__chip { max-width: calc(100% - 64px); }
+  .mb__ask { padding: 0 14px; font-size: var(--t-ui); }
 }
-:root[data-motion="off"] { .galaxy__tag, .galaxy__caption, .galaxy__core, .galaxy__core svg { transition: none; } }
+:root:not([data-motion="full"]) .mb, :root:not([data-motion="full"]) .mb * , :root:not([data-motion="full"]) .momentum__canvas, :root:not([data-motion="full"]) .momentum__tag { transition: none !important; animation: none !important; }
 
 /* ------------------------------------------------- colour preview (accent.js) */
 /* Six gems in rainbow order, gold as the yellow, beside a small view of Sentinel drawn in the chosen colour. */
