@@ -69,7 +69,8 @@ async function checkPoints() {
       await sleep(2500);   // the plate's own entrance is over
       await ev(SETUP_PAGE);
       const box = await ev(`(() => { const r = ${ART}.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
-      const clip = { x: Math.max(0, box.x - 20), y: Math.max(0, box.y - 20), width: Math.min(x.w, box.w + 40), height: Math.min(x.h, box.h + 40), scale: 1 };
+      const sc = await ev('({ x: scrollX, y: scrollY })');
+      const clip = { x: Math.max(0, box.x + sc.x - 20), y: Math.max(0, box.y + sc.y - 20), width: Math.min(x.w, box.w + 40), height: Math.min(x.h, box.h + 40), scale: 1 };
       const photo = async (n) => {
         const { data } = await browser.send('Page.captureScreenshot', { format: 'jpeg', quality: 78, clip }, s);
         fs.writeFileSync(path.join(OUT, `points-${x.id}-${n}.jpg`), Buffer.from(data, 'base64'));
@@ -83,7 +84,9 @@ async function checkPoints() {
       const base = await ev('window.__m()');
       const st0 = await ev(STATE);
       await photo('0-rest');
-      const grainy = base.lit > 300 && base.grain >= 0.1;
+      // (The grain of the picture is reported, not judged: a solid mask's bevels read as grainy too. What tells particles from a
+      // solid mask is that they can be knocked bright and can fall, below, and that the page has them.)
+      const grainy = base.lit > 300 && Boolean(st0.points);
       const chosen = st0.points;
 
       /* A pointer, or a finger, sweeps across it. */
@@ -119,6 +122,7 @@ async function checkPoints() {
       const d0 = (await ev(STATE)).draws;
       await sleep(3000);
       const rest = (((await ev(STATE)).draws - d0) / 3);
+      const restInfo = await ev(`({ resting: window.SentinelMask3D.state().resting, p: ${STATE}.points, masks: window.SentinelMask3D.state().masks.map((m) => m.kind + ':' + m.draws) })`);
 
       /* A severity press. */
       await ev('window.__series.length = 0; window.__watch(true)');
@@ -147,7 +151,8 @@ async function checkPoints() {
       const home2 = Boolean(end.p) && !end.p.switching && end.p.away === 0 && end.m.cy <= base.cy + 0.04;
       const after = await ev(STATUS);
       if (after !== look.status) note.push('the status colours moved');
-      const cost = { chosen: chosen && chosen.n, of: chosen && chosen.max, lastMs: chosen && chosen.lastMs, restDrawsPerSec: Number(rest.toFixed(1)) };
+      const awake = await ev('window.SentinelMask3D.state().resting');
+      const cost = { restingAfterwards: awake, chosen: chosen && chosen.n, of: chosen && chosen.max, lastMs: chosen && chosen.lastMs, restDrawsPerSec: Number(rest.toFixed(1)), restInfo };
 
       if (x.control) {
         // The measurements on a page without particles: they must find none of it.

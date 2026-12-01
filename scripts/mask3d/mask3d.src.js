@@ -237,6 +237,7 @@ function particles(m, material, camera) {
   const watch = [];
   let seen = 0;
   let cost = 0;
+  let held = false;
 
   const o = new Vector3();
   const d = new Vector3();
@@ -256,6 +257,8 @@ function particles(m, material, camera) {
     size() { uniforms.uPx.value = (1.08 * s.H / Math.sqrt(s.m)) * view.h / (2 * view.tan * CAMERA.z); },
     view(h, tan) { view = { h, tan }; api.size(); },
     busy: () => sw,
+    // A count set from outside (the site's checks) is kept: the mask stops choosing its own.
+    hold() { held = true; },
     // The change of colour: the grains fall, turn to the colour `change` sets, and rise.
     scatter(name, change) {
       if (sw) { queued = { name, change }; return; }
@@ -313,7 +316,7 @@ function particles(m, material, camera) {
     },
     // After a draw: how long the frame took. A mask that is slower than a modest PC should be gets fewer grains.
     time(ms, live) {
-      if (++seen <= WARM_UP) return;
+      if (held || ++seen <= WARM_UP) return;
       cost = ms;
       watch.push(ms / (live ? FRAME_LIVE_MS : FRAME_MS));
       if (watch.length < WATCH) return;
@@ -673,7 +676,7 @@ async function build(el) {
     },
     busy: () => Boolean(pts) && pts.busy(),
     // How many grains are drawn (for the site's checks; the mask picks its own).
-    points(n) { if (pts) { pts.count(n); dirty = true; stir(); } },
+    points(n) { if (pts) { pts.hold(); pts.count(n); dirty = true; stir(); } },
     blend(name, ms = 900) {
       const fin = FINISH[name] || FINISH.scam;
       colorFrom.copy(material.color);
