@@ -489,7 +489,8 @@ if ($Part -eq 'use') {
 
   # A large tree of small, unrelated files on the Desktop must cost nothing: no scan, and no processor time beyond what
   # the same files cost anywhere else. The control is the same 3000 files made in the runner's temp folder, which
-  # Sentinel does not watch; each window is 20 s, with 20 s of rest between them. $prof: the main process is profiled
+  # Sentinel does not watch; each window is 20 s, with 20 s of rest between them. The limit, 0.5 s, is the worst of the
+  # fixed watch's runs (0.09 s, run 46559565669) and 0.4 s for the runner's noise; the recursive watch cost 1.0 to 2.2 s. $prof: the main process is profiled
   # during the control and the Desktop windows (run.txt and prof-*.cpuprofile), and the watch alone is measured in a
   # bare node process (e2e-watch-bench.js), to say where the time goes.
   function CpuByProcess { $h = @{}; Get-Process Sentinel -ErrorAction SilentlyContinue | ForEach-Object { $h[$_.Id] = $_.CPU }; return $h }
@@ -539,7 +540,7 @@ if ($Part -eq 'use') {
       [void](Cdp 'main' "(process.mainModule.require('./defense').restart(), process.mainModule.require('./downloads').restart(), 1)")
       Start-Sleep 10
     }
-    Check 'arrival-big-tree-quiet' ($scansAfter -eq $scansBefore -and $extra -lt 1.5) ("3000 small files: {0} scans; processor time across Sentinel in 20 s: {1:N2} s at rest, {2:N2} s with the files made in an unwatched folder, {3:N2} s on the Desktop (the watch adds {4:N2} s)" -f ($scansAfter - $scansBefore), $cpuRest, $cpuControl, $cpuDesk, $extra)
+    Check 'arrival-big-tree-quiet' ($scansAfter -eq $scansBefore -and $extra -lt 0.5) ("3000 small files: {0} scans; processor time across Sentinel in 20 s: {1:N2} s at rest, {2:N2} s with the files made in an unwatched folder, {3:N2} s on the Desktop (the watch adds {4:N2} s; limit 0.5)" -f ($scansAfter - $scansBefore), $cpuRest, $cpuControl, $cpuDesk, $extra)
     Remove-Item $desk, $control -Recurse -Force -ErrorAction SilentlyContinue
     Start-Sleep 20
   }
@@ -827,7 +828,8 @@ if ($Part -eq 'use') {
   Check 'arrival-save-folder' ($ok -and (Recent 'Saved elsewhere.txt')) "a file saved in the browser's own folder: scanned $(DlLines 'Saved elsewhere.txt') time(s)"
   # A large tree of small, unrelated files on the Desktop must cost nothing: no scan, and no processor time beyond what
   # the same files cost anywhere else. The control is the same 3000 files made in the runner's temp folder, which
-  # Sentinel does not watch; each window is 20 s, with 20 s of rest between them.
+  # Sentinel does not watch; each window is 20 s, with 20 s of rest between them. The limit, 0.5 s, is the worst of the
+  # fixed watch's runs (0.09 s, run 46559565669) and 0.4 s for the runner's noise; the recursive watch cost 1.0 to 2.2 s.
   BigTree
   HideApp
 
