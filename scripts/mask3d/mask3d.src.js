@@ -60,8 +60,8 @@ const FINISH = {
   red: { color: '#a3030b', metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.03, studio: 'scam' },
   // The colours section's orange and red, tinted so the metal reads as the status colours (amber, then a clear red)
   // under the gold studio, which turns plain orange and red paint to copper: less metal, so more of the paint shows.
-  'fall-orange': { color: '#ff8a14', metalness: 0.5, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.03, studio: 'scam' },
-  'fall-red': { color: '#d4111c', metalness: 0.4, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, studio: 'scam' }
+  'fall-orange': { color: '#ff6a10', metalness: 0.5, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.03, studio: 'scam' },
+  'fall-red': { color: '#c8081a', metalness: 0.4, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, studio: 'scam' }
 };
 const FALL_LEVELS = ['yellow', 'fall-orange', 'fall-red'];
 const GEOMETRY = { onyx: 'scam', scam: 'scam', virus: 'virus', malware: 'malware' };
