@@ -238,6 +238,7 @@ function particles(m, material, camera) {
   let seen = 0;
   let cost = 0;
   let held = false;
+  let back = null;
 
   const o = new Vector3();
   const d = new Vector3();
@@ -316,13 +317,20 @@ function particles(m, material, camera) {
     },
     // After a draw: how long the frame took. A mask that is slower than a modest PC should be gets fewer grains.
     time(ms, live) {
-      if (held || ++seen <= WARM_UP) return;
       cost = ms;
+      if (held || ++seen <= WARM_UP) return;
       watch.push(ms / (live ? FRAME_LIVE_MS : FRAME_MS));
       if (watch.length < WATCH) return;
       const sorted = watch.splice(0).sort((a, b) => a - b);
       const over = sorted[WATCH >> 1];
-      if (over > 1 && s.m > POINTS_MIN) api.count(Math.max(POINTS_MIN, (s.m / over) * 0.9));
+      // Fewer grains that did not make the frame any quicker (the time is the renderer's, not the grains'): back to
+      // the count before, and the mask stops guessing.
+      if (back) {
+        const was = back;
+        back = null;
+        if (over > was.over * 0.85) { api.count(was.m); held = true; return; }
+      }
+      if (over > 1 && s.m > POINTS_MIN) { back = { m: s.m, over }; api.count(Math.max(POINTS_MIN, (s.m / over) * 0.9)); }
     },
     info: () => {
       let away = 0;

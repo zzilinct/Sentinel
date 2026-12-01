@@ -67,6 +67,9 @@ async function checkPoints() {
       for (let i = 0; i < 160 && !ready; i++) { ready = await ev(`${ART}.classList.contains('mask3d--ready')`); if (!ready) await sleep(250); }
       if (!ready) { result(`points (${x.id}): the plate's mask is drawn in 3D`, false, 'no mask3d--ready on the scam plate after 40 s'); continue; }
       await sleep(2500);   // the plate's own entrance is over
+      // The plates walk through their stages by themselves (each press of a stage is a change of colour): stop it, as a reader would.
+      await ev("(() => { const b = document.querySelector('.plate .severity-cycle'); if (b && /^Pause/.test(b.textContent)) b.click(); return true; })()");
+      await sleep(2500);
       await ev(SETUP_PAGE);
       const box = await ev(`(() => { const r = ${ART}.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
       const sc = await ev('({ x: scrollX, y: scrollY })');
@@ -117,6 +120,11 @@ async function checkPoints() {
       const home = await ev('({ m: window.__m(), p: ' + STATE + '.points })');
       const knocked = peakBright >= base.bright + 40 && peakAway >= 50;
       const settled = Boolean(home.p) && home.p.away === 0 && home.p.active === 0 && home.m.bright <= base.bright + 25;
+
+      // The picture at the full count and at a third, for the eye (the table below says what they cost here).
+      if (x.id === 'desk-dark-gold' || x.id === 'phone-dark-rose') {
+        for (const n of [36000, 12000]) { await ev(`window.SentinelMask3D.get(${ART}).points(${n}); true`); await sleep(900); await photo(`9-count-${n}`); }
+      }
 
       /* Rest: nothing moves the grains, and the plate is drawn only a few times a second. */
       const d0 = (await ev(STATE)).draws;
