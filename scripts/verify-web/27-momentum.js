@@ -123,8 +123,10 @@ async function checkMomentum() {
       const a1 = await p.st();
       const ap = await p.ev(PROBE);
       await shot(browser, p.s, `${name}-arrival`);
-      result(`momentum (${label}): the tunnel rushes at the arrival and the stage is drawn on`, a1.arrived && a1.speed > 0.8 && a1.frames >= 8 && ap.lit > 0.015 && ap.colours >= 3,
-        { speed: +a1.speed.toFixed(2), frames: a1.frames, lit: +ap.lit.toFixed(3), colours: ap.colours });
+      // How far the tunnel has travelled, against what the clock says it should have (its speed summed over the time since the arrival):
+      // a count of frames is the machine's speed, not the field's.
+      result(`momentum (${label}): the tunnel rushes at the arrival and the stage is drawn on`, a1.arrived && a1.speed > 0.8 && a1.owed > 0.5 && a1.travelled >= 0.9 * a1.owed && a1.frames >= 1 && ap.lit > 0.015 && ap.colours >= 3,
+        { speed: +a1.speed.toFixed(2), travelled: +a1.travelled.toFixed(2), owed: +a1.owed.toFixed(2), frames: a1.frames, lit: +ap.lit.toFixed(3), colours: ap.colours });
 
       await settle(p);
       await sleep(4600);
@@ -339,7 +341,7 @@ async function checkMomentum() {
         const rp = await p.ev(PROBE);
         await shot(browser, p.s, `${name}-idle`);
         result(`momentum (${label}): left alone the field rests: no frames and no animation callbacks for 5 s, and the stage stays drawn`,
-          q1.ticks === q0.ticks && q1.frames === q0.frames && q1.ticks > 0 && rp.lit > 0.05, { ticks: [q0.ticks, q1.ticks], frames: [q0.frames, q1.frames], lit: +rp.lit.toFixed(3), restShareOfOneCore: +idle.toFixed(3) });
+          q1.ticks === q0.ticks && q1.frames === q0.frames && q1.ticks > 0 && rp.lit > 0.05, { ticks: [q0.ticks, q1.ticks], frames: [q0.frames, q1.frames], busy: [q0.why, q1.why], kick: [+q0.kick.toFixed(3), +q1.kick.toFixed(3)], lit: +rp.lit.toFixed(3), restShareOfOneCore: +idle.toFixed(3) });
         if (!x.phone) await mouse(p.s, 'mouseMoved', q1.stage.left + 40, q1.stage.top + q1.stage.height - 40); else await p.ev('scrollBy(0, 4); true');
         await sleep(700);
         const wk = await p.st();
@@ -355,6 +357,30 @@ async function checkMomentum() {
           { pushedShareOfOneCore: +busy.toFixed(3), framesWhilePushed: q2.frames - f1, pushedMsPerFrame: +((q2.work - wk.work) / Math.max(1, q2.frames - f1)).toFixed(2) });
       }
       await p.close();
+    }
+
+    /* A slow machine: its frames come five a second (the page's animation callbacks are delayed, whatever the runner's speed), as on a
+       phone drawing a heavy page. The tunnel still travels as far as the clock says, and a field a scroll has pushed still rests in
+       about the time a push lasts (3.5 s, then 3 s untouched), not in a time that grows as frames get slower. */
+    {
+      const slow = await open({ phone: true, theme: 'dark', accent: 'gold', before: "window.requestAnimationFrame = (f) => setTimeout(() => f(performance.now()), 200); window.cancelAnimationFrame = (i) => clearTimeout(i);" });
+      await slow.ev(INTO_VIEW);
+      for (let i = 0; i < 40; i++) { if ((await slow.st()).arrived) break; await sleep(100); }
+      await sleep(1100);
+      const s1 = await slow.st();
+      result('momentum (slow machine, five frames a second): the tunnel travels as far as the clock says', s1.arrived && s1.owed > 0.5 && s1.travelled >= 0.9 * s1.owed,
+        { travelled: +s1.travelled.toFixed(2), owed: +s1.owed.toFixed(2), frames: s1.frames });
+      await sleep(6000);
+      await slow.ev("scrollTo({ top: 0, behavior: 'instant' }); true");
+      await sleep(400);
+      await slow.ev(INTO_VIEW);
+      await sleep(8200);
+      const r0 = await slow.st();
+      await sleep(2500);
+      const r1 = await slow.st();
+      result('momentum (slow machine, five frames a second): after a scroll the field still rests within the time a push lasts', r1.ticks === r0.ticks && r0.ticks > 0 && r1.frames === r0.frames,
+        { ticks: [r0.ticks, r1.ticks], frames: [r0.frames, r1.frames], busy: [r0.why, r1.why], kick: [+r0.kick.toFixed(3), +r1.kick.toFixed(3)] });
+      await slow.close();
     }
 
     /* Reduced motion: one still arrangement, still answering the pointer, and a check that shows its findings at once. */

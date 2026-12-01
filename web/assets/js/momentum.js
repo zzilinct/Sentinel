@@ -220,6 +220,8 @@
   /* The tunnel: rings of pictures down a tube, as seen from inside. u (0 far, 1 at the camera) moves at `speed` a second. */
   var TUN = { lanes: 14, rings: 6, streaks: 70, zNear: 0.08, cruise: 0.075, boost: 2.6, tau: 1.25 };
   function tunnelSpeed(t, kick) { return TUN.cruise + TUN.boost * Math.exp(-Math.max(0, t) / TUN.tau) + (kick || 0); }
+  /** How far the tunnel has travelled t seconds after the arrival with no push: the integral of tunnelSpeed. It follows the clock, not the frame count. */
+  function tunnelTravel(t) { t = Math.max(0, t); return TUN.cruise * t + TUN.boost * TUN.tau * (1 - Math.exp(-t / TUN.tau)); }
   /** A point down the tube: angle th, depth u. rMax is the tube's radius at the camera. */
   function project(th, u, rMax) {
     var z = 1 + (TUN.zNear - 1) * u;
@@ -268,7 +270,7 @@
   }
 
   var api = { PHY: PHY, TUN: TUN, FOUND: FOUND, RATING: RATING, ART: ART, ASK: ASK, PIC_W: PIC_W, PIC_H: PIC_H, layout: layout, world: world, settle: settle, step: step, blast: blast, pick: pick,
-    tunnelSpeed: tunnelSpeed, project: project, cursorAt: cursorAt, juggle: juggle, holdRate: holdRate, typed: typed, spring: spring, casePlan: casePlan };
+    tunnelSpeed: tunnelSpeed, tunnelTravel: tunnelTravel, project: project, cursorAt: cursorAt, juggle: juggle, holdRate: holdRate, typed: typed, spring: spring, casePlan: casePlan };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
 
   /* ----------------------------------------------------------------- the page */
@@ -309,7 +311,7 @@
   var ptr = null, client = null, ptrPrev = null;
   var held = null, focused = false, lastClick = -1e9;
   var ticks = 0;   // animation callbacks run, drawn or not (for the checks: a resting field runs none)
-  var kick = 0, ph = 0.37, lite = false, frozen = false, work = 0;   // work: ms spent in the frames drawn (script and canvas commands)
+  var kick = 0, ph = 0.37, phT = 0, lite = false, frozen = false, work = 0;   // work: ms spent in the frames drawn (script and canvas commands)
   var near = false;
 
   /* -------------------------------------------------------------- pictures */
@@ -560,9 +562,14 @@
   // Busy: the arrival, a pointer that moved lately, a verdict still easing in or out, a push or scroll still dying away, masks still
   // moving. A pointer resting over the stage, or a mask held by it, does not keep the full rate.
   var lastMove = -1e9, heldSeen = null, heldAt = -1e9;
+  // The reasons it is busy, as bits (for the checks: which one keeps a field from resting).
+  var WHY = ['arrival', 'pointer', 'held', 'push', 'click', 'moving'];
+  function busyBits(now) {
+    return (now - started < 4200 ? 1 : 0) | (now - lastMove < 1500 ? 2 : 0) | (now - heldAt < 700 ? 4 : 0) | (kick > 0.02 ? 8 : 0) | (now - lastClick < 2500 ? 16 : 0) | (wd.energy > 60 ? 32 : 0);
+  }
   function busy(now) {
     if (held !== heldSeen) { heldSeen = held; heldAt = now; }
-    return now - started < 4200 || now - lastMove < 1500 || now - heldAt < 700 || kick > 0.02 || now - lastClick < 2500 || wd.energy > 60;
+    return busyBits(now) !== 0;
   }
   var QUIET_MS = 3000, lastActive = 0, resting = false;
   var govAcc = 0, govN = 0, govSlow = 0;
@@ -584,12 +591,17 @@
     raf = requestAnimationFrame(frame);
     if (lastDraw && now - lastDraw < IDLE_MS - 4 && !busy(now)) return;
     var dt = lastDraw ? Math.min(0.1, (now - lastDraw) / 1000) : 1 / 60;
+    // The clock's time since the last frame: the physics takes a short step (a long one would throw masks through each other), but a
+    // push dies away and the tunnel travels by the clock. Else a machine drawing under ten frames a second keeps a push alive for
+    // longer than it lasts (a scroll's lasts 3.5 s), and the field does not rest when it should.
+    var clock = lastDraw ? Math.min(1, (now - lastDraw) / 1000) : 1 / 60;
     lastDraw = now;
     var w0 = performance.now();
     var t = (now - started) / 1000;
     kick *= Math.exp(-dt / 0.7);
     var speed = tunnelSpeed(t, kick);
     ph += speed * dt;
+    phT = t;
     var p = null;
     if (ptr) {
       p = { x: ptr.x, y: ptr.y, vx: ptrPrev ? clamp((ptr.x - ptrPrev.x) / dt, -1800, 1800) : 0, vy: ptrPrev ? clamp((ptr.y - ptrPrev.y) / dt, -1800, 1800) : 0 };
@@ -1093,7 +1105,7 @@
       return {
         running: Boolean(raf) || running(), seen: seen, arrived: arrived, reduced: reduced, frames: frames, drawn: drawn, ticks: ticks, work: work, energy: wd.energy, mobile: W < 640, n: bodies.length, lite: lite,
         loaded: items.filter(function (i) { return i.mask; }).length, pics: items.filter(function (i) { return i.pic; }).length,
-        stage: { left: r.left, top: r.top, width: W, height: H }, pointer: ptr, held: held ? held.i : null, speed: tunnelSpeed(started ? (performance.now() - started) / 1000 : 0, kick), ph: ph,
+        stage: { left: r.left, top: r.top, width: W, height: H }, pointer: ptr, held: held ? held.i : null, speed: tunnelSpeed(started ? (performance.now() - started) / 1000 : 0, kick), ph: ph, travelled: ph - 0.37, owed: tunnelTravel(phT), kick: kick, why: WHY.filter(function (n, i) { return wd && busyBits(performance.now()) & (1 << i); }),
         tag: tagEl.classList.contains('is-on') ? tagEl.textContent : '', status: STATUS, line: ink.line,
         masks: bodies.map(function (m) { var it = shown[m.i]; return { i: m.i, id: it.id, kind: it.kind, tint: it.tint, finish: it.finish, x: m.x, y: m.y, r: m.r * m.sc, sc: m.sc, vx: m.vx, vy: m.vy, a: m.a, eyes: it.finish === 'colour' ? null : STATUS[it.tint], ready: Boolean(it.mask), ex: m.ex, ey: m.ey }; }),
         check: b ? { open: b.open, phase: b.phase, id: b.it && b.it.id, pics: b.pic.map(function (p) { var q = p.el.getBoundingClientRect(); return { id: p.it.id, x: q.left - r.left + q.width / 2, y: q.top - r.top + q.height / 2, w: q.width, h: q.height, hot: p.hot, rate: p.rate }; }),
