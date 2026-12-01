@@ -25,6 +25,7 @@ function supervised(t) {
   const spawned = [];
   const states = [];
   const readers = [];
+  const logs = [];
   const spawn = () => {
     const c = new EventEmitter();
     c.told = [];
@@ -35,9 +36,9 @@ function supervised(t) {
     spawned.push(c);
     return c;
   };
-  chatwatch.start({ spawn, apps: ['discord', 'roblox'], log() {}, onState: (s) => states.push(s), onReader: (r) => readers.push(r) });
+  chatwatch.start({ spawn, apps: ['discord', 'roblox'], log: (l) => logs.push(l), onState: (s) => states.push(s), onReader: (r) => readers.push(r) });
   t.after(() => { chatwatch.stop(); chatwatch.front('explorer', '1'); t.mock.timers.reset(); });
-  return { spawned, states, readers, tick: (ms) => t.mock.timers.tick(ms) };
+  return { spawned, states, readers, logs, tick: (ms) => t.mock.timers.tick(ms) };
 }
 
 test('no chat app in front: no reader at all, and an app whose switch is off is never read', (t) => {
@@ -50,6 +51,22 @@ test('no chat app in front: no reader at all, and an app whose switch is off is 
   assert.ok(s.spawned[0].told.includes('front discord 12'), 'told which window, and that is all it reads');
   chatwatch.setApps(['roblox']);
   assert.ok(s.spawned[0].told.includes('front -'), 'its switch turned off while in front: it stops at once');
+});
+
+test('the log says when the app came to the front, when the reader was ready and how long the first answer took, in numbers only', async (t) => {
+  const s = supervised(t);
+  chatwatch.front('robloxplayerbeta', '77');
+  assert.ok(s.logs.includes('chat safety: Roblox in front, reader to start'));
+  assert.ok(s.logs.includes('chat safety: reader starting'));
+  s.tick(4000);
+  await s.spawned[0].say({ ready: true });
+  assert.ok(s.logs.includes('chat safety: reader ready 4000 ms after it started'));
+  s.tick(2500);
+  await s.spawned[0].say({ app: 'roblox', win: [0, 0, 10, 10], lines: [] });
+  assert.ok(s.logs.includes('chat safety: first answer for Roblox 6500 ms after it came to the front'));
+  await s.spawned[0].say({ app: 'roblox', win: [0, 0, 10, 10], lines: [] });
+  assert.equal(s.logs.filter((l) => l.includes('first answer')).length, 1, 'once for each time it comes to the front');
+  assert.ok(!s.logs.some((l) => /lines|text/.test(l)), 'nothing it read');
 });
 
 test('a chat reader that dies comes back by itself, and until it does the app says chat is not being watched', async (t) => {

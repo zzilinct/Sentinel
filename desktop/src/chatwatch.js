@@ -517,6 +517,7 @@ let lostHelper = false;
 let frontName;                   // the process in front; undefined until the helper says, null while it is gone
 let frontHandle = '';
 let inFront = null;              // the watched app in front, told to the reader
+let cameAt = null;                 // when it came to the front, until the log says how long its first answer took
 const chats = new Map();      // a conversation per chat: game or channel
 const told = new Map();       // what was already pointed out, so a message is flagged once
 let roblox = { inGame: false, placeId: null, menu: false, info: null, logFile: null, logAt: 0, open: true, flags: [] };
@@ -754,6 +755,7 @@ function launch() {
       else if (reader === 'restarting') setReader('ok');   // nothing to read: it starts when there is
     }, Math.min(300000, 3000 * 2 ** Math.max(0, quickExits - 1)));
   };
+  opts.log('chat safety: reader starting');
   try { mine = (opts.spawn || spawn)('powershell.exe', LAUNCH, { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }); } catch (err) { mine = { kill() {} }; child = mine; gone(err.code || 'could not start'); return; }
   child = mine;
   mine.on('error', (err) => gone(err.code || 'error'));
@@ -768,9 +770,11 @@ function launch() {
     let msg;
     try { msg = JSON.parse(l); } catch { return; }
     if (msg.alive) { seen.looks = msg.ocr; seen.menuLooks = msg.menu; return; }   // how often the recogniser ran: numbers, nothing it read
-    if (msg.ready) { if (quickExits < 3) setReader('ok'); return; }
+    if (msg.ready) { opts.log(`chat safety: reader ready ${Date.now() - startedAt} ms after it started`); if (quickExits < 3) setReader('ok'); return; }
     // Said just as the app left the front: too late to be true.
     if (msg.app && msg.app !== inFront) return;
+    // How long a late start waited, and where (numbers only): the app log is how a slow start on a busy computer is told from a missed one.
+    if (cameAt !== null && msg.app) { opts.log(`chat safety: first answer for ${NAMES[msg.app]} ${Date.now() - cameAt} ms after it came to the front`); cameAt = null; }
     onMessage(msg);
   });
   steadyTimer = setTimeout(() => { quickExits = 0; setReader('ok'); }, STEADY_MS);
@@ -785,6 +789,7 @@ function place() {
   if (!app) {
     if (!inFront) return;
     inFront = null;
+    cameAt = null;
     clearTimeout(dogTimer);
     clearInterval(logTimer); logTimer = null;
     send('front -');
@@ -796,6 +801,7 @@ function place() {
   clearTimeout(parkTimer);
   const arriving = inFront !== app;
   inFront = app;
+  if (arriving) { cameAt = Date.now(); opts.log(`chat safety: ${NAMES[app]} in front, reader ${child ? 'running' : 'to start'}`); }
   if (app === 'roblox' && !logTimer) { logTimer = setInterval(followLog, 2000); followLog(); }
   if (app !== 'roblox' && logTimer) { clearInterval(logTimer); logTimer = null; }
   if (!child) { launch(); return; }
@@ -847,6 +853,7 @@ function start(o) {
 function stop() {
   active = false;
   inFront = null;
+  cameAt = null;
   quickExits = 0;
   for (const t of [retryTimer, parkTimer, dogTimer, steadyTimer, helperTimer]) clearTimeout(t);
   retryTimer = null;

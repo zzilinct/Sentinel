@@ -9,7 +9,8 @@
 #   -Part update   the updater, from a feed served on the runner with a newer build of this commit (-Next), then
 #                  uninstalling and what is left behind.
 # Everything that looks dangerous is a harmless stand-in. Results go to $Out\results.txt; exits 1 when a check failed.
-param([string]$Installer = '', [string]$Next = '', [string]$Part = 'install', [string]$Out = 'e2e-core-qa', [int]$Repeat = 1)
+#   -Focus bigtree  (with -Part use) only the 3000-small-files check, -Repeat times, with the main process profiled.
+param([string]$Installer = '', [string]$Next = '', [string]$Part = 'install', [string]$Out = 'e2e-core-qa', [int]$Repeat = 1, [string]$Focus = '')
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -486,6 +487,56 @@ if ($Part -eq 'use') {
   [void](Until 30 { (Info 'info()').downloads.active })
   HideApp
 
+  # A large tree of small, unrelated files on the Desktop must cost nothing: no scan, and no processor time beyond what
+  # the same files cost anywhere else. The control is the same 3000 files made in the runner's temp folder, which
+  # Sentinel does not watch; each window is 20 s, with 20 s of rest between them. $prof: the main process is profiled
+  # during the control and the Desktop windows (run.txt and prof-*.cpuprofile), and the watch alone is measured in a
+  # bare node process (e2e-watch-bench.js), to say where the time goes.
+  function CpuByProcess { $h = @{}; Get-Process Sentinel -ErrorAction SilentlyContinue | ForEach-Object { $h[$_.Id] = $_.CPU }; return $h }
+  function MakeTree($root) { foreach ($d in 1..30) { $dir = Join-Path $root "d$d"; New-Item -ItemType Directory -Force $dir | Out-Null; foreach ($f in 1..100) { [IO.File]::WriteAllText((Join-Path $dir "f$f.txt"), 'x') } } }
+  function ProfStart { [void](Cdp 'main' "(() => { const s = new (process.mainModule.require('inspector').Session)(); s.connect(); s.post('Profiler.enable'); s.post('Profiler.setSamplingInterval', { interval: 500 }); s.post('Profiler.start'); global.qaProf = s; return 'profiling'; })()") }
+  function ProfStop($label) {
+    $file = ($Out -replace '\\', '/') + "/prof-$label.cpuprofile"
+    [void](Cdp 'main' "new Promise((resolve) => global.qaProf.post('Profiler.stop', (err, r) => { try { process.mainModule.require('fs').writeFileSync('$file', JSON.stringify(r.profile)); } catch (e) {} global.qaProf.disconnect(); resolve(err ? String(err) : 'saved'); }))")
+    if (Test-Path $file) { node (Join-Path $PSScriptRoot 'e2e-prof.js') $file | ForEach-Object { Say "  prof ${label}: $_" } }
+  }
+  # Processor time across Sentinel while $make runs and for 20 s after, and which process spent it.
+  function Window($label, [scriptblock]$make, [bool]$prof) {
+    $a = CpuByProcess
+    if ($prof) { ProfStart }
+    & $make
+    Start-Sleep 20
+    if ($prof) { ProfStop $label }
+    $b = CpuByProcess; $mains = @(MainProcs | ForEach-Object { $_.ProcessId })
+    $sum = 0.0; $parts = @()
+    foreach ($id in $b.Keys) { $d = $b[$id] - $(if ($a.ContainsKey($id)) { $a[$id] } else { 0 }); $sum += $d; if ($d -ge 0.05) { $parts += ('{0}#{1}={2:N2}' -f $(if ($mains -contains $id) { 'main' } else { 'other' }), $id, $d) } }
+    Say ('  {0}: {1:N2} s; {2}' -f $label, $sum, ($parts -join ', '))
+    return $sum
+  }
+  function BigTree($prof = $false) {
+    $control = Join-Path $env:RUNNER_TEMP 'controltree'
+    $desk = Join-Path $env:USERPROFILE 'Desktop\bigtree'
+    $cpuRest = Window 'rest' { } $false
+    $cpuControl = Window 'control' { MakeTree $control } $prof
+    Start-Sleep 20
+    $scansBefore = ([regex]::Matches((AppLog), 'download scanned:')).Count
+    $cpuDesk = Window 'desktop' { MakeTree $desk } $prof
+    $scansAfter = ([regex]::Matches((AppLog), 'download scanned:')).Count
+    $extra = $cpuDesk - $cpuControl
+    Check 'arrival-big-tree-quiet' ($scansAfter -eq $scansBefore -and $extra -lt 1.5) ("3000 small files: {0} scans; processor time across Sentinel in 20 s: {1:N2} s at rest, {2:N2} s with the files made in an unwatched folder, {3:N2} s on the Desktop (the watch adds {4:N2} s)" -f ($scansAfter - $scansBefore), $cpuRest, $cpuControl, $cpuDesk, $extra)
+    Remove-Item $desk, $control -Recurse -Force -ErrorAction SilentlyContinue
+    Start-Sleep 20
+  }
+  if ($Focus -eq 'bigtree') {
+    Say "arrival lines in app.log: $(([regex]::Matches((AppLog), '(arrival|defense|download protection)[^\r\n]*') | ForEach-Object { $_.Value }) -join ' | ')"
+    node (Join-Path $PSScriptRoot 'e2e-watch-bench.js') (Join-Path $env:RUNNER_TEMP 'watchbench') | ForEach-Object { Say "  bench: $_" }
+    for ($round = 1; $round -le $Repeat; $round++) { Say "big tree round $round of $Repeat"; BigTree $true }
+    Say '--- app.log'; Get-Content "$data\logs\app.log" -ErrorAction SilentlyContinue | Select-Object -Last 40 | ForEach-Object { Say "  $_" }
+    Get-Process Sentinel -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Say "checks failed: $failed"
+    exit [int]($failed -gt 0)
+  }
+
   # 1. Live scanning in Edge: real honest sites, typed into the address bar. Each should be checked and left alone.
   $honest = @(
     'https://en.wikipedia.org/wiki/Phishing', 'https://www.bbc.com/news', 'https://www.amazon.com/gift-cards/b?node=2238192011',
@@ -761,19 +812,7 @@ if ($Part -eq 'use') {
   # A large tree of small, unrelated files on the Desktop must cost nothing: no scan, and no processor time beyond what
   # the same files cost anywhere else. The control is the same 3000 files made in the runner's temp folder, which
   # Sentinel does not watch; each window is 20 s, with 20 s of rest between them.
-  function Cpu { return (Get-Process Sentinel -ErrorAction SilentlyContinue | Measure-Object CPU -Sum).Sum }
-  function MakeTree($root) { foreach ($d in 1..30) { $dir = Join-Path $root "d$d"; New-Item -ItemType Directory -Force $dir | Out-Null; foreach ($f in 1..100) { [IO.File]::WriteAllText((Join-Path $dir "f$f.txt"), 'x') } } }
-  $control = Join-Path $env:RUNNER_TEMP 'controltree'
-  $rest0 = Cpu; Start-Sleep 20; $cpuRest = (Cpu) - $rest0
-  $c0 = Cpu; MakeTree $control; Start-Sleep 20; $cpuControl = (Cpu) - $c0
-  Start-Sleep 20
-  $desk = Join-Path $env:USERPROFILE 'Desktop\bigtree'
-  $scansBefore = ([regex]::Matches((AppLog), 'download scanned:')).Count
-  $d0 = Cpu; MakeTree $desk; Start-Sleep 20; $cpuDesk = (Cpu) - $d0
-  $scansAfter = ([regex]::Matches((AppLog), 'download scanned:')).Count
-  $extra = $cpuDesk - $cpuControl
-  Check 'arrival-big-tree-quiet' ($scansAfter -eq $scansBefore -and $extra -lt 1.5) ("3000 small files: {0} scans; processor time across Sentinel in 20 s: {1:N2} s at rest, {2:N2} s with the files made in an unwatched folder, {3:N2} s on the Desktop (the watch adds {4:N2} s)" -f ($scansAfter - $scansBefore), $cpuRest, $cpuControl, $cpuDesk, $extra)
-  Remove-Item $desk, $control -Recurse -Force -ErrorAction SilentlyContinue
+  BigTree
   HideApp
 
   # 4. Chat safety on the Discord and Roblox stand-ins (Chrome under their names), on, then off.

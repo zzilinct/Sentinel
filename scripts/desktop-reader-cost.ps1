@@ -4,7 +4,8 @@
 #   roblox    a game whose backdrop moves behind a chat box that does not change, then its Esc menu
 #   discord   a chat left open, nothing new arriving
 #   a dead reader, a hung reader, one that keeps dying, a game Windows shows as black: what the protection page says
-param([string]$Installer = '', [string]$Out = 'e2e-reader-cost')
+#   -Repeat N  starts Roblox's chat reader cold N-1 more times and says how long each first read took
+param([string]$Installer = '', [string]$Out = 'e2e-reader-cost', [int]$Repeat = 1)
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
@@ -82,10 +83,28 @@ New-Item -ItemType HardLink -Path "$chromeDir\Discord.exe" -Target "$chromeDir\c
 New-Item -ItemType HardLink -Path "$chromeDir\RobloxPlayerBeta.exe" -Target "$chromeDir\chrome.exe" -Force | Out-Null
 $rlogs = "$env:LOCALAPPDATA\Roblox\logs"; New-Item -ItemType Directory -Force $rlogs | Out-Null
 Set-Content -Path "$rlogs\0.0.1_e2e_Player_last.log" -Value "2026-10-07T12:00:00.000Z,0.0,1,6 [FLog::Output] ! Joining game 'x' place 123 at 10.0.0.1" -Encoding ascii
+function ChatLog { return ((AppLog) -split "`n" | Where-Object { $_ -match 'chat safety' } | Select-Object -Last 14 | ForEach-Object { $_.Trim() }) -join ' | ' }
+$clock = [Diagnostics.Stopwatch]::StartNew()
 Say "Roblox in front: $(Fake 'RobloxPlayerBeta' 'roblox.html?moving')"
+$front = $clock.Elapsed.TotalSeconds
 $ok = Until 40 { (Chat).seen.roblox.checked -ge 1 }
+Say ("  first read {0:N1} s after the window was asked for, {1:N1} s after it was in front" -f $clock.Elapsed.TotalSeconds, ($clock.Elapsed.TotalSeconds - $front))
 Shot 'roblox-moving'
 Check 'roblox-read' $ok "its chat was read: $((Chat).seen.roblox.checked) messages"
+Say "  app.log: $(ChatLog)"
+# Cold again and again: the switch off and on ends the reader, so each round starts a new one (compiling, loading the recogniser).
+for ($round = 2; $round -le $Repeat; $round++) {
+  Get-Process RobloxPlayerBeta -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+  [void](Info 'setChatSafety(false)'); [void](Info 'setTextSafety(false)'); Start-Sleep 3
+  [void](Info 'setChatSafety(true)'); [void](Info 'setTextSafety(true)'); Start-Sleep 3
+  $n0 = (Chat).seen.roblox.checked
+  $clock.Restart()
+  $up = Fake 'RobloxPlayerBeta' 'roblox.html?moving'
+  $front = $clock.Elapsed.TotalSeconds
+  $ok = Until 60 { (Chat).seen.roblox.checked -gt $n0 }
+  Check "roblox-read-cold-$round" $ok ("a new reader, Roblox in front: {0}, first read {1:N1} s after the window was asked for ({2:N1} s after it was in front); {3} then {4} messages" -f $up, $clock.Elapsed.TotalSeconds, ($clock.Elapsed.TotalSeconds - $front), $n0, (Chat).seen.roblox.checked)
+  Say "  app.log: $(ChatLog)"
+}
 # Past its first start, which compiles and loads the recogniser.
 Start-Sleep 20
 $l0 = (Chat).seen.looks
