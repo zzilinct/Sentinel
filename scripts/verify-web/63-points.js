@@ -126,6 +126,7 @@ async function checkPoints() {
         for (const n of [36000, 12000]) { await ev(`window.SentinelMask3D.get(${ART}).points(${n}); true`); await sleep(900); await photo(`9-count-${n}`); }
       }
 
+      await sleep(3200);   // (the counts above woke the plate; let it settle)
       /* Rest: nothing moves the grains, and the plate is drawn only a few times a second. */
       const d0 = (await ev(STATE)).draws;
       await sleep(3000);
