@@ -1,42 +1,17 @@
 {
-  "version": "1.22.0",
+  "version": "1.22.1",
   "model": "Argus",
-  "summary": "Safer updates and downloads, a companion that checks on your device, and a calmer Settings",
+  "summary": "A calmer, livelier home page, with a turning colour plate, a painted face you uncover and a field of masks",
   "groups": [
     {
-      "title": "Updates",
+      "title": "The website",
       "items": [
-        "If an update will not start properly, Sentinel goes back to the last version that worked and skips the bad one. The kept copy is checked by its fingerprint before it runs."
-      ]
-    },
-    {
-      "title": "Downloads",
-      "items": [
-        "Files unpacked from downloaded archives, and files saved to your browser's own download folder, are checked like any other download, including scripts and shortcuts."
-      ]
-    },
-    {
-      "title": "The browser companion",
-      "items": [
-        "It checks known threat sites and fake brand addresses on your own device, without asking Sentinel's scanner.",
-        "The threat list it uses is downloaded once an hour.",
-        "A site you open by hand can still be reached by the browser before Sentinel replaces the page.",
-        "When Sentinel cannot reach its scanner, it says so plainly instead of showing protected, and search results say they could not be checked."
-      ]
-    },
-    {
-      "title": "Detection",
-      "items": [
-        "Every release is held to fixed accuracy numbers.",
-        "Ordinary developer sites and previews on free hosting are no longer marked.",
-        "The companion can spot a copied sign-in page by reading a few yes-or-no facts about the page on your computer. The facts sent are only yes or no and a brand name, never page text."
-      ]
-    },
-    {
-      "title": "Settings",
-      "items": [
-        "A short list of sections, each its own page, and every old link still works.",
-        "Appearance puts colour, theme and text size in one place, with a live preview that fades when the colour changes."
+        "The three-masks section turns a mask to dust and back in the new colour, grain by grain from the floor up. It replaces the old black hole.",
+        "The colours section is a plate that turns over as you scroll, showing one mask on each side. The turn uses a layered solid plate, not a full 3D model, so edge-on it still reads as a piece and not a flat sheet.",
+        "A new section, the face behind the mask: move across a painted portrait to uncover the mask painted over its face. Without script, or with calm motion, a button swaps the two pictures.",
+        "The scam spiral is now a field of masks in a tunnel that opens as you reach it. Point at a mask for Sentinel's verdict, or click one to watch a made-up scam being checked. The field stops drawing when you leave it alone and wakes when you touch it. A list of the same masks stays for the keyboard and screen readers.",
+        "The old pinned colour section and the old manifesto section are gone.",
+        "The stand-in fonts shown while the real fonts load were re-measured, so the page moves less when they arrive."
       ]
     }
   ]
