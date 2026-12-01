@@ -60,6 +60,13 @@ async function launch(extraArgs = []) {
   const exe = [process.env.SENTINEL_CHROME, ...CANDIDATES.chrome.map(expand)].find((p) => p && fs.existsSync(p));
   if (!exe) throw new Error('Chrome is not installed here');
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-verify-web-'));
+  // The companion fetches its threat list from the repository's public threat-list branch (extension/src/lib/device.js). A check must not
+  // depend on what the real list holds that day (it began to exist on 1 December 2026 at 21:03 UTC, and then held the very look-alike
+  // names the checks use, so signed-out checks found them already listed). Nothing here reaches that address; a check that wants a
+  // list serves its own (62-companion-device.js sets listUrl).
+  const NO_LIST = 'MAP raw.githubusercontent.com 127.0.0.1:9';
+  const rules = extraArgs.findIndex((a) => a.startsWith('--host-resolver-rules='));
+  if (rules >= 0) extraArgs = extraArgs.map((a, i) => (i === rules ? `${a},${NO_LIST}` : a)); else extraArgs = [...extraArgs, `--host-resolver-rules=${NO_LIST}`];
   const child = spawn(exe, [
     '--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
     '--no-first-run', '--no-default-browser-check', '--window-size=1366,900', ...extraArgs, 'about:blank'
