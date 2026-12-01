@@ -1018,11 +1018,17 @@
       var cur = [0, 1, 2].map(function (k) { return cursorAt(k, 3, tt, cursorBox); });
       cur.forEach(function (c, k) { var cc = b.cur[k]; cc.x = c.x; cc.y = c.y; cc.el.classList.add('is-on'); cc.el.style.transform = 'translate3d(' + Math.round(c.x) + 'px,' + Math.round(c.y) + 'px,0)'; });
       b.pic.forEach(function (p) {
+        // Under the pointer a picture stops where it is (the cursors keep circling, so its place is held, not only its clock) and goes on from there.
+        if (p.hot && !p.wasHot) p.held = { x: p.x, y: p.y, rot: p.rot };
+        p.wasHot = p.hot;
         p.rate = holdRate(p.rate, p.hot, dt);
         p.clock += dt * p.rate;
         var q = juggle(p.j, p.clock, cur, coarse ? 3.1 : 2.2);
         p.px = p.x; p.py = p.y;
-        p.x = q.x; p.y = q.y; p.rot = q.rot;
+        if (p.held) {
+          p.x = p.held.x + (q.x - p.held.x) * p.rate; p.y = p.held.y + (q.y - p.held.y) * p.rate; p.rot = p.held.rot + (q.rot - p.held.rot) * p.rate;
+          if (!p.hot && p.rate > 0.995) p.held = null;
+        } else { p.x = q.x; p.y = q.y; p.rot = q.rot; }
         p.el.style.transform = 'translate3d(' + Math.round(p.x - p.w / 2) + 'px,' + Math.round(p.y - p.h / 2) + 'px,0) rotate(' + p.rot.toFixed(3) + 'rad)';
       });
       moving = true;
