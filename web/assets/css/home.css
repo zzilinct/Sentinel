@@ -499,6 +499,7 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
 @media (max-width: 760px) {
   .js:not(.no-io) .flip__stick { padding-block: 9vh 7vh; }
   .js:not(.no-io) .flip__stage img { left: 50%; }
+  .js:not(.no-io) .flip__list { align-self: stretch; }
   .flip { --fw: min(40vw, 190px); }
   .js:not(.no-io) .flip__item { justify-self: center; align-self: end; text-align: center; }
   .js:not(.no-io) .flip:not(.is-calm) .flip__item:nth-child(2) { justify-self: center; align-self: start; }
