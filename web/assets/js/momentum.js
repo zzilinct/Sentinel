@@ -598,9 +598,9 @@
     lastDraw = now;
     var w0 = performance.now();
     var t = (now - started) / 1000;
-    kick *= Math.exp(-dt / 0.7);
+    kick *= Math.exp(-clock / 0.7);
     var speed = tunnelSpeed(t, kick);
-    ph += speed * dt;
+    ph += speed * clock;
     phT = t;
     var p = null;
     if (ptr) {

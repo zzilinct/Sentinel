@@ -287,3 +287,15 @@ test('1.22.1: left alone for three seconds with nothing moving, the loop stops o
   run(w, 3, null, false);
   assert.ok(w.energy < 60, 'a settled field is quiet, so the loop may stop');
 });
+
+test('1.22.2: a push dies away and the tunnel travels by the clock, not by the frame, so a slow machine rests and rushes like a fast one', () => {
+  // tunnelTravel is the sum of tunnelSpeed over time.
+  let sum = 0;
+  for (let t = 0; t < 2; t += 0.001) sum += G.tunnelSpeed(t + 0.0005, 0) * 0.001;
+  assert.ok(Math.abs(sum - G.tunnelTravel(2)) < 0.005, `${sum} against ${G.tunnelTravel(2)}`);
+  const src = read('web', 'assets', 'js', 'momentum.js');
+  assert.match(src, /var clock = lastDraw \? Math\.min\(1, \(now - lastDraw\) \/ 1000\) : 1 \/ 60;/);
+  assert.match(src, /kick \*= Math\.exp\(-clock \/ 0\.7\);/, 'a push fades with the clock');
+  assert.match(src, /ph \+= speed \* clock;/, 'the tunnel travels with the clock');
+  assert.doesNotMatch(src, /kick \*= Math\.exp\(-dt/, 'not with the physics step, which is cut short at a tenth of a second');
+});
