@@ -8,7 +8,8 @@ const path = require('path');
 require('../desktop/scripts/sync-shared.js');   // desktop/shared is not in git: arrival reads checkup.js, which needs it
 const arrival = require('../desktop/src/arrival');
 
-const { nestedAccepted, savedBy, usable, reset } = arrival._test;
+const { nestedAccepted, savedBy, usable, reset, settle } = arrival._test;
+settle(300);   // a folder is looked at 0.3 s after it went quiet here, not 3 s
 
 test('inside a subfolder only programs are passed on, not deep, not hidden, and not thousands a minute', () => {
   reset();
@@ -109,6 +110,29 @@ test('the watching is done in a worker, not on the main thread, and a folder tha
   } finally {
     stop.forEach((s) => s());
     fs.watch = realWatch;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('thousands of small files in a subfolder reach nobody, and the program among them is found', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-arr-'));
+  const heard = [];
+  const stop = arrival.watch(dir, true, (f) => heard.push(path.relative(dir, f)));
+  try {
+    reset();
+    await new Promise((r) => setTimeout(r, 1000));
+    for (let d = 0; d < 5; d++) {
+      fs.mkdirSync(path.join(dir, 'tree', `d${d}`), { recursive: true });
+      for (let f = 0; f < 100; f++) fs.writeFileSync(path.join(dir, 'tree', `d${d}`, `f${f}.txt`), 'x');
+    }
+    fs.writeFileSync(path.join(dir, 'tree', 'd3', 'setup.exe'), 'x');
+    const until = Date.now() + 8000;
+    while (Date.now() < until && !heard.includes(path.join('tree', 'd3', 'setup.exe'))) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(heard.includes(path.join('tree', 'd3', 'setup.exe')), `the program in the tree was found: ${heard.slice(0, 5)}`);
+    assert.ok(!heard.some((h) => h.endsWith('.txt')), 'no text file was passed on');
+    assert.ok(heard.length < 20, `the main thread heard ${heard.length} things, not one per file`);
+  } finally {
+    stop();
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

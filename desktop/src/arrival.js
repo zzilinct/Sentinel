@@ -7,9 +7,9 @@
  * report subfolders: the classic route (download a zip, extract it, run what is inside) was never looked at. And a
  * browser can be set to save somewhere other than Windows' Downloads folder, which nobody looked at either.
  *
- * One watch per folder, shared: Downloads is wanted by both modules and is opened once, in a worker thread. A folder is
- * watched with its subfolders on Windows, and everything is decided from the name Windows reports, with no look-up on the disk (one
- * look-up once held the main thread for 4.8 seconds, see defense.js folders()). A file inside a subfolder is passed on
+ * One watch per folder, shared: Downloads is wanted by both modules and is opened once, in a worker thread. The folder
+ * itself is watched; a subfolder is read, off the main thread, only after it changed and went quiet (arrival-worker.js).
+ * Nothing is looked up on the disk on the main thread (one look-up once held it for 4.8 seconds, see defense.js folders()). A file inside a subfolder is passed on
  * only when it can run or start something (PROGRAM, the list Defense uses at the top level: programs, installers,
  * scripts, shortcuts), at most 4 folders deep, not in a hidden folder or a node_modules, and at most
  * NESTED_PER_MINUTE a minute: unpacking a large project into Downloads must not start thousands of scans. A project
@@ -45,17 +45,17 @@ function nestedAccepted(relative, now = Date.now()) {
 }
 
 /**
- * The watching itself happens in a worker thread (arrival-worker.js), with the name filter above: on the runner a burst
- * of 3000 small files cost the main process 1.3 to 1.5 s of processor time, in native code (the profile of its
- * JavaScript was 99.9 % idle), while a bare node process spent a third of that on the same events. Electron wakes its
- * main thread for every change Windows reports; a worker has a loop of its own, and the main thread hears only the
- * names that pass the filter.
+ * The watching itself happens in a worker thread (arrival-worker.js), and not as one recursive watch: Windows reports
+ * every change anywhere in a watched tree, and a burst of 3000 small files cost the process 1.3 to 2 s of processor
+ * time to be told about and thrown away. The worker watches the folder itself and looks inside a subfolder only after
+ * it changed and went quiet (see arrival-worker.js). It uses nestedAccepted below for what it passes on.
  */
+let settleMs = 0;   // tests only: how long a folder must be quiet before it is looked at (0: the worker's own)
 let worker = null;
 function ensureWorker() {
   if (worker) return worker;
   const { Worker } = require('worker_threads');
-  const w = new Worker(path.join(__dirname, 'arrival-worker.js'), { resourceLimits: { maxOldGenerationSizeMb: 32 } });
+  const w = new Worker(path.join(__dirname, 'arrival-worker.js'), { workerData: { settle: settleMs }, resourceLimits: { maxOldGenerationSizeMb: 32 } });
   worker = w;
   w.on('message', (m) => {
     const e = watches.get(m.dir);
@@ -156,4 +156,4 @@ async function saveFolders({ exclude = [], local = process.env.LOCALAPPDATA, roa
   return found.slice(0, 3);
 }
 
-module.exports = { watch, saveFolders, nestedAccepted, PROGRAM, _test: { nestedAccepted, savedBy, usable, reset: () => nestedSeen.clear() } };
+module.exports = { watch, saveFolders, nestedAccepted, PROGRAM, _test: { settle: (ms) => { settleMs = ms; }, nestedAccepted, savedBy, usable, reset: () => nestedSeen.clear() } };
