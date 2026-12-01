@@ -67,9 +67,10 @@ async function checkMomentum() {
   // Catch a juggled picture as a person does: one nothing lies over at its middle, the pointer let settle on it first (it slows
   // under a pointer), and again if it moved away (a phone has no hover, so a tap is aimed at where it is now). Returns the one aimed at.
   const catchLog = [];
+  let holdSeen = null;   // what the picture under the pointer did before the click: its rate and how far it moved in 120 ms
   const catchPic = async (p, notId) => {
     let aimed = null;
-    catchLog.length = 0;
+    catchLog.length = 0; holdSeen = null;
     for (let i = 0; i < 8; i++) {
       const st = await p.st();
       if (!st.check || st.check.phase !== 'juggle') return aimed;
@@ -80,7 +81,7 @@ async function checkMomentum() {
       catchLog.push({ try: i, pics: st.check.pics.map((k) => [k.id, Math.round(k.x), Math.round(k.y)]), hit, top: Math.round(st.stage.top) });
       if (!q) { await sleep(200); continue; }
       aimed = q.id;
-      if (!p.phone) { await mouse(p.s, 'mouseMoved', st.stage.left + q.x, st.stage.top + q.y); await sleep(250); const again = await p.st(); const q2 = again.check.pics.find((k) => Math.hypot(k.x - q.x, k.y - q.y) < 40); if (!q2) continue; aimed = q2.id; await tap(p, ...at(again, q2)); } else await tap(p, ...at(st, q));
+      if (!p.phone) { await mouse(p.s, 'mouseMoved', st.stage.left + q.x, st.stage.top + q.y); await sleep(450); const again = await p.st(); const q2 = again.check.pics.find((k) => k.hot); if (!q2) continue; await sleep(120); const held = await p.st(); const q3 = held.check.pics.find((k) => k.id === q2.id && k.hot); if (!q3) continue; holdSeen = { id: q3.id, rate: q3.rate, movedPx: Math.hypot(q3.x - q2.x, q3.y - q2.y) }; aimed = q3.id; await tap(p, ...at(held, q3)); } else await tap(p, ...at(st, q));
       await sleep(350);
     }
     return aimed;
@@ -233,6 +234,7 @@ async function checkMomentum() {
         // Catch one: not the mask's own, so the findings are for the one caught.
         const caught = await catchPic(p, 'signin');
         const pic = { id: caught };
+        if (!x.phone) result(`momentum (${label}): a juggled picture under the pointer holds (its rate near zero, almost no movement) and the click catches that one`, Boolean(holdSeen) && holdSeen.rate < 0.1 && holdSeen.movedPx < 4 && holdSeen.id === caught, { holdSeen, caught });
         await sleep(0);
         const c1 = await p.st();
         await sleep(1300);

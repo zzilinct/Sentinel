@@ -106,6 +106,18 @@ test('the tunnel rushes at the arrival and settles to a drift; a push from scrol
   assert.ok(Math.abs(a.x + b.x) < 1e-6 && Math.abs(a.y + b.y) < 1e-6, 'opposite walls are opposite');
 });
 
+test('1.22.1: a juggled picture under the pointer eases to a stop within 150 ms and runs again, smoothly, when the pointer leaves', () => {
+  let rate = 1;
+  for (let ms = 0; ms < 150; ms += 16) rate = G.holdRate(rate, true, 0.016);
+  assert.ok(rate < 0.05, `held: ${rate}`);
+  let r2 = 1, prev = 1;
+  for (let i = 0; i < 20; i++) { r2 = G.holdRate(r2, true, 0.016); assert.ok(r2 <= prev && r2 >= 0, 'only ever slows'); prev = r2; }
+  let back = rate;
+  for (let ms = 0; ms < 150; ms += 16) back = G.holdRate(back, false, 0.016);
+  assert.ok(back > 0.9, `resumes: ${back}`);
+  assert.equal(G.holdRate(1, false, 0.016), 1, 'a picture nothing is over keeps its rate');
+});
+
 test('the juggled pictures are thrown from one cursor to the next in an arc and are caught where the next one is', () => {
   const box = { cx: 500, cy: 400, rx: 300, ry: 100 };
   const cur = (t) => [0, 1, 2].map((k) => G.cursorAt(k, 3, t, box));

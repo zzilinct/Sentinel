@@ -248,6 +248,9 @@
     return back ? text.slice(0, text.length - n) : text.slice(0, n);
   }
 
+  /** The rate a juggled picture runs at: eased toward a stop while the pointer is on it (almost still within 150 ms), and back to 1 on leave. */
+  function holdRate(rate, hot, dt) { return rate + ((hot ? 0 : 1) - rate) * (1 - Math.exp(-dt / 0.04)); }
+
   /** A spring that arrives with one small overshoot: 0 to 1 over s in 0..1. */
   function spring(s) { return s >= 1 ? 1 : s <= 0 ? 0 : 1 - Math.exp(-7 * s) * Math.cos(9 * s); }
 
@@ -265,7 +268,7 @@
   }
 
   var api = { PHY: PHY, TUN: TUN, FOUND: FOUND, RATING: RATING, ART: ART, ASK: ASK, PIC_W: PIC_W, PIC_H: PIC_H, layout: layout, world: world, settle: settle, step: step, blast: blast, pick: pick,
-    tunnelSpeed: tunnelSpeed, project: project, cursorAt: cursorAt, juggle: juggle, typed: typed, spring: spring, casePlan: casePlan };
+    tunnelSpeed: tunnelSpeed, project: project, cursorAt: cursorAt, juggle: juggle, holdRate: holdRate, typed: typed, spring: spring, casePlan: casePlan };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
 
   /* ----------------------------------------------------------------- the page */
@@ -848,7 +851,7 @@
       bt.appendChild(im);
       bt.style.width = pw.w + 'px'; bt.style.height = pw.h + 'px';
       b.pics.appendChild(bt);
-      var o = { el: bt, it: c, j: j, w: pw.w, h: pw.h, clock: j * 0.7, x: W / 2, y: H / 2, px: W / 2, py: H / 2, rot: 0, hot: false };
+      var o = { el: bt, it: c, j: j, w: pw.w, h: pw.h, clock: j * 0.7, x: W / 2, y: H / 2, px: W / 2, py: H / 2, rot: 0, hot: false, rate: 1 };
       bt.addEventListener('pointerenter', function () { o.hot = true; });
       bt.addEventListener('pointerleave', function () { o.hot = false; });
       bt.addEventListener('click', function () { if (b.phase === 'juggle') pickPic(o); });
@@ -1015,7 +1018,8 @@
       var cur = [0, 1, 2].map(function (k) { return cursorAt(k, 3, tt, cursorBox); });
       cur.forEach(function (c, k) { var cc = b.cur[k]; cc.x = c.x; cc.y = c.y; cc.el.classList.add('is-on'); cc.el.style.transform = 'translate3d(' + Math.round(c.x) + 'px,' + Math.round(c.y) + 'px,0)'; });
       b.pic.forEach(function (p) {
-        p.clock += dt * (p.hot ? 0.06 : 1);
+        p.rate = holdRate(p.rate, p.hot, dt);
+        p.clock += dt * p.rate;
         var q = juggle(p.j, p.clock, cur, coarse ? 3.1 : 2.2);
         p.px = p.x; p.py = p.y;
         p.x = q.x; p.y = q.y; p.rot = q.rot;
@@ -1086,7 +1090,7 @@
         stage: { left: r.left, top: r.top, width: W, height: H }, pointer: ptr, held: held ? held.i : null, speed: tunnelSpeed(started ? (performance.now() - started) / 1000 : 0, kick), ph: ph,
         tag: tagEl.classList.contains('is-on') ? tagEl.textContent : '', status: STATUS, line: ink.line,
         masks: bodies.map(function (m) { var it = shown[m.i]; return { i: m.i, id: it.id, kind: it.kind, tint: it.tint, finish: it.finish, x: m.x, y: m.y, r: m.r * m.sc, sc: m.sc, vx: m.vx, vy: m.vy, a: m.a, eyes: it.finish === 'colour' ? null : STATUS[it.tint], ready: Boolean(it.mask), ex: m.ex, ey: m.ey }; }),
-        check: b ? { open: b.open, phase: b.phase, id: b.it && b.it.id, pics: b.pic.map(function (p) { var q = p.el.getBoundingClientRect(); return { id: p.it.id, x: q.left - r.left + q.width / 2, y: q.top - r.top + q.height / 2, w: q.width, h: q.height }; }),
+        check: b ? { open: b.open, phase: b.phase, id: b.it && b.it.id, pics: b.pic.map(function (p) { var q = p.el.getBoundingClientRect(); return { id: p.it.id, x: q.left - r.left + q.width / 2, y: q.top - r.top + q.height / 2, w: q.width, h: q.height, hot: p.hot, rate: p.rate }; }),
           falling: b.fall.length, ask: b.askTyped.textContent, rows: Array.prototype.map.call(b.rows.children, function (x) { return x.querySelector('.mb__line').textContent; }), link: b.link.lastChild.textContent,
           flags: Array.prototype.filter.call(b.flags.children, function (x) { return x.classList.contains('is-in'); }).length, verdict: b.verdict.textContent, busy: b.panel.getAttribute('aria-busy'),
           shot: (function () { var q = b.shot.getBoundingClientRect(); return { x: q.left - r.left, y: q.top - r.top, w: q.width, h: q.height }; })(),
