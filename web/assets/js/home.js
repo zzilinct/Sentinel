@@ -278,13 +278,13 @@
       card.dataset.status = sev;
       // The mask itself takes the colour: each card carries a render in every severity colour, and in 3D the model
       // changes. A choice the reader makes, and the stages wrapping round from confirmed back to suspicious, break the
-      // old mask into dust that falls and rises as the new one (dust.js); the steps up just shift colour.
+      // old mask into its particles, which fall and rise as the new one (mask3d.js); the steps up just shift colour.
       $$('[data-tint]', card).forEach((img) => img.classList.toggle('is-on', img.dataset.tint === sev));
       const before = shown;
       shown = sev;
       if (sev !== before) {
         const m3 = window.SentinelMask3D && window.SentinelMask3D.get($('.plate__art', card));
-        if (window.SentinelDust && (how === 'user' || (before === 'red' && sev === 'yellow'))) window.SentinelDust.play(card, sev);
+        if (m3 && (how === 'user' || (before === 'red' && sev === 'yellow'))) m3.scatter(sev);
         else if (m3) m3.blend(sev, 900);
       }
 
@@ -325,8 +325,9 @@
       cycle.textContent = 'Pause stages';
       cycle.setAttribute('aria-label', `Pause ${name} severity stages`);
       timer = setInterval(() => {
-        // Never in the middle of the dust.
-        if (card.classList.contains('is-dust')) return;
+        // Never in the middle of a change of colour.
+        const m3 = window.SentinelMask3D && window.SentinelMask3D.get($('.plate__art', card));
+        if (m3 && m3.busy()) return;
         const at = buttons.findIndex((b) => b.getAttribute('aria-pressed') === 'true');
         choose(buttons[(at + 1) % buttons.length], false, 'auto');
       }, 4400);
