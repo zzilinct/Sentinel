@@ -10,6 +10,7 @@
 <meta property="og:url" content="https://www.usesentinel.technology/">
 <link rel="canonical" href="https://www.usesentinel.technology/">
 <link rel="stylesheet" href="/assets/css/home.css">
+<link rel="stylesheet" href="/assets/css/reveal.css">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -161,6 +162,29 @@
     </div>
   </section>
   </div>
+
+  <!-- ===================================================== the face behind the mask -->
+  <!-- The painting and the mask painted over its face come from Sentinel's first teaser (reveal.js; the painter, title and date are not recorded in the teaser files and were not checked against a museum, so the caption names none of them; the Blender masks
+       are untouched). Without script, or under calm motion, the button swaps the two pictures. -->
+  <section class="section sec-reveal" id="face" data-chapter="Behind the face">
+    <div class="wrap reveal">
+      <div class="reveal__copy">
+        <h2 data-split>A trusted face <em>can wear a mask</em></h2>
+        <p data-reveal>Scams borrow faces you already trust: a bank, a courier, a friend. Look closely and you can see what is under the face.</p>
+        <p class="reveal__hint" data-reveal><span class="reveal__hint--mouse">Move across the painting.</span><span class="reveal__hint--touch">Drag a finger across the painting.</span></p>
+        <button type="button" class="btn btn--lg" data-reveal-toggle aria-pressed="false">Show the mask</button>
+      </div>
+      <figure class="reveal__fig" data-reveal-paint>
+        <div class="reveal__plane">
+          <div class="reveal__frame">
+            <img src="/assets/img/reveal/painting.webp" width="1000" height="1227" loading="lazy" decoding="async" alt="A painted portrait of a man in a dark red coat, holding a magnifying glass. A white painted mask can be revealed over his face.">
+            <canvas aria-hidden="true" hidden></canvas>
+          </div>
+        </div>
+        <figcaption>A painted portrait, with the mask from Sentinel&rsquo;s first teaser.</figcaption>
+      </figure>
+    </div>
+  </section>
 
   <!-- ========================================================== the galaxy -->
   <!-- Scam scenes ride a slow clockwise spiral out of Sentinel's mark (galaxy.js); the list below is the same scenes,
@@ -725,6 +749,7 @@
 <script src="/assets/js/glyphs.js" defer></script>
 <script src="/assets/js/galaxy.js" defer></script>
 <script src="/assets/js/dust.js" defer></script>
+<script src="/assets/js/reveal.js" defer></script>
 <!-- Deferred, so they run after site.js; before it in the page, so site.js can see they are coming. -->
 <script src="/assets/js/vendor/gsap.min.js" defer></script>
 <script src="/assets/js/vendor/ScrollTrigger.min.js" defer></script>
