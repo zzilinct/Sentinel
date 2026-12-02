@@ -637,9 +637,9 @@
   /* ======================================================= the colours: a falling mask */
 
   // The pinned colours section: a real 3D mask (mask3d.js, data-fall) falls down the screen as the page scrolls and
-  // turns on several axes, changing colour half way round at each reading. This only tells it how far through the
+  // tumbles on several axes, changing colour half way round at each reading. This only tells it how far through the
   // section the page is (mask3d.js glides to it: drawn while catching up, never at rest or off screen) and keeps the
-  // words, and the pictures that stand in without WebGL, on the same reading.
+  // words, the section's tone and pictures (data-on, --p), and the stills that stand in without WebGL, on the same reading.
   const flip = $('[data-flip]');
   if (flip) {
     const stage = $('.flip__stage', flip);
@@ -657,6 +657,8 @@
         front.forEach((img, i) => img.classList.toggle('is-on', i === level));
       }
       flip.classList.toggle('is-calm', reduced());
+      // The pictures around the mask drift at their depths (home.css --p).
+      flip.style.setProperty('--p', p.toFixed(4));
       const m = window.SentinelMask3D && window.SentinelMask3D.get(stage);
       if (m) m.fall(p);
     };
