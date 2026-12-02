@@ -56,8 +56,8 @@ const SETUP_PAGE = `(() => {
       largest = Math.max(largest, size); } }
     return { lit, pinholes: lit ? Number((pin / lit).toFixed(3)) : 1, spread: lit ? pct(0.9) - pct(0.1) : 0, peaks: lit ? Number((peaks / lit).toFixed(4)) : 0, bright, thrown,
       specks, largestShare: thrown ? Number((largest / thrown).toFixed(3)) : 0 }; };
-  // The baseline: where the mask stands, widened by about 2% of the canvas, so its own turn is not counted as grains thrown.
-  window.__setBase = () => { const im = window.__px(); const w = im.width, h = im.height, d = im.data; const r = Math.max(4, Math.round(w * 0.02));
+  // The baseline: where the mask stands, widened by 5% of the canvas, so its own turn over a second is not counted as grains thrown.
+  window.__setBase = () => { const im = window.__px(); const w = im.width, h = im.height, d = im.data; const r = Math.max(8, Math.round(w * 0.05));
     const a = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) a[i] = d[i * 4 + 3] >= 128 ? 1 : 0;
     const b = new Uint8Array(w * h); for (let y = 0; y < h; y++) { let last = -1e9; for (let x = 0; x < w; x++) { if (a[y * w + x]) last = x; if (x - last <= r) b[y * w + x] = 1; } last = 1e9; for (let x = w - 1; x >= 0; x--) { if (a[y * w + x]) last = x; if (last - x <= r) b[y * w + x] = 1; } }
     const c = new Uint8Array(w * h); for (let x = 0; x < w; x++) { let last = -1e9; for (let y = 0; y < h; y++) { if (b[y * w + x]) last = y; if (y - last <= r) c[y * w + x] = 1; } last = 1e9; for (let y = h - 1; y >= 0; y--) { if (b[y * w + x]) last = y; if (last - y <= r) c[y * w + x] = 1; } }

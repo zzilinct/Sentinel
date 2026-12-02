@@ -201,8 +201,8 @@ const SIM_VEL = SIM_HEAD + `
         float f = 1.0 - d / R;
         vec3 cone = normalize(vec3(r3 - 0.5, r4 - 0.5, r1 - 0.5) + vec3(0.0, 0.0, 0.001));
         float k = 0.5 + min(uSp, 10.0) * 0.22;
-        vec3 burst = uVel * (0.3 + 0.9 * r1) + (cone * (0.3 + 0.9 * r4) + nm.xyz * 0.6 + vec3(0.0, 0.3, 0.0)) * uH * k;
-        float cap = uH * (0.5 + 1.1 * r1) * min(1.0, 0.35 + uSp * 0.12);
+        vec3 burst = uVel * (0.15 + 0.6 * r1) + (cone * (0.5 + 1.0 * r4) + nm.xyz * 0.5 + vec3(0.0, 0.25, 0.0)) * uH * k;
+        float cap = uH * (0.3 + 1.3 * r1) * min(1.0, 0.35 + uSp * 0.12);
         kick = burst * min(1.0, cap / max(length(burst), 1e-6)) * (0.6 + 0.4 * f);
         struck = true;
       }
@@ -223,12 +223,16 @@ const SIM_VEL = SIM_HEAD + `
         heat = max(0.0, heat - dt * 2.0);
       }
     } else {
-      if (struck) { v = kick; heat = 1.0; }
-      if (heat > 0.0) {
+      // Struck: the grain waits a moment of its own (heat over 1 counts it down, the kick held in v), so the edge erodes
+      // grain by grain instead of leaving as one piece.
+      if (struck) { v = kick; heat = 1.0 + 0.2 * r2; }
+      if (heat > 1.0) {
+        heat = max(1.0, heat - dt);
+      } else if (heat > 0.0) {
         // Loose: it flies, swirls and falls; as it cools it is pulled home, each grain at its own moment.
         float life = 0.8 + 1.1 * r2;
         heat = max(0.0, heat - dt / life);
-        vec3 a = curl(p * (6.0 / uH), uTime * 1.3) * uH * 1.2 * heat - vec3(0.0, uH * 1.8 * heat, 0.0) - v * 1.4;
+        vec3 a = curl(p * (6.0 / uH), uTime * 1.3) * uH * 1.2 * heat - vec3(0.0, uH * 2.2 * min(1.0, heat * 2.0), 0.0) - v * 1.4;
         float back = 1.0 - clamp(heat / 0.45, 0.0, 1.0);
         a += (-off * 16.0 - v * 2.0) * back;
         v += a * dt;
@@ -246,7 +250,7 @@ const SIM_POS = SIM_HEAD + `
     vec3 home = texture2D(tHome, uv).xyz;
     vec3 off = texture2D(texturePosition, uv).xyz;
     vec4 vv = texture2D(textureVelocity, uv);
-    off += vv.xyz * uDt;
+    if (vv.w <= 1.0) off += vv.xyz * uDt;   // a struck grain still waiting holds its place
     if (uSwT >= 0.0) {
       vec4 sw = texture2D(tSw, uv);
       if (uSwT >= sw.x && uSwT < sw.w && home.y + off.y < sw.y) off.y = sw.y - home.y;
@@ -281,11 +285,12 @@ const GRAIN_VERT = `
     vec3 nw = normalize(mat3(modelMatrix) * normal);
     float facing = dot(nw, normalize(cameraPosition - wp.xyz));
     bool loose = vv.w > 0.02 || length(off) > 0.01 * uH;
-    vNw = nw; vWp = wp.xyz; vUv = auv; vHeat = vv.w; vSeed = seed;
+    float hv = vv.w > 1.0 ? 0.0 : vv.w;   // a struck grain still waiting looks as it did
+    vNw = nw; vWp = wp.xyz; vUv = auv; vHeat = hv; vSeed = seed;
     vTone = uSwT < 0.0 ? 1.0 : clamp((uSwT - texture2D(tSw, ref).z) / ${CHANGE_LEN.toFixed(2)}, 0.0, 1.0);
     // The glow pass draws only the hot grains, larger and soft; the grains pass draws all of them, the loose ones smaller.
-    bool shown = uGlow > 0.5 ? vv.w > 0.05 : (facing > -0.15 || loose);
-    float size = uGlow > 0.5 ? 3.0 * vv.w : 1.0 - 0.4 * clamp(vv.w * 2.0, 0.0, 1.0);
+    bool shown = uGlow > 0.5 ? hv > 0.05 : (facing > -0.15 || loose);
+    float size = uGlow > 0.5 ? 2.5 * hv : 1.0 - 0.65 * clamp(hv * 1.5, 0.0, 1.0);
     gl_PointSize = max(1.0, uPx * size * ${CAMERA.z.toFixed(1)} / -mv.z);
     gl_Position = shown ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
   }`;
@@ -326,8 +331,9 @@ const GRAIN_FRAG = `
     col *= 0.72 + 0.28 * sqrt(1.0 - r2);
     // A loose grain burns near white and fades as it cools, some of them twinkling on a beat of their own.
     float tw = step(0.6, fract(vSeed * 17.3 + uTime * (3.0 + 5.0 * fract(vSeed * 7.1))));
-    float burn = clamp(vHeat * (0.6 + 0.4 * tw), 0.0, 1.0);
-    col = mix(col, vec3(2.4, 2.25, 2.0), burn * 0.85);
+    float flash = 0.35 + 0.65 * step(0.45, fract(vSeed * 7.77));
+    float burn = clamp(vHeat * vHeat * flash * (0.6 + 0.4 * tw), 0.0, 1.0);
+    col = mix(col * (1.0 + 1.5 * vHeat), vec3(2.4, 2.25, 2.0), burn * 0.9);
     gl_FragColor = vec4(col, 1.0);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>

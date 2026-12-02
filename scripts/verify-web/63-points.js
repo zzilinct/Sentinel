@@ -119,7 +119,8 @@ async function checkPoints() {
       const peakAway = Math.max(0, ...hits.map((p) => (p.p ? p.p.away : 0)));
       const home = await ev('({ m: window.__m(), p: ' + STATE + '.points })');
       const knocked = peakBright >= base.bright + 40 && peakAway >= 50;
-      const settled = Boolean(home.p) && home.p.away === 0 && home.p.active === 0 && home.m.bright <= base.bright + 25;
+      // (Not judged by its highlights: the mask turns, and they move with it.)
+      const settled = Boolean(home.p) && home.p.away === 0 && home.p.active === 0;
 
       // The picture at the full count and at a third, for the eye (the table below says what they cost here).
       if (x.id === 'desk-dark-gold' || x.id === 'phone-dark-rose') {
