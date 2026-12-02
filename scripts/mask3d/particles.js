@@ -80,7 +80,12 @@ function make(p, q, rand = Math.random) {
   }
   const H = Math.max(1e-6, y1 - y0);
   const c = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2];
+  // Each grain's own share of a throw (0.5 to 1.5 of it) and its own slant off the pointer's line, so a stream breaks up.
+  const jit = new Float32Array(n);
+  const tilt = new Float32Array(n * 2);
+  for (let i = 0; i < n; i++) { jit[i] = 0.5 + rand(); tilt[i * 2] = rand() - 0.5; tilt[i * 2 + 1] = rand() - 0.5; }
   return {
+    jit, tilt,
     n, m: n, p, q, rand, H, W: Math.max(1e-6, x1 - x0), x0, y0, y1, c, r: Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2,
     floor: y0 - H * FLOOR_BELOW, g: H * 5.5, R: H * 0.11,
     T: 0, clock: 0, sw: false, ended: false, dirty: false, hits: 0,
@@ -126,13 +131,18 @@ function hit(s, o, d, vel, dt, R0 = s.R) {
     const r = Math.sqrt(r2) || 1e-6;
     const f = (1 - r / R) ** 2;
     const k = f * dt;
-    // Away from the ray, a little with it (into the mask) and a little up, and the pointer's own travel.
-    v[i3] += (px / r * A + d[0] * A * 0.2 + vel[0] * C) * k;
-    v[i3 + 1] += (py / r * A + d[1] * A * 0.2 + A * 0.15 + vel[1] * C) * k;
-    v[i3 + 2] += (pz / r * A + d[2] * A * 0.2 + vel[2] * C) * k;
+    // Away from the ray, a little with it (into the mask) and a little up, and the pointer's own travel: each grain takes
+    // its own share of that travel and leaves at its own slant, so the thrown grains spread into specks.
+    const j = s.jit[i];
+    const side = sp * s.H * C * 0.5;
+    v[i3] += (px / r * A + d[0] * A * 0.2 + vel[0] * C * j) * k;
+    v[i3 + 1] += (py / r * A + d[1] * A * 0.2 + A * 0.15 + vel[1] * C * j + side * s.tilt[i * 2]) * k;
+    v[i3 + 2] += (pz / r * A + d[2] * A * 0.2 + vel[2] * C * j + side * s.tilt[i * 2 + 1]) * k;
     const sv = Math.hypot(v[i3], v[i3 + 1], v[i3 + 2]);
-    if (sv > vmax) { const m = vmax / sv; v[i3] *= m; v[i3 + 1] *= m; v[i3 + 2] *= m; }
-    heat[i] = Math.max(heat[i], Math.min(1, f * hot));
+    const cap = vmax * (0.4 + 0.4 * j);
+    if (sv > cap) { const m = cap / sv; v[i3] *= m; v[i3 + 1] *= m; v[i3 + 2] *= m; }
+    // Not every grain burns as hot: the ones closest under a fast pointer most, each a little differently.
+    heat[i] = Math.max(heat[i], Math.min(1, f * hot * (0.4 + 0.4 * j)));
     wake(s, i);
     moved++;
   }

@@ -163,11 +163,15 @@ const POINT_VERT = `
     float glint = pow(max(dot(n, normalize(vec3(0.25, 0.5, 0.85))), 0.0), 22.0);
     float grain = 0.86 + 0.26 * fract(seed * 7.31) + step(0.97, fract(seed * 3.17)) * 0.4;
     vec3 c = base * (0.3 + 0.85 * key + 0.45 * rim) * grain + vec3(glint * 0.3);
-    // A knocked grain burns near white and cools back to the metal as it settles; while hot, some of them sparkle.
+    // A knocked grain glows: most warm to a brighter tint of the metal, and about one in six, while freshly hit (the
+    // leading edge of a swipe), flashes near white. As they cool, each twinkles now and then on its own beat, then the
+    // metal comes back. Like sand in light, not a white band.
     float h = clamp(heat, 0.0, 1.0);
-    float spark = step(0.82, fract(seed * 13.7 + uTime * (2.5 + 4.0 * fract(seed * 5.3)))) * h;
-    vColor = mix(c, vec3(1.4, 1.25, 1.0), h * 0.9) + vec3(spark * 0.6);
-    gl_PointSize = max(1.5, uPx * (1.0 + 0.5 * h + spark) * ${CAMERA.z.toFixed(1)} / -mv.z);
+    float flash = step(0.83, fract(seed * 7.77)) * smoothstep(0.6, 0.95, h);
+    float spark = step(0.94, fract(seed * 13.7 + uTime * (2.0 + 5.0 * fract(seed * 5.3)))) * h * (1.0 - h) * 4.0;
+    vec3 glow = c * (1.0 + 1.8 * h) + vec3(0.5, 0.22, 0.06) * h;
+    vColor = mix(glow, vec3(1.35, 1.25, 1.05), max(flash, spark));
+    gl_PointSize = max(1.5, uPx * (1.0 + 0.35 * h + 0.4 * max(flash, spark)) * ${CAMERA.z.toFixed(1)} / -mv.z);
     gl_Position = shown ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
   }`;
 const POINT_FRAG = `
