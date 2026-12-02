@@ -11,6 +11,7 @@
  *   (c) after the pointer leaves and every grain is home, the canvas still shows particles and the masks run no frame
  *       for 5 s (the page's mask clock does not tick, no mask is drawn).
  *   (d) a second sweep reacts again.
+ *   (e) the hit reads as sparkling sand: of the pixels the swipe makes glow, under 40% are near white.
  *   With reduced motion: particles, drawn once, and a sweep moves nothing.
  *   Pictures: points-push-<setup>-film-NN.jpg, the canvas every 100 ms through a sweep, and points-push-<setup>-*.jpg.
  */
@@ -33,15 +34,16 @@ const SETUP_PAGE = `(() => {
   const cv = () => ${ART}.querySelector('.mask3d__canvas');
   window.__px = () => { const c = cv(); return c.getContext('2d').getImageData(0, 0, c.width, c.height); };
   window.__m = () => { const im = window.__px(); const w = im.width, h = im.height, d = im.data; const base = window.__base;
-    let lit = 0, edge = 0, span = 0, holes = 0, bright = 0, thrown = 0;
+    let lit = 0, edge = 0, span = 0, holes = 0, bright = 0, hot = 0, thrown = 0;
     const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] >= 128;
     for (let y = 0; y < h; y++) { let first = -1, last = -1;
       for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; if (d[o + 3] < 128) continue; if (first < 0) first = x; last = x; lit++;
         if (Math.min(d[o], d[o + 1], d[o + 2]) > 170) bright++;
+        if (d[o + 1] > 110) hot++;
         if (base && !base[y * w + x]) thrown++;
         if (!on(x - 1, y) || !on(x + 1, y) || !on(x, y - 1) || !on(x, y + 1)) edge++; }
       if (first >= 0) for (let x = first; x <= last; x++) { span++; if (d[(y * w + x) * 4 + 3] < 128) holes++; } }
-    return { lit, holes: span ? Number((holes / span).toFixed(3)) : 0, edges: lit ? Number((edge / lit).toFixed(3)) : 0, bright, thrown }; };
+    return { lit, holes: span ? Number((holes / span).toFixed(3)) : 0, edges: lit ? Number((edge / lit).toFixed(3)) : 0, bright, hot, thrown }; };
   // The baseline: where the mask stands, widened by about 2% of the canvas, so the mask's own slow float is not counted as
   // grains thrown; only grains knocked clear of it are.
   window.__setBase = () => { const im = window.__px(); const w = im.width, h = im.height, d = im.data; const r = Math.max(4, Math.round(w * 0.02));
@@ -109,7 +111,10 @@ async function checkPointsPush() {
         await sleep(700);
         await ev('window.__watch(false); true');
         const ser = await ev('window.__series');
-        return { thrown: Math.max(0, ...ser.map((p) => p.m.thrown)), bright: Math.max(0, ...ser.map((p) => p.m.bright)), away: Math.max(0, ...ser.map((p) => (p.p ? p.p.away : 0))) };
+        // The moment the sweep lit the most: how many pixels glow (warmed past the metal) and what share of them is near white.
+        const top = ser.reduce((a, p) => (p.m.hot > a.m.hot ? p : a), ser[0] || { m: { hot: 0, bright: 0 } });
+        return { thrown: Math.max(0, ...ser.map((p) => p.m.thrown)), bright: Math.max(0, ...ser.map((p) => p.m.bright)), away: Math.max(0, ...ser.map((p) => (p.p ? p.p.away : 0))),
+          hot: top.m.hot, whiteShare: top.m.hot ? Number((top.m.bright / top.m.hot).toFixed(3)) : 0 };
       };
 
       /* (a) ready: the pictures gone, particles on the canvas. */
@@ -167,6 +172,10 @@ async function checkPointsPush() {
       const detail = { hidden: hidden0, rest: rest0, slow, fast, settled, framesIn5s: { draws: f1.draws - f0.draws, ticks: f0.ticks === undefined ? 'not reported' : f1.ticks - f0.ticks }, afterRest: rest1, again, grains: f2.p && { n: f2.p.n, max: f2.p.max, lastMs: f2.p.lastMs }, film: `points-push-${x.id}-film-00..${String(film.length - 1).padStart(2, '0')}.jpg` };
       result(`points-push (${x.id}): (a) once ready the pictures are gone and the canvas shows particles, not a solid surface`, picturesGone && particles(rest0), detail);
       result(`points-push (${x.id}): (b) a ${x.phone ? 'finger' : 'pointer'} sweep knocks grains away bright, and a fast swipe throws more than a slow pass`, knocked && fastMore, { slow, fast, bright0: rest0.bright });
+      // (e) Sparkling sand, not a white ribbon: the swipe lights plenty of grains, but most of them warm to a brighter tint and
+      // only some flash near white.
+      result(`points-push (${x.id}): (e) a swipe lights the grains as sparkling sand (under 40% of the glowing pixels near white), not a white ribbon`,
+        fast.hot > rest0.hot + 1500 && fast.whiteShare < 0.4, { glowing: fast.hot, glowingAtRest: rest0.hot, nearWhiteShare: fast.whiteShare, slowNearWhiteShare: slow.whiteShare });
       result(`points-push (${x.id}): (c) after the pointer leaves and the grains settle, still particles and no frame runs for 5 s`, settled && stillParticles && quiet, { settled, framesIn5s: detail.framesIn5s, afterRest: rest1, hidden: hidden1 });
       result(`points-push (${x.id}): (d) a second sweep reacts again`, reacts, { again, drawsBefore: f1.draws, drawsAfter: f2.draws });
     }
