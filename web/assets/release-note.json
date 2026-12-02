@@ -1,17 +1,24 @@
 {
-  "version": "1.22.1",
+  "version": "1.22.2",
   "model": "Argus",
-  "summary": "A calmer, livelier home page, with a turning colour plate, a painted face you uncover and a field of masks",
+  "summary": "A mask that really falls in 3D, masks made of particles you can knock about, and a page to check numbers you do not know",
   "groups": [
     {
       "title": "The website",
       "items": [
-        "The three-masks section turns a mask to dust and back in the new colour, grain by grain from the floor up. It replaces the old black hole.",
-        "The colours section is a plate that turns over as you scroll, showing one mask on each side. The turn uses a layered solid plate, not a full 3D model, so edge-on it still reads as a piece and not a flat sheet.",
-        "A new section, the face behind the mask: move across a painted portrait to uncover the mask painted over its face. Without script, or with calm motion, a button swaps the two pictures.",
-        "The scam spiral is now a field of masks in a tunnel that opens as you reach it. Point at a mask for Sentinel's verdict, or click one to watch a made-up scam being checked. The field stops drawing when you leave it alone and wakes when you touch it. A list of the same masks stays for the keyboard and screen readers.",
-        "The old pinned colour section and the old manifesto section are gone.",
-        "The stand-in fonts shown while the real fonts load were re-measured, so the page moves less when they arrive."
+        "The colours section now has a real 3D mask. As you scroll it falls down the page, turning on more than one axis, passes between the level descriptions and changes colour (yellow, orange, red) at the half-way point of each turn. It glides, can be reversed mid-scroll and is not drawn when off screen. With calm or off motion you get a still mask for each level and only the colour changes. The flat plate from 1.22.1 is gone.",
+        "The three threat masks are now made of particles you can knock about with the pointer or a finger; they spring back. A severity button breaks the mask to the floor, turns it the new colour there and rebuilds it. This replaces the dust. With calm or off motion the mask is a still set of particles.",
+        "Fixed: clicking a mask in the field no longer makes the pictures bunch up in the top left corner of the stage for half a second before they spread out. Each picture now has its place from the moment it appears and is unseen until it is placed.",
+        "The mask field no longer keeps running after a scroll on a slower device. A push now fades by the clock rather than by the frame, so the field rests when it should, and the tunnel travels as far at the arrival on a slow phone as on a fast PC."
+      ]
+    },
+    {
+      "title": "A new page to check numbers you do not know, at /number",
+      "items": [
+        "Paste a number that called or texted you and see its country and the kind of line, which Sentinel reads from the number itself (UK, US and Canada, Australia). It flags premium-rate and impossible numbers and Caribbean numbers that look like American ones.",
+        "Say whether it called, texted or rang once, and the advice fits. A number that rings once is treated as bait to call back, which is how one-ring scams work.",
+        "It all happens on your device. Nothing you type is sent anywhere.",
+        "The Check page and a text's result now use it instead of saying numbers cannot be looked up."
       ]
     }
   ]
