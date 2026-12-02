@@ -111,13 +111,15 @@ async function checkPoints() {
       await photo('1-swept');
       await sleep(350);
       await photo('2-after');
-      await sleep(5000);   // a grain swings past home and back before it settles (1.22.3)
-      await photo('3-home');
+      await sleep(1200);
       await ev('window.__watch(false); true');
       const hits = await ev('window.__series');
       const peakBright = Math.max(0, ...hits.map((p) => p.m.bright));
       const peakAway = Math.max(0, ...hits.map((p) => (p.p ? p.p.away : 0)));
-      const home = await ev('({ m: window.__m(), p: ' + STATE + '.points })');
+      // Each grain flies and comes back on a time of its own (1.22.3): wait until none is away, at most 12 s.
+      let home = null;
+      for (let i = 0; i < 60; i++) { home = await ev('({ m: window.__m(), p: ' + STATE + '.points })'); if (!home.p || (home.p.away === 0 && home.p.active === 0)) break; await sleep(200); }
+      await photo('3-home');
       const knocked = peakBright >= base.bright + 40 && peakAway >= 50;
       // (Not judged by its highlights: the mask turns, and they move with it.)
       const settled = Boolean(home.p) && home.p.away === 0 && home.p.active === 0;

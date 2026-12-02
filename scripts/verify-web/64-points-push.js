@@ -34,34 +34,35 @@ const STATE = `window.SentinelMask3D.state(${ART})`;
 //   spread:   the luminance of the lit pixels, 90th less 10th percentile (0 to 255): light and shade
 //   peaks:    lit pixels brighter by 6 or more than all eight neighbours, as a share of the lit ones: each lit bead of a
 //             grain makes one, a smooth surface (even with fine detail and reflections) seldom does
-//   bright:   near white pixels; thrown: lit pixels clear of the mask as it stood (window.__setBase)
-//   specks:   the separate pieces (8-connected) the thrown pixels make, and the largest piece's share of them
+//   bright:   near white pixels
+//   thrown:   lit pixels in pieces (8-connected) apart from the body (the largest piece), more than at rest; the turn
+//             of the mask moves its body but does not break pieces off it, so the spin is not counted (1.22.3)
+//   specks:   the pieces apart from the body, more than at rest, and the largest one's share of the thrown pixels
 const SETUP_PAGE = `(() => {
   const cv = () => ${ART}.querySelector('.mask3d__canvas');
   window.__px = () => { const c = cv(); return c.getContext('2d').getImageData(0, 0, c.width, c.height); };
-  window.__m = (pieces) => { const im = window.__px(); const w = im.width, h = im.height, d = im.data; const base = window.__base;
+  window.__m = (pieces) => { const im = window.__px(); const w = im.width, h = im.height, d = im.data;
     const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] >= 128;
     const L = (o) => 0.2126 * d[o] + 0.7152 * d[o + 1] + 0.0722 * d[o + 2];
-    let lit = 0, pin = 0, bright = 0, thrown = 0, peaks = 0; const hist = new Uint32Array(256); const out = pieces ? new Uint8Array(w * h) : null;
+    let lit = 0, pin = 0, bright = 0, peaks = 0; const hist = new Uint32Array(256); const out = pieces ? new Uint8Array(w * h) : null;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4;
       if (d[o + 3] < 128) { let n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if ((i || j) && on(x + i, y + j)) n++; if (n >= 4) pin++; continue; }
-      lit++; const l = L(o); hist[Math.min(255, Math.round(l))]++;
+      lit++; const l = L(o); hist[Math.min(255, Math.round(l))]++; if (out) out[y * w + x] = 1;
       if (Math.min(d[o], d[o + 1], d[o + 2]) > 170) bright++;
-      if (base && !base[y * w + x]) { thrown++; if (out) out[y * w + x] = 1; }
       if (x > 0 && y > 0 && x < w - 1 && y < h - 1) { let top = true; for (let j = -1; j <= 1 && top; j++) for (let i = -1; i <= 1; i++) { if (!i && !j) continue; const q = ((y + j) * w + x + i) * 4; if (d[q + 3] >= 128 && L(q) > l - 6) { top = false; break; } } if (top) peaks++; } }
     const pct = (q) => { let t = 0; for (let i = 0; i < 256; i++) { t += hist[i]; if (t >= lit * q) return i; } return 255; };
-    let specks = 0, largest = 0;
-    if (out) { const st = []; for (let s = 0; s < w * h; s++) { if (!out[s]) continue; specks++; let size = 0; out[s] = 0; st.push(s);
+    const sizes = [];
+    if (out) { const st = []; for (let s = 0; s < w * h; s++) { if (!out[s]) continue; let size = 0; out[s] = 0; st.push(s);
       while (st.length) { const k = st.pop(); size++; const x = k % w, y = (k - x) / w; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const q = Y * w + X; if (out[q]) { out[q] = 0; st.push(q); } } }
-      largest = Math.max(largest, size); } }
+      sizes.push(size); } }
+    sizes.sort((p, q) => q - p);
+    const loose = sizes.slice(1), base = window.__base || { thrown: 0, specks: 0 };
+    const looseLit = loose.reduce((t, v) => t + v, 0);
+    const thrown = Math.max(0, looseLit - base.thrown), specks = Math.max(0, loose.length - base.specks);
     return { lit, pinholes: lit ? Number((pin / lit).toFixed(3)) : 1, spread: lit ? pct(0.9) - pct(0.1) : 0, peaks: lit ? Number((peaks / lit).toFixed(4)) : 0, bright, thrown,
-      specks, largestShare: thrown ? Number((largest / thrown).toFixed(3)) : 0 }; };
-  // The baseline: where the mask stands, widened by 5% of the canvas, so its own turn over a second is not counted as grains thrown.
-  window.__setBase = () => { const im = window.__px(); const w = im.width, h = im.height, d = im.data; const r = Math.max(8, Math.round(w * 0.05));
-    const a = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) a[i] = d[i * 4 + 3] >= 128 ? 1 : 0;
-    const b = new Uint8Array(w * h); for (let y = 0; y < h; y++) { let last = -1e9; for (let x = 0; x < w; x++) { if (a[y * w + x]) last = x; if (x - last <= r) b[y * w + x] = 1; } last = 1e9; for (let x = w - 1; x >= 0; x--) { if (a[y * w + x]) last = x; if (last - x <= r) b[y * w + x] = 1; } }
-    const c = new Uint8Array(w * h); for (let x = 0; x < w; x++) { let last = -1e9; for (let y = 0; y < h; y++) { if (b[y * w + x]) last = y; if (y - last <= r) c[y * w + x] = 1; } last = 1e9; for (let y = h - 1; y >= 0; y--) { if (b[y * w + x]) last = y; if (last - y <= r) c[y * w + x] = 1; } }
-    window.__base = c; return true; };
+      specks, largestShare: looseLit ? Number(((loose[0] || 0) / looseLit).toFixed(3)) : 0 }; };
+  // The baseline: the loose pieces at rest (a lone grain at the rim), taken from what follows.
+  window.__setBase = () => { window.__base = null; const m = window.__m(true); window.__base = { thrown: m.thrown, specks: m.specks }; return true; };
   window.__hidden = () => { const a = ${ART}; const c = cv(); return { imgs: [...a.querySelectorAll('img')].map((i) => getComputedStyle(i).opacity), canvas: getComputedStyle(c).opacity }; };
   window.__series = []; window.__watch = (on) => { clearInterval(window.__timer); if (!on) return; const t0 = performance.now();
     window.__timer = setInterval(() => window.__series.push({ t: Math.round(performance.now() - t0), m: window.__m(true) }), 90); };
