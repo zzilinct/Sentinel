@@ -530,7 +530,7 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
   .flip { --fw: min(40vw, 190px); }
   .js:not(.no-io) .flip__item { justify-self: center; align-self: end; text-align: center; }
   /* The words take the top of a phone's screen, and the mask falls through the rest (pose.js fallPose). */
-  .js:not(.no-io) .flip:not(.is-calm) .flip__stick { padding-block: 9vh 15vh; }
+  .js:not(.no-io) .flip:not(.is-calm) .flip__stick { padding-block: 11vh 15vh; }
   .js:not(.no-io) .flip:not(.is-calm) .flip__list { align-self: start; }
   .js:not(.no-io) .flip:not(.is-calm) .flip__item { align-self: start; }
   /* The pictures keep to the lower part, under the words, and a little larger than vmin makes them on a narrow screen. */

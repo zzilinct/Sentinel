@@ -51,7 +51,7 @@ function drift(t, look, sway, reduced) {
 // place at every reading, facing front. aspect: the screen's width over its height.
 const EDGE = 0.1;
 const smooth = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
-const FALL_Y = { wide: [0.33, -0.9], narrow: [-0.22, -0.98] };   // y at p = 0 and p = 1
+const FALL_Y = { wide: [0.33, -0.76], narrow: [-0.22, -0.9] };   // y at p = 0 and p = 1
 function fallPose(p, still, aspect) {
   p = Math.min(1, Math.max(0, p));
   const a = smooth((p - (1 / 3 - EDGE)) / (2 * EDGE));
@@ -65,7 +65,8 @@ function fallPose(p, still, aspect) {
   const TAU = 2 * Math.PI;
   return {
     x: -reach * Math.cos(Math.PI * (3 * p - 0.5)),
-    y: y0 + (y1 - y0) * p,
+    // Steadily down, a little quicker at the very end, so red's reading still shows it nearly whole.
+    y: y0 + (y1 - y0) * (0.8 * p + 0.2 * end),
     rx: 1.05 * Math.sin(Math.PI * a) - 1.05 * Math.sin(Math.PI * b) + 0.22 * Math.sin(TAU * 2 * p) - 0.95 * end,
     // The rocking about its upright is still at each reading's middle and at each change (sin 6 pi p is 0 there).
     ry: TAU * (a + b) + 0.32 * Math.sin(TAU * 3 * p),

@@ -11,8 +11,12 @@
  *       stays still and faces front at every reading and only its colour changes. Then, on the first setup, the masks
  *       rest: nothing is drawn while it is settled or off screen, and the cost of a drawn frame is reported.
  *       Each setup is measured again with the scroll no longer driving the mask, and again with its canvas gone, and
- *       both runs must fail: the check sees what a missing effect looks like. Pictures: flip-<setup>-<level>.png and a
- *       frame sequence of the fall, flip-<setup>-fall-<n>.png.
+ *       both runs must fail: the check sees what a missing effect looks like. Like the reel's MANA can, it is also
+ *       filmed through the whole section: its middle travels down a large share of the screen, its pose tumbles on all
+ *       three axes, and at the end it leaves by the bottom edge (never the top or a side). At each reading the section's
+ *       background tone and its set of pictures are that reading's, and the mask reads as polished metal (a wide range
+ *       of brightness inside it, deep reflections to white highlights), not flat paint. Pictures:
+ *       flip-<setup>-<level>.png and the film, flip-<setup>-fall-<nn>.png.
  */
 const { sleep, result, serveFiles, launch, evalIn, openPage, goto, shot } = require('./_shared');
 const fs = require('fs');
