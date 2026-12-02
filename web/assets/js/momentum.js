@@ -933,6 +933,13 @@
   function curTo(k, x, y) {
     var c = built.cur[k];
     c.x = x; c.y = y;
+    // A cursor that is not yet shown appears where it is going (it would else glide in from the stage's top left corner, where it rests).
+    if (!c.el.classList.contains('is-on')) {
+      c.el.style.transition = 'none';
+      c.el.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
+      void c.el.offsetWidth;
+      c.el.style.transition = '';
+    }
     c.el.classList.add('is-on');
     c.el.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(y) + 'px,0)';
   }

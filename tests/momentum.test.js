@@ -309,3 +309,8 @@ test('1.22.2: a juggled picture has a place from the moment it is made and is un
   assert.match(css, /\.mb__pic\.is-placed \{ animation: mb-fade/);
   assert.doesNotMatch(css, /^\.mb__pic \{ animation/m, 'the fade is not on a picture that has no place yet');
 });
+
+test('1.22.2: a cursor of the check that is not yet shown appears where it is going, not gliding in from the stage\'s top left corner', () => {
+  const src = read('web', 'assets', 'js', 'momentum.js');
+  assert.match(src, /if \(!c\.el\.classList\.contains\('is-on'\)\) \{\s*c\.el\.style\.transition = 'none';/);
+});
