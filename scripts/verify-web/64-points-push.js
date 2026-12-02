@@ -80,6 +80,9 @@ async function checkPointsPush() {
       await sleep(2500);
       // The plates walk through their stages by themselves (a timed change of colour): stop every one, as a reader would.
       await ev("(() => { document.querySelectorAll('.severity-cycle').forEach((b) => { if (/^Pause/.test(b.textContent)) b.click(); }); return true; })()");
+      // The scam plate in red, whatever stage its walk had reached: red metal does not glow by itself, so what glows is the hit.
+      await ev(`window.SentinelMask3D.get(${ART}).tint('red'); true`);
+      await sleep(400);
       await ev(SETUP_PAGE);
       const box = await ev(`(() => { const r = ${ART}.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; })()`);
       const sc = await ev('({ x: scrollX, y: scrollY })');
