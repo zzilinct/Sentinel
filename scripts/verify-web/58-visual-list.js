@@ -33,7 +33,7 @@ const DESK = SETUPS.filter((x) => !x.size.mobile);
 const PH = SETUPS.filter((x) => x.size.mobile);
 
 /* Items: [id, selector, flags]. Flags: only 'desktop'|'phone'; dark (dark theme only); text (words, not transparent);
-   canvas (really drawn); img (decoded); bg (a layer behind the page: not tested for being clipped or covered); n (at
+   canvas (really drawn); img (decoded); bg (a layer behind the page: not tested for being clipped or covered, and not scrolled to unless view); view (scrolled to even so, for a layer drawn only while it is on screen); n (at
    least this many shown); op (least opacity); min (least size in px). */
 const NAV = [
   ['nav logo', '.nav .logo', { text: true }], ['nav links', '.nav__links a', { menu: 'no', n: 7, text: true, oneLine: true }],
@@ -50,7 +50,7 @@ const PUBLIC = [
     ['hero buttons', '.hero .hero__cta .btn', { n: 2, text: true, top: true }], ['hero essentials', '.hero__fine li', { n: 3, text: true, top: true }],
     ['hero 3D mask', '[data-hero-mask] .mask3d--ready .mask3d__canvas', { canvas: true, top: true }], ['hero what Sentinel sees', '.hero__unmask', { bg: true }],
     ['demo heading', '.sec-demo h2', { text: true }], ['reveal heading', '.sec-reveal h2', { text: true }], ['reveal painting', '.reveal__frame', {}], ['reveal button', '[data-reveal-toggle]', { text: true }], ['mask field', '.momentum__canvas', { canvas: true, bg: true }], ['mask field heading', '.sec-momentum h2', { text: true }], ['mask field hint', '.momentum__hint', { text: true }],
-    ['colours 3D mask', '.flip__stage .mask3d__canvas', { canvas: true, bg: true }], ['colours words', '.flip__item.is-on', { text: true, bg: true }],
+    ['colours 3D mask', '.flip__stage .mask3d__canvas', { canvas: true, bg: true, view: true }], ['colours words', '.flip__item.is-on', { text: true, bg: true }],
     ['masks heading', '.sec-masks h2', { text: true }], ['masks 3D', '.plate__art .mask3d__canvas', { canvas: true, n: 3 }], ['severity buttons (they break the mask into particles and back)', '.plate [data-sev]', { n: 9, text: true }],
     ['colour coins', '.colour__pick .swatch', { n: COINS }], ['colour preview', '.colour__crest', { text: true }], ['colour note', '.colour__note', { text: true }],
     ['how heading', '.sec-how h2', { text: true }], ['game heading', '.sec-game h2', { text: true }],
@@ -112,7 +112,7 @@ async function audit(items, sweep, phone, dark, bottomBar) {
   const why = async (e, it) => {
     scrollTo({ top: 0, behavior: 'instant' });
     if (it.top && e.getBoundingClientRect().bottom <= innerHeight) await raf();
-    else if (!it.bg) { e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }); await raf(); }
+    else if (!it.bg || it.view) { e.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }); await raf(); }
     const r0 = e.getBoundingClientRect();
     const min = it.min || 4;
     if (r0.width < min || r0.height < min) return `too small (${Math.round(r0.width)} by ${Math.round(r0.height)})`;
