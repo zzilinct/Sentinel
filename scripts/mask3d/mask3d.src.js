@@ -114,26 +114,32 @@ function glowTexture() {
 /* ============================================================================ particles */
 
 /*
- * A mask with data-points (the three threat plates) is not drawn as a surface: it is POINTS_MAX tiny points spread
- * over the model's surface (scripts/mask3d/particles.js), lit like the metal, each one a grain of it. A dark core
- * under them, hidden behind the points, keeps the gaps from showing through. A mouse, a pen or a finger over the mask
- * knocks the grains it passes away, bright, and they fall a little and spring home; on a change of colour (scatter)
- * the whole mask falls to the floor, turns there and rises as the new one. The physics runs on the CPU, but only for
- * the grains that are away from home (the active list), so a settled mask costs no more than the drawing of it, and
- * the points' positions are added in the vertex shader to the home positions, which never change.
+ * A mask with data-points (the three threat plates) is never drawn as a surface, nor as its picture once WebGL is up:
+ * it is POINTS_MAX tiny points spread over the model's surface (scripts/mask3d/particles.js), lit like the metal, each
+ * one a grain of it, with the page showing between them. The model's mesh is hidden for good; nothing solid stands
+ * behind the grains, so a grain knocked away leaves a gap, not a smooth mask. A mouse, a pen or a finger moving over
+ * the mask knocks the grains it passes away along its own travel (a fast swipe throws more, and farther), hot and
+ * sparkling, and they swirl, drift down and spring home past their place and back; on a change of colour (scatter) the
+ * whole mask falls to the floor, turns there and rises as the new one. While the pointer is over the mask it floats
+ * and turns slowly. The physics runs on the CPU, but only for the grains that are away from home (the active list),
+ * and the points' positions are added in the vertex shader to the home positions, which never change.
  *
- * How many points: POINTS_MAX, turned down while the mask is on screen if a measured frame (the sim and the draw
- * together, to the canvas, as the page sees it) is slower than a modest PC should be (see watch). Any first m of the
- * points are an even m, and the points grow to keep the mask covered.
+ * At rest (the pointer elsewhere and every grain home) the mask asks for no frames at all: its canvas keeps the last
+ * one, still particles. With Calm or Off motion it is drawn once, still, and nothing knocks it.
+ *
+ * How many points: POINTS_MAX, turned down (to no fewer than POINTS_MIN) if the measured frames while it moves (the sim
+ * and the draw together, to the canvas, as the page sees it) are slower than a modest PC should be (see time). Any first
+ * m of the points are an even m.
  */
 const POINTS_MAX = matchMedia('(pointer: coarse)').matches ? 18000 : 36000;
-const POINTS_MIN = 4000;
-// A frame of drawing alone, and one with a pointer or a change of colour moving the grains, should take no more than this
-// to keep 60 frames a second with room to spare (a frame is 16.7 ms); the median of the last WATCH frames decides.
-const FRAME_MS = 4;
-const FRAME_LIVE_MS = 9;
+const POINTS_MIN = 10000;
+// A moving frame should take no more than this, to keep 60 frames a second with room to spare (a frame is 16.7 ms); the
+// median of the last WATCH frames decides.
+const FRAME_MS = 10;
 const WATCH = 16;
 const WARM_UP = 4;   // the first frames build the shaders: not counted
+// A grain's size, as a share of what would cover the mask: under 1, so the page shows between the grains.
+const GRAIN = 0.9;
 
 const POINT_VERT = `
   attribute vec3 off;
@@ -141,6 +147,7 @@ const POINT_VERT = `
   attribute float tone;
   attribute float seed;
   uniform float uPx;
+  uniform float uTime;
   uniform vec3 uOld;
   uniform vec3 uNew;
   varying vec3 vColor;
@@ -156,8 +163,11 @@ const POINT_VERT = `
     float glint = pow(max(dot(n, normalize(vec3(0.25, 0.5, 0.85))), 0.0), 22.0);
     float grain = 0.86 + 0.26 * fract(seed * 7.31) + step(0.97, fract(seed * 3.17)) * 0.4;
     vec3 c = base * (0.3 + 0.85 * key + 0.45 * rim) * grain + vec3(glint * 0.3);
-    vColor = mix(c, vec3(1.25, 1.1, 0.85), clamp(heat, 0.0, 1.0) * 0.8);
-    gl_PointSize = max(1.5, uPx * ${CAMERA.z.toFixed(1)} / -mv.z);
+    // A knocked grain burns near white and cools back to the metal as it settles; while hot, some of them sparkle.
+    float h = clamp(heat, 0.0, 1.0);
+    float spark = step(0.82, fract(seed * 13.7 + uTime * (2.5 + 4.0 * fract(seed * 5.3)))) * h;
+    vColor = mix(c, vec3(1.4, 1.25, 1.0), h * 0.9) + vec3(spark * 0.6);
+    gl_PointSize = max(1.5, uPx * (1.0 + 0.5 * h + spark) * ${CAMERA.z.toFixed(1)} / -mv.z);
     gl_Position = shown ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
   }`;
 const POINT_FRAG = `
@@ -170,6 +180,7 @@ const POINT_FRAG = `
   }`;
 
 // A pointer, for the particles only: a mouse or a pen, or a finger while it presses, with its own speed in pixels a second.
+// (A mouse button let go does not take it away: only leaving the page, or a finger lifted, does.)
 const punch = { x: 0, y: 0, vx: 0, vy: 0, at: 0, on: false };
 let punchHeard = false;
 function hearPunch() {
@@ -183,7 +194,7 @@ function hearPunch() {
     punch.x = e.clientX; punch.y = e.clientY; punch.at = t; punch.on = true;
     stir();
   }, { passive: true });
-  const off = () => { punch.on = false; };
+  const off = (e) => { if (!e || e.pointerType !== 'mouse') { punch.on = false; stir(); } };
   addEventListener('pointerup', off, { passive: true });
   addEventListener('pointercancel', off, { passive: true });
   document.addEventListener('pointerleave', off);
@@ -232,15 +243,14 @@ function particles(m, material, camera) {
   geo.setAttribute('off', offA);
   geo.setAttribute('heat', heatA);
   geo.setAttribute('tone', toneA);
-  const uniforms = { uPx: { value: 2 }, uOld: { value: new Color().copy(material.color) }, uNew: { value: material.color } };
+  const uniforms = { uPx: { value: 2 }, uTime: { value: 0 }, uOld: { value: new Color().copy(material.color) }, uNew: { value: material.color } };
+  // The model's surface is never drawn: only its grains are.
+  m.traverse((x) => { if (x.isMesh) x.visible = false; });
   const dots = new Points(geo, new ShaderMaterial({ uniforms, vertexShader: POINT_VERT, fragmentShader: POINT_FRAG }));
   dots.frustumCulled = false;
   m.add(dots);
-  // The dark core under the points: the mask's own colour, much darker, behind the grains (so the gaps are not holes).
-  const core = new MeshBasicMaterial({ transparent: true, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 });
-  baked.mesh.material = core;
-  let coreOn = 1;
   let sw = false;
+  let last = null;   // where the pointer was at the last hit, so a fast swipe is followed along its whole path
   let queued = null;
   let view = { h: 1, tan: 0.2 };
   const watch = [];
@@ -255,7 +265,7 @@ function particles(m, material, camera) {
   const pv = new Vector3();
   const api = {
     s,
-    // How many grains are drawn and moved; a grain grows with the fewer there are, so the mask stays covered.
+    // How many grains are drawn and moved; a grain grows with the fewer there are, so the mask keeps its weight.
     count(n) {
       const was = s.m;
       s.m = Math.max(1, Math.min(s.n, Math.round(n)));
@@ -263,8 +273,15 @@ function particles(m, material, camera) {
       if (s.m < was) for (let i = s.m; i < was; i++) { const k = i * 3; s.off[k] = s.off[k + 1] = s.off[k + 2] = s.vel[k] = s.vel[k + 1] = s.vel[k + 2] = s.heat[i] = 0; }
       api.size();
     },
-    // The size of a grain in pixels at the pivot's distance: 1.08 of a grain's share of the model, a little more.
-    size() { uniforms.uPx.value = (1.08 * s.H / Math.sqrt(s.m)) * view.h / (2 * view.tan * CAMERA.z); },
+    // The size of a grain in pixels at the pivot's distance: GRAIN of a grain's share of the model, so gaps show.
+    size() { uniforms.uPx.value = (GRAIN * s.H / Math.sqrt(s.m)) * view.h / (2 * view.tan * CAMERA.z); },
+    // Whether the pointer (a mouse or pen anywhere on the page, a finger while it presses) is over the mask.
+    near(el) {
+      if (!punch.on) return false;
+      const r = el.getBoundingClientRect();
+      const pad = r.width * 0.06;
+      return punch.x > r.left - pad && punch.x < r.right + pad && punch.y > r.top - pad && punch.y < r.bottom + pad;
+    },
     view(h, tan) { view = { h, tan }; api.size(); },
     busy: () => sw,
     // A count set from outside (the site's checks) is kept: the mask stops choosing its own.
@@ -280,26 +297,34 @@ function particles(m, material, camera) {
     },
     // One step: the pointer's hits, then the grains. Returns whether anything is still moving.
     step(dt, still, el, canvas, now) {
-      if (!still && punch.on && now - punch.at < 120) {
-        const r = el.getBoundingClientRect();
-        const pad = r.width * 0.06;
-        if (punch.x > r.left - pad && punch.x < r.right + pad && punch.y > r.top - pad && punch.y < r.bottom + pad) {
-          const c = canvas.getBoundingClientRect();
-          camera.updateMatrixWorld();
-          d.set(((punch.x - c.left) / c.width) * 2 - 1, -(((punch.y - c.top) / c.height) * 2 - 1), 0.5).unproject(camera).sub(camera.position).normalize();
-          o.copy(camera.position);
-          dots.updateWorldMatrix(true, false);
-          inv.copy(dots.matrixWorld).invert();
-          o.applyMatrix4(inv);
+      if (!still && now - punch.at < 120 && api.near(el)) {
+        const c = canvas.getBoundingClientRect();
+        camera.updateMatrixWorld();
+        dots.updateWorldMatrix(true, false);
+        inv.copy(dots.matrixWorld).invert();
+        const scale = dots.matrixWorld.getMaxScaleOnAxis();
+        // Pixels to the camera's world at the mask, and to the model's own units.
+        const k = (2 * view.tan * CAMERA.z) / c.height;
+        // The pointer's speed in model units a second.
+        pv.set(punch.vx * k, -punch.vy * k, 0);
+        const len = pv.length();
+        pv.transformDirection(inv).multiplyScalar(len / scale);
+        const vel = pv.toArray();
+        // A finger is wider than a pointer.
+        const R = s.R * (matchMedia('(pointer: coarse)').matches ? 1.5 : 1);
+        // The path since the last hit, in steps of half a reach, so a fast swipe knocks everything it crossed.
+        const from = last && now - last.at < 150 ? last : { x: punch.x, y: punch.y };
+        const reachPx = (R * scale) / k;
+        const n = Math.min(8, Math.max(1, Math.ceil(Math.hypot(punch.x - from.x, punch.y - from.y) / (reachPx * 0.5))));
+        for (let j = 1; j <= n; j++) {
+          const px = from.x + ((punch.x - from.x) * j) / n;
+          const py = from.y + ((punch.y - from.y) * j) / n;
+          d.set(((px - c.left) / c.width) * 2 - 1, -(((py - c.top) / c.height) * 2 - 1), 0.5).unproject(camera).sub(camera.position).normalize();
+          o.copy(camera.position).applyMatrix4(inv);
           d.transformDirection(inv);
-          // The pointer's speed in model units a second: pixels, to the camera's world, to the model's own space.
-          const k = (2 * view.tan * CAMERA.z) / c.height;
-          pv.set(punch.vx * k, -punch.vy * k, 0);
-          const len = pv.length();
-          pv.transformDirection(inv).multiplyScalar(len / dots.matrixWorld.getMaxScaleOnAxis());
-          // A finger is wider than a pointer.
-          hit(s, o.toArray(), d.toArray(), pv.toArray(), dt, s.R * (matchMedia('(pointer: coarse)').matches ? 1.5 : 1));
+          hit(s, o.toArray(), d.toArray(), vel, dt / n, R);
         }
+        last = { x: punch.x, y: punch.y, at: now };
       }
       if (s.na || s.sw) {
         stepParticles(s, dt);
@@ -310,25 +335,19 @@ function particles(m, material, camera) {
         sw = false;
         toneA.needsUpdate = true;
       }
-      // The core goes while the mask is in pieces and comes back as it is whole.
-      const want = sw ? 0 : 1;
-      coreOn += (want - coreOn) * Math.min(1, dt * (sw ? 14 : 6));
-      if (Math.abs(want - coreOn) < 0.01) coreOn = want;
-      core.opacity = coreOn;
-      core.visible = coreOn > 0;
       if (!sw && queued) { const q = queued; queued = null; api.scatter(q.name, q.change); }
-      return Boolean(s.na) || s.sw || coreOn !== want;
+      return Boolean(s.na) || s.sw;
     },
-    // Before a draw: the grains wear the mask's colour (a blend moves it), and the core wears it, darker.
+    // Before a draw: the grains wear the mask's colour (a blend moves it), and sparkle on the grains' own clock.
     sync() {
       if (!sw) uniforms.uOld.value.copy(material.color);
-      core.color.copy(material.color).multiplyScalar(0.2);
+      uniforms.uTime.value = s.clock;
     },
     // After a draw: how long the frame took. A mask that is slower than a modest PC should be gets fewer grains.
-    time(ms, live) {
+    time(ms) {
       cost = ms;
       if (held || ++seen <= WARM_UP) return;
-      watch.push(ms / (live ? FRAME_LIVE_MS : FRAME_MS));
+      watch.push(ms / FRAME_MS);
       if (watch.length < WATCH) return;
       const sorted = watch.splice(0).sort((a, b) => a - b);
       const over = sorted[WATCH >> 1];
@@ -408,8 +427,10 @@ function wake() {
 }
 // Something happened: full motion for a while.
 function stir() { awakeUntil = performance.now() + SETTLE_MS; wake(); }
+let ticks = 0;   // frames the masks ran (for the site's checks)
 function tick(now) {
   raf = 0;
+  ticks++;
   if (document.hidden || (shared && shared.lost)) return;
   const resting = now > awakeUntil;
   const t = performance.now();
@@ -607,6 +628,7 @@ async function build(el) {
 
   let stepAt = 0;
   let live = false;
+  let floatT = 0;   // a mask of particles: how long it has floated
   const draw = () => {
     fit(w, h);
     if (pts) pts.sync();
@@ -620,7 +642,7 @@ async function build(el) {
     // WebGL counts rows from the bottom: this mask's picture is the bottom-left w x h of the shared surface.
     ctx.drawImage(r.domElement, 0, S.h - h, w, h, 0, 0, w, h);
     mask.draws++;
-    if (pts) pts.time(performance.now() - stepAt, live);
+    if (pts) pts.time(performance.now() - stepAt);
     if (!shown) { shown = true; requestAnimationFrame(() => el.classList.add('mask3d--ready')); }
   };
 
@@ -638,6 +660,10 @@ async function build(el) {
       stepAt = performance.now();
       const dt = Math.min(0.05, Math.max(0, (now - mask.last) / 1000));
       mask.last = now;
+      // A mask of particles floats and turns only while the pointer is over it, on a clock of its own that stops with it
+      // (so it picks up where it stopped, without a jump); otherwise it holds still and asks for no frames.
+      const floating = Boolean(pts) && !reduced() && pts.near(el);
+      if (floating) floatT += dt;
       target();
       // A spring stiff enough to follow, damped so it settles without a swing, and soft enough that it turns rather
       // than snaps (a stiffer one whipped the mask round, worst of all at a phone's low frame rate).
@@ -650,7 +676,7 @@ async function build(el) {
         look.vy += ((ty - look.y) * k - look.vy * c) * s; look.y += look.vy * s;
         look.vw += ((tw - look.w) * k * 0.6 - look.vw * c) * s; look.w += look.vw * s;
       }
-      const t = (now - t0) / 1000;
+      const t = pts ? floatT : (now - t0) / 1000;
       if (fall) {
         /* data-fall: glide to the page's p (a damped catch-up, the same either way the page scrolls), then pose it. */
         fallP += (fallTo - fallP) * (reduced() ? 1 : 1 - Math.exp(-dt * 7));
@@ -678,7 +704,9 @@ async function build(el) {
         pivot.position.y -= RISE_LIFT * left;
         if (u >= 1) riseFrom = 0;
       }
+      const wasLive = live;
       live = pts ? pts.step(dt, reduced(), el, canvas, now) : false;
+      if (wasLive && !live) dirty = true;   // the grains are home: draw them there, once, and that frame stays
       if (eyes) {
         const want = 0.7 + 0.5 * look.w;
         eyes.level += (want - eyes.level) * Math.min(1, dt * 6);
@@ -693,7 +721,7 @@ async function build(el) {
       const idle = !moving && !anim && !riseFrom && !live && fallP === fallTo;
       const scrolling = now < scrollingUntil;
       const every = resting ? REST_MS - 8 : IDLE_MS;
-      const fixed = reduced() || still || fall;
+      const fixed = reduced() || still || fall || (pts && !floating);
       if (dirty || !idle || (!fixed && !scrolling && now - drawnAt > every)) { draw(); drawnAt = now; dirty = false; }
       return !idle ? 2 : (!fixed || eyes) ? 1 : 0;
     }
@@ -776,6 +804,6 @@ window.SentinelMask3D = {
   mount, get: (el) => masks.get(el) || null, scan: start, FINISH: Object.keys(FINISH),
   // For the site's checks (scripts/verify-web/45-mask-rest.js): whether the masks rest, and how often each (or el's) was
   // drawn.
-  state: (el) => ({ resting: performance.now() > awakeUntil, masks: [...all].filter((m) => !el || m.el === el).map((m) => ({ kind: m.el.dataset.mask3d, draws: m.draws, onScreen: m.onScreen(), points: m.points(), pose: m.pose && m.pose() })) })
+  state: (el) => ({ resting: performance.now() > awakeUntil, ticks, masks: [...all].filter((m) => !el || m.el === el).map((m) => ({ kind: m.el.dataset.mask3d, draws: m.draws, onScreen: m.onScreen(), points: m.points(), pose: m.pose && m.pose() })) })
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

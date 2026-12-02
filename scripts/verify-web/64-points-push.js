@@ -28,7 +28,7 @@ const ART = "document.querySelector('.plate .plate__art')";
 const STATE = `window.SentinelMask3D.state(${ART})`;
 // What the canvas shows. holes: the share of pixels inside the outline (each row, from its first lit pixel to its last)
 // that are unlit; edges: the share of lit pixels with an unlit neighbour; bright: near white pixels; thrown: lit pixels
-// where the canvas was unlit at the baseline (window.__base).
+// clear of the mask as it stood at the baseline (window.__setBase).
 const SETUP_PAGE = `(() => {
   const cv = () => ${ART}.querySelector('.mask3d__canvas');
   window.__px = () => { const c = cv(); return c.getContext('2d').getImageData(0, 0, c.width, c.height); };
@@ -38,10 +38,17 @@ const SETUP_PAGE = `(() => {
     for (let y = 0; y < h; y++) { let first = -1, last = -1;
       for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; if (d[o + 3] < 128) continue; if (first < 0) first = x; last = x; lit++;
         if (Math.min(d[o], d[o + 1], d[o + 2]) > 170) bright++;
-        if (base && base[o + 3] < 128) thrown++;
+        if (base && !base[y * w + x]) thrown++;
         if (!on(x - 1, y) || !on(x + 1, y) || !on(x, y - 1) || !on(x, y + 1)) edge++; }
       if (first >= 0) for (let x = first; x <= last; x++) { span++; if (d[(y * w + x) * 4 + 3] < 128) holes++; } }
     return { lit, holes: span ? Number((holes / span).toFixed(3)) : 0, edges: lit ? Number((edge / lit).toFixed(3)) : 0, bright, thrown }; };
+  // The baseline: where the mask stands, widened by about 2% of the canvas, so the mask's own slow float is not counted as
+  // grains thrown; only grains knocked clear of it are.
+  window.__setBase = () => { const im = window.__px(); const w = im.width, h = im.height, d = im.data; const r = Math.max(4, Math.round(w * 0.02));
+    const a = new Uint8Array(w * h); for (let i = 0; i < w * h; i++) a[i] = d[i * 4 + 3] >= 128 ? 1 : 0;
+    const b = new Uint8Array(w * h); for (let y = 0; y < h; y++) { let last = -1e9; for (let x = 0; x < w; x++) { if (a[y * w + x]) last = x; if (x - last <= r) b[y * w + x] = 1; } last = 1e9; for (let x = w - 1; x >= 0; x--) { if (a[y * w + x]) last = x; if (last - x <= r) b[y * w + x] = 1; } }
+    const c = new Uint8Array(w * h); for (let x = 0; x < w; x++) { let last = -1e9; for (let y = 0; y < h; y++) { if (b[y * w + x]) last = y; if (y - last <= r) c[y * w + x] = 1; } last = 1e9; for (let y = h - 1; y >= 0; y--) { if (b[y * w + x]) last = y; if (last - y <= r) c[y * w + x] = 1; } }
+    window.__base = c; return true; };
   window.__hidden = () => { const a = ${ART}; const c = cv(); return { imgs: [...a.querySelectorAll('img')].map((i) => getComputedStyle(i).opacity), canvas: getComputedStyle(c).opacity }; };
   window.__series = []; window.__watch = (on) => { clearInterval(window.__timer); if (!on) return; const t0 = performance.now();
     window.__timer = setInterval(() => { const st = ${STATE}; window.__series.push({ t: Math.round(performance.now() - t0), m: window.__m(), p: st.masks[0] && st.masks[0].points }); }, 60); };
@@ -97,7 +104,7 @@ async function checkPointsPush() {
       // Until no grain is away from home (at most 12 s); true if they all came home.
       const home = async () => { for (let i = 0; i < 120; i++) { const f = await ev('window.__frames()'); if (f.p && f.p.active === 0 && f.p.away === 0) return true; await sleep(100); } return false; };
       const run = async (steps, gap, at) => {
-        await ev('window.__base = window.__px().data; window.__series.length = 0; window.__watch(true); true');
+        await ev('window.__setBase(); window.__series.length = 0; window.__watch(true); true');
         await sweep(steps, gap, at);
         await sleep(700);
         await ev('window.__watch(false); true');

@@ -111,7 +111,7 @@ async function checkPoints() {
       await photo('1-swept');
       await sleep(350);
       await photo('2-after');
-      await sleep(3200);
+      await sleep(5000);   // a grain swings past home and back before it settles (1.22.3)
       await photo('3-home');
       await ev('window.__watch(false); true');
       const hits = await ev('window.__series');

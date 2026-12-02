@@ -6,7 +6,8 @@
  *   sample(pos, nrm, index, n)   n points spread over a triangle mesh's surface, evenly by area, in random order (so the
  *                                first m of them are an even m, which is how the count is turned down on a slow PC)
  *   make(p, q)                   the particles, at home, nothing moving
- *   hit(s, o, d, vel, dt)        a pointer's ray (origin o, unit direction d) knocks away what it passes, with a bright front
+ *   hit(s, o, d, vel, dt)        a pointer's ray (origin o, unit direction d) knocks away what it passes, with a bright front,
+ *                                along the pointer's own travel: a fast swipe throws more of them, and farther, than a slow pass
  *   release(s)                   a change of colour: everything falls to the floor, turns there and rises as the new mask
  *   step(s, dt)                  one step of dt seconds; false once nothing is moving (then nothing needs to run at all)
  *
@@ -23,11 +24,14 @@ const CHANGE_SPREAD = 0.25;
 const CHANGE_LEN = 0.3;     // and each grain takes this long to turn (so it is new before it is lifted)
 const HEAP = 0.07;          // how high the pile stands at its middle, as a share of the model's height
 const FLOOR_BELOW = 0.03;   // the floor lies this far under the model's lowest point, as a share of its height
-const PUSH = 24;            // the pointer's push, in model heights per second squared, and how much of its own speed it hands on
-const CARRY = 18;
-const HOME_K = 9;           // a knocked particle's pull home, softer while it is bright (heat), and its drag
-const HOME_C = 4.5;
-const HEAT_LIFE = 1.1;      // seconds for the bright front to go out
+const PUSH = 6;             // the pointer's push away from itself, in model heights per second squared (more for a faster pointer)
+const CARRY = 3;            // how much of the pointer's own travel it hands on, per height a second of its speed
+const THROW_MAX = 4;        // no grain is thrown faster than this many heights a second
+const HOME_K = 12;          // a knocked particle's pull home, softer while it is bright (heat), and its drag: under-damped, so
+const HOME_C = 4;           // it swings a little past home and back before it settles
+const HEAT_LIFE = 1.2;      // seconds for the bright front to go out
+const SWIRL = 1.6;          // the curl-noise swirl on a bright grain, in heights per second squared, and its scale (per height)
+const SWIRL_SCALE = 6;
 
 function sample(pos, nrm, index, n, rand = Math.random) {
   const tris = index.length / 3;
@@ -79,7 +83,7 @@ function make(p, q, rand = Math.random) {
   return {
     n, m: n, p, q, rand, H, W: Math.max(1e-6, x1 - x0), x0, y0, y1, c, r: Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2,
     floor: y0 - H * FLOOR_BELOW, g: H * 5.5, R: H * 0.11,
-    T: 0, sw: false, ended: false, dirty: false, hits: 0,
+    T: 0, clock: 0, sw: false, ended: false, dirty: false, hits: 0,
     off: new Float32Array(n * 3), vel: new Float32Array(n * 3), heat: new Float32Array(n), tone: new Float32Array(n),
     st: new Uint8Array(n), rel: new Float32Array(n), cs: new Float32Array(n), up: new Float32Array(n), yl: new Float32Array(n),
     act: new Int32Array(n), na: 0, on: new Uint8Array(n)
@@ -89,8 +93,13 @@ function make(p, q, rand = Math.random) {
 const wake = (s, i) => { if (!s.on[i]) { s.on[i] = 1; s.act[s.na++] = i; } };
 
 /** The pointer's ray in model space: o the origin, d the unit direction, vel its own velocity (model units a second). Returns how many it knocked. */
-function hit(s, o, d, vel, dt, R = s.R) {
+function hit(s, o, d, vel, dt, R0 = s.R) {
   const { p, q, off, vel: v, heat } = s;
+  // The pointer's speed in heights a second: a faster one reaches a little wider, pushes harder and hands on more of its
+  // travel. (A grain is under a fast pointer for less time, so the hand-on grows with the speed twice over: the throw
+  // grows with the speed.)
+  const sp = Math.hypot(vel[0], vel[1], vel[2]) / s.H;
+  const R = R0 * (1 + Math.min(0.5, sp * 0.06));
   if (!s.sw) {
     // A ray that misses the whole mask's sphere touches nothing.
     const wx = s.c[0] - o[0]; const wy = s.c[1] - o[1]; const wz = s.c[2] - o[2];
@@ -98,7 +107,10 @@ function hit(s, o, d, vel, dt, R = s.R) {
     if (wx * wx + wy * wy + wz * wz - t * t > (s.r + R) * (s.r + R)) return 0;
   }
   const R2 = R * R;
-  const A = PUSH * s.H;
+  const A = PUSH * s.H * (0.25 + Math.min(1.5, sp * 0.3));
+  const C = CARRY * Math.min(sp, 12);
+  const vmax = THROW_MAX * s.H;
+  const hot = 1.2 + sp * 0.6;
   let moved = 0;
   for (let i = 0; i < s.m; i++) {
     const i3 = i * 3;
@@ -114,11 +126,13 @@ function hit(s, o, d, vel, dt, R = s.R) {
     const r = Math.sqrt(r2) || 1e-6;
     const f = (1 - r / R) ** 2;
     const k = f * dt;
-    // Away from the ray, a little with it (into the mask) and a little up, and some of the pointer's own speed.
-    v[i3] += (px / r * A + d[0] * A * 0.35 + vel[0] * CARRY) * k;
-    v[i3 + 1] += (py / r * A + d[1] * A * 0.35 + A * 0.3 + vel[1] * CARRY) * k;
-    v[i3 + 2] += (pz / r * A + d[2] * A * 0.35 + vel[2] * CARRY) * k;
-    heat[i] = Math.max(heat[i], Math.min(1, f * 4));
+    // Away from the ray, a little with it (into the mask) and a little up, and the pointer's own travel.
+    v[i3] += (px / r * A + d[0] * A * 0.2 + vel[0] * C) * k;
+    v[i3 + 1] += (py / r * A + d[1] * A * 0.2 + A * 0.15 + vel[1] * C) * k;
+    v[i3 + 2] += (pz / r * A + d[2] * A * 0.2 + vel[2] * C) * k;
+    const sv = Math.hypot(v[i3], v[i3 + 1], v[i3 + 2]);
+    if (sv > vmax) { const m = vmax / sv; v[i3] *= m; v[i3 + 1] *= m; v[i3 + 2] *= m; }
+    heat[i] = Math.max(heat[i], Math.min(1, f * hot));
     wake(s, i);
     moved++;
   }
@@ -152,6 +166,9 @@ function step(s, dt) {
   const sw = s.sw;
   if (sw) s.T += dt;
   const T = s.T;
+  s.clock += dt;
+  const ct = s.clock * 1.3;
+  const b = SWIRL_SCALE / H;
   const was = s.na;
   let w = 0;
   for (let a = 0; a < s.na; a++) {
@@ -177,10 +194,19 @@ function step(s, dt) {
     if (rising) { ax = -SPRING * off[i3]; ay = -SPRING * off[i3 + 1]; az = -SPRING * off[i3 + 2]; c = DRAG; }
     else if (sw) { ax = 0; ay = -s.g; az = 0; c = 0; }
     else {
-      // A knocked grain: weakly held while it is bright, so it drifts and falls a little, then comes home.
+      // A knocked grain: weakly held while it is bright, so it swirls, drifts and falls a little, then comes home.
       const h = heat[i];
       const k = HOME_K * (1 - 0.85 * h);
-      ax = -k * off[i3]; ay = -k * off[i3 + 1] - s.g * 0.5 * h; az = -k * off[i3 + 2]; c = HOME_C;
+      ax = -k * off[i3]; ay = -k * off[i3 + 1] - s.g * 0.08 * h; az = -k * off[i3 + 2]; c = HOME_C;
+      if (h > 0) {
+        // Curl noise: each part of the swirl leans only on the other two axes, so the flow neither gathers nor spreads
+        // the grains (it has no divergence), it only turns them about.
+        const x = (p[i3] + off[i3]) * b; const y = (p[i3 + 1] + off[i3 + 1]) * b; const z = (p[i3 + 2] + off[i3 + 2]) * b;
+        const w = SWIRL * H * h;
+        ax += w * (Math.cos(z + ct) + Math.sin(1.9 * y - 0.7 * ct));
+        ay += w * (Math.cos(x + ct) + Math.sin(1.9 * z - 0.7 * ct));
+        az += w * (Math.cos(y + ct) + Math.sin(1.9 * x - 0.7 * ct));
+      }
     }
     vel[i3] += (ax - c * vel[i3]) * dt; vel[i3 + 1] += (ay - c * vel[i3 + 1]) * dt; vel[i3 + 2] += (az - c * vel[i3 + 2]) * dt;
     off[i3] += vel[i3] * dt; off[i3 + 1] += vel[i3 + 1] * dt; off[i3 + 2] += vel[i3 + 2] * dt;

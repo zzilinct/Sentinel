@@ -71,7 +71,7 @@ test('a pointer knocks away what faces it, with a bright front, and leaves what 
     if (d > 0.05) { moved++; if (s.q[i * 3 + 2] > 0.5) front++; if (s.q[i * 3 + 2] < -0.5) behind++; }
     if (s.heat[i] > 0.3) bright++;
   }
-  assert.ok(moved > 40 && front === moved && behind === 0, `${moved} knocked, ${front} of them on the front, ${behind} behind`);
+  assert.ok(moved > 20 && front === moved && behind === 0, `${moved} knocked, ${front} of them on the front, ${behind} behind`);
   assert.ok(bright > 20, `${bright} are bright`);
   assert.ok(s.na > 0 && s.na < s.n * 0.2, 'only the knocked ones are active');
 });
@@ -89,6 +89,48 @@ test('a knocked grain drifts, then comes home exactly, and the mask is at rest a
   settle(s);
   assert.strictEqual(s.na, 0, 'every one settled');
   assert.ok(s.off.every((v) => v === 0) && s.heat.every((v) => v === 0), 'each is exactly where it started');
+});
+
+// A pointer crossing the front of the box from left to right in `secs` seconds, at 60 frames a second; then the grains
+// run on. Returns the most grains away at once and how far the 200 farthest got, on average (in heights).
+const pass = (secs) => {
+  const { s } = mask(12000);
+  const frames = Math.max(2, Math.round(secs * 60));
+  const speed = 3 / secs;
+  let most = 0; let far = 0;
+  for (let f = 0; f < frames + 120; f++) {
+    if (f < frames) hit(s, [-1.5 + (3 * f) / frames, 0, 5], FRONT[1], [speed, 0, 0], 1 / 60);
+    step(s, 1 / 60);
+    const d = Array.from({ length: s.n }, (_, i) => Math.hypot(s.off[i * 3], s.off[i * 3 + 1], s.off[i * 3 + 2]) / s.H);
+    most = Math.max(most, d.filter((v) => v > 0.03).length);
+    far = Math.max(far, mean(d.sort((a, b) => b - a).slice(0, 200)));
+  }
+  return { most, far, s };
+};
+
+test('a fast swipe throws more grains, and farther, than a slow pass over the same path', () => {
+  const slow = pass(2);
+  const fast = pass(0.15);
+  assert.ok(slow.most > 40, `a slow pass moves some (${slow.most})`);
+  assert.ok(fast.most > slow.most && fast.far > slow.far * 1.3, `fast ${fast.most} away, ${fast.far.toFixed(2)} H; slow ${slow.most}, ${slow.far.toFixed(2)} H`);
+  assert.ok(fast.far < 2, `but nothing is thrown out of sight (${fast.far.toFixed(2)} H)`);
+  settle(fast.s);
+  assert.strictEqual(fast.s.na, 0, 'and all of it comes home');
+});
+
+test('a knocked grain swings a little past home before it settles (a spring, not a lerp)', () => {
+  const { s } = mask(12000);
+  for (let i = 0; i < 6; i++) { hit(s, FRONT[0], FRONT[1], [0, 0, 0], 1 / 60); step(s, 1 / 60); }
+  // Follow the grain that went farthest: its offset changes sign along some axis on the way back.
+  let best = 0; let bi = 0;
+  for (let i = 0; i < s.n; i++) { const d = Math.hypot(s.off[i * 3], s.off[i * 3 + 1], s.off[i * 3 + 2]); if (d > best) { best = d; bi = i; } }
+  const start = [0, 1, 2].map((k) => s.off[bi * 3 + k]);
+  const ax = [0, 1, 2].reduce((a, k) => (Math.abs(start[k]) > Math.abs(start[a]) ? k : a), 0);
+  let crossed = false;
+  for (let f = 0; f < 600 && s.on[bi]; f++) { step(s, 1 / 60); if (Math.sign(s.off[bi * 3 + ax]) === -Math.sign(start[ax]) && Math.abs(s.off[bi * 3 + ax]) > 0.002 * s.H) crossed = true; }
+  assert.ok(crossed, 'it crossed home and came back');
+  settle(s);
+  assert.strictEqual(s.na, 0);
 });
 
 test('a change of colour: it falls to the floor, turns there from the floor up, rises, and ends exactly home', () => {
