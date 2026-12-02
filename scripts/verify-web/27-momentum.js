@@ -20,7 +20,15 @@ const M = require(path.join(ROOT, 'web', 'assets', 'js', 'momentum.js'));
 // A headless browser reports no mouse; this says there is one, as a desktop browser would.
 const MOUSE = `(() => { const mm = window.matchMedia.bind(window); window.matchMedia = (q) => /hover: hover|pointer: fine/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : mm(q); })();`;
 const STATE = 'window.SentinelMomentum.state()';
-const INTO_VIEW = "document.querySelector('[data-momentum]').scrollIntoView({ block: 'center', behavior: 'instant' }); true";
+// From the click on a mask, every 30 ms: where the juggled pictures, the cursors, the ask box and the field's masks are, in the stage's own
+// coordinates (a rectangle's left, top, size and how opaque it is).
+const CORNER_START = `(() => { const S = window.SentinelMomentum; const host = document.querySelector('[data-momentum]'); window.__corner = []; clearInterval(window.__cornerT);
+  window.__cornerT = setInterval(() => { const r = host.getBoundingClientRect();
+    const rel = (e) => { const q = e.getBoundingClientRect(); return { l: q.left - r.left, t: q.top - r.top, w: q.width, h: q.height, o: Number(getComputedStyle(e).opacity) * (getComputedStyle(e).visibility === 'hidden' ? 0 : 1) }; };
+    const ask = host.querySelector('.mb__ask');
+    window.__corner.push({ at: Math.round(performance.now()), pics: [...host.querySelectorAll('.mb__pic')].filter((e) => !e.hidden).map(rel), cur: [...host.querySelectorAll('.mb__cur')].map(rel), ask: ask ? rel(ask) : null, masks: S.state().masks.map((m) => [m.x, m.y]), stage: [r.width, r.height] }); }, 30); return true; })()`;
+const CORNER_STOP = 'clearInterval(window.__cornerT), window.__corner';
+const INTO_VIEW ="document.querySelector('[data-momentum]').scrollIntoView({ block: 'center', behavior: 'instant' }); true";
 const GOLD_LINE = '212 174 99';
 // What the canvas holds: the share of its pixels drawn on, and how many distinct colours (coarse) they make.
 const PROBE = `(() => { const c = document.querySelector('.momentum__canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; const s = new Set();
@@ -215,6 +223,7 @@ async function checkMomentum() {
         /* The check, from the click on a coloured mask to the findings built. */
         const s0 = await p.st();
         const target = s0.masks.find((m) => m.id === 'signin');
+        await p.ev(CORNER_START);
         await tap(p, ...at(s0, target));
         const o = await until(browser, p.s, `(() => { const s = ${STATE}; return s.check && s.check.open && s.check.phase === 'juggle' && s.check.pics.length >= 3 ? s : null; })()`, 8000);
         await sleep(900);
@@ -228,6 +237,25 @@ async function checkMomentum() {
         result(`momentum (${label}): clicking a mask opens the check: a text box typed, pictures juggled by cursors, the verdict named`,
           Boolean(o) && j2.check.ask === M.ASK && j2.check.pics.length >= 3 && moving && inStage && j2.check.cursors >= 2 && chip.includes(M.RATING.red) && chip.includes('Look-alike domain'),
           { phase: j2.check && j2.check.phase, ask: j2.check && j2.check.ask, pics: j2.check && j2.check.pics.length, moving, inStage, cursors: j2.check && j2.check.cursors, chip });
+        /* Nothing groups up in the stage's top left corner: at no moment from the click are the pictures, the cursors or the ask box seen with their
+           top left corner pinned there (what a box with no place yet looks like), and the masks of the field stay spread across the stage. */
+        const cs = await p.ev(CORNER_STOP);
+        const pinned = (q) => q.o > 0.05 && q.l < 40 && q.t < 40;
+        const worst = { pics: 0, cur: 0, ask: 0, masksNear: 0, spread: 1e9 };
+        let firstPinned = null, lastPinned = null;
+        for (const smp of cs) {
+          const np = smp.pics.filter(pinned).length;
+          worst.pics = Math.max(worst.pics, np);
+          worst.cur = Math.max(worst.cur, smp.cur.filter(pinned).length);
+          worst.ask = Math.max(worst.ask, smp.ask && pinned(smp.ask) ? 1 : 0);
+          worst.masksNear = Math.max(worst.masksNear, smp.masks.filter(([mx, my]) => mx < 40 && my < 40).length);
+          const xs = smp.masks.map((m) => m[0]);
+          worst.spread = Math.min(worst.spread, (Math.max(...xs) - Math.min(...xs)) / smp.stage[0]);
+          if (np) { firstPinned = firstPinned === null ? smp.at - cs[0].at : firstPinned; lastPinned = smp.at - cs[0].at; }
+        }
+        result(`momentum (${label}): after a click on a mask nothing groups up in the stage's corner: the pictures, cursors and ask box are never pinned there, and the masks stay spread`,
+          cs.length >= 20 && worst.pics === 0 && worst.cur === 0 && worst.ask === 0 && worst.masksNear === 0 && worst.spread > 0.4,
+          { samples: cs.length, spanMs: cs.length ? cs[cs.length - 1].at - cs[0].at : 0, picturesPinnedAtMost: worst.pics, firstPinnedMs: firstPinned, lastPinnedMs: lastPinned, cursors: worst.cur, askBox: worst.ask, masksInCorner: worst.masksNear, narrowestSpreadOfStage: +worst.spread.toFixed(2) });
         const fr1 = j2.frames;
         await sleep(1500);
         const fr2 = (await p.st()).frames;
