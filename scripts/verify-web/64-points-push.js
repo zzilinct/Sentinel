@@ -35,8 +35,10 @@ const STATE = `window.SentinelMask3D.state(${ART})`;
 //   peaks:    lit pixels brighter by 6 or more than all eight neighbours, as a share of the lit ones: each lit bead of a
 //             grain makes one, a smooth surface (even with fine detail and reflections) seldom does
 //   bright:   near white pixels
-//   thrown:   lit pixels in pieces (8-connected) apart from the body (the largest piece), more than at rest; the turn
-//             of the mask moves its body but does not break pieces off it, so the spin is not counted (1.22.3)
+//   thrown:   lit pixels in pieces (8-connected) apart from the body, more than at rest; the turn of the mask moves its
+//             body but does not break pieces off it, so the spin is not counted (1.22.3). The body is every piece of at
+//             least a twentieth of the largest: a swipe can cut the mask in two for a moment, and its halves are not specks.
+//   bodies:   how many pieces make the body
 //   specks:   the pieces apart from the body, more than at rest, and the largest one's share of the thrown pixels
 const SETUP_PAGE = `(() => {
   const cv = () => ${ART}.querySelector('.mask3d__canvas');
@@ -56,11 +58,12 @@ const SETUP_PAGE = `(() => {
       while (st.length) { const k = st.pop(); size++; const x = k % w, y = (k - x) / w; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const q = Y * w + X; if (out[q]) { out[q] = 0; st.push(q); } } }
       sizes.push(size); } }
     sizes.sort((p, q) => q - p);
-    const loose = sizes.slice(1), base = window.__base || { thrown: 0, specks: 0 };
+    const bodies = sizes.filter((v) => v >= sizes[0] / 20).length;
+    const loose = sizes.slice(bodies), base = window.__base || { thrown: 0, specks: 0 };
     const looseLit = loose.reduce((t, v) => t + v, 0);
     const thrown = Math.max(0, looseLit - base.thrown), specks = Math.max(0, loose.length - base.specks);
     return { lit, pinholes: lit ? Number((pin / lit).toFixed(3)) : 1, spread: lit ? pct(0.9) - pct(0.1) : 0, peaks: lit ? Number((peaks / lit).toFixed(4)) : 0, bright, thrown,
-      specks, largestShare: looseLit ? Number(((loose[0] || 0) / looseLit).toFixed(3)) : 0 }; };
+      specks, bodies, largestShare: looseLit ? Number(((loose[0] || 0) / looseLit).toFixed(3)) : 0 }; };
   // The baseline: the loose pieces at rest (a lone grain at the rim), taken from what follows.
   window.__setBase = () => { window.__base = null; const m = window.__m(true); window.__base = { thrown: m.thrown, specks: m.specks }; return true; };
   window.__hidden = () => { const a = ${ART}; const c = cv(); return { imgs: [...a.querySelectorAll('img')].map((i) => getComputedStyle(i).opacity), canvas: getComputedStyle(c).opacity }; };
@@ -124,7 +127,7 @@ async function checkPointsPush() {
         await ev('window.__watch(false); true');
         const ser = await ev('window.__series');
         const top = ser.reduce((a, p) => (p.m.thrown > a.m.thrown ? p : a), ser[0] || { m: { thrown: 0, specks: 0, largestShare: 0 } });
-        return { thrown: top.m.thrown, specks: top.m.specks, largestShare: top.m.largestShare, bright: Math.max(0, ...ser.map((p) => p.m.bright)) };
+        return { thrown: top.m.thrown, specks: top.m.specks, largestShare: top.m.largestShare, bodies: top.m.bodies, bright: Math.max(0, ...ser.map((p) => p.m.bright)) };
       };
 
       /* (a) ready and at rest: the pictures gone, a lit solid of grains. */
@@ -168,7 +171,7 @@ async function checkPointsPush() {
       await ev('window.__filming(false); true');
       const film = await ev('window.__film');
       film.forEach((u, i) => fs.writeFileSync(path.join(OUT, `points-push-${x.id}-film-${String(i).padStart(2, '0')}.jpg`), Buffer.from(u.split(',')[1], 'base64')));
-      const bursts = fast.thrown > 300 && fast.specks >= 200 && fast.largestShare < 0.2 && fast.bright > 20 && fast.thrown > slow.thrown * 1.2;
+      const bursts = fast.thrown > 300 && fast.specks >= 200 && fast.largestShare < 0.2 && fast.bodies <= 3 && fast.bright > 20 && fast.thrown > slow.thrown * 1.2;
 
       /* (d) home again: still grains, and a second sweep bursts it. */
       await away();

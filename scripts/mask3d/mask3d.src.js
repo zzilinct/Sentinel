@@ -204,7 +204,7 @@ const SIM_VEL = SIM_HEAD + `
         // own, so the struck grains fan out apart instead of leaving together with the pointer.
         vec3 way = uVel / max(length(uVel), 1e-6);
         vec3 dir = normalize(way * (0.1 + 0.8 * fract(r1 * 13.7)) + cone + nm.xyz * 0.6 + vec3(0.0, 0.2, 0.0));
-        float speed = uH * (0.25 + 1.5 * r4 * r4) * min(1.0, 0.35 + uSp * 0.12);
+        float speed = uH * (0.6 + 2.0 * r4 * r4) * min(1.0, 0.35 + uSp * 0.12);
         kick = dir * speed * (0.6 + 0.4 * f);
         struck = true;
       }
