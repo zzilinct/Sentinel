@@ -5,7 +5,7 @@
  *              from the plate's own 3D canvas, on a computer (a mouse), a 360 px phone (a finger), a light page, with
  *              reduced motion, and on a control page whose plates are solid models (data-points taken out):
  *   (a) once ready the still pictures are invisible, and the canvas is a lit solid of grains: few pinholes (page pixels
- *       inside the lit body), a wide spread of light and dark across it, and a grain texture (neighbouring pixels differ),
+ *       inside the lit body), a wide spread of light and dark across it, and a lit bead in each grain (local peaks),
  *       which the solid control does not have.
  *   (b) a sweep bursts grains into many separate specks clear of the mask (connected pieces of lit pixels), none of
  *       them a sheet, near white ones among them, and a fast swipe throws more than a slow pass.
@@ -32,7 +32,8 @@ const STATE = `window.SentinelMask3D.state(${ART})`;
 //   pinholes: unlit pixels inside the lit body (four of their eight neighbours lit), as a share of the lit ones: the page
 //             seen through the mask between grains (an eye's opening is not counted: its middle has no lit neighbours)
 //   spread:   the luminance of the lit pixels, 90th less 10th percentile (0 to 255): light and shade
-//   grain:    the share of lit pixel pairs, two apart, whose luminance differs by more than 24: a texture of grains
+//   peaks:    lit pixels brighter by 6 or more than all eight neighbours, as a share of the lit ones: each lit bead of a
+//             grain makes one, a smooth surface (even with fine detail and reflections) seldom does
 //   bright:   near white pixels; thrown: lit pixels clear of the mask as it stood (window.__setBase)
 //   specks:   the separate pieces (8-connected) the thrown pixels make, and the largest piece's share of them
 const SETUP_PAGE = `(() => {
@@ -41,19 +42,19 @@ const SETUP_PAGE = `(() => {
   window.__m = (pieces) => { const im = window.__px(); const w = im.width, h = im.height, d = im.data; const base = window.__base;
     const on = (x, y) => x >= 0 && y >= 0 && x < w && y < h && d[(y * w + x) * 4 + 3] >= 128;
     const L = (o) => 0.2126 * d[o] + 0.7152 * d[o + 1] + 0.0722 * d[o + 2];
-    let lit = 0, pin = 0, bright = 0, thrown = 0, pairs = 0, sharp = 0; const hist = new Uint32Array(256); const out = pieces ? new Uint8Array(w * h) : null;
+    let lit = 0, pin = 0, bright = 0, thrown = 0, peaks = 0; const hist = new Uint32Array(256); const out = pieces ? new Uint8Array(w * h) : null;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4;
       if (d[o + 3] < 128) { let n = 0; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if ((i || j) && on(x + i, y + j)) n++; if (n >= 4) pin++; continue; }
       lit++; const l = L(o); hist[Math.min(255, Math.round(l))]++;
       if (Math.min(d[o], d[o + 1], d[o + 2]) > 170) bright++;
       if (base && !base[y * w + x]) { thrown++; if (out) out[y * w + x] = 1; }
-      if (x + 2 < w && d[o + 11] >= 128) { pairs++; if (Math.abs(l - L(o + 8)) > 24) sharp++; } }
+      if (x > 0 && y > 0 && x < w - 1 && y < h - 1) { let top = true; for (let j = -1; j <= 1 && top; j++) for (let i = -1; i <= 1; i++) { if (!i && !j) continue; const q = ((y + j) * w + x + i) * 4; if (d[q + 3] >= 128 && L(q) > l - 6) { top = false; break; } } if (top) peaks++; } }
     const pct = (q) => { let t = 0; for (let i = 0; i < 256; i++) { t += hist[i]; if (t >= lit * q) return i; } return 255; };
     let specks = 0, largest = 0;
     if (out) { const st = []; for (let s = 0; s < w * h; s++) { if (!out[s]) continue; specks++; let size = 0; out[s] = 0; st.push(s);
       while (st.length) { const k = st.pop(); size++; const x = k % w, y = (k - x) / w; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const q = Y * w + X; if (out[q]) { out[q] = 0; st.push(q); } } }
       largest = Math.max(largest, size); } }
-    return { lit, pinholes: lit ? Number((pin / lit).toFixed(3)) : 1, spread: lit ? pct(0.9) - pct(0.1) : 0, grain: pairs ? Number((sharp / pairs).toFixed(3)) : 0, bright, thrown,
+    return { lit, pinholes: lit ? Number((pin / lit).toFixed(3)) : 1, spread: lit ? pct(0.9) - pct(0.1) : 0, peaks: lit ? Number((peaks / lit).toFixed(4)) : 0, bright, thrown,
       specks, largestShare: thrown ? Number((largest / thrown).toFixed(3)) : 0 }; };
   // The baseline: where the mask stands, widened by about 2% of the canvas, so its own turn is not counted as grains thrown.
   window.__setBase = () => { const im = window.__px(); const w = im.width, h = im.height, d = im.data; const r = Math.max(4, Math.round(w * 0.02));
@@ -67,7 +68,7 @@ const SETUP_PAGE = `(() => {
   window.__film = []; window.__filming = (on) => { clearInterval(window.__ft); if (!on) return; window.__ft = setInterval(() => window.__film.push(cv().toDataURL('image/jpeg', 0.85)), 100); };
   window.__frames = () => { const st = ${STATE}; const m = st.masks[0]; return { ticks: window.SentinelMask3D.state().ticks, mine: m && m.draws, pose: m && m.pose, p: m && m.points, onScreen: m && m.onScreen }; };
   return true; })()`;
-const solidGrains = (m) => m.lit > 2000 && m.pinholes < 0.08 && m.spread >= 40 && m.grain >= 0.1;
+const solidGrains = (m) => m.lit > 2000 && m.pinholes < 0.08 && m.spread >= 40 && m.peaks >= 0.02;
 
 async function checkPointsPush() {
   if (!fs.existsSync(path.join(STATIC, 'assets', 'js', 'mask3d.js'))) throw new Error(`no static build with the masks in ${STATIC}: run npm run build:static`);
@@ -166,7 +167,7 @@ async function checkPointsPush() {
       await ev('window.__filming(false); true');
       const film = await ev('window.__film');
       film.forEach((u, i) => fs.writeFileSync(path.join(OUT, `points-push-${x.id}-film-${String(i).padStart(2, '0')}.jpg`), Buffer.from(u.split(',')[1], 'base64')));
-      const bursts = fast.thrown > 300 && fast.specks >= 80 && fast.largestShare < 0.25 && fast.bright > 20 && fast.thrown > slow.thrown * 1.2;
+      const bursts = fast.thrown > 300 && fast.specks >= 200 && fast.largestShare < 0.2 && fast.bright > 20 && fast.thrown > slow.thrown * 1.2;
 
       /* (d) home again: still grains, and a second sweep bursts it. */
       await away();
@@ -175,7 +176,7 @@ async function checkPointsPush() {
       const hidden1 = await ev('window.__hidden()');
       const again = await run(7, 16, 0.6);
       await photo('2-again');
-      const still = settled && solidGrains(rest1) && hidden1.imgs.every((o) => Number(o) === 0) && again.thrown > 300 && again.specks >= 80;
+      const still = settled && solidGrains(rest1) && hidden1.imgs.every((o) => Number(o) === 0) && again.thrown > 300 && again.specks >= 200;
 
       /* (e) off screen nothing runs. */
       await ev(`window.scrollTo({ top: ${ART}.getBoundingClientRect().top + scrollY + innerHeight * 3, behavior: 'instant' }); true`);
@@ -186,7 +187,7 @@ async function checkPointsPush() {
       const offQuiet = !o1.onScreen && o1.mine === o0.mine && (!o0.pose || o1.pose.ry === o0.pose.ry);
 
       const grains = await ev('window.__frames()');
-      result(`points-push (${x.id}): (a) once ready the pictures are gone and the mask is a lit solid of grains (few pinholes, light and shade, grain texture)`, picturesGone && solidGrains(rest0),
+      result(`points-push (${x.id}): (a) once ready the pictures are gone and the mask is a lit solid of grains (few pinholes, light and shade, a bead in each grain)`, picturesGone && solidGrains(rest0),
         { hidden: hidden0, rest: rest0, grains: grains.p && { n: grains.p.n, max: grains.p.max, lastMs: grains.p.lastMs } });
       result(`points-push (${x.id}): (b) a ${x.phone ? 'finger' : 'pointer'} sweep bursts grains into many separate specks, near white among them, and a fast swipe throws more than a slow pass`, bursts,
         { slow, fast, film: `points-push-${x.id}-film-00..${String(film.length - 1).padStart(2, '0')}.jpg` });

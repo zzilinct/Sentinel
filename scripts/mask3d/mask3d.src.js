@@ -25,12 +25,14 @@
 import {
   WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, MeshPhysicalMaterial, Color, Group, Mesh, PlaneGeometry,
   MeshBasicMaterial, AdditiveBlending, CanvasTexture, SpriteMaterial, Sprite, SRGBColorSpace, AgXToneMapping, DoubleSide, Box3,
-  Points, BufferGeometry, BufferAttribute, DynamicDrawUsage, ShaderMaterial, Matrix4, Matrix3, Vector3
+  Points, BufferGeometry, BufferAttribute, ShaderMaterial, Matrix4, Matrix3, Vector3, DataTexture, RGBAFormat, FloatType,
+  HalfFloatType, DataUtils
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import { GPUComputationRenderer } from 'three/examples/jsm/misc/GPUComputationRenderer.js';
 import { CAMERA, POSES, halfView, drift, fallPose, fallDiameter } from './pose.js';
-import { sample, make, hit, release, step as stepParticles } from './particles.js';
+import { sample, bounds, schedule, CHANGE_LEN, SWITCH_LEN } from './particles.js';
 
 const BASE = (document.currentScript && document.currentScript.src) ? new URL('../models/', document.currentScript.src).href : '/assets/models/';
 // Calm and Off (boot.js data-motion): a still render, posed, that neither drifts nor turns to the pointer. Asked each
@@ -114,78 +116,240 @@ function glowTexture() {
 /* ============================================================================ particles */
 
 /*
- * A mask with data-points (the three threat plates) is never drawn as a surface, nor as its picture once WebGL is up:
- * it is POINTS_MAX tiny points spread over the model's surface (scripts/mask3d/particles.js), lit like the metal, each
- * one a grain of it, with the page showing between them. The model's mesh is hidden for good; nothing solid stands
- * behind the grains, so a grain knocked away leaves a gap, not a smooth mask. A mouse, a pen or a finger moving over
- * the mask knocks the grains it passes away along its own travel (a fast swipe throws more, and farther), hot and
- * sparkling, and they swirl, drift down and spring home past their place and back; on a change of colour (scatter) the
- * whole mask falls to the floor, turns there and rises as the new one. While the pointer is over the mask it floats
- * and turns slowly. The physics runs on the CPU, but only for the grains that are away from home (the active list),
- * and the points' positions are added in the vertex shader to the home positions, which never change.
+ * A mask with data-points (the three threat plates) is a sculpture of grains: GRAINS tiny points spread over the
+ * model's surface (scripts/mask3d/particles.js), each one lit as the solid mask is lit (the same studio reflected in
+ * the same metal, its baked occlusion darkening the crevices, each grain rounded like a bead), sized by its depth, and
+ * dense enough that the page does not show through. The model's own surface is never drawn. On screen it turns slowly
+ * and floats; off screen, or in a hidden tab, nothing runs.
  *
- * At rest (the pointer elsewhere and every grain home) the mask asks for no frames at all: its canvas keeps the last
- * one, still particles. With Calm or Off motion it is drawn once, still, and nothing knocks it.
+ * The grains move on the graphics card: a position texture (each grain's offset from home) and a velocity texture
+ * (its velocity, and its heat in the fourth channel), stepped each frame by two shaders that read each other
+ * (GPUComputationRenderer, ping-pong). A mouse, a pen or a finger moving across the mask bursts the grains near its
+ * path into separate specks: each takes its own share of the pointer's travel, a random cone of its own and a push out
+ * along its normal (a fast swipe throws them farther), flies on curl noise, falls with gravity, burns near white and
+ * cools, then comes home at its own moment, a little past its place and back. The reach is ragged grain by grain, so
+ * the hole left behind has a grainy edge. On a change of colour (scatter) every grain falls to the floor at its own
+ * moment, turns colour there from the floor up, and rises home (particles.js schedule). Calm or Off motion: drawn once,
+ * still, and nothing moves it.
  *
- * How many points: POINTS_MAX, turned down (to no fewer than POINTS_MIN) if the measured frames while it moves (the sim
- * and the draw together, to the canvas, as the page sees it) are slower than a modest PC should be (see time). Any first
- * m of the points are an even m.
+ * How many: GRAINS (on a phone, fewer), all drawn while the measured frames keep within FRAME_MS; slower than that,
+ * fewer are drawn (never fewer than GRAINS_MIN), each a little larger so the mask stays solid. Any first m grains are an
+ * even m.
  */
-const POINTS_MAX = matchMedia('(pointer: coarse)').matches ? 18000 : 36000;
-const POINTS_MIN = 10000;
-// A moving frame should take no more than this, to keep 60 frames a second with room to spare (a frame is 16.7 ms); the
-// median of the last WATCH frames decides.
-const FRAME_MS = 10;
-const WATCH = 16;
-const WARM_UP = 4;   // the first frames build the shaders: not counted
-// A grain's size, as a share of what would cover the mask: under 1, so the page shows between the grains.
-const GRAIN = 0.9;
+const COARSE = matchMedia('(pointer: coarse)').matches;
+const SIM = COARSE ? 224 : 320;             // the simulation textures' side: SIM * SIM grains
+const GRAINS = SIM * SIM;
+const GRAINS_MIN = COARSE ? 20000 : 25000;
+const FRAME_MS = 14;                        // a frame (simulation and drawing, to the canvas) within this keeps 60 a second
+const WATCH = 20;
+const WARM_UP = 6;                          // the first frames build the shaders: not counted
+const COVER = 2.4;                          // a grain's size, as a share of its even share of the surface: overlapping, solid
+const SPIN_S = 24;                          // one full turn on screen, in seconds
 
-const POINT_VERT = `
-  attribute vec3 off;
-  attribute float heat;
-  attribute float tone;
-  attribute float seed;
-  uniform float uPx;
+const SIM_HEAD = `
+  uniform sampler2D tHome;   // xyz: home, w: a random number of its own
+  uniform sampler2D tNrm;    // xyz: normal, w: another
+  uniform sampler2D tSw;     // the change of colour: falls at x, lies at height y, turns at z, rises at w
+  uniform float uDt;
+  uniform float uH;
+  uniform float uSwT;        // seconds into a change of colour, or -1
+  uniform float uFloor;
+  float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+`;
+const SIM_VEL = SIM_HEAD + `
   uniform float uTime;
-  uniform vec3 uOld;
-  uniform vec3 uNew;
-  varying vec3 vColor;
+  uniform float uSwDt;
+  uniform float uHit;
+  uniform vec3 uA;           // the pointer's path this frame, at the mask's depth, from uA to uB
+  uniform vec3 uB;
+  uniform vec3 uDir;         // the direction it looks in
+  uniform vec3 uVel;         // its own velocity
+  uniform float uSp;         // its speed in heights a second
+  uniform float uR;          // its reach
+  // Curl noise: each part leans only on the other two axes, so the flow turns the grains about and never bunches them.
+  vec3 curl(vec3 p, float t) {
+    return vec3(cos(p.z + t) + sin(1.9 * p.y - 0.7 * t), cos(p.x + t) + sin(1.9 * p.z - 0.7 * t), cos(p.y + t) + sin(1.9 * p.x - 0.7 * t));
+  }
   void main() {
-    vec4 mv = modelViewMatrix * vec4(position + off, 1.0);
-    vec3 n = normalize(normalMatrix * normal);
-    float facing = dot(n, normalize(-mv.xyz));
-    // Home grains on the far side of the mask are hidden; a loose one (bright) shows from any side.
-    bool shown = facing > -0.02 || heat > 0.05;
-    vec3 base = mix(uOld, uNew, tone);
-    float key = max(dot(n, normalize(vec3(-0.45, 0.65, 0.6))), 0.0);
-    float rim = pow(1.0 - clamp(facing, 0.0, 1.0), 2.5);
-    float glint = pow(max(dot(n, normalize(vec3(0.25, 0.5, 0.85))), 0.0), 22.0);
-    float grain = 0.86 + 0.26 * fract(seed * 7.31) + step(0.97, fract(seed * 3.17)) * 0.4;
-    vec3 c = base * (0.3 + 0.85 * key + 0.45 * rim) * grain + vec3(glint * 0.3);
-    // A knocked grain glows: most warm to a brighter tint of the metal, and about one in six, while freshly hit (the
-    // leading edge of a swipe), flashes near white. As they cool, each twinkles now and then on its own beat, then the
-    // metal comes back. Like sand in light, not a white band.
-    float h = clamp(heat, 0.0, 1.0);
-    float flash = step(0.83, fract(seed * 7.77)) * smoothstep(0.6, 0.95, h);
-    float spark = step(0.94, fract(seed * 13.7 + uTime * (2.0 + 5.0 * fract(seed * 5.3)))) * h * (1.0 - h) * 4.0;
-    vec3 glow = c * (1.0 + 1.8 * h) + vec3(0.5, 0.22, 0.06) * h;
-    vColor = mix(glow, vec3(1.35, 1.25, 1.05), max(flash, spark));
-    gl_PointSize = max(1.5, uPx * (1.0 + 0.35 * h + 0.4 * max(flash, spark)) * ${CAMERA.z.toFixed(1)} / -mv.z);
+    vec2 uv = gl_FragCoord.xy / resolution.xy;
+    vec4 hm = texture2D(tHome, uv);
+    vec4 nm = texture2D(tNrm, uv);
+    vec3 off = texture2D(texturePosition, uv).xyz;
+    vec4 vv = texture2D(textureVelocity, uv);
+    vec3 v = vv.xyz;
+    float heat = vv.w;
+    float r1 = hm.w;
+    float r2 = nm.w;
+    float r3 = hash(uv * 1.7 + 3.1);
+    float r4 = hash(uv * 2.3 + 7.7);
+    vec3 p = hm.xyz + off;
+    float dt = uDt;
+    // The pointer's burst, if it reaches this grain: how far the grain is from the pointer's path, across the line of
+    // sight; only what faces the pointer (or is already loose) is reached, and the reach is ragged grain by grain.
+    bool struck = false;
+    vec3 kick = vec3(0.0);
+    if (uHit > 0.5 && heat < 0.55) {
+      vec3 w = p - uA;
+      vec3 ab = uB - uA;
+      vec3 wp = w - uDir * dot(w, uDir);
+      vec3 abp = ab - uDir * dot(ab, uDir);
+      float t = clamp(dot(wp, abp) / max(dot(abp, abp), 1e-8), 0.0, 1.0);
+      float d = length(wp - abp * t);
+      bool facing = dot(nm.xyz, uDir) < 0.25 || length(off) > 0.02 * uH;
+      float R = uR * (0.7 + 0.6 * r2);
+      if (facing && d < R) {
+        float f = 1.0 - d / R;
+        vec3 cone = normalize(vec3(r3 - 0.5, r4 - 0.5, r1 - 0.5) + vec3(0.0, 0.0, 0.001));
+        float k = 0.5 + min(uSp, 10.0) * 0.22;
+        vec3 burst = uVel * (0.3 + 0.9 * r1) + (cone * (0.3 + 0.9 * r4) + nm.xyz * 0.6 + vec3(0.0, 0.3, 0.0)) * uH * k;
+        float cap = uH * (0.5 + 1.1 * r1) * min(1.0, 0.35 + uSp * 0.12);
+        kick = burst * min(1.0, cap / max(length(burst), 1e-6)) * (0.6 + 0.4 * f);
+        struck = true;
+      }
+    }
+    if (uSwT >= 0.0) {
+      // A change of colour: it waits, falls to the floor (where a pointer can still scatter it), and rises home.
+      vec4 sw = texture2D(tSw, uv);
+      if (uSwT < sw.x) {
+        v = vec3(0.0);
+      } else if (uSwT < sw.w) {
+        if (uSwT - uSwDt < sw.x) v += vec3(r3 - 0.5, r4 * 0.85, r1 - 0.5) * 0.14 * uH;
+        if (struck) { v = kick; heat = 1.0; }
+        v.y -= uH * 5.5 * dt;
+        if (p.y <= sw.y + 0.0005 * uH && v.y < 0.0) { v.y = v.y < -0.18 * uH ? -v.y * 0.22 : 0.0; v.xz *= 1.0 - min(1.0, 6.0 * dt); }
+        heat = heat > 0.35 ? max(0.35, heat - dt) : 0.35;
+      } else {
+        v += (-70.0 * off - 15.0 * v) * dt;
+        heat = max(0.0, heat - dt * 2.0);
+      }
+    } else {
+      if (struck) { v = kick; heat = 1.0; }
+      if (heat > 0.0) {
+        // Loose: it flies, swirls and falls; as it cools it is pulled home, each grain at its own moment.
+        float life = 0.8 + 1.1 * r2;
+        heat = max(0.0, heat - dt / life);
+        vec3 a = curl(p * (6.0 / uH), uTime * 1.3) * uH * 1.2 * heat - vec3(0.0, uH * 1.8 * heat, 0.0) - v * 1.4;
+        float back = 1.0 - clamp(heat / 0.45, 0.0, 1.0);
+        a += (-off * 16.0 - v * 2.0) * back;
+        v += a * dt;
+      } else {
+        // Home: a spring, a little past its place and back.
+        v += (-18.0 * off - 5.0 * v) * dt;
+        if (length(off) < 0.0015 * uH && length(v) < 0.02 * uH) v = vec3(0.0);
+      }
+    }
+    gl_FragColor = vec4(v, heat);
+  }`;
+const SIM_POS = SIM_HEAD + `
+  void main() {
+    vec2 uv = gl_FragCoord.xy / resolution.xy;
+    vec3 home = texture2D(tHome, uv).xyz;
+    vec3 off = texture2D(texturePosition, uv).xyz;
+    vec4 vv = texture2D(textureVelocity, uv);
+    off += vv.xyz * uDt;
+    if (uSwT >= 0.0) {
+      vec4 sw = texture2D(tSw, uv);
+      if (uSwT >= sw.x && uSwT < sw.w && home.y + off.y < sw.y) off.y = sw.y - home.y;
+    } else {
+      if (vv.w == 0.0 && dot(vv.xyz, vv.xyz) == 0.0 && length(off) < 0.0015 * uH) off = vec3(0.0);
+    }
+    gl_FragColor = vec4(off, 1.0);
+  }`;
+
+const GRAIN_VERT = `
+  attribute vec2 ref;
+  attribute vec2 auv;
+  attribute float seed;
+  uniform sampler2D tPos;
+  uniform sampler2D tVel;
+  uniform sampler2D tSw;
+  uniform float uPx;
+  uniform float uH;
+  uniform float uSwT;
+  uniform float uGlow;
+  varying vec3 vNw;
+  varying vec3 vWp;
+  varying vec2 vUv;
+  varying float vHeat;
+  varying float vTone;
+  varying float vSeed;
+  void main() {
+    vec3 off = texture2D(tPos, ref).xyz;
+    vec4 vv = texture2D(tVel, ref);
+    vec4 wp = modelMatrix * vec4(position + off, 1.0);
+    vec4 mv = viewMatrix * wp;
+    vec3 nw = normalize(mat3(modelMatrix) * normal);
+    float facing = dot(nw, normalize(cameraPosition - wp.xyz));
+    bool loose = vv.w > 0.02 || length(off) > 0.01 * uH;
+    vNw = nw; vWp = wp.xyz; vUv = auv; vHeat = vv.w; vSeed = seed;
+    vTone = uSwT < 0.0 ? 1.0 : clamp((uSwT - texture2D(tSw, ref).z) / ${CHANGE_LEN.toFixed(2)}, 0.0, 1.0);
+    // The glow pass draws only the hot grains, larger and soft; the grains pass draws all of them, the loose ones smaller.
+    bool shown = uGlow > 0.5 ? vv.w > 0.05 : (facing > -0.15 || loose);
+    float size = uGlow > 0.5 ? 3.0 * vv.w : 1.0 - 0.4 * clamp(vv.w * 2.0, 0.0, 1.0);
+    gl_PointSize = max(1.0, uPx * size * ${CAMERA.z.toFixed(1)} / -mv.z);
     gl_Position = shown ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
   }`;
-const POINT_FRAG = `
-  varying vec3 vColor;
+const GRAIN_FRAG = `
+  uniform vec3 uOld;
+  uniform vec3 uNew;
+  uniform float uMetal;
+  uniform float uRough;
+  uniform float uAo;
+  uniform float uTime;
+  uniform sampler2D envMap;
+  uniform sampler2D aoMap;
+  varying vec3 vNw;
+  varying vec3 vWp;
+  varying vec2 vUv;
+  varying float vHeat;
+  varying float vTone;
+  varying float vSeed;
+  #include <common>
+  #include <cube_uv_reflection_fragment>
   void main() {
-    vec2 d = gl_PointCoord - 0.5;
-    if (dot(d, d) > 0.25) discard;
-    gl_FragColor = vec4(vColor, 1.0);
+    vec2 pc = gl_PointCoord * 2.0 - 1.0;
+    float r2 = dot(pc, pc);
+    if (r2 > 1.0) discard;
+    vec3 V = normalize(cameraPosition - vWp);
+    // Each grain is a small bead: its normal leans toward its own round, on top of the surface's.
+    vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]);
+    vec3 up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+    vec3 N = normalize(normalize(vNw) + (right * pc.x - up * pc.y) * 0.55 + V * sqrt(1.0 - r2) * 0.3);
+    if (dot(N, V) < 0.0) N = -N;
+    vec3 base = mix(uOld, uNew, vTone);
+    float ao = mix(1.0, texture2D(aoMap, vUv).r, uAo);
+    vec3 spec = textureCubeUV(envMap, reflect(-V, N), uRough).rgb;
+    vec3 irr = textureCubeUV(envMap, N, 1.0).rgb;
+    float fres = pow(1.0 - max(dot(N, V), 0.0), 5.0);
+    vec3 f0 = mix(vec3(0.04), base, uMetal);
+    vec3 col = (irr * base * (1.0 - uMetal) + spec * (f0 + (1.0 - f0) * fres)) * ao + spec * fres * 0.2;
+    col *= 0.72 + 0.28 * sqrt(1.0 - r2);
+    // A loose grain burns near white and fades as it cools, some of them twinkling on a beat of their own.
+    float tw = step(0.6, fract(vSeed * 17.3 + uTime * (3.0 + 5.0 * fract(vSeed * 7.1))));
+    float burn = clamp(vHeat * (0.6 + 0.4 * tw), 0.0, 1.0);
+    col = mix(col, vec3(2.4, 2.25, 2.0), burn * 0.85);
+    gl_FragColor = vec4(col, 1.0);
+    #include <tonemapping_fragment>
     #include <colorspace_fragment>
+  }`;
+// The spray's glow, added on top: soft, near white, as hot as the grain.
+const GLOW_FRAG = `
+  uniform float uTime;
+  varying float vHeat;
+  varying float vSeed;
+  void main() {
+    vec2 pc = gl_PointCoord * 2.0 - 1.0;
+    float r2 = dot(pc, pc);
+    if (r2 > 1.0) discard;
+    float tw = 0.5 + 0.5 * step(0.5, fract(vSeed * 23.1 + uTime * (4.0 + 4.0 * fract(vSeed * 3.7))));
+    float a = exp(-r2 * 3.5) * vHeat * tw * 0.55;
+    gl_FragColor = vec4(vec3(1.0, 0.97, 0.9), a);
   }`;
 
 // A pointer, for the particles only: a mouse or a pen, or a finger while it presses, with its own speed in pixels a second.
 // (A mouse button let go does not take it away: only leaving the page, or a finger lifted, does.)
-const punch = { x: 0, y: 0, vx: 0, vy: 0, at: 0, on: false };
+// fx, fy: where the path not yet taken by a mask starts (every move since the last frame is one stretch of path).
+const punch = { x: 0, y: 0, fx: 0, fy: 0, vx: 0, vy: 0, at: 0, on: false };
 let punchHeard = false;
 function hearPunch() {
   if (punchHeard) return;
@@ -195,6 +359,7 @@ function hearPunch() {
     const dt = Math.max(8, t - punch.at) / 1000;
     // Smoothed, so one coarse event does not throw the grains.
     if (punch.on && t - punch.at < 200) { punch.vx = punch.vx * 0.6 + ((e.clientX - punch.x) / dt) * 0.4; punch.vy = punch.vy * 0.6 + ((e.clientY - punch.y) / dt) * 0.4; } else { punch.vx = 0; punch.vy = 0; }
+    if (!punch.on || t - punch.at > 150) { punch.fx = e.clientX; punch.fy = e.clientY; }
     punch.x = e.clientX; punch.y = e.clientY; punch.at = t; punch.on = true;
     stir();
   }, { passive: true });
@@ -214,164 +379,222 @@ function bake(m) {
     const g = o.geometry;
     const pa = g.attributes.position;
     const na = g.attributes.normal;
+    const ua = g.attributes.uv;
     const mat = new Matrix4().multiplyMatrices(inv, o.matrixWorld);
     const nm = new Matrix3().getNormalMatrix(mat);
     const pos = new Float32Array(pa.count * 3);
     const nrm = new Float32Array(pa.count * 3);
+    const uv = ua ? new Float32Array(pa.count * 2) : null;
     const v = new Vector3();
     for (let i = 0; i < pa.count; i++) {
       v.fromBufferAttribute(pa, i).applyMatrix4(mat).toArray(pos, i * 3);
       v.fromBufferAttribute(na, i).applyMatrix3(nm).normalize().toArray(nrm, i * 3);
+      if (uv) { uv[i * 2] = ua.getX(i); uv[i * 2 + 1] = ua.getY(i); }
     }
-    found = { mesh: o, pos, nrm, index: g.index.array };
+    found = { pos, nrm, uv, index: g.index.array };
   });
   return found;
 }
 
-// The particles of the mask m (its model), coloured as material (the mask's live colour); null if it cannot be made.
-function particles(m, material, camera) {
+// A float texture of SIM * SIM texels, four numbers each.
+function simTexture(data) {
+  const t = new DataTexture(data, SIM, SIM, RGBAFormat, FloatType);
+  t.needsUpdate = true;
+  return t;
+}
+
+// The particles of the mask m (its model), coloured as material (the mask's live colour) and lit by env (its studio);
+// null if the graphics card cannot run them (then the mask is drawn by build as it is).
+function particles(m, material, camera, env) {
   const baked = bake(m);
-  if (!baked) return null;
-  const smp = sample(baked.pos, baked.nrm, baked.index, POINTS_MAX);
-  const s = make(smp.p, smp.q);
+  if (!baked || !env) return null;
+  const r = shared.r;
+  const smp = sample(baked.pos, baked.nrm, baked.uv, baked.index, GRAINS);
+  const b = bounds(smp.p);
+  const plan = schedule(smp.p, b);
+  const home = new Float32Array(GRAINS * 4);
+  const nrm = new Float32Array(GRAINS * 4);
+  const seed = new Float32Array(GRAINS);
+  const ref = new Float32Array(GRAINS * 2);
+  for (let i = 0; i < GRAINS; i++) {
+    home.set(smp.p.subarray(i * 3, i * 3 + 3), i * 4); home[i * 4 + 3] = Math.random();
+    nrm.set(smp.q.subarray(i * 3, i * 3 + 3), i * 4); nrm[i * 4 + 3] = Math.random();
+    seed[i] = Math.random();
+    ref[i * 2] = ((i % SIM) + 0.5) / SIM;
+    ref[i * 2 + 1] = (Math.floor(i / SIM) + 0.5) / SIM;
+  }
+
+  /* -------- the simulation */
+  const gpu = new GPUComputationRenderer(SIM, SIM, r);
+  if (!r.extensions.has('EXT_color_buffer_float')) gpu.setDataType(HalfFloatType);
+  const velVar = gpu.addVariable('textureVelocity', SIM_VEL, gpu.createTexture());
+  const posVar = gpu.addVariable('texturePosition', SIM_POS, gpu.createTexture());
+  gpu.setVariableDependencies(velVar, [velVar, posVar]);
+  gpu.setVariableDependencies(posVar, [velVar, posVar]);
+  const tHome = simTexture(home);
+  const tNrm = simTexture(nrm);
+  const tSw = simTexture(plan);
+  const vu = velVar.material.uniforms;
+  const pu = posVar.material.uniforms;
+  for (const u of [vu, pu]) Object.assign(u, { tHome: { value: tHome }, tNrm: { value: tNrm }, tSw: { value: tSw }, uDt: { value: 0 }, uH: { value: b.H }, uSwT: { value: -1 }, uFloor: { value: b.floor } });
+  Object.assign(vu, { uTime: { value: 0 }, uSwDt: { value: 0 }, uHit: { value: 0 }, uA: { value: new Vector3() }, uB: { value: new Vector3() }, uDir: { value: new Vector3() }, uVel: { value: new Vector3() }, uSp: { value: 0 }, uR: { value: b.H * 0.11 } });
+  if (gpu.init() !== null) return null;
+
+  /* -------- the drawing: the grains, and the spray's glow over them */
   const geo = new BufferGeometry();
-  const seed = new Float32Array(s.n);
-  for (let i = 0; i < s.n; i++) seed[i] = Math.random();
-  const buf = (a, n, dynamic) => { const b = new BufferAttribute(a, n); if (dynamic) b.setUsage(DynamicDrawUsage); return b; };
-  const offA = buf(s.off, 3, true);
-  const heatA = buf(s.heat, 1, true);
-  const toneA = buf(s.tone, 1, true);
-  geo.setAttribute('position', buf(smp.p, 3));
-  geo.setAttribute('normal', buf(smp.q, 3));
-  geo.setAttribute('seed', buf(seed, 1));
-  geo.setAttribute('off', offA);
-  geo.setAttribute('heat', heatA);
-  geo.setAttribute('tone', toneA);
-  const uniforms = { uPx: { value: 2 }, uTime: { value: 0 }, uOld: { value: new Color().copy(material.color) }, uNew: { value: material.color } };
+  geo.setAttribute('position', new BufferAttribute(smp.p, 3));
+  geo.setAttribute('normal', new BufferAttribute(smp.q, 3));
+  geo.setAttribute('ref', new BufferAttribute(ref, 2));
+  geo.setAttribute('auv', new BufferAttribute(smp.uv, 2));
+  geo.setAttribute('seed', new BufferAttribute(seed, 1));
+  const mip = Math.log2(env.image.height) - 2;
+  const defines = {
+    ENVMAP_TYPE_CUBE_UV: '',
+    CUBEUV_TEXEL_WIDTH: String(1 / (3 * Math.max(Math.pow(2, mip), 7 * 16))),
+    CUBEUV_TEXEL_HEIGHT: String(1 / env.image.height),
+    CUBEUV_MAX_MIP: `${mip}.0`
+  };
+  const uniforms = {
+    tPos: { value: null }, tVel: { value: null }, tSw: { value: tSw }, uPx: { value: 2 }, uH: { value: b.H }, uSwT: { value: -1 }, uGlow: { value: 0 },
+    uOld: { value: new Color().copy(material.color) }, uNew: { value: material.color }, uMetal: { value: material.metalness }, uRough: { value: material.roughness },
+    uAo: { value: material.aoMap ? 1 : 0 }, uTime: { value: 0 }, envMap: { value: env }, aoMap: { value: material.aoMap }
+  };
+  const dots = new Points(geo, new ShaderMaterial({ uniforms, defines, vertexShader: GRAIN_VERT, fragmentShader: GRAIN_FRAG }));
+  const glowUniforms = { ...uniforms, uGlow: { value: 1 } };
+  const glow = new Points(geo, new ShaderMaterial({ uniforms: glowUniforms, vertexShader: GRAIN_VERT, fragmentShader: GLOW_FRAG, blending: AdditiveBlending, transparent: true, depthWrite: false }));
+  dots.frustumCulled = glow.frustumCulled = false;
+  glow.renderOrder = 1;
   // The model's surface is never drawn: only its grains are.
   m.traverse((x) => { if (x.isMesh) x.visible = false; });
-  const dots = new Points(geo, new ShaderMaterial({ uniforms, vertexShader: POINT_VERT, fragmentShader: POINT_FRAG }));
-  dots.frustumCulled = false;
-  m.add(dots);
-  let sw = false;
-  let last = null;   // where the pointer was at the last hit, so a fast swipe is followed along its whole path
+  m.add(dots, glow);
+
+  let m0 = GRAINS;     // how many are drawn
+  let sw = false;      // a change of colour is running
+  let swT = -1;
   let queued = null;
+  let clock = 0;
+  let hits = 0;
   let view = { h: 1, tan: 0.2 };
   const watch = [];
   let seen = 0;
   let cost = 0;
   let held = false;
-  let back = null;
-
   const o = new Vector3();
   const d = new Vector3();
   const inv = new Matrix4();
   const pv = new Vector3();
+  const c3 = new Vector3(...b.c);
+  // A point on the pointer's ray at (px, py), at the mask's depth, in the model's own space; d is left as the ray.
+  const at = (px, py, rect, out) => {
+    d.set(((px - rect.left) / rect.width) * 2 - 1, -(((py - rect.top) / rect.height) * 2 - 1), 0.5).unproject(camera).sub(camera.position).normalize();
+    o.copy(camera.position).applyMatrix4(inv);
+    d.transformDirection(inv);
+    return out.copy(d).multiplyScalar(pv.copy(c3).sub(o).dot(d)).add(o);
+  };
   const api = {
-    s,
-    // How many grains are drawn and moved; a grain grows with the fewer there are, so the mask keeps its weight.
-    count(n) {
-      const was = s.m;
-      s.m = Math.max(1, Math.min(s.n, Math.round(n)));
-      geo.setDrawRange(0, s.m);
-      if (s.m < was) for (let i = s.m; i < was; i++) { const k = i * 3; s.off[k] = s.off[k + 1] = s.off[k + 2] = s.vel[k] = s.vel[k + 1] = s.vel[k + 2] = s.heat[i] = 0; }
-      api.size();
-    },
-    // The size of a grain in pixels at the pivot's distance: GRAIN of a grain's share of the model, so gaps show.
-    size() { uniforms.uPx.value = (GRAIN * s.H / Math.sqrt(s.m)) * view.h / (2 * view.tan * CAMERA.z); },
-    // Whether the pointer (a mouse or pen anywhere on the page, a finger while it presses) is over the mask.
-    near(el) {
-      if (!punch.on) return false;
-      const r = el.getBoundingClientRect();
-      const pad = r.width * 0.06;
-      return punch.x > r.left - pad && punch.x < r.right + pad && punch.y > r.top - pad && punch.y < r.bottom + pad;
-    },
+    // How many grains are drawn; a grain grows with the fewer there are, so the mask stays solid.
+    count(n) { m0 = Math.max(1, Math.min(GRAINS, Math.round(n))); geo.setDrawRange(0, m0); api.size(); },
+    size() { uniforms.uPx.value = (COVER * b.H / Math.sqrt(m0)) * view.h / (2 * view.tan * CAMERA.z); },
     view(h, tan) { view = { h, tan }; api.size(); },
     busy: () => sw,
     // A count set from outside (the site's checks) is kept: the mask stops choosing its own.
     hold() { held = true; },
+    // Whether the pointer (a mouse or pen anywhere on the page, a finger while it presses) is over the mask.
+    near(el) {
+      if (!punch.on) return false;
+      const rr = el.getBoundingClientRect();
+      const pad = rr.width * 0.06;
+      return punch.x > rr.left - pad && punch.x < rr.right + pad && punch.y > rr.top - pad && punch.y < rr.bottom + pad;
+    },
     // The change of colour: the grains fall, turn to the colour `change` sets, and rise.
     scatter(name, change) {
       if (sw) { queued = { name, change }; return; }
       sw = true;
+      swT = 0;
       uniforms.uOld.value.copy(material.color);
       change(name);   // the mask's colour is the new one from now on: the grains turn to it from the floor up
-      release(s);
-      offA.needsUpdate = heatA.needsUpdate = toneA.needsUpdate = true;
     },
-    // One step: the pointer's hits, then the grains. Returns whether anything is still moving.
+    // One step of the simulation (none while still). Returns whether it is moving.
     step(dt, still, el, canvas, now) {
-      if (!still && now - punch.at < 120 && api.near(el)) {
-        const c = canvas.getBoundingClientRect();
+      if (still) return false;
+      clock += dt;
+      if (sw) swT += dt;
+      if (sw && swT > SWITCH_LEN) { sw = false; swT = -1; uniforms.uOld.value.copy(material.color); }
+      vu.uHit.value = 0;
+      // Every move since the last frame, as one stretch of path, so a fast swipe (or a slow frame) misses nothing.
+      if ((punch.fx !== punch.x || punch.fy !== punch.y || now - punch.at < 40) && api.near(el)) {
+        const rect = canvas.getBoundingClientRect();
         camera.updateMatrixWorld();
         dots.updateWorldMatrix(true, false);
         inv.copy(dots.matrixWorld).invert();
         const scale = dots.matrixWorld.getMaxScaleOnAxis();
-        // Pixels to the camera's world at the mask, and to the model's own units.
-        const k = (2 * view.tan * CAMERA.z) / c.height;
-        // The pointer's speed in model units a second.
+        const k = (2 * view.tan * CAMERA.z) / rect.height;   // pixels to the camera's world at the mask
+        const from = { x: punch.fx, y: punch.fy };
+        at(from.x, from.y, rect, vu.uA.value);
+        at(punch.x, punch.y, rect, vu.uB.value);
+        vu.uDir.value.copy(d);
         pv.set(punch.vx * k, -punch.vy * k, 0);
         const len = pv.length();
         pv.transformDirection(inv).multiplyScalar(len / scale);
-        const vel = pv.toArray();
+        vu.uVel.value.copy(pv);
+        vu.uSp.value = len / scale / b.H;
         // A finger is wider than a pointer.
-        const R = s.R * (matchMedia('(pointer: coarse)').matches ? 1.5 : 1);
-        // The path since the last hit, in steps of half a reach, so a fast swipe knocks everything it crossed.
-        const from = last && now - last.at < 150 ? last : { x: punch.x, y: punch.y };
-        const reachPx = (R * scale) / k;
-        const n = Math.min(8, Math.max(1, Math.ceil(Math.hypot(punch.x - from.x, punch.y - from.y) / (reachPx * 0.5))));
-        for (let j = 1; j <= n; j++) {
-          const px = from.x + ((punch.x - from.x) * j) / n;
-          const py = from.y + ((punch.y - from.y) * j) / n;
-          d.set(((px - c.left) / c.width) * 2 - 1, -(((py - c.top) / c.height) * 2 - 1), 0.5).unproject(camera).sub(camera.position).normalize();
-          o.copy(camera.position).applyMatrix4(inv);
-          d.transformDirection(inv);
-          hit(s, o.toArray(), d.toArray(), vel, dt / n, R);
-        }
-        last = { x: punch.x, y: punch.y, at: now };
+        vu.uR.value = b.H * 0.11 * (COARSE ? 1.5 : 1);
+        vu.uHit.value = 1;
+        hits++;
+        punch.fx = punch.x; punch.fy = punch.y;
       }
-      if (s.na || s.sw) {
-        stepParticles(s, dt);
-        if (s.dirty) { offA.needsUpdate = true; heatA.needsUpdate = true; if (sw) toneA.needsUpdate = true; }
-      }
-      if (sw && s.ended) {
-        s.ended = false;
-        sw = false;
-        toneA.needsUpdate = true;
-      }
+      for (const u of [vu, pu]) { u.uDt.value = dt; u.uSwT.value = swT; }
+      vu.uTime.value = clock;
+      vu.uSwDt.value = dt;
+      gpu.compute();
       if (!sw && queued) { const q = queued; queued = null; api.scatter(q.name, q.change); }
-      return Boolean(s.na) || s.sw;
+      return true;
     },
-    // Before a draw: the grains wear the mask's colour (a blend moves it), and sparkle on the grains' own clock.
+    // Before a draw: the grains read the simulation's latest textures, and wear the mask's colour and finish.
     sync() {
+      uniforms.tPos.value = gpu.getCurrentRenderTarget(posVar).texture;
+      uniforms.tVel.value = gpu.getCurrentRenderTarget(velVar).texture;
+      uniforms.uSwT.value = swT;
+      uniforms.uTime.value = clock;
+      uniforms.uMetal.value = material.metalness;
+      uniforms.uRough.value = material.roughness;
       if (!sw) uniforms.uOld.value.copy(material.color);
-      uniforms.uTime.value = s.clock;
     },
-    // After a draw: how long the frame took. A mask that is slower than a modest PC should be gets fewer grains.
+    // After a draw: how long the frame took. A mask that is slower than a modest PC should be draws fewer grains.
     time(ms) {
       cost = ms;
       if (held || ++seen <= WARM_UP) return;
-      watch.push(ms / FRAME_MS);
+      watch.push(ms);
       if (watch.length < WATCH) return;
-      const sorted = watch.splice(0).sort((a, b) => a - b);
-      const over = sorted[WATCH >> 1];
-      // Fewer grains that did not make the frame any quicker (the time is the renderer's, not the grains'): back to
-      // the count before, and the mask stops guessing.
-      if (back) {
-        const was = back;
-        back = null;
-        if (over > was.over * 0.85) { api.count(was.m); held = true; return; }
-      }
-      if (over > 1 && s.m > POINTS_MIN) { back = { m: s.m, over }; api.count(Math.max(POINTS_MIN, (s.m / over) * 0.9)); }
+      const over = watch.splice(0).sort((x, y) => x - y)[WATCH >> 1] / FRAME_MS;
+      if (over > 1 && m0 > GRAINS_MIN) api.count(Math.max(GRAINS_MIN, (m0 / over) * 0.9));
     },
-    info: () => {
+    // For the site's checks: the grains read back from the graphics card (slow; never on a frame of its own).
+    info() {
       let away = 0;
-      for (let i = 0; i < s.m; i++) if (Math.abs(s.off[i * 3]) + Math.abs(s.off[i * 3 + 1]) + Math.abs(s.off[i * 3 + 2]) > 0.03 * s.H) away++;
-      return { n: s.m, max: s.n, lastMs: Math.round(cost * 100) / 100, active: s.na, away, hits: s.hits, switching: sw, T: s.T };
+      let active = 0;
+      try {
+        const read = (v) => {
+          const rt = gpu.getCurrentRenderTarget(v);
+          const half = rt.texture.type === HalfFloatType;
+          const buf = half ? new Uint16Array(GRAINS * 4) : new Float32Array(GRAINS * 4);
+          r.readRenderTargetPixels(rt, 0, 0, SIM, SIM, buf);
+          return half ? Float32Array.from(buf, (x) => DataUtils.fromHalfFloat(x)) : buf;
+        };
+        const p = read(posVar);
+        const v = read(velVar);
+        for (let i = 0; i < m0; i++) {
+          const dd = Math.hypot(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]);
+          if (dd > 0.03 * b.H) away++;
+          if (dd > 0 || v[i * 4 + 3] > 0 || v[i * 4] || v[i * 4 + 1] || v[i * 4 + 2]) active++;
+        }
+      } catch { away = active = null; }
+      return { n: m0, max: GRAINS, lastMs: Math.round(cost * 100) / 100, active, away, hits, switching: sw, T: Math.max(0, swT) };
     }
   };
   hearPunch();
-  api.count(s.n);
+  api.count(GRAINS);
   return api;
 }
 
@@ -526,7 +749,9 @@ async function build(el) {
       o.material = material;
     });
     holder.add(m);
-    if (el.hasAttribute('data-points')) { try { pts = particles(m, material, camera); } catch { pts = null; } }
+    if (el.hasAttribute('data-points')) { try { pts = particles(m, material, camera, env); } catch { pts = null; } }
+    // Without particles (a graphics card that cannot run them) a plate keeps its still picture rather than show a plain model.
+    if (el.hasAttribute('data-points') && !pts) return null;
     if (fall) {
       // Turns about its own middle, and is sized from its own box (fitFall, on every resize).
       const box = new Box3().setFromObject(m);
@@ -657,17 +882,17 @@ async function build(el) {
     onScreen: () => visible,
     points: () => (pts ? pts.info() : null),
     // data-fall: what it is showing now (for the site's checks, scripts/verify-web/63-flip.js).
-    pose: fall ? () => ({ p: fallP, to: fallTo, level: fallShown, rx: pivot.rotation.x, ry: pivot.rotation.y, rz: pivot.rotation.z, x: pivot.position.x / fallHalf.x, y: pivot.position.y / fallHalf.y }) : null,
+    pose: fall ? () => ({ p: fallP, to: fallTo, level: fallShown, rx: pivot.rotation.x, ry: pivot.rotation.y, rz: pivot.rotation.z, x: pivot.position.x / fallHalf.x, y: pivot.position.y / fallHalf.y }) : pts ? () => ({ ry: pivot.rotation.y, rx: pivot.rotation.x }) : null,
     // One frame of this mask: 2 while it is moving (every frame wanted), 1 while it only drifts, 0 when it is still.
     step(now, resting) {
       if (!visible) return 0;
       stepAt = performance.now();
       const dt = Math.min(0.05, Math.max(0, (now - mask.last) / 1000));
       mask.last = now;
-      // A mask of particles floats and turns only while the pointer is over it, on a clock of its own that stops with it
-      // (so it picks up where it stopped, without a jump); otherwise it holds still and asks for no frames.
-      const floating = Boolean(pts) && !reduced() && pts.near(el);
-      if (floating) floatT += dt;
+      // A mask of particles turns and floats all the while it is on screen (not with Calm or Off motion), on a clock of its
+      // own that stops while it is off screen, so it picks up where it stopped, without a jump.
+      const spinning = Boolean(pts) && !reduced();
+      if (spinning) floatT += dt;
       target();
       // A spring stiff enough to follow, damped so it settles without a swing, and soft enough that it turns rather
       // than snaps (a stiffer one whipped the mask round, worst of all at a phone's low frame rate).
@@ -698,7 +923,7 @@ async function build(el) {
       holder.rotation.set(rest.x * (1 - face), rest.y * (1 - face), rest.z * (1 - face));
       // Breathing, and for masks that do not watch a slow sway, like a piece turning on a display stand.
       const d = drift(t, look, !reach, reduced() || still);
-      pivot.rotation.set(d.x, d.y, d.z);
+      pivot.rotation.set(d.x, d.y + (spinning ? (floatT / SPIN_S) * Math.PI * 2 : 0), d.z);
       pivot.position.y = frame.y + d.lift;
       }
       if (riseFrom) {
@@ -708,9 +933,7 @@ async function build(el) {
         pivot.position.y -= RISE_LIFT * left;
         if (u >= 1) riseFrom = 0;
       }
-      const wasLive = live;
       live = pts ? pts.step(dt, reduced(), el, canvas, now) : false;
-      if (wasLive && !live) dirty = true;   // the grains are home: draw them there, once, and that frame stays
       if (eyes) {
         const want = 0.7 + 0.5 * look.w;
         eyes.level += (want - eyes.level) * Math.min(1, dt * 6);
@@ -725,7 +948,7 @@ async function build(el) {
       const idle = !moving && !anim && !riseFrom && !live && fallP === fallTo;
       const scrolling = now < scrollingUntil;
       const every = resting ? REST_MS - 8 : IDLE_MS;
-      const fixed = reduced() || still || fall || (pts && !floating);
+      const fixed = reduced() || still || fall;
       if (dirty || !idle || (!fixed && !scrolling && now - drawnAt > every)) { draw(); drawnAt = now; dirty = false; }
       return !idle ? 2 : (!fixed || eyes) ? 1 : 0;
     }

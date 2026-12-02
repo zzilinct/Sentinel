@@ -3,7 +3,7 @@
  * points  The threat plates' masks are made of particles (scripts/mask3d/mask3d.src.js, data-points). Read from the
  *         plate's own 3D canvas, never from the code's say-so: the mask is grainy (neighbouring pixels differ), a pointer
  *         sweeping across it knocks grains away with a bright front (near white pixels appear) and they spring home
- *         (the picture is calm again, nothing is active, the plate is back to a few frames a second), and a severity press
+ *         (the picture is calm again, nothing is active), and a severity press
  *         breaks the whole mask down to the floor (the picture's weight sinks), turns it there and rises as the new
  *         colour. Run on a computer and a 360 px phone (a finger), light and dark, gold and two other colours, and with
  *         reduced motion (a still particle mask, no hits, the colour still changes).
@@ -181,8 +181,8 @@ async function checkPoints() {
           { grain: base.grain, peakBright, peakAway, hueBefore: base.hue, hueAfter: end.m.hue, particles: chosen, note });
         continue;
       }
-      result(`points (${x.id}): the mask is particles, a ${x.phone ? 'finger' : 'pointer'} knocks them away bright and they spring home, and it is calm at rest`,
-        grainy && Boolean(chosen) && chosen.n >= 4000 && knocked && settled && rest <= 17 && !note.length,
+      result(`points (${x.id}): the mask is particles, a ${x.phone ? 'finger' : 'pointer'} knocks them away bright and they spring home (the mask turns on screen, so its frames at rest are reported, not judged)`,
+        grainy && Boolean(chosen) && chosen.n >= 4000 && knocked && settled && !note.length,
         { grain: base.grain, brightAtRest: base.bright, peakBright, grainsAway: peakAway, settledHome: settled, ...cost, note, pictures: `points-${x.id}-0..3.jpg` });
       result(`points (${x.id}): a severity press breaks the mask down to the floor, turns it there and it rises as the new colour`,
         fell && turnedOnFloor && turnsAfter && home2 && !note.length,
