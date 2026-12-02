@@ -862,6 +862,7 @@
       var im = new Image(); im.alt = ''; im.src = c.picSrc; im.draggable = false;
       bt.appendChild(im);
       bt.style.width = pw.w + 'px'; bt.style.height = pw.h + 'px';
+      bt.style.transform = 'translate3d(' + Math.round(W / 2 - pw.w / 2) + 'px,' + Math.round(H / 2 - pw.h / 2) + 'px,0)';   // its place till the first frame moves it (never the stage's corner)
       b.pics.appendChild(bt);
       var o = { el: bt, it: c, j: j, w: pw.w, h: pw.h, clock: j * 0.7, x: W / 2, y: H / 2, px: W / 2, py: H / 2, rot: 0, hot: false, rate: 1 };
       bt.addEventListener('pointerenter', function () { o.hot = true; });
@@ -1042,6 +1043,7 @@
           if (!p.hot && p.rate > 0.995) p.held = null;
         } else { p.x = q.x; p.y = q.y; p.rot = q.rot; }
         p.el.style.transform = 'translate3d(' + Math.round(p.x - p.w / 2) + 'px,' + Math.round(p.y - p.h / 2) + 'px,0) rotate(' + p.rot.toFixed(3) + 'rad)';
+        p.el.classList.add('is-placed');
       });
       moving = true;
     }

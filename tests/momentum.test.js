@@ -299,3 +299,13 @@ test('1.22.2: a push dies away and the tunnel travels by the clock, not by the f
   assert.match(src, /ph \+= speed \* clock;/, 'the tunnel travels with the clock');
   assert.doesNotMatch(src, /kick \*= Math\.exp\(-dt/, 'not with the physics step, which is cut short at a tenth of a second');
 });
+
+test('1.22.2: a juggled picture has a place from the moment it is made and is unseen until the first frame places it, so none sits at the stage\'s top left corner', () => {
+  const src = read('web', 'assets', 'js', 'momentum.js');
+  assert.match(src, /bt\.style\.transform = 'translate3d\(' \+ Math\.round\(W \/ 2 - pw\.w \/ 2\)/, 'a place at creation');
+  assert.match(src, /p\.el\.classList\.add\('is-placed'\)/, 'seen once placed');
+  const css = read('web', 'assets', 'css', 'home.css');
+  assert.match(css, /\.mb__pic:not\(\.is-placed\) \{ visibility: hidden; \}/);
+  assert.match(css, /\.mb__pic\.is-placed \{ animation: mb-fade/);
+  assert.doesNotMatch(css, /^\.mb__pic \{ animation/m, 'the fade is not on a picture that has no place yet');
+});

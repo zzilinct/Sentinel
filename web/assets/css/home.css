@@ -353,7 +353,9 @@ body:has(.nav) .trio { display: grid; gap: 40px; margin-top: 30px; background: n
   box-shadow: 0 16px 34px -14px rgb(0 0 0 / .7); will-change: transform; }
 .mb__pic[hidden] { display: none; }
 @keyframes mb-fade { from { opacity: 0; } }
-.mb__pic { animation: mb-fade .35s ease both; }
+/* Unseen until the first frame has given it its place (a box with no place yet sits at the stage's top left corner), then it fades in. */
+.mb__pic:not(.is-placed) { visibility: hidden; }
+.mb__pic.is-placed { animation: mb-fade .35s ease both; }
 .mb__pic img { display: block; width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
 .mb__shot { position: absolute; opacity: 0; border: 1px solid var(--line-2); border-radius: 6px; background: var(--surface); box-shadow: 0 30px 60px -26px rgb(0 0 0 / .75); }
 .mb__shot.is-in { opacity: 1; } /* Unseen until built, and then not in the way of the pictures juggled over it. */
