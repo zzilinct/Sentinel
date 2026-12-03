@@ -230,6 +230,9 @@ async function main() {
   fs.writeFileSync(path.join(profile, 'user.js'), [
     ['marionette.port', mport],
     ['network.proxy.type', 1], ['network.proxy.http', '127.0.0.1'], ['network.proxy.http_port', proxy.address().port],
+    // https goes to the same proxy, which refuses it: the companion's own start-up fetch of the real public list (a file since 1 Dec) must not land
+    // before the proxy's list and be taken for it.
+    ['network.proxy.ssl', '127.0.0.1'], ['network.proxy.ssl_port', proxy.address().port],
     ['network.proxy.no_proxies_on', ''], ['network.proxy.allow_hijacking_localhost', false],
     // The results page is plain http at the engine's address; keep Firefox from upgrading it.
     ['network.stricttransportsecurity.preloadlist', false], ['dom.security.https_only_mode', false], ['dom.security.https_first', false],
@@ -291,7 +294,7 @@ async function main() {
           const b = window.browser || window.wrappedJSObject.browser;
           await b.storage.local.set({ listUrl: url });
           await b.alarms.create('sentinel:intel', { when: Date.now() + 200 });
-          for (let i = 0; i < 60; i++) { const s = await b.storage.local.get('listEtag'); if (s.listEtag) return true; await new Promise((r) => setTimeout(r, 250)); }
+          for (let i = 0; i < 60; i++) { const s = await b.storage.local.get('listEtag'); if (s.listEtag === '"ff-list"') return true; await new Promise((r) => setTimeout(r, 250)); }
           return false;
         })().then(done, (e) => done({ error: String(e) }));`,
       args: ['http://sentinel-list.test/threats.bin'], sandbox: null
