@@ -8,7 +8,7 @@
  *       inside the lit body), a wide spread of light and dark across it, and a lit bead in each grain (local peaks),
  *       which the solid control does not have.
  *   (b) a sweep bursts grains into many separate specks clear of the mask (connected pieces of lit pixels), none of
- *       them a sheet, near white ones among them, and a fast swipe throws more than a slow pass.
+ *       them a sheet, near white ones among them, and a fast swipe throws them farther than a slow pass.
  *   (c) it spins while on screen: its turn changes and it keeps being drawn with the pointer away.
  *   (d) after the pointer leaves and the grains are home, it is still grains and a second sweep bursts it again.
  *   (e) off screen nothing runs: the plate is not drawn and does not turn.
@@ -39,6 +39,7 @@ const STATE = `window.SentinelMask3D.state(${ART})`;
 //             body but does not break pieces off it, so the spin is not counted (1.22.3). The body is every piece of at
 //             least a twentieth of the largest: a swipe can cut the mask in two for a moment, and its halves are not specks.
 //   bodies:   how many pieces make the body
+//   reach:    how far the loose pixels get beyond the box round the body (90th percentile), as a share of the canvas
 //   specks:   the pieces apart from the body, more than at rest, and the largest one's share of the thrown pixels
 const SETUP_PAGE = `(() => {
   const cv = () => ${ART}.querySelector('.mask3d__canvas');
@@ -53,17 +54,23 @@ const SETUP_PAGE = `(() => {
       if (Math.min(d[o], d[o + 1], d[o + 2]) > 170) bright++;
       if (x > 0 && y > 0 && x < w - 1 && y < h - 1) { let top = true; for (let j = -1; j <= 1 && top; j++) for (let i = -1; i <= 1; i++) { if (!i && !j) continue; const q = ((y + j) * w + x + i) * 4; if (d[q + 3] >= 128 && L(q) > l - 6) { top = false; break; } } if (top) peaks++; } }
     const pct = (q) => { let t = 0; for (let i = 0; i < 256; i++) { t += hist[i]; if (t >= lit * q) return i; } return 255; };
-    const sizes = [];
-    if (out) { const st = []; for (let s = 0; s < w * h; s++) { if (!out[s]) continue; let size = 0; out[s] = 0; st.push(s);
-      while (st.length) { const k = st.pop(); size++; const x = k % w, y = (k - x) / w; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const q = Y * w + X; if (out[q]) { out[q] = 0; st.push(q); } } }
-      sizes.push(size); } }
-    sizes.sort((p, q) => q - p);
-    const bodies = sizes.filter((v) => v >= sizes[0] / 20).length;
-    const loose = sizes.slice(bodies), base = window.__base || { thrown: 0, specks: 0 };
+    const sizes = [], label = out ? new Int32Array(w * h) : null;
+    if (out) { const st = []; for (let s = 0; s < w * h; s++) { if (!out[s]) continue; let size = 0; out[s] = 0; st.push(s); const id = sizes.length + 1;
+      while (st.length) { const k = st.pop(); size++; label[k] = id; const x = k % w, y = (k - x) / w; for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) { const X = x + i, Y = y + j; if (X < 0 || Y < 0 || X >= w || Y >= h) continue; const q = Y * w + X; if (out[q]) { out[q] = 0; st.push(q); } } }
+      sizes.push({ id, size }); } }
+    sizes.sort((p, q) => q.size - p.size);
+    const bodies = sizes.length ? sizes.filter((v) => v.size >= sizes[0].size / 20).length : 0;
+    const loose = sizes.slice(bodies).map((v) => v.size), base = window.__base || { thrown: 0, specks: 0 };
     const looseLit = loose.reduce((t, v) => t + v, 0);
     const thrown = Math.max(0, looseLit - base.thrown), specks = Math.max(0, loose.length - base.specks);
+    // reach: how far the loose pixels get beyond the body's own box (its 90th percentile, as a share of the canvas width)
+    let reach = 0;
+    if (out && looseLit) { const body = new Set(sizes.slice(0, bodies).map((v) => v.id)); let x0 = w, x1 = 0, y0 = h, y1 = 0;
+      for (let k = 0; k < w * h; k++) if (body.has(label[k])) { const x = k % w, y = (k - x) / w; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const far = []; for (let k = 0; k < w * h; k++) if (label[k] && !body.has(label[k])) { const x = k % w, y = (k - x) / w; far.push(Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, y0 - y, y - y1))); }
+      far.sort((p, q) => p - q); reach = Number((far[Math.floor(far.length * 0.9)] / w).toFixed(3)); }
     return { lit, pinholes: lit ? Number((pin / lit).toFixed(3)) : 1, spread: lit ? pct(0.9) - pct(0.1) : 0, peaks: lit ? Number((peaks / lit).toFixed(4)) : 0, bright, thrown,
-      specks, bodies, largestShare: looseLit ? Number(((loose[0] || 0) / looseLit).toFixed(3)) : 0 }; };
+      specks, bodies, reach, largestShare: looseLit ? Number(((loose[0] || 0) / looseLit).toFixed(3)) : 0 }; };
   // The baseline: the loose pieces at rest (a lone grain at the rim), taken from what follows.
   window.__setBase = () => { window.__base = null; const m = window.__m(true); window.__base = { thrown: m.thrown, specks: m.specks }; return true; };
   window.__hidden = () => { const a = ${ART}; const c = cv(); return { imgs: [...a.querySelectorAll('img')].map((i) => getComputedStyle(i).opacity), canvas: getComputedStyle(c).opacity }; };
@@ -127,7 +134,7 @@ async function checkPointsPush() {
         await ev('window.__watch(false); true');
         const ser = await ev('window.__series');
         const top = ser.reduce((a, p) => (p.m.thrown > a.m.thrown ? p : a), ser[0] || { m: { thrown: 0, specks: 0, largestShare: 0 } });
-        return { thrown: top.m.thrown, specks: top.m.specks, largestShare: top.m.largestShare, bodies: top.m.bodies, bright: Math.max(0, ...ser.map((p) => p.m.bright)) };
+        return { thrown: top.m.thrown, specks: top.m.specks, largestShare: top.m.largestShare, bodies: top.m.bodies, reach: Math.max(0, ...ser.map((p) => p.m.reach)), bright: Math.max(0, ...ser.map((p) => p.m.bright)) };
       };
 
       /* (a) ready and at rest: the pictures gone, a lit solid of grains. */
@@ -171,7 +178,7 @@ async function checkPointsPush() {
       await ev('window.__filming(false); true');
       const film = await ev('window.__film');
       film.forEach((u, i) => fs.writeFileSync(path.join(OUT, `points-push-${x.id}-film-${String(i).padStart(2, '0')}.jpg`), Buffer.from(u.split(',')[1], 'base64')));
-      const bursts = fast.thrown > 300 && fast.specks >= 200 && fast.largestShare < 0.2 && fast.bodies <= 3 && fast.bright > 20 && fast.thrown > slow.thrown * 1.2;
+      const bursts = fast.thrown > 300 && fast.specks >= 200 && fast.largestShare < 0.2 && fast.bodies <= 3 && fast.bright > 20 && fast.reach > slow.reach * 1.2;
 
       /* (d) home again: still grains, and a second sweep bursts it. */
       await away();
@@ -193,7 +200,7 @@ async function checkPointsPush() {
       const grains = await ev('window.__frames()');
       result(`points-push (${x.id}): (a) once ready the pictures are gone and the mask is a lit solid of grains (few pinholes, light and shade, a bead in each grain)`, picturesGone && solidGrains(rest0),
         { hidden: hidden0, rest: rest0, grains: grains.p && { n: grains.p.n, max: grains.p.max, lastMs: grains.p.lastMs } });
-      result(`points-push (${x.id}): (b) a ${x.phone ? 'finger' : 'pointer'} sweep bursts grains into many separate specks, near white among them, and a fast swipe throws more than a slow pass`, bursts,
+      result(`points-push (${x.id}): (b) a ${x.phone ? 'finger' : 'pointer'} sweep bursts grains into many separate specks, near white among them, and a fast swipe throws them farther than a slow pass`, bursts,
         { slow, fast, film: `points-push-${x.id}-film-00..${String(film.length - 1).padStart(2, '0')}.jpg` });
       result(`points-push (${x.id}): (c) it spins while on screen, with the pointer away`, spins, { turnedRad: Number(turned.toFixed(3)), draws: s1.mine - s0.mine, pictures: `points-push-${x.id}-spin-0..3.jpg` });
       result(`points-push (${x.id}): (d) after the pointer leaves and the grains are home it is still grains, and a second sweep bursts it again`, still, { settled, rest: rest1, hidden: hidden1, again });

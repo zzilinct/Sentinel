@@ -582,6 +582,7 @@ function particles(m, material, camera, env) {
     info() {
       let away = 0;
       let active = 0;
+      let hot = 0;   // just struck by the pointer (its heat near 1 or waiting above it)
       try {
         const read = (v) => {
           const rt = gpu.getCurrentRenderTarget(v);
@@ -596,9 +597,10 @@ function particles(m, material, camera, env) {
           const dd = Math.hypot(p[i * 4], p[i * 4 + 1], p[i * 4 + 2]);
           if (dd > 0.03 * b.H) away++;
           if (dd > 0 || v[i * 4 + 3] > 0 || v[i * 4] || v[i * 4 + 1] || v[i * 4 + 2]) active++;
+          if (v[i * 4 + 3] > 0.8) hot++;
         }
-      } catch { away = active = null; }
-      return { n: m0, max: GRAINS, lastMs: Math.round(cost * 100) / 100, active, away, hits, switching: sw, T: Math.max(0, swT) };
+      } catch { away = active = hot = null; }
+      return { n: m0, max: GRAINS, lastMs: Math.round(cost * 100) / 100, active, away, hot, hits, switching: sw, T: Math.max(0, swT) };
     }
   };
   hearPunch();
