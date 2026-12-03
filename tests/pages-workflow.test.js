@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 
 const root = path.join(__dirname, '..');
-const workflow = fs.readFileSync(path.join(root, 'deploy', 'pages-static.yml'), 'utf8');
+const workflow = fs.readFileSync(path.join(root, 'deploy', 'pages-static.yml'), 'utf8').replace(/\r\n/g, '\n');   // a Windows checkout has CRLF
 
 test('the deploy names its artifact for the attempt, so a re-run never finds two', () => {
   assert.match(workflow, /ARTIFACT: github-pages-\$\{\{ github\.run_attempt \}\}/);
