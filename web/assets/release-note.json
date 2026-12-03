@@ -1,24 +1,19 @@
 {
-  "version": "1.22.2",
+  "version": "1.22.3",
   "model": "Argus",
-  "summary": "A mask that really falls in 3D, masks made of particles you can knock about, and a page to check numbers you do not know",
+  "summary": "Threat masks with more grains and a slow turn, and a colours section that tumbles with the scroll",
   "groups": [
     {
       "title": "The website",
       "items": [
-        "The colours section now has a real 3D mask. As you scroll it falls down the page, turning on more than one axis, passes between the level descriptions and changes colour (yellow, orange, red) at the half-way point of each turn. It glides, can be reversed mid-scroll and is not drawn when off screen. With calm or off motion you get a still mask for each level and only the colour changes. The flat plate from 1.22.1 is gone.",
-        "The three threat masks are now made of particles you can knock about with the pointer or a finger; they spring back. A severity button breaks the mask to the floor, turns it the new colour there and rebuilds it. This replaces the dust. With calm or off motion the mask is a still set of particles.",
-        "Fixed: clicking a mask in the field no longer makes the pictures bunch up in the top left corner of the stage for half a second before they spread out. Each picture now has its place from the moment it appears and is unseen until it is placed.",
-        "The mask field no longer keeps running after a scroll on a slower device. A push now fades by the clock rather than by the frame, so the field rests when it should, and the tunnel travels as far at the arrival on a slow phone as on a fast PC."
+        "The threat masks keep the particle look from 1.22.2, with a third more grains. No mask shows underneath any more, so what you see is only the grains. They carry the holographic glint and scan lines of the reveal, and the mask turns slowly on screen.",
+        "The colours section: the 3D mask now tumbles down the page with the scroll, turning on several axes, with a metal look. The page background and the pictures change with each level, and each level's description sits beside it."
       ]
     },
     {
-      "title": "A new page to check numbers you do not know, at /number",
+      "title": "Fixed",
       "items": [
-        "Paste a number that called or texted you and see its country and the kind of line, which Sentinel reads from the number itself (UK, US and Canada, Australia). It flags premium-rate and impossible numbers and Caribbean numbers that look like American ones.",
-        "Say whether it called, texted or rang once, and the advice fits. A number that rings once is treated as bait to call back, which is how one-ring scams work.",
-        "It all happens on your device. Nothing you type is sent anywhere.",
-        "The Check page and a text's result now use it instead of saying numbers cannot be looked up."
+        "The Firefox companion check in our own tests no longer lets the real public threat list, fetched at start-up, stand in for the list the check serves. This was a fault in the test, not in the companion."
       ]
     }
   ]
