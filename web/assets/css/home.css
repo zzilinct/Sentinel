@@ -498,13 +498,45 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
 .js:not(.no-io) .flip__item { grid-area: 1 / 1; justify-self: end; opacity: 0; transform: translateY(24px); transition: opacity .35s var(--ease-out), transform .6s var(--ease-out); pointer-events: none; }
 .js:not(.no-io) .flip:not(.is-calm) .flip__item:nth-child(2) { justify-self: start; }
 .js:not(.no-io) .flip__item.is-on { opacity: 1; transform: none; pointer-events: auto; }
+/* The page changes with each reading, like the reel's can: a tone per reading (not the status colours themselves, which
+   never move, but a deep or a pale ground that carries them), and a set of flat pictures, some behind the mask and some
+   in front of it. home.js sets --p (0 to 1 through the section): the back set drifts up slowly, the front one faster and
+   turning, so the mask falls between depths. Calm motion: the tone and the set still change, crossfading, and hold still. */
+.flip { --fb0: #3a3112; --fb1: #45230c; --fb2: #3d1018; }
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .flip { --fb0: #f6e7b0; --fb1: #f7cfa8; --fb2: #f3c3c0; } }
+:root[data-theme="light"] .flip { --fb0: #f6e7b0; --fb1: #f7cfa8; --fb2: #f3c3c0; }
+.flip__defs { position: absolute; width: 0; height: 0; overflow: hidden; }
+.flip__deco { display: none; }
+.js:not(.no-io) .flip__stick { background-color: var(--fb0); transition: background-color .5s var(--ease-out); }
+.js:not(.no-io) .flip[data-on="1"] .flip__stick { background-color: var(--fb1); }
+.js:not(.no-io) .flip[data-on="2"] .flip__stick { background-color: var(--fb2); }
+.js:not(.no-io) .flip__deco { display: block; position: absolute; inset: 0; pointer-events: none; translate: 0 calc((.5 - var(--p, 0)) * var(--depth)); }
+.flip__deco--back { --depth: 14vh; --spin: 24deg; }
+.flip__deco--front { --depth: 44vh; --spin: 70deg; }
+.flip__set { position: absolute; inset: 0; opacity: 0; scale: .9; transition: opacity .45s var(--ease-out), scale .6s var(--ease-out); }
+.flip__set[data-level="0"] { --d1: var(--yellow); }
+.flip__set[data-level="1"] { --d1: var(--orange); }
+.flip__set[data-level="2"] { --d1: var(--red); }
+.flip__set { --d2: color-mix(in srgb, var(--d1) 38%, #000); --d3: color-mix(in srgb, var(--d1) 32%, #fff); }
+.flip[data-on="0"] .flip__set[data-level="0"], .flip[data-on="1"] .flip__set[data-level="1"], .flip[data-on="2"] .flip__set[data-level="2"] { opacity: 1; scale: 1; }
+.flip__set svg { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); rotate: calc(var(--r, 0deg) + (var(--p, 0) - .5) * var(--spin)); overflow: visible; }
+.js:not(.no-io) .flip.is-calm .flip__deco { translate: none; }
+/* Calm: every reading's words stand on the right, where some front pictures would cover them; nothing falls past them. */
+.js:not(.no-io) .flip.is-calm .flip__deco--front { display: none; }
+.flip.is-calm .flip__set { scale: 1; }
+.flip.is-calm .flip__set svg { rotate: var(--r, 0deg); }
 @media (max-width: 760px) {
   .js:not(.no-io) .flip__stick { padding-block: 14vh 15vh; }
   .js:not(.no-io) .flip__stage img { left: 50%; }
   .js:not(.no-io) .flip__list { align-self: stretch; }
   .flip { --fw: min(40vw, 190px); }
   .js:not(.no-io) .flip__item { justify-self: center; align-self: end; text-align: center; }
-  .js:not(.no-io) .flip:not(.is-calm) .flip__item:nth-child(2) { justify-self: center; align-self: start; }
+  /* The words take the top of a phone's screen, and the mask falls through the rest (pose.js fallPose). */
+  .js:not(.no-io) .flip:not(.is-calm) .flip__stick { padding-block: 11vh 15vh; }
+  .js:not(.no-io) .flip:not(.is-calm) .flip__list { align-self: start; }
+  .js:not(.no-io) .flip:not(.is-calm) .flip__item { align-self: start; }
+  /* The pictures keep to the lower part, under the words, and a little larger than vmin makes them on a narrow screen. */
+  .flip__set svg { top: calc(40% + var(--y) * .58); width: calc(var(--s) * 1.25); height: calc(var(--s) * 1.25); }
   .flip__item span { margin-inline: auto; }
   .flip__item { max-width: 30ch; }
 }

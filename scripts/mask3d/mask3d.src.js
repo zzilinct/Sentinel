@@ -25,10 +25,11 @@
 import {
   WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, MeshPhysicalMaterial, Color, Group, Mesh, PlaneGeometry,
   MeshBasicMaterial, AdditiveBlending, CanvasTexture, SpriteMaterial, Sprite, SRGBColorSpace, AgXToneMapping, DoubleSide, Box3,
-  Points, BufferGeometry, BufferAttribute, DynamicDrawUsage, ShaderMaterial, Matrix4, Matrix3, Vector3
+  Points, BufferGeometry, BufferAttribute, DynamicDrawUsage, ShaderMaterial, Matrix4, Matrix3, Vector3, NeutralToneMapping
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CAMERA, POSES, halfView, drift, fallPose, fallDiameter } from './pose.js';
 import { sample, make, hit, release, step as stepParticles } from './particles.js';
 
@@ -62,12 +63,15 @@ const FINISH = {
   yellow: { color: '#ffbf1f', metalness: 1, roughness: 0.18, clearcoat: 0.5, clearcoatRoughness: 0.03, studio: 'scam' },
   orange: { color: '#ff5a0a', metalness: 1, roughness: 0.22, clearcoat: 0.7, clearcoatRoughness: 0.03, studio: 'scam' },
   red: { color: '#a3030b', metalness: 0.85, roughness: 0.24, clearcoat: 1, clearcoatRoughness: 0.03, studio: 'scam' },
-  // The colours section's orange and red, tinted so the metal reads as the status colours (amber, then a clear red)
-  // under the gold studio, which turns plain orange and red paint to copper: less metal, so more of the paint shows.
-  'fall-orange': { color: '#ff7712', metalness: 0.5, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.03, studio: 'scam' },
-  'fall-red': { color: '#c8081a', metalness: 0.4, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.03, studio: 'scam' }
+  // The colours section's falling mask: solid polished metal in each status colour, reflecting a white studio (the
+  // 'room' below), not the gold one, so the paint keeps its own hue and the metal look comes from deep reflections and
+  // white highlights. Under the gold studio orange and red had to be part paint to stay clear of copper, and read as
+  // matte plastic. A thin lacquer only: a thick one greys the edges toward pastel.
+  'fall-yellow': { color: '#ffbf1f', metalness: 1, roughness: 0.17, clearcoat: 0.25, clearcoatRoughness: 0.04, studio: 'room' },
+  'fall-orange': { color: '#ff5a0a', metalness: 1, roughness: 0.19, clearcoat: 0.25, clearcoatRoughness: 0.04, studio: 'room' },
+  'fall-red': { color: '#c8081a', metalness: 1, roughness: 0.2, clearcoat: 0.25, clearcoatRoughness: 0.04, studio: 'room' }
 };
-const FALL_LEVELS = ['yellow', 'fall-orange', 'fall-red'];
+const FALL_LEVELS = ['fall-yellow', 'fall-orange', 'fall-red'];
 const GEOMETRY = { onyx: 'scam', scam: 'scam', virus: 'virus', malware: 'malware' };
 
 /* ------------------------------------------------------------- models */
@@ -83,6 +87,12 @@ const model = (name) => {
 // for every roughness. The metal reflects what the stills' metal reflects, not three.js's grey room.
 const studios = new Map();
 const studio = (name) => {
+  // 'room': three.js's white studio room (softbox panels over grey walls), built here, not fetched: the falling mask's.
+  if (name === 'room' && !studios.has(name)) {
+    const room = new RoomEnvironment();
+    studios.set(name, Promise.resolve(shared.pmrem.fromScene(room, 0.04).texture));
+    room.dispose();
+  }
   if (!studios.has(name)) {
     studios.set(name, new HDRLoader().loadAsync(`${BASE}studio-${name}.hdr`).then((tex) => {
       const env = shared.pmrem.fromEquirectangular(tex).texture;
@@ -615,7 +625,12 @@ async function build(el) {
     r.setScissor(0, 0, w, h);
     r.setScissorTest(true);
     r.clear();
+    // data-fall: Khronos PBR Neutral, which keeps a product's colour as painted, not AgX, which drew the orange and red
+    // toward pastel. Its own material, so its shader is built once for this and never rebuilt.
+    const tone = r.toneMapping;
+    if (fall) r.toneMapping = NeutralToneMapping;
     r.render(scene, camera);
+    r.toneMapping = tone;
     ctx.clearRect(0, 0, w, h);
     // WebGL counts rows from the bottom: this mask's picture is the bottom-left w x h of the shared surface.
     ctx.drawImage(r.domElement, 0, S.h - h, w, h, 0, 0, w, h);
