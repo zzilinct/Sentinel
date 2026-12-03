@@ -3,7 +3,7 @@
  * points  The threat plates' masks are made of particles (scripts/mask3d/mask3d.src.js, data-points). Read from the
  *         plate's own 3D canvas, never from the code's say-so: the mask is grainy (neighbouring pixels differ), a pointer
  *         sweeping across it knocks grains away with a bright front (near white pixels appear) and they spring home
- *         (the picture is calm again, nothing is active, the plate is back to a few frames a second), and a severity press
+ *         (the picture is calm again, nothing is active), and a severity press
  *         breaks the whole mask down to the floor (the picture's weight sinks), turns it there and rises as the new
  *         colour. Run on a computer and a 360 px phone (a finger), light and dark, gold and two other colours, and with
  *         reduced motion (a still particle mask, no hits, the colour still changes).
@@ -111,15 +111,18 @@ async function checkPoints() {
       await photo('1-swept');
       await sleep(350);
       await photo('2-after');
-      await sleep(3200);
-      await photo('3-home');
+      await sleep(1200);
       await ev('window.__watch(false); true');
       const hits = await ev('window.__series');
       const peakBright = Math.max(0, ...hits.map((p) => p.m.bright));
       const peakAway = Math.max(0, ...hits.map((p) => (p.p ? p.p.away : 0)));
-      const home = await ev('({ m: window.__m(), p: ' + STATE + '.points })');
+      // Each grain flies and comes back on a time of its own (1.22.3): wait until none is away, at most 12 s.
+      let home = null;
+      for (let i = 0; i < 60; i++) { home = await ev('({ m: window.__m(), p: ' + STATE + '.points })'); if (!home.p || (home.p.away === 0 && home.p.active === 0)) break; await sleep(200); }
+      await photo('3-home');
       const knocked = peakBright >= base.bright + 40 && peakAway >= 50;
-      const settled = Boolean(home.p) && home.p.away === 0 && home.p.active === 0 && home.m.bright <= base.bright + 25;
+      // (Not judged by its highlights: the mask turns, and they move with it.)
+      const settled = Boolean(home.p) && home.p.away === 0 && home.p.active === 0;
 
       // The picture at the full count and at a third, for the eye (the table below says what they cost here).
       if (x.id === 'desk-dark-gold' || x.id === 'phone-dark-rose') {
@@ -141,11 +144,14 @@ async function checkPoints() {
       await ev(`document.querySelector('.plate [data-sev="${target}"]').click(); true`);
       const t0 = Date.now();
       const upTo = async (T) => { for (let i = 0; i < 160; i++) { const p = (await ev(STATE)).points; if (p && p.T >= T) return p; await sleep(40); } return null; };
+      let floorHits = 0;
       if (x.motion !== 'reduce' && !x.control) {
         await photo('4-press');
         await upTo(0.3); await photo('5-breaking');
         await upTo(0.8); await photo('6-floor');
+        const h0 = ((await ev(STATE)).points || {}).hits || 0;
         await sweep(1);
+        floorHits = (((await ev(STATE)).points || {}).hits || 0) - h0;
         await upTo(1.4); await photo('7-rising');
       }
       let done = false;
@@ -161,6 +167,13 @@ async function checkPoints() {
       const turnedOnFloor = sw.some((p) => p.p.T > 0.7 && p.p.T < 1.0 && p.m.hue !== null && dist(p.m.hue, base.hue) >= 8);
       const turnsAfter = end.m.hue !== null && dist(end.m.hue, base.hue) >= 15;
       const home2 = Boolean(end.p) && !end.p.switching && end.p.away === 0 && end.m.cy <= base.cy + 0.04;
+      // Struck again in the new colour (the owner's checklist, particle masks 9).
+      let newHits = 0;
+      if (x.motion !== 'reduce' && !x.control) {
+        const h0 = ((await ev(STATE)).points || {}).hits || 0;
+        await sweep(1);
+        newHits = (((await ev(STATE)).points || {}).hits || 0) - h0;
+      }
       const after = await ev(STATUS);
       if (after !== look.status) note.push('the status colours moved');
       const awake = await ev('window.SentinelMask3D.state().resting');
@@ -181,12 +194,12 @@ async function checkPoints() {
           { grain: base.grain, peakBright, peakAway, hueBefore: base.hue, hueAfter: end.m.hue, particles: chosen, note });
         continue;
       }
-      result(`points (${x.id}): the mask is particles, a ${x.phone ? 'finger' : 'pointer'} knocks them away bright and they spring home, and it is calm at rest`,
-        grainy && Boolean(chosen) && chosen.n >= 4000 && knocked && settled && rest <= 17 && !note.length,
+      result(`points (${x.id}): the mask is particles, a ${x.phone ? 'finger' : 'pointer'} knocks them away bright and they spring home (the mask turns on screen, so its frames at rest are reported, not judged)`,
+        grainy && Boolean(chosen) && chosen.n >= 4000 && knocked && settled && !note.length,
         { grain: base.grain, brightAtRest: base.bright, peakBright, grainsAway: peakAway, settledHome: settled, ...cost, note, pictures: `points-${x.id}-0..3.jpg` });
-      result(`points (${x.id}): a severity press breaks the mask down to the floor, turns it there and it rises as the new colour`,
-        fell && turnedOnFloor && turnsAfter && home2 && !note.length,
-        { weightAtRest: base.cy, weightLowest: lowest, turnedOnTheFloor: turnedOnFloor, hueBefore: base.hue, hueAfter: end.m.hue, whole: home2, took: `${((Date.now() - t0) / 1000).toFixed(1)} s`, pictures: `points-${x.id}-4..8.jpg` });
+      result(`points (${x.id}): a severity press breaks the mask down to the floor, turns it there and it rises as the new colour, and a pointer strikes its grains on the floor and after`,
+        fell && turnedOnFloor && turnsAfter && home2 && floorHits >= 3 && newHits >= 3 && !note.length,
+        { weightAtRest: base.cy, weightLowest: lowest, turnedOnTheFloor: turnedOnFloor, framesStruckOnTheFloor: floorHits, framesStruckInTheNewColour: newHits, hueBefore: base.hue, hueAfter: end.m.hue, whole: home2, took: `${((Date.now() - t0) / 1000).toFixed(1)} s`, pictures: `points-${x.id}-4..8.jpg` });
 
       /* What a frame costs, at several counts (on this runner's own renderer, which is software, so slower than a graphics card). */
       if (x.id === 'desk-dark-gold' || x.id === 'phone-dark-rose') {

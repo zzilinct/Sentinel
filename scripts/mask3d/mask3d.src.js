@@ -125,8 +125,10 @@ function glowTexture() {
 
 /*
  * A mask with data-points (the three threat plates) is not drawn as a surface: it is POINTS_MAX tiny points spread
- * over the model's surface (scripts/mask3d/particles.js), lit like the metal, each one a grain of it. A dark core
- * under them, hidden behind the points, keeps the gaps from showing through. A mouse, a pen or a finger over the mask
+ * over the model's surface (scripts/mask3d/particles.js), lit like the metal, each one a grain of it, with the
+ * holographic touches of the reveal (web/assets/js/reveal.js): a glint band that slides with the pointer's tilt, fine
+ * scan lines and a lit rim. Nothing is drawn under the grains (1.22.3: the owner did not want the mask showing
+ * underneath); on screen the mask turns slowly (SPIN_S). A mouse, a pen or a finger over the mask
  * knocks the grains it passes away, bright, and they fall a little and spring home; on a change of colour (scatter)
  * the whole mask falls to the floor, turns there and rises as the new one. The physics runs on the CPU, but only for
  * the grains that are away from home (the active list), so a settled mask costs no more than the drawing of it, and
@@ -134,10 +136,13 @@ function glowTexture() {
  *
  * How many points: POINTS_MAX, turned down while the mask is on screen if a measured frame (the sim and the draw
  * together, to the canvas, as the page sees it) is slower than a modest PC should be (see watch). Any first m of the
- * points are an even m, and the points grow to keep the mask covered.
+ * points are an even m. A grain is the size it was in 1.22.2 at a count of POINTS_SIZED of POINTS_MAX: the third more
+ * grains of 1.22.3 cover the mask more closely rather than each being smaller.
  */
-const POINTS_MAX = matchMedia('(pointer: coarse)').matches ? 18000 : 36000;
-const POINTS_MIN = 4000;
+const POINTS_MAX = matchMedia('(pointer: coarse)').matches ? 24000 : 48000;
+const POINTS_MIN = 6000;
+const POINTS_SIZED = 0.75;   // 1.22.2 had 36000 (18000 on a phone) and at least 4000
+const SPIN_S = 24;   // a mask of particles: one full turn on screen, in seconds (1.22.3)
 // A frame of drawing alone, and one with a pointer or a change of colour moving the grains, should take no more than this
 // to keep 60 frames a second with room to spare (a frame is 16.7 ms); the median of the last WATCH frames decides.
 const FRAME_MS = 4;
@@ -154,6 +159,8 @@ const POINT_VERT = `
   uniform vec3 uOld;
   uniform vec3 uNew;
   varying vec3 vColor;
+  varying vec3 vBase;
+  varying vec2 vScr;
   void main() {
     vec4 mv = modelViewMatrix * vec4(position + off, 1.0);
     vec3 n = normalize(normalMatrix * normal);
@@ -166,16 +173,34 @@ const POINT_VERT = `
     float glint = pow(max(dot(n, normalize(vec3(0.25, 0.5, 0.85))), 0.0), 22.0);
     float grain = 0.86 + 0.26 * fract(seed * 7.31) + step(0.97, fract(seed * 3.17)) * 0.4;
     vec3 c = base * (0.3 + 0.85 * key + 0.45 * rim) * grain + vec3(glint * 0.3);
+    // The reveal's lit rim: the grains seen edge on glow in their own colour.
+    c += base * rim * 0.55;
     vColor = mix(c, vec3(1.25, 1.1, 0.85), clamp(heat, 0.0, 1.0) * 0.8);
+    vBase = base;
     gl_PointSize = max(1.5, uPx * ${CAMERA.z.toFixed(1)} / -mv.z);
     gl_Position = shown ? projectionMatrix * mv : vec4(2.0, 2.0, 2.0, 1.0);
+    vScr = gl_Position.xy / gl_Position.w * 0.5 + 0.5;
   }`;
+// The holographic touches are the reveal's (web/assets/js/reveal.js): a thin sheen band that slides with the tilt, its
+// hue turning a little around the grain's own colour, mixed in rather than added; and a dark scan line in three pixels.
 const POINT_FRAG = `
+  uniform vec2 uTilt;
   varying vec3 vColor;
+  varying vec3 vBase;
+  varying vec2 vScr;
+  vec3 rot(vec3 c, float a) { vec3 k = vec3(0.57735); return c * cos(a) + cross(k, c) * sin(a) + k * dot(k, c) * (1.0 - cos(a)); }
   void main() {
     vec2 d = gl_PointCoord - 0.5;
     if (dot(d, d) > 0.25) discard;
-    gl_FragColor = vec4(vColor, 1.0);
+    vec3 c = vColor;
+    vec2 st = vec2(vScr.x, 1.0 - vScr.y);
+    float ph = dot(st, vec2(0.82, 0.57)) / 0.019 + uTilt.x * 1.9 + uTilt.y * 1.2;
+    float b = abs(fract(ph / 6.2832) - 0.5) * 2.0;
+    float band = 1.0 - smoothstep(0.0, 0.2, b), soft = 1.0 - smoothstep(0.0, 0.5, b);
+    vec3 hot = mix(clamp(rot(vBase, sin(ph * 0.5) * 0.22 + uTilt.x * 0.12), 0.0, 1.0), vec3(1.0), 0.12);
+    c = mix(c, hot, clamp(band * 0.5 + soft * 0.12, 0.0, 1.0));
+    c *= 1.0 - 0.2 * smoothstep(0.55, 0.75, fract(gl_FragCoord.y / 3.0));
+    gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`;
 
@@ -242,14 +267,12 @@ function particles(m, material, camera) {
   geo.setAttribute('off', offA);
   geo.setAttribute('heat', heatA);
   geo.setAttribute('tone', toneA);
-  const uniforms = { uPx: { value: 2 }, uOld: { value: new Color().copy(material.color) }, uNew: { value: material.color } };
+  const uniforms = { uPx: { value: 2 }, uOld: { value: new Color().copy(material.color) }, uNew: { value: material.color }, uTilt: { value: { x: 0, y: 0 } } };
   const dots = new Points(geo, new ShaderMaterial({ uniforms, vertexShader: POINT_VERT, fragmentShader: POINT_FRAG }));
   dots.frustumCulled = false;
   m.add(dots);
-  // The dark core under the points: the mask's own colour, much darker, behind the grains (so the gaps are not holes).
-  const core = new MeshBasicMaterial({ transparent: true, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 });
-  baked.mesh.material = core;
-  let coreOn = 1;
+  // Nothing under the grains: the model's own surface is not drawn.
+  baked.mesh.visible = false;
   let sw = false;
   let queued = null;
   let view = { h: 1, tan: 0.2 };
@@ -274,7 +297,7 @@ function particles(m, material, camera) {
       api.size();
     },
     // The size of a grain in pixels at the pivot's distance: 1.08 of a grain's share of the model, a little more.
-    size() { uniforms.uPx.value = (1.08 * s.H / Math.sqrt(s.m)) * view.h / (2 * view.tan * CAMERA.z); },
+    size() { uniforms.uPx.value = (1.08 * s.H / Math.sqrt(s.m * POINTS_SIZED)) * view.h / (2 * view.tan * CAMERA.z); },
     view(h, tan) { view = { h, tan }; api.size(); },
     busy: () => sw,
     // A count set from outside (the site's checks) is kept: the mask stops choosing its own.
@@ -290,6 +313,16 @@ function particles(m, material, camera) {
     },
     // One step: the pointer's hits, then the grains. Returns whether anything is still moving.
     step(dt, still, el, canvas, now) {
+      // The glint's tilt: where the pointer is on the page from the mask's middle, eased as the reveal eases it.
+      const tilt = uniforms.uTilt.value;
+      let tx = 0; let ty = 0;
+      if (!still && punch.at) {
+        const r = el.getBoundingClientRect();
+        tx = Math.max(-1, Math.min(1, (punch.x - (r.left + r.width / 2)) / (innerWidth / 2)));
+        ty = Math.max(-1, Math.min(1, (punch.y - (r.top + r.height / 2)) / (innerHeight / 2)));
+      }
+      const e = 1 - Math.exp(-dt / 0.18);
+      tilt.x += (tx - tilt.x) * e; tilt.y += (ty - tilt.y) * e;
       if (!still && punch.on && now - punch.at < 120) {
         const r = el.getBoundingClientRect();
         const pad = r.width * 0.06;
@@ -320,19 +353,12 @@ function particles(m, material, camera) {
         sw = false;
         toneA.needsUpdate = true;
       }
-      // The core goes while the mask is in pieces and comes back as it is whole.
-      const want = sw ? 0 : 1;
-      coreOn += (want - coreOn) * Math.min(1, dt * (sw ? 14 : 6));
-      if (Math.abs(want - coreOn) < 0.01) coreOn = want;
-      core.opacity = coreOn;
-      core.visible = coreOn > 0;
       if (!sw && queued) { const q = queued; queued = null; api.scatter(q.name, q.change); }
-      return Boolean(s.na) || s.sw || coreOn !== want;
+      return Boolean(s.na) || s.sw;
     },
-    // Before a draw: the grains wear the mask's colour (a blend moves it), and the core wears it, darker.
+    // Before a draw: the grains wear the mask's colour (a blend moves it), and the glint follows the pointer's tilt.
     sync() {
       if (!sw) uniforms.uOld.value.copy(material.color);
-      core.color.copy(material.color).multiplyScalar(0.2);
     },
     // After a draw: how long the frame took. A mask that is slower than a modest PC should be gets fewer grains.
     time(ms, live) {
@@ -354,7 +380,7 @@ function particles(m, material, camera) {
     info: () => {
       let away = 0;
       for (let i = 0; i < s.m; i++) if (Math.abs(s.off[i * 3]) + Math.abs(s.off[i * 3 + 1]) + Math.abs(s.off[i * 3 + 2]) > 0.03 * s.H) away++;
-      return { n: s.m, max: s.n, lastMs: Math.round(cost * 100) / 100, active: s.na, away, hits: s.hits, switching: sw, T: s.T };
+      return { n: s.m, max: s.n, lastMs: Math.round(cost * 100) / 100, active: s.na, away, hits: s.hits, switching: sw, T: s.T, under: baked.mesh.visible, tilt: [uniforms.uTilt.value.x, uniforms.uTilt.value.y] };
     }
   };
   hearPunch();
@@ -418,8 +444,10 @@ function wake() {
 }
 // Something happened: full motion for a while.
 function stir() { awakeUntil = performance.now() + SETTLE_MS; wake(); }
+let ticks = 0;   // frames the masks ran (for the site's checks)
 function tick(now) {
   raf = 0;
+  ticks++;
   if (document.hidden || (shared && shared.lost)) return;
   const resting = now > awakeUntil;
   const t = performance.now();
@@ -512,6 +540,8 @@ async function build(el) {
     });
     holder.add(m);
     if (el.hasAttribute('data-points')) { try { pts = particles(m, material, camera); } catch { pts = null; } }
+    // Without particles (a graphics card that cannot run them) a plate keeps its still picture rather than show a plain model.
+    if (el.hasAttribute('data-points') && !pts) return null;
     if (fall) {
       // Turns about its own middle, and is sized from its own box (fitFall, on every resize).
       const box = new Box3().setFromObject(m);
@@ -617,6 +647,8 @@ async function build(el) {
 
   let stepAt = 0;
   let live = false;
+  let moved = false;   // the grains moved this frame (not only the spin)
+  let floatT = 0;   // a mask of particles: how long it has floated
   const draw = () => {
     fit(w, h);
     if (pts) pts.sync();
@@ -635,7 +667,7 @@ async function build(el) {
     // WebGL counts rows from the bottom: this mask's picture is the bottom-left w x h of the shared surface.
     ctx.drawImage(r.domElement, 0, S.h - h, w, h, 0, 0, w, h);
     mask.draws++;
-    if (pts) pts.time(performance.now() - stepAt, live);
+    if (pts) pts.time(performance.now() - stepAt, moved);
     if (!shown) { shown = true; requestAnimationFrame(() => el.classList.add('mask3d--ready')); }
   };
 
@@ -646,13 +678,17 @@ async function build(el) {
     onScreen: () => visible,
     points: () => (pts ? pts.info() : null),
     // data-fall: what it is showing now (for the site's checks, scripts/verify-web/63-flip.js).
-    pose: fall ? () => ({ p: fallP, to: fallTo, level: fallShown, rx: pivot.rotation.x, ry: pivot.rotation.y, rz: pivot.rotation.z, x: pivot.position.x / fallHalf.x, y: pivot.position.y / fallHalf.y }) : null,
+    pose: fall ? () => ({ p: fallP, to: fallTo, level: fallShown, rx: pivot.rotation.x, ry: pivot.rotation.y, rz: pivot.rotation.z, x: pivot.position.x / fallHalf.x, y: pivot.position.y / fallHalf.y }) : pts ? () => ({ ry: pivot.rotation.y, rx: pivot.rotation.x }) : null,
     // One frame of this mask: 2 while it is moving (every frame wanted), 1 while it only drifts, 0 when it is still.
     step(now, resting) {
       if (!visible) return 0;
       stepAt = performance.now();
       const dt = Math.min(0.05, Math.max(0, (now - mask.last) / 1000));
       mask.last = now;
+      // A mask of particles turns and floats all the while it is on screen (not with Calm or Off motion), on a clock of its
+      // own that stops while it is off screen, so it picks up where it stopped, without a jump.
+      const spinning = Boolean(pts) && !reduced();
+      if (spinning) floatT += dt;
       target();
       // A spring stiff enough to follow, damped so it settles without a swing, and soft enough that it turns rather
       // than snaps (a stiffer one whipped the mask round, worst of all at a phone's low frame rate).
@@ -665,7 +701,7 @@ async function build(el) {
         look.vy += ((ty - look.y) * k - look.vy * c) * s; look.y += look.vy * s;
         look.vw += ((tw - look.w) * k * 0.6 - look.vw * c) * s; look.w += look.vw * s;
       }
-      const t = (now - t0) / 1000;
+      const t = pts ? floatT : (now - t0) / 1000;
       if (fall) {
         /* data-fall: glide to the page's p (a damped catch-up, the same either way the page scrolls), then pose it. */
         fallP += (fallTo - fallP) * (reduced() ? 1 : 1 - Math.exp(-dt * 7));
@@ -683,7 +719,7 @@ async function build(el) {
       holder.rotation.set(rest.x * (1 - face), rest.y * (1 - face), rest.z * (1 - face));
       // Breathing, and for masks that do not watch a slow sway, like a piece turning on a display stand.
       const d = drift(t, look, !reach, reduced() || still);
-      pivot.rotation.set(d.x, d.y, d.z);
+      pivot.rotation.set(d.x, d.y + (spinning ? (floatT / SPIN_S) * Math.PI * 2 : 0), d.z);
       pivot.position.y = frame.y + d.lift;
       }
       if (riseFrom) {
@@ -693,7 +729,9 @@ async function build(el) {
         pivot.position.y -= RISE_LIFT * left;
         if (u >= 1) riseFrom = 0;
       }
-      live = pts ? pts.step(dt, reduced(), el, canvas, now) : false;
+      moved = pts ? pts.step(dt, reduced(), el, canvas, now) : false;
+      // (A spinning mask wants every frame while it is on screen.)
+      live = moved || spinning;
       if (eyes) {
         const want = 0.7 + 0.5 * look.w;
         eyes.level += (want - eyes.level) * Math.min(1, dt * 6);
@@ -791,6 +829,6 @@ window.SentinelMask3D = {
   mount, get: (el) => masks.get(el) || null, scan: start, FINISH: Object.keys(FINISH),
   // For the site's checks (scripts/verify-web/45-mask-rest.js): whether the masks rest, and how often each (or el's) was
   // drawn.
-  state: (el) => ({ resting: performance.now() > awakeUntil, masks: [...all].filter((m) => !el || m.el === el).map((m) => ({ kind: m.el.dataset.mask3d, draws: m.draws, onScreen: m.onScreen(), points: m.points(), pose: m.pose && m.pose() })) })
+  state: (el) => ({ resting: performance.now() > awakeUntil, ticks, masks: [...all].filter((m) => !el || m.el === el).map((m) => ({ kind: m.el.dataset.mask3d, draws: m.draws, onScreen: m.onScreen(), points: m.points(), pose: m.pose && m.pose() })) })
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
