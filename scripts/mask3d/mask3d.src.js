@@ -813,7 +813,17 @@ function start() {
   for (const el of els) model(GEOMETRY[el.dataset.mask3d] || 'scam');
   // Each is built a screen or so before it is reached, in a quiet moment rather than in the middle of a scroll, so a
   // page with many masks does not start them all at once and none appears late.
-  const idle = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 60));
+  // A build (its shaders compiled, its first frame drawn) is one long frame: 0.9 to 1 s in the runner's software WebGL,
+  // enough to hold a glide of the page still for as long (the clock the glide runs on skips a frame that long). requestIdleCallback
+  // does not wait for the scroll, only for its own timeout, so the build waits until the page has not scrolled for a
+  // moment, and no longer than four seconds of scrolling (a long, steady scroll still gets its masks).
+  let scrolledAt = 0;
+  addEventListener('scroll', () => { scrolledAt = performance.now(); }, { passive: true, capture: true });
+  const run = (fn) => (window.requestIdleCallback ? requestIdleCallback(fn, { timeout: 1500 }) : setTimeout(fn, 60));
+  const idle = (fn, since = performance.now()) => {
+    if (performance.now() - scrolledAt < 250 && performance.now() - since < 4000) setTimeout(() => idle(fn, since), 100);
+    else run(fn);
+  };
   const io = new IntersectionObserver((entries) => {
     for (const e of entries) {
       if (!e.isIntersecting) continue;

@@ -63,9 +63,16 @@ async function checkMotion() {
     const lands = async (name, setup, measure, want) => {
       await d.ev(REC);
       await d.ev(setup);
-      await sleep(2200);
+      // Until the page has stopped (its own scroll unchanged over three looks), not for a fixed time: a glide that lost a
+      // second to a long frame is still a glide that must land, and the long frame is what the second check below names.
+      await sleep(900);
+      for (let i = 0, last = -1, still = 0; i < 50 && still < 3; i++) { const y = await d.ev('scrollY'); still = y === last ? still + 1 : 0; last = y; await sleep(150); }
       const got = await d.ev(measure);
-      result(`motion: ${name}`, Math.abs(got - want(got)) <= 2, { got, want: want(got), ...(await d.ev(REC_END)) });
+      const rec = await d.ev(REC_END);
+      result(`motion: ${name}`, Math.abs(got - want(got)) <= 2, { got, want: want(got), ...rec });
+      // The glide has no frame of half a second or more in it (a mask built in the middle of it was one of 0.9 to 1 s).
+      const stall = Math.max(0, ...rec.loaf.map(([, ms]) => ms));
+      result(`motion: ${name}, with no long frame in it`, stall < 500, { longestFrameMs: stall, loaf: rec.loaf.slice(0, 3) });
     };
     await lands('a tab\'s jump (under its wipe) lands its chapter just under the header', "scrollTo(0, 0); document.querySelector('.nav__links a[href*=\"#how\"]').click(); true",
       "document.getElementById('how').getBoundingClientRect().top - document.querySelector('[data-nav]').offsetHeight - 8", () => 0);

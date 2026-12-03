@@ -85,12 +85,15 @@ function close(dir) {
 // cloud-synced folders (their placeholder files are not there until someone opens them, and a watch only adds noise).
 const TOO_WIDE = /(^|\\)(AppData|Windows|Program Files( \(x86\))?|ProgramData|Temp|Documents|OneDrive[^\\]*)(\\|$)/i;
 
+// The folders are Windows paths whatever runs this (path.win32 is path on Windows, the only place the app runs): the
+// suite also runs on Linux (Publish site), where path.isAbsolute('D:\\Saves') is false and a drive path was refused.
 function usable(dir, exclude) {
-  if (!dir || !path.isAbsolute(dir)) return false;
-  const norm = path.normalize(dir).replace(/[\\/]+$/, '');
-  if (path.parse(norm).root.replace(/[\\/]+$/, '') === norm || norm.toLowerCase() === os.homedir().toLowerCase()) return false;
+  const w = path.win32;
+  if (!dir || !w.isAbsolute(dir)) return false;
+  const norm = w.normalize(dir).replace(/[\\/]+$/, '');
+  if (w.parse(norm).root.replace(/[\\/]+$/, '') === norm || norm.toLowerCase() === w.normalize(os.homedir()).toLowerCase()) return false;
   if (TOO_WIDE.test(norm)) return false;
-  return !exclude.some((e) => e && path.normalize(e).replace(/[\\/]+$/, '').toLowerCase() === norm.toLowerCase());
+  return !exclude.some((e) => e && w.normalize(e).replace(/[\\/]+$/, '').toLowerCase() === norm.toLowerCase());
 }
 
 /** The folder a browser is set to save into, from its own settings file: Chromium's Preferences, Firefox's prefs.js. */

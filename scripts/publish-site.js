@@ -8,7 +8,7 @@
  * The site's source lives in this repository; the Pages repository only ever
  * receives build output. This script builds web/ with scripts/build-static.js,
  * clones the Pages repository, replaces its contents with the build (keeping
- * its workflow and notes), and pushes one commit that names the source
+ * its notes, and writing its deploy workflow from deploy/pages-static.yml), and pushes one commit that names the source
  * revision. Pushing uses whatever git credentials this machine already has;
  * nothing is stored here.
  */
@@ -58,6 +58,9 @@ function main() {
     if (!KEEP.has(entry)) fs.rmSync(path.join(clone, entry), { recursive: true, force: true });
   }
   fs.cpSync(build, clone, { recursive: true });
+  // The repository's own deploy workflow is kept in this one (deploy/pages-static.yml), so a fix to it is made here.
+  fs.mkdirSync(path.join(clone, '.github', 'workflows'), { recursive: true });
+  fs.copyFileSync(path.join(ROOT, 'deploy', 'pages-static.yml'), path.join(clone, '.github', 'workflows', 'static.yml'));
 
   const readme = path.join(clone, 'README.md');
   const existing = fs.existsSync(readme) ? fs.readFileSync(readme, 'utf8') : '';

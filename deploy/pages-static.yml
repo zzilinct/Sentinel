@@ -1,0 +1,62 @@
+# The workflow of the Pages repository (wyattbombara/sentinel), kept here and copied there by scripts/publish-site.js as
+# .github/workflows/static.yml. It only deploys what was pushed; the site is built in the source repository.
+#
+# Why the deploy is tried again: deploy-pages looks its artifact up in the run's artifact list a moment after the upload
+# finalised it, and that list is eventually consistent. Two runs in a row (47212474067 attempt 1 and 47213817187) saw
+# "Found 0 artifact(s)" 0.5 to 0.9 s after "successfully finalized"; a third, run unchanged, found it. A job re-run saw
+# "Found 2": the list is per run, not per attempt, and the first attempt's artifact was still in it. So the artifact is
+# named for its attempt, and a lookup that finds nothing is tried again after a wait. A deploy that fails for any other
+# reason fails the same three times and the job still ends red.
+name: Deploy static content to Pages
+
+on:
+  push:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# One deployment at a time; a queued one waits for the one running, which is never cancelled.
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+env:
+  ARTIFACT: github-pages-${{ github.run_attempt }}
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy3.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy1.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          name: ${{ env.ARTIFACT }}
+          path: '.'
+      - id: deploy1
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        with:
+          artifact_name: ${{ env.ARTIFACT }}
+      - if: steps.deploy1.outcome == 'failure'
+        run: sleep 20
+      - id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        with:
+          artifact_name: ${{ env.ARTIFACT }}
+      - if: steps.deploy1.outcome == 'failure' && steps.deploy2.outcome == 'failure'
+        run: sleep 40
+      - id: deploy3
+        if: steps.deploy1.outcome == 'failure' && steps.deploy2.outcome == 'failure'
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
+        with:
+          artifact_name: ${{ env.ARTIFACT }}
