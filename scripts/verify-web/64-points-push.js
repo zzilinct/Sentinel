@@ -140,8 +140,11 @@ async function checkPointsPush() {
         await sleep(800);
         await ev('window.__watch(false); true');
         const ser = await ev('window.__series');
-        const top = ser.reduce((a, p) => (p.m.thrown > a.m.thrown ? p : a), ser[0] || { m: { thrown: 0, specks: 0, largestShare: 0 } });
-        return { thrown: top.m.thrown, specks: top.m.specks, largestShare: top.m.largestShare, bright: Math.max(0, ...ser.map((p) => p.m.bright)) };
+        // The pieces are judged where the burst is most broken up (a sheet stays one big piece there too), not at the
+        // moment of contact, when the struck grains still lie packed round the pointer.
+        const none = { m: { thrown: 0, specks: 0, largestShare: 0 } };
+        const most = ser.reduce((a, p) => (p.m.specks > a.m.specks ? p : a), ser[0] || none);
+        return { thrown: Math.max(0, ...ser.map((p) => p.m.thrown)), specks: most.m.specks, largestShare: most.m.largestShare, bright: Math.max(0, ...ser.map((p) => p.m.bright)) };
       };
 
       /* (a) ready and at rest: the pictures gone, a lit solid of grains. */
