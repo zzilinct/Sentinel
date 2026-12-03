@@ -521,6 +521,8 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
 .flip[data-on="0"] .flip__set[data-level="0"], .flip[data-on="1"] .flip__set[data-level="1"], .flip[data-on="2"] .flip__set[data-level="2"] { opacity: 1; scale: 1; }
 .flip__set svg { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); rotate: calc(var(--r, 0deg) + (var(--p, 0) - .5) * var(--spin)); overflow: visible; }
 .js:not(.no-io) .flip.is-calm .flip__deco { translate: none; }
+/* Calm: every reading's words stand on the right, where some front pictures would cover them; nothing falls past them. */
+.js:not(.no-io) .flip.is-calm .flip__deco--front { display: none; }
 .flip.is-calm .flip__set { scale: 1; }
 .flip.is-calm .flip__set svg { rotate: var(--r, 0deg); }
 @media (max-width: 760px) {
