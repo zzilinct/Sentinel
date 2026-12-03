@@ -1,19 +1,24 @@
 'use strict';
 /**
- * points-push  The threat plates' masks are lit 3D sculptures of grains that spin and burst under the pointer like the
- *              reel's IGLOO figure (the owner's checklist, .arena/owner-checklist-1.22.3.md, "Particle masks"). Read
- *              from the plate's own 3D canvas, on a computer (a mouse), a 360 px phone (a finger), a light page, with
- *              reduced motion, and on a control page whose plates are solid models (data-points taken out):
- *   (a) once ready the still pictures are invisible, and the canvas is a lit solid of grains: few pinholes (page pixels
- *       inside the lit body), a wide spread of light and dark across it, and a lit bead in each grain (local peaks),
- *       which the solid control does not have.
- *   (b) a sweep bursts grains into many separate specks clear of the mask (connected pieces of lit pixels), none of
- *       them a sheet, near white ones among them, and a fast swipe throws them farther than a slow pass.
+ * points-push  The threat plates' masks are grains of the model, as live 1.22.2 had them (the owner: "i love how it turned
+ *              out"), with more of them, nothing underneath, the reveal's holographic touches, a slow turn, and the 1.22.2
+ *              hit (the owner's checklist, .arena/owner-checklist-1.22.3.md, "Particle masks" 1 to 13). Read from the
+ *              plate's own 3D canvas, on a computer (a mouse), a 360 px phone (a finger), a light page, with reduced
+ *              motion, and on a control page whose plates are solid models (data-points taken out):
+ *   (a) once ready the still pictures are invisible and the canvas is grains of light and shade (a lit bead in each
+ *       grain, which the solid control does not have), more of them than 1.22.2 chose on this runner, and nothing
+ *       under them: the model's surface is not drawn and the page shows between the grains (pinholes), where 1.22.2's
+ *       dark core filled every gap.
+ *   (b) a sweep knocks grains off as separate specks (pieces broken off the body), none of them a sheet, near white
+ *       ones among them.
  *   (c) it spins while on screen: its turn changes and it keeps being drawn with the pointer away.
- *   (d) after the pointer leaves and the grains are home, it is still grains and a second sweep bursts it again.
+ *   (d) after the pointer leaves and the grains are home, it is still grains and a second sweep knocks them again.
  *   (e) off screen nothing runs: the plate is not drawn and does not turn.
- *   With reduced motion: the lit grains, drawn once, still, and a sweep moves nothing.
- *   Pictures: points-push-<setup>-film-NN.jpg (the canvas every 100 ms through a fast swipe), -spin-N.jpg, -0-rest.jpg.
+ *   (f) the reveal's holographic touches: dark scan lines one row in three, and a glint band lying where the
+ *       pointer's tilt puts it (brighter there than half a period away), at two places of the pointer.
+ *   With reduced motion: the grains, drawn once, still, and a sweep moves nothing.
+ *   Pictures: points-push-<setup>-film-NN.jpg (the canvas every 100 ms through a fast swipe), -spin-N.jpg, -0-rest.jpg,
+ *   -holo-N.jpg.
  */
 const fs = require('fs');
 const path = require('path');
@@ -73,13 +78,32 @@ const SETUP_PAGE = `(() => {
       specks, bodies, reach, largestShare: looseLit ? Number(((loose[0] || 0) / looseLit).toFixed(3)) : 0 }; };
   // The baseline: the loose pieces at rest (a lone grain at the rim), taken from what follows.
   window.__setBase = () => { window.__base = null; const m = window.__m(true); window.__base = { thrown: m.thrown, specks: m.specks }; return true; };
+  // The holographic touches, as reveal.js draws them: scan lines (the darkest of the three rows of a period against the
+  // brightest, over lit pixels) and the glint band (lit pixels where the band lies for tilt t, against those half a
+  // period away; and the same with t put half a period off, which a band that is really there fails).
+  window.__holo = (t) => { const im = window.__px(); const w = im.width, h = im.height, d = im.data;
+    const row = [0, 0, 0], rowN = [0, 0, 0], at = [0, 0, 0, 0], away = [0, 0, 0, 0];   // sums and counts: [t, n, t off, n]
+    const b = (ph) => Math.abs(((ph / 6.2832) % 1 + 1) % 1 - 0.5) * 2;
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const o = (y * w + x) * 4; if (d[o + 3] < 128) continue;
+      const l = 0.2126 * d[o] + 0.7152 * d[o + 1] + 0.0722 * d[o + 2];
+      const r = (h - 1 - y) % 3; row[r] += l; rowN[r]++;
+      const ph = (0.82 * (x + 0.5) / w + 0.57 * (y + 0.5) / h) / 0.019 + t[0] * 1.9 + t[1] * 1.2;
+      [ph, ph + Math.PI].forEach((q, k) => { const v = b(q); if (v < 0.2) { at[k * 2] += l; at[k * 2 + 1]++; } else if (v > 0.6) { away[k * 2] += l; away[k * 2 + 1]++; } }); }
+    const mean = row.map((v, i) => (rowN[i] ? v / rowN[i] : 0));
+    const ratio = (k) => (at[k + 1] && away[k + 1] && away[k] ? Number(((at[k] / at[k + 1]) / (away[k] / away[k + 1])).toFixed(3)) : 0);
+    return { scan: Math.max(...mean) ? Number((Math.min(...mean) / Math.max(...mean)).toFixed(3)) : 1, band: ratio(0), off: ratio(2) }; };
   window.__hidden = () => { const a = ${ART}; const c = cv(); return { imgs: [...a.querySelectorAll('img')].map((i) => getComputedStyle(i).opacity), canvas: getComputedStyle(c).opacity }; };
   window.__series = []; window.__watch = (on) => { clearInterval(window.__timer); if (!on) return; const t0 = performance.now();
     window.__timer = setInterval(() => window.__series.push({ t: Math.round(performance.now() - t0), m: window.__m(true) }), 90); };
   window.__film = []; window.__filming = (on) => { clearInterval(window.__ft); if (!on) return; window.__ft = setInterval(() => window.__film.push(cv().toDataURL('image/jpeg', 0.85)), 100); };
   window.__frames = () => { const st = ${STATE}; const m = st.masks[0]; return { ticks: window.SentinelMask3D.state().ticks, mine: m && m.draws, pose: m && m.pose, p: m && m.points, onScreen: m && m.onScreen }; };
   return true; })()`;
-const solidGrains = (m) => m.lit > 2000 && m.pinholes < 0.08 && m.spread >= 40 && m.peaks >= 0.02;
+const grains = (m) => m.lit > 2000 && m.spread >= 40 && m.peaks >= 0.02;
+// Nothing underneath: the model's surface is not drawn, and the page shows between the grains (1.22.2's core filled
+// every gap: a solid model reads 0.004 here).
+const bare = (m, p) => Boolean(p) && p.under === false && m.pinholes >= 0.01;
+// The counts live 1.22.2 chose on this runner (run 46974495834): 4393 on a computer, 4154 on a light page, 4000 on a phone.
+const COUNT_122 = 4393;
 
 async function checkPointsPush() {
   if (!fs.existsSync(path.join(STATIC, 'assets', 'js', 'mask3d.js'))) throw new Error(`no static build with the masks in ${STATIC}: run npm run build:static`);
@@ -142,11 +166,12 @@ async function checkPointsPush() {
       await home();
       const hidden0 = await ev('window.__hidden()');
       const rest0 = await ev('window.__m(false)');
+      const p0 = (await ev('window.__frames()')).p;
       await photo('0-rest');
       const picturesGone = hidden0.imgs.every((o) => Number(o) === 0) && Number(hidden0.canvas) === 1;
 
       if (x.control) {
-        result(`points-push (${x.id}): the same measurements read a solid model as not a solid of grains (so (a) can fail)`, !solidGrains(rest0), { rest: rest0 });
+        result(`points-push (${x.id}): the same measurements read a solid model as not grains and not bare (so (a) can fail)`, !grains(rest0) && !bare(rest0, p0), { rest: rest0 });
         if (strip) await browser.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: strip.identifier }, s);
         continue;
       }
@@ -156,8 +181,8 @@ async function checkPointsPush() {
         await away();
         await sleep(1500);
         const f1 = await ev('window.__frames()');
-        result(`points-push (${x.id}): with reduced motion the mask is lit grains, drawn once, still, and a sweep moves nothing`,
-          picturesGone && solidGrains(rest0) && r.thrown < 50 && f1.mine === f0.mine, { hidden: hidden0, rest: rest0, sweep: r, drawsBefore: f0.mine, drawsAfter: f1.mine });
+        result(`points-push (${x.id}): with reduced motion the mask is lit grains with nothing under them, drawn once, still, and a sweep moves nothing`,
+          picturesGone && grains(rest0) && bare(rest0, p0) && r.thrown < 50 && f1.mine === f0.mine, { hidden: hidden0, rest: rest0, sweep: r, drawsBefore: f0.mine, drawsAfter: f1.mine });
         continue;
       }
 
@@ -178,7 +203,7 @@ async function checkPointsPush() {
       await ev('window.__filming(false); true');
       const film = await ev('window.__film');
       film.forEach((u, i) => fs.writeFileSync(path.join(OUT, `points-push-${x.id}-film-${String(i).padStart(2, '0')}.jpg`), Buffer.from(u.split(',')[1], 'base64')));
-      const bursts = fast.thrown > 300 && fast.specks >= 200 && fast.largestShare < 0.2 && fast.bodies <= 3 && fast.bright > 20 && fast.reach > slow.reach * 1.2;
+      const bursts = fast.thrown > 100 && fast.specks >= 30 && fast.largestShare < 0.35 && fast.bodies <= 3 && fast.bright > 20;
 
       /* (d) home again: still grains, and a second sweep bursts it. */
       await away();
@@ -187,7 +212,28 @@ async function checkPointsPush() {
       const hidden1 = await ev('window.__hidden()');
       const again = await run(7, 16, 0.6);
       await photo('2-again');
-      const still = settled && solidGrains(rest1) && hidden1.imgs.every((o) => Number(o) === 0) && again.thrown > 300 && again.specks >= 200;
+      const still = settled && grains(rest1) && bare(rest1, p0) && hidden1.imgs.every((o) => Number(o) === 0) && again.thrown > 100 && again.specks >= 30;
+
+      /* (f) the holographic touches, with the pointer at two places on the page away from the mask. */
+      const holo = [];
+      if (!x.phone) {
+        for (const [k, px, py] of [[0, 4, 4], [1, x.w - 4, x.h - 4]]) {
+          await browser.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: px, y: py, button: 'none' }, s);
+          await sleep(1200);
+          const f = await ev('window.__frames()');
+          const t = f.p && f.p.tilt ? f.p.tilt : [0, 0];
+          holo.push({ at: [px, py], tilt: t.map((v) => Number(v.toFixed(3))), ...(await ev(`window.__holo(${JSON.stringify(t)})`)) });
+          await photo(`holo-${k}`);
+        }
+      } else {
+        const f = await ev('window.__frames()');
+        const t = f.p && f.p.tilt ? f.p.tilt : [0, 0];
+        holo.push({ tilt: t, ...(await ev(`window.__holo(${JSON.stringify(t)})`)) });
+        await photo('holo-0');
+      }
+      const holographic = holo.every((o) => o.scan <= 0.95 && o.band >= 1.08 && o.band > o.off * 1.08)
+        && (x.phone || Math.abs(holo[1].tilt[0] - holo[0].tilt[0]) > 0.3);
+      await away();
 
       /* (e) off screen nothing runs. */
       await ev(`window.scrollTo({ top: ${ART}.getBoundingClientRect().top + scrollY + innerHeight * 3, behavior: 'instant' }); true`);
@@ -197,13 +243,16 @@ async function checkPointsPush() {
       const o1 = await ev('window.__frames()');
       const offQuiet = !o1.onScreen && o1.mine === o0.mine && (!o0.pose || o1.pose.ry === o0.pose.ry);
 
-      const grains = await ev('window.__frames()');
-      result(`points-push (${x.id}): (a) once ready the pictures are gone and the mask is a lit solid of grains (few pinholes, light and shade, a bead in each grain)`, picturesGone && solidGrains(rest0),
-        { hidden: hidden0, rest: rest0, grains: grains.p && { n: grains.p.n, max: grains.p.max, lastMs: grains.p.lastMs } });
-      result(`points-push (${x.id}): (b) a ${x.phone ? 'finger' : 'pointer'} sweep bursts grains into many separate specks, near white among them, and a fast swipe throws them farther than a slow pass`, bursts,
+      const chosen = (await ev('window.__frames()')).p;
+      result(`points-push (${x.id}): (a) once ready the pictures are gone, the mask is lit grains, more than 1.22.2 chose here, and nothing is under them`,
+        picturesGone && grains(rest0) && bare(rest0, p0) && Boolean(chosen) && chosen.n > COUNT_122,
+        { hidden: hidden0, rest: rest0, under: p0 && p0.under, grains: chosen && { n: chosen.n, max: chosen.max, lastMs: chosen.lastMs }, grains122: COUNT_122 });
+      result(`points-push (${x.id}): (b) a ${x.phone ? 'finger' : 'pointer'} sweep knocks grains off as separate specks, near white among them, and none of it as a sheet`, bursts,
         { slow, fast, film: `points-push-${x.id}-film-00..${String(film.length - 1).padStart(2, '0')}.jpg` });
       result(`points-push (${x.id}): (c) it spins while on screen, with the pointer away`, spins, { turnedRad: Number(turned.toFixed(3)), draws: s1.mine - s0.mine, pictures: `points-push-${x.id}-spin-0..3.jpg` });
-      result(`points-push (${x.id}): (d) after the pointer leaves and the grains are home it is still grains, and a second sweep bursts it again`, still, { settled, rest: rest1, hidden: hidden1, again });
+      result(`points-push (${x.id}): (d) after the pointer leaves and the grains are home it is still grains, and a second sweep knocks them again`, still, { settled, rest: rest1, hidden: hidden1, again });
+      result(`points-push (${x.id}): (f) the reveal's holographic touches: scan lines one row in three, and a glint band where the pointer's tilt puts it${x.phone ? '' : ', at two places of the pointer'}`, holographic,
+        { holo, pictures: `points-push-${x.id}-holo-*.jpg` });
       result(`points-push (${x.id}): (e) off screen it is not drawn and does not turn`, offQuiet, { onScreen: o1.onScreen, draws: o1.mine - o0.mine, ry: [o0.pose && o0.pose.ry, o1.pose && o1.pose.ry] });
     }
   } finally { await close(); files.server.close(); }
