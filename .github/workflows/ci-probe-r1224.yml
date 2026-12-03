@@ -1,0 +1,55 @@
+# Measurements for the 1.22.4 CI reliability work (work/e2e-r1224-ci only; removed before the branch is finished).
+name: CI probe r1224
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['work/e2e-r1224-ci']
+    paths: ['.github/workflows/ci-probe-r1224.yml', '.github/probes/**', 'scripts/ci-probe/**']
+
+permissions:
+  contents: read
+
+jobs:
+  # Publish site runs npm test on ubuntu, the Test workflow on windows. Does the platform or the node version matter?
+  suite:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node desktop/scripts/sync-shared.js
+      - run: node --test tests/arrival.test.js
+
+  # How soon after an upload does the artifact service list the artifact, as deploy-pages asks for it?
+  lag:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: mkdir site && echo hi > site/index.html
+      - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
+        with:
+          name: github-pages-${{ matrix.n }}
+          path: site
+      - uses: ./.github/probes/list-artifacts
+        env:
+          PROBE_NAME: github-pages-${{ matrix.n }}
+
+  # What a folder watch costs while 3000 files are made under it, with node 24 (Electron 44's own node is newer still).
+  watch:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - run: node scripts/ci-probe/watch-cost.js

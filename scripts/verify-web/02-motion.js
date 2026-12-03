@@ -56,11 +56,16 @@ async function checkMotion() {
     const span = between.length ? between[between.length - 1][0] - between[0][0] : 0;
     result('motion: a turn of the wheel glides (part way for 90 ms and more, Lenis ticking), lands, and Lenis stops ticking', between.length >= 2 && span >= 90 && Math.abs(end.y - 600) <= 2 && !end.ticking, { wheelAt: end.wheelAt, partWay: between.length, spanMs: span, frames: end.frames.slice(Math.max(0, end.frames.findIndex(([, y]) => y > 0) - 3)).slice(0, 30).map(([t, y]) => `${t}:${y}`).join(' '), y: end.y, ticking: end.ticking });
 
+    // What the page did while it glided, recorded in the page: how long its frames were, when it stopped moving, and the
+    // long frames with the scripts that made them (so a miss says what held the glide up, not only how far short it fell).
+    const REC = "(() => { const t0 = performance.now(); const R = window.__rec = { f: [], loaf: [] }; const rec = () => { R.f.push([Math.round(performance.now() - t0), Math.round(scrollY * 10) / 10]); if (performance.now() - t0 < 8000) requestAnimationFrame(rec); }; requestAnimationFrame(rec); try { new PerformanceObserver((l) => { for (const e of l.getEntries()) R.loaf.push([Math.round(e.startTime - t0), Math.round(e.duration), (e.scripts || []).map((s) => String(s.sourceURL || '').split('/').pop() + ':' + Math.round(s.duration)).join(',')]); }).observe({ type: 'long-animation-frame' }); } catch (e) {} return true; })()";
+    const REC_END = "(() => { const R = window.__rec; const f = R.f; let slow = 0; let gap = 0; for (let i = 1; i < f.length; i++) { const g = f[i][0] - f[i - 1][0]; if (g > 100) slow++; if (g > gap) gap = g; } const last = f.length ? f[f.length - 1][1] : 0; let at = null; for (let i = f.length - 1; i >= 0 && Math.abs(f[i][1] - last) < 0.5; i--) at = f[i][0]; return { frames: f.length, slowFrames: slow, longestGapMs: gap, stillFromMs: at, loaf: R.loaf.sort((a, b) => b[1] - a[1]).slice(0, 5) }; })()";
     const lands = async (name, setup, measure, want) => {
+      await d.ev(REC);
       await d.ev(setup);
       await sleep(2200);
       const got = await d.ev(measure);
-      result(`motion: ${name}`, Math.abs(got - want(got)) <= 2, { got, want: want(got) });
+      result(`motion: ${name}`, Math.abs(got - want(got)) <= 2, { got, want: want(got), ...(await d.ev(REC_END)) });
     };
     await lands('a tab\'s jump (under its wipe) lands its chapter just under the header', "scrollTo(0, 0); document.querySelector('.nav__links a[href*=\"#how\"]').click(); true",
       "document.getElementById('how').getBoundingClientRect().top - document.querySelector('[data-nav]').offsetHeight - 8", () => 0);

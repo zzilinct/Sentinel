@@ -33,6 +33,15 @@ const GOLD_LINE = '212 174 99';
 // What the canvas holds: the share of its pixels drawn on, and how many distinct colours (coarse) they make.
 const PROBE = `(() => { const c = document.querySelector('.momentum__canvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; const s = new Set();
   for (let i = 0; i < d.length; i += 16) if (d[i + 3] > 24) { n++; s.add((d[i] >> 5) + ',' + (d[i + 1] >> 5) + ',' + (d[i + 2] >> 5)); } return { lit: n / (d.length / 16), colours: s.size, w: c.width, h: c.height }; })()`;
+const DIAG_START = `(() => { const t0 = performance.now(); const at = () => Math.round(performance.now() - t0); const D = window.__diag = { ev: [], loaf: [], tl: [], rafs: {} };
+  for (const k of ['scroll', 'resize']) addEventListener(k, () => D.ev.push([at(), k, Math.round(scrollY)]), true);
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) D.ev.push([at(), 'shift', +e.value.toFixed(4)]); }).observe({ type: 'layout-shift' }); } catch (e) {}
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) D.loaf.push([Math.round(e.startTime - t0), Math.round(e.duration), (e.scripts || []).map((s) => String(s.sourceURL || '').split('/').pop() + ':' + Math.round(s.duration)).join(',')]); }).observe({ type: 'long-animation-frame' }); } catch (e) {}
+  // Whose animation callbacks run: counted by the script that asked for each.
+  const raf = window.requestAnimationFrame.bind(window);
+  window.requestAnimationFrame = (cb) => { const m = /([\\w.-]+\\.js)/.exec(String(new Error().stack).split('\\n').slice(2).join(' ')); const k = m ? m[1] : 'other'; return raf((t) => { D.rafs[k] = (D.rafs[k] || 0) + 1; return cb(t); }); };
+  const S = window.SentinelMomentum; D.iv = setInterval(() => { const s = S.state(); D.tl.push([at(), s.ticks, s.frames, +s.kick.toFixed(2), Math.round(s.energy)]); }, 250); return true; })()`;
+const DIAG_END = `(() => { const D = window.__diag; clearInterval(D.iv); let rest = null; for (let i = D.tl.length - 1; i > 0 && D.tl[i][1] === D.tl[i - 1][1]; i--) rest = D.tl[i][0]; return { lastTickMs: rest === null ? D.tl.length ? D.tl[D.tl.length - 1][0] : null : rest, ev: D.ev.slice(0, 12), loaf: D.loaf.sort((a, b) => b[1] - a[1]).slice(0, 5), rafs: D.rafs, mask3d: document.querySelectorAll('[data-mask3d].mask3d--ready').length }; })()`;
 const pixel = (x, y) => `(() => { const c = document.querySelector('.momentum__canvas'); const k = c.width / ${'document.querySelector("[data-momentum]").getBoundingClientRect().width'}; return Array.from(c.getContext('2d').getImageData(Math.round(${x} * k), Math.round(${y} * k), 1, 1).data); })()`;
 const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 
@@ -359,6 +368,9 @@ async function checkMomentum() {
 
       /* What it costs: with nothing touching it the loop stops (no frames, no callbacks), it wakes on a touch of the page with a small push, and the pointer pushes cost a frame budget. */
       if (x.full) {
+        // From the moment it is scrolled to: every scroll, resize and layout shift the page makes, the long frames with the
+        // scripts that made them, and the field's own count every 250 ms, so a miss says what woke it and when it rested.
+        await p.ev(DIAG_START);
         await p.ev(INTO_VIEW);
         if (!x.phone) await mouse(p.s, 'mouseMoved', 3, 3);
         await sleep(7000);
@@ -367,6 +379,7 @@ async function checkMomentum() {
         const q0 = await p.st(); const t1 = await task(); const w1 = Date.now(); await sleep(5000); const idle = ((await task()) - t1) / ((Date.now() - w1) / 1000);
         const q1 = await p.st();
         const rp = await p.ev(PROBE);
+        result(`momentum (${label}): [report] what the page did from the scroll to the end of the rest window (ms from the scroll)`, true, await p.ev(DIAG_END));
         await shot(browser, p.s, `${name}-idle`);
         result(`momentum (${label}): left alone the field rests: no frames and no animation callbacks for 5 s, and the stage stays drawn`,
           q1.ticks === q0.ticks && q1.frames === q0.frames && q1.ticks > 0 && rp.lit > 0.05, { ticks: [q0.ticks, q1.ticks], frames: [q0.frames, q1.frames], busy: [q0.why, q1.why], kick: [+q0.kick.toFixed(3), +q1.kick.toFixed(3)], lit: +rp.lit.toFixed(3), restShareOfOneCore: +idle.toFixed(3) });

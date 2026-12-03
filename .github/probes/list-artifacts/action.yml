@@ -1,0 +1,5 @@
+name: List artifacts like deploy-pages does
+description: Asks the artifact service which artifacts named github-pages this run has, every 100 ms for ten seconds, and prints how the answer changes.
+runs:
+  using: node24
+  main: index.js

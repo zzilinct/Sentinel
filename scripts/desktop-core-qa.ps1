@@ -762,17 +762,27 @@ if ($Part -eq 'use') {
   # the same files cost anywhere else. The control is the same 3000 files made in the runner's temp folder, which
   # Sentinel does not watch; each window is 20 s, with 20 s of rest between them.
   function Cpu { return (Get-Process Sentinel -ErrorAction SilentlyContinue | Measure-Object CPU -Sum).Sum }
+  # The same, by process kind (main, renderer, gpu-process, utility), so a cost says which part of the app paid it.
+  function CpuBy {
+    $kind = @{}
+    foreach ($w in (Get-CimInstance Win32_Process -Filter "Name='Sentinel.exe'")) { $kind[[int]$w.ProcessId] = if ("$($w.CommandLine)" -match '--type=([\w-]+)') { $Matches[1] } else { 'main' } }
+    $by = @{}
+    foreach ($p in (Get-Process Sentinel -ErrorAction SilentlyContinue)) { $k = if ($kind.ContainsKey($p.Id)) { $kind[$p.Id] } else { 'other' }; $by[$k] = [double]$by[$k] + $p.CPU }
+    return $by
+  }
+  function CpuDiff($a, $b) { return (($b.Keys | Sort-Object | ForEach-Object { '{0} {1:N2}' -f $_, ([double]$b[$_] - [double]$a[$_]) }) -join ', ') }
   function MakeTree($root) { foreach ($d in 1..30) { $dir = Join-Path $root "d$d"; New-Item -ItemType Directory -Force $dir | Out-Null; foreach ($f in 1..100) { [IO.File]::WriteAllText((Join-Path $dir "f$f.txt"), 'x') } } }
   $control = Join-Path $env:RUNNER_TEMP 'controltree'
   $rest0 = Cpu; Start-Sleep 20; $cpuRest = (Cpu) - $rest0
-  $c0 = Cpu; MakeTree $control; Start-Sleep 20; $cpuControl = (Cpu) - $c0
+  $c0 = Cpu; $cb0 = CpuBy; MakeTree $control; Start-Sleep 20; $cpuControl = (Cpu) - $c0; $byControl = CpuDiff $cb0 (CpuBy)
   Start-Sleep 20
   $desk = Join-Path $env:USERPROFILE 'Desktop\bigtree'
   $scansBefore = ([regex]::Matches((AppLog), 'download scanned:')).Count
-  $d0 = Cpu; MakeTree $desk; Start-Sleep 20; $cpuDesk = (Cpu) - $d0
+  $d0 = Cpu; $db0 = CpuBy; MakeTree $desk; Start-Sleep 20; $cpuDesk = (Cpu) - $d0; $byDesk = CpuDiff $db0 (CpuBy)
   $scansAfter = ([regex]::Matches((AppLog), 'download scanned:')).Count
   $extra = $cpuDesk - $cpuControl
   Check 'arrival-big-tree-quiet' ($scansAfter -eq $scansBefore -and $extra -lt 1.5) ("3000 small files: {0} scans; processor time across Sentinel in 20 s: {1:N2} s at rest, {2:N2} s with the files made in an unwatched folder, {3:N2} s on the Desktop (the watch adds {4:N2} s)" -f ($scansAfter - $scansBefore), $cpuRest, $cpuControl, $cpuDesk, $extra)
+  Check 'arrival-big-tree-by-process' $true "processor time by process kind, s: unwatched folder: $byControl; Desktop: $byDesk"
   Remove-Item $desk, $control -Recurse -Force -ErrorAction SilentlyContinue
   HideApp
 
