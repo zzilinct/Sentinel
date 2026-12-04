@@ -52,31 +52,91 @@ function watch(dir, recursive, onFile, onError = () => {}) {
   const sub = { onFile, onError };
   let entry = watches.get(dir);
   if (!entry) {
-    const handler = (event, filename) => {
+    entry = { watcher: null, subs: new Set(), recursive, windowAt: 0, count: 0, lastEvent: 0, calmSince: 0, timer: null };
+    const e = entry;
+    e.handler = (event, filename) => {
       if (!filename) return;
+      const now = Date.now();
+      e.lastEvent = now;
+      // Windows reports every create, size change and write of every file under a recursive watch, about 0.6 ms of the
+      // main process each (measured in the app: 1.5 s for 3000 small files made on the Desktop, 0.06 s for the same files
+      // in a folder nobody watches). A tree of thousands of files being written is an archive or a build: the watch
+      // narrows to the folder itself until it has been quiet, and then looks at what arrived (sweep), once.
+      if (e.recursive && tune.burst) {
+        if (now - e.windowAt > tune.burstMs) { e.windowAt = now; e.count = 0; }
+        if (++e.count > tune.burst) { narrow(dir, e); return; }
+      }
       const name = String(filename);
       const nested = /[\\/]/.test(name);
       if (nested && !nestedAccepted(name)) return;
       const full = path.join(dir, name);
-      for (const s of entry.subs) s.onFile(full);
+      for (const s of e.subs) s.onFile(full);
     };
-    let watcher;
-    try { watcher = fs.watch(dir, { persistent: true, recursive }, handler); } catch (err) {
-      if (!recursive) throw err;
-      watcher = fs.watch(dir, { persistent: true }, handler);   // a platform that cannot watch subfolders: this folder only
-    }
-    watcher.on('error', () => { const e = watches.get(dir); close(dir); if (e) for (const s of e.subs) s.onError(); });
-    entry = { watcher, subs: new Set() };
+    open(dir, entry, recursive);
+    entry.watcher.on('error', () => { const gone = watches.get(dir); close(dir); if (gone) for (const s of gone.subs) s.onError(); });
     watches.set(dir, entry);
   }
   entry.subs.add(sub);
   return () => { entry.subs.delete(sub); if (!entry.subs.size && watches.get(dir) === entry) close(dir); };
 }
 
+function open(dir, entry, recursive) {
+  try { entry.watcher = fs.watch(dir, { persistent: true, recursive }, entry.handler); entry.recursive = recursive; } catch (err) {
+    if (!recursive) throw err;
+    entry.watcher = fs.watch(dir, { persistent: true }, entry.handler);   // a platform that cannot watch subfolders: this folder only
+    entry.recursive = false;
+  }
+}
+
+// How much is too much, and how long a quiet folder has to be left alone before the subfolders are watched again.
+const tune = { burst: 400, burstMs: 2000, quietMs: 10000, tickMs: 2000 };
+
+function narrow(dir, entry) {
+  try { entry.watcher.close(); } catch { /* closed */ }
+  entry.calmSince = Date.now();
+  try { open(dir, entry, false); } catch { const subs = [...entry.subs]; close(dir); for (const s of subs) s.onError(); return; }
+  entry.watcher.on('error', () => { const gone = watches.get(dir); close(dir); if (gone) for (const s of gone.subs) s.onError(); });
+  entry.timer = setInterval(() => {
+    if (Date.now() - entry.lastEvent < tune.quietMs) return;
+    clearInterval(entry.timer); entry.timer = null;
+    try { entry.watcher.close(); } catch { /* closed */ }
+    entry.windowAt = 0; entry.count = 0;
+    try { open(dir, entry, true); } catch { const subs = [...entry.subs]; close(dir); for (const s of subs) s.onError(); return; }
+    entry.watcher.on('error', () => { const gone = watches.get(dir); close(dir); if (gone) for (const s of gone.subs) s.onError(); });
+    sweep(dir, entry, entry.calmSince - 2000);
+  }, tune.tickMs);
+  entry.timer.unref();
+}
+
+const SWEEP_LOOKED_AT = 20000;   // entries, at most: a sweep of an enormous tree must not become the cost it avoids
+
+/** What arrived under `dir` while only the folder itself was watched: programs and scripts newer than `since`. */
+async function sweep(dir, entry, since) {
+  let looked = 0;
+  const todo = [[dir, 0]];
+  while (todo.length && looked < SWEEP_LOOKED_AT) {
+    const [here, depth] = todo.pop();
+    let items;
+    try { items = await fs.promises.readdir(here, { withFileTypes: true }); } catch { continue; }
+    if (watches.get(dir) !== entry) return;   // stopped meanwhile
+    for (const it of items) {
+      if (++looked > SWEEP_LOOKED_AT) break;
+      const full = path.join(here, it.name);
+      const relative = path.relative(dir, full);
+      if (SKIPPED.test(relative)) continue;
+      if (it.isDirectory()) { if (depth < MAX_DEPTH) todo.push([full, depth + 1]); continue; }
+      if (depth === 0 || !PROGRAM.test(it.name)) continue;   // the folder's own files were watched all along
+      let st;
+      try { st = await fs.promises.stat(full); } catch { continue; }
+      if (st.mtimeMs >= since && nestedAccepted(relative)) for (const s of entry.subs) s.onFile(full);
+    }
+  }
+}
+
 function close(dir) {
   const e = watches.get(dir);
   watches.delete(dir);
-  if (e) try { e.watcher.close(); } catch { /* closed */ }
+  if (e) { clearInterval(e.timer); try { e.watcher.close(); } catch { /* closed */ } }
 }
 
 /* ------------------------------------------------------------ where browsers save */
@@ -138,4 +198,4 @@ async function saveFolders({ exclude = [], local = process.env.LOCALAPPDATA, roa
   return found.slice(0, 3);
 }
 
-module.exports = { watch, saveFolders, PROGRAM, _test: { nestedAccepted, savedBy, usable, reset: () => nestedSeen.clear() } };
+module.exports = { watch, saveFolders, PROGRAM, _test: { nestedAccepted, savedBy, usable, tune, narrowed: (d) => Boolean(watches.get(d) && watches.get(d).timer), reset: () => nestedSeen.clear() } };

@@ -85,3 +85,34 @@ test('one watch serves both modules: a program unpacked into a subfolder is hear
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('a burst of thousands of writes narrows the watch, and the program that arrived in it is still heard once it is quiet', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-arr-'));
+  const heard = [];
+  const old = { ...arrival._test.tune };
+  Object.assign(arrival._test.tune, { burst: 60, burstMs: 5000, quietMs: 1500, tickMs: 100 });
+  const stop = arrival.watch(dir, true, (f) => heard.push(path.relative(dir, f)));
+  try {
+    reset();
+    fs.mkdirSync(path.join(dir, 'tree', 'deep'), { recursive: true });
+    for (let i = 0; i < 300; i++) { fs.writeFileSync(path.join(dir, 'tree', `f${i}.txt`), 'x'); if (i % 10 === 9) await new Promise((r) => setTimeout(r, 2)); }   // paced: a sync flood overflows Windows' small event buffer
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(arrival._test.narrowed(dir), true, 'the burst narrowed the watch to the folder itself');
+    const burstEnded = heard.length;
+    fs.writeFileSync(path.join(dir, 'tree', 'deep', 'run.bat'), 'x');   // arrives while only the folder is watched
+    for (let i = 0; i < 300; i++) { fs.writeFileSync(path.join(dir, 'tree', `g${i}.txt`), 'x'); if (i % 10 === 9) await new Promise((r) => setTimeout(r, 2)); }
+    const until = Date.now() + 8000;
+    while (Date.now() < until && !heard.includes(path.join('tree', 'deep', 'run.bat'))) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(heard.includes(path.join('tree', 'deep', 'run.bat')), `the program was heard after the quiet: ${heard.length} heard, ${burstEnded} before it`);
+    assert.ok(!heard.some((h) => h.endsWith('.txt') && /[\/]/.test(h)), 'no text file inside a subfolder was passed on');
+    // And the subfolders are watched again: a program written now is heard at once.
+    fs.writeFileSync(path.join(dir, 'tree', 'deep', 'again.exe'), 'x');
+    const until2 = Date.now() + 5000;
+    while (Date.now() < until2 && !heard.includes(path.join('tree', 'deep', 'again.exe'))) await new Promise((r) => setTimeout(r, 50));
+    assert.ok(heard.includes(path.join('tree', 'deep', 'again.exe')), 'the subfolders are watched again');
+  } finally {
+    stop();
+    Object.assign(arrival._test.tune, old);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
