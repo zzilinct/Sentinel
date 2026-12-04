@@ -113,6 +113,46 @@ test('a change of colour: it falls to the floor, turns there from the floor up, 
   assert.ok(s.off.every((v) => v === 0) && s.tone.every((v) => v === 0), 'home, and the colour is the new one (tone resets)');
 });
 
+// The owner (1.22.3): after a press "it will just warp ... it makes an empty space around your cursor without physics". The
+// grains that had risen were held by the rise's stiff spring, so a pointer only pushed a hole in them. A grain struck once
+// it is rising or home again flies as far as one struck at rest, and the change still ends with every grain home.
+test('struck as it rises or once it is home mid change, a grain flies as it does at rest, and the change still ends', () => {
+  const sweep = (s) => {
+    let far = 0;
+    for (let f = 0; f < 90; f++) {
+      if (f < 24) hit(s, [-0.8 + 1.6 * f / 24, 0, 5], FRONT[1], [4, 0, 0], 1 / 60);
+      step(s, 1 / 60);
+      for (let i = 0; i < s.n; i++) far = Math.max(far, Math.hypot(s.off[i * 3], s.off[i * 3 + 1], s.off[i * 3 + 2]));
+    }
+    return far;
+  };
+  const rest = mask().s;
+  const atRest = sweep(rest);
+  for (const at of [1.25, 1.9]) {
+    const { s } = mask();
+    release(s);
+    while (s.T < at) step(s, 1 / 60);
+    assert.ok(s.sw, `still changing at ${at} s`);
+    const far = sweep(s);
+    assert.ok(far > atRest * 0.8, `struck at ${at} s into the change a grain flies ${far.toFixed(2)}, at rest ${atRest.toFixed(2)}`);
+    let T = 0;
+    while (s.sw && T < 10) { step(s, 1 / 60); T += 1 / 60; }
+    assert.ok(s.ended && T < 5, `the change still ends (${T.toFixed(2)} s later)`);
+    assert.ok(s.off.every((v) => v === 0), 'and every grain is home');
+  }
+});
+
+test('after a change of colour the back of the mask is out of reach again', () => {
+  const { s } = mask();
+  release(s);
+  settle(s, 900);
+  assert.ok(s.ended);
+  for (let i = 0; i < 12; i++) { hit(s, FRONT[0], FRONT[1], [0, 0, 0], 1 / 60); step(s, 1 / 60); }
+  let behind = 0;
+  for (let i = 0; i < s.n; i++) if (s.q[i * 3 + 2] < -0.5 && Math.abs(s.off[i * 3]) + Math.abs(s.off[i * 3 + 1]) + Math.abs(s.off[i * 3 + 2]) > 0.05) behind++;
+  assert.strictEqual(behind, 0, `${behind} grains on the back were knocked through the mask`);
+});
+
 test('a pointer can knock a fallen heap about mid change, and nothing goes round twice', () => {
   const { s } = mask(4000);
   release(s);

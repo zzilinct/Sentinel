@@ -103,7 +103,8 @@ function hit(s, o, d, vel, dt, R = s.R) {
   for (let i = 0; i < s.m; i++) {
     const i3 = i * 3;
     // What faces away from the pointer is behind the mask: it cannot be reached (a fallen grain can, from any side).
-    if (!s.st[i] && q[i3] * d[0] + q[i3 + 1] * d[1] + q[i3 + 2] * d[2] > 0.2) continue;
+    // (A grain back home after a change of colour is part of the mask again.)
+    if (!(s.st[i] === 1 && s.T < s.up[i]) && q[i3] * d[0] + q[i3 + 1] * d[1] + q[i3 + 2] * d[2] > 0.2) continue;
     const x = p[i3] + off[i3] - o[0];
     const y = p[i3 + 1] + off[i3 + 1] - o[1];
     const z = p[i3 + 2] + off[i3 + 2] - o[2];
@@ -119,6 +120,9 @@ function hit(s, o, d, vel, dt, R = s.R) {
     v[i3 + 1] += (py / r * A + d[1] * A * 0.35 + A * 0.3 + vel[1] * CARRY) * k;
     v[i3 + 2] += (pz / r * A + d[2] * A * 0.35 + vel[2] * CARRY) * k;
     heat[i] = Math.max(heat[i], Math.min(1, f * 4));
+    // Mid change of colour, a grain that is rising or already home leaves the change and flies as any knocked grain does
+    // (st 3). Held by the rise's stiff spring it only shuffled aside, an empty space round the pointer with no spray (1.22.3).
+    if (s.sw && (s.st[i] === 2 || (s.st[i] === 1 && s.T >= s.up[i]))) s.st[i] = 3;
     wake(s, i);
     moved++;
   }
@@ -159,6 +163,8 @@ function step(s, dt) {
     const i3 = i * 3;
     if (i >= s.m) { off[i3] = off[i3 + 1] = off[i3 + 2] = vel[i3] = vel[i3 + 1] = vel[i3 + 2] = heat[i] = 0; on[i] = 0; continue; }
     let rising = false;
+    // A grain knocked out of a change of colour (st 3): it moves as a knocked grain, below.
+    const free = !sw || st[i] === 3;
     if (sw) {
       if (T < rel[i]) { act[w++] = i; continue; }
       if (!st[i]) {
@@ -167,15 +173,15 @@ function step(s, dt) {
         vel[i3 + 1] += s.rand() * 0.12 * H;
         vel[i3 + 2] += (s.rand() - 0.5) * 0.14 * H;
       }
-      rising = T >= up[i];
+      rising = !free && T >= up[i];
       const u = (T - cs[i]) / CHANGE_LEN;
       tone[i] = u >= 1 ? 1 : u > 0 ? u : 0;
       // Loose grains glint while they fall and the bright front goes out as they rise.
-      if (!rising) heat[i] = Math.max(heat[i], 0.6);
+      if (!rising && !free) heat[i] = Math.max(heat[i], 0.6);
     }
     let ax; let ay; let az; let c;
     if (rising) { ax = -SPRING * off[i3]; ay = -SPRING * off[i3 + 1]; az = -SPRING * off[i3 + 2]; c = DRAG; }
-    else if (sw) { ax = 0; ay = -s.g; az = 0; c = 0; }
+    else if (!free) { ax = 0; ay = -s.g; az = 0; c = 0; }
     else {
       // A knocked grain: weakly held while it is bright, so it drifts and falls a little, then comes home.
       const h = heat[i];
@@ -184,8 +190,8 @@ function step(s, dt) {
     }
     vel[i3] += (ax - c * vel[i3]) * dt; vel[i3 + 1] += (ay - c * vel[i3 + 1]) * dt; vel[i3 + 2] += (az - c * vel[i3 + 2]) * dt;
     off[i3] += vel[i3] * dt; off[i3 + 1] += vel[i3 + 1] * dt; off[i3 + 2] += vel[i3 + 2] * dt;
-    if (heat[i] > 0 && (!sw || rising)) heat[i] = Math.max(0, heat[i] - dt / HEAT_LIFE);
-    if (sw && !rising) {
+    if (heat[i] > 0 && (free || rising)) heat[i] = Math.max(0, heat[i] - dt / HEAT_LIFE);
+    if (!free && !rising) {
       // On the floor: a small bounce, then it lies there.
       if (p[i3 + 1] + off[i3 + 1] <= yl[i]) {
         off[i3 + 1] = yl[i] - p[i3 + 1];
@@ -194,7 +200,7 @@ function step(s, dt) {
         vel[i3] *= damp; vel[i3 + 2] *= damp;
       }
     } else if (p[i3 + 1] + off[i3 + 1] < s.floor) { off[i3 + 1] = s.floor - p[i3 + 1]; vel[i3 + 1] = 0; }
-    if ((!sw || rising) && heat[i] === 0
+    if ((free || rising) && heat[i] === 0
       && Math.abs(off[i3]) + Math.abs(off[i3 + 1]) + Math.abs(off[i3 + 2]) < 0.0012 * H
       && Math.abs(vel[i3]) + Math.abs(vel[i3 + 1]) + Math.abs(vel[i3 + 2]) < 0.016 * H) {
       off[i3] = off[i3 + 1] = off[i3 + 2] = vel[i3] = vel[i3 + 1] = vel[i3 + 2] = 0;
