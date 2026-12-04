@@ -86,6 +86,9 @@ const model = (name) => {
 // Sentinel's studio, as the stills are lit (masks.py --env): the panorama of its softboxes and cards, prefiltered once
 // for every roughness. The metal reflects what the stills' metal reflects, not three.js's grey room.
 const studios = new Map();
+// What each mask's build cost, step by step, in ms (for the site's checks, scripts/verify-web/64-points-ready.js).
+const builds = [];
+const since = (t) => Math.round((performance.now() - t) * 10) / 10;
 const studio = (name) => {
   // 'room': three.js's white studio room (softbox panels over grey walls), built here, not fetched: the falling mask's.
   if (name === 'room' && !studios.has(name)) {
@@ -95,7 +98,9 @@ const studio = (name) => {
   }
   if (!studios.has(name)) {
     studios.set(name, new HDRLoader().loadAsync(`${BASE}studio-${name}.hdr`).then((tex) => {
+      const t = performance.now();
       const env = shared.pmrem.fromEquirectangular(tex).texture;
+      builds.push({ studio: name, pmrem: since(t) });
       tex.dispose();
       return env;
     }));
@@ -249,10 +254,13 @@ function bake(m) {
 }
 
 // The particles of the mask m (its model), coloured as material (the mask's live colour); null if it cannot be made.
-function particles(m, material, camera) {
+function particles(m, material, camera, B) {
+  let t = performance.now();
   const baked = bake(m);
   if (!baked) return null;
+  B.bake = since(t); t = performance.now();
   const smp = sample(baked.pos, baked.nrm, baked.index, POINTS_MAX);
+  B.sample = since(t); t = performance.now();
   const s = make(smp.p, smp.q);
   const geo = new BufferGeometry();
   const seed = new Float32Array(s.n);
@@ -271,6 +279,7 @@ function particles(m, material, camera) {
   const dots = new Points(geo, new ShaderMaterial({ uniforms, vertexShader: POINT_VERT, fragmentShader: POINT_FRAG }));
   dots.frustumCulled = false;
   m.add(dots);
+  B.make = since(t);
   // Nothing under the grains: the model's own surface is not drawn.
   baked.mesh.visible = false;
   let sw = false;
@@ -379,8 +388,13 @@ function particles(m, material, camera) {
     },
     info: () => {
       let away = 0;
-      for (let i = 0; i < s.m; i++) if (Math.abs(s.off[i * 3]) + Math.abs(s.off[i * 3 + 1]) + Math.abs(s.off[i * 3 + 2]) > 0.03 * s.H) away++;
-      return { n: s.m, max: s.n, lastMs: Math.round(cost * 100) / 100, active: s.na, away, hits: s.hits, switching: sw, T: s.T, under: baked.mesh.visible, tilt: [uniforms.uTilt.value.x, uniforms.uTilt.value.y] };
+      let far = 0;   // the farthest grain from home, in model heights
+      for (let i = 0; i < s.m; i++) {
+        const o = Math.abs(s.off[i * 3]) + Math.abs(s.off[i * 3 + 1]) + Math.abs(s.off[i * 3 + 2]);
+        if (o > 0.03 * s.H) away++;
+        if (o > far) far = o;
+      }
+      return { n: s.m, far: Math.round((far / s.H) * 1000) / 1000, max: s.n, lastMs: Math.round(cost * 100) / 100, active: s.na, away, hits: s.hits, switching: sw, T: s.T, under: baked.mesh.visible, tilt: [uniforms.uTilt.value.x, uniforms.uTilt.value.y] };
     }
   };
   hearPunch();
@@ -484,6 +498,8 @@ async function build(el) {
   const geom = GEOMETRY[kind] || 'scam';
   const S = renderer();
   if (!S) return null;   // no WebGL: the still render stays
+  const B = { kind, points: el.hasAttribute('data-points'), t0: performance.now() };
+  builds.push(B);
   // Sharp on a high-density screen without drawing every physical pixel of it.
   const dpr = Math.min(devicePixelRatio || 1, 1.5);
   const lay = el.dataset.pose === 'lay';
@@ -539,7 +555,8 @@ async function build(el) {
       o.material = material;
     });
     holder.add(m);
-    if (el.hasAttribute('data-points')) { try { pts = particles(m, material, camera); } catch { pts = null; } }
+    B.load = since(B.t0);
+    if (el.hasAttribute('data-points')) { try { pts = particles(m, material, camera, B); } catch { pts = null; } }
     // Without particles (a graphics card that cannot run them) a plate keeps its still picture rather than show a plain model.
     if (el.hasAttribute('data-points') && !pts) return null;
     if (fall) {
@@ -661,11 +678,14 @@ async function build(el) {
     // toward pastel. Its own material, so its shader is built once for this and never rebuilt.
     const tone = r.toneMapping;
     if (fall) r.toneMapping = NeutralToneMapping;
+    const t = performance.now();
     r.render(scene, camera);
     r.toneMapping = tone;
+    const t1 = performance.now();
     ctx.clearRect(0, 0, w, h);
     // WebGL counts rows from the bottom: this mask's picture is the bottom-left w x h of the shared surface.
     ctx.drawImage(r.domElement, 0, S.h - h, w, h, 0, 0, w, h);
+    if (!shown) { B.render = since(t); B.copy = since(t1); B.drawn = since(B.t0); }
     mask.draws++;
     if (pts) pts.time(performance.now() - stepAt, moved);
     if (!shown) { shown = true; requestAnimationFrame(() => el.classList.add('mask3d--ready')); }
@@ -829,6 +849,6 @@ window.SentinelMask3D = {
   mount, get: (el) => masks.get(el) || null, scan: start, FINISH: Object.keys(FINISH),
   // For the site's checks (scripts/verify-web/45-mask-rest.js): whether the masks rest, and how often each (or el's) was
   // drawn.
-  state: (el) => ({ resting: performance.now() > awakeUntil, ticks, masks: [...all].filter((m) => !el || m.el === el).map((m) => ({ kind: m.el.dataset.mask3d, draws: m.draws, onScreen: m.onScreen(), points: m.points(), pose: m.pose && m.pose() })) })
+  state: (el) => ({ resting: performance.now() > awakeUntil, ticks, builds: builds.map((b) => ({ ...b, t0: Math.round(b.t0) })), masks: [...all].filter((m) => !el || m.el === el).map((m) => ({ kind: m.el.dataset.mask3d, draws: m.draws, onScreen: m.onScreen(), points: m.points(), pose: m.pose && m.pose() })) })
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
