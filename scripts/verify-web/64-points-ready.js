@@ -5,10 +5,11 @@
  *               like it makes an empty space around your cursor without physics", and "the particles need a second or two to
  *               fully load and before it loads, it will have the warp effect instead of the particle hit"). On a computer (a
  *               mouse) and a 360 px phone (a finger):
- *   (a) building a mask never holds the page in one long frame: every long animation frame the browser reports from the
+ *   (a) building a mask never holds the page in one long frame: in every long animation frame the browser reports from the
  *       page's load until every mask on the home page is built (the page is scrolled through to build them, as a reader
- *       does) is under LONG_MS, and so is every gap between the page's own frames. A mask's build used to be one frame
- *       of 0.9 to 1.75 s on this runner (verify-web motion, run 47220969015).
+ *       does), the masks' script ran for less than LONG_MS. A mask's build used to be one frame of 0.9 to 1.95 s on this
+ *       runner (verify-web motion, run 47220969015; points-ready, run 47409054804). The longest frames and the longest
+ *       gaps between the page's frames, whoever made them, are reported.
  *   (b) a pointer sweeping the scam plate from the moment it is scrolled to knocks grains away within READY_MS (the time
  *       to the first knocked grains and to the canvas being shown are reported).
  *   (c) a severity press, and the pointer sweeping the mask as it rises and stands home again while the change is still
@@ -21,9 +22,12 @@ const fs = require('fs');
 const path = require('path');
 const { STATIC, OUT, sleep, result, serveFiles, launch, evalIn, openPage, goto } = require('./_shared');
 
-// The longest frame a mask's build may cause, in ms. On this runner (software WebGL, no graphics card) the page's own
-// frames with no mask in them reach about 200 ms (reveal.js 182 ms, ScrollTrigger 140 ms in run 47220969015), and a mask
-// build was 900 to 1750 ms; LONG_MS sits above the first and well under the second.
+// The most time the masks' script may take in one frame, in ms (each long animation frame's scripts say how long each
+// file ran, a wait for the graphics card included). On this runner (software WebGL, no graphics card) a mask's ordinary
+// frame takes up to about 150 ms (a 3D mask drawn and copied out, 67 + 67 ms in run 47410263904), and the page's own
+// frames with no mask in them reach 180 ms after load (reveal.js 182 ms in run 47220969015; boot.js before load, 517 to
+// 583 ms in run 47409054804, is not the masks'). A mask's build was 1083 to 1951 ms of one frame (runs 47409054804 and
+// 47410263904). LONG_MS sits well above the first and well under the last.
 const LONG_MS = 400;
 // From the plate scrolled to, grains knocked by a pointer that has been sweeping it all along.
 const READY_MS = 3000;
@@ -37,7 +41,7 @@ const INFO = `(window.SentinelMask3D && window.SentinelMask3D.get(${ART}) ? wind
 // between the page's frames, and a sampler of the scam plate the check turns on.
 const RECORD = `(() => {
   const R = window.__ready = { loaf: [], gaps: [], samples: [], film: [], filming: false };
-  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) R.loaf.push([Math.round(e.startTime), Math.round(e.duration), (e.scripts || []).map((s) => String(s.sourceURL || '').split('/').pop() + ':' + Math.round(s.duration) + ':' + (s.invokerType || '')).join(' ')]); }).observe({ type: 'long-animation-frame', buffered: true }); } catch (e) { R.noLoaf = String(e); }
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) { const sc = e.scripts || []; R.loaf.push([Math.round(e.startTime), Math.round(e.duration), sc.map((s) => String(s.sourceURL || '').split('/').pop() + ':' + Math.round(s.duration) + ':' + (s.invokerType || '')).join(' '), Math.round(sc.filter((s) => /mask3d\\.js/.test(s.sourceURL || '')).reduce((t, s) => t + s.duration, 0))]); } }).observe({ type: 'long-animation-frame', buffered: true }); } catch (e) { R.noLoaf = String(e); }
   let last = 0; const f = (t) => { if (last && t - last > 50) R.gaps.push([Math.round(last), Math.round(t - last)]); last = t; requestAnimationFrame(f); }; requestAnimationFrame(f);
   R.sample = (on) => { clearInterval(R.timer); if (!on) return; R.timer = setInterval(() => {
     const el = ${ART}; const p = ${INFO};
@@ -103,15 +107,16 @@ async function checkPointsReady() {
       for (let y = 0; y < height; y += Math.round(x.h * 0.6)) { await ev(`scrollTo(0, ${y}); true`); await sleep(300); }
       const want = await ev("document.querySelectorAll('[data-mask3d]').length");
       let built = [];
-      for (let i = 0; i < 80; i++) { built = (await ev('window.SentinelMask3D.state().builds')).filter((q) => q.kind); if (built.filter((q) => q.drawn !== undefined).length >= want) break; await sleep(250); }
+      for (let i = 0; i < 80; i++) { built = (await ev('window.SentinelMask3D.state().builds || []')).filter((q) => q.kind); if (built.filter((q) => q.drawn !== undefined).length >= want) break; await sleep(250); }
       await sleep(1000);
       const rec = await ev('({ loaf: window.__ready.loaf, gaps: window.__ready.gaps, noLoaf: window.__ready.noLoaf, parallelCompile: window.SentinelMask3D.state().parallel, studios: window.SentinelMask3D.state().builds.filter((q) => q.studio) })');
       const longest = rec.loaf.slice().sort((a, b) => b[1] - a[1]);
+      const byMasks = rec.loaf.slice().sort((a, b) => b[3] - a[3]);
       const gaps = rec.gaps.slice().sort((a, b) => b[1] - a[1]);
-      const worst = Math.max(longest.length ? longest[0][1] : 0, gaps.length ? gaps[0][1] : 0);
-      result(`points-ready (${x.id}): from the page's load until its ${want} masks are built, no frame is ${LONG_MS} ms or longer`,
+      const worst = byMasks.length ? byMasks[0][3] : 0;
+      result(`points-ready (${x.id}): from the page's load until its ${want} masks are built, the masks never hold a frame for ${LONG_MS} ms or more`,
         !rec.noLoaf && built.filter((q) => q.drawn !== undefined).length >= want && worst < LONG_MS,
-        { longestFrameMs: worst, longFrames: longest.slice(0, 6), longestGaps: gaps.slice(0, 6), builds: built, studios: rec.studios, parallelCompile: rec.parallelCompile, noLoaf: rec.noLoaf });
+        { longestMaskTimeInOneFrameMs: worst, framesWithMostMaskTime: byMasks.slice(0, 4), longestFrames: longest.slice(0, 5), longestGaps: gaps.slice(0, 5), builds: built, studios: rec.studios, parallelCompile: rec.parallelCompile, noLoaf: rec.noLoaf });
 
       /* (c) A sweep at rest, then a press and the same sweep while the change finishes. */
       await ev(`${ART}.scrollIntoView({ block: 'center', behavior: 'instant' }); true`);

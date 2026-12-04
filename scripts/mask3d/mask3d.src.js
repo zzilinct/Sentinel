@@ -26,7 +26,7 @@ import {
   WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, MeshPhysicalMaterial, Color, Group, Mesh, PlaneGeometry,
   MeshBasicMaterial, AdditiveBlending, CanvasTexture, SpriteMaterial, Sprite, SRGBColorSpace, AgXToneMapping, DoubleSide, Box3,
   Points, BufferGeometry, BufferAttribute, DynamicDrawUsage, ShaderMaterial, Matrix4, Matrix3, Vector3, NeutralToneMapping,
-  OrthographicCamera, WebGLRenderTarget, BoxGeometry, BackSide
+  OrthographicCamera, WebGLRenderTarget, BoxGeometry, BackSide, HalfFloatType
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -112,17 +112,26 @@ async function prefilterer(size, scene) {
       // (Prefiltering a scene draws a box behind it first: the prefilterer's own, as it would make it.)
       else p._backgroundBox = new Mesh(new BoxGeometry(), new MeshBasicMaterial({ name: 'PMREM.Background', side: BackSide, depthWrite: false, depthTest: false }));
       const own = new Group();
-      if (scene) own.add(p._backgroundBox);
-      for (const m of [p._blurMaterial, p._ggxMaterial, p._equirectMaterial]) if (m) own.add(new Mesh(new BufferGeometry(), m));
-      // As the prefilterer draws them: into a target of its own (no tone mapping, the working colour space).
-      const target = new WebGLRenderTarget(1, 1);
+      for (const m of [p._blurMaterial, p._ggxMaterial, p._equirectMaterial]) if (m) own.add(new Mesh(p._lodMeshes[1].geometry, m));
+      // As the prefilterer draws them: into half-float targets of its own (no tone mapping, the working colour space), the
+      // scene's with a depth buffer.
+      const flat = new WebGLRenderTarget(1, 1, { type: HalfFloatType, depthBuffer: false });
+      const deep = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
       const was = r.getRenderTarget();
-      r.setRenderTarget(target);
-      const jobs = [r.compileAsync(own, FLAT)];
-      if (scene) jobs.push(r.compileAsync(scene, CUBE));
-      r.setRenderTarget(was);
+      const into = (target, fn) => { r.setRenderTarget(target); fn(); r.setRenderTarget(was); };
+      const jobs = [];
+      into(flat, () => jobs.push(r.compileAsync(own, FLAT)));
+      if (scene) into(deep, () => jobs.push(r.compileAsync(p._backgroundBox, CUBE), r.compileAsync(scene, CUBE)));
       await Promise.all(jobs);
-      target.dispose();
+      // Then each drawn once, tiny, and waited for: a shader's first draw makes the rest of its pipeline, which a computer
+      // without a graphics card does at length (see fence).
+      await fence();
+      into(flat, () => r.render(own, FLAT));
+      // (A scene's prefiltering also blurs and filters into its target with the depth buffer.)
+      if (scene) into(deep, () => { r.render(p._backgroundBox, CUBE); r.render(scene, CUBE); r.render(own, FLAT); });
+      await fence();
+      flat.dispose();
+      deep.dispose();
       return p;
     })());
   }
@@ -132,10 +141,12 @@ const studio = (name) => {
   // 'room': three.js's white studio room (softbox panels over grey walls), built here, not fetched: the falling mask's.
   if (name === 'room' && !studios.has(name)) {
     const room = new RoomEnvironment();
-    studios.set(name, prefilterer(256, room).then((p) => {
+    studios.set(name, prefilterer(256, room).then(async (p) => {
       const t = performance.now();
       const env = p.fromScene(room, 0.04).texture;
-      builds.push({ studio: name, pmrem: since(t) });
+      const ms = since(t);
+      await fence();
+      builds.push({ studio: name, pmrem: ms, done: since(t) });
       room.dispose();
       return env;
     }));
@@ -145,7 +156,10 @@ const studio = (name) => {
       const p = await prefilterer(tex.image.width / 4);
       const t = performance.now();
       const env = p.fromEquirectangular(tex).texture;
-      builds.push({ studio: name, pmrem: since(t) });
+      const ms = since(t);
+      // (Ready once the card has done it: until then the masks hold their frames, see fence.)
+      await fence();
+      builds.push({ studio: name, pmrem: ms, done: since(t) });
       tex.dispose();
       return env;
     }));
@@ -480,6 +494,32 @@ function renderer() {
   } catch { shared = null; }
   return shared;
 }
+/*
+ * The graphics card's queue. A computer drawing without a graphics card (or with a slow one) can be far behind the page,
+ * and anything that waits for it (a mask's frame copied out to its canvas, a new shader's first use) waits for all the work
+ * queued before it: a studio's prefiltering or a mask's first frame (which builds its pipeline) held the page still for up
+ * to 2 s in one frame (verify-web points-ready, run 47409054804). Work like that is followed by a fence, and until the card
+ * has passed it no mask copies a frame out: the masks hold their last frame for a moment instead of the page holding still.
+ * (WebGL 2's fences are asked without waiting; a WebGL 1 context has none and goes on as before.)
+ */
+const fences = [];
+function fence() {
+  const gl = shared.r.getContext();
+  if (!gl.fenceSync) return Promise.resolve();
+  const f = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+  gl.flush();
+  return new Promise((resolve) => { fences.push({ f, resolve }); wake(); });
+}
+// Whether the card has done everything fenced (and the fences it has passed let go).
+function caughtUp() {
+  if (!fences.length) return true;
+  const gl = shared.r.getContext();
+  for (let i = fences.length - 1; i >= 0; i--) {
+    const x = fences[i];
+    if (gl.getSyncParameter(x.f, gl.SYNC_STATUS) === gl.SIGNALED) { gl.deleteSync(x.f); fences.splice(i, 1); x.resolve(); }
+  }
+  return !fences.length;
+}
 // The drawing surface only grows (to the largest mask), so changing between masks never reallocates it.
 function fit(w, h) {
   if (w <= shared.w && h <= shared.h) return;
@@ -509,6 +549,8 @@ function tick(now) {
   raf = 0;
   ticks++;
   if (document.hidden || (shared && shared.lost)) return;
+  // The card is still busy with fenced work: no mask draws (see fence), and the next frame asks again.
+  if (shared && !caughtUp()) { wake(); return; }
   const resting = now > awakeUntil;
   const t = performance.now();
   let busy = false;
@@ -726,7 +768,8 @@ async function build(el) {
   let live = false;
   let moved = false;   // the grains moved this frame (not only the spin)
   let floatT = 0;   // a mask of particles: how long it has floated
-  const draw = () => {
+  // The mask drawn into this mask's corner of the shared surface.
+  const paint = () => {
     fit(w, h);
     if (pts) pts.sync();
     const r = S.r;
@@ -738,9 +781,13 @@ async function build(el) {
     // toward pastel. Its own material, so its shader is built once for this and never rebuilt.
     const tone = r.toneMapping;
     if (fall) r.toneMapping = NeutralToneMapping;
-    const t = performance.now();
     r.render(scene, camera);
     r.toneMapping = tone;
+  };
+  const draw = () => {
+    const r = S.r;
+    const t = performance.now();
+    paint();
     const t1 = performance.now();
     ctx.clearRect(0, 0, w, h);
     // WebGL counts rows from the bottom: this mask's picture is the bottom-left w x h of the shared surface.
@@ -831,6 +878,13 @@ async function build(el) {
       return !idle ? 2 : (!fixed || eyes) ? 1 : 0;
     }
   };
+  // The first frame drawn ahead, not copied out, and waited for (see fence): it builds the mask's pipeline, at length on a
+  // computer without a graphics card, while the page goes on. The mask is shown from its next frame.
+  await fence();
+  const tw0 = performance.now();
+  paint();
+  await fence();
+  B.warm = since(tw0);
   all.add(mask);
   stir();
 
