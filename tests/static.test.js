@@ -169,6 +169,9 @@ test('home masks: every rendered mask the pages point at exists, and anime.js lo
     const plate = home.slice(home.indexOf(`data-threat="${threat}">`), home.indexOf('</article>', home.indexOf(`data-threat="${threat}">`)));
     for (const tint of ['yellow', 'orange', 'red']) assert.ok(plate.includes(`data-tint="${tint}"`), `${threat} has no ${tint} render`);
     assert.equal((plate.match(/data-tint="[a-z]+"[^>]*class="is-on"/g) || []).length, 1, `${threat} shows exactly one colour`);
+    // Every mask's levels read as scam's do (the owner, 1.22.4: "keep the scam ones that are suspicious, likely, and confirmed").
+    const levels = [...plate.matchAll(/data-sev="([a-z]+)" style="--sc:var\(--([a-z]+)\)"[^>]*>([^<]+)</g)].map((m) => `${m[1]}/${m[2]}:${m[3]}`);
+    assert.deepEqual(levels, ['yellow/yellow:Suspicious', 'orange/orange:Likely', 'red/red:Confirmed'], `${threat}'s level buttons`);
   }
 });
 

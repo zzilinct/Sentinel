@@ -25,7 +25,8 @@
 import {
   WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, MeshPhysicalMaterial, Color, Group, Mesh, PlaneGeometry,
   MeshBasicMaterial, AdditiveBlending, CanvasTexture, SpriteMaterial, Sprite, SRGBColorSpace, AgXToneMapping, DoubleSide, Box3,
-  Points, BufferGeometry, BufferAttribute, DynamicDrawUsage, ShaderMaterial, Matrix4, Matrix3, Vector3, NeutralToneMapping
+  Points, BufferGeometry, BufferAttribute, DynamicDrawUsage, ShaderMaterial, Matrix4, Matrix3, Vector3, NeutralToneMapping,
+  OrthographicCamera, WebGLRenderTarget, BoxGeometry, BackSide
 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
@@ -89,17 +90,61 @@ const studios = new Map();
 // What each mask's build cost, step by step, in ms (for the site's checks, scripts/verify-web/64-points-ready.js).
 const builds = [];
 const since = (t) => Math.round((performance.now() - t) * 10) / 10;
+/*
+ * Prefiltering a studio (three.js's PMREMGenerator) builds shaders of its own. Built at their first use they held the page
+ * still for up to 1.9 s on a computer drawing without a graphics card (verify-web points-ready, run 47409054804), so they
+ * are built ahead and waited for without holding the page, as the masks' own are (KHR_parallel_shader_compile, see build).
+ * One prefilterer per size, as a prefilterer remakes its shaders whenever the size changes, and the studios are two sizes
+ * (the panoramas, 128 px wide, prefilter at 32; the room at 256). (three.js is pinned in build.js: the prefilterer's
+ * _setSize, _allocateTargets and its materials are its own, unexported, and read here as 0.186.1 has them.)
+ */
+const prefilterers = new Map();
+const FLAT = new OrthographicCamera(-1, 1, 1, -1, 0, 1);
+const CUBE = new PerspectiveCamera(90, 1, 0.1, 100);
+async function prefilterer(size, scene) {
+  if (!prefilterers.has(size)) {
+    prefilterers.set(size, (async () => {
+      const r = shared.r;
+      const p = new PMREMGenerator(r);
+      p._setSize(size);
+      p._allocateTargets().dispose();
+      if (!scene) p.compileEquirectangularShader();
+      // (Prefiltering a scene draws a box behind it first: the prefilterer's own, as it would make it.)
+      else p._backgroundBox = new Mesh(new BoxGeometry(), new MeshBasicMaterial({ name: 'PMREM.Background', side: BackSide, depthWrite: false, depthTest: false }));
+      const own = new Group();
+      if (scene) own.add(p._backgroundBox);
+      for (const m of [p._blurMaterial, p._ggxMaterial, p._equirectMaterial]) if (m) own.add(new Mesh(new BufferGeometry(), m));
+      // As the prefilterer draws them: into a target of its own (no tone mapping, the working colour space).
+      const target = new WebGLRenderTarget(1, 1);
+      const was = r.getRenderTarget();
+      r.setRenderTarget(target);
+      const jobs = [r.compileAsync(own, FLAT)];
+      if (scene) jobs.push(r.compileAsync(scene, CUBE));
+      r.setRenderTarget(was);
+      await Promise.all(jobs);
+      target.dispose();
+      return p;
+    })());
+  }
+  return prefilterers.get(size);
+}
 const studio = (name) => {
   // 'room': three.js's white studio room (softbox panels over grey walls), built here, not fetched: the falling mask's.
   if (name === 'room' && !studios.has(name)) {
     const room = new RoomEnvironment();
-    studios.set(name, Promise.resolve(shared.pmrem.fromScene(room, 0.04).texture));
-    room.dispose();
+    studios.set(name, prefilterer(256, room).then((p) => {
+      const t = performance.now();
+      const env = p.fromScene(room, 0.04).texture;
+      builds.push({ studio: name, pmrem: since(t) });
+      room.dispose();
+      return env;
+    }));
   }
   if (!studios.has(name)) {
-    studios.set(name, new HDRLoader().loadAsync(`${BASE}studio-${name}.hdr`).then((tex) => {
+    studios.set(name, new HDRLoader().loadAsync(`${BASE}studio-${name}.hdr`).then(async (tex) => {
+      const p = await prefilterer(tex.image.width / 4);
       const t = performance.now();
-      const env = shared.pmrem.fromEquirectangular(tex).texture;
+      const env = p.fromEquirectangular(tex).texture;
       builds.push({ studio: name, pmrem: since(t) });
       tex.dispose();
       return env;
@@ -297,6 +342,7 @@ function particles(m, material, camera, B) {
   const pv = new Vector3();
   const api = {
     s,
+    dots,
     // How many grains are drawn and moved; a grain grows with the fewer there are, so the mask stays covered.
     count(n) {
       const was = s.m;
@@ -424,7 +470,7 @@ function renderer() {
     r.outputColorSpace = SRGBColorSpace;
     r.setClearColor(0x000000, 0);
     r.autoClear = false;
-    shared = { r, pmrem: new PMREMGenerator(r), w: 0, h: 0, lost: false };
+    shared = { r, w: 0, h: 0, lost: false, parallel: r.extensions.has('KHR_parallel_shader_compile') };
     // A phone short of memory can take the context away: every mask goes back to its still picture.
     r.domElement.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
@@ -533,11 +579,14 @@ async function build(el) {
   pivot.position.x = frame.x;
 
   let eyes = null;
+  const points = el.hasAttribute('data-points');
   let pts = null;   // the particles of a mask with data-points
   let fallSize = 1;   // data-fall: the model's larger side, in its own units
   try {
-    const [src, env] = await Promise.all([model(geom), studio(f.studio)]);
-    scene.environment = env;
+    // A mask of particles is lit by its own shader, not by the studio: it does not wait for one to be made (the studio's
+    // prefiltering was a long frame of its own, and the first plate on the page was the one that paid for it).
+    const [src, env] = await Promise.all([model(geom), points ? null : studio(f.studio)]);
+    if (env) scene.environment = env;
     const m = src.clone(true);
     // The model's own maps, baked in Blender from the detailed mask (masks.py --glb): the normal map carries the
     // bevels, rims and ridges smaller than a triangle, under the lacquer too; the occlusion map darkens the eyes'
@@ -556,9 +605,9 @@ async function build(el) {
     });
     holder.add(m);
     B.load = since(B.t0);
-    if (el.hasAttribute('data-points')) { try { pts = particles(m, material, camera, B); } catch { pts = null; } }
+    if (points) { try { pts = particles(m, material, camera, B); } catch { pts = null; } }
     // Without particles (a graphics card that cannot run them) a plate keeps its still picture rather than show a plain model.
-    if (el.hasAttribute('data-points') && !pts) return null;
+    if (points && !pts) return null;
     if (fall) {
       // Turns about its own middle, and is sized from its own box (fitFall, on every resize).
       const box = new Box3().setFromObject(m);
@@ -584,6 +633,17 @@ async function build(el) {
       });
       eyes = { glowMat, halos, level: 0.7 };
     }
+    // The shaders are built before the first frame and waited for without holding the page (KHR_parallel_shader_compile
+    // lets the browser build them on another thread and say when they are done). Built at the first draw instead, the page
+    // stood still until they were (1.22.3). A mask of particles builds only its grains' shader (its hidden surface is never
+    // drawn), shared by every plate. The falling mask draws with its own tone mapping, so it builds with it.
+    const t = performance.now();
+    const tone = S.r.toneMapping;
+    if (fall) S.r.toneMapping = NeutralToneMapping;
+    const compiled = S.r.compileAsync(pts ? pts.dots : scene, camera, scene);
+    S.r.toneMapping = tone;
+    await compiled;
+    B.compile = since(t);
   } catch {
     return null;
   }
@@ -784,8 +844,8 @@ async function build(el) {
     material.metalness = fin.metalness;
     material.roughness = fin.roughness;
     material.clearcoat = fin.clearcoat;
-    // Into or out of onyx: that finish's studio (fetched once, the first time any mask needs it).
-    studio(fin.studio).then((env) => { if (current === name) { scene.environment = env; dirty = true; stir(); } }, () => {});
+    // Into or out of onyx: that finish's studio (fetched once, the first time any mask needs it). Particles need none.
+    if (!pts) studio(fin.studio).then((env) => { if (current === name) { scene.environment = env; dirty = true; stir(); } }, () => {});
   };
   const ease = (u) => (u < 0.5 ? 4 * u * u * u : 1 - Math.pow(-2 * u + 2, 3) / 2);
   const api = {
@@ -849,6 +909,6 @@ window.SentinelMask3D = {
   mount, get: (el) => masks.get(el) || null, scan: start, FINISH: Object.keys(FINISH),
   // For the site's checks (scripts/verify-web/45-mask-rest.js): whether the masks rest, and how often each (or el's) was
   // drawn.
-  state: (el) => ({ resting: performance.now() > awakeUntil, ticks, builds: builds.map((b) => ({ ...b, t0: Math.round(b.t0) })), masks: [...all].filter((m) => !el || m.el === el).map((m) => ({ kind: m.el.dataset.mask3d, draws: m.draws, onScreen: m.onScreen(), points: m.points(), pose: m.pose && m.pose() })) })
+  state: (el) => ({ resting: performance.now() > awakeUntil, ticks, parallel: Boolean(shared && shared.parallel), builds: builds.map((b) => ({ ...b, t0: Math.round(b.t0) })), masks: [...all].filter((m) => !el || m.el === el).map((m) => ({ kind: m.el.dataset.mask3d, draws: m.draws, onScreen: m.onScreen(), points: m.points(), pose: m.pose && m.pose() })) })
 };
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();

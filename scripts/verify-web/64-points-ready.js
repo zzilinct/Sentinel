@@ -105,13 +105,13 @@ async function checkPointsReady() {
       let built = [];
       for (let i = 0; i < 80; i++) { built = (await ev('window.SentinelMask3D.state().builds')).filter((q) => q.kind); if (built.filter((q) => q.drawn !== undefined).length >= want) break; await sleep(250); }
       await sleep(1000);
-      const rec = await ev('({ loaf: window.__ready.loaf, gaps: window.__ready.gaps, noLoaf: window.__ready.noLoaf, studios: window.SentinelMask3D.state().builds.filter((q) => q.studio) })');
+      const rec = await ev('({ loaf: window.__ready.loaf, gaps: window.__ready.gaps, noLoaf: window.__ready.noLoaf, parallelCompile: window.SentinelMask3D.state().parallel, studios: window.SentinelMask3D.state().builds.filter((q) => q.studio) })');
       const longest = rec.loaf.slice().sort((a, b) => b[1] - a[1]);
       const gaps = rec.gaps.slice().sort((a, b) => b[1] - a[1]);
       const worst = Math.max(longest.length ? longest[0][1] : 0, gaps.length ? gaps[0][1] : 0);
       result(`points-ready (${x.id}): from the page's load until its ${want} masks are built, no frame is ${LONG_MS} ms or longer`,
         !rec.noLoaf && built.filter((q) => q.drawn !== undefined).length >= want && worst < LONG_MS,
-        { longestFrameMs: worst, longFrames: longest.slice(0, 6), longestGaps: gaps.slice(0, 6), builds: built, studios: rec.studios, noLoaf: rec.noLoaf });
+        { longestFrameMs: worst, longFrames: longest.slice(0, 6), longestGaps: gaps.slice(0, 6), builds: built, studios: rec.studios, parallelCompile: rec.parallelCompile, noLoaf: rec.noLoaf });
 
       /* (c) A sweep at rest, then a press and the same sweep while the change finishes. */
       await ev(`${ART}.scrollIntoView({ block: 'center', behavior: 'instant' }); true`);
