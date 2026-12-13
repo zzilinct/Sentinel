@@ -68,7 +68,7 @@ function fallPose(p, still, aspect) {
     x: -reach * Math.cos(Math.PI * (3 * p - 0.5)),
     // Steadily down, a little quicker as it lies back at the end (lying back it is shorter, so it can sink lower whole).
     y: y0 + (y1 - y0) * (0.7 * p + 0.3 * end),
-    rx: 1.05 * Math.sin(Math.PI * a) - 1.05 * Math.sin(Math.PI * b) + 0.22 * Math.sin(TAU * 2 * p) - 1.15 * end,
+    rx: 1.05 * Math.sin(Math.PI * a) - 1.05 * Math.sin(Math.PI * b) + 0.22 * Math.sin(TAU * 2 * p) - (wide ? 1.15 : 0.95) * end,
     // The rocking about its upright is still at each reading's middle and at each change (sin 6 pi p is 0 there).
     ry: TAU * (a + b) + 0.32 * Math.sin(TAU * 3 * p),
     rz: 0.7 * (Math.sin(TAU * a) - Math.sin(TAU * b)) + 0.24 * Math.sin(TAU * 1.5 * p + 0.3) + 0.5 * end,
