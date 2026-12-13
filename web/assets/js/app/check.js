@@ -131,7 +131,7 @@
         <div class="qr-cam" data-qr-camview hidden><video muted playsinline aria-label="Camera view"></video><p class="muted">Hold the QR code up to the camera. It is read here, and the camera turns off as soon as a code is found.</p></div>
       </form>
       ${iphone ? `<p class="field__hint" data-iphone-note>${esc(IPHONE_NOTE)}</p>` : ''}
-      <p class="ask__call">On the phone with someone right now? <a href="/call">Is this call a scam?</a></p>
+      <p class="ask__call">On the phone with someone right now? <a href="/call">Is this call a scam?</a> A number you do not know called or texted? <a href="/number">Check the number</a></p>
       ${localNote()}
       <div data-qr-out aria-live="polite"></div>
       <div data-out aria-live="polite"></div>`;

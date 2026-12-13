@@ -35,6 +35,8 @@ const https = require('https');
 const { spawn } = require('child_process');
 const { conversation } = require('../shared/chat');
 const texts = require('../shared/texts');
+// The person's own calling code, from the computer's language (en-GB is 44): reads a sender Phone Link shows with no +.
+const HOME = require('../shared/numbercheck').homeOf(Intl.DateTimeFormat().resolvedOptions().locale);
 
 /* ------------------------------------------------------------- the reader */
 
@@ -570,7 +572,7 @@ function judgeTexts(who, messages) {
     const id = `phonelink|${who}|${m.k || ''}|${text}`;
     let entry = told.get(id);
     if (entry === undefined) {
-      const r = texts.judgeText({ from: who, text });
+      const r = texts.judgeText({ from: who, text, home: HOME });
       entry = { flag: r.flag, app: 'phonelink' };
       told.set(id, entry);
       seen.phonelink.checked++;

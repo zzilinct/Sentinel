@@ -89,3 +89,33 @@ test('a long conversation is read by its start and its newest part: a link at it
   // Ordinary chat of the same length is still nothing.
   assert.equal(judgeText({ from: 'Mom', text: 'can you pick me up at 5 '.repeat(400) }).flag, null);
 });
+
+// 1.22.5: the sender's number is read by the /number page's rules (numbercheck.js), on the device.
+test('a text from a premium-rate number warns by itself, and names the number as the reason', () => {
+  const r = judgeText({ from: '+44 9061 234567', text: 'Your table for 4 at 7pm is confirmed. Reply CANCEL to cancel' });
+  assert.equal(r.flag && r.flag.level, 'warn');
+  assert.match(r.flag.detail, /The number it came from: A premium-rate number/);
+  assert.equal(judgeText({ from: '+44 7911 123456', text: 'Your table for 4 at 7pm is confirmed. Reply CANCEL to cancel' }).flag, null, 'the same words from a mobile are fine');
+});
+
+test('a made-up or odd sender number adds weight to the words but never decides alone', () => {
+  // A drama-range sender with ordinary words: nothing (test texts and fixtures use such numbers).
+  assert.equal(judgeText({ from: '+44 7700 900123', text: 'We will deliver it tomorrow between 9 and 12.' }).flag, null);
+  // A sender the plan says no line has, with a weak sign the words alone would not warn on.
+  const words = 'Your account has unusual activity, reply to this message';
+  const plain = judgeText({ from: '+44 7911 123456', text: words });
+  const made = judgeText({ from: '+44 20 7946 0123', text: words });
+  assert.equal(plain.flag, null, 'the words alone stay quiet');
+  assert.equal(made.flag && made.flag.level, 'warn', 'from a number no line has, the same words warn');
+});
+
+test('a sender with no + is read with the person\'s own country, and the desktop passes it in', () => {
+  const words = 'Your table for 4 at 7pm is confirmed. Reply CANCEL to cancel';
+  assert.equal(judgeText({ from: '09061 234567', text: words }).flag, null, 'with no country the digits could be anywhere');
+  assert.equal(judgeText({ from: '09061 234567', text: words, home: '44' }).flag.level, 'warn');
+  const fs = require('fs');
+  const path = require('path');
+  const watch = fs.readFileSync(path.join(__dirname, '..', 'desktop', 'src', 'chatwatch.js'), 'utf8');
+  assert.match(watch, /texts\.judgeText\(\{ from: who, text, home: HOME \}\)/);
+  assert.match(fs.readFileSync(path.join(__dirname, '..', 'desktop', 'scripts', 'sync-shared.js'), 'utf8'), /'numbercheck\.js'\), path\.join\(SHARED, 'numbercheck\.js'\)/);
+});

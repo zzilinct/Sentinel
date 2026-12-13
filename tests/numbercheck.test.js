@@ -129,3 +129,108 @@ test('number check: the Check page hands a number over, takes it back, and the p
   assert.match(read('web/privacy.html'), /Check a phone number/);
   assert.match(read('docs/privacy-map.md'), /Check a phone number/);
 });
+
+// 1.22.5: the plans for more countries, each from the regulator's own document (named in numbercheck.js).
+test('number check: the Isle of Man\'s 07624 is a mobile, not a pager (Ofcom plan, Part C5), and the rest of 076 stays a pager', () => {
+  assert.equal(facts(judge(num('+44', '7624', '123456')))['Kind of line'], 'A mobile number from the Isle of Man');
+  assert.equal(facts(judge(num('+44', '7623', '123456')))['Kind of line'], 'A pager number');
+});
+
+test('number check: every Ofcom drama range is called made up, not only 07700 900', () => {
+  for (const raw of [num('+44', '1632', '960123'), num('+44', '113', '496', '0123'), num('+44', '161', '496', '0999'), num('+44', '191', '498', '0123'),
+    num('+44', '20', '7946', '0123'), num('+44', '28', '9649', '6123'), num('+44', '29', '2018', '0123'), num('+44', '808', '157', '0123'),
+    num('+44', '909', '879', '0123'), num('+44', '306', '999', '0123'), num('+44', '7700', '900123')]) {
+    const r = judge(raw);
+    assert.equal(r.verdict, 'hangup', raw);
+    assert.match(r.reason, /kept for TV drama/, raw);
+  }
+  assert.equal(judge(num('+44', '113', '496', '1123')).verdict, 'hold', 'just outside a drama range is an ordinary number');
+  assert.equal(judge(num('+44', '20', '7946', '1123')).verdict, 'hold');
+});
+
+test('number check: US territories under +1 are named and are not an international-rates warning (NANPA)', () => {
+  for (const [area, place] of [['787', 'Puerto Rico'], ['939', 'Puerto Rico'], ['671', 'Guam'], ['670', 'the Northern Mariana Islands'], ['684', 'American Samoa'], ['340', 'the US Virgin Islands']]) {
+    const r = judge(num('+1', area, '234', '5678'), { how: 'call' });
+    assert.equal(facts(r).Country, `${place}, a US territory (+1 ${area})`);
+    assert.equal(r.verdict, 'hold', area);
+    assert.doesNotMatch(r.reason, /international/);
+  }
+});
+
+test('number check: an extension at the end is not counted as part of the number', () => {
+  for (const tail of ['ext 5', 'ext. 12', 'extension 340', 'x5', ' #3']) {
+    const r = judge(`${num('+1', '202', '234', '5678')} ${tail}`);
+    assert.equal(r.verdict, 'hold', tail);
+    assert.doesNotMatch(r.reason, /length/, tail);
+  }
+});
+
+test('number check: Arabic-Indic and Eastern Arabic-Indic digits are read as digits', () => {
+  const arabic = (s) => s.replace(/\d/g, (d) => String.fromCharCode(0x0660 + Number(d)));
+  const eastern = (s) => s.replace(/\d/g, (d) => String.fromCharCode(0x06F0 + Number(d)));
+  for (const f of [arabic, eastern]) {
+    const r = judge(`+${f('447911123456')}`);
+    assert.equal(facts(r).Country, 'the United Kingdom (+44)');
+    assert.equal(facts(r)['Kind of line'], 'A mobile number');
+    assert.equal(judge(`+${f('449061234567')}`).verdict, 'hangup');
+  }
+});
+
+test('number check: New Zealand, Ireland, India and Nigeria have kinds of line and lengths from their plans', () => {
+  const kind = (raw) => facts(judge(raw))['Kind of line'];
+  assert.equal(kind(num('+64', '9', '345', '6789')), 'A landline');
+  assert.equal(kind(num('+64', '21', '234', '5678')), 'A non-geographic number (02)');
+  assert.equal(judge(num('+64', '900', '12345')).verdict, 'hangup');
+  assert.match(judge(num('+64', '9', '345', '678')).reason, /length/, 'a NZ landline is 8 digits');
+  assert.equal(kind(num('+353', '85', '123', '4567')), 'A mobile number');
+  assert.equal(kind(num('+353', '1', '234', '5678')), 'A landline');
+  assert.equal(judge(num('+353', '1520', '123456')).verdict, 'hangup');
+  assert.match(judge(num('+353', '85', '123', '456')).reason, /length/, 'an Irish mobile is 9 digits');
+  assert.match(judge(num('+353', '76', '123', '4567')).reason, /switched off every 076/);
+  assert.equal(kind(num('+91', '98765', '43210')), 'A mobile number');
+  assert.equal(judge(num('+91', '98765', '43210')).verdict, 'hold');
+  assert.match(judge(num('+91', '9876', '5432')).reason, /length/, 'India is 10 digits');
+  assert.equal(kind(num('+234', '803', '123', '4567')), 'A mobile number');
+  assert.equal(kind(num('+234', '201', '234', '5678')), 'A landline');
+  assert.match(judge(num('+234', '803', '123', '456')).reason, /length/, 'Nigeria is 10 digits');
+  assert.equal(judge(num('+234', '0803', '123', '4567')).verdict, 'hold', 'the trunk 0 typed after the code');
+  assert.equal(facts(judge('098765 43210', { home: '91' })).Country, 'India (+91)', 'a number written the Indian way, with an Indian browser');
+  assert.equal(facts(judge('98765 43210', { home: '91' })).Country, 'India (+91)', 'ten digits are not read as American with an Indian browser');
+  assert.equal(homeOf('en-NZ'), '64');
+  assert.equal(homeOf('en-IE'), '353');
+  assert.equal(homeOf('hi-IN'), '91');
+  assert.equal(homeOf('en-NG'), '234');
+});
+
+test('number check: report lines for more countries, official bodies only, and where the person is comes first', () => {
+  assert.match(judge(num('+64', '21', '234', '5678')).report, /7726.*Department of Internal Affairs/);
+  assert.match(judge(num('+353', '85', '123', '4567')).report, /Garda/);
+  assert.doesNotMatch(judge(num('+353', '85', '123', '4567')).report, /7726/, 'Ireland has no text-forwarding code');
+  assert.match(judge(num('+91', '98765', '43210')).report, /sancharsaathi\.gov\.in.*1930/);
+  assert.match(judge(num('+234', '803', '123', '4567')).report, /622/);
+  assert.match(judge(num('+63', '917', '123', '4567')).report, /1326/);
+  assert.match(judge(num('+1', '416', '234', '5678')).report, /Canadian Anti-Fraud Centre at antifraudcentre\.ca/);
+  assert.match(judge(num('+234', '803', '123', '4567'), { home: '44' }).report, /7726/, 'a person in the UK reports to the UK');
+});
+
+test('number check: someone who already called back, talked or gave something gets the next steps, and nothing changes the verdict', () => {
+  const n = num('+44', '9061', '234567');
+  assert.equal(judge(n).after, '');
+  assert.match(judge(n, { did: 'called' }).after, /phone bill/);
+  assert.match(judge(n, { did: 'talked' }).after, /hang up/i);
+  assert.match(judge(n, { did: 'gave' }).after, /Call your bank now.*Change the password/);
+  for (const did of ['called', 'talked', 'gave']) {
+    assert.equal(judge(n, { did }).verdict, judge(n).verdict);
+    assert.ok(!/\u2014/.test(judge(n, { did }).after));
+  }
+  assert.match(read('web/assets/js/numbercheck.js'), /name="did"/);
+});
+
+test('number check: reachable from the home page, the app\'s Check page (the desktop app shows the same page) and the call page', () => {
+  const home = read('web/index.html');
+  const fresh = home.slice(home.indexOf('id="new"'), home.indexOf('<!-- ============================================================ product flip'));
+  assert.ok((fresh.match(/href="\/number"/g) || []).length >= 2, 'the "Help for the moments that go wrong" section links to /number');
+  assert.match(read('web/assets/js/app/check.js'), /class="ask__call">[^\n]*href="\/number"/);
+  assert.match(read('web/call.html'), /href="\/number"/);
+  assert.match(read('desktop/src/main.js'), /showWindow\('\/number'\)/);
+});

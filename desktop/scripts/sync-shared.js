@@ -51,6 +51,8 @@ copyIfChanged(path.join(ROOT, 'web', 'assets', 'js', 'masks.js'), path.join(SHAR
 copyIfChanged(path.join(ROOT, 'web', 'assets', 'js', 'look.js'), path.join(SHARED, 'look.js'));
 copyIfChanged(path.join(ROOT, 'web', 'assets', 'js', 'binary.js'), path.join(SHARED, 'binary.js'));
 copyIfChanged(path.join(ROOT, 'web', 'assets', 'js', 'steps.js'), path.join(SHARED, 'steps.js'));
+// What a phone number's own digits say (the /number page's rules): texts.js reads a Phone Link sender with it.
+copyIfChanged(path.join(ROOT, 'web', 'assets', 'js', 'numbercheck.js'), path.join(SHARED, 'numbercheck.js'));
 // The QR reader, for "Check something on screen" (snip.js). shared/qr.js is the server's: what a code does.
 copyIfChanged(path.join(ROOT, 'web', 'assets', 'js', 'qr.js'), path.join(SHARED, 'qr-read.js'));
 // The type the app's own pages (src/pages) share with the website: the scale and the faces, with their licences.

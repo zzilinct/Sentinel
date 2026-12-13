@@ -10,6 +10,9 @@
  * that only texts use are added here. Wording alone stays careful: one urgent word is never enough.
  */
 const { analyzeEmail } = require('./email');
+// What a sender's own digits say (web/assets/js/numbercheck.js, the /number page's rules): read here, nothing looked up.
+// The desktop app gets the file itself in shared/ (desktop/scripts/sync-shared.js); the server reaches it by a one-line file.
+const numbers = require('./numbercheck');
 
 // "Hi Mum, this is my new number": a child or relative on a "new phone" who soon needs money.
 const NEW_NUMBER = /\b(new (number|phone|mobile|cell)|lost my phone|(broke|dropped|smashed) my phone|my (old )?phone (broke|is broken|is dead|died|got stolen)|this is my number now|save (this|my) (new )?number)\b/i;
@@ -46,7 +49,7 @@ const ADVICE = {
 
 /**
  * One text message: is it a scam, and which links in it should be checked?
- * @param {{ from?: string, text: string }} m
+ * @param {{ from?: string, text: string, home?: string }} m  home: the person's own calling code ('44'), to read a sender shown with no +
  * @returns {{ flag: null | { level: 'warn'|'danger', family: 'scam', title: string, detail: string, advice: string }, links: string[] }}
  */
 function judgeText(m) {
@@ -80,6 +83,14 @@ function judgeText(m) {
   if (REPLY_TO_LINK.test(text)) found.push({ points: 44, fail: true, detail: 'Asks you to reply so a blocked link starts working: the phone hides links from unknown senders for a reason' });
   if (PARCEL_ADDRESS.test(text) && links.length) found.push({ points: 40, fail: true, detail: 'Says a parcel could not be delivered and sends you to a link to update your address: the redelivery scam' });
   if (ACCOUNT_TROUBLE.test(text) && links.length && !known) found.push({ points: 30, fail: true, detail: 'Says your account or card is in trouble and sends you to a link' });
+  // The sender's number, by its country's plan. A premium-rate sender can charge for a reply: that alone is a warning.
+  // A made-up number (a film or drama range, all one digit) or an odd one (wrong length, another country under +1) adds
+  // weight to what the words say, never decides by itself: test texts and some carriers' gateways show such numbers too.
+  if (kind === 'number') {
+    const n = numbers.judge(from, { how: 'text', home: m.home });
+    const premium = /premium-rate/.test(n.reason);
+    if (n.verdict !== 'hold') found.push({ points: premium ? 24 : n.verdict === 'hangup' ? 20 : 10, fail: premium, detail: `The number it came from: ${n.reason}` });
+  }
 
   // `words`: judged on what the message says to do, which no link check can make safer.
   let special = null;
