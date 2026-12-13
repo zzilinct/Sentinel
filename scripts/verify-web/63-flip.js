@@ -13,7 +13,8 @@
  *       Each setup is measured again with the scroll no longer driving the mask, and again with its canvas gone, and
  *       both runs must fail: the check sees what a missing effect looks like. Like the reel's MANA can, it is also
  *       filmed through the whole section: its middle travels down a large share of the screen, its pose tumbles on all
- *       three axes, and at the end it leaves by the bottom edge (never the top or a side). At each reading the section's
+ *       three axes, and at the end red settles whole on the screen (never cut off by the bottom, the top or a side: the
+ *       owner flagged a red mask cut off by the bottom edge as wrong). At each reading the section's
  *       background tone and its set of pictures are that reading's, and the mask reads as polished metal (a wide range
  *       of brightness inside it, deep reflections to white highlights), not flat paint. Pictures:
  *       flip-<setup>-<level>.png and the film, flip-<setup>-fall-<nn>.png.
@@ -61,7 +62,7 @@ const LOOK = `(async (p) => {
       n++; sx += x; sy += y; r += d[i]; g += d[i + 1]; b += d[i + 2];
       if (d[i + 3] > 250) lums.push(0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]);
       if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
-      // The bottom edge apart: the mask may leave the screen there at the end of its fall, like the reel's can.
+      // The bottom edge counted apart, so a mask cut off there is named as such.
       if (y > H - 4) bottom++; else if (x < 3 || y < 3 || x > W - 4) edge++;
     }
     // The silhouette: which cells of a 16 x 16 grid over the mask's own box are filled.
@@ -117,7 +118,7 @@ const judge = (ms, still) => {
     if (m.pose.level !== s.level) bad.push(`${s.status}: the mask reports reading ${m.pose.level}`);
     if (m.area < 0.01) bad.push(`${s.status}: the mask fills only ${(m.area * 100).toFixed(2)}% of the screen`);
     if (m.edge > 0) bad.push(`${s.status}: the mask touches the canvas's top or side (${m.edge} pixels)`);
-    if (m.bottom > 0 && (still || i < 2)) bad.push(`${s.status}: the mask touches the canvas's bottom before the end of its fall (${m.bottom} pixels)`);
+    if (m.bottom > 0) bad.push(`${s.status}: the mask is cut off by the canvas's bottom edge (${m.bottom} pixels)`);
     // The page changes with the level, like the reel's background and illustrations: this level's set of decorations.
     if (m.sets !== String(i)) bad.push(`${s.status}: the decorations shown are set "${m.sets}", wanted "${i}"`);
     // Polished metal in every colour, never flat pastel: deep reflections and bright highlights inside the mask.
@@ -131,7 +132,7 @@ const judge = (ms, still) => {
   }
   if (bad.length) return bad;
   for (const g of GAP) if (ms[g.from].hue === null || ms[g.to].hue === null || ms[g.from].hue - ms[g.to].hue < g.deg) bad.push(`${STOPS[g.from].status} and ${STOPS[g.to].status} are not clearly different colours: hue ${ms.map((m) => m.hue === null ? 'none' : m.hue.toFixed(1))}, wanted a gap of ${g.deg} degrees`);
-  // Its size where it is whole: at the end of its fall it lies back and is partly below the screen.
+  // Its size where it stands upright: at the end of its fall it lies back, so it is shorter there (but whole, above).
   for (const m of still ? ms : ms.slice(0, 2)) if (m.h < (m.vw > 760 ? 0.45 : 0.18)) bad.push(`the mask is only ${(m.h * 100).toFixed(0)}% of the screen's height`);
   if (still) {
     for (const m of ms) if (Math.abs(m.pose.ry) > 0.001 || Math.abs(m.pose.rx) > 0.001) bad.push('with motion reduced the mask must stay facing front');
@@ -189,8 +190,8 @@ async function checkFlip() {
         result(`flip: ${x.id}: through a change it turns face-on, edge-on, back to us and round, on three axes, and changes colour half way`, tbad.length === 0, tbad.length ? tbad : `silhouette change from face-on ${shapes.map((v) => v.toFixed(2))}`);
 
         // The fall, filmed: a frame at each step of the scroll, measured as it is seen. Like the reel's can it travels
-        // down the screen with the scroll, tumbles on every axis, never leaves by the top or a side, and at the end is
-        // partly below the bottom edge.
+        // down the screen with the scroll and tumbles on every axis; it is never cut off by any edge, and red ends the
+        // section settled whole on the screen.
         const film = [];
         for (const [i, p] of FALL.entries()) { film.push(await ev(`(${LOOK})(${p})`)); await shot(browser, s, `flip-${x.id}-fall-${String(i).padStart(2, '0')}`); }
         const fbad = [];
@@ -203,8 +204,10 @@ async function checkFlip() {
         const spread = (k) => Math.max(...film.map((m) => (m.pose ? m.pose[k] : 0))) - Math.min(...film.map((m) => (m.pose ? m.pose[k] : 0)));
         for (const k of Object.keys(TUMBLE)) if (spread(k) < TUMBLE[k]) fbad.push(`it does not tumble enough on ${k}: ${spread(k).toFixed(2)} rad over the fall, wanted ${TUMBLE[k]}`);
         film.forEach((m, i) => { if (m.edge > 0) fbad.push(`film frame ${i}: it is cut off at the top or a side (${m.edge} pixels)`); });
-        if (!(film[film.length - 1].bottom > 0)) fbad.push('at the end it does not leave by the bottom edge');
-        result(`flip: ${x.id}: filmed, the mask travels down the screen with the scroll and tumbles on three axes, leaving by the bottom edge`, fbad.length === 0,
+        film.forEach((m, i) => { if (m.bottom > 0) fbad.push(`film frame ${i}: it is cut off by the bottom edge (${m.bottom} pixels)`); });
+        const last = film[film.length - 1];
+        if (!(last.drawn && last.pose.level === 2)) fbad.push(`at the end it is not the red mask on screen (drawn ${last.drawn}, reading ${last.pose && last.pose.level})`);
+        result(`flip: ${x.id}: filmed, the mask travels down the screen with the scroll and tumbles on three axes, and red settles whole at the end`, fbad.length === 0,
           fbad.length ? fbad : `middle ${ys.map((v) => v.toFixed(2))}, turns ry ${spread('ry').toFixed(2)} rx ${spread('rx').toFixed(2)} rz ${spread('rz').toFixed(2)}`);
       }
 
