@@ -52,7 +52,7 @@ function drift(t, look, sway, reduced) {
 // place at every reading, facing front. aspect: the screen's width over its height.
 const EDGE = 0.1;
 const smooth = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
-const FALL_Y = { wide: [0.38, -0.62], narrow: [-0.18, -0.74] };   // y at p = 0 and p = 1
+const FALL_Y = { wide: [0.34, -0.62], narrow: [-0.18, -0.74] };   // y at p = 0 and p = 1
 function fallPose(p, still, aspect) {
   p = Math.min(1, Math.max(0, p));
   const a = smooth((p - (1 / 3 - EDGE)) / (2 * EDGE));

@@ -548,6 +548,8 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
   .js:not(.no-io) .flip:not(.is-calm) .flip__item { align-self: start; }
   /* The pictures keep to the lower part, under the words, and a little larger than vmin makes them on a narrow screen. */
   .flip__set svg { top: calc(40% + var(--y) * .58); width: calc(var(--s) * 1.25); height: calc(var(--s) * 1.25); }
+  /* Calm: the words stand at the bottom instead, so the pictures keep to the upper part, behind the still mask. */
+  .flip.is-calm .flip__set svg { top: calc(9% + var(--y) * .42); }
   .flip__item span { margin-inline: auto; }
   .flip__item { max-width: 30ch; }
 }
