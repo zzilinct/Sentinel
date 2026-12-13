@@ -1,23 +1,30 @@
-<!-- Generated from changelog/1.22.3.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.22.3">
+<!-- Generated from changelog/1.22.4.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.22.4">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.22.3 Argus</h2>
-    <p class="relnote__lead">Threat masks with more grains and a slow turn, and a colours section that tumbles with the scroll.</p>
+    <h2 id="relnote-title">New in Sentinel 1.22.4 Argus</h2>
+    <p class="relnote__lead">Masks that react right after a level change, get ready faster, and read Suspicious, Likely, Confirmed.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
       <div class="relnote__groups">
         <section>
-          <h3>The website</h3>
+          <h3>Particle masks</h3>
           <ul>
-            <li>The threat masks keep the particle look from 1.22.2, with a third more grains. No mask shows underneath any more, so what you see is only the grains. They carry the holographic glint and scan lines of the reveal, and the mask turns slowly on screen.</li>
-            <li>The colours section: the 3D mask now tumbles down the page with the scroll, turning on several axes, with a metal look. The page background and the pictures change with each level, and each level's description sits beside it.</li>
+            <li>Hitting a mask right after changing its level now sprays the grains instead of opening a hole round the cursor.</li>
+            <li>Masks get ready in under a second after you scroll to them instead of about two, without freezing the page.</li>
+            <li>Every mask's levels read Suspicious, Likely, Confirmed.</li>
           </ul>
         </section>
         <section>
-          <h3>Fixed</h3>
+          <h3>Desktop</h3>
           <ul>
-            <li>The Firefox companion check in our own tests no longer lets the real public threat list, fetched at start-up, stand in for the list the check serves. This was a fault in the test, not in the companion.</li>
+            <li>The arrival watch uses far less CPU during big bursts of file changes. It narrows to its own folder during a burst and sweeps once afterwards for programs that arrived.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Fixes</h3>
+          <ul>
+            <li>Website publish tests on Linux, a site deploy retry, and steadier website checks.</li>
           </ul>
         </section>
       </div>
