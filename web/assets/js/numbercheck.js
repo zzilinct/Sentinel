@@ -5,13 +5,14 @@
  * sessionStorage for one page load and takes it back out.
  *
  * What it can know: the country (the calling code, ITU-T E.164), the kind of line where the country's own numbering
- * plan says so (the UK's Ofcom plan, the North American plan kept by NANPA, Australia's ACMA plan), and numbers that
+ * plan says so (the plans and sources are named at lineKind and LENGTHS below), and numbers that
  * cannot be real. What it cannot know: who is behind the number, which carrier has it (people keep a number when they
  * change carrier, and a lookup costs money), or whether others reported it. So it can warn, and it never says safe.
  *
- *   judge(raw, { how, home }) -> { verdict: 'hangup' | 'callback' | 'hold', big, reason, next, facts: [[label, value]], kind }
- *   how: 'call' | 'text' | 'missed' | undefined. home: the person's own calling code ('44'), only to read a number typed with no +.
- *   report: where to report it, for the countries whose bodies are known.
+ *   judge(raw, { how, home, did }) -> { verdict: 'hangup' | 'callback' | 'hold', big, reason, next, after, facts: [[label, value]], kind }
+ *   how: 'call' | 'text' | 'missed' | undefined. home: the person's own calling code ('44'), to read a number typed with no +
+ *   and to say where to report it. did: what the person already did ('called', 'talked', 'gave'); `after` is what to do now.
+ *   report: where to report it, for the countries whose official bodies are known.
  */
 (() => {
   'use strict';
@@ -24,19 +25,28 @@
   // ones and cost international rates to call back. Canada's area codes are listed so the rest read as the United States.
   const CARIBBEAN = Object.fromEntries(`242 the Bahamas|246 Barbados|264 Anguilla|268 Antigua and Barbuda|284 the British Virgin Islands|345 the Cayman Islands|441 Bermuda|473 Grenada|649 the Turks and Caicos Islands|658 Jamaica|664 Montserrat|721 Sint Maarten|758 Saint Lucia|767 Dominica|784 Saint Vincent and the Grenadines|809 the Dominican Republic|829 the Dominican Republic|849 the Dominican Republic|868 Trinidad and Tobago|869 Saint Kitts and Nevis|876 Jamaica`
     .split('|').map((s) => s.split(' ')).map(([a, ...r]) => [a, r.join(' ')]));
+  // The United States' own territories in the plan, charged as ordinary US calls. NANPA, "Country / Territory Map"
+  // (nanpa.com/resources/area-code-map/territories), and its 2025 Annual Report section 14.3 (US territories).
+  const TERRITORY = { 340: 'the US Virgin Islands', 670: 'the Northern Mariana Islands', 671: 'Guam', 684: 'American Samoa', 787: 'Puerto Rico', 939: 'Puerto Rico' };
   const CANADA = new Set('204 226 236 249 250 257 263 289 306 343 354 365 367 368 382 403 416 418 431 437 438 450 468 474 506 514 519 548 579 581 584 587 604 613 639 647 672 683 705 709 742 753 778 780 782 807 819 825 867 873 879 902 905 942'.split(' '));
   const TOLL_FREE = new Set(['800', '833', '844', '855', '866', '877', '888']);
 
   const NAMES = { 1: 'the United States or Canada', 44: 'the United Kingdom', 61: 'Australia' };
   const where = (cc) => NAMES[cc] || CODES[cc] || '';
 
-  /** The digits of what was typed, and whether it started with + or 00 (a country code written out). */
+  /** The digits of what was typed, and whether it started with + or 00 (a country code written out). Arabic-Indic and
+   *  Eastern Arabic-Indic digits (U+0660 to U+0669, U+06F0 to U+06F9) are read as 0 to 9, and an extension at the end
+   *  ("ext 5", "x 12", "#3") is left off: it is dialled after the call connects and is not part of the number. */
   function digitsOf(raw) {
-    const s = String(raw || '').trim();
+    const s = String(raw || '').trim().replace(/[\u0660-\u0669\u06F0-\u06F9]/g, (c) => String(c.charCodeAt(0) & 15))
+      .replace(/[\s,;]*(?:ext(?:ension)?\.?|x|#)\s*\d{1,6}\s*$/i, '');
     const d = s.replace(/\D/g, '');
     const intl = /^\s*\+/.test(s) || (/^\s*00/.test(s) && d.length > 4);
     return { d: intl && /^\s*00/.test(s) ? d.slice(2) : d, intl };
   }
+
+  // Countries whose own numbers start with a trunk 0 at home, which people also type after the code: +44 (0) 7700 ...
+  const TRUNK0 = new Set(['44', '61', '64', '353', '91', '234']);
 
   /** What country code and national number the digits mean. `home` is the person's own code, when known. */
   function split({ d, intl }, home) {
@@ -45,14 +55,16 @@
       for (const n of [3, 2, 1]) {
         const cc = d.slice(0, n);
         // The trunk 0 that national numbers start with is dropped when people type it after the code: +44 (0) 7700 ...
-        if (CODES[cc] || cc === '979' || /^88[23]$/.test(cc)) return { cc, nsn: /^(44|61)$/.test(cc) ? d.slice(n).replace(/^0/, '') : d.slice(n) };
+        if (CODES[cc] || cc === '979' || /^88[23]$/.test(cc)) return { cc, nsn: TRUNK0.has(cc) ? d.slice(n).replace(/^0/, '') : d.slice(n) };
       }
       return { cc: '', nsn: d, unknown: true };
     }
     // Written the way it shows on the phone, with no country code: only where the shape says which country.
     if (d.length === 11 && d[0] === '1') return { cc: '1', nsn: d.slice(1) };
-    if (d.length === 10 && /^[2-9]/.test(d) && home !== '44' && home !== '61') return { cc: '1', nsn: d };
-    if (d[0] === '0' && (home === '44' || home === '61')) return { cc: home, nsn: d.slice(1) };
+    if (d.length === 10 && /^[2-9]/.test(d) && (!home || home === '1')) return { cc: '1', nsn: d };
+    if (d[0] === '0' && TRUNK0.has(home)) return { cc: home, nsn: d.slice(1) };
+    // In India a mobile is written as its ten digits, with no 0 in front.
+    if (home === '91' && d.length === 10 && /^[6-9]/.test(d)) return { cc: '91', nsn: d };
     return { cc: '', nsn: d };
   }
 
@@ -60,6 +72,9 @@
   function lineKind(cc, nsn) {
     if (cc === '44') {
       if (/^7[0]/.test(nsn)) return ['a "personal number" (070), not a mobile. These are cheap to get, can be pointed anywhere and often cost more to call', 2];
+      // Ofcom, National Telephone Numbering Plan (22 April 2025): "076 Radiopaging Service (except 07624 - see Part C5)";
+      // 07624 is "Radiopaging Service and Mobile Services (Isle of Man Communications Commission)".
+      if (/^7624/.test(nsn)) return ['a mobile number from the Isle of Man', 0];
       if (/^76/.test(nsn)) return ['a pager number', 1];
       if (/^7/.test(nsn)) return ['a mobile number', 0];
       if (/^9/.test(nsn)) return ['a premium-rate number (09). Calling it costs extra, and a text from one can cost to answer', 3];
@@ -77,6 +92,45 @@
       if (/^1800/.test(nsn)) return ['a freecall number (1800)', 0];
       if (/^1[3]/.test(nsn)) return ['a local-rate business number (13 or 1300)', 0];
       if (/^[2378]/.test(nsn)) return ['a landline', 0];
+      return ['', 0];
+    }
+    // New Zealand: MBIE's dialling plan filed with the ITU, "New Zealand (country code +64)", 18 November 2025 (plan of
+    // 21 July 2025, itu.int/dms_pub/itu-t/oth/02/02/T02020000990003PDFE.pdf). Its 02 ranges are listed as "Non-geographic
+    // service numbers", so they are named that way and not guessed to be mobiles.
+    if (cc === '64') {
+      if (/^90/.test(nsn)) return ['a premium-rate number (090). Calling it costs extra', 3];
+      if (/^(800|508)/.test(nsn)) return ['a value-added service number (0800 or 0508)', 0];
+      if (/^70/.test(nsn)) return ['a personal number (070)', 1];
+      if (/^2/.test(nsn)) return ['a non-geographic number (02)', 0];
+      if (/^(3[2-79]|4[2-7]|6[235-7]|7[2-57-9]|9[2-9])/.test(nsn)) return ['a landline', 0];
+      return ['', 0];
+    }
+    // Ireland: ComReg 15/136R4, "Numbering Conditions of Use and Application Process" (3 April 2024): mobile "08X + 7-digit
+    // subscriber number, where X is a number from 3 to 9", freephone "1800 + 6-digit", premium rate "15XX + 6-digit",
+    // 0818 + 6 digits, geographic "area code + 5 - 7-digit subscriber number". 088 is for machines, so it is left out here.
+    if (cc === '353') {
+      if (/^8[3-79]/.test(nsn)) return ['a mobile number', 0];
+      if (/^15/.test(nsn)) return ['a premium-rate number (15). Calling it costs extra', 3];
+      if (/^1800/.test(nsn)) return ['a freephone number (1800)', 0];
+      if (/^818/.test(nsn)) return ['a non-geographic number (0818), charged like a normal call', 0];
+      if (/^(1|2|4|5|6|7[1-57-9]|9)/.test(nsn)) return ['a landline', 0];
+      return ['', 0];
+    }
+    // India: DoT National Numbering Plan 2003 (dot.gov.in/sites/default/files/nnp2003.pdf): "N(S)N is 10-digit for both the
+    // basic as well as cellular mobile services"; level 9 "except '90', '95' and '96'" for mobiles, and the DoT amendment of
+    // 20 March 2008 adds 90 and 96. Levels 6, 7 and 8 are now shared by mobiles and landlines (TRAI, recommendations of
+    // 29 May 2020), so those are not named.
+    if (cc === '91') {
+      if (/^9[0-46-9]/.test(nsn)) return ['a mobile number', 0];
+      return ['', 0];
+    }
+    // Nigeria: the NCC's plan filed with the ITU, "Nigeria (country code +234)", 1 and 6 November 2023
+    // (itu.int/dms_pub/itu-t/oth/02/02/T020200009C0002PDFE.pdf): mobiles 701 to 706, 708, 801 to 818, 901 to 909, 911 to 916,
+    // and 71X and 72X for virtual networks; 800 toll-free; fixed lines 10 digits starting 20. Every number is 10 digits.
+    if (cc === '234') {
+      if (/^(70[1-68]|7[12]|80[1-9]|81[0-8]|90[1-9]|91[1-6])/.test(nsn)) return ['a mobile number', 0];
+      if (/^800/.test(nsn)) return ['a toll-free number (0800)', 0];
+      if (/^20/.test(nsn)) return ['a landline', 0];
       return ['', 0];
     }
     if (cc === '1') {
@@ -99,15 +153,53 @@
       if (nsn.length === 10 && /^[01]/.test(nsn.slice(3))) return 'no exchange in North America starts with 0 or 1';
       if (nsn.length === 10 && /^555/.test(nsn.slice(3)) && /^01/.test(nsn.slice(6))) return 'the numbers 555 0100 to 555 0199 are kept for films and TV';
     }
-    if (cc === '44' && nsn.startsWith('7') && /^7700900/.test(nsn)) return 'the numbers 07700 900000 to 900999 are kept for TV drama';
+    // Ofcom, "Telephone numbers for use in TV and radio drama programmes" (updated 11 May 2023): 0113 to 0118, 0121, 0131,
+    // 0141, 0151 and 0161 496 0000 to 0999; 0191 498 0000 to 0999; 020 7946 0000 to 0999; 028 9649 6000 to 6999;
+    // 029 2018 0000 to 0999; 01632 960000 to 960999; 07700 900000 to 900999; 08081 570000 to 570999; 0909 8790000 to
+    // 8790999; 03069 990000 to 990999.
+    if (cc === '44' && /^(1(1[3-8]|[2-6]1)4960|1914980|2079460|2896496|2920180|1632960|7700900|8081570|9098790|3069990)\d{3}$/.test(nsn)) {
+      return 'this range is kept for TV drama and other made-up uses by Ofcom, the UK regulator';
+    }
+    // ComReg withdrew every 076, 1850 and 1890 number at midnight on 31 December 2021 (ComReg 15/136R4).
+    if (cc === '353' && /^(76|1850|1890)/.test(nsn)) return 'Ireland switched off every 076, 1850 and 1890 number at the end of 2021';
     return '';
   }
 
+  // How long a national number is, where the country's plan says so (the plans are named at lineKind): [start, shortest, longest].
+  // A number that matches no line here is not length-checked, beyond the 15 digits every number in the world fits in.
+  const LENGTHS = {
+    64: [[/^(3|4|6|7|9)/, 8, 8], [/^20/, 9, 10], [/^21/, 8, 10], [/^22/, 9, 10], [/^240/, 8, 8], [/^26/, 8, 9], [/^2[789]/, 9, 10], [/^(800|508)/, 9, 9], [/^90/, 9, 11], [/^70/, 9, 9]],
+    353: [[/^8[3-79]/, 9, 9], [/^(1800|15|818)/, 10, 10]],
+    91: [[/^[2-9]/, 10, 10]],
+    234: [[/^/, 10, 10]]
+  };
+  const lengthOk = (cc, nsn) => {
+    const rule = (LENGTHS[cc] || []).find(([re]) => re.test(nsn));
+    return !rule || (nsn.length >= rule[1] && nsn.length <= rule[2]);
+  };
+
   const SENDS = { call: 'It called you', text: 'It texted you', missed: 'It rang once' };
+  // Where to report, by official body only: the FTC (consumer.ftc.gov); Canada's Anti-Fraud Centre and Get Cyber Safe
+  // (getcybersafe.gc.ca, 7726 in Canada); the UK's NCSC (7726) and Ofcom (159); Scamwatch (ACCC); New Zealand's Department
+  // of Internal Affairs (dia.govt.nz, 7726) and NCSC; ComReg and An Garda Siochana (Ireland has no text-forwarding code);
+  // India's DoT Sanchar Saathi (Chakshu) and the Home Ministry's 1930 and cybercrime.gov.in; Nigeria's NCC consumer
+  // portal (622, CERT-NG); the Philippines' CICC (1326) and the eGovPH app's eReport, whose reports go to the NTC.
   const REPORT = {
-    1: 'Report it at ReportFraud.ftc.gov (United States) or the Canadian Anti-Fraud Centre. Forwarding a text to 7726 reports it to your phone company.',
+    1: 'Report it at ReportFraud.ftc.gov (United States) or to the Canadian Anti-Fraud Centre at antifraudcentre.ca or 1-888-495-8501. Forwarding a text to 7726 reports it to your phone company.',
     44: 'Forward a text to 7726 (free, and it reports it to your phone company). If you lost money, phone your bank on 159.',
-    61: 'Report it at scamwatch.gov.au.'
+    61: 'Report it at scamwatch.gov.au.',
+    64: 'Forward a text to 7726 (free, to the Department of Internal Affairs). Report other scams at ncsc.govt.nz.',
+    353: 'Report it to An Garda Siochana at your local Garda station. If you shared bank details, phone your bank on the number on your card.',
+    91: 'Report it on Sanchar Saathi (sancharsaathi.gov.in, Chakshu). If you lost money, call 1930 or go to cybercrime.gov.in.',
+    234: 'Report it to your phone company, and to the NCC on 622 if they do not deal with it. Report fraud to the police or to CERT-NG at cert.gov.ng.',
+    63: 'Report a scam text in the eGovPH app (eReport). If you lost money, call the CICC hotline on 1326.'
+  };
+
+  // What to do now for someone who already did something. Short, fixed steps from the FTC, the NCSC and Scamwatch.
+  const AFTER = {
+    called: 'If you called it back, check the cost on your next phone bill and tell your phone company the number. Do not call it again, and do nothing the person asked.',
+    talked: 'If they call again, hang up. Do nothing they asked: no payment, no app, no code. If they said they were your bank, call the number on your card.',
+    gave: 'Call your bank now on the number on your card or in its app, and ask it to stop payments and cancel the card. Change the password you gave, and on every account that uses it. A code you read out can open that account: change its password first.'
   };
 
   const next = (how) => {
@@ -119,8 +211,8 @@
     return who;
   };
 
-  function judge(raw, { how, home } = {}) {
-    const text = String(raw || '').trim().slice(0, 40);
+  function judge(raw, { how, home, did } = {}) {
+    const text = String(raw || '').trim().slice(0, 64);
     const empty = { verdict: 'hold', big: 'Paste the number.', reason: 'Type or paste the number that called or texted you, with its + and country code if it shows one.', next: 'Nothing is looked up. It is read here, on this device.', facts: [], kind: 'empty' };
     if (!text) return empty;
     if (/@/.test(text)) return { ...empty, big: 'That is an email address.', reason: 'Some texts arrive from an email address. Anyone can send one, so it says nothing good or bad.', next: next('text'), kind: 'email' };
@@ -142,20 +234,20 @@
         : { verdict: 'hold', big: 'Add the country code.', reason: 'Written without a + this could be from several countries. Phones show the country code (+44, +1, +61) when you open the call or text.', next: 'Type the number again starting with + and the code.', facts: [], kind: 'ambiguous' };
     }
     const area = cc === '1' ? nsn.slice(0, 3) : '';
-    const place = cc === '979' || /^88[23]$/.test(cc) ? 'No country' : area && CARIBBEAN[area] ? CARIBBEAN[area] : area ? (CANADA.has(area) ? 'Canada' : 'the United States') : where(cc);
+    const place = cc === '979' || /^88[23]$/.test(cc) ? 'No country' : area && CARIBBEAN[area] ? CARIBBEAN[area] : area && TERRITORY[area] ? `${TERRITORY[area]}, a US territory` : area ? (CANADA.has(area) ? 'Canada' : 'the United States') : where(cc);
     const [kind, risk] = lineKind(cc, nsn);
     const sentence = kind.charAt(0).toUpperCase() + kind.slice(1);
-    const facts = [['Country', `${place} (+${cc}${area && CARIBBEAN[area] ? ` ${area}` : ''})`]];
+    const facts = [['Country', `${place} (+${cc}${area && (CARIBBEAN[area] || TERRITORY[area]) ? ` ${area}` : ''})`]];
     if (kind) facts.push(['Kind of line', sentence]);
     facts.push(['Who has it', 'Cannot be known. People keep a number when they change phone company, and a lookup costs money.']);
 
     // What was found, worst first: 3 = do not call it back, 2 = take care, 1 = worth a word. The first of the worst is the reason.
     const len = nsn.length;
-    const wrongLength = (cc === '1' && len !== 10) || (cc === '44' && (len < 9 || len > 10)) || (cc === '61' && len !== 9 && !/^1/.test(nsn)) || len + cc.length > 15;
+    const wrongLength = (cc === '1' && len !== 10) || (cc === '44' && (len < 9 || len > 10)) || (cc === '61' && len !== 9 && !/^1/.test(nsn)) || !lengthOk(cc, nsn) || len + cc.length > 15;
     const fake = notReal(cc, nsn);
     const found = [
-      [risk >= 3 ? 3 : risk ? 2 : 0, `${sentence}.`],
       [fake ? 3 : 0, `No real line has this number: ${fake}. Whoever dialled made up what your phone shows.`],
+      [risk >= 3 ? 3 : risk ? 2 : 0, `${sentence}.`],
       [wrongLength ? 2 : 0, 'This is not the length a number from there has, so it may be made up or mistyped. Check the digits.'],
       [CARIBBEAN[area] ? 2 : 0, `It looks like an American number but it is in ${place}. Calling it back is charged as an international call.`]
     ].filter(([n]) => n);
@@ -164,15 +256,17 @@
     const [sev, why] = found.reduce((a, b) => (b[0] > a[0] ? b : a), [0, 'Nothing in the digits is unusual. That does not make the caller safe: anyone can use an ordinary number.']);
 
     const big = sev >= 3 ? (how === 'text' ? 'Do not trust this text.' : 'Do not call it back.') : sev === 2 ? 'Be careful with this number.' : 'Cannot tell from the number.';
-    return { verdict: sev >= 3 ? 'hangup' : sev === 2 ? 'callback' : 'hold', big, reason: why, next: next(how), report: REPORT[cc] || '', facts: how ? [['How it reached you', SENDS[how]], ...facts] : facts, kind: 'number', cc };
+    // Report where the person is, when that is known, as that is whose police and regulator can act; else where the number is.
+    return { verdict: sev >= 3 ? 'hangup' : sev === 2 ? 'callback' : 'hold', big, reason: why, next: next(how), after: AFTER[did] || '', report: REPORT[home] || REPORT[cc] || '', facts: how ? [['How it reached you', SENDS[how]], ...facts] : facts, kind: 'number', cc };
   }
 
   /** The person's own calling code from the browser's language ("en-GB" is +44), for the few countries the page knows. */
-  const homeOf = (lang) => ({ GB: '44', US: '1', CA: '1', AU: '61' })[String(lang || '').split('-')[1]];
+  const homeOf = (lang) => ({ GB: '44', US: '1', CA: '1', AU: '61', NZ: '64', IE: '353', IN: '91', NG: '234', PH: '63' })[String(lang || '').split('-').pop().toUpperCase()];
 
   const KEY = 'sentinel:number';
   const SEAL = { hangup: 'red', callback: 'orange', hold: 'yellow' };
   const HOW = [['call', 'It called me'], ['text', 'It texted me'], ['missed', 'It rang once']];
+  const DID = [['', 'Nothing yet'], ['called', 'I called it back'], ['talked', 'I answered and talked'], ['gave', 'I gave a code, card or password']];
 
   function mount(root) {
     root.innerHTML = `
@@ -188,12 +282,17 @@
       <div class="call__asks">
         <div class="num__field">
           <label for="num-in"><h2>The number</h2></label>
-          <input class="input num__in" id="num-in" name="number" type="tel" inputmode="tel" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" maxlength="40" placeholder="Paste the number">
+          <input class="input num__in" id="num-in" name="number" type="tel" inputmode="tel" autocomplete="off" autocapitalize="off" spellcheck="false" dir="ltr" maxlength="64" placeholder="Paste the number">
         </div>
         <fieldset class="call__group">
           <legend><h2>How did it reach you?</h2></legend>
           <div class="call__picks call__picks--chips">${HOW.map(([id, label]) => `<label class="call__pick"><input type="radio" name="how" value="${id}"><i class="call__tick call__tick--radio" aria-hidden="true"></i><span>${label}</span></label>`).join('')}</div>
         </fieldset>
+        <fieldset class="call__group">
+          <legend><h2>What have you done so far?</h2></legend>
+          <div class="call__picks call__picks--chips">${DID.map(([id, label]) => `<label class="call__pick"><input type="radio" name="did" value="${id}"${id ? '' : ' checked'}><i class="call__tick call__tick--radio" aria-hidden="true"></i><span>${label}</span></label>`).join('')}</div>
+        </fieldset>
+        <p class="num__note" data-after hidden></p>
         <dl class="num__facts" data-facts hidden></dl>
         <p class="num__note">Sentinel reads only the digits you typed. It cannot see who is behind a number, and a number that looks ordinary can still be a scammer's.</p>
         <p class="num__note" data-report hidden></p>
@@ -207,8 +306,10 @@
     const home = homeOf(navigator.language);
 
     const draw = () => {
-      const how = new FormData(root).get('how') || undefined;
-      const r = judge(input.value, { how, home });
+      const form = new FormData(root);
+      const how = form.get('how') || undefined;
+      const did = form.get('did') || undefined;
+      const r = judge(input.value, { how, home, did });
       const was = out.dataset.verdict;
       out.dataset.verdict = r.verdict;
       if (r.verdict !== was) out.querySelector('.call__mark').innerHTML = window.SentinelMasks.mark('scam', SEAL[r.verdict]);
@@ -220,6 +321,11 @@
       const report = root.querySelector('[data-report]');
       report.hidden = !r.report;
       report.textContent = r.report;
+      const after = root.querySelector('[data-after]');
+      after.hidden = !r.after;
+      after.textContent = r.after;
+      // Someone who gave a code, a card or a password needs every step, in order: the recovery guide has them.
+      if (did === 'gave') after.append(' ', Object.assign(document.createElement('a'), { href: '/recover', textContent: 'Open the recovery guide' }), '.');
       root.querySelector('[data-text-link]').hidden = r.kind !== 'number' && r.kind !== 'name' && r.kind !== 'short';
     };
 

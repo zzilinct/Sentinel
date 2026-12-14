@@ -104,6 +104,24 @@ async function checkNumber() {
       result(`number: ${x.id}: nothing was sent while a number was typed: no request but plain GETs, none carrying a digit of it`, !sent.length, sent);
     }
 
+    // 1.22.5: someone who already did something gets the next steps (Nothing yet is chosen to start with).
+    await put(UK_PREMIUM);
+    await clickSel(browser, s, 'input[name=did][value=gave]');
+    await sleep(200);
+    const gave = await ev("({ shown: !document.querySelector('[data-after]').hidden, text: document.querySelector('[data-after]').textContent, guide: Boolean(document.querySelector('[data-after] a[href=\"/recover\"]')), verdict: document.querySelector('[data-number-answer]').dataset.verdict })");
+    result('number: "I gave a code, card or password" shows what to do now and the recovery guide, and the verdict stays the same', gave.shown && /Call your bank now/.test(gave.text) && gave.guide && gave.verdict === 'hangup', gave);
+
+    // 1.22.5: the page is reached from the home page in one click, from its "Help for the moments that go wrong" section.
+    // The static build writes /number as number.html, so links are matched by "number" in their address.
+    await browser.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }, s);
+    await goto(browser, s, `${files.base}/index.html`, "document.querySelector('#new a[href*=\"number\"]')");
+    const links = await ev("({ inNew: document.querySelectorAll('#new a[href*=\"number\"]').length, inFooter: document.querySelectorAll('.footer a[href*=\"number\"]').length })");
+    await ev("(() => { document.querySelector('#new .kind a[href*=\"number\"]').scrollIntoView({ block: 'center' }); return true; })()");
+    await sleep(300);
+    await clickSel(browser, s, '#new .kind a[href*="number"]');
+    const landed = await until(browser, s, "/number/.test(location.pathname) && Boolean(document.querySelector('#num-in'))", 15000);
+    result('number: the home page links to the number check from its new-tools section and its footer, and one click opens it', links.inNew >= 2 && links.inFooter === 1 && Boolean(landed), { links, landed });
+
     // The control: with the script blocked the same measurement cannot find the answer, so the checks above would fail.
     await browser.send('Network.setBlockedURLs', { urls: ['*numbercheck.js*'] }, s);
     await goto(browser, s, `${files.base}/number.html`, 'document.readyState === "complete"');
@@ -136,6 +154,8 @@ async function checkNumber() {
     await ev("(() => { const t = document.querySelector('[data-check-text]'); t.focus(); return true; })()");
     await typeText(browser, s, UK_MOBILE);
     await sleep(200);
+    const asks = await ev("Boolean(document.querySelector('.ask__call a[href=\"/number\"]'))");
+    result('number: the app\'s Check page (the desktop app shows the same page) links to the number check', asks, { asks });
     const says = await ev("document.querySelector('[data-says]').textContent");
     await clickSel(browser, s, '.ask__go');
     const there = await until(browser, s, "location.pathname === '/number' && document.querySelector('#num-in') && document.querySelector('#num-in').value", 15000);
