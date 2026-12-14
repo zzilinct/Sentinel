@@ -141,7 +141,7 @@ const METAL = { range: 150, dark: 70 };
 // 1.22.5 moved 0.49 and 0.28 (a thin margin over 0.45 and 0.25); its red ended lying back, its face 54 to 66 degrees
 // from us and its drawn area under two thirds of the upright yellow's on a computer. Now: further, and red ends nearly
 // front-on, rolled rather than foreshortened (pose.js fallPose).
-const TRAVEL = { desk: 0.52, phone: 0.32 };
+const TRAVEL = { desk: 0.51, phone: 0.32 };
 const TUMBLE = { ry: 4, rx: 1.2, rz: 0.6 };
 const END = { face: 35, area: 0.85 };
 // The pictures of each reading (index.html .flip__set): at least this many shown, this many cropped by the screen's
