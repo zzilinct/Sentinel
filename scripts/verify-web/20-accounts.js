@@ -63,7 +63,7 @@ async function checkAccounts() {
 
     await open('/signup', ready);
     await clickSel(browser, s, '[data-form] button[type=submit]');
-    await sleep(1200);
+    await until(browser, s, "[...document.querySelectorAll('[data-error]')].some((e) => e.textContent.trim())", 10000);   // the page's own answer, not a pause
     const blank = await evalIn(browser, s, `({ errors: Object.fromEntries([...document.querySelectorAll('[data-error]')].map((e) => [e.dataset.error, e.textContent.trim()]).filter(([, t]) => t)),
       note: (document.querySelector('[data-note]') || {}).innerText || '', focused: document.activeElement && document.activeElement.name,
       described: [...document.querySelectorAll('[aria-invalid=true]')].map((i) => [i.name, (i.getAttribute('aria-describedby') || '').split(' ').map((id) => (document.getElementById(id) || {}).textContent || '').join(' ').trim()]) })`);
@@ -78,7 +78,7 @@ async function checkAccounts() {
     await clickSel(browser, s, 'input[name=ageConfirmed]');
     await clickSel(browser, s, 'input[name=termsAccepted]');
     await clickSel(browser, s, '[data-form] button[type=submit]');
-    await sleep(1200);
+    await until(browser, s, "/15 characters/.test((document.querySelector('[data-error=password]') || {}).textContent || '')", 10000);
     const weak = await evalIn(browser, s, "({ error: document.querySelector('[data-error=password]').textContent.trim(), focused: document.activeElement && document.activeElement.name, at: location.pathname })");
     result('accounts: a password that is too short is refused, said beside the password, which gets the cursor', weak.at === '/signup' && /15 characters/.test(weak.error) && weak.focused === 'password', weak);
 
@@ -117,7 +117,7 @@ async function checkAccounts() {
     await fill('#email', `limit-${email}`);
     await fill('#password', 'Wrong-Guess-99');
     await pressEnter(browser, s);
-    await sleep(1500);
+    await until(browser, s, "/wait a few minutes/i.test((document.querySelector('[data-note]') || {}).innerText || '')", 10000);
     const limited = await text('[data-note]');
     result('accounts: after twelve wrong tries the page says to wait a few minutes, not a raw error', /wait a few minutes/i.test(limited), limited);
 

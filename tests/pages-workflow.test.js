@@ -33,3 +33,7 @@ test('publishing the site writes that workflow into the Pages repository', () =>
   assert.match(script, /deploy', 'pages-static\.yml'/);
   assert.match(script, /'\.github', 'workflows', 'static\.yml'/);
 });
+
+test('workflow files are checked out with LF on every runner, so these patterns hold on Windows too', () => {
+  assert.match(fs.readFileSync(path.join(root, '.gitattributes'), 'utf8'), /^\*\.yml text eol=lf$/m);
+});
