@@ -517,10 +517,21 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
 .flip__set[data-level="0"] { --d1: var(--yellow); }
 .flip__set[data-level="1"] { --d1: var(--orange); }
 .flip__set[data-level="2"] { --d1: var(--red); }
-.flip__set { --d2: color-mix(in srgb, var(--d1) 38%, #000); --d3: color-mix(in srgb, var(--d1) 32%, #fff); }
+.flip__set { --d2: color-mix(in srgb, var(--d1) 38%, #000); --d3: color-mix(in srgb, var(--d1) 32%, #fff); --dk: color-mix(in srgb, var(--d1) 22%, #140e09); --lt: #fff7e8; --sh: color-mix(in srgb, var(--d2) 45%, transparent); }
+/* The illustrations' paints (index.html #fy-*, #fo-*, #fr-*): a fill in one of the three tones, with the dark outline;
+   the dark, the pale highlight and the flat shadow on their own; and lines in the dark, the deep tone or the colour. */
+.qa, .qb, .qc, .qw { stroke: var(--dk); stroke-width: 4; stroke-linejoin: round; }
+.qa { fill: var(--d1); } .qb { fill: var(--d2); } .qc { fill: var(--d3); } .qw { fill: var(--lt); }
+.qk { fill: var(--dk); } .qh { fill: var(--lt); } .qs { fill: var(--sh); } .qn { fill: var(--d1); }
+.qg { fill: var(--lt); fill-opacity: .5; stroke: var(--dk); stroke-width: 3; }
+.ql, .qd, .qm, .qt, .qx, .qy, .qr, .qv { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.ql { stroke: var(--dk); stroke-width: 5; } .qd { stroke: var(--d2); stroke-width: 5; } .qm { stroke: var(--d1); stroke-width: 6; }
+.qt { stroke: var(--lt); stroke-width: 5; } .qx { stroke: var(--dk); stroke-width: 13; } .qy { stroke: var(--d3); stroke-width: 5; }
+.qr { stroke: var(--d1); stroke-width: 6; } .qv { stroke: var(--lt); stroke-width: 6; }
 .flip[data-on="0"] .flip__set[data-level="0"], .flip[data-on="1"] .flip__set[data-level="1"], .flip[data-on="2"] .flip__set[data-level="2"] { opacity: 1; scale: 1; }
-.flip__set svg { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); rotate: calc(var(--r, 0deg) + (var(--p, 0) - .5) * var(--spin)); overflow: visible; }
-.js:not(.no-io) .flip.is-calm .flip__deco { translate: none; }
+/* --k: a piece's own drift on top of its layer's, so the pieces of one layer sit at different depths too. */
+.flip__set svg { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); rotate: calc(var(--r, 0deg) + (var(--p, 0) - .5) * var(--spin)); translate: 0 calc((.5 - var(--p, 0)) * var(--k, 0vh)); overflow: visible; }
+.js:not(.no-io) .flip.is-calm .flip__deco, .flip.is-calm .flip__set svg { translate: none; }
 /* Calm: every reading's words stand on the right, where some front pictures would cover them; nothing falls past them. */
 .js:not(.no-io) .flip.is-calm .flip__deco--front { display: none; }
 .flip.is-calm .flip__set { scale: 1; }
@@ -537,6 +548,8 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
   .js:not(.no-io) .flip:not(.is-calm) .flip__item { align-self: start; }
   /* The pictures keep to the lower part, under the words, and a little larger than vmin makes them on a narrow screen. */
   .flip__set svg { top: calc(40% + var(--y) * .58); width: calc(var(--s) * 1.25); height: calc(var(--s) * 1.25); }
+  /* Calm: the words stand at the bottom instead, so the pictures keep to the upper part, behind the still mask. */
+  .flip.is-calm .flip__set svg { top: calc(9% + var(--y) * .42); }
   .flip__item span { margin-inline: auto; }
   .flip__item { max-width: 30ch; }
 }

@@ -127,7 +127,7 @@ test('fall: reduced motion keeps it still and facing front at every reading', ()
 });
 
 for (const [name, aspect] of [['computer', 1366 / 900], ['phone', 360 / 740]]) {
-  test(`fall: on a ${name} the mask never leaves by the top or a side, and leaves by the bottom only on its way to red and after`, () => {
+  test(`fall: on a ${name} the mask never leaves by any edge, and red settles whole on the screen at the end`, () => {
     const verts = vertices('scam');
     const lo = [0, 1, 2].map((k) => Math.min(...verts.map((v) => v[k])));
     const hi = [0, 1, 2].map((k) => Math.max(...verts.map((v) => v[k])));
@@ -137,7 +137,6 @@ for (const [name, aspect] of [['computer', 1366 / 900], ['phone', 360 / 740]]) {
     const hx = hy * aspect;
     const k = fallDiameter({ x: hx, y: hy }, aspect >= 1) / Math.max(hi[0] - lo[0], hi[1] - lo[1]);   // as mask3d.js sizes it
     let worst = 0;
-    let firstOut = 1;
     let lowest = 0;
     for (const p of STEPS) {
       const q = fallPose(p, false, aspect);
@@ -146,14 +145,14 @@ for (const [name, aspect] of [['computer', 1366 / 900], ['phone', 360 / 740]]) {
         const r = apply(M, v.map((c, i) => (c - mid[i]) * k));
         const depth = CAMERA.z - r[2];
         const sy = (r[1] + q.y * hy) / depth / half;
-        worst = Math.max(worst, Math.abs((r[0] + q.x * hx) / depth / half / aspect), sy);
-        if (sy < -0.98) firstOut = Math.min(firstOut, p);
+        worst = Math.max(worst, Math.abs((r[0] + q.x * hx) / depth / half / aspect), Math.abs(sy));
         if (p === 1) lowest = Math.min(lowest, sy);
       }
     }
-    assert.ok(worst < 0.98, `reaches ${(worst * 100).toFixed(1)}% of the way to the screen's top or side`);
-    assert.ok(firstOut > 0.6, `below the bottom edge from ${firstOut}`);
-    assert.ok(lowest < -1.05, `at the end it is partly below the bottom edge (lowest ${lowest.toFixed(2)})`);
+    assert.ok(worst < 0.98, `reaches ${(worst * 100).toFixed(1)}% of the way to the screen's edge`);
+    assert.equal(fallPose(1, false, aspect).level, 2, 'red at the end');
+    // Settled low: the end of a fall, not a mask parked in the middle of the screen.
+    assert.ok(lowest < -0.8, `at the end its lowest point is ${lowest.toFixed(2)} of the way down, wanted past 0.8`);
   });
 }
 
