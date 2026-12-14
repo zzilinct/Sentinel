@@ -503,8 +503,11 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
    in front of it. home.js sets --p (0 to 1 through the section): the back set drifts up slowly, the front one faster and
    turning, so the mask falls between depths. Calm motion: the tone and the set still change, crossfading, and hold still. */
 .flip { --fb0: #3a3112; --fb1: #45230c; --fb2: #3d1018; }
-@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .flip { --fb0: #f6e7b0; --fb1: #f7cfa8; --fb2: #f3c3c0; } }
-:root[data-theme="light"] .flip { --fb0: #f6e7b0; --fb1: #f7cfa8; --fb2: #f3c3c0; }
+/* --fi1, --fi2: the pictures' own orange and red on a light ground. The light theme's status orange and red are deepened
+   to carry words on a light page; as a picture's fill under a dark outline they read as mud (1.22.5). So the pictures
+   take the bright tones the dark theme shows for the same two statuses. The status colours themselves do not move. */
+@media (prefers-color-scheme: light) { :root:not([data-theme="dark"]) .flip { --fb0: #f6e7b0; --fb1: #f7cfa8; --fb2: #f3c3c0; --fi1: #f08a24; --fi2: #e5484d; } }
+:root[data-theme="light"] .flip { --fb0: #f6e7b0; --fb1: #f7cfa8; --fb2: #f3c3c0; --fi1: #f08a24; --fi2: #e5484d; }
 .flip__defs { position: absolute; width: 0; height: 0; overflow: hidden; }
 .flip__deco { display: none; }
 .js:not(.no-io) .flip__stick { background-color: var(--fb0); transition: background-color .5s var(--ease-out); }
@@ -515,9 +518,10 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
 .flip__deco--front { --depth: 44vh; --spin: 70deg; }
 .flip__set { position: absolute; inset: 0; opacity: 0; scale: .9; transition: opacity .45s var(--ease-out), scale .6s var(--ease-out); }
 .flip__set[data-level="0"] { --d1: var(--yellow); }
-.flip__set[data-level="1"] { --d1: var(--orange); }
-.flip__set[data-level="2"] { --d1: var(--red); }
-.flip__set { --d2: color-mix(in srgb, var(--d1) 38%, #000); --d3: color-mix(in srgb, var(--d1) 32%, #fff); --dk: color-mix(in srgb, var(--d1) 22%, #140e09); --lt: #fff7e8; --sh: color-mix(in srgb, var(--d2) 45%, transparent); }
+.flip__set[data-level="1"] { --d1: var(--fi1, var(--orange)); }
+.flip__set[data-level="2"] { --d1: var(--fi2, var(--red)); }
+/* The deep tone stays a tone of its own, clear of the outline (at 38% it all but matched it). */
+.flip__set { --d2: color-mix(in srgb, var(--d1) 60%, #000); --d3: color-mix(in srgb, var(--d1) 32%, #fff); --dk: color-mix(in srgb, var(--d1) 22%, #140e09); --lt: #fff7e8; --sh: color-mix(in srgb, var(--d2) 45%, transparent); }
 /* The illustrations' paints (index.html #fy-*, #fo-*, #fr-*): a fill in one of the three tones, with the dark outline;
    the dark, the pale highlight and the flat shadow on their own; and lines in the dark, the deep tone or the colour. */
 .qa, .qb, .qc, .qw { stroke: var(--dk); stroke-width: 4; stroke-linejoin: round; }
@@ -548,8 +552,9 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
   .js:not(.no-io) .flip:not(.is-calm) .flip__item { align-self: start; }
   /* The pictures keep to the lower part, under the words, and a little larger than vmin makes them on a narrow screen. */
   .flip__set svg { top: calc(40% + var(--y) * .58); width: calc(var(--s) * 1.25); height: calc(var(--s) * 1.25); }
-  /* Calm: the words stand at the bottom instead, so the pictures keep to the upper part, behind the still mask. */
-  .flip.is-calm .flip__set svg { top: calc(9% + var(--y) * .42); }
+  /* Calm: the words stand at the bottom instead, so the pictures keep to the upper part, behind the still mask, below
+     the nav and at their own size (the large ones would reach the words). */
+  .flip.is-calm .flip__set svg { top: calc(10% + var(--y) * .34); width: var(--s); height: var(--s); }
   .flip__item span { margin-inline: auto; }
   .flip__item { max-width: 30ch; }
 }
