@@ -8,7 +8,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const { spawn } = require('child_process');
-const { ROOT, OUT, sleep, result, launch, evalIn, openPage, goto, shot } = require('./_shared');
+const { ROOT, OUT, sleep, result, launch, evalIn, openPage, goto, shot, reloadAndWait, until } = require('./_shared');
 
 // /call on the real server, in a browser that has never signed in. At the end the same page is opened signed in, as a
 // throwaway account with an unconfirmed email, to see that the app's banner does not follow it there.
@@ -121,15 +121,14 @@ async function checkCall() {
     const fits = await evalIn(browser, s, 'document.documentElement.scrollWidth <= innerWidth + 1');
     result('call: at phone width the page fits with no sideways scroll', fits);
     await evalIn(browser, s, "document.querySelector('.call__more a').click()");
-    await sleep(1500);
+    await until(browser, s, "location.pathname === '/recover'", 20000);
     const guide = await evalIn(browser, s, 'location.pathname + location.search');
     await evalIn(browser, s, 'history.back()');
-    await sleep(1500);
+    await until(browser, s, "location.pathname === '/call' && Boolean(document.querySelector('[data-call] button[type=reset]'))", 20000);
     await evalIn(browser, s, '0').catch(() => {});
     const back = await answer();
     const ticks = await evalIn(browser, s, "[...document.querySelectorAll('[data-call] input:checked')].map((i) => i.value).sort().join()");
-    await browser.send('Page.reload', {}, s);
-    await sleep(1500);
+    await reloadAndWait(browser, s, "Boolean(document.querySelector('[data-call] button[type=reset]'))");
     const reloaded = await evalIn(browser, s, "[...document.querySelectorAll('[data-call] input:checked')].map((i) => i.value).sort().join()");
     result('call: to the recovery guide and Back, and after a reload, every tick and the answer are still there', guide === '/recover?happened=code' && ticks === 'bank,code' && back.verdict === 'hangup' && reloaded === 'bank,code', { guide, ticks, back: back.verdict, reloaded });
 

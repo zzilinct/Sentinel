@@ -324,5 +324,13 @@ function markLists(dbPath, missing) {
   return ids.length;
 }
 
-module.exports = { arg, ROOT, STATIC, QR, OUT, sleep, report, result, TYPES, serveFiles, launch, evalIn, openPage, goto, pageText, shot, typeText, pressEnter, TYPED_PW, clickButton, passBlock, NO_UPGRADE,
+// Reload and wait for the NEW page (a marker on the old one must be gone) to be ready, or fail saying so: never a fixed sleep.
+async function reloadAndWait(browser, sessionId, ready = "document.readyState === 'complete'", ms = 30000) {
+  await evalIn(browser, sessionId, 'window.__beforeReload = true').catch(() => {});
+  await browser.send('Page.reload', {}, sessionId);
+  const ok = await until(browser, sessionId, `!window.__beforeReload && (${ready})`, ms);
+  if (!ok) throw new Error(`the page was not ready ${ms / 1000} s after a reload (waiting for: ${ready})`);
+}
+
+module.exports = { arg, reloadAndWait, ROOT, STATIC, QR, OUT, sleep, report, result, TYPES, serveFiles, launch, evalIn, openPage, goto, pageText, shot, typeText, pressEnter, TYPED_PW, clickButton, passBlock, NO_UPGRADE,
   readPng, startServer, watchErrors, clickSel, pressKey, until, markLists };

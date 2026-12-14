@@ -6,7 +6,7 @@
  *             and a press before the page's script arrived waits and goes through, or says plainly that it cannot.
  *             Photographs every page at desktop and phone size, dark and light.
  */
-const { sleep, result, launch, evalIn, openPage, goto, shot, startServer, clickSel, typeText, pressEnter, watchErrors } = require('./_shared');
+const { sleep, result, launch, evalIn, openPage, goto, shot, startServer, clickSel, typeText, pressEnter, watchErrors, reloadAndWait } = require('./_shared');
 
 const DESKTOP = { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false };
 const LAPTOP = { width: 1366, height: 768, deviceScaleFactor: 1, mobile: false };
@@ -170,8 +170,7 @@ async function checkAuthShell() {
     await browser.send('Network.enable', {}, s);
     await browser.send('Network.setBypassServiceWorker', { bypass: true }, s);
     await browser.send('Network.setCacheDisabled', { cacheDisabled: true }, s);
-    await browser.send('Page.reload', {}, s);
-    await sleep(800);
+    await reloadAndWait(browser, s);
     const held = [];
     // goto waits for a load the held script will not let happen; the page is in hand once its script is asked for.
     const early = async (server) => {

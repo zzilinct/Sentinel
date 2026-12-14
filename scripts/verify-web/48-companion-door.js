@@ -17,7 +17,7 @@ const path = require('path');
 const http = require('http');
 const net = require('net');
 const { spawn } = require('child_process');
-const { ROOT, OUT, sleep, result, serveFiles, launch, evalIn, openPage, goto, pageText, shot, TYPED_PW, passBlock, NO_UPGRADE, until, clickButton } = require('./_shared');
+const { ROOT, OUT, sleep, result, serveFiles, launch, evalIn, openPage, goto, pageText, shot, TYPED_PW, passBlock, NO_UPGRADE, until, clickButton, reloadAndWait } = require('./_shared');
 const { stopWorker, workerTarget } = require('./_companion');
 
 const LISTED = TYPED_PW;
@@ -181,8 +181,7 @@ async function checkCompanionDoor() {
     await evalIn(browser, tab.sessionId, "(() => { document.getElementById('more').open = true; const b = document.getElementById('pass'); b.click(); b.click(); })()");
     const opened = await until(browser, tab.sessionId, "location.hostname !== '' && /^http/.test(location.href) && window.ran === true", 8000);
     await sleep(2000);
-    await browser.send('Page.reload', {}, tab.sessionId);
-    await sleep(1800);
+    await reloadAndWait(browser, tab.sessionId);
     const stays = await evalIn(browser, tab.sessionId, "/^http/.test(location.href) && window.ran === true").catch(() => false);
     const other = await openPage(browser);
     await goto(browser, other.sessionId, `http://${LISTED}/signin.html`, SHOWN);
@@ -283,8 +282,7 @@ async function checkCompanionDoor() {
     await sleep(800);
     const afterText = await pageText(browser, guess.sessionId);
     const kept = await evalIn(browser, guess.sessionId, "location.hostname + '|' + document.getElementById('pw').value");
-    await browser.send('Page.reload', {}, guess.sessionId);
-    await sleep(2500);
+    await reloadAndWait(browser, guess.sessionId);
     const reloadText = await pageText(browser, guess.sessionId);
     await browser.send('Target.closeTarget', { targetId: guess.targetId }).catch(() => {});
     // The same warning over a dark site: one treatment, readable over either.
