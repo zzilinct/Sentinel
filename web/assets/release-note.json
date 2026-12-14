@@ -1,26 +1,29 @@
 {
-  "version": "1.22.4",
+  "version": "1.22.5",
   "model": "Argus",
-  "summary": "Masks that react right after a level change, get ready faster, and read Suspicious, Likely, Confirmed",
+  "summary": "Check a number from the home page, judge Phone Link texts by the number, and illustrated colour levels",
   "groups": [
     {
-      "title": "Particle masks",
+      "title": "Unknown numbers",
       "items": [
-        "Hitting a mask right after changing its level now sprays the grains instead of opening a hole round the cursor.",
-        "Masks get ready in under a second after you scroll to them instead of about two, without freezing the page.",
-        "Every mask's levels read Suspicious, Likely, Confirmed."
+        "Check a number is now linked from the home page and the Check page.",
+        "It reads numbers from New Zealand, Ireland, India, Nigeria and US territories, Isle of Man mobiles, every Ofcom drama range, extensions and Arabic digits.",
+        "It says what to do if you already called back.",
+        "More countries get a place to report."
       ]
     },
     {
-      "title": "Desktop",
+      "title": "Phone Link",
       "items": [
-        "The arrival watch uses far less CPU during big bursts of file changes. It narrows to its own folder during a burst and sweeps once afterwards for programs that arrived."
+        "Texts from unsaved numbers are now judged by what the number itself shows, on your computer only.",
+        "A premium-rate sender is flagged."
       ]
     },
     {
-      "title": "Fixes",
+      "title": "Colours section",
       "items": [
-        "Website publish tests on Linux, a site deploy retry, and steadier website checks."
+        "Flat illustrations for each level at several depths around the falling mask.",
+        "The red mask ends the section whole on screen instead of cut off by the bottom edge."
       ]
     }
   ]
