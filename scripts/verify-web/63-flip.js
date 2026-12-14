@@ -217,6 +217,21 @@ async function checkFlip() {
       await goto(browser, s, `${files.base}/robots.txt`);
       await ev(`(() => { localStorage.setItem('sentinel:theme', '${x.scheme}'); ${x.accent === 'gold' ? "localStorage.removeItem('sentinel:accent')" : `localStorage.setItem('sentinel:accent', '${x.accent}')`}; return true; })()`);
       await goto(browser, s, `${files.base}/index.html`, `window.SentinelMask3D && ${STAGE}`);
+      // Every stylesheet really applied. Run 49397369207 measured a page whose sentinel.css had not arrived from the
+      // local server (no status colours, no nav, the mask's canvas stretched without its size), and failed the metal
+      // on a picture no person sees. A stylesheet missing is the harness's fetch, not the page: the page is opened again
+      // (at most twice), and it is said so in the result.
+      const unstyled = `[...document.querySelectorAll('link[rel=stylesheet]')].filter((l) => { try { return !(l.sheet && l.sheet.cssRules.length); } catch { return true; } }).map((l) => l.getAttribute('href'))`;
+      const reopened = [];
+      for (let k = 0; k < 2; k++) {
+        const missing = await ev(unstyled);
+        if (!missing.length) break;
+        reopened.push(missing.join(' '));
+        await goto(browser, s, `${files.base}/index.html`, `window.SentinelMask3D && ${STAGE}`);
+      }
+      const still2 = await ev(unstyled);
+      if (still2.length) { result(`flip: ${x.id}: the page's stylesheets load`, false, `not applied after opening the page three times: ${still2.join(' ')}`); continue; }
+      if (reopened.length) result(`flip: ${x.id}: the page's stylesheets load (opened again: ${reopened.join('; ')} had not)`, true);
       await ev(`document.querySelector('[data-flip]').scrollIntoView({ behavior: 'instant' }); true`);
       let ready = false;
       for (let i = 0; i < 160 && !ready; i++) { ready = await ev(`${STAGE}.classList.contains('mask3d--ready')`); if (!ready) await sleep(250); }
