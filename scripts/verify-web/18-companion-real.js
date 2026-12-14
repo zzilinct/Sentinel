@@ -17,6 +17,7 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const { spawn } = require('child_process');
+const { enough, say } = require('./live-floor');
 const { ROOT, OUT, sleep, result, serveFiles, launch, evalIn, openPage, goto, pageText, shot, TYPED_PW, passBlock, NO_UPGRADE } = require('./_shared');
 
 const SAYS = 'No real company, government office or bank asks to be paid in gift cards or crypto.';
@@ -192,7 +193,7 @@ async function checkCompanionReal() {
     const up = rows.filter((r) => r.answered);
     const downHosts = new Set(rows.filter((r) => !r.answered).map((r) => new URL(r.url).hostname));
     const flaggedReal = said.filter((v) => (v.badge === 'red' || v.badge === 'orange') && !downHosts.has(v.host));
-    result(`companion-real: live sites that did not answer (a third party's outage, not ours; ${up.length} of ${rows.length} answered)`, true,
+    result(`companion-real: ${say(up.length, rows.length)}`, enough(up.length, rows.length),
       down.length ? down.map((u) => `unreachable: ${u}`) : ['all answered']);
     result('companion-real: honest real sites with nothing scam-like before them get no block, no real-site button, no question and no pause',
       up.every((r) => !r.alarms.length) && !flaggedReal.length && !store1.paySign && !Object.keys(store1).some((k) => /^(paused|typed):/.test(k)),
