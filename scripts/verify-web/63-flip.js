@@ -173,8 +173,10 @@ const METAL = { range: 150, dark: 70 };
 // take its top, so its mask falls through the rest), and its pose turns through at least this much on each axis.
 // 1.22.5 moved 0.49 and 0.28 (a thin margin over 0.45 and 0.25); its red ended lying back, its face 54 to 66 degrees
 // from us and its drawn area under two thirds of the upright yellow's on a computer. Now: further, and red ends nearly
-// front-on, rolled rather than foreshortened (pose.js fallPose).
-const TRAVEL = { desk: 0.51, phone: 0.32 };
+// front-on, rolled rather than foreshortened (pose.js fallPose). 1.22.7: on a computer the mask no longer starts under
+// the nav, which costs the fall about 0.02 (1.22.6: 0.52 over 0.51), so the floor is 0.50 and ROOM below holds the fall
+// to the whole screen between the nav and the bottom edge instead.
+const TRAVEL = { desk: 0.5, phone: 0.32 };
 const TUMBLE = { ry: 4, rx: 1.2, rz: 0.6 };
 const END = { face: 35, area: 0.85 };
 // The pictures of each reading (index.html .flip__set): at least this many shown, this many cropped by the screen's
@@ -184,7 +186,7 @@ const ART = { n: 14, cut: 2, main: 3.5, deep: 1.5 };
 const CLEAR = 0.15;
 // The fall uses the screen on a computer: it starts at most this far (px) under the nav and red ends at most this far
 // above the bottom edge. With the nav cleared (1.22.6 started 39 px under it), a whole red and a mask at least 45% of the
-// screen tall, the travel left on 1366 x 900 is about 0.52 (pose.js); this keeps it from shrinking quietly.
+// screen tall, the travel left on 1366 x 900 is about 0.51 to 0.52 (pose.js); this keeps it from shrinking quietly.
 const ROOM = 24;
 const differ =(a, b) => { let d = 0, u = 0; for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) d++; if (a[i] === '1' || b[i] === '1') u++; } return d / Math.max(1, u); };
 

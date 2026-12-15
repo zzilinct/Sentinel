@@ -48,8 +48,9 @@ function drift(t, look, sway, reduced) {
 // at the end it rolls onto its side and tips back only a little, so red settles low on the screen nearly front-on (its
 // face no more than about 30 degrees from us: lying far back it was foreshortened), whole (the owner called a red mask
 // cut off by the bottom edge wrong; tests/mask-frame.test.js keeps every vertex inside the screen). Rolled, it is
-// shorter on the screen without turning its face away, so it can sink lower and travel further with the scroll; it
-// settles a little further from us too (s: its size, 0.92 at the end), so it sinks lower still. The colour changes half
+// shorter on the screen without turning its face away, so it can sink lower and travel further with the scroll. On a
+// computer it rolls a quarter turn and settles a little further from us (s: its size, 0.92 at the end), so it sinks
+// lower still; a phone, with room to spare, ends as 1.22.6 did (its red's metal read best so). The colour changes half
 // way round (its back to us); each reading's middle (p = 1/6, 1/2, 5/6) faces front. On a computer it starts with its
 // top just under the floating nav, not behind it (1.22.6 hid its top 39 px under the nav), tipped back a little so it
 // stands no taller than it must (it straightens soon after), which keeps its middle high and its fall long. It holds
@@ -59,7 +60,7 @@ function drift(t, look, sway, reduced) {
 // aspect: the screen's width over its height.
 const EDGE = 0.1;
 const smooth = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
-const FALL_Y = { wide: [0.336, -0.606], narrow: [0.05, -0.72] };   // y at p = 0 and p = 1
+const FALL_Y = { wide: [0.327, -0.606], narrow: [0.05, -0.72] };   // y at p = 0 and p = 1
 function fallPose(p, still, aspect) {
   p = Math.min(1, Math.max(0, (p - 0.02) / 0.96));
   const a = smooth((p - (1 / 3 - EDGE)) / (2 * EDGE));
@@ -75,11 +76,11 @@ function fallPose(p, still, aspect) {
     x: -reach * Math.cos(Math.PI * (3 * p - 0.5)),
     // Steadily down, a little quicker as it rolls over at the end (rolled, it is shorter, so it can sink lower whole).
     y: y0 + (y1 - y0) * (0.7 * p + 0.3 * end),
-    rx: 1.05 * Math.sin(Math.PI * a) - 1.05 * Math.sin(Math.PI * b) + 0.22 * Math.sin(TAU * 2 * p) - 0.45 * end - 0.4 * (1 - smooth(p / 0.08)),
+    rx: 1.05 * Math.sin(Math.PI * a) - 1.05 * Math.sin(Math.PI * b) + 0.22 * Math.sin(TAU * 2 * p) - 0.45 * end - 0.4 * (1 - smooth(p / 0.03)),
     // The rocking about its upright is still at each reading's middle and at each change (sin 6 pi p is 0 there).
     ry: TAU * (a + b) + 0.32 * Math.sin(TAU * 3 * p),
-    rz: 0.7 * (Math.sin(TAU * a) - Math.sin(TAU * b)) + 0.24 * Math.sin(TAU * 1.5 * p + 0.3) + 1.57 * end,
-    s: 1 - 0.08 * end,
+    rz: 0.7 * (Math.sin(TAU * a) - Math.sin(TAU * b)) + 0.24 * Math.sin(TAU * 1.5 * p + 0.3) + (wide ? 1.57 : 1) * end,
+    s: wide ? 1 - 0.08 * end : 1,
     level
   };
 }
