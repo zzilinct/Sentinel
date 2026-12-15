@@ -1,29 +1,25 @@
 {
-  "version": "1.22.5",
+  "version": "1.22.6",
   "model": "Argus",
-  "summary": "Check a number from the home page, judge Phone Link texts by the number, and illustrated colour levels",
+  "summary": "A denser Colours section, safer server database upgrades, and steadier website tests",
   "groups": [
-    {
-      "title": "Unknown numbers",
-      "items": [
-        "Check a number is now linked from the home page and the Check page.",
-        "It reads numbers from New Zealand, Ireland, India, Nigeria and US territories, Isle of Man mobiles, every Ofcom drama range, extensions and Arabic digits.",
-        "It says what to do if you already called back.",
-        "More countries get a place to report."
-      ]
-    },
-    {
-      "title": "Phone Link",
-      "items": [
-        "Texts from unsaved numbers are now judged by what the number itself shows, on your computer only.",
-        "A premium-rate sender is flagged."
-      ]
-    },
     {
       "title": "Colours section",
       "items": [
-        "Flat illustrations for each level at several depths around the falling mask.",
-        "The red mask ends the section whole on screen instead of cut off by the bottom edge."
+        "Denser, edge-cropped pictures with clear paint in both themes.",
+        "The mask falls further and red settles facing you."
+      ]
+    },
+    {
+      "title": "Server",
+      "items": [
+        "Database upgrades are safe when several processes start at once."
+      ]
+    },
+    {
+      "title": "Website",
+      "items": [
+        "Website tests are more reliable."
       ]
     }
   ]
