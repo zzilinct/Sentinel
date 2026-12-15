@@ -60,13 +60,13 @@ function drift(t, look, sway, reduced) {
 // aspect: the screen's width over its height.
 const EDGE = 0.1;
 const smooth = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
-const FALL_Y = { wide: [0.317, -0.597], narrow: [0.05, -0.72] };   // y at p = 0 and p = 1
+const FALL_Y = { wide: [0.317, -0.589], narrow: [0.05, -0.72] };   // y at p = 0 and p = 1
 function fallPose(p, still, aspect) {
   p = Math.min(1, Math.max(0, p));
   const u = Math.min(1, Math.max(0, (p - 0.02) / 0.96));   // the fall itself: held for the first and last 2%
-  const a =smooth((p - (1 / 3 - EDGE)) / (2 * EDGE));
+  const a = smooth((p - (1 / 3 - EDGE)) / (2 * EDGE));
   const b = smooth((p - (2 / 3 - EDGE)) / (2 * EDGE));
-  const end = smooth((p - 0.78) / 0.22);
+  const end = smooth((u - 0.78) / 0.22);   // red's roll, tip and recede: settled by p 0.98 like its sinking
   const level = (a > 0.5 ? 1 : 0) + (b > 0.5 ? 1 : 0);
   const wide = aspect >= 1;
   const reach = Math.min(0.45, Math.max(0.1, 0.3 * aspect));
@@ -76,7 +76,7 @@ function fallPose(p, still, aspect) {
   return {
     x: -reach * Math.cos(Math.PI * (3 * p - 0.5)),
     // Steadily down, a little quicker as it rolls over at the end (rolled, it is shorter, so it can sink lower whole).
-    y: y0 + (y1 - y0) * (0.7 * u + 0.3 * smooth((u - 0.78) / 0.22)),
+    y: y0 + (y1 - y0) * (0.7 * u + 0.3 * end),
     rx: 1.05 * Math.sin(Math.PI * a) - 1.05 * Math.sin(Math.PI * b) + 0.22 * Math.sin(TAU * 2 * p) - 0.45 * end - 0.4 * (1 - smooth(p / 0.05)),
     // The rocking about its upright is still at each reading's middle and at each change (sin 6 pi p is 0 there).
     ry: TAU * (a + b) + 0.32 * Math.sin(TAU * 3 * p),
