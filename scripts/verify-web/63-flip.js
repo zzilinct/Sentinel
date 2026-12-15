@@ -186,7 +186,7 @@ const ART = { n: 14, cut: 2, main: 3.5, deep: 1.5 };
 const CLEAR = 0.15;
 // The fall uses the screen on a computer: it starts at most this far (px) under the nav and red ends at most this far
 // above the bottom edge. With the nav cleared (1.22.6 started 39 px under it), a whole red and a mask at least 45% of the
-// screen tall, the travel left on 1366 x 900 is about 0.51 to 0.52 (pose.js); this keeps it from shrinking quietly.
+// screen tall, the travel left on 1366 x 900 is about 0.51 (pose.js); this keeps it from shrinking quietly.
 const ROOM = 24;
 const differ =(a, b) => { let d = 0, u = 0; for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) d++; if (a[i] === '1' || b[i] === '1') u++; } return d / Math.max(1, u); };
 
