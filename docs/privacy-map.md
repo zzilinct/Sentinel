@@ -58,7 +58,8 @@ IP addresses under GitHub's own policy.
 
 **Check a phone number (`/number`, `web/assets/js/numbercheck.js`).** Sends nothing. The number is read in the page from its own digits and
 from tables inside the script (ITU-T E.164 calling codes, the North American area codes of NANPA, the UK numbering plan
-of Ofcom, the Australian plan of the ACMA): the facts of those plans were typed in, no list or data file was copied, and
+of Ofcom, the Australian plan of the ACMA, and the plans of New Zealand (MBIE and the NAD), Ireland (ComReg), India
+(DoT, as set out by TRAI), Nigeria (NCC) and the Philippines (ITU lists)): the facts of those plans were typed in, no list or data file was copied, and
 no scam-number list is used. `tests/numbercheck.test.js` fails if the script gains a `fetch`, a beacon or a local-storage
 write. Two tab-storage hand-overs (`sessionStorage`, removed as read): `sentinel:number` from the app's Check page to
 `/number`, and `sentinel:from` from `/number` to the text scan's sender box, only when its link is pressed. A message's

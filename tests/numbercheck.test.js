@@ -179,7 +179,7 @@ test('number check: Arabic-Indic and Eastern Arabic-Indic digits are read as dig
 test('number check: New Zealand, Ireland, India and Nigeria have kinds of line and lengths from their plans', () => {
   const kind = (raw) => facts(judge(raw))['Kind of line'];
   assert.equal(kind(num('+64', '9', '345', '6789')), 'A landline');
-  assert.equal(kind(num('+64', '21', '234', '5678')), 'A non-geographic number (02)');
+  assert.equal(kind(num('+64', '21', '234', '5678')), 'A mobile number');
   assert.equal(judge(num('+64', '900', '12345')).verdict, 'hangup');
   assert.match(judge(num('+64', '9', '345', '678')).reason, /length/, 'a NZ landline is 8 digits');
   assert.equal(kind(num('+353', '85', '123', '4567')), 'A mobile number');
@@ -200,6 +200,56 @@ test('number check: New Zealand, Ireland, India and Nigeria have kinds of line a
   assert.equal(homeOf('en-IE'), '353');
   assert.equal(homeOf('hi-IN'), '91');
   assert.equal(homeOf('en-NG'), '234');
+});
+
+// 1.22.7: line types for New Zealand, India and the Philippines (sources named in numbercheck.js).
+test('number check: New Zealand 02 is mobile, 0800 and 0508 freephone, 0900 premium, by the MBIE plan and the NAD register', () => {
+  const kind = (raw) => facts(judge(raw))['Kind of line'];
+  for (const p of ['20', '21', '22', '27', '28', '29']) assert.equal(kind(num('+64', p, '234', '5678')), 'A mobile number', p);
+  assert.equal(kind(num('+64', '26', '123', '456')), 'A mobile or pager number (026)');
+  assert.equal(kind(num('+64', '4', '234', '5678')), 'A landline');
+  assert.equal(kind(num('+64', '48', '234', '567')), 'A landline', '048 and 049 are geographic too');
+  assert.equal(kind(num('+64', '69', '234', '567')), 'A landline', '068 and 069 are geographic too');
+  assert.equal(kind(num('+64', '800', '123', '456')), 'A freephone number (0800 or 0508)');
+  assert.equal(kind(num('+64', '508', '123', '456')), 'A freephone number (0800 or 0508)');
+  assert.equal(judge(num('+64', '800', '123', '456')).verdict, 'hold');
+  const prem = judge(num('+64', '900', '123', '456'));
+  assert.equal(prem.verdict, 'hangup');
+  assert.match(prem.reason, /premium-rate/);
+  assert.equal(judge(num('+64', '70', '123', '4567')).verdict, 'callback', 'a 9-digit 070 is not held to the 8-digit landline length');
+  assert.doesNotMatch(judge(num('+64', '70', '123', '4567')).reason, /length/);
+  assert.match(judge(num('+64', '21', '234', '56780', '1')).reason, /length/, 'a NZ mobile is at most 10 digits');
+  assert.match(judge(num('+64', '800', '123', '45')).reason, /length/, '0800 is 9 digits after the 0');
+  assert.equal(kind('021 234 5678'), undefined, 'no country code and no home: asked for the code');
+  assert.equal(facts(judge('021 234 5678', { home: '64' }))['Kind of line'], 'A mobile number');
+});
+
+test('number check: India, 9 is a mobile, 6, 7 and 8 can be either, 2, 3 and 4 are landlines (TRAI, 2020)', () => {
+  const kind = (raw) => facts(judge(raw))['Kind of line'];
+  for (const p of ['90', '95', '98']) assert.equal(kind(num('+91', `${p}765`, '43210')), 'A mobile number', p);
+  for (const p of ['6', '7', '8']) {
+    assert.equal(kind(num('+91', `${p}0123`, '45678')), 'A mobile or a landline. India gives numbers starting 6, 7 and 8 to both', p);
+    assert.equal(judge(num('+91', `${p}0123`, '45678')).verdict, 'hold', p);
+  }
+  assert.equal(kind(num('+91', '22', '2345', '6789')), 'A landline');
+  assert.equal(kind(num('+91', '11', '2345', '6789')), undefined, 'level 1 is not named: no current official source');
+  assert.match(judge(num('+91', '70123', '4567')).reason, /length/, 'a 9-digit Indian number');
+  assert.match(judge(num('+91', '98765', '432100')).reason, /length/, 'an 11-digit Indian number');
+  assert.equal(facts(judge('70123 45678', { home: '91' })).Country, 'India (+91)', 'a 7-series number with an Indian browser');
+});
+
+test('number check: the Philippines, 9 is a mobile (ITU), 8 to 10 digits, and the trunk 0 is read', () => {
+  const kind = (raw) => facts(judge(raw))['Kind of line'];
+  const r = judge(num('+63', '917', '123', '4567'));
+  assert.equal(facts(r).Country, 'the Philippines (+63)');
+  assert.equal(kind(num('+63', '917', '123', '4567')), 'A mobile number');
+  assert.equal(r.verdict, 'hold');
+  assert.equal(kind(num('+63', '0917', '123', '4567')), 'A mobile number', 'the trunk 0 typed after the code');
+  assert.equal(facts(judge('0917 123 4567', { home: '63' })).Country, 'the Philippines (+63)');
+  assert.equal(homeOf('fil-PH'), '63');
+  assert.equal(kind(num('+63', '2', '8123', '4567')), undefined, 'landlines are not named: the NTC plan could not be read');
+  assert.match(judge(num('+63', '917', '123', '45678')).reason, /length/, 'more than 10 digits');
+  assert.match(judge(num('+63', '917', '1234')).reason, /length/, 'fewer than 8 digits');
 });
 
 test('number check: report lines for more countries, official bodies only, and where the person is comes first', () => {
