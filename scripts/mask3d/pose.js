@@ -45,14 +45,16 @@ function drift(t, look, sway, reduced) {
 // Like the can in the reel it travels down the whole screen with the scroll, from near the top to near the bottom
 // edge, and tumbles all the way: at each change (p = 1/3 and 2/3) it turns once about its upright while tipping
 // over (forward at the first, back at the second) and rolling, between the changes it keeps rocking on every axis, and
-// at the end it tips back, face up, rolls a little and settles low on the screen, whole (the owner called a red mask
-// cut off by the bottom edge wrong; tests/mask-frame.test.js keeps every vertex inside the screen). The colour changes half way round (its back to
+// at the end it rolls onto its side and tips back only a little, so red settles low on the screen nearly front-on (its
+// face no more than about 30 degrees from us: lying far back it was foreshortened), whole (the owner called a red mask
+// cut off by the bottom edge wrong; tests/mask-frame.test.js keeps every vertex inside the screen). Rolled, it is
+// shorter on the screen without turning its face away, so it can sink lower and travel further with the scroll. The colour changes half way round (its back to
 // us); each reading's middle (p = 1/6, 1/2, 5/6) faces front. On a computer it swings to the side its reading is not on;
 // a phone's words take the top of the screen, so there it falls through the rest. Still (reduced motion): the same
 // place at every reading, facing front. aspect: the screen's width over its height.
 const EDGE = 0.1;
 const smooth = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
-const FALL_Y = { wide: [0.34, -0.62], narrow: [-0.18, -0.74] };   // y at p = 0 and p = 1
+const FALL_Y = { wide: [0.43, -0.595], narrow: [0.05, -0.72] };   // y at p = 0 and p = 1
 function fallPose(p, still, aspect) {
   p = Math.min(1, Math.max(0, p));
   const a = smooth((p - (1 / 3 - EDGE)) / (2 * EDGE));
@@ -66,18 +68,19 @@ function fallPose(p, still, aspect) {
   const TAU = 2 * Math.PI;
   return {
     x: -reach * Math.cos(Math.PI * (3 * p - 0.5)),
-    // Steadily down, a little quicker as it lies back at the end (lying back it is shorter, so it can sink lower whole).
+    // Steadily down, a little quicker as it rolls over at the end (rolled, it is shorter, so it can sink lower whole).
     y: y0 + (y1 - y0) * (0.7 * p + 0.3 * end),
-    rx: 1.05 * Math.sin(Math.PI * a) - 1.05 * Math.sin(Math.PI * b) + 0.22 * Math.sin(TAU * 2 * p) - (wide ? 1.15 : 0.95) * end,
+    rx: 1.05 * Math.sin(Math.PI * a) - 1.05 * Math.sin(Math.PI * b) + 0.22 * Math.sin(TAU * 2 * p) - 0.45 * end,
     // The rocking about its upright is still at each reading's middle and at each change (sin 6 pi p is 0 there).
     ry: TAU * (a + b) + 0.32 * Math.sin(TAU * 3 * p),
-    rz: 0.7 * (Math.sin(TAU * a) - Math.sin(TAU * b)) + 0.24 * Math.sin(TAU * 1.5 * p + 0.3) + 0.5 * end,
+    rz: 0.7 * (Math.sin(TAU * a) - Math.sin(TAU * b)) + 0.24 * Math.sin(TAU * 1.5 * p + 0.3) + 1.0 * end,
     level
   };
 }
 
-// The falling mask's larger side in world units, given half the view's height and width there: over half the screen's
-// height on a computer; on a phone under a third of it (its words take the top) or seven tenths of its width.
-const fallDiameter = (half, wide) => (wide ? 0.56 * half.y : Math.min(0.3 * half.y, 0.7 * half.x)) * 2;
+// The falling mask's larger side in world units, given half the view's height and width there: about half the screen's
+// height on a computer (like the reel's can, it leaves room to fall: larger, it could only travel half the screen); on
+// a phone under a third of it (its words take the top) or seven tenths of its width.
+const fallDiameter = (half, wide) => (wide ? 0.48 * half.y : Math.min(0.3 * half.y, 0.7 * half.x)) * 2;
 
 module.exports = { CAMERA, POSES, halfView, drift, fallPose, fallDiameter };

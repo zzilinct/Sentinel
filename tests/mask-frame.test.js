@@ -126,6 +126,16 @@ test('fall: reduced motion keeps it still and facing front at every reading', ()
   assert.equal(a.ry, 0);
 });
 
+test('fall: red ends nearly front-on, rolled rather than lying back (1.22.5 lay 54 to 66 degrees back, foreshortened)', () => {
+  for (const aspect of [1366 / 900, 360 / 740]) {
+    const q = fallPose(1, false, aspect);
+    // The face's normal after the pivot's XYZ turn is (.., .., cos rx cos ry): its angle from the camera's axis.
+    const face = (Math.acos(Math.cos(q.rx) * Math.cos(q.ry)) * 180) / Math.PI;
+    assert.ok(face < 30, `at ${aspect.toFixed(2)} its face ends ${face.toFixed(0)} degrees from front-on`);
+    assert.ok(Math.abs(q.rz) > 0.5, `and it ends rolled, not upright (rz ${q.rz.toFixed(2)})`);
+  }
+});
+
 for (const [name, aspect] of [['computer', 1366 / 900], ['phone', 360 / 740]]) {
   test(`fall: on a ${name} the mask never leaves by any edge, and red settles whole on the screen at the end`, () => {
     const verts = vertices('scam');
@@ -160,5 +170,6 @@ test('fall: the swing to either side grows with the screen width, and the mask i
   const swing = (aspect) => Math.abs(fallPose(1 / 6, false, aspect).x);
   assert.ok(swing(0.49) < swing(1) && swing(1) < swing(1.52), `${swing(0.49)} ${swing(1)} ${swing(1.52)}`);
   const half = halfView(1366 / 900, 1) * CAMERA.z;
-  assert.ok(fallDiameter({ x: half * 1.5, y: half }, true) / (2 * half) >= 0.55, 'over 55% of the screen height on a computer');
+  // About half the screen's height: large, with room left to fall (verify-web flip measures the travel it buys).
+  assert.ok(fallDiameter({ x: half * 1.5, y: half }, true) / (2 * half) >= 0.47, 'about half the screen height on a computer');
 });

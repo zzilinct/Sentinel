@@ -94,7 +94,41 @@ const LOOK = `(async (p) => {
   const stick = f.querySelector('.flip__stick');
   await new Promise((res) => setTimeout(res, 700));   // their crossfade (home.css) is over by then
   const sets = [...f.querySelectorAll('.flip__set')].filter((e) => Number(getComputedStyle(e).opacity) > 0.9).map((e) => e.dataset.level);
-  return Object.assign(m, { bg: getComputedStyle(stick).backgroundColor, sets: [...new Set(sets)].join(), status: on && on.dataset.status, words: on && on.querySelector('.flip__say').textContent, calm: f.classList.contains('is-calm'), vw: innerWidth });
+  // The pictures of the set shown: how many, how many the screen's edge crops (the reel's page runs its pictures off the
+  // edges), and any whose drawing reaches the words or the nav. And their paints, as drawn: the main tone and the deep
+  // tone against the outline (1.22.5's light orange and red were brown under a dark brown outline: mud).
+  const box = (e) => e.getBoundingClientRect();
+  const meet = (a, b) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+  const wr = on ? [...on.children].map(box).reduce((a, r) => ({ left: Math.min(a.left, r.left), top: Math.min(a.top, r.top), right: Math.max(a.right, r.right), bottom: Math.max(a.bottom, r.bottom) })) : null;
+  const nav = document.querySelector('.nav');
+  const nr = nav ? box(nav) : null;
+  const rgbOf = (c) => { const v = (String(c).match(/[\\d.]+/g) || []).map(Number); return /color\\(srgb/.test(c) ? v.slice(0, 3).map((x) => x * 255) : v.slice(0, 3); };
+  const lumOf = (c) => { const [r, g, b] = rgbOf(c).map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const ratio = (a, b) => { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const art = { n: 0, cut: 0, words: [], nav: [], tones: [] };
+  for (const set of f.querySelectorAll('.flip__set')) {
+    if (Number(getComputedStyle(set).opacity) <= 0.5) continue;
+    for (const s of set.querySelectorAll('svg')) {
+      const u = s.querySelector('use');
+      let r = u ? box(u) : box(s);
+      if (!(r.width > 0)) r = box(s);
+      if (!(r.width > 0)) continue;   // a layer not shown (calm hides the front one)
+      art.n++;
+      const name = u ? u.getAttribute('href').slice(1) : '?';
+      if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) art.cut++;
+      if (wr && meet(r, wr)) art.words.push(name);
+      if (nr && meet(r, nr)) art.nav.push(name);
+    }
+    if (!art.tones.some((t) => t.level === set.dataset.level)) {
+      const probe = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      probe.innerHTML = '<rect class="qa"/><rect class="qb"/>';
+      set.appendChild(probe);
+      const qa = getComputedStyle(probe.children[0]), qb = getComputedStyle(probe.children[1]);
+      art.tones.push({ level: set.dataset.level, main: ratio(qa.fill, qa.stroke), deep: ratio(qb.fill, qa.stroke), fill: qa.fill, line: qa.stroke });
+      probe.remove();
+    }
+  }
+  return Object.assign(m, { art, bg: getComputedStyle(stick).backgroundColor, sets: [...new Set(sets)].join(), status: on && on.dataset.status, words: on && on.querySelector('.flip__say').textContent, calm: f.classList.contains('is-calm'), vw: innerWidth });
 })`;
 
 // The colour as seen: yellow, orange and red must be told apart by hue, with a clear gap each (lit metal is never the
@@ -104,9 +138,28 @@ const GAP = [{ from: 0, to: 1, deg: 10 }, { from: 1, to: 2, deg: 15 }];
 const METAL = { range: 150, dark: 70 };
 // The fall across the film: the mask's middle moves down at least this share of the screen's height (a phone's words
 // take its top, so its mask falls through the rest), and its pose turns through at least this much on each axis.
-const TRAVEL = { desk: 0.45, phone: 0.25 };
+// 1.22.5 moved 0.49 and 0.28 (a thin margin over 0.45 and 0.25); its red ended lying back, its face 54 to 66 degrees
+// from us and its drawn area under two thirds of the upright yellow's on a computer. Now: further, and red ends nearly
+// front-on, rolled rather than foreshortened (pose.js fallPose).
+const TRAVEL = { desk: 0.51, phone: 0.32 };
 const TUMBLE = { ry: 4, rx: 1.2, rz: 0.6 };
+const END = { face: 35, area: 0.85 };
+// The pictures of each reading (index.html .flip__set): at least this many shown, this many cropped by the screen's
+// edge, and the main and the deep tone at least this contrast against their outline.
+const ART = { n: 14, cut: 2, main: 3.5, deep: 1.5 };
 const differ =(a, b) => { let d = 0, u = 0; for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) d++; if (a[i] === '1' || b[i] === '1') u++; } return d / Math.max(1, u); };
+
+/** What is wrong with a reading's pictures: too few, none run off the edge, any on the words or the nav, muddy paint. */
+const art = (m, status) => {
+  const a = m.art, bad = [];
+  if (!a) return [`${status}: the pictures were not measured`];
+  if (a.n < ART.n) bad.push(`${status}: only ${a.n} pictures shown, wanted ${ART.n} or more`);
+  if (a.cut < ART.cut) bad.push(`${status}: ${a.cut} pictures run off the screen's edge, wanted ${ART.cut} or more`);
+  if (a.words.length) bad.push(`${status}: pictures reach the words: ${a.words.join(', ')}`);
+  if (a.nav.length) bad.push(`${status}: pictures reach the nav: ${a.nav.join(', ')}`);
+  for (const t of a.tones) if (t.main < ART.main || t.deep < ART.deep) bad.push(`${status}: the pictures' paint is muddy: main tone ${t.main.toFixed(2)} and deep tone ${t.deep.toFixed(2)} against the outline (${t.fill} under ${t.line}), wanted ${ART.main} and ${ART.deep}`);
+  return bad;
+};
 
 /** What is wrong with the measurements at the three stops (an empty list: nothing). */
 const judge = (ms, still) => {
@@ -121,6 +174,7 @@ const judge = (ms, still) => {
     if (m.bottom > 0) bad.push(`${s.status}: the mask is cut off by the canvas's bottom edge (${m.bottom} pixels)`);
     // The page changes with the level, like the reel's background and illustrations: this level's set of decorations.
     if (m.sets !== String(i)) bad.push(`${s.status}: the decorations shown are set "${m.sets}", wanted "${i}"`);
+    bad.push(...art(m, s.status));
     // Polished metal in every colour, never flat pastel: deep reflections and bright highlights inside the mask.
     if (!m.lum) bad.push(`${s.status}: too few solid pixels to read the metal`);
     else if (m.lum.p98 - m.lum.p5 < METAL.range || m.lum.p5 > METAL.dark) bad.push(`${s.status}: the mask reads as flat paint, not polished metal: brightness ${m.lum.p5.toFixed(0)} / ${m.lum.p50.toFixed(0)} / ${m.lum.p98.toFixed(0)} (darkest 5%, middle, brightest 2%), wanted a range of ${METAL.range} with the darkest 5% under ${METAL.dark}`);
@@ -163,6 +217,21 @@ async function checkFlip() {
       await goto(browser, s, `${files.base}/robots.txt`);
       await ev(`(() => { localStorage.setItem('sentinel:theme', '${x.scheme}'); ${x.accent === 'gold' ? "localStorage.removeItem('sentinel:accent')" : `localStorage.setItem('sentinel:accent', '${x.accent}')`}; return true; })()`);
       await goto(browser, s, `${files.base}/index.html`, `window.SentinelMask3D && ${STAGE}`);
+      // Every stylesheet really applied. Run 49397369207 measured a page whose sentinel.css had not arrived from the
+      // local server (no status colours, no nav, the mask's canvas stretched without its size), and failed the metal
+      // on a picture no person sees. A stylesheet missing is the harness's fetch, not the page: the page is opened again
+      // (at most twice), and it is said so in the result.
+      const unstyled = `[...document.querySelectorAll('link[rel=stylesheet]')].filter((l) => { try { return !(l.sheet && l.sheet.cssRules.length); } catch { return true; } }).map((l) => l.getAttribute('href'))`;
+      const reopened = [];
+      for (let k = 0; k < 2; k++) {
+        const missing = await ev(unstyled);
+        if (!missing.length) break;
+        reopened.push(missing.join(' '));
+        await goto(browser, s, `${files.base}/index.html`, `window.SentinelMask3D && ${STAGE}`);
+      }
+      const still2 = await ev(unstyled);
+      if (still2.length) { result(`flip: ${x.id}: the page's stylesheets load`, false, `not applied after opening the page three times: ${still2.join(' ')}`); continue; }
+      if (reopened.length) result(`flip: ${x.id}: the page's stylesheets load (opened again: ${reopened.join('; ')} had not)`, true);
       await ev(`document.querySelector('[data-flip]').scrollIntoView({ behavior: 'instant' }); true`);
       let ready = false;
       for (let i = 0; i < 160 && !ready; i++) { ready = await ev(`${STAGE}.classList.contains('mask3d--ready')`); if (!ready) await sleep(250); }
@@ -172,8 +241,8 @@ async function checkFlip() {
       const got = await stops();
       for (const [i, stop] of STOPS.entries()) { await ev(`(${LOOK})(${stop.p})`); await shot(browser, s, `flip-${x.id}-${i}`); }
       const bad = judge(got, still);
-      result(`flip: ${x.id}: the 3D mask falls and turns to each colour, polished metal, with its own words, background and decorations${still ? ' (still: it stays facing front, only its colour changes)' : ''}`, bad.length === 0,
-        bad.length ? bad : got.map((m, i) => `${STOPS[i].status}: x ${m.cx.toFixed(2)} y ${m.cy.toFixed(2)}, ${(m.area * 100).toFixed(1)}% of the screen, ${(m.h * 100).toFixed(0)}% tall, hue ${m.hue === null ? 'none' : m.hue.toFixed(1)}, brightness ${m.lum ? `${m.lum.p5.toFixed(0)}/${m.lum.p50.toFixed(0)}/${m.lum.p98.toFixed(0)}` : 'none'}, background ${m.bg}`));
+      result(`flip: ${x.id}: the 3D mask falls and turns to each colour, polished metal, with its own words, background and a dense set of clear pictures${still ? ' (still: it stays facing front, only its colour changes)' : ''}`, bad.length === 0,
+        bad.length ? bad : got.map((m, i) => `${STOPS[i].status}: x ${m.cx.toFixed(2)} y ${m.cy.toFixed(2)}, ${(m.area * 100).toFixed(1)}% of the screen, ${(m.h * 100).toFixed(0)}% tall, hue ${m.hue === null ? 'none' : m.hue.toFixed(1)}, brightness ${m.lum ? `${m.lum.p5.toFixed(0)}/${m.lum.p50.toFixed(0)}/${m.lum.p98.toFixed(0)}` : 'none'}, background ${m.bg}, ${m.art.n} pictures (${m.art.cut} cropped by the edge), paint ${m.art.tones.map((t) => `${t.main.toFixed(2)}/${t.deep.toFixed(2)}`).join(' ')}`));
 
       if (!still) {
         // The turn itself: silhouette and pose through the first change, on more than one axis.
@@ -207,8 +276,16 @@ async function checkFlip() {
         film.forEach((m, i) => { if (m.bottom > 0) fbad.push(`film frame ${i}: it is cut off by the bottom edge (${m.bottom} pixels)`); });
         const last = film[film.length - 1];
         if (!(last.drawn && last.pose.level === 2)) fbad.push(`at the end it is not the red mask on screen (drawn ${last.drawn}, reading ${last.pose && last.pose.level})`);
-        result(`flip: ${x.id}: filmed, the mask travels down the screen with the scroll and tumbles on three axes, and red settles whole at the end`, fbad.length === 0,
-          fbad.length ? fbad : `middle ${ys.map((v) => v.toFixed(2))}, turns ry ${spread('ry').toFixed(2)} rx ${spread('rx').toFixed(2)} rz ${spread('rz').toFixed(2)}`);
+        // Red ends nearly front-on: its face's angle from us (the pivot turns X, then Y, then Z: the face's normal ends at
+        // cos rx cos ry toward the camera), and, as seen, its drawn area against the upright yellow's at the start.
+        const face = last.pose ? (Math.acos(Math.max(-1, Math.min(1, Math.cos(last.pose.rx) * Math.cos(last.pose.ry)))) * 180) / Math.PI : 180;
+        const areaEnd = film[0].area ? last.area / film[0].area : 0;
+        if (!(face <= END.face)) fbad.push(`at the end red lies back, its face ${face.toFixed(0)} degrees from us, wanted ${END.face} or less`);
+        if (!(areaEnd >= END.area)) fbad.push(`at the end red is foreshortened: ${(areaEnd * 100).toFixed(0)}% of the area yellow is drawn at, wanted ${END.area * 100}% or more`);
+        // Through the whole fall no picture reaches the words or the nav (the layers drift as the page scrolls).
+        film.forEach((m, i) => { if (m.art && (m.art.words.length || m.art.nav.length)) fbad.push(`film frame ${i}: pictures reach ${m.art.words.length ? `the words (${m.art.words.join(', ')})` : ''}${m.art.words.length && m.art.nav.length ? ' and ' : ''}${m.art.nav.length ? `the nav (${m.art.nav.join(', ')})` : ''}`); });
+        result(`flip: ${x.id}: filmed, the mask travels down the screen with the scroll and tumbles on three axes, and red settles whole and nearly front-on at the end, the pictures clear of the words and the nav`, fbad.length === 0,
+          fbad.length ? fbad : `middle ${ys.map((v) => v.toFixed(2))} (travel ${travel.toFixed(2)}), turns ry ${spread('ry').toFixed(2)} rx ${spread('rx').toFixed(2)} rz ${spread('rz').toFixed(2)}, red ends ${face.toFixed(0)} degrees from front-on at ${(areaEnd * 100).toFixed(0)}% of yellow's area`);
       }
 
       if (x.id === SETUPS[0].id) {
