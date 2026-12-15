@@ -17,6 +17,7 @@ const os = require('os');
 const path = require('path');
 const http = require('http');
 const { spawn } = require('child_process');
+const { enough, say } = require('./live-floor');
 const { ROOT, OUT, sleep, result, serveFiles, launch, evalIn, openPage, goto, pageText, shot, TYPED_PW, passBlock, NO_UPGRADE } = require('./_shared');
 
 const SAYS = 'No real company, government office or bank asks to be paid in gift cards or crypto.';
@@ -42,6 +43,8 @@ const REAL = [
   ['gift', 'https://www.target.com/c/gift-cards/-/N-5xsxu'],
   ['gift', 'https://www.apple.com/shop/gift-cards']
 ];
+// What a third party's own outage or bot wall looks like (a CDN error, a block page; an HTTP status of 400 or more counts too). Such a visit tested nothing of ours.
+const THEIR_OUTAGE = /The request could not be satisfied|Access Denied|Request blocked|Attention Required|Just a moment|Service Unavailable|Bad Gateway|Gateway Time-?out|temporarily unavailable|Too Many Requests/i;
 const median = (xs) => { const s = xs.filter((x) => Number.isFinite(x)).sort((a, b) => a - b); return s.length ? s[Math.floor((s.length - 1) / 2)] : null; };
 const ms = (x) => (Number.isFinite(x) ? Math.round(x) : null);
 
@@ -158,13 +161,14 @@ async function checkCompanionReal() {
       }
       await sleep(settle);
       const timing = await evalIn(b, t.sessionId, `(() => { const n = performance.getEntriesByType('navigation')[0];
-        return n ? { dcl: n.domContentLoadedEventEnd, load: n.loadEventEnd, title: document.title.slice(0, 80) } : null; })()`).catch(() => null);
+        return n ? { dcl: n.domContentLoadedEventEnd, load: n.loadEventEnd, status: n.responseStatus || 0, title: document.title.slice(0, 80) } : null; })()`).catch(() => null);
       const metrics = await b.send('Performance.getMetrics', {}, t.sessionId).catch(() => ({ metrics: [] }));
       const script = ((metrics.metrics || []).find((m) => m.name === 'ScriptDuration') || {}).value;
       const text = await pageText(b, t.sessionId).catch(() => '');
       if (name) await shot(b, t.sessionId, name);
       await b.send('Target.closeTarget', { targetId: t.targetId }).catch(() => {});
-      return { done, timing, script: Number.isFinite(script) ? script * 1000 : null, alarms: alarmsIn(text) };
+      const answered = Boolean(done && timing && !(timing.status >= 400) && !THEIR_OUTAGE.test(`${timing.title}\n${text.slice(0, 300)}`));
+      return { done, answered, timing, script: Number.isFinite(script) ? script * 1000 : null, alarms: alarmsIn(text) };
     }
 
     /* 1. Honest real sites, nothing scam-like has happened: nothing at all, and the added time. */
@@ -176,6 +180,7 @@ async function checkCompanionReal() {
         const comp = await visit(browser, url, { name: round === 0 ? `companion-real-clean-${new URL(url).hostname.replace(/^www\./, '')}-${kind}` : null });
         row.runs.push({ plain, comp });
       }
+      row.answered = row.runs.every((r) => r.plain.answered && r.comp.answered);
       row.alarms = [...new Set(row.runs.flatMap((r) => r.comp.alarms))];
       row.loadDelta = median(row.runs.map((r) => (r.comp.timing && r.plain.timing ? r.comp.timing.load - r.plain.timing.load : NaN)));
       row.dclDelta = median(row.runs.map((r) => (r.comp.timing && r.plain.timing ? r.comp.timing.dcl - r.plain.timing.dcl : NaN)));
@@ -183,13 +188,19 @@ async function checkCompanionReal() {
       rows.push(row);
     }
     const store1 = await kept();
-    const flaggedReal = said.filter((v) => v.badge === 'red' || v.badge === 'orange');
+    // A site that did not answer (its own outage, a bot wall) tested nothing of ours: reported by name, never counted as our failure.
+    const down = rows.filter((r) => !r.answered).map((r) => r.url);
+    const up = rows.filter((r) => r.answered);
+    const downHosts = new Set(rows.filter((r) => !r.answered).map((r) => new URL(r.url).hostname));
+    const flaggedReal = said.filter((v) => (v.badge === 'red' || v.badge === 'orange') && !downHosts.has(v.host));
+    result(`companion-real: ${say(up.length, rows.length)}`, enough(up.length, rows.length),
+      down.length ? down.map((u) => `unreachable: ${u}`) : ['all answered']);
     result('companion-real: honest real sites with nothing scam-like before them get no block, no real-site button, no question and no pause',
-      rows.every((r) => !r.alarms.length) && !flaggedReal.length && !store1.paySign && !Object.keys(store1).some((k) => /^(paused|typed):/.test(k)),
-      rows.map((r) => ({ url: r.url, title: r.runs[0].comp.timing && r.runs[0].comp.timing.title, alarms: r.alarms })).concat([{ scanner: said.map((v) => `${v.host} ${v.badge || 'clean'}${v.paypage ? ` paypage=${v.paypage}` : ''}${v.realSite ? ` real=${v.realSite}` : ''}`) }]));
-    const loads = rows.map((r) => r.loadDelta);
-    const dcls = rows.map((r) => r.dclDelta);
-    const scripts = rows.map((r) => r.scriptDelta);
+      up.every((r) => !r.alarms.length) && !flaggedReal.length && !store1.paySign && !Object.keys(store1).some((k) => /^(paused|typed):/.test(k)),
+      up.map((r) => ({ url: r.url, title: r.runs[0].comp.timing && r.runs[0].comp.timing.title, alarms: r.alarms })).concat([{ scanner: said.map((v) => `${v.host} ${v.badge || 'clean'}${v.paypage ? ` paypage=${v.paypage}` : ''}${v.realSite ? ` real=${v.realSite}` : ''}`) }]));
+    const loads = up.map((r) => r.loadDelta);
+    const dcls = up.map((r) => r.dclDelta);
+    const scripts = up.map((r) => r.scriptDelta);
     const timingTable = rows.map((r) => ({ url: r.url, plainLoad: r.runs.map((x) => x.plain.timing && ms(x.plain.timing.load)), companionLoad: r.runs.map((x) => x.comp.timing && ms(x.comp.timing.load)), loadDelta: ms(r.loadDelta), dclDelta: ms(r.dclDelta), scriptDelta: ms(r.scriptDelta) }));
     fs.writeFileSync(path.join(OUT, 'companion-real-timing.json'), JSON.stringify({ rows: timingTable }, null, 2));
     result(`companion-real: real sites, the companion's added time (median over sites): load ${ms(median(loads))} ms, DOMContentLoaded ${ms(median(dcls))} ms, script ${ms(median(scripts))} ms (network noise included, see companion-real-timing.json)`,
@@ -221,14 +232,15 @@ async function checkCompanionReal() {
     const after = [];
     for (const [kind, url] of REAL) {
       const v = await visit(browser, url, { settle: 5000, name: `companion-real-after-${new URL(url).hostname.replace(/^www\./, '')}-${kind}` });
-      after.push({ kind, url, alarms: v.alarms });
+      after.push({ kind, url, alarms: v.alarms, answered: v.answered });
     }
-    const wrong = after.filter((r) => (r.kind === 'gift' ? r.alarms.some((a) => a !== SAYS && a !== 'A moment before you pay') : r.alarms.length));
+    const wrong = after.filter((r) => r.answered).filter((r) => (r.kind === 'gift' ? r.alarms.some((a) => a !== SAYS && a !== 'A moment before you pay') : r.alarms.length));
     result('companion-real: after a warning, articles, help, sign-in pages, a bank, carts, exchanges and a wallet download page still get nothing',
       !wrong.length, after.map((r) => `${r.kind} ${r.url}: ${r.alarms.join(' | ') || 'nothing'}`));
-    const gifts = after.filter((r) => r.kind === 'gift');
-    result('companion-real: after a warning, real gift card pages get the pause (the feature), and only the pause',
-      gifts.filter((r) => r.alarms.includes(SAYS)).length >= 2, gifts.map((r) => `${r.url}: ${r.alarms.join(' | ') || 'nothing'}`));
+    const gifts = after.filter((r) => r.kind === 'gift' && r.answered);
+    // Fewer than two real gift pages answering leaves nothing to judge here; the local gift checkout in section 3 still holds the feature.
+    result(`companion-real: after a warning, real gift card pages get the pause (the feature), and only the pause (${gifts.length} of 3 answered)`,
+      gifts.length < 2 || gifts.filter((r) => r.alarms.includes(SAYS)).length >= 2, gifts.map((r) => `${r.url}: ${r.alarms.join(' | ') || 'nothing'}`));
 
     // A page that keeps changing, while the pause's reader watches it (it runs on every page in that hour).
     const tick = async (b) => {

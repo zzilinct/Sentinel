@@ -383,17 +383,23 @@ const MIGRATIONS = [
 ];
 
 function migrate() {
-  const current = db.prepare('PRAGMA main.user_version').get().user_version;
-  for (let v = current; v < MIGRATIONS.length; v++) {
-    db.exec('BEGIN');
+  // The version is read inside the write lock: two processes opening one new file (a test run's files side by side, a
+  // second server) must not both start from the version one of them read before the other finished.
+  for (;;) {
+    db.exec('BEGIN IMMEDIATE');
+    let v = 0;
     try {
-      db.exec(MIGRATIONS[v]);
-      db.exec(`PRAGMA main.user_version = ${v + 1}`);
+      v = db.prepare('PRAGMA main.user_version').get().user_version;
+      if (v < MIGRATIONS.length) {
+        db.exec(MIGRATIONS[v]);
+        db.exec(`PRAGMA main.user_version = ${v + 1}`);
+      }
       db.exec('COMMIT');
     } catch (err) {
       db.exec('ROLLBACK');
       throw new Error(`Database migration ${v + 1} failed: ${err.message}`);
     }
+    if (v >= MIGRATIONS.length) return;
   }
 }
 migrate();

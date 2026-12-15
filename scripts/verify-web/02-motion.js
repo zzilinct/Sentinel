@@ -19,6 +19,8 @@ async function checkMotion() {
   const errors = [];
   browser.on('Runtime.exceptionThrown', (p) => errors.push(`exception: ${p.exceptionDetails.exception ? p.exceptionDetails.exception.description : p.exceptionDetails.text}`));
   browser.on('Runtime.consoleAPICalled', (p) => { if (p.type === 'error' || p.type === 'assert') errors.push(`console.${p.type}: ${p.args.map((a) => a.value || a.description || '').join(' ')}`); });
+  // Wait for the page's own state (up to 15 s) rather than a fixed pause; the check after it still judges that state.
+  const settled = async (d, expr) => { for (let i = 0; i < 75 && !(await d.ev(expr).catch(() => false)); i++) await sleep(200); };
   const open = async ({ mouse, touch, reduce }) => {
     const { sessionId } = await openPage(browser);
     await browser.send('Runtime.enable', {}, sessionId);
@@ -69,13 +71,14 @@ async function checkMotion() {
     await lands('back to top glides to the top', "scrollTo(0, 4000); setTimeout(() => document.querySelector('.to-top').click(), 300); true", 'scrollY', () => 0);
     // A chapter's head, scrolled to: the laser has played and gone, the heading has risen, the paragraph is full.
     await d.ev("document.querySelector('#masks .section__head').scrollIntoView({ block: 'start' }); true");
-    await sleep(2500);
+    // Settled = risen, laser gone, words in: waited for, not a fixed pause (the check below still judges the same state).
+    await settled(d, `(() => { const h = document.querySelector('#masks .section__head'); return h.querySelector('h2').classList.contains('is-in') && getComputedStyle(h.querySelector('.laser')).opacity === '0' && Math.min(...[...h.querySelectorAll('.wd')].map((w) => Number(getComputedStyle(w).opacity))) > 0.95; })()`);
     const head = await d.ev(`(() => { const h = document.querySelector('#masks .section__head');
       return { risen: h.querySelector('h2').classList.contains('is-in'), laser: getComputedStyle(h.querySelector('.laser')).opacity,
         words: Math.min(...[...h.querySelectorAll('.wd')].map((w) => Number(getComputedStyle(w).opacity))) }; })()`);
     result('motion: a chapter scrolled to has its laser played and gone, its heading risen and its paragraph in full', head.risen && head.laser === '0' && head.words > 0.95, head);
     await d.ev("document.querySelector('.stats').scrollIntoView({ block: 'center' }); true");
-    await sleep(2600);
+    await settled(d, "[...document.querySelectorAll('[data-count]')].every((el) => el.textContent === Number(el.dataset.count).toLocaleString() && el.closest('.stat').querySelector('.stat__bar').getBoundingClientRect().width > 60)");
     const stats = await d.ev("[...document.querySelectorAll('[data-count]')].map((el) => [el.textContent, Number(el.dataset.count).toLocaleString(), el.closest('.stat').querySelector('.stat__bar').getBoundingClientRect().width])");
     result('motion: the figures count up to their real numbers, with their bars grown', stats.length && stats.every(([t, n, w]) => t === n && w > 60), stats);
 
@@ -86,7 +89,7 @@ async function checkMotion() {
     result('motion: on a touch screen, Lenis stays off', !tOn.lenis && !tOn.scroller, tOn);
     const r = await open({ mouse: true, reduce: true });
     const rOn = await r.ev(state);
-    const rStats = await r.ev("[...document.querySelectorAll('[data-count]')].every((el) => el.textContent === Number(el.dataset.count).toLocaleString())");
+    const rStats = await r.ev("[...document.querySelectorAll('[data-count]')].every((el) => el.textContent === Number(el.dataset.count).toLocaleString() && el.closest('.stat').querySelector('.stat__bar').getBoundingClientRect().width > 60)");
     result('motion: with reduced motion, Lenis and the lasers stay off and the figures stand at their numbers', !rOn.lenis && !rOn.scroller && !rOn.lasers && rStats, { ...rOn, figures: rStats });
     result('motion: no console errors', !errors.length, errors);
   } finally {
