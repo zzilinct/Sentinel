@@ -48,32 +48,38 @@ function drift(t, look, sway, reduced) {
 // at the end it rolls onto its side and tips back only a little, so red settles low on the screen nearly front-on (its
 // face no more than about 30 degrees from us: lying far back it was foreshortened), whole (the owner called a red mask
 // cut off by the bottom edge wrong; tests/mask-frame.test.js keeps every vertex inside the screen). Rolled, it is
-// shorter on the screen without turning its face away, so it can sink lower and travel further with the scroll. The colour changes half way round (its back to
-// us); each reading's middle (p = 1/6, 1/2, 5/6) faces front. On a computer it swings to the side its reading is not on;
-// a phone's words take the top of the screen, so there it falls through the rest. Still (reduced motion): the same
-// place at every reading, facing front. aspect: the screen's width over its height.
+// shorter on the screen without turning its face away, so it can sink lower and travel further with the scroll; it
+// settles a little further from us too (s: its size, 0.92 at the end), so it sinks lower still. The colour changes half
+// way round (its back to us); each reading's middle (p = 1/6, 1/2, 5/6) faces front. On a computer it starts with its
+// top just under the floating nav, not behind it (1.22.6 hid its top 39 px under the nav), tipped back a little so it
+// stands no taller than it must (it straightens soon after), which keeps its middle high and its fall long. It holds
+// still for the first and last 2% of the section (the screen pinning, red settled), so the whole fall happens while
+// the section scrolls. On a computer it swings to the side its reading is not on; a phone's words take the top of the
+// screen, so there it falls through the rest. Still (reduced motion): the same place at every reading, facing front.
+// aspect: the screen's width over its height.
 const EDGE = 0.1;
 const smooth = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
-const FALL_Y = { wide: [0.43, -0.595], narrow: [0.05, -0.72] };   // y at p = 0 and p = 1
+const FALL_Y = { wide: [0.336, -0.606], narrow: [0.05, -0.72] };   // y at p = 0 and p = 1
 function fallPose(p, still, aspect) {
-  p = Math.min(1, Math.max(0, p));
+  p = Math.min(1, Math.max(0, (p - 0.02) / 0.96));
   const a = smooth((p - (1 / 3 - EDGE)) / (2 * EDGE));
   const b = smooth((p - (2 / 3 - EDGE)) / (2 * EDGE));
   const end = smooth((p - 0.78) / 0.22);
   const level = (a > 0.5 ? 1 : 0) + (b > 0.5 ? 1 : 0);
   const wide = aspect >= 1;
   const reach = Math.min(0.45, Math.max(0.1, 0.3 * aspect));
-  if (still) return { x: -reach, y: 0, rx: 0, ry: 0, rz: 0, level };
+  if (still) return { x: -reach, y: 0, rx: 0, ry: 0, rz: 0, s: 1, level };
   const [y0, y1] = wide ? FALL_Y.wide : FALL_Y.narrow;
   const TAU = 2 * Math.PI;
   return {
     x: -reach * Math.cos(Math.PI * (3 * p - 0.5)),
     // Steadily down, a little quicker as it rolls over at the end (rolled, it is shorter, so it can sink lower whole).
     y: y0 + (y1 - y0) * (0.7 * p + 0.3 * end),
-    rx: 1.05 * Math.sin(Math.PI * a) - 1.05 * Math.sin(Math.PI * b) + 0.22 * Math.sin(TAU * 2 * p) - 0.45 * end,
+    rx: 1.05 * Math.sin(Math.PI * a) - 1.05 * Math.sin(Math.PI * b) + 0.22 * Math.sin(TAU * 2 * p) - 0.45 * end - 0.4 * (1 - smooth(p / 0.08)),
     // The rocking about its upright is still at each reading's middle and at each change (sin 6 pi p is 0 there).
     ry: TAU * (a + b) + 0.32 * Math.sin(TAU * 3 * p),
-    rz: 0.7 * (Math.sin(TAU * a) - Math.sin(TAU * b)) + 0.24 * Math.sin(TAU * 1.5 * p + 0.3) + 1.0 * end,
+    rz: 0.7 * (Math.sin(TAU * a) - Math.sin(TAU * b)) + 0.24 * Math.sin(TAU * 1.5 * p + 0.3) + 1.57 * end,
+    s: 1 - 0.08 * end,
     level
   };
 }

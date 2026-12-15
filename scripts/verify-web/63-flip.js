@@ -16,7 +16,10 @@
  *       three axes, and at the end red settles whole on the screen (never cut off by the bottom, the top or a side: the
  *       owner flagged a red mask cut off by the bottom edge as wrong). At each reading the section's
  *       background tone and its set of pictures are that reading's, and the mask reads as polished metal (a wide range
- *       of brightness inside it, deep reflections to white highlights), not flat paint. Pictures:
+ *       of brightness inside it, deep reflections to white highlights), not flat paint. The mask never sits under the
+ *       floating nav, on a computer its fall starts just under the nav and ends just above the bottom, on a phone the
+ *       settled red has room (few pictures behind or over it), and every picture is drawn by hand (a wobbling filter,
+ *       like the reel's hand-drawn pictures, not clean clip-art). Pictures:
  *       flip-<setup>-<level>.png and the film, flip-<setup>-fall-<nn>.png.
  */
 const { sleep, result, serveFiles, launch, evalIn, openPage, goto, shot } = require('./_shared');
@@ -68,8 +71,11 @@ const LOOK = `(async (p) => {
     // The silhouette: which cells of a 16 x 16 grid over the mask's own box are filled.
     let grid = '';
     if (n) for (let j = 0; j < 16; j++) for (let i = 0; i < 16; i++) grid += d[((Math.floor(y0 + (j + 0.5) * (y1 - y0) / 16) * W) + Math.floor(x0 + (i + 0.5) * (x1 - x0) / 16)) * 4 + 3] > 128 ? '1' : '0';
+    // Its top and bottom on the page (CSS px), against the floating nav and the screen's bottom.
+    const cr = c.getBoundingClientRect();
     return {
       grid, drawn: n > 0, bottom,
+      topPx: n ? cr.top + (y0 / H) * cr.height : null, botPx: n ? cr.top + ((y1 + 2) / H) * cr.height : null,
       // The metal: the brightness of its solid pixels, darkest twentieth, middle and brightest fiftieth (0 to 255).
       // Polished metal reflects dark room and bright lights, so the range is wide; matte paint is much the same all over.
       lum: (() => { if (lums.length < 50) return null; lums.sort((u, v) => u - v); const q = (k) => lums[Math.floor(k * (lums.length - 1))]; return { p5: q(0.05), p50: q(0.5), p98: q(0.98) }; })(),
@@ -105,7 +111,14 @@ const LOOK = `(async (p) => {
   const rgbOf = (c) => { const v = (String(c).match(/[\\d.]+/g) || []).map(Number); return /color\\(srgb/.test(c) ? v.slice(0, 3).map((x) => x * 255) : v.slice(0, 3); };
   const lumOf = (c) => { const [r, g, b] = rgbOf(c).map((x) => { x /= 255; return x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const ratio = (a, b) => { const x = lumOf(a), y = lumOf(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-  const art = { n: 0, cut: 0, words: [], nav: [], tones: [] };
+  const art = { n: 0, cut: 0, words: [], nav: [], tones: [], rough: 0 };
+  // Drawn by hand: a picture's filter wobbles its lines (an feDisplacementMap of a few px, fed by an feTurbulence).
+  const rough = (s) => {
+    const id = (getComputedStyle(s).filter.match(/url\\("?#([^")]+)/) || [])[1];
+    const fl = id && document.getElementById(id);
+    const dm = fl && fl.querySelector('feDisplacementMap');
+    return !!(dm && fl.querySelector('feTurbulence') && Number(dm.getAttribute('scale')) >= 2);
+  };
   for (const set of f.querySelectorAll('.flip__set')) {
     if (Number(getComputedStyle(set).opacity) <= 0.5) continue;
     for (const s of set.querySelectorAll('svg')) {
@@ -114,6 +127,7 @@ const LOOK = `(async (p) => {
       if (!(r.width > 0)) r = box(s);
       if (!(r.width > 0)) continue;   // a layer not shown (calm hides the front one)
       art.n++;
+      if (rough(s)) art.rough++;
       const name = u ? u.getAttribute('href').slice(1) : '?';
       if (r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) art.cut++;
       if (wr && meet(r, wr)) art.words.push(name);
@@ -128,7 +142,26 @@ const LOOK = `(async (p) => {
       probe.remove();
     }
   }
-  return Object.assign(m, { art, bg: getComputedStyle(stick).backgroundColor, sets: [...new Set(sets)].join(), status: on && on.dataset.status, words: on && on.querySelector('.flip__say').textContent, calm: f.classList.contains('is-calm'), vw: innerWidth });
+  // Room around the mask: of the points the mask covers, the share with a picture drawn there too (behind or in front),
+  // hit-tested on the pictures' painted shapes (their layers take the pointer only for this).
+  let covered = null;
+  const cv = st.querySelector('canvas');
+  if (cv && m.drawn) {
+    const decos = [...f.querySelectorAll('.flip__deco')];
+    decos.forEach((e) => { e.style.pointerEvents = 'auto'; });
+    const W = cv.width, H = cv.height, d = cv.getContext('2d').getImageData(0, 0, W, H).data, cr = cv.getBoundingClientRect();
+    const step = Math.max(4, Math.round(W / 180));
+    let all = 0, hit = 0;
+    for (let y = 0; y < H; y += step) for (let x = 0; x < W; x += step) {
+      if (d[(y * W + x) * 4 + 3] < 128) continue;
+      all++;
+      const at = document.elementsFromPoint(cr.left + (x / W) * cr.width, cr.top + (y / H) * cr.height);
+      if (at.some((e) => { const s = e.closest('.flip__set'); return s && s !== e && e.tagName.toLowerCase() !== 'svg' && Number(getComputedStyle(s).opacity) > 0.5; })) hit++;
+    }
+    decos.forEach((e) => { e.style.pointerEvents = ''; });
+    covered = all ? hit / all : null;
+  }
+  return Object.assign(m, { art, covered, navBottom: nr ? nr.bottom : 0, vh: innerHeight, bg: getComputedStyle(stick).backgroundColor, sets: [...new Set(sets)].join(), status: on && on.dataset.status, words: on && on.querySelector('.flip__say').textContent, calm: f.classList.contains('is-calm'), vw: innerWidth });
 })`;
 
 // The colour as seen: yellow, orange and red must be told apart by hue, with a clear gap each (lit metal is never the
@@ -147,6 +180,12 @@ const END = { face: 35, area: 0.85 };
 // The pictures of each reading (index.html .flip__set): at least this many shown, this many cropped by the screen's
 // edge, and the main and the deep tone at least this contrast against their outline.
 const ART = { n: 14, cut: 2, main: 3.5, deep: 1.5 };
+// A phone's settled red: at most this share of the mask with a picture drawn behind or over it (1.22.6 sat it on a wall).
+const CLEAR = 0.15;
+// The fall uses the screen on a computer: it starts at most this far (px) under the nav and red ends at most this far
+// above the bottom edge. With the nav cleared (1.22.6 started 39 px under it), a whole red and a mask at least 45% of the
+// screen tall, the travel left on 1366 x 900 is about 0.52 (pose.js); this keeps it from shrinking quietly.
+const ROOM = 24;
 const differ =(a, b) => { let d = 0, u = 0; for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) d++; if (a[i] === '1' || b[i] === '1') u++; } return d / Math.max(1, u); };
 
 /** What is wrong with a reading's pictures: too few, none run off the edge, any on the words or the nav, muddy paint. */
@@ -157,6 +196,7 @@ const art = (m, status) => {
   if (a.cut < ART.cut) bad.push(`${status}: ${a.cut} pictures run off the screen's edge, wanted ${ART.cut} or more`);
   if (a.words.length) bad.push(`${status}: pictures reach the words: ${a.words.join(', ')}`);
   if (a.nav.length) bad.push(`${status}: pictures reach the nav: ${a.nav.join(', ')}`);
+  if (a.rough < a.n) bad.push(`${status}: ${a.n - a.rough} of ${a.n} pictures are clean clip-art, not drawn by hand (no wobbling filter)`);
   for (const t of a.tones) if (t.main < ART.main || t.deep < ART.deep) bad.push(`${status}: the pictures' paint is muddy: main tone ${t.main.toFixed(2)} and deep tone ${t.deep.toFixed(2)} against the outline (${t.fill} under ${t.line}), wanted ${ART.main} and ${ART.deep}`);
   return bad;
 };
@@ -172,6 +212,9 @@ const judge = (ms, still) => {
     if (m.area < 0.01) bad.push(`${s.status}: the mask fills only ${(m.area * 100).toFixed(2)}% of the screen`);
     if (m.edge > 0) bad.push(`${s.status}: the mask touches the canvas's top or side (${m.edge} pixels)`);
     if (m.bottom > 0) bad.push(`${s.status}: the mask is cut off by the canvas's bottom edge (${m.bottom} pixels)`);
+    if (m.topPx < m.navBottom) bad.push(`${s.status}: the mask's top is ${(m.navBottom - m.topPx).toFixed(0)} px under the floating nav`);
+    // A phone's red settles low in the middle: the pictures leave it room, so the mask reads against the ground.
+    if (!still && m.vw <= 760 && i === 2 && !(m.covered <= CLEAR)) bad.push(`${s.status}: ${(m.covered * 100).toFixed(0)}% of the mask has a picture drawn behind or over it, wanted ${CLEAR * 100}% or less`);
     // The page changes with the level, like the reel's background and illustrations: this level's set of decorations.
     if (m.sets !== String(i)) bad.push(`${s.status}: the decorations shown are set "${m.sets}", wanted "${i}"`);
     bad.push(...art(m, s.status));
@@ -242,7 +285,7 @@ async function checkFlip() {
       for (const [i, stop] of STOPS.entries()) { await ev(`(${LOOK})(${stop.p})`); await shot(browser, s, `flip-${x.id}-${i}`); }
       const bad = judge(got, still);
       result(`flip: ${x.id}: the 3D mask falls and turns to each colour, polished metal, with its own words, background and a dense set of clear pictures${still ? ' (still: it stays facing front, only its colour changes)' : ''}`, bad.length === 0,
-        bad.length ? bad : got.map((m, i) => `${STOPS[i].status}: x ${m.cx.toFixed(2)} y ${m.cy.toFixed(2)}, ${(m.area * 100).toFixed(1)}% of the screen, ${(m.h * 100).toFixed(0)}% tall, hue ${m.hue === null ? 'none' : m.hue.toFixed(1)}, brightness ${m.lum ? `${m.lum.p5.toFixed(0)}/${m.lum.p50.toFixed(0)}/${m.lum.p98.toFixed(0)}` : 'none'}, background ${m.bg}, ${m.art.n} pictures (${m.art.cut} cropped by the edge), paint ${m.art.tones.map((t) => `${t.main.toFixed(2)}/${t.deep.toFixed(2)}`).join(' ')}`));
+        bad.length ? bad : got.map((m, i) => `${STOPS[i].status}: x ${m.cx.toFixed(2)} y ${m.cy.toFixed(2)}, ${(m.area * 100).toFixed(1)}% of the screen, ${(m.h * 100).toFixed(0)}% tall, hue ${m.hue === null ? 'none' : m.hue.toFixed(1)}, brightness ${m.lum ? `${m.lum.p5.toFixed(0)}/${m.lum.p50.toFixed(0)}/${m.lum.p98.toFixed(0)}` : 'none'}, background ${m.bg}, ${m.art.n} pictures (${m.art.cut} cropped by the edge), paint ${m.art.tones.map((t) => `${t.main.toFixed(2)}/${t.deep.toFixed(2)}`).join(' ')}, ${m.art.rough} drawn by hand, top ${m.topPx.toFixed(0)} px (nav ends ${m.navBottom.toFixed(0)}), ${m.covered === null ? 'no' : (m.covered * 100).toFixed(0)}% of the mask with a picture on it`));
 
       if (!still) {
         // The turn itself: silhouette and pose through the first change, on more than one axis.
@@ -274,6 +317,10 @@ async function checkFlip() {
         for (const k of Object.keys(TUMBLE)) if (spread(k) < TUMBLE[k]) fbad.push(`it does not tumble enough on ${k}: ${spread(k).toFixed(2)} rad over the fall, wanted ${TUMBLE[k]}`);
         film.forEach((m, i) => { if (m.edge > 0) fbad.push(`film frame ${i}: it is cut off at the top or a side (${m.edge} pixels)`); });
         film.forEach((m, i) => { if (m.bottom > 0) fbad.push(`film frame ${i}: it is cut off by the bottom edge (${m.bottom} pixels)`); });
+        film.forEach((m, i) => { if (m.drawn && m.topPx < m.navBottom) fbad.push(`film frame ${i}: its top is ${(m.navBottom - m.topPx).toFixed(0)} px under the floating nav`); });
+        const gapTop = film[0].drawn ? film[0].topPx - film[0].navBottom : NaN;
+        const gapEnd = film[film.length - 1].drawn ? film[film.length - 1].vh - film[film.length - 1].botPx : NaN;
+        if (desk && !(gapTop <= ROOM && gapEnd <= ROOM)) fbad.push(`the fall does not use the screen: it starts ${gapTop.toFixed(0)} px under the nav and ends ${gapEnd.toFixed(0)} px above the bottom, wanted ${ROOM} px or less each`);
         const last = film[film.length - 1];
         if (!(last.drawn && last.pose.level === 2)) fbad.push(`at the end it is not the red mask on screen (drawn ${last.drawn}, reading ${last.pose && last.pose.level})`);
         // Red ends nearly front-on: its face's angle from us (the pivot turns X, then Y, then Z: the face's normal ends at
@@ -285,7 +332,7 @@ async function checkFlip() {
         // Through the whole fall no picture reaches the words or the nav (the layers drift as the page scrolls).
         film.forEach((m, i) => { if (m.art && (m.art.words.length || m.art.nav.length)) fbad.push(`film frame ${i}: pictures reach ${m.art.words.length ? `the words (${m.art.words.join(', ')})` : ''}${m.art.words.length && m.art.nav.length ? ' and ' : ''}${m.art.nav.length ? `the nav (${m.art.nav.join(', ')})` : ''}`); });
         result(`flip: ${x.id}: filmed, the mask travels down the screen with the scroll and tumbles on three axes, and red settles whole and nearly front-on at the end, the pictures clear of the words and the nav`, fbad.length === 0,
-          fbad.length ? fbad : `middle ${ys.map((v) => v.toFixed(2))} (travel ${travel.toFixed(2)}), turns ry ${spread('ry').toFixed(2)} rx ${spread('rx').toFixed(2)} rz ${spread('rz').toFixed(2)}, red ends ${face.toFixed(0)} degrees from front-on at ${(areaEnd * 100).toFixed(0)}% of yellow's area`);
+          fbad.length ? fbad : `middle ${ys.map((v) => v.toFixed(2))} (travel ${travel.toFixed(3)}), top ${gapTop.toFixed(0)} px under the nav at the start, red ${gapEnd.toFixed(0)} px above the bottom at the end, turns ry ${spread('ry').toFixed(2)} rx ${spread('rx').toFixed(2)} rz ${spread('rz').toFixed(2)}, red ends ${face.toFixed(0)} degrees from front-on at ${(areaEnd * 100).toFixed(0)}% of yellow's area`);
       }
 
       if (x.id === SETUPS[0].id) {

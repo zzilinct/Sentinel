@@ -101,7 +101,8 @@ const STEPS = Array.from({ length: 101 }, (_, i) => i / 100);
 
 test('fall: it falls with the scroll and turns on all three axes', () => {
   const poses = STEPS.map((p) => fallPose(p, false, 1.5));
-  for (let i = 1; i < poses.length; i++) assert.ok(poses[i].y < poses[i - 1].y, `still falling at ${STEPS[i]}`);
+  // It holds still for the first and last 2% (pose.js) and falls the whole way between.
+  for (let i = 1; i < poses.length; i++) assert.ok(STEPS[i] <= 0.02 || STEPS[i] > 0.98 ? Math.abs(poses[i].y - poses[i - 1].y) < 1e-9 : poses[i].y < poses[i - 1].y, `still falling at ${STEPS[i]}`);
   for (const axis of ['rx', 'ry', 'rz']) assert.ok(Math.max(...poses.map((q) => Math.abs(q[axis]))) > 0.5, `turns about ${axis}`);
   assert.ok(Math.max(...poses.map((q) => q.ry)) > 4 * Math.PI - 0.01, 'two full turns');
 });
@@ -148,18 +149,22 @@ for (const [name, aspect] of [['computer', 1366 / 900], ['phone', 360 / 740]]) {
     const k = fallDiameter({ x: hx, y: hy }, aspect >= 1) / Math.max(hi[0] - lo[0], hi[1] - lo[1]);   // as mask3d.js sizes it
     let worst = 0;
     let lowest = 0;
+    let highest = -1;
     for (const p of STEPS) {
       const q = fallPose(p, false, aspect);
       const M = mul(mul(rot('x', q.rx), rot('y', q.ry)), rot('z', q.rz));
       for (const v of verts) {
-        const r = apply(M, v.map((c, i) => (c - mid[i]) * k));
+        const r = apply(M, v.map((c, i) => (c - mid[i]) * k * q.s));
         const depth = CAMERA.z - r[2];
         const sy = (r[1] + q.y * hy) / depth / half;
         worst = Math.max(worst, Math.abs((r[0] + q.x * hx) / depth / half / aspect), Math.abs(sy));
         if (p === 1) lowest = Math.min(lowest, sy);
+        highest = Math.max(highest, sy);
       }
     }
     assert.ok(worst < 0.98, `reaches ${(worst * 100).toFixed(1)}% of the way to the screen's edge`);
+    // Never under the floating nav (lux.css: 14 px down, 64 px tall): 1.22.6's yellow started with its top 39 px under it.
+    if (aspect >= 1) assert.ok((1 - highest) / 2 * 900 >= 80, `its top reaches ${((1 - highest) / 2 * 900).toFixed(0)} px down a 900 px screen, under the 78 px nav`);
     assert.equal(fallPose(1, false, aspect).level, 2, 'red at the end');
     // Settled low: the end of a fall, not a mask parked in the middle of the screen.
     assert.ok(lowest < -0.8, `at the end its lowest point is ${lowest.toFixed(2)} of the way down, wanted past 0.8`);

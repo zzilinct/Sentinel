@@ -836,6 +836,7 @@ async function build(el) {
         const q = fallPose(fallP, reduced(), w / h);
         pivot.rotation.set(q.rx, q.ry, q.rz);
         pivot.position.set(q.x * fallHalf.x, q.y * fallHalf.y, 0);
+        pivot.scale.setScalar(q.s);
         if (fallShown !== q.level) {
           fallShown = q.level;
           if (reduced()) api.blend(FALL_LEVELS[q.level], 500); else api.tint(FALL_LEVELS[q.level]);
