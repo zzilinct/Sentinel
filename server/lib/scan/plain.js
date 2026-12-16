@@ -78,6 +78,14 @@ const SENTENCES = {
     /^Path mentions "([^"]+)" but this is not ([^\s,]+)/, 'The address mentions "$1", but this is not $2.'],
   U49: ['brand', 'A brand name is glued to another word, and this is not the real site.', /^"([^"]+)" glued.*real site is (\S+)$/, '"$1" is glued to another word, but the real site is $2.'],
   U58: ['brand', 'A folder named after a company sits beside a sign-in page, on a site that is not that company.'],
+  U59: ['brand', 'This link copies a service’s account or invitation page on a different site.',
+    /different site from (\S+)$/, 'This link copies an account or invitation page from $1 on a different site.'],
+  U60: ['brand', 'The link asks for an account check in another company’s name.'],
+  U61: ['bait', 'The site looks like a business help desk, but its numbered account link has no secure connection.'],
+  U62: ['lookalike', 'This link sends you to a sign-in page with a name that resembles a different site.'],
+  U63: ['disguised-file', 'The download name disguises a program as a document or picture.',
+    /reading order/, 'Hidden characters change how this program’s name reads.'],
+  U64: ['targeted', 'A sign-in page on a shared site has an email address tucked into its link.'],
   X01: ['brand', 'The search result claims to be a well-known brand, but the address is not theirs.', /but it is not (\S+)$/, 'The search result claims to be $1, but the address is not theirs.'],
   X02: ['shown', 'The words of this link show one site, but it opens another.',
     /shows (\S+) but opens (\S+)$/, 'This link shows $1 but opens $2.', /says it is (\S+) but opens (\S+)$/, 'This link says it is $1 but opens $2.'],
@@ -190,6 +198,9 @@ const SENTENCES = {
   E06: ['asks', 'The email asks you to confirm your account details.',
     /refund/, 'It offers a refund but first wants your card or account details, and real refunds go back to how you paid.'],
   E22: ['asks', 'The email asks you to send your ID, bank details or password.'],
+  E32: ['asks', 'Someone wants you to share a private sign-in code or recovery phrase.'],
+  E33: ['money', 'It asks for card or bank details before issuing a refund.'],
+  E34: ['asks', 'It offers to let you keep a password that it says is about to expire.'],
   E07: ['money', 'The email asks for payment by gift cards, crypto or wire transfer.'],
   E19: ['money', 'It asks to be paid in gift cards, crypto or a wire transfer, which no real company or agency does.'],
   E20: ['money', 'The email asks for a fee to release a parcel.', /USPS/, 'It claims to be USPS and asks for a delivery fee, which USPS never does by email or text.'],
@@ -227,10 +238,12 @@ const SENTENCES = {
     /^Disk images/, 'Disk images skip some of the safety warnings Windows normally shows.'],
   F04: ['program', 'This is a program, so only run it if you trust who made it.'],
   F06: ['hiding', 'Most of this program is packed or scrambled, so its real code is hidden.'],
-  F07: ['behaviour', 'This program goes after saved passwords or crypto wallets.',
+  F07: ['behaviour', 'This program refers to several places where passwords or wallet data are stored.',
+    /^Mentions two/, 'Two storage references alone do not prove that this program steals data.',
     /injection/, 'This program has what it needs to slip code into other running programs.',
     /^Keylogger/, 'This program can record what you type.'],
   F08: ['behaviour', 'This file downloads code from the internet and runs it.',
+    /^Encoded command/, 'This file contains an encoded command whose purpose is unclear.',
     /but does not do both$/, 'This file can fetch things or run commands, though it does not do both.'],
   F09: ['behaviour', 'This document has hidden commands that run as soon as it opens.',
     /only enable them/, 'This document has hidden commands called macros, so only turn them on if you expected it.'],
@@ -242,7 +255,9 @@ const SENTENCES = {
     /cannot be listed/, 'Sentinel could not list what is inside this compressed folder, so open it with care.'],
   F12: ['behaviour', 'This Android app asks for powerful permissions that could take over a phone.',
     /banking-trojan/, 'This Android app asks for the permissions banking malware uses.'],
-  F14: ['behaviour', 'This web page file builds and downloads a hidden file.', /password/, 'This web page file, saved on your computer, asks for a password.']
+  F14: ['behaviour', 'This web page file builds and downloads a hidden file.', /password/, 'This web page file, saved on your computer, asks for a password.'],
+  F15: ['archive', 'A file inside this archive shows warning signs.', /^Known threat/, 'A file inside this archive matches a known threat.'],
+  F16: ['archive', 'A file inside this archive shows signs of harmful behavior.', /^Known threat/, 'A file inside this archive matches known malware.']
 };
 
 /** A check that raised a concern, in one plain sentence. Null when the check has no entry, which a test forbids. */
@@ -309,7 +324,7 @@ function listGaps(know) {
 }
 
 const noResearchHere = () => ({ what: 'research', text: 'the site itself, because this copy of Sentinel does not open sites', retry: false });
-const unreadableFile = () => ({ what: 'contents', text: 'what is inside this compressed folder, because it could not be opened', retry: false });
+const unreadableFile = () => ({ what: 'contents', text: 'some or all of the contents of this archive', retry: false });
 
 /** Every kind of scan says what it covered in the same shape. */
 function coverage(gaps, extra = {}) {

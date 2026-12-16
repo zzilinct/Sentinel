@@ -15,6 +15,9 @@ const { sendJson, HttpError, readJson, readBody } = require('../lib/http');
 const A = require('../lib/auth');
 const plans = require('../lib/plans');
 const security = require('../lib/security');
+const config = require('../config');
+const { LIMITS: archiveLimits } = require('../lib/scan/archive');
+const { attachmentList } = require('../lib/scan/email');
 const { db, now } = require('../lib/db');
 const Look = require('../../web/assets/js/look.js');
 // When this account's look last changed (look.js rev()), on every live-scanning answer: the companion asks for the
@@ -58,17 +61,12 @@ const REPORT_CATEGORIES = new Set([
   'false_alarm'
 ]);
 
-const REPORTER_MIN_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const { eligibleReports, REPORTS_FOR_CONFIRMED } = require('../lib/scan/knowledge');
 
 const q = {
   insertReport: db.prepare('INSERT INTO reports (id, host, url, user_id, category, note, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)'),
   myReportFor: db.prepare('SELECT 1 FROM reports WHERE host = ? AND user_id = ?'),
   countReports: db.prepare("SELECT COUNT(DISTINCT user_id) AS n FROM reports WHERE host = ? AND category != 'false_alarm'"),
-  // Only accounts that confirmed their email and are at least a week old count toward condemning a site for everyone:
-  // three accounts made in a minute must not be able to paint a competitor red.
-  countThreatReports: db.prepare(`SELECT COUNT(DISTINCT r.user_id) AS n FROM reports r JOIN users u ON u.id = r.user_id
-    WHERE r.host = ? AND r.category != 'false_alarm' AND (CASE WHEN r.category = 'malware' THEN 'malware' ELSE 'scam' END) = ?
-      AND u.email_verified_at IS NOT NULL AND u.created_at <= ?`),
   allowlisted: db.prepare('SELECT 1 FROM allowlist WHERE host = ?'),
   promote: db.prepare(`INSERT INTO blocklist (host, category, source, note, threat, added_at) VALUES (?, ?, 'community', ?, ?, ?)
                        ON CONFLICT(host) DO NOTHING`),
@@ -136,13 +134,13 @@ function cleanMail(body) {
     subject: String(m.subject || '').slice(0, 500),
     body: String(m.body || '').slice(0, 20000),
     links: (Array.isArray(m.links) ? m.links : []).slice(0, 60).map((l) => ({ href: String((l && l.href) || '').slice(0, 2048), text: String((l && l.text) || '').slice(0, 300) })),
-    attachments: (Array.isArray(m.attachments) ? m.attachments : []).slice(0, 30).map((a) => String(a).slice(0, 255)),
+    ...attachmentList(m),
     // What QR codes in a screenshot of the email hold, read on the person's device. Never the picture.
     qr: (Array.isArray(m.qr) ? m.qr : []).slice(0, 5).map((t) => String(t || '').slice(0, 4096)).filter(Boolean),
     // Only the headers that say who sent it (the app picks them out): Authentication-Results, Received-SPF,
     // DKIM-Signature and Return-Path. Read in memory, never stored.
     headers: String(m.headers || '').slice(0, 16000),
-    linksTruncated: Array.isArray(m.links) && m.links.length > 60
+    linksTruncated: m.linksTruncated === true || (Array.isArray(m.links) && m.links.length > 60)
   };
 }
 
@@ -252,7 +250,8 @@ function register(router) {
     if (!plan.features.emailManual) {
       throw new HttpError(403, 'plan_required', 'Pasting emails in for a scan is part of Sentinel Max.', { needs: 'max', plan: plan.id });
     }
-    const mail = cleanMail(await readJson(req, 128 * 1024));
+    // Allow the same bounded request size as live mail, including UTF-8 names.
+    const mail = cleanMail(await readJson(req, 512 * 1024));
     if (!mail.from && !mail.fromAddress && !mail.body && !mail.subject && !mail.qr.length) throw new HttpError(400, 'empty_email', 'Paste the email you want checked');
     // A pasted email is researched (its links and sender): a delicate scan.
     await staged(req, res, async (onStage) => {
@@ -488,6 +487,27 @@ function register(router) {
     sendJson(res, 200, { known: Boolean(row), threat: row ? row.threat : null, name: row ? row.name : null });
   });
 
+  // Only the device's own server can look up member hashes. This accepts
+  // no file names or contents and returns no digest or per-member history.
+  router.post('/api/v1/live/archive-hashes', async (req, res) => {
+    if (!config.deviceAccounts || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) {
+      throw new HttpError(404, 'not_found', 'Not found');
+    }
+    const user = A.requireAgreedUser(req);
+    if (!plans.planFor(user).features.liveScanning) throw new HttpError(403, 'plan_required', 'Download protection is unavailable on this plan');
+    security.rateLimit(`archive-hashes:${user.id}`, 300, 60 * 60 * 1000);
+    const { members } = await readJson(req, 12 * 1024);
+    if (!Array.isArray(members) || !members.length || members.length > archiveLimits.members
+      || members.some((hash) => typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash))) {
+      throw new HttpError(400, 'bad_hash', 'Provide a bounded list of SHA-256 digests');
+    }
+    for (const hash of new Set(members)) {
+      const row = q.fileHash.get(hash);
+      if (row) return sendJson(res, 200, { known: true, threat: row.threat, name: row.name });
+    }
+    sendJson(res, 200, { known: false });
+  });
+
   /* ------------------------------------------------ reports and overrides */
 
   router.post('/api/v1/report', async (req, res) => {
@@ -505,9 +525,9 @@ function register(router) {
     // Reports from distinct accounts only - one person cannot condemn a site alone.
     const total = q.countReports.get(host).n;
     const threat = category === 'malware' ? 'malware' : 'scam';
-    const agreeing = q.countThreatReports.get(host, threat, now() - REPORTER_MIN_AGE_MS).n;
+    const agreeing = eligibleReports(host)[threat];
     // A well-known site is never condemned by reports alone.
-    const promoted = category !== 'false_alarm' && agreeing >= 3 && !q.allowlisted.get(host);
+    const promoted = category !== 'false_alarm' && agreeing >= REPORTS_FOR_CONFIRMED && !q.allowlisted.get(host);
     if (promoted) q.promote.run(host, category, `Promoted after ${agreeing} ${threat} reports`, threat, now());
     engine.invalidate(host);
     security.audit('report', { userId: user.id, req, detail: host });

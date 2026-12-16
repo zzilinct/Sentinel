@@ -22,6 +22,7 @@ const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, shell, ipcMain
 // The app's own log (logs/app.log), set up in boot.js before anything here loads.
 const { appLog } = require('./boot');
 const downloads = require('./downloads');
+const windowsScan = require('./windows-scan');
 const browsers = require('./browsers');
 const watch = require('./watch');
 const overlay = require('./overlay');
@@ -283,7 +284,10 @@ async function requestDeviceToken() {
 }
 
 async function apiOnce(token, pathname, body) {
+  const members = pathname === '/api/v1/live/archive-hashes';
+  if (members && (!embedded || !['127.0.0.1', '[::1]'].includes(new URL(ORIGIN).hostname))) throw new Error('Local scanner required');
   const res = await fetch(`${ORIGIN}${pathname}`, {
+    ...(members && { redirect: 'error' }),
     method: body ? 'POST' : 'GET',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', 'X-Sentinel-Client': 'desktop' },
     body: body ? JSON.stringify(body) : undefined,
@@ -1178,7 +1182,8 @@ async function takeMenuFile() {
 }
 /**
  * The file is checked by download protection's on-device scanner. Signed out, without the known-threat lookup (that
- * asks the account), so nothing about it leaves this computer. The log says only the verdict, never the file.
+ * asks the account). Windows uses its configured antimalware provider.
+ * The log says only the verdict, never the file.
  */
 let menuResultFile = null;     // the file the result window is about, for "Sign in for a deeper check"
 async function scanHere(file) {
@@ -1187,17 +1192,17 @@ async function scanHere(file) {
   appLog(`right-click menu: a file was checked on this computer (signed ${signedIn ? 'in' : 'out'})`);
   let size = 0;
   let report = null;
-  let failure = null;
-  let list = { known: null, offline: false };
+  let summary;
   let asked = false;     // the file's hash did reach the list of known threats
   try {
     const stat = await fs.promises.stat(file);
     size = stat.size;
     if (!stat.isFile()) throw new Error('not a file');
-    if (signedIn) { list = await downloads.lookUp(await downloads.hashStream(file)); asked = !list.offline; }
-    report = await downloads.analyze(file, path.basename(file), list.known);
-  } catch (err) { failure = err; }
-  const summary = downloads.summarize(report, list.known, { failure, offline: list.offline });
+    const sha256 = await downloads.hashStream(file);
+    ({ report, summary, asked } = await downloads.assess(file, stat, sha256, {
+      api: signedIn ? apiCall : null, embedded, systemScan: windowsScan.check
+    }));
+  } catch (failure) { summary = downloads.summarize(null, null, { failure }); }
   appLog(`right-click menu: ${summary.label}`);
   menuResultFile = file;
   const query = { ...scanmenu.offlineResult(file, size, summary, report), account: signedIn ? '1' : '', asked: asked ? '1' : '', ...lookQuery() };
@@ -2006,6 +2011,8 @@ async function boot() {
 
   defense.init({
     api: apiCall,
+    embedded,
+    systemScan: windowsScan.check,
     extraFolders: () => saveFolders,
     downloads: app.getPath('downloads'),
     desktop: app.getPath('desktop'),
@@ -2029,6 +2036,8 @@ async function boot() {
 
   downloads.init({
     origin: ORIGIN,
+    embedded,
+    systemScan: windowsScan.check,
     extraFolders: () => saveFolders,
     api: apiCall,
     folder: app.getPath('downloads'),
@@ -2271,7 +2280,7 @@ app.whenReady().then(() => {
   });
 });
 
-app.on('before-quit', () => { if (!primary) return; quitting = true; heartbeat(true); try { require('fs').unlinkSync(runningFile()); } catch { /* none */ } snip.close(); globalShortcut.unregisterAll(); clipwatch.stop(); defense.stop(null, true); watch.stop(null, true); overlay.destroy(); if (browserWatcher) browserWatcher.stop(); server.stop(); });
+app.on('before-quit', () => { if (!primary) return; quitting = true; heartbeat(true); try { require('fs').unlinkSync(runningFile()); } catch { /* none */ } snip.close(); globalShortcut.unregisterAll(); clipwatch.stop(); defense.stop(null, true); downloads.stop(null, true); windowsScan.close(); watch.stop(null, true); overlay.destroy(); if (browserWatcher) browserWatcher.stop(); server.stop(); });
 app.on('window-all-closed', (event) => event.preventDefault());
 app.on('activate', () => showWindow());
 

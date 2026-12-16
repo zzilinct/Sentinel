@@ -1,10 +1,10 @@
 {
-  "flagged": 165,
+  "flagged": 218,
   "total": 300,
   "byClass": {
     "other": {
       "total": 46,
-      "flagged": 5
+      "flagged": 9
     },
     "free host": {
       "total": 187,
@@ -12,7 +12,7 @@
     },
     "campaign domain": {
       "total": 67,
-      "flagged": 5
+      "flagged": 54
     }
   },
   "honestFalseAlarms": {

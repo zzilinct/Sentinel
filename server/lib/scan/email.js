@@ -9,6 +9,23 @@ const { analyze, brandInfo, hostWords, shownVersusReal } = require('./url');
 const { classify: classifyQr } = require('./qr');
 const { senderProof } = require('./sender');
 
+// These are visible names, never attachment contents. Keep both ends of a
+// long label so shortening it cannot turn "statement.pdf.exe" into a PDF.
+const ATTACHMENT_LIMIT = 256;
+const NAME_LIMIT = 255;
+function attachmentList(mail) {
+  const names = Array.isArray(mail.attachments) ? mail.attachments : [];
+  let attachmentNamesShortened = mail.attachmentNamesShortened === true;
+  const attachments = names.slice(0, ATTACHMENT_LIMIT).map((value) => {
+    const name = String(value || '').trim();
+    if (name.length <= NAME_LIMIT) return name;
+    attachmentNamesShortened = true;
+    return name.slice(0, 127) + '…' + name.slice(-127);
+  });
+  return { attachments, attachmentsTruncated: mail.attachmentsTruncated === true || names.length > ATTACHMENT_LIMIT,
+    attachmentNamesShortened };
+}
+
 const fail = (points, detail) => ({ status: 'fail', points, detail });
 const warn = (points, detail) => ({ status: 'warn', points, detail });
 const pass = (detail, points = 0) => ({ status: 'pass', points, detail });
@@ -38,8 +55,22 @@ const CALLBACK_REASON = /\b(refund|cancel|renew(al|ed)?|auto-?renew|charged|unau
 // "Reply with your Social Security number and bank account": nobody legitimate asks for these in a reply.
 // Asked of you ("reply with your…", "send us your…"), never a promise ("we will never send you an email asking for
 // your password") or a code sent to you ("we'll text you a PIN").
-const SENSITIVE_REPLY = /\b(reply|respond)\b[^.!?]{0,15}\b(with|including)\b[^.!?]{0,40}\b(social security|ssn|bank (details|account|information)|account number|routing number|copy of your (id|passport|driver'?s licen[cs]e)|passport|password|pin)\b|\b(send|email|text)\b (us|me|back)\b[^.!?]{0,30}\byour\b[^.!?]{0,20}\b(social security|ssn|bank (details|account|information)|account number|routing number|id|passport|driver'?s licen[cs]e|password|pin)\b/i;
-const NEVER_ASK = /\b(never|will not|won'?t|do not|don'?t)\b[^.!?]{0,40}\b(ask|request|send)/i;
+const SENSITIVE_REPLY = /\b(reply|respond)\b[^.!?]{0,15}\b(with|including)\b[^.!?]{0,70}?\b(social security|ssn|bank (details|account|information)|account number|routing number|copy of your (id|passport|driver'?s licen[cs]e)|passport|password|pin)\b|\b(send|email|text)\b (us|me|back)\b[^.!?]{0,30}\byour\b[^.!?]{0,20}\b(social security|ssn|bank (details|account|information)|account number|routing number|id|passport|driver'?s licen[cs]e|password|pin)\b/i;
+const CODE_REPLY = /\b(?:reply (?:back )?with|respond with|(?:send|give|text|email|forward|read|tell) (?:us|me|back)|share (?:with us |with me )?your)\b[^.!?\n]{0,44}?\b(?:(?:one[ -]time|sign[ -]?in|login|verification|authentication|security|(?:six|6)[ -]digit|2fa|mfa|recovery|backup) (?:verification )?(?:code|password)s?|otp|(?:wallet |secret )?(?:seed|recovery) phrase)\b/i;
+const REFUND_DETAILS = /\b(?:confirm|submit|enter|provide|verify|send)\b[^.!?\n]{0,32}?\b(?:card (?:details|number)|bank (?:details|account number)|security code|cvv)\b/i;
+const KEEP_PASSWORD = /\b(?:keep|retain|reuse) (?:my|your|the) (?:current|existing|same) password\b/i;
+// Read the clause before a request too. "Never reply with your password"
+// used to match from "reply", cutting the most important word off.
+const ADVICE = /\b(?:(?:never|do not|don['’]?t|will not|won['’]?t|should not|shouldn['’]?t|no need to)\s+(?:(?:ever|ask|asks|asking|you|anyone|please|to|have|need|be|required|for|or|and)\s+){0,9}|(?:beware of|watch out for) (?:requests? to )?)$/i;
+function requestSpan(re, fields) {
+  for (const [field, text] of fields) {
+    for (const m of text.matchAll(new RegExp(re.source, 'gi'))) {
+      if (ADVICE.test(text.slice(Math.max(0, m.index - 96), m.index))) continue;
+      return span(field, text, m.index, m.index + m[0].length);
+    }
+  }
+  return [];
+}
 // The boss who is "in a meeting" and needs gift cards bought, or a confidential wire sent today (business email compromise).
 const FAVOR = /\b(gift ?cards?)\b[\s\S]{0,160}\b(client|asap|meeting|can'?t talk|quick(ly)?|favou?r|today|how many)\b|\b(wire|bank) transfer\b[\s\S]{0,160}\b(confidential|don'?t discuss|new vendor|today|urgent(ly)?|bank details)\b/i;
 // Money for a stranger's journey, or a fortune waiting to be claimed.
@@ -145,7 +176,7 @@ function analyzeEmail(mail, how = {}) {
   const codes = (Array.isArray(mail.qr) ? mail.qr : []).slice(0, 5).map((t) => classifyQr(String(t)));
   for (const c of codes) if (c.url) links.push({ href: c.url, text: 'QR code' });
   const targets = [...new Set(links.map(l => analyze(String(l.href || ''))?.url).filter(Boolean))];
-  const attachments = (Array.isArray(mail.attachments) ? mail.attachments : []).map(String).slice(0, 30);
+  const { attachments, attachmentsTruncated, attachmentNamesShortened } = attachmentList(mail);
   const checks = [];
   // `where` says where a finding is in the message (see span), asked only of a check that failed or warned.
   const add = (id, threat, title, result, where) => {
@@ -162,11 +193,13 @@ function analyzeEmail(mail, how = {}) {
     const shown = markHost({ body }, String(l.text || ''));
     return shown.length ? shown : markHost({ body }, (analyze(String(l.href || '')) || {}).host);
   };
-  const attachmentAt = (name) => {
-    const i = attachments.indexOf(name);
-    const start = attachments.slice(0, i).reduce((n, a) => n + a.length + 2, 0);
-    return i < 0 ? [] : [{ field: 'attachments', start, end: start + name.length }];
-  };
+  const positions = new Map();
+  let offset = 0;
+  for (const name of attachments) {
+    if (!positions.has(name)) positions.set(name, { field: 'attachments', start: offset, end: offset + name.length });
+    offset += name.length + 2;
+  }
+  const attachmentAt = (name) => positions.get(name) || [];
 
   const senderUrl = from.domain ? analyze(`https://${from.domain}`) : null;
   const senderBrand = senderUrl ? brandInfo(senderUrl) : { official: null };
@@ -232,7 +265,8 @@ function analyzeEmail(mail, how = {}) {
     : pass('No credential request')), () => locate(CREDENTIAL_ASK, [SUBJECT, BODY]));
   // Gift cards, crypto, wire transfers, "release fees": the one request a real company never makes by email. Weighted to
   // mark on its own, even in an inbox preview.
-  add('E07', 'scam', 'Does not ask for untraceable payment', MONEY_ASK.test(body) || MONEY_ASK.test(subject) ? fail(44, 'Asks for payment in gift cards, crypto, a wire transfer or a release fee') : pass('No payment demand'), () => locate(MONEY_ASK, [BODY, SUBJECT]));
+  const money = requestSpan(MONEY_ASK, [BODY, SUBJECT]);
+  add('E07', 'scam', 'Does not ask for untraceable payment', money.length ? fail(44, 'Asks for payment in gift cards, crypto, a wire transfer or a release fee') : pass('No payment demand'), () => money);
   add('E08', 'scam', 'Addresses you personally', wording(GENERIC_GREETING.test(body) ? warn(6, 'Generic greeting') : pass('No generic greeting')), () => locate(GENERIC_GREETING, [BODY]));
   add('E09', 'scam', 'No threats of closure or legal action', wording(THREAT.test(subject + ' ' + body) ? warn(12, 'Threatens your account or legal consequences if you do not act') : pass('No threats')), () => locate(THREAT, [SUBJECT, BODY]));
 
@@ -260,10 +294,10 @@ function analyzeEmail(mail, how = {}) {
   }
 
   const risky = attachments.filter((n) => { const x = n.toLowerCase().split('.'); return x.length > 1 && (L.EXECUTABLE_EXT.has(x.pop()) ); });
-  add('E13', 'virus', 'No program attachments', risky.length ? fail(45, `Attached program: ${risky[0]}`) : pass(attachments.length ? `${attachments.length} attachment(s), none programs` : 'No attachments'), () => risky.flatMap(attachmentAt));
+  add('E13', 'virus', 'No program attachments', risky.length ? fail(45, `Attached program: ${risky[0]}`) : pass(attachments.length ? `No program extension among ${attachments.length} checked attachment name${attachments.length === 1 ? '' : 's'}` : 'No attachment names provided'), () => risky.flatMap(attachmentAt));
 
   const doubled = attachments.filter((n) => { const x = n.toLowerCase().split('.'); return x.length > 2 && L.DOC_EXT.has(x[x.length - 2]) && (L.EXECUTABLE_EXT.has(x[x.length - 1]) || L.ARCHIVE_EXT.has(x[x.length - 1])); });
-  add('E14', 'virus', 'No disguised attachment names', doubled.length ? fail(50, `"${doubled[0]}" hides its real type`) : pass('Honest names'), () => doubled.flatMap(attachmentAt));
+  add('E14', 'virus', 'No disguised attachment names', doubled.length ? fail(50, `"${doubled[0]}" hides its real type`) : pass('No disguised extension found in the names checked'), () => doubled.flatMap(attachmentAt));
 
   const macro = attachments.filter((n) => L.MACRO_DOC_EXT.has(n.toLowerCase().split('.').pop()));
   const html = attachments.filter((n) => /\.(html?|shtml|svg)$/i.test(n));
@@ -282,8 +316,19 @@ function analyzeEmail(mail, how = {}) {
   // What the message asks you to do, whoever sent it: a scam needs no link when it can get you to call, reply or pay.
   // Not softened for a company's own address: scammers send real PayPal invoices that carry their phone number.
   const text = `${subject} ${body}`;
+  const callback = requestSpan(/\b(?:call|phone|dial)\b/i, [BODY, SUBJECT]);
   add('E21', 'scam', 'Does not push you to call a number about a charge', (() => {
-    if (!PHONE.test(text) || !/\bcall\b|\bphone\b|toll.?free/i.test(text) || !CALLBACK_REASON.test(text)) return pass('No callback request');
+    // Preview snippets often end before the number. A monetary amount, a
+    // renewal or invoice, and a specific instruction to call to undo it
+    // must all be present. Ordinary bank alerts and receipts are left alone.
+    const cancellation = /\b(?:cancel|refund|did not authori[sz]e)\b[^.!?]{0,54}\b(?:call|phone|dial)\b|\bcall\b[^.!?]{0,54}\b(?:cancel|refund)\b/i;
+    if (callback.length && /[$£€]\s?\d/.test(text) && /\b(?:invoice|renew(?:al|ed|ing)?|auto-renewed)\b/i.test(text)
+      && cancellation.test(text) && (!fromOfficial || /\binvoice\b/i.test(text))) {
+      return fail(42, 'An invoice or renewal directs you to call to cancel or reverse a charge');
+    }
+    if (!callback.length || !CALLBACK_REASON.test(text)) return pass('No callback request');
+    if (!PHONE.test(text) && !(how.preview && /\bcall\b[^.!?]{0,32}\bsupport\b/i.test(text)
+      && /\b(?:your computer|your pc|your device)\b/i.test(text) && /\b(infected|trojan|spyware)\b/i.test(text))) return pass('No callback number');
     // "Your computer is infected, call us": no real company or antivirus sends that, from any address.
     if (/\b(infected|virus|trojan|spyware|hacked)\b/i.test(text)) return fail(44, 'Says your computer is infected and asks you to phone a number: the tech-support scam');
     // Banks write "if you did not make this charge, call us": from their own address that is a real alert. Only an
@@ -291,9 +336,21 @@ function analyzeEmail(mail, how = {}) {
     if (fromOfficial) return /\binvoice\b|money request|payment request/i.test(text) ? fail(44, `An invoice sent through ${from.domain} that asks you to phone a number to cancel or get a refund: the callback scam`) : pass(`Sent from ${from.domain}`);
     if (how.preview) return warn(14, 'Asks you to phone a number about a charge or refund');
     return fail(44, 'Asks you to phone a number about a charge, refund or cut-off: the callback scam');
-  })(), () => locate(PHONE, [SUBJECT, BODY]));
-  add('E22', 'scam', 'Does not ask for private details by reply', wording(SENSITIVE_REPLY.test(text) && !NEVER_ASK.test(text.match(SENSITIVE_REPLY)[0])
-    ? fail(44, 'Asks you to send your ID, bank details, Social Security number or password') : pass('No request for private details')), () => locate(SENSITIVE_REPLY, [SUBJECT, BODY]));
+  })(), () => PHONE.test(text) ? locate(PHONE, [SUBJECT, BODY]) : callback);
+  const privateReply = requestSpan(SENSITIVE_REPLY, [BODY, SUBJECT]);
+  add('E22', 'scam', 'Does not ask for private details by reply', privateReply.length
+    ? fail(44, 'Asks you to send your ID, bank details, Social Security number or password') : pass('No request for private details'), () => privateReply);
+  const secret = requestSpan(CODE_REPLY, [BODY, SUBJECT]);
+  add('E32', 'scam', 'Does not ask you to hand over a login code or recovery phrase', secret.length
+    ? fail(48, 'Asks you to share a login code or recovery secret with another person') : pass('No request to hand over a secret'), () => secret);
+  const refund = requestSpan(REFUND_DETAILS, [BODY, SUBJECT]);
+  add('E33', 'scam', 'No request for card or bank details to release a refund',
+    refund.length && /\b(?:receive|claim|get|release|process|collect)\b[^.!?\n]{0,24}\b(?:refund|reimbursement)\b/i.test(text)
+      ? fail(40, 'Asks for sensitive financial details before you can receive a refund') : pass('No financial details requested for a refund'), () => refund);
+  const keep = requestSpan(KEEP_PASSWORD, [BODY, SUBJECT]);
+  add('E34', 'scam', 'No offer to keep an expiring password',
+    keep.length && /\bpassword\b[^.!?\n]{0,28}\bexpir(?:es?|ing|ed)\b/i.test(text) && !fromOfficial
+      ? fail(40, 'Pairs an expiring password with an offer to keep that same password') : pass('No password reuse request'), () => keep);
   add('E23', 'scam', 'Not an urgent favour with gift cards or a wire', FAVOR.test(text)
     ? fail(44, 'An urgent, private favour involving gift cards or a wire transfer: how impostors of a boss or colleague work') : pass('No favour request'), () => locate(FAVOR, [SUBJECT, BODY]));
   add('E25', 'scam', 'No toll or fine demanded from an unofficial address', (() => {
@@ -308,9 +365,10 @@ function analyzeEmail(mail, how = {}) {
   // What no real company or agency does: an inbox preview has no sender address, but "Apple Support" or "IRS Tax
   // Refund Department" telling you to pay in gift cards or crypto needs none.
   const presentsAs = claimed ? `${claimed.token} (as "${from.name || subject.slice(0, 40)}")` : (AUTHORITY.test(from.name) || AUTHORITY.test(subject)) ? `"${from.name || subject.slice(0, 40)}"` : null;
-  add('E19', 'scam', 'Nobody official asks for untraceable payment', wording(PAY_UNTRACEABLY.test(subject + ' ' + body) && presentsAs
+  const pay = requestSpan(PAY_UNTRACEABLY, [SUBJECT, BODY]);
+  add('E19', 'scam', 'Nobody official asks for untraceable payment', wording(pay.length && presentsAs
     ? fail(40, `Presents as ${presentsAs} and asks to be paid in gift cards, crypto or a wire transfer: no real company or agency does`)
-    : pass('No official-looking payment demand')), () => locate(PAY_UNTRACEABLY, [SUBJECT, BODY]));
+    : pass('No official-looking payment demand')), () => pay);
 
   add('E20', 'scam', 'No fee to release a parcel', wording((() => {
     const text = subject + ' ' + body;
@@ -343,9 +401,10 @@ function analyzeEmail(mail, how = {}) {
     checks,
     sender: { name: from.name, address: from.address, domain: from.domain, ...(proof ? { proof: { status: proof.status, text: proof.text } } : {}) },
     links: targets.slice(0, 60),
+    attachmentsChecked: attachments.length, attachmentsTruncated, attachmentNamesShortened,
     linksTruncated: targets.length > 60 || (Array.isArray(mail.links) && mail.links.length > 60) || mail.linksTruncated === true,
     senderUrl: senderUrl ? senderUrl.url : null
   };
 }
 
-module.exports = { analyzeEmail, markHost };
+module.exports = { analyzeEmail, markHost, attachmentList, ATTACHMENT_LIMIT, NAME_LIMIT };

@@ -84,7 +84,7 @@
       case 'message': return ['A message.', `Sentinel reads its words for known scams and checks its links by their address, without opening them. ${spends(r.meter)}`];
       case 'email': return ['An email.', r.limited
         ? `Sentinel checks its words and links as a message. Checking who really sent it is part of Max. ${spends(r.meter)}`
-        : `Sentinel checks the sender, the words, every link and attachment name, and with its headers, who really sent it. ${spends(r.meter)}`];
+        : `Sentinel checks the sender, the message, up to 60 links and 256 attachment names. Headers help verify who sent it. ${spends(r.meter)}`];
       case 'number': return ['A phone number.', 'Sentinel reads what the number shows, here on this device. Nothing is sent and no check is used. Sent you a message too? Paste the whole message instead.'];
       case 'file': return [`${file.name}, ${bytes(file.size)}.`, file.size > 25 * 1024 * 1024
         ? 'Files up to 25 MB can be checked here.'
@@ -288,9 +288,11 @@
       const body = m.body.slice(0, 20000);
       // Typed or read from a screenshot, an address may have no scheme: "www.example.com/login" is a link too.
       const found = [...(body.match(/https?:\/\/[^\s<>"')]+/g) || []), ...(body.match(/(?<![\w./@-])www\.[a-z0-9.-]+\.[a-z]{2,}[^\s<>"')]*/gi) || []).map((u) => `https://${u}`)];
+      const addresses = [...new Set(found)];
       const payload = {
-        from: m.from, replyTo: m.replyTo, subject: m.subject, body, links: [...new Set(found)].map((href) => ({ href, text: '' })),
-        attachments: m.attachments, qr: pictureQr, headers: m.headers.slice(0, 16000)
+        from: m.from, replyTo: m.replyTo, subject: m.subject, body, links: addresses.slice(0, 60).map((href) => ({ href: href.slice(0, 2048), text: '' })),
+        attachments: m.attachments, attachmentsTruncated: m.attachmentsTruncated, attachmentNamesShortened: m.attachmentNamesShortened,
+        linksTruncated: addresses.length > 60 || addresses.some((href) => href.length > 2048), qr: pictureQr, headers: m.headers.slice(0, 16000)
       };
       const watch = watchScan(out, EMAIL_STEPS);
       try {
@@ -782,6 +784,9 @@
     E20: ['Parcel fee', 'Asks for a fee to release a parcel. Check on the courier\'s own site instead.'],
     E21: ['Call this number', 'Asks you to phone a number about a charge or a problem. The person who answers is the scammer.'],
     E22: ['Asks for private details', 'Asks you to send an ID, bank details or a password by reply.'],
+    E32: ['Asks for a sign-in code', 'Anyone who gets your sign-in code or recovery phrase may gain access to your account.'],
+    E33: ['Refund asks for card details', 'Check the refund with the merchant through its official app or website.'],
+    E34: ['Offers to keep a password', 'Check the expiry date in your usual account settings.'],
     E23: ['Urgent favour', 'An urgent, private favour with gift cards or a wire transfer. Check with the person another way first.'],
     E24: ['Money for a stranger', 'Asks for money for travel, or offers a fortune you have to pay to claim.'],
     E25: ['Toll or fine', 'Demands an unpaid toll or fine from an address that is not the agency\'s own.'],
@@ -976,6 +981,33 @@
     return m ? `From: ${m[0]}\n\n${text}` : text;
   }
 
+  // A printed email can list attachment names on separate lines. A URL's
+  // last path segment is a link, not another attachment. Match the final
+  // extension so a script named "Agenda.pdf.ps1" is never read as a PDF.
+  function printedAttachments(text) {
+    const source = text.replace(/(?:https?:\/\/|www\.)[^\s<>"']+/gi, '|');
+    // Start at each final suffix. Looking back only as far as the previous
+    // match keeps scans linear and separates adjacent names containing spaces.
+    const endings = /\.(?:pdf|txt|csv|rtf|jpe?g|png|gif|mp[34]|exe|zip|rar|7z|jar|doc[xm]?|xls[xm]?|ppt[xm]?|dotm|xltm|xlam|ppam|js|jse|vbs|vbe|wsf|wsh|ps1|psm1|scr|iso|img|s?html?|svg|hta|lnk|msix?|bat|cmd|x?apk|dmg|pif|cpl|dll|xll|reg|pkg|deb|rpm|appimage|vhdx?|chm|msc)\b(?!\.[a-z0-9])/gi;
+    const names = new Set();
+    const attachments = [];
+    let start = 0, attachmentsTruncated = false, attachmentNamesShortened = false;
+    for (const match of source.matchAll(endings)) {
+      let pos = match.index;
+      while (pos > start && !/[\r\n\t|,;:"'<>/\\!?=]/.test(source[pos - 1])) pos--;
+      const stem = source.slice(pos, match.index).trim();
+      start = match.index + match[0].length;
+      if (!stem) continue;
+      const name = stem + match[0];
+      if (names.has(name)) continue;
+      if (names.size === 256) { attachmentsTruncated = true; break; }
+      names.add(name);
+      if (name.length > 255) attachmentNamesShortened = true;
+      attachments.push(name.length > 255 ? name.slice(0, 127) + '…' + name.slice(-127) : name);
+    }
+    return { attachments, attachmentsTruncated, attachmentNamesShortened };
+  }
+
   /** Pull the useful parts out of a pasted email: headers first, then the body. */
   function parseEmail(raw) {
     let text = raw.replace(/\r\n?/g, '\n');
@@ -999,10 +1031,7 @@
     // Only the headers that say who really sent it go with the scan: not the route it took, with its addresses.
     out.headers = (headBlock.match(/^(Authentication-Results|Received-SPF|DKIM-Signature|Return-Path)[ \t]*:.*(\n[ \t]+.*)*/gim) || []).join('\n');
     if (out.from || out.subject) out.body = headerEnd > 0 ? (readable(headBlock, text.slice(headerEnd).replace(/^\s*\n/, '')) ?? text.slice(headerEnd)).trim() : onlyHeaders ? '' : text;
-    // Gmail / Outlook "printed" emails put attachments at the end as bare file names.
-    const files = text.match(/\b[\w][\w .()-]{0,80}\.(pdf|exe|zip|rar|7z|docm?|xlsm?|xlsx|pptx?|js|vbs|scr|iso|img|html?|lnk|msi|bat|cmd|apk|dmg)\b/gi) || [];
-    out.attachments = [...new Set(files.map((f) => f.trim()))].filter((f) => !/^https?:/i.test(f)).slice(0, 10);
-    return out;
+    return { ...out, ...printedAttachments(text) };
   }
 
   /** Bytes as text in the part's character set (UTF-8 when it names none this browser knows). */

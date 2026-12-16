@@ -11,7 +11,7 @@
  */
 import { ext, apiFetch, getSettings, setToken, siteUrl, wantsConnectTab, COLORS, ApiError, keepLook, warns, levelsFrom, OLD_LEVEL_KEYS, DEFAULTS, reach } from './lib/api.js';
 import { BRAND } from './lib/brand.js';
-import { listed, lookalike, listInfo } from './lib/engine.js';
+import { listed, lookalike, linkSignal, listInfo } from './lib/engine.js';
 import { recallList, refreshList } from './lib/device.js';
 const Store = globalThis.SentinelStore;
 // SentinelSay: the words of the warnings, shared with the block page, popup and settings.
@@ -34,10 +34,11 @@ function cacheGet(phase, url) {
   return null;
 }
 function cacheSet(phase, url, verdict, isPrivate = false) {
+  if (isPrivate) return;
   if (cache.size > 3000) cache.clear();
   cache.set(`${phase}|${url}`, { verdict, at: Date.now() });
   // A red answer closes the door on that one address until the browser closes. Never a private window's.
-  if (!isPrivate && verdict.overall && verdict.overall.badge === 'red') doorOnAddress(url);
+  if (verdict.overall && verdict.overall.badge === 'red') doorOnAddress(url);
 }
 /** A report, a "this is fine" or a new account: nothing the scanner said before still stands. */
 function cacheReset() {
@@ -147,6 +148,24 @@ function lookalikeVerdict(url) {
 /** What this device can say about an address on no list that copies no brand: that it was checked here, and nothing more. */
 function deviceClear(url) {
   return { ok: true, url, host: hostOf(url) || '', threats: NO_THREATS(), overall: { level: 'safe', badge: null, label: 'Checked on this device' }, reasons: [], device: true };
+}
+
+// The scanner may see the same shortened address for several links. Apply
+// local cautions to each original separately, without modifying that shared
+// result or sending a query, filename or recipient back to the scanner.
+function withLinkSignal(url, verdict = null) {
+  if (verdict?.overall?.badge || verdict?.override === 'allow' || verdict?.knowledge?.trusted) return verdict;
+  const signal = linkSignal(url);
+  if (!signal) return verdict;
+  const { id, threat, points, text } = signal;
+  const base = verdict?.ok ? verdict : deviceClear(sendable(url, true));
+  const overall = { level: 'suspicious', badge: 'yellow', label: 'Suspicious' };
+  return { ...base, overall, linkCaution: true, reasons: [{ id, threat, text }, ...(base.reasons || [])],
+    threats: { ...base.threats, [threat]: { ...overall, score: points } } };
+}
+
+function deviceAnswer(url) {
+  return localVerdict(url) || lookalikeVerdict(url) || withLinkSignal(url) || deviceClear(url);
 }
 
 /* ---------------------------------------------------------------- account */
@@ -305,13 +324,13 @@ async function liveBatch(urls, phase, isPrivate = false, hints = null) {
   const pending = [];
   for (const url of urls) {
     // A listed site or a copy of a brand is answered here and final: nothing about it is sent.
-    const cached = cacheGet(phase, keyOf(url)) || (phase === 'quick' ? localVerdict(url) || lookalikeVerdict(url) : null);
+    const cached = (!isPrivate && cacheGet(phase, keyOf(url))) || (phase === 'quick' ? localVerdict(url) || lookalikeVerdict(url) : null);
     if (cached) out[url] = cached;
     else pending.push(url);
   }
   let device = alone;
   if (alone) {
-    for (const url of pending) out[url] = deviceClear(url);
+    for (const url of pending) out[url] = phase === 'quick' ? withLinkSignal(url) || deviceClear(url) : deviceAnswer(url);
   } else if (pending.length) {
     try {
       // Plans without delicate ask for fast outright: once Free's fast minutes are used up, a
@@ -331,21 +350,25 @@ async function liveBatch(urls, phase, isPrivate = false, hints = null) {
       noteLive(data.live);
       for (const [sent, verdict] of Object.entries(data.byUrl)) {
         for (const url of asked.get(sent) || []) {
-          out[url] = verdict;
-          if (verdict.ok) cacheSet(phase, keyOf(url), verdict, isPrivate);
+          out[url] = withLinkSignal(url, verdict);
+          if (verdict.ok) cacheSet(phase, keyOf(url), out[url], isPrivate);
         }
       }
     } catch (err) {
       handleApiError(err);
       if (err.code === 'live_hours_exhausted') return { locked: 'hours', verdicts: out };
       // The scanner could not be reached: what this device knows is all there is, and the answer says so (never cached).
-      if (err.code === 'offline') { device = true; for (const url of pending) out[url] = deviceClear(url); }
+      if (err.code === 'offline') { device = true; for (const url of pending) out[url] = deviceAnswer(url); }
     }
   }
   return { verdicts: out, device };
 }
 
+// Remember only which tab has a local badge, never the private address.
+const linkBadges = new Set();
 async function paint(tabId, verdict) {
+  if (verdict?.linkCaution) linkBadges.add(tabId);
+  else linkBadges.delete(tabId);
   const badge = verdict && verdict.overall && verdict.overall.badge;
   try {
     await ext.action.setBadgeText({ tabId, text: badge ? (badge === 'red' ? '!' : '?') : '' });
@@ -376,22 +399,26 @@ async function onNavigate(details) {
   // Signed out, this device still answers for what it knows (its lists and look-alikes); only the scanner is out of reach.
   if (!settings.enabled || (blocked && blocked !== 'signed_out')) return;
 
-  let verdict = localVerdict(details.url) || cacheGet('research', details.url) || cacheGet('quick', details.url) || lookalikeVerdict(details.url);
+  const tab = await ext.tabs.get(details.tabId).catch(() => null);
+  const isPrivate = !tab || Boolean(tab.incognito);
+  let verdict = localVerdict(details.url) || (!isPrivate && (cacheGet('research', details.url) || cacheGet('quick', details.url))) || lookalikeVerdict(details.url);
+  if (!verdict && blocked) verdict = withLinkSignal(details.url);
   if (!verdict) {
     if (blocked) return;
     try {
       // Never the part after # (the page's own); from a private window not the query either, and nothing about it is kept.
-      const tab = await ext.tabs.get(details.tabId).catch(() => null);
-      const isPrivate = Boolean(tab && tab.incognito);
       const data = await apiFetch('/api/v1/live/visit', { method: 'POST', body: { url: sendable(details.url, isPrivate), mode: liveMode(settings), private: isPrivate }, timeout: 30000 });
       noteLive(data.live);
       // Before you pay (server/lib/scan/paycheck.js): kept with the verdict, so a checkout opened again says it again.
       verdict = data.pay ? { ...data.verdict, pay: data.pay } : data.verdict;
       if (data.paypage) verdict = { ...verdict, paypage: data.paypage };
+      verdict = withLinkSignal(details.url, verdict);
       cacheSet(delicateOn(settings) ? 'research' : 'quick', details.url, verdict, isPrivate);
     } catch (err) {
       handleApiError(err);
-      return;
+      if (err.code !== 'offline') return;
+      verdict = withLinkSignal(details.url);
+      if (!verdict) return;
     }
   }
   // A page that finished loading before its answer came is read now (the other way round, onCompleted reads it).
@@ -858,7 +885,7 @@ const handlers = {
     // private window, never kept.
     const words = !isPrivate && typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, 120) : '';
     const key = words ? `${url}\n${words}` : url;
-    const known = localVerdict(url) || cacheGet('research', key) || cacheGet('quick', key);
+    const known = localVerdict(url) || (!isPrivate && (cacheGet('research', key) || cacheGet('quick', key)));
     if (known) return { verdict: known };
     const { verdicts, locked } = await liveBatch([url], 'quick', isPrivate, words ? { [url]: { text: words } } : null);
     return { verdict: (verdicts && verdicts[url]) || null, locked: locked || null };
@@ -883,7 +910,9 @@ const handlers = {
   async 'page-verdict'({ url }, sender) {
     fromOptions(sender);
     if (typeof url !== 'string' || !/^https?:/i.test(url)) return { verdict: null };
-    return { verdict: localVerdict(url) || cacheGet('research', url) || cacheGet('quick', url) || null };
+    const known = localVerdict(url) || cacheGet('research', url) || cacheGet('quick', url);
+    if (known || !(await getSettings()).enabled) return { verdict: known || null };
+    return { verdict: lookalikeVerdict(url) || withLinkSignal(url) };
   },
   async 'deep-scan'({ url }, sender) {
     fromOptions(sender);
@@ -1157,12 +1186,16 @@ async function onSameDocument(details) {
   if (details.frameId !== 0 || !/^https?:/i.test(details.url)) return;
   await recalled;
   const settings = await getSettings();
-  if (!settings.enabled || liveBlockReason()) return;
+  const blocked = liveBlockReason();
+  if (!settings.enabled || (blocked && blocked !== 'signed_out')) return;
   const flagged = await sessionGet(typedKey(details.tabId));
   if (flagged && flagged.host === hostOf(details.url)) { typedWatch(details.tabId); return; }
   const verdict = localVerdict(details.url) || cacheGet('research', details.url) || cacheGet('quick', details.url);
   // The new address was never scanned; the site's page before it may have been (a private window keeps no record).
   if (isFlagged(verdict) || cacheForHost(hostOf(details.url), isFlagged)) return;
+  const caution = withLinkSignal(details.url, verdict);
+  if (caution?.linkCaution || linkBadges.has(details.tabId)) await paint(details.tabId, caution);
+  if (blocked) return;
   if (verdict && verdict.paypage) await payPause(details.tabId, details.url, verdict.paypage);
   else await payLook(details.tabId, details.url);
 }
@@ -1224,6 +1257,7 @@ ext.webNavigation.onHistoryStateUpdated.addListener(onSameDocument);
 ext.webNavigation.onReferenceFragmentUpdated.addListener(onSameDocument);
 // "Did you type anything?": a flagged tab closed counts as leaving it; the question waits for the next page shown.
 ext.tabs.onRemoved.addListener(async (tabId, info) => {
+  linkBadges.delete(tabId);
   typedOrder.delete(tabId);
   forgetTab(tabId);
   const was = await sessionGet(typedKey(tabId));

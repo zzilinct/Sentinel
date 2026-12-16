@@ -45,13 +45,16 @@ test('the save folder is read from the browser\'s own settings, and only a custo
   assert.equal(usable('D:\\Saves', []), true);
 });
 
-test('saveFolders finds a configured Chromium folder and leaves Downloads out', async () => {
-  // Beside the tests, not in Temp: a folder in Temp is one saveFolders rightly refuses.
-  const root = fs.mkdtempSync(path.join(__dirname, '..', 'arrival-test-'));
+test('saveFolders finds a configured Chromium folder and leaves Downloads out', async (t) => {
+  // The checkout itself may live inside Documents or Temp. Keep the profile on disk, but
+  // give its two folders independent Windows paths outside the deliberately excluded trees.
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'arrival-test-'));
   try {
-    const saves = path.join(root, 'SavedHere');
-    const def = path.join(root, 'Downloads');
-    fs.mkdirSync(saves); fs.mkdirSync(def);
+    const saves = 'D:\\SentinelFixture\\SavedHere';
+    const def = 'D:\\SentinelFixture\\Downloads';
+    const stat = fs.promises.stat;
+    t.mock.method(fs.promises, 'stat', (dir, ...args) => stat(dir === saves || dir === def ? root : dir, ...args));
+    assert.equal(usable('C:\\Users\\x\\Documents\\SavedHere', []), false);
     const profile = path.join(root, 'local', 'Google', 'Chrome', 'User Data', 'Default');
     fs.mkdirSync(profile, { recursive: true });
     fs.writeFileSync(path.join(profile, 'Preferences'), JSON.stringify({ download: { default_directory: saves } }));

@@ -4,9 +4,9 @@
  *
  *   node scripts/evaluate-emails.js
  *
- * Scans every email in evaluate-emails.json twice: as the full message, and as
- * the inbox preview the desktop app sends (sender name only, subject, a line of
- * text without links). Reports false alarms on real mail and missed scams.
+ * Scans every email in evaluate-emails.json as the full message, a Gmail-style
+ * preview with a sender address, and a desktop preview with only a name.
+ * Reports false alarms on ordinary mail and missed scams.
  * Research is off, so nothing is fetched. Uses a throwaway database.
  */
 const path = require('path');
@@ -37,6 +37,7 @@ async function main() {
 
   const modes = {
     full: (m) => engine.scanEmail({ from: m.from, replyTo: m.replyTo, subject: m.subject, body: m.body, attachments: m.attachments }, base),
+    gmail: (m) => engine.scanEmail({ from: m.from, subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true }),
     preview: (m) => engine.scanEmail({ from: displayName(m.from), subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true })
   };
 
@@ -64,9 +65,8 @@ async function main() {
 }
 
 main()
-  .catch((e) => { console.error(e); })
+  .catch((e) => { console.error(e); process.exitCode = 1; })
   .finally(() => {
-    try { require('../server/lib/db').db().close(); } catch { /* never opened */ }
+    try { require('../server/lib/db').db.close(); } catch { /* never opened */ }
     for (const f of [dbFile, `${dbFile}-wal`, `${dbFile}-shm`]) { try { fs.unlinkSync(f); } catch { /* already gone */ } }
-    process.exit(0);
   });

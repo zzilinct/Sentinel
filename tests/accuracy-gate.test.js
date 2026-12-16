@@ -16,6 +16,12 @@ test('rules alone hold the baseline: no fewer catches in any class, no new false
   assert.deepEqual(gate.compare(now, gate.baseline()), [], gate.print(now));
 });
 
+test('a failed scan does not disappear from the accuracy report', async () => {
+  const honest = { pages: ['https://safe.example/'] };
+  await assert.rejects(gate.scoreAll({ scanUrl: async () => { throw new Error('test error'); } }, [], honest), /test error/);
+  await assert.rejects(gate.scoreAll({ scanUrl: async () => ({ ok: false }) }, [], honest), /verdict/);
+});
+
 test('the gate goes red on a drop in catches, on a new false alarm, and on a stale known one', () => {
   const base = gate.baseline();
   const same = JSON.parse(JSON.stringify(base));

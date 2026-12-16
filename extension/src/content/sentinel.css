@@ -21,6 +21,70 @@
 .sentinel-fit--lines > .sentinel-masks { top: auto; bottom: 0; height: var(--sentinel-line); }
 .sentinel-masks--mail, .sentinel-masks--chat { margin-left: 6px; cursor: help; }
 
+/* In a Gmail sender cell the warning comes before the part that can be
+   ellipsized. Keep the native density and the date and action columns intact. */
+.sentinel-masks--mail {
+  box-sizing: border-box !important;
+  flex: none !important;
+  white-space: nowrap !important;
+  vertical-align: middle !important;
+  animation: sentinel-mail-in .15s ease-out both;
+}
+.sentinel-masks.sentinel-mail-row { margin: 0 !important; margin-inline-end: 6px !important; }
+.sentinel-mail-row[data-level="partial"]::before {
+  content: "…";
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  background: #303841;
+  color: #f4f7fb;
+  border-radius: 6px;
+  font: 600 14px/1 system-ui, sans-serif;
+}
+.sentinel-mail-row[data-limited="true"] { border-bottom: 2px dotted currentColor; }
+.sentinel-mail-row > .sentinel-mask { width: 19px; height: 19px; border-radius: 6px; }
+.sentinel-mail-row > .sentinel-mask svg { width: 17px; height: 17px; }
+.sentinel-mail-open {
+  margin-inline: 7px 0 !important;
+  padding-inline-end: 8px;
+  gap: 5px;
+  border-radius: 7px;
+  background: #101216;
+  font: 600 12px/22px system-ui, sans-serif;
+}
+.sentinel-mail-open::after { content: attr(data-severity); }
+.sentinel-mail-open[data-level="partial"] { padding-inline-start: 8px; --mail-ink: #dde3eb; }
+.sentinel-masks--mail[data-level="red"], .sentinel-mail-tip[data-level="red"] { --mail-ink: #ff8f93; }
+.sentinel-masks--mail[data-level="orange"], .sentinel-mail-tip[data-level="orange"] { --mail-ink: #ffb36d; }
+.sentinel-masks--mail[data-level="yellow"], .sentinel-mail-tip[data-level="yellow"] { --mail-ink: #f5ce68; }
+.sentinel-mail-open::after, .sentinel-mail-tip strong { color: var(--mail-ink, #f5ce68) !important; }
+.sentinel-mail-tip {
+  position: fixed !important;
+  z-index: 2147483646 !important;
+  width: max-content !important;
+  max-width: min(312px, calc(100vw - 16px)) !important;
+  box-sizing: border-box !important;
+  padding: 11px 13px !important;
+  color: #e9eaee !important;
+  background: #111317 !important;
+  box-shadow: 0 5px 18px rgb(0 0 0 / .24) !important;
+  border-radius: 10px !important;
+  font: 400 13px/1.45 system-ui, sans-serif !important;
+  white-space: normal !important;
+  overflow-wrap: anywhere;
+  text-align: start;
+  pointer-events: none !important;
+}
+.sentinel-mail-tip strong { display: block; font-weight: 600; margin-bottom: 3px; }
+.sentinel-mail-tip .sentinel-mail-also { display: block; margin-top: 6px; font-size: 12px; color: #bdc5d1; }
+@keyframes sentinel-mail-in { from { opacity: 0; } to { opacity: 1; } }
+.sentinel-masks--mail:is(:hover, :focus-visible) > .sentinel-mask { transform: none; }
+.sentinel-masks--mail:not([data-motion="full"]) > .sentinel-mask { transition: none; }
+@media (forced-colors: active) {
+  .sentinel-mail-tip, .sentinel-mail-open { forced-color-adjust: none; outline: 1px solid #ececec; }
+}
+
 /* A flagged link: its mask in cast gold on a dark tile, the same mark the Windows app draws (masks.js mark()). The
    corner seal's shape says how bad (diamond, triangle, circle), so it reads without colour. The dark tile keeps the
    gold readable on white pages, and the ring in the severity colour sets it apart on dark ones. */

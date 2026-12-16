@@ -14,11 +14,10 @@
  */
 const crypto = require('crypto');
 const fs = require('fs');
-const zlib = require('zlib');
+const archive = require('./archive');
 const L = require('./lists');
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;   // read whole; a bigger file on this computer is read at both ends (scanPath)
-const MAX_INFLATE = 8 * 1024 * 1024;
 const END_BYTES = 8 * 1024 * 1024;
 
 // SHA-256 of the industry-standard EICAR antivirus test file. The file itself
@@ -86,57 +85,30 @@ function entropy(buf) {
 
 /* ------------------------------------------------------------------- zip */
 
-/** List zip entries from the central directory (no extraction). `base`: where buf starts in the file, when it is a slice. */
-function zipEntries(buf, base = 0) {
-  const entries = [];
-  const minEocd = Math.max(0, buf.length - 65557);
-  let eocd = -1;
-  for (let i = buf.length - 22; i >= minEocd; i--) {
-    if (buf.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+// Only the full, hash-verified 68-byte test pattern is evidence. Quoting
+// the readable middle of the pattern in a manual is harmless.
+function testSignature(bytes) {
+  let at = bytes.indexOf(EICAR_MARKER, 0, 'latin1');
+  while (at >= 0) {
+    const end = at + EICAR_MARKER.length + 5;
+    if (end >= 68 && end <= bytes.length && bytes[end - 1] === 42
+      && crypto.createHash('sha256').update(bytes.subarray(end - 68, end)).digest('hex') === EICAR_SHA256) return true;
+    at = bytes.indexOf(EICAR_MARKER, at + EICAR_MARKER.length, 'latin1');
   }
-  if (eocd < 0) return entries;
-  let count = buf.readUInt16LE(eocd + 10);
-  let at = buf.readUInt32LE(eocd + 16);
-  // ZIP64 (past 4 GB or 65,535 entries): the real numbers are in a second record, named by a locator just before this one.
-  if ((count === 0xffff || at === 0xffffffff) && eocd >= 20 && buf.readUInt32LE(eocd - 20) === 0x07064b50) {
-    const big = Number(buf.readBigUInt64LE(eocd - 12)) - base;
-    if (big >= 0 && big + 56 <= buf.length && buf.readUInt32LE(big) === 0x06064b50) {
-      count = Number(buf.readBigUInt64LE(big + 32));
-      at = Number(buf.readBigUInt64LE(big + 48));
-    }
-  }
-  let ptr = at - base;
-  for (let n = 0; n < count && n < 5000 && ptr >= 0 && ptr + 46 <= buf.length; n++) {
-    if (buf.readUInt32LE(ptr) !== 0x02014b50) break;
-    const flags = buf.readUInt16LE(ptr + 8);
-    const method = buf.readUInt16LE(ptr + 10);
-    const compressed = buf.readUInt32LE(ptr + 20);
-    const size = buf.readUInt32LE(ptr + 24);
-    const nameLen = buf.readUInt16LE(ptr + 28);
-    const extraLen = buf.readUInt16LE(ptr + 30);
-    const commentLen = buf.readUInt16LE(ptr + 32);
-    const localOffset = buf.readUInt32LE(ptr + 42);
-    const name = buf.subarray(ptr + 46, ptr + 46 + nameLen).toString('utf8');
-    entries.push({ name, flags, encrypted: Boolean(flags & 1), method, compressed, size, localOffset });
-    ptr += 46 + nameLen + extraLen + commentLen;
-  }
-  return entries;
+  return false;
 }
 
-function readZipEntry(buf, entry, part) {
-  if (entry.encrypted || entry.size > MAX_INFLATE) return null;
-  if (entry.compressed && entry.size / entry.compressed > 200) return null;        // zip bomb
-  let o = entry.localOffset;
-  const tailAt = part ? part.size - part.tail.length : Infinity;
-  if (o >= tailAt) { buf = part.tail; o -= tailAt; }
-  if (o + 30 > buf.length || buf.readUInt32LE(o) !== 0x04034b50) return null;
-  const start = o + 30 + buf.readUInt16LE(o + 26) + buf.readUInt16LE(o + 28);
-  const data = buf.subarray(start, start + entry.compressed);
-  try {
-    if (entry.method === 0) return data;
-    if (entry.method === 8) return zlib.inflateRawSync(data, { maxOutputLength: MAX_INFLATE });
-  } catch { /* corrupt entry */ }
-  return null;
+// One strong entry matters even in a large collection. Do not add up many
+// weak signals from different files or count the same filename warning twice.
+function memberRisk(report, best) {
+  for (const threat of ['virus', 'malware']) {
+    const evidence = report.evidence[threat];
+    const points = evidence ? 100 : Math.min(100, report.checks.reduce((sum, c) =>
+      sum + (c.threat === threat && c.status !== 'skip' ? c.points : 0), 0));
+    if (points && (!best[threat] || (!best[threat].evidence && (evidence || points > best[threat].points)))) {
+      best[threat] = { evidence, points };
+    }
+  }
 }
 
 /* ---------------------------------------------------------------- checks */
@@ -151,8 +123,22 @@ const STEALER = [/\\login data/i, /wallet\.dat/i, /telegram desktop\\tdata/i, /d
 const INJECTION = ['VirtualAllocEx', 'WriteProcessMemory', 'CreateRemoteThread'];
 const KEYLOG = ['GetAsyncKeyState', 'SetWindowsHookExA', 'SetWindowsHookExW'];
 
+// A JavaScript rule table can *describe* several commands in neighbouring
+// regular expressions. Remove only complete, single-line pattern literals in
+// declarations, arrays and tests. Keep the rest of each line for analysis.
+const JS_PATTERN = /([=[!|&,(?:][\t ]*)\/(?![*/])(?:[^\\/\r\n]|\\[^\r\n])+\/[dgimsuvy]*(?=[\t ]*(?:[,;]|\.(?:test|exec)\s*\())/g;
+function scriptText(ext, text) {
+  if (ext === 'js') return text.replace(/^[\t ]*\/\/.*$/gm, '')
+    .replace(/^[\t ]*\*[\t ]+[^*\n]*$/gm, '') // documentation lines
+    .replace(JS_PATTERN, '$1 ');
+  if (ext === 'ps1') return text.replace(/^[\t ]*#.*$/gm, '');
+  if (ext === 'vbs') return text.replace(/^[\t ]*'.*$/gm, '');
+  return text;
+}
+
 /** `part` ({ size, tail }): buf is only the start of a bigger file, and tail its end (see scanPath). No hash then. */
-function scanFile(buf, name = 'upload', { lookupHash = dbLookup, part = null } = {}) {
+function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash = lookupHash, part = null,
+  depth = 0, budget = archive.budget() } = {}) {
   if (!Buffer.isBuffer(buf)) throw new TypeError('scanFile expects a Buffer');
   const sha256 = part ? null : crypto.createHash('sha256').update(buf).digest('hex');
   const type = sniff(buf);
@@ -181,7 +167,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, part = null } =
   }
 
   // F02 - EICAR signature inside the content (e.g. wrapped in another file)
-  if (latin.includes(EICAR_MARKER)) {
+  if (sha256 === EICAR_SHA256 || testSignature(buf) || (part && testSignature(part.tail))) {
     evidence.virus = evidence.virus || 'EICAR antivirus test signature';
     add('F02', 'virus', 'No antivirus test signature', fail(100, 'Contains the EICAR test-virus signature'));
   } else {
@@ -224,46 +210,63 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, part = null } =
     const stealer = STEALER.filter((rx) => rx.test(latin)).length;
     const inject = INJECTION.every((s) => latin.includes(s));
     const keylog = KEYLOG.some((s) => latin.includes(s)) && /keylog|keystroke/i.test(latin);
-    if (stealer >= 2) add('F07', 'malware', 'No password or wallet stealing behaviour', fail(70, `References ${stealer} browser/wallet credential stores`));
+    if (stealer >= 3 || (stealer >= 2 && (inject || keylog))) add('F07', 'malware', 'No password or wallet stealing behaviour', fail(70, `References ${stealer} browser/wallet credential stores with multiple indicators`));
     else if (inject) add('F07', 'malware', 'No password or wallet stealing behaviour', warn(22, 'Contains the classic process-injection API trio'));
     else if (keylog) add('F07', 'malware', 'No password or wallet stealing behaviour', fail(40, 'Keylogger behaviour'));
+    else if (stealer >= 2) add('F07', 'malware', 'No password or wallet stealing behaviour', warn(18, 'Mentions two credential stores without other stealing indicators'));
     else add('F07', 'malware', 'No password or wallet stealing behaviour', pass('No stealer indicators'));
   } else {
     add('F07', 'malware', 'No password or wallet stealing behaviour', skip('Not an executable'));
   }
 
   // F08 - script droppers (text, scripts, HTA, shortcuts, documents)
-  const droppers = [...new Set((lower.match(SCRIPT_DROPPER) || []).map((s) => s.trim().slice(0, 40)))];
   const scriptFile = ['js', 'jse', 'vbs', 'vbe', 'ps1', 'bat', 'cmd', 'hta', 'wsf', 'lnk'].includes(ext);
-  // A dropper fetches something and runs it. Measured on real software (scripts/evaluate-files.js): Windows' own
-  // admin scripts run commands or fetch pages on their own all day, and every .NET program names WebClient and
-  // DownloadString, so only a script that does both is marked, or one command that does both at once (encoded
-  // PowerShell, mshta or regsvr32 on a web address, certutil or bitsadmin downloads). Programs have their own checks.
-  // Judged on the whole commands: the shortened ones are only for display, and cut "-enc" off a long preamble.
-  const whole = lower.match(SCRIPT_DROPPER) || [];
-  const oneCommand = whole.some((d) => /mshta|regsvr32|certutil|bitsadmin|-(e|enc|encodedcommand)\b/.test(d));
-  const fetches = whole.some((d) => /downloadstring|downloadfile|net\.webclient|start-bitstransfer/.test(d));
-  const runs = whole.some((d) => /invoke-expression|iex|wscript\.shell|activexobject|frombase64string/.test(d));
+  // An API name in a guide, a decoder, or a download by itself is not
+  // evidence of execution. Ignore whole comment lines in the matching language.
+  const active = scriptFile || ['lnk', 'html', 'ole', 'pdf'].includes(type);
+  const source = !active || executable ? '' : scriptText(ext, lower);
+  const droppers = new Set();
+  let oneCommand = false, encoded = false, fetches = false, runs = false;
+  for (const [d] of source.matchAll(SCRIPT_DROPPER)) {
+    oneCommand ||= /mshta|regsvr32/.test(d);
+    encoded ||= /-(e|enc|encodedcommand)\b/.test(d);
+    fetches ||= /downloadstring|downloadfile|start-bitstransfer|certutil|bitsadmin/.test(d);
+    runs ||= /invoke-expression|iex/.test(d);
+    if (droppers.size < 3) droppers.add(d.trim().slice(0, 40));
+  }
+  if (fetches && /wscript\.shell|activexobject/.test(source) && /\.(run|exec)\s*[( "']/.test(source)) runs = true;
   if (executable) {
     add('F08', 'malware', 'Does not download and run hidden code', skip('A program: judged by the checks for programs'));
   } else if (oneCommand || (fetches && runs)) {
-    add('F08', 'malware', 'Does not download and run hidden code', fail(scriptFile ? 65 : 50, `Download-and-execute commands: ${droppers.slice(0, 3).join(', ')}`));
-  } else if (droppers.length) {
-    add('F08', 'malware', 'Does not download and run hidden code', warn(scriptFile ? 12 : 8, `${fetches ? 'Fetches' : 'Runs commands'} (${droppers.slice(0, 2).join(', ')}), but does not do both`));
+    add('F08', 'malware', 'Does not download and run hidden code', fail(scriptFile ? 65 : 50, `Download-and-execute commands: ${[...droppers].join(', ')}`));
+  } else if (encoded) {
+    add('F08', 'malware', 'Does not download and run hidden code', fail(40, 'Encoded command without a confirmed download and execution pair'));
+  } else if (droppers.size) {
+    add('F08', 'malware', 'Does not download and run hidden code', warn(scriptFile ? 12 : 8, 'Script references command or download APIs, but does not do both'));
   } else {
     add('F08', 'malware', 'Does not download and run hidden code', pass('No dropper commands'));
   }
 
   // F09 - Office macros
-  let entries = [];
-  if (type === 'zip') entries = part ? zipEntries(part.tail, part.size - part.tail.length) : zipEntries(buf);
+  const strongest = {};
+  let vba = null, manifest = null;
+  const zip = type === 'zip' ? archive.inspect(buf, part, depth, budget, (path, bytes, intact) => {
+    if (!vba && /vbaproject\.bin$/i.test(path)) vba = bytes;
+    if (!manifest && path === 'AndroidManifest.xml') manifest = bytes;
+    if (!intact) return null;
+    const child = scanFile(bytes, path.split(/[\\/]/).pop(), { lookupHash: lookupEntryHash, depth: depth + 1, budget });
+    memberRisk(child, strongest);
+    return child.archive;
+  }) : null;
+  const entries = zip ? zip.entries : [];
+  // The first bytes of a damaged archive may be missing. Its name is enough
+  // to disclose a coverage gap, never enough to add threat points.
+  const expectedArchive = L.ARCHIVE_EXT.has(ext) || ['jar', 'apk', 'iso', 'epub', 'msix'].includes(ext);
+  const coverage = zip ? zip.coverage : expectedArchive || ['rar', '7z', 'gzip', 'iso'].includes(type)
+    ? { complete: false, checked: 0, skipped: 0 } : null;
   const ooxmlMacro = entries.some((e) => /vbaproject\.bin$/i.test(e.name));
   const oleMacro = type === 'ole' && /_vba_project|vba\x00|macros\//i.test(latin);
-  let macroText = latin;
-  if (ooxmlMacro) {
-    const vba = readZipEntry(buf, entries.find((e) => /vbaproject\.bin$/i.test(e.name)), part);
-    if (vba) macroText = vba.toString('latin1');
-  }
+  const macroText = vba ? vba.toString('latin1') : latin;
   if (ooxmlMacro || oleMacro) {
     const autoRun = /auto_?open|document_open|workbook_open|autoexec|auto_close/i.test(macroText);
     add('F09', 'malware', 'Document has no auto-running macros', autoRun
@@ -306,15 +309,16 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, part = null } =
       add('F11', 'virus', 'Archive holds no programs', fail(encrypted ? 45 : 32, `Contains ${risky.slice(0, 3).map((e) => e.name).join(', ')}${encrypted ? ' in a password-protected archive' : ''}`));
     } else if (encrypted) {
       add('F11', 'virus', 'Archive holds no programs', warn(20, 'Password-protected archive: a common trick to get past email scanners'));
-    } else if (part && !entries.length) {
-      add('F11', 'virus', 'Archive holds no programs', skip('Its list of contents is not in the part that was read'));
+    } else if (!zip.complete) {
+      add('F11', 'virus', 'Archive holds no programs', skip('The archive directory is incomplete or unreadable'));
+    } else if (!coverage.complete) {
+      add('F11', 'virus', 'Archive holds no programs', skip('Some archive contents could not be checked'));
     } else {
       add('F11', 'virus', 'Archive holds no programs', pass(`${entries.length} entries, none executable`));
     }
 
     // F12 - Android banking-trojan permissions
     if (isApk) {
-      const manifest = readZipEntry(buf, entries.find((e) => e.name === 'AndroidManifest.xml'), part);
       const text = manifest ? manifest.toString('utf16le') + manifest.toString('latin1') : '';
       const perms = ['BIND_ACCESSIBILITY_SERVICE', 'RECEIVE_SMS', 'READ_SMS', 'SYSTEM_ALERT_WINDOW', 'BIND_DEVICE_ADMIN', 'REQUEST_INSTALL_PACKAGES'].filter((perm) => text.includes(perm));
       add('F12', 'malware', 'Android app does not request takeover permissions', perms.length >= 3
@@ -322,7 +326,9 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, part = null } =
         : perms.length ? warn(12, `Requests ${perms.join(', ')}`) : manifest ? pass('Ordinary permissions') : skip('Its manifest could not be read'));
     }
   } else {
-    add('F11', 'virus', 'Archive holds no programs', ['rar', '7z', 'gzip'].includes(type) ? warn(8, `${type.toUpperCase()} archive contents cannot be listed: open with care`) : skip('Not an archive'));
+    add('F11', 'virus', 'Archive holds no programs', ['rar', '7z', 'gzip'].includes(type)
+      ? warn(8, `${type.toUpperCase()} archive contents cannot be listed: open with care`)
+      : skip(coverage ? 'Archive contents could not be checked' : 'Not an archive'));
   }
 
   // F13 - shortcut and disk-image delivery tricks
@@ -347,7 +353,24 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, part = null } =
     add('F14', 'malware', 'Not an HTML file carrying a payload or login form', skip('Not HTML'));
   }
 
-  return { sha256, size: part ? part.size : buf.length, type, name, checks, evidence, ...(part && { part: true }) };
+  // F15 / F16: the stronger of the archive's own signals and its most
+  // concerning member. A list match inside remains evidence at every level.
+  if (zip) for (const threat of ['virus', 'malware']) {
+    const best = strongest[threat];
+    const prior = checks.reduce((sum, c) => sum + (c.threat === threat ? c.points : 0), 0);
+    const points = best ? Math.max(0, best.points - prior) : 0;
+    if (best?.evidence) evidence[threat] ||= `Archive member: ${best.evidence}`;
+    const result = best?.evidence ? fail(points, `Known threat inside the archive: ${best.evidence}`)
+      : points && best.points >= 35 ? fail(points, 'A file inside the archive shows warning signs')
+      : points ? warn(points, 'A file inside the archive requires care')
+      : !coverage.complete ? skip('Some archive contents could not be checked')
+      : pass(`Checked ${coverage.checked} files inside the archive`);
+    if (threat === 'virus') add('F15', threat, 'Files inside the archive show no virus indicators', result);
+    else add('F16', threat, 'Files inside the archive show no malware indicators', result);
+  }
+
+  return { sha256, size: part ? part.size : buf.length, type, name, checks, evidence, ...(part && { part: true }),
+    ...(coverage && { archive: coverage }) };
 }
 
 /**
@@ -355,16 +378,16 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, part = null } =
  * keeps its headers and an archive its list of contents, and the report says so with part: true. Memory stays flat
  * however big the file is. lookupHash is asked without a hash for such a file: the caller has already streamed it.
  */
-function scanPath(file, name, { lookupHash } = {}) {
+function scanPath(file, name, { lookupHash, lookupEntryHash } = {}) {
   const fd = fs.openSync(file, 'r');
   try {
     const { size } = fs.fstatSync(fd);
-    if (size <= MAX_FILE_BYTES) return scanFile(fs.readFileSync(fd), name, { lookupHash });
+    if (size <= MAX_FILE_BYTES) return scanFile(fs.readFileSync(fd), name, { lookupHash, lookupEntryHash });
     const read = (at) => {
       const slice = Buffer.allocUnsafe(END_BYTES);
       return slice.subarray(0, fs.readSync(fd, slice, 0, END_BYTES, at));
     };
-    return scanFile(read(0), name, { lookupHash, part: { size, tail: read(size - END_BYTES) } });
+    return scanFile(read(0), name, { lookupHash, lookupEntryHash, part: { size, tail: read(size - END_BYTES) } });
   } finally { fs.closeSync(fd); }
 }
 

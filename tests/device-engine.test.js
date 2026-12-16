@@ -23,7 +23,7 @@ async function load() {
 
 test('the engine is what the scanner\'s files make: a change to url.js, lists.js or brands.js without a rebuilt engine fails', () => {
   assert.ok(bundle.upToDate(), 'node scripts/engine-bundle.js --write');
-  for (const name of ['url', 'lists', 'brands']) {
+  for (const name of ['url', 'lists', 'brands', 'link-checks']) {
     const src = fs.readFileSync(path.join(ROOT, 'server', 'lib', 'scan', `${name}.js`), 'utf8').replace(/\r\n/g, '\n');
     assert.notEqual(bundle.build({ [name]: `${src}\n// changed\n` }), fs.readFileSync(bundle.OUT, 'utf8'), `${name}.js changed, engine not rebuilt`);
   }
@@ -82,12 +82,15 @@ test('same answers as the scanner: every address, listed or a look-alike of a br
   }
   assert.deepEqual(mismatches, [], 'a listed address is red on the scanner exactly when it is listed on the device (the host or its registrable domain, as knowledge.js asks)');
 
-  const stats = { phishCopy: 0, squatCopy: 0 };
+  const stats = { phishCopy: 0, squatCopy: 0, localCautions: 0 };
   for (const [name, urls] of [['phish', phish], ['honest', honest], ['squats', squats]]) {
     for (const u of urls) {
       const p = analyze(u);
       if (!p) continue;
       const device = engine.lookalike(u);
+      const signal = engine.linkSignal(u);
+      if (name === 'honest') assert.equal(signal, null, 'no local caution on ' + u);
+      if (name === 'phish' && (signal || device)) stats.localCautions++;
       assert.equal(Boolean(device), Boolean(brandInfo(p).lookalike), `${name} ${u}: the engine and url.js read the address alike`);
       if (!device) continue;
       const s = await ask(u);
@@ -97,6 +100,8 @@ test('same answers as the scanner: every address, listed or a look-alike of a br
     }
   }
   assert.equal(stats.squatCopy, squats.length, 'every disguise is a look-alike');
+  assert.ok(stats.localCautions >= 54);
+  console.log(`local address checks alone flagged ${stats.localCautions}/${phish.length} with 0/${honest.length} honest cautions`);
   console.log(`device engine parity: ${listedHits} listed addresses, ${stats.phishCopy} of ${phish.length} frozen phishing addresses (sample ${sampleId(phish)}) read as brand look-alikes on the device, ${honest.length} honest addresses, no false alarm; list made from ${rows.length} hosts`);
 });
 

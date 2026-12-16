@@ -37,13 +37,21 @@ for (let tries = 0; ; tries++) {
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
   }
 }
-const unlock = () => fs.rmSync(LOCK, { recursive: true, force: true });
+// A test process can outlive its sync by minutes. Its exit handler must
+// never delete the next process's lock, even after a stale-lock takeover.
+const owner = path.join(LOCK, require('node:crypto').randomUUID());
+fs.writeFileSync(owner, '', { flag: 'wx' });
+const unlock = () => {
+  process.off('exit', unlock);
+  try { fs.unlinkSync(owner); } catch (err) { if (err.code === 'ENOENT') return; throw err; }
+  fs.rmdirSync(LOCK);
+};
 process.once('exit', unlock);
 
 fs.mkdirSync(SHARED, { recursive: true });
 fs.mkdirSync(ASSETS, { recursive: true });
 
-for (const file of ['filescan.js', 'lists.js', 'brands.js', 'chat.js', 'clickfix.js', 'paywords.js', 'addons.js', 'texts.js', 'email.js', 'sender.js', 'url.js', 'qr.js', 'words.txt.gz', 'wellknown.txt']) {
+for (const file of ['filescan.js', 'archive.js', 'lists.js', 'brands.js', 'chat.js', 'clickfix.js', 'paywords.js', 'addons.js', 'texts.js', 'email.js', 'sender.js', 'url.js', 'qr.js', 'words.txt.gz', 'wellknown.txt']) {
   copyIfChanged(path.join(ROOT, 'server', 'lib', 'scan', file), path.join(SHARED, file));
 }
 copyIfChanged(path.join(ROOT, 'web', 'assets', 'js', 'masks.js'), path.join(SHARED, 'masks.js'));
@@ -75,7 +83,7 @@ if (fs.existsSync(ico)) fs.copyFileSync(ico, path.join(ASSETS, 'icon.ico'));
 
 // The bundle is source and static files only. Installers are far too large
 // to carry inside another installer, and the running app never needs them.
-const SKIP = (rel) => /\.(exe|dmg|AppImage|msi)$/i.test(rel) || /(^|[\\/])\.DS_Store$/.test(rel);
+const SKIP = (rel) => /\.(exe|dmg|AppImage|msi|tmp)$/i.test(rel) || /(^|[\\/])\.DS_Store$/.test(rel);
 
 /** `skip(rel)` leaves out anything else a particular tree should not carry. */
 function copyTree(from, to, skip = () => false, rel = '') {
@@ -103,7 +111,13 @@ const sources = () => {
   let files = 0, newest = 0;
   for (const dir of ['server', 'web', 'extension', 'brand.json', 'package.json'].map((d) => path.join(ROOT, d))) {
     const list = fs.statSync(dir).isDirectory() ? fs.readdirSync(dir, { withFileTypes: true, recursive: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath || e.path, e.name)) : [dir];
-    for (const f of list) { files++; newest = Math.max(newest, fs.statSync(f).mtimeMs); }
+    for (const f of list) {
+      // ZIPs and temporary outputs are generated concurrently by the
+      // companion tests. Neither is part of the desktop bundle.
+      if (SKIP(f) || f.startsWith(path.join(ROOT, 'web', 'downloads') + path.sep)) continue;
+      files++;
+      newest = Math.max(newest, fs.statSync(f).mtimeMs);
+    }
   }
   return `${files}:${newest}`;
 };

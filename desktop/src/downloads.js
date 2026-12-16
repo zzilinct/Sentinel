@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Worker } = require('worker_threads');
-const { scanPath, END_BYTES } = require('../shared/filescan');
+const { END_BYTES } = require('../shared/filescan');
 const source = require('./source');
 const arrival = require('./arrival');
 
@@ -129,7 +129,7 @@ function analyze(file, name, known) {
       worker.once('error', (err) => { clearTimeout(timer); reject(err); });
     });
   }
-  return Promise.resolve().then(() => scanPath(file, name, { lookupHash: () => known }));
+  return Promise.resolve().then(() => require('./filescan-worker')({ file, name, known }));
 }
 
 function log(text) { if (opts && opts.log) opts.log(text); }
@@ -141,15 +141,10 @@ async function scan(full, stat) {
 
   // Hashed as a stream: the main thread never holds a whole download.
   const sha256 = await hashStream(full);
-  if (seenHashes.get(sha256) === full) return;
-  seenHashes.set(sha256, full);
-  if (seenHashes.size > 2000) seenHashes.clear();
-
-  const { known, offline } = await lookUp(sha256);
-  let report = null;
-  let failure = null;
-  try { report = await analyze(full, name, known); } catch (err) { failure = err; log(`download scan of ${name} failed: ${err.message}`); }
-  const threats = summarize(report, known, { failure, offline });
+  const key = fileKey(stat, sha256);
+  if (seenHashes.get(full) === key) return;
+  const { report, summary: threats, changed } = await assess(full, stat, sha256, opts);
+  if (changed) return rememberDownload(full, stat, null, threats, started);
   // A valid signature says who signed the file and that it has not changed since, which is worth telling. It does not
   // say the file is safe (certificates get stolen), so it changes no verdict.
   if (threats.looked === 'part' && SIGNABLE.test(name) && opts.signedBy) {
@@ -157,15 +152,25 @@ async function scan(full, stat) {
     if (publisher) threats.reason = `Signed by ${publisher}, and unchanged since. ${threats.reason}`;
   }
   const origin = await checkSource(full, name, report).catch(() => null);
+  if (!unchanged(full, stat)) return rememberDownload(full, stat, null, summarize(null, null, { changed: true }), started);
+  if (threats.looked === 'all') {
+    if (seenHashes.size > 2000) seenHashes.clear();
+    seenHashes.set(full, key);
+  }
   const rank = { yellow: 1, orange: 2, red: 3 };
   if (origin && (rank[origin.badge] || 0) > (rank[threats.badge] || 0)) Object.assign(threats, origin);
+  rememberDownload(full, stat, sha256, threats, started);
+}
+
+function rememberDownload(full, stat, sha256, threats, started) {
+  const name = path.basename(full);
   log(`download scanned: ${name} (${Math.round(stat.size / 1024)} KB) - ${threats.label}${threats.reason ? ` (${threats.reason})` : ''}, ${Date.now() - started} ms`);
   const item = {
     id: crypto.randomBytes(8).toString('hex'),
     name,
     path: full,
     size: stat.size,
-    read: Math.min(1, END_BYTES * 2 / stat.size),   // of the file, when it was partly read
+    read: threats.looked === 'none' ? 0 : Math.min(1, END_BYTES * 2 / stat.size),
     sha256,
     scannedAt: Date.now(),
     ...threats
@@ -217,11 +222,63 @@ async function checkSource(full, name, report) {
 }
 
 /** The list of known threats, asked by hash. offline: it could not be reached; the analysis on this computer still runs. */
-async function lookUp(sha256) {
+async function lookUp(sha256, request = api, members = null) {
+  let timer;
   try {
-    const r = await api('/api/v1/live/file-hash', { sha256 });
-    return { known: r.known ? { threat: r.threat, name: r.name || 'Known malicious file', source: 'sentinel' } : null, offline: false };
+    const r = await Promise.race([
+      members ? request('/api/v1/live/archive-hashes', { members }) : request('/api/v1/live/file-hash', { sha256 }),
+      new Promise((_, reject) => { timer = setTimeout(() => reject(new Error('Lookup timed out')), 6000); })
+    ]);
+    if (r?.known === false) return { known: null, offline: false };
+    if (r?.known !== true || !['virus', 'malware'].includes(r.threat)) throw new Error('Invalid file verdict');
+    const name = typeof r.name === 'string' && r.name.trim() ? r.name.slice(0, 200) : 'Known malicious file';
+    return { known: { threat: r.threat, name: members ? `Archive member: ${name}` : name, source: members ? 'archive' : 'sentinel' }, offline: false };
   } catch { return { known: null, offline: true }; }
+  finally { clearTimeout(timer); }
+}
+
+const fileKey = (st, hash) => [hash, st.dev, st.ino, st.size, st.mtimeMs, st.ctimeMs].join('|');
+function unchanged(file, stat) {
+  try {
+    const current = fs.lstatSync(file);
+    return current.isFile() && fileKey(current, '') === fileKey(stat, '');
+  } catch { return false; }
+}
+
+// Static analysis, list evidence and Windows' own provider are independent.
+// Start them together. A warning or signature can never short-circuit a hit.
+async function assess(file, stat, sha256, options) {
+  const name = path.basename(file);
+  const analyzeFile = async () => {
+    const report = await analyze(file, name, null);
+    const members = report.memberHashes;
+    delete report.memberHashes;
+    // Only the embedded server sees archive hashes. Never pass them to a
+    // hosted scanner, to the UI, or to the log.
+    const list = members && options.embedded && options.api ? await lookUp(null, options.api, members) : null;
+    const missingMembers = Boolean(members && (!list || list.offline));
+    return { report, list, missingMembers };
+  };
+  const [{ report = null, list, failure, missingMembers }, outer, system] = await Promise.all([
+    analyzeFile().catch((failure) => ({ failure })),
+    options.api ? lookUp(sha256, options.api) : { known: null, offline: true },
+    Promise.resolve().then(() => options.systemScan ? options.systemScan(file, sha256, stat.size) : 'skipped').catch(() => 'unavailable')
+  ]);
+  const changed = system === 'changed' || Boolean(report?.sha256 && report.sha256 !== sha256) || !unchanged(file, stat);
+  if (changed) return { changed: true, report: null, summary: summarize(null, null, { changed: true }), asked: false };
+  const known = outer.known || list?.known || (system === 'detected'
+    ? { threat: 'malware', name: 'Detected by the Windows antimalware provider', source: 'windows' } : null);
+  if (known && report) {
+    // Keep the right-click breakdown consistent with the verdict even if
+    // the local heuristic checks finished before the list lookup.
+    const id = known.source === 'windows' ? 'windows' : known.source === 'archive' ? (known.threat === 'virus' ? 'F15' : 'F16') : 'F01';
+    let check = report.checks.find((c) => c.id === id);
+    if (!check) { check = { id, group: 'File analysis', title: 'Windows antimalware check' }; report.checks.push(check); }
+    Object.assign(check, { threat: known.threat, status: 'fail', points: 100, detail: known.name });
+    report.evidence[known.threat] = known.name;
+  }
+  const summary = summarize(report, known, { failure, offline: outer.offline, system, missingMembers });
+  return { report, known, summary, asked: !outer.offline, changed: false };
 }
 
 function hashStream(file) {
@@ -242,7 +299,7 @@ const NOT_INSIDE = 'Sentinel could not see what is inside this archive.';
  * threats asked), 'part' or 'none'. Finding nothing is "No threats found" only with 'all'. A hash that is not on the
  * list is not looking: on its own it leaves 'none'.
  */
-function summarize(report, known, { failure = null, offline = false } = {}) {
+function summarize(report, known, { failure = null, offline = false, system = 'skipped', changed = false, missingMembers = false } = {}) {
   const totals = { virus: 0, malware: 0 };
   const evidence = { virus: null, malware: null };
   let reason = '';
@@ -252,14 +309,14 @@ function summarize(report, known, { failure = null, offline = false } = {}) {
     const top = report.checks.filter((c) => c.status === 'fail' || c.status === 'warn').sort((a, b) => b.points - a.points)[0];
     reason = top ? top.detail : '';
   }
-  if (known) { evidence[known.threat] = known.name; reason = reason || known.name; }
+  if (known) { evidence[known.threat] = known.name; reason = known.name; }
 
   const out = {};
   let worst = null;
   const rank = { yellow: 1, orange: 2, red: 3 };
   for (const t of ['virus', 'malware']) {
     let score = totals[t] * (evidence.virus || evidence.malware ? 1 : 0.85);
-    score = Math.max(0, Math.min(100, Math.round(score)));
+    score = evidence[t] ? 100 : Math.max(0, Math.min(100, Math.round(score)));
     const badge = evidence[t] ? 'red' : score >= 55 ? 'orange' : score >= 30 ? 'yellow' : null;
     out[t] = { score, badge };
     if (badge && (!worst || rank[badge] > rank[out[worst].badge])) worst = t;
@@ -267,16 +324,22 @@ function summarize(report, known, { failure = null, offline = false } = {}) {
   // Virus or malware is named only with evidence (red). Without it the words say what was found: signs, not proof.
   const labels = { virus: { yellow: 'A few warning signs', orange: 'Warning signs, no proof', red: 'Virus detected' }, malware: { yellow: 'A few warning signs', orange: 'Warning signs, no proof', red: 'Malware detected' } };
   // Packed so that only opening it would show the contents, or a zip whose list of contents was out of reach.
-  const sealed = Boolean(report) && (['rar', '7z', 'gzip'].includes(report.type) || (report.type === 'zip' && report.checks.some((c) => c.id === 'F11' && c.status === 'skip')));
-  const looked = !report ? 'none' : report.part || offline || sealed ? 'part' : 'all';
+  const sealed = Boolean(report) && (report.archive?.complete === false || ['rar', '7z', 'gzip'].includes(report.type)
+    || (report.type === 'zip' && report.checks.some((c) => c.id === 'F11' && c.status === 'skip')));
+  const missingSystem = !['skipped', 'clear', 'detected'].includes(system);
+  const looked = !report ? 'none' : report.part || offline || sealed || missingSystem || missingMembers ? 'part' : 'all';
   let label = 'No threats found';
   if (worst) label = labels[worst][out[worst].badge];
   else if (looked === 'none') {
     label = 'Not checked';
-    reason = failure && failure.timedOut ? 'The check took too long and was stopped.' : 'Sentinel could not open this file. It may have been moved, or another program may be using it.';
+    reason = changed ? 'This file moved or changed during the scan. Check the current file again.'
+      : failure && failure.timedOut ? 'The check took too long and was stopped.' : 'Sentinel could not open this file. It may have been moved, or another program may be using it.';
   } else if (looked === 'part') {
     label = 'Partly checked';
-    reason = [report.part && READ_ENDS, offline && (report.part ? NOT_LISTED_EITHER : NOT_LISTED), sealed && NOT_INSIDE].filter(Boolean).join(' ');
+    reason = [report.part && READ_ENDS, offline && (report.part ? NOT_LISTED_EITHER : NOT_LISTED),
+      sealed && (report.archive?.checked ? 'Some files inside this archive could not be checked.' : NOT_INSIDE),
+      missingMembers && 'Sentinel could not compare files inside this archive with a local list of known threats.',
+      missingSystem && (system === 'policy' ? 'A Windows policy restricted this file.' : 'The Windows antimalware check did not return a conclusive result.')].filter(Boolean).join(' ');
   } else if (report.size === 0) {
     label = 'Empty file';
     reason = 'There is nothing in this file to check.';
@@ -307,4 +370,4 @@ async function quarantine(id) {
   return { ok: true, movedTo: target };
 }
 
-module.exports = { init, restart, stop, status, recent: () => recent.map(({ path: p, ...rest }) => ({ ...rest, folder: path.dirname(p) })), quarantine, summarize, analyze, lookUp, hashStream, _test: { scan, checkSource, configure: (o) => { opts = o; } } };
+module.exports = { init, restart, stop, status, recent: () => recent.map(({ path: p, ...rest }) => ({ ...rest, folder: path.dirname(p) })), quarantine, summarize, analyze, lookUp, hashStream, assess, fileKey, unchanged, _test: { scan, checkSource, configure: (o) => { opts = o; } } };

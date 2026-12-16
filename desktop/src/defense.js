@@ -5,9 +5,9 @@
  * Download protection tells you a file is dangerous. Defense goes further,
  * for the places malware actually arrives and hides:
  *
- *   arrival     Downloads, Desktop, the user's Temp folder, and the Startup
- *               folder are watched. A new program-like file is scanned the
- *               moment it stops changing.
+ *   arrival     Downloads, Desktop, configured browser save folders and
+ *               Startup are watched. Newly arrived programs and selected
+ *               document and archive formats are scanned once stable.
  *   persistence Run keys (HKCU and HKLM) and the Startup folder are checked
  *               as they change. The program an entry launches is scanned. An
  *               entry is never changed by Sentinel on its own, whatever was
@@ -28,10 +28,12 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
-const { summarize, analyze } = require('./downloads');
+const { assess, fileKey, unchanged } = require('./downloads');
 const arrival = require('./arrival');
 
 const { PROGRAM } = arrival;   // the files that can run or start something: one list, here and for what is unpacked
+const DOCUMENT = /\.(zip|pdf|doc[xm]?|xls[xm]?|ppt[xm]?|rtf|iso|7z|rar|apk|html?)$/i;
+const eligible = (name) => PROGRAM.test(name) || DOCUMENT.test(name);
 const PARTIAL = /\.(crdownload|part|partial|download|tmp|opdownload)$/i;
 const SETTLE_MS = 2000;
 const PERSIST_EVERY_MS = 60 * 1000;          // the poll, only while Run key changes cannot be heard
@@ -57,7 +59,11 @@ let sweepTimer = null;
 let watched = [];                // the folders a watch was set on: what status() says, without asking the disk
 let state = { active: false, reason: 'Starting', supported: process.platform === 'win32' };
 const timers = new Map();
-const seen = new Map();          // sha256 -> path
+const seen = new Map();          // path -> completed scan of the same file version
+const pendingScans = new Set();
+const waiting = [];
+let running = 0;
+let generation = 0;
 const blockedSeen = new Set();   // files the system antivirus would not let us open
 let ledger = [];                 // newest first, persisted
 let cleanCount = 0;              // files scanned and found clean since start
@@ -196,12 +202,13 @@ async function sweepOnce() {
     let names = [];
     try { names = await fs.promises.readdir(f.dir); } catch { continue; }
     for (const name of names) {
-      if (!PROGRAM.test(name) || PARTIAL.test(name)) continue;
+      if (!eligible(name) || PARTIAL.test(name)) continue;
       const full = path.join(f.dir, name);
       let st;
       try { st = await fs.promises.stat(full); } catch { continue; }
-      if (!st.isFile() || st.mtimeMs < cutoff || sweptAt.get(full) === st.mtimeMs) continue;
-      sweptAt.set(full, st.mtimeMs);
+      const version = fileKey(st, '');
+      if (!st.isFile() || st.mtimeMs < cutoff || sweptAt.get(full) === version) continue;
+      sweptAt.set(full, version);
       if (sweptAt.size > 2000) sweptAt.clear();
       inspect(full, 'arrived').catch((err) => record({ kind: 'error', path: full, name, detail: String(err && err.message || err) }));
     }
@@ -209,6 +216,7 @@ async function sweepOnce() {
 }
 
 function stop(reason, silent) {
+  generation++;
   for (const release of watchers) { try { release(); } catch { /* closed */ } }
   watchers = [];
   watched = [];
@@ -227,7 +235,7 @@ function stop(reason, silent) {
 
 function schedule(full) {
   const name = path.basename(full);
-  if (PARTIAL.test(name) || !PROGRAM.test(name) || name.startsWith('~$')) return;
+  if (PARTIAL.test(name) || !eligible(name) || name.startsWith('~$')) return;
   clearTimeout(timers.get(full));
   timers.set(full, setTimeout(() => settle(full, -1), SETTLE_MS));
 }
@@ -250,14 +258,27 @@ async function hashFile(full) {
 
 /** Scan a file on this computer and respond if it is dangerous. A file really checked is told to onChecked (counted for the person's week). */
 async function inspect(full, how) {
-  const item = await inspectFile(full, how);
-  if (item && opts.onChecked) opts.onChecked(item);
-  return item;
+  if (pendingScans.has(full)) return null;
+  pendingScans.add(full);
+  const run = generation;
+  // A burst of extracted files should not start a worker per file at once.
+  if (running >= 2) await new Promise((resolve) => waiting.push(resolve));
+  else running++;
+  try {
+    if (run !== generation) return null;
+    const item = await inspectFile(full, how, run);
+    if (item && opts.onChecked) opts.onChecked(item);
+    return item;
+  } finally {
+    pendingScans.delete(full);
+    if (waiting.length) waiting.shift()();
+    else running--;
+  }
 }
 
-async function inspectFile(full, how) {
+async function inspectFile(full, how, run) {
   let stat;
-  try { stat = fs.statSync(full); } catch { return null; }
+  try { stat = fs.lstatSync(full); } catch { return null; }
   if (!stat.isFile() || stat.size === 0) return null;
   // Sentinel's own files and quarantine are never targets.
   if (inside(opts.quarantineDir, full) || inside(opts.selfDir, full)) return null;
@@ -280,8 +301,8 @@ async function inspectFile(full, how) {
     // itself says it caught this file.
     if (err && err.code === 'UNKNOWN') {
       if (blockedSeen.has(full)) return null;
-      blockedSeen.add(full);
       if (!(await defenderCaught(full))) return null;
+      blockedSeen.add(full);
       // What would start it again is not Sentinel's to change on its own (see STARTUP_IS_THEIRS): the person decides.
       const actions = [{ did: 'already blocked by the system antivirus', detail: 'Windows would not let the file be opened' }, LEFT_ALONE];
       const item = { path: full, name, size: stat.size, how, at: Date.now(), badge: 'red', label: 'Blocked by the system antivirus', threat: 'virus', reason: 'Windows refused to open this file because its antivirus flagged it', blocked: true };
@@ -292,27 +313,21 @@ async function inspectFile(full, how) {
     if (err && (err.code === 'EBUSY' || err.code === 'EPERM' || err.code === 'EACCES')) return null;   // still being written, or not ours to read
     throw err;
   }
-  if (seen.get(sha256) === full) return null;
-  seen.set(sha256, full);
-  if (seen.size > 3000) seen.clear();
-
-  // The on-device scan decides first: it needs nothing but the file. The
-  // known-hash lookup is a second opinion with a short leash, because on a
-  // fresh install the server is busy loading its threat lists.
-  let known = null;
-  const look = (known) => analyze(full, name, known).catch(() => null);
-  let report = await look(null);
-  let worst = summarize(report, null);
-  if (!worst.badge) {
-    try {
-      const r = await Promise.race([
-        opts.api('/api/v1/live/file-hash', { sha256 }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('slow')), 6000))
-      ]);
-      if (r && r.known) known = { threat: r.threat, name: r.name || 'Known malicious file', source: 'sentinel' };
-    } catch { /* offline or busy: the local verdict stands */ }
-    if (known) { report = await look(known); worst = summarize(report, known); }
-  }
+  if (run !== generation) return null;
+  const key = fileKey(stat, sha256);
+  const prior = seen.get(full);
+  if (prior?.key === key && (prior.restored || (how !== 'exposure check' && prior.until > Date.now()))) return null;
+  const { summary: worst, changed } = await assess(full, stat, sha256, opts);
+  const stale = () => {
+    sweptAt.delete(full);
+    if (state.active && run === generation && how === 'arrived') schedule(full);
+    return null;
+  };
+  if (changed || run !== generation) return stale();
+  if (worst.looked === 'all') {
+    if (seen.size >= 3000) seen.delete(seen.keys().next().value);
+    seen.set(full, { key, until: Date.now() + SAFETY_EVERY_MS });
+  } else sweptAt.delete(full);
   const item = { path: full, name, size: stat.size, sha256, how, at: Date.now(), badge: worst.badge, label: worst.label, threat: worst.threat, reason: worst.reason, looked: worst.looked };
   if (!worst.badge) { if (worst.looked === 'all') cleanCount++; return item; }
 
@@ -322,14 +337,14 @@ async function inspectFile(full, how) {
   // says who signed, not that the program is safe, so the guess is not wiped either: it
   // keeps its colour, is written down with the publisher, and nothing is touched. Evidence
   // (red) outranks a valid signature.
-  // A program that starts with Windows, signed by its maker (the Update.exe that Discord, Teams and Slack start
-  // through), is not flagged at all on a guess, red or not: only a known malicious file (a hash on a list) is. The
-  // owner's rule: Sentinel does not call a well-known app's startup "malware".
+  // Only a complete check can clear a signed startup program on heuristics.
+  // A list match or a provider detection always survives. Startup actions stay manual.
   const startupEntry = /^startup entry/.test(how || '');
-  if (!known && (worst.badge !== 'red' || startupEntry)) {
+  if (worst.badge !== 'red' && PROGRAM.test(name)) {
     const publisher = await signer(full);
-    if (publisher && startupEntry) {
-      if (worst.looked === 'all') cleanCount++;
+    if (run !== generation || !unchanged(full, stat)) return stale();
+    if (publisher && startupEntry && worst.looked === 'all') {
+      cleanCount++;
       record({ kind: 'clean', path: full, name, how: `${how}, signed by ${publisher}` });
       return { ...item, badge: null, label: `Signed by ${publisher}`, threat: null, reason: null, signedBy: publisher };
     }
@@ -351,18 +366,28 @@ async function inspectFile(full, how) {
   // on. So nothing that already runs at startup is touched, with or without evidence (STARTUP_IS_THEIRS): the person
   // is told and decides. A new file that just arrived is moved to quarantine (it can be put back).
   const evidence = worst.badge === 'red';
-  if (/^startup entry/.test(how || '')) {
+  if (startupEntry || (!PROGRAM.test(name) && !evidence)) {
     const actions = [LEFT_ALONE];
     const id = record({ kind: 'suspect', ...item, actions });
     if (opts.onThreat) opts.onThreat({ ...item, entryId: id, suspect: true, actions });
     return item;
   }
-  item.gentle = !evidence;
+  item.gentle = !evidence || !PROGRAM.test(name);
+
+  // A program can be replaced while a lookup or publisher check is in
+  // progress. A response must still be for exactly the bytes we checked.
+  const current = await hashFile(full).catch(() => null);
+  if (run !== generation || current !== sha256 || !unchanged(full, stat)) {
+    seen.delete(full);
+    return stale();
+  }
 
   const entryId = record({ kind: 'threat', ...item, actions: [{ did: 'detected', detail: 'responding' }] });
   item.entryId = entryId;
   let actions;
-  try { actions = await respond(item); } catch (err) { actions = [{ did: 'response failed', detail: String(err && err.message || err) }]; }
+  try { actions = await respond(item, stat); } catch (err) { actions = [{ did: 'response failed', detail: String(err && err.message || err) }]; }
+  seen.delete(full);
+  sweptAt.delete(full);
   amend(entryId, { actions, quarantined: item.quarantined || null });
   if (opts.onThreat) opts.onThreat({ ...item, actions });
   return item;
@@ -378,7 +403,7 @@ async function inspectFile(full, how) {
  * that the processes are gone, the file is moved, while the same script carries
  * on with shortcuts and scheduled tasks.
  */
-async function respond(item) {
+async function respond(item, scannedStat) {
   const actions = [];
   const wantQuarantine = item.badge === 'red' || item.badge === 'orange';
   const startup = folders().find((f) => f.label === 'Startup');
@@ -430,6 +455,7 @@ if ($chosen -and $dir -and (Test-Path $dir)) {
     // A just-ended process can hold its file for a moment, so try a few times.
     for (let attempt = 0; attempt < 8 && !moved; attempt++) {
       try {
+        if (scannedStat && !unchanged(item.path, scannedStat)) { lastErr = new Error('File changed or gone'); break; }
         fs.mkdirSync(opts.quarantineDir, { recursive: true });
         const target = path.join(opts.quarantineDir, `${Date.now()}-${item.name}.quarantined`);
         moveFile(item.path, target);
@@ -448,6 +474,7 @@ if ($chosen -and $dir -and (Test-Path $dir)) {
   // If nothing runs from the file, it can be moved right now, before PowerShell has even started.
   if (wantQuarantine) {
     try {
+      if (scannedStat && !unchanged(item.path, scannedStat)) return [{ did: 'left in place', detail: 'File changed or gone' }];
       fs.mkdirSync(opts.quarantineDir, { recursive: true });
       const target = path.join(opts.quarantineDir, `${Date.now()}-${item.name}.quarantined`);
       moveFile(item.path, target);
@@ -522,7 +549,7 @@ let signer = (full) => signedBy(full);   // replaceable in tests, which have no 
 async function signedBy(full) {
   if (process.platform !== 'win32') return null;
   let key = full;
-  try { const st = fs.statSync(full); key = `${full}|${st.size}|${st.mtimeMs}`; } catch { return null; }
+  try { key = full + '|' + fileKey(fs.statSync(full), ''); } catch { return null; }
   if (signatures.has(key)) return signatures.get(key);
   const out = await ps(`$s = Get-AuthenticodeSignature -LiteralPath ${psq(full)}; if ($s.Status -eq 'Valid') { $s.SignerCertificate.GetNameInfo('SimpleName', $false) }`, 30000);
   const publisher = String(out || '').split(/[\r\n]+/).map((x) => x.trim()).filter(Boolean)[0] || null;
@@ -573,7 +600,7 @@ async function removePersistence(target) {
 
 /* -------------------------------------------------------- persistence */
 
-const knownEntries = new Set();
+const knownEntries = new Map();
 let persistPrimed = false;     // the first read only learns what is there; later ones log what is new
 
 // Startup programs that were read and found clean, remembered across restarts by path, size and date. Without this
@@ -581,7 +608,12 @@ let persistPrimed = false;     // the first read only learns what is there; late
 // computer was busiest.
 let vetted = null;
 function vettedPath() { return path.join(opts.dataDir, 'defense-vetted.json'); }
-function vettedKey(exe) { try { const st = fs.statSync(exe); return `${exe.toLowerCase()}|${st.size}|${Math.round(st.mtimeMs)}`; } catch { return null; } }
+function vettedKey(exe) {
+  // Recheck on replacement or the next day, even if the command did not
+  // change. Old records from before independent hash checks do not qualify.
+  try { return `v2|${Math.floor(Date.now() / 86400000)}|${exe.toLowerCase()}|${fileKey(fs.lstatSync(exe), '')}`; }
+  catch { return null; }
+}
 function isVetted(exe) {
   if (!vetted) { try { vetted = new Set(JSON.parse(fs.readFileSync(vettedPath(), 'utf8'))); } catch { vetted = new Set(); } }
   const key = vettedKey(exe);
@@ -638,13 +670,16 @@ async function checkPersistence() {
   persistPrimed = true;
   for (const l of launches) {
     const key = `${l.where}|${l.cmd}`;
-    if (knownEntries.has(key)) continue;
-    knownEntries.add(key);
-    if (primed) log(`new startup entry ${l.where}, looked at`);
     const exe = firstPath(l.cmd);
-    if (!exe || !PROGRAM.test(exe) || /\\windows\\|\\program files/i.test(exe) || isVetted(exe)) continue;
+    if (!exe || !PROGRAM.test(exe) || /\\windows\\|\\program files/i.test(exe)) continue;
+    const version = vettedKey(exe);
+    if (!version || knownEntries.get(key) === version || isVetted(exe)) continue;
+    if (primed) log(`startup entry ${l.where}, looked at`);
     const item = await inspect(exe, `startup entry ${l.where}`).catch(() => null);
-    if (item && !item.badge) rememberVetted(exe);
+    if (item?.looked === 'all' && version === vettedKey(exe)) {
+      knownEntries.set(key, version);
+      if (!item.badge) rememberVetted(exe);
+    }
   }
 }
 
@@ -691,7 +726,7 @@ async function restore(id) {
     }
   }
   // The person has vouched for this file: do not judge it again, now or after a restart, while it is unchanged.
-  if (entry.sha256) seen.set(entry.sha256, dest);
+  if (entry.sha256) seen.set(dest, { key: fileKey(fs.lstatSync(dest), entry.sha256), restored: true });
   isVetted(dest);
   rememberVetted(dest);
   entry.restored = Date.now();
