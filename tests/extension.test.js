@@ -172,7 +172,7 @@ test('hovering a link: the real address behind redirect wrappers, a closed shado
   const handler = worker.slice(worker.indexOf("async 'hover-check'"), worker.indexOf("async 'live-email'"));
   assert.match(handler, /fromPage\(sender\)/);
   assert.match(handler, /if \(!settings\.enabled\) return/);
-  assert.match(handler, /localVerdict\(url\) \|\| cacheGet\('research', key\) \|\| cacheGet\('quick', key\)/, 'the cache and the list come first');
+  assert.match(handler, /localVerdict\(url\) \|\| \(!isPrivate && \(cacheGet\('research', key\) \|\| cacheGet\('quick', key\)\)\)/, 'the list comes first and only a normal window can reuse cached answers');
   assert.match(handler, /liveBatch\(\[url\], 'quick'/, 'then the fast check, which keeps to live scanning\'s own limits');
   // The link's words go along for X02 (a link that shows one site and opens another), capped, and never from a
   // private window; a verdict with words is cached apart from the one without.
@@ -256,15 +256,17 @@ test('an inbox first opened in a background tab is checked once the person looks
     window: { addEventListener: (t, f) => { on[`window:${t}`] = f; } },
     document: { visibilityState: 'visible', hasFocus: () => focused, body: {}, querySelector: () => null, querySelectorAll: (s) => (s === 'tr.zA' ? [row] : []), addEventListener: (t, f) => { on[t] = f; } },
     location: { hostname: 'mail.google.com' },
-    MutationObserver: class { observe() {} },
+    MutationObserver: class { observe() {} disconnect() {} },
     setTimeout: (f) => { timers.push(f); return timers.length; },
     clearTimeout: () => {},
-    chrome: { runtime: { sendMessage: async (m) => { sent.push(m.type); return { ok: true, results: [] }; } } }
+    SentinelStore: { get: async (defaults) => ({ ...defaults, emailProtection: true }) },
+    chrome: { storage: { onChanged: { addListener() {} } }, runtime: { sendMessage: async (m) => { sent.push(m.type); return { ok: true, results: [] }; } } }
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   vm.runInContext(src, ctx);
   const run = async () => { while (timers.length) { timers.shift()(); await new Promise((r) => setImmediate(r)); } };
+  await new Promise((r) => setImmediate(r)); // The asynchronous opt-in check completes in the background.
   await run();
   assert.deepEqual(sent, [], 'nothing is asked while the tab is not looked at');
   focused = true;

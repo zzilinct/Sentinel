@@ -60,12 +60,13 @@ const RULES = {
     { kind: 'investment',    categories: ['investment_scam'], kits: /invest|trading|forex/i },
     { kind: 'romance',       categories: ['romance_scam'] },
     { kind: 'phishing',      checks: ['P02', 'P03', 'P04', 'P05', 'P20', 'P22', 'U30', 'U25', 'U37', 'U41', 'U43', 'U44', 'U46', 'U47', 'U49', 'U50', 'U51', 'U52', 'U53', 'X03'], categories: ['phishing'], kits: /login|sign.?in|verify|account|password|credential/i },
-    { kind: 'impersonation', checks: ['U22', 'U23', 'U24', 'U40', 'P01', 'P21', 'C01', 'C02', 'C05'], categories: ['impersonation'] },
+    { kind: 'impersonation', checks: ['U22', 'U23', 'U24', 'U40', 'U59', 'U60', 'U62', 'P01', 'P21', 'C01', 'C02', 'C05'], categories: ['impersonation'] },
+    { kind: 'phishing',      checks: ['U61', 'U64'] },
     { kind: 'address',       checks: ['U01', 'U02', 'U03', 'U04', 'U05', 'U06', 'U07', 'U10', 'U12', 'U13', 'U18', 'U19', 'U20', 'U29', 'U38', 'U42', 'R01', 'R02', 'R08', 'R09', 'R10'] }
   ],
   virus: [
     { kind: 'sample',        checks: ['K03'], categories: ['virus', 'malware_download', 'trojan'] },
-    { kind: 'disguised',     checks: ['U15'] },
+    { kind: 'disguised',     checks: ['U15', 'U63'] },
     { kind: 'macro',         checks: ['U16'] },
     { kind: 'archive',       checks: ['U17'] },
     { kind: 'program',       checks: ['U14', 'P15', 'P16', 'R13'] }
@@ -109,12 +110,12 @@ function classify({ checks = [], know = {}, comparison = {}, threats = {} }) {
 }
 
 /**
- * Kind for a scanned file, from the file scanner's own checks (F01-F14 in
+ * Kind for a scanned file, from the file scanner's own checks (F01-F16 in
  * filescan.js). Most specific evidence first.
  */
 const FILE_KINDS = {
-  virus: [['F01', 'sample'], ['F02', 'sample'], ['F05', 'disguised'], ['F03', 'disguised'], ['F11', 'archive'], ['F04', 'program']],
-  malware: [['F07', 'stealer'], ['F09', 'macro'], ['F08', 'drop'], ['F13', 'drop'], ['F14', 'hidden'], ['F10', 'hidden'], ['F06', 'hidden'], ['F12', 'hidden']]
+  virus: [['F01', 'sample'], ['F02', 'sample'], ['F05', 'disguised'], ['F03', 'disguised'], ['F15', 'archive'], ['F11', 'archive'], ['F04', 'program']],
+  malware: [['F07', 'stealer'], ['F09', 'macro'], ['F08', 'drop'], ['F13', 'drop'], ['F14', 'hidden'], ['F10', 'hidden'], ['F16', 'hidden'], ['F06', 'hidden'], ['F12', 'hidden']]
 };
 
 function classifyFile(report, threats) {

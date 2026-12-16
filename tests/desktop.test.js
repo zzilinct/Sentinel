@@ -15,7 +15,7 @@ const path = require('path');
 {
   const shared = path.join(__dirname, '..', 'desktop', 'shared');
   fs.mkdirSync(shared, { recursive: true });
-  for (const file of ['filescan.js', 'lists.js', 'brands.js', 'clickfix.js']) {
+  for (const file of ['filescan.js', 'archive.js', 'lists.js', 'brands.js', 'clickfix.js']) {
     const from = path.join(__dirname, '..', 'server', 'lib', 'scan', file);
     const to = path.join(shared, file);
     let same = false;
@@ -759,11 +759,11 @@ test('marks move with the wheel the moment it turns, and only while there are ma
   const html = (read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js'));
   assert.match(html, /api\.on\('overlay:wheel', function \(p\) \{ if \(p && p\.epoch === epoch\) onWheel\(p\); \}\);/);
   assert.match(html, /perNotch = perNotch \* 0\.5 \+ measured \* 0\.5/, 'how far a notch moves this browser is learned from its reports');
-  assert.match(html, /if \(!gesture\.moved && now - gesture\.steps\[0\]\.at > SETTLE_MS && roomFor\(gesture\) !== '1'\)/, 'a page that did not move lets go at once, unless it said it has room');
+  assert.match(html, /if \(!gesture\.moved && now - gesture\.began > SETTLE_MS && roomFor\(gesture\) !== '1'\)/, 'a page that did not move lets go at once, even once its original step has retired');
   // New positions read mid-scroll already include what the browser had reported: only the rest carries over, and the
   // scroll goes on instead of starting again (starting again applied the next report twice, off the page).
   assert.match(html, /var carryX = shiftX - report\.x, carryY = shiftY - report\.y;/);
-  assert.match(html, /if \(gesture\) \{ gesture\.base -= report\.y; gesture\.start -= report\.y; \}/);
+  assert.match(html, /if \(gesture\) \{ gesture\.base -= report\.y; gesture\.start -= report\.y; gesture\.origin -= report\.y; \}/);
 });
 
 test('a movement only the pixels saw is undone: once the page is still, the marks are where its links are', () => {
@@ -908,7 +908,7 @@ test('live-e2e makes a repaint that only looks like a scroll, and fails unless t
 test('while the page really moves the marks step aside, and come back in place when it stops (never stuck hidden)', () => {
   const html = (read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js'));
   assert.match(html, /#marks\.is-moving \{ opacity: 0;/);
-  assert.ok(html.includes('if (!followed && (moving || Math.abs(p.dx) + Math.abs(p.dy) > MOVING_PX)) setMoving(true)'));
+  assert.ok(html.includes('if (!followed && (moving || Math.abs(p.dx - shiftX) + Math.abs(p.dy - shiftY) > MOVING_PX)) setMoving(true)'));
   assert.match(html, /backTimer = setTimeout\(function \(\) \{ setMoving\(false\); \}, BACK_MS\)/, 'back even if no new positions ever come');
   assert.match(html, /place\(\(p && p\.marks\) \|\| \[\], null, true\);\s+setMoving\(false\);/, 'fresh positions: straight there, then shown');
 });
@@ -1151,6 +1151,14 @@ test('an inbox message exposed twice (row and list item) gets one mark', () => {
   assert.deepEqual(distinctRows(rows).map((r) => r.u), ['mail:a', 'mail:b']);
 });
 
+test('identical previews keep two marks without retaining message text in the overlay list', () => {
+  const one = { u: 'mail:one', x: 10, y: 100, w: 600, h: 36, text: 'Example inbox preview' };
+  const positions = watch._test.mailPositions([one, { ...one, y: 136 }]);
+  assert.equal(new Set(positions.map((p) => p.u + p.instance)).size, 2);
+  assert.ok(positions.every((p) => !('text' in p)));
+  assert.match(watch._test.SCRIPT, /mailDigest\.ComputeHash\(\[Text.Encoding\]::UTF8\.GetBytes\(\$_\.t\)\)/);
+});
+
 test('Start scanning brings the person\'s browser forward first; the gold line never crosses the desktop or a game', () => {
   const main = read('desktop/src/main.js');
   assert.match(main, /async function startScanning\(\)/);
@@ -1272,6 +1280,35 @@ function overlaySandbox() {
     },
   };
 }
+
+test('a reversal at the top moves immediately in the available direction', () => {
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, marks: [], ends: '01' });
+  const ys = o.run(300, (t) => {
+    if (t === 0) o.send('overlay:wheel', { epoch: 1, delta: 120 });
+    if (t === 64) o.send('overlay:wheel', { epoch: 1, delta: -120 });
+  });
+  assert.equal(ys[3], 0);
+  assert.equal(ys.at(-1), -100);
+  assert.ok(ys.every((y, i) => !i || y <= ys[i - 1]));
+});
+
+test('long, fractional wheel runs retire old steps and small corrections stay visible', () => {
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 6, marks: [], ends: '11' });
+  let total = 0;
+  const ys = o.run(12000, (t) => {
+    if (t < 11000) {
+      for (let i = 0; i < 4; i++) o.send('overlay:wheel', { epoch: 6, delta: -1.5 });
+      total -= 5;
+    }
+    if (t === 11968) o.send('overlay:shift', { epoch: 6, dx: 0, dy: total - 1 });
+    if (t === 11984) o.send('overlay:px', { epoch: 5, dy: 80 });
+  });
+  assert.ok(ys.every((y, i) => !i || y <= ys[i - 1] + 1e-8));
+  assert.ok(Math.abs(ys.at(-1) - total) <= 1);
+  assert.equal(o.stepAside(), false);
+});
 
 test('a wheel turned where the page cannot move (its end, an inner list) keeps the marks in place', () => {
   const o = overlaySandbox();

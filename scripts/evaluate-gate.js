@@ -37,7 +37,11 @@ function frozenSample() {
  * throwaway-database environment is set.
  */
 async function scoreAll(engine, phish = frozenSample(), sets = honestSets()) {
-  const one = async (u) => { try { return await engine.scanUrl(u, { threats: ['scam', 'virus', 'malware'], mode: 'live', detail: 'compact', research: false }); } catch { return null; } };
+  const one = async (u) => {
+    const v = await engine.scanUrl(u, { threats: ['scam', 'virus', 'malware'], mode: 'live', detail: 'compact', research: false });
+    if (!v?.ok || !v.overall) throw new Error('Accuracy sample did not receive a verdict');
+    return v;
+  };
   const many = async (urls) => {
     const out = new Array(urls.length);
     let next = 0;

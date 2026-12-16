@@ -26,7 +26,7 @@ const { analyze, brandInfo, hostWords } = require('./url');
 const kinds = require('./kinds');
 const mySites = require('./mysites');
 const { scanFile, MAX_FILE_BYTES } = require('./filescan');
-const { analyzeEmail, markHost } = require('./email');
+const { analyzeEmail, markHost, ATTACHMENT_LIMIT, NAME_LIMIT } = require('./email');
 const { THREATS, LABELS, FILE_LABELS, SEVERITY, score, evidenceFrom, trustedChecks, tallyOf, reasonsOf: checkReasons } = require('./verdict');
 const { plainFor, cluesOf, withPlain, researchGaps, listGaps, noResearchHere, unreadableFile, coverage } = require('./plain');
 
@@ -177,7 +177,7 @@ async function coreScan(p, { research: wanted, budgetMs, hint, onStage = () => {
       realSite: realSiteOf(checks, ctx.brand),
       checks,
       // One test for "this research finished": what is kept and what the person is told cannot drift apart.
-      gaps: researchGaps(ctx.research)
+      gaps: [...researchGaps(ctx.research), ...(fileReport?.archive?.complete === false ? [unreadableFile()] : [])]
     };
     if (!result.gaps.length) cacheSet(key, result);
     return result;
@@ -194,7 +194,7 @@ async function coreScan(p, { research: wanted, budgetMs, hint, onStage = () => {
 
 // Warnings that lead to the real site: the brand a page imitates, taken from the impersonation checks that failed.
 // Only when exactly one brand is named; a page that borrows two, or none, gets no button.
-const IMPERSONATION = { U22: 'inDomain', U23: 'inSubdomain', U24: 'lookalike' };
+const IMPERSONATION = { U22: 'inDomain', U23: 'inSubdomain', U24: 'lookalike', U59: 'inDomain' };
 function realSiteOf(checks, brand) {
   const named = new Set();
   for (const c of checks) {
@@ -376,6 +376,7 @@ async function scanEmail(mail, opts = {}) {
   }
   const failedLinks = linkVerdicts.filter(v => !v.ok).length;
   const incomplete = failedLinks > 0 || analysis.linksTruncated;
+  const missingNames = analysis.attachmentsTruncated || analysis.attachmentNamesShortened;
 
   const checks = [...analysis.checks];
   const evidence = { scam: null, virus: null, malware: null };
@@ -418,6 +419,8 @@ async function scanEmail(mail, opts = {}) {
   // A link that was only partly looked at leaves the email partly looked at, with the link's own gap.
   const gaps = [...(incomplete ? [{ what: 'links', retry: true,
     text: analysis.linksTruncated ? 'every link, because the email has more than Sentinel checks at once' : `${failedLinks} of its links, because the check did not finish` }] : []),
+    ...(analysis.attachmentsTruncated ? [{ what: 'attachments', retry: false, text: `attachment names after the first ${ATTACHMENT_LIMIT}` }] : []),
+    ...(analysis.attachmentNamesShortened ? [{ what: 'filenames', retry: false, text: `the middle of attachment names longer than ${NAME_LIMIT} characters` }] : []),
     ...linkVerdicts.flatMap((v) => (v.ok ? v.coverage.missing : []))];
 
   if (opts.record && opts.userId) record(opts.userId, 'email',`${analysis.sender.address || 'unknown sender'}: ${String(mail.subject || '').slice(0, 80)}`, opts.mode || 'manual', shown);
@@ -428,8 +431,10 @@ async function scanEmail(mail, opts = {}) {
     mode: opts.mode || 'manual',
     sender: analysis.sender,
     threats: shown,
-    overall: { level: worst.level, badge: worst.badge, label: incomplete && !worst.badge ? 'Scan incomplete' : worst.label },
-    coverage: coverage(gaps, { checked: linkVerdicts.length - failedLinks, failed: failedLinks, linksTruncated: analysis.linksTruncated }),
+    overall: { level: worst.level, badge: worst.badge, label: (incomplete || missingNames) && !worst.badge ? 'Scan incomplete' : worst.label },
+    coverage: coverage(gaps, { checked: linkVerdicts.length - failedLinks, failed: failedLinks, linksTruncated: analysis.linksTruncated,
+      attachmentsChecked: analysis.attachmentsChecked, attachmentsTruncated: analysis.attachmentsTruncated,
+      attachmentNamesShortened: analysis.attachmentNamesShortened, attachmentLimit: ATTACHMENT_LIMIT, attachmentNameLimit: NAME_LIMIT }),
     reasons: reasonsOf(items),
     clues: cluesOf(items),
     links: linkVerdicts.filter((v) => v.ok).map((v) => ({ url: v.url, host: v.host, overall: v.overall })),
@@ -459,13 +464,13 @@ function scanUpload(buffer, name, opts = {}) {
   return {
     ok: true,
     kind: 'file',
-    file: { name: report.name, sha256: report.sha256, size: report.size, type: report.type },
+    file: { name: report.name, sha256: report.sha256, size: report.size, type: report.type,
+      ...(report.archive && { archive: report.archive }) },
     threats: { scam: null, virus: threats.virus, malware: threats.malware },
-    overall: { level: worst.level, badge: worst.badge, label: worst.label },
+    overall: { level: worst.level, badge: worst.badge, label: !worst.badge && report.archive?.complete === false ? 'Partly checked' : worst.label },
     reasons: reasonsOf(checks),
     clues: cluesOf(checks),
-    // An archive that is locked, or of a kind Sentinel cannot list, is warned about: what is inside was never seen.
-    coverage: coverage(checks.some((c) => c.id === 'F11' && c.status === 'warn') ? [unreadableFile()] : []),
+    coverage: coverage(report.archive?.complete === false ? [unreadableFile()] : []),
     checklist: {
       total: checks.length,
       failed: checks.filter((c) => c.status === 'fail').length,

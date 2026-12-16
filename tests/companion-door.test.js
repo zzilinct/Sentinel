@@ -28,6 +28,7 @@ function worker({ list = [], tabUrl = 'http://bad.test/x', fetchVerdict = null, 
   const scripts = [];
   const updates = [];
   const messages = [];
+  const badges = [];
   const update = (rules) => async ({ removeRuleIds = [], addRules = [] }) => {
     for (const id of removeRuleIds) { const i = rules.findIndex((r) => r.id === id); if (i >= 0) rules.splice(i, 1); }
     for (const r of addRules) { assert.ok(!rules.some((x) => x.id === r.id), 'rule ids stay unique'); rules.push(JSON.parse(JSON.stringify(r))); }
@@ -38,7 +39,7 @@ function worker({ list = [], tabUrl = 'http://bad.test/x', fetchVerdict = null, 
     runtime: { id: 'me', getURL: (p) => `chrome-extension://me/${p}`, getManifest: () => ({ content_scripts: [], version: '1' }), onMessage: listener('m'), onMessageExternal: listener('x'), onInstalled: listener('i'), onStartup: listener('s'), lastError: null },
     storage: { local: area(local), session: area({}), sync: { get: async (d) => ({ ...d }), set: async () => {} }, onChanged: listener('c') },
     tabs: { sendMessage: async (tabId, msg, opts) => { messages.push({ tabId, msg, opts }); return null; }, get: async () => ({ id: 7, url: tabUrl, incognito }), create: noop, query: async () => [], update: async (id, u) => { updates.push(u); }, onRemoved: listener('removed'), onActivated: listener('a') },
-    action: { setBadgeText: noop, setBadgeBackgroundColor: noop, setTitle: noop },
+    action: { setBadgeText: ({ text }) => badges.push(text), setBadgeBackgroundColor: noop, setTitle: noop },
     alarms: { create: noop, onAlarm: listener('al') },
     contextMenus: { create: noop, onClicked: listener('cm') },
     notifications: { create: noop },
@@ -50,6 +51,7 @@ function worker({ list = [], tabUrl = 'http://bad.test/x', fetchVerdict = null, 
   const ctx = { chrome: ext, crypto: globalThis.crypto, TextEncoder, URL, btoa, atob, Uint8Array, AbortController, AbortSignal, setTimeout, clearTimeout, console, Promise,
     fetch: async (u, init) => {
       asked.push(String(u));
+      if (signedOut && u.includes('/auth/me')) return { ok: false, status: 401, json: async () => ({}) };
       if (batchVerdict && u.includes('/live/batch')) { const body = JSON.parse(init.body); batches.push(body); return { ok: true, json: async () => ({ byUrl: { [body.urls[0]]: batchVerdict } }) }; }
       if (fetchVerdict && u.includes('/live/visit')) return { ok: true, json: async () => ({ verdict: fetchVerdict }) };
       if (u.includes('/auth/me') && !scannerDown) return { ok: true, json: async () => ({ user: {}, plan: { features: { liveFast: true } }, usage: { liveMinutes: {} }, week: {} }) };
@@ -60,7 +62,7 @@ function worker({ list = [], tabUrl = 'http://bad.test/x', fetchVerdict = null, 
   const blockTab = { id: 'me', url: 'chrome-extension://me/src/block.html', tab: { id: 7, active: true } };
   const call = async (type, msg = {}, sender = blockTab) => { await ctx.recalled; return JSON.parse(JSON.stringify(await ctx.handlers[type]({ type, ...msg }, sender))); };
   const settled = async () => { await ctx.inTabOrder('door', () => {}); };
-  return { asked, ctx, dynamic, session, on, scripts, updates, messages, call, settled, blockTab, batches };
+  return { asked, ctx, dynamic, session, on, scripts, updates, messages, call, settled, blockTab, batches, badges };
 }
 
 test('a listed site becomes one browser rule, for main pages only, and the same check matches what the rule matches', async () => {
@@ -346,6 +348,72 @@ test('signed out, this device answers: a listed site is red, a copy of a brand i
   assert.equal(verdicts[honest].device, true, 'a clean answer says where it came from');
   assert.equal(verdicts[honest].overall.label, 'Checked on this device');
   assert.deepEqual(w.asked, [], 'not one request left the worker');
+});
+
+test('private link clues stay local, do not spill between shortened URLs and never override evidence', async () => {
+  const plain = 'https://reading-room.pages.dev/sign-in/index.html';
+  const target = plain + '#student%40school.example';
+  const ordinary = plain + '#instructions';
+  const blank = { ok: true, url: plain, overall: { badge: null }, reasons: [] };
+  const w = worker({ batchVerdict: blank, incognito: true });
+  await w.ctx.recalled;
+  const { verdicts } = await w.ctx.liveBatch([target, ordinary], 'quick', true);
+  assert.deepEqual(w.batches[0].urls, [plain]);
+  assert.equal(verdicts[target].overall.badge, 'yellow');
+  assert.equal(verdicts[target].reasons[0].id, 'U64');
+  assert.equal(verdicts[ordinary].overall.badge, null);
+  assert.doesNotMatch(JSON.stringify([w.batches, verdicts[target]]), /student|school|%40/);
+  await w.ctx.liveBatch([target], 'quick', false);
+  assert.equal(w.batches.length, 2, 'a private result must not seed the normal cache');
+  await w.ctx.liveBatch([target], 'quick', true);
+  assert.equal(w.batches.length, 3, 'a private request does not reuse a normal result');
+  const listed = worker({ batchVerdict: { ...RED, ok: true } });
+  await listed.ctx.recalled;
+  assert.equal((await listed.ctx.liveBatch([target], 'quick')).verdicts[target].overall.badge, 'red');
+  const local = worker({ signedOut: true });
+  await local.ctx.recalled;
+  await local.on.f({ frameId: 0, tabId: 7, url: target });
+  await local.on.f({ frameId: 0, tabId: 7, url: ordinary });
+  assert.deepEqual(local.badges, ['?', '']);
+  // Account and public-list refreshes are part of starting the worker.
+  assert.ok(local.asked.every((url) => /\/auth\/me$|\/threats\.bin$/.test(url)));
+  assert.doesNotMatch(JSON.stringify(local.asked), /student|school|%40|reading-room/);
+});
+
+test('a local clue cannot override a personal or verified trust decision from the scanner', async () => {
+  const url = 'https://files.example/download?filename=Letter.pdf.exe';
+  for (const trust of [{ override: 'allow' }, { knowledge: { trusted: true } }, {}]) {
+    const blank = { ok: true, url: url.split('?')[0], overall: { badge: null }, reasons: [], ...trust };
+    const w = worker({ tabUrl: url, batchVerdict: blank, fetchVerdict: blank });
+    await w.ctx.recalled;
+    const expected = trust.override || trust.knowledge ? null : 'yellow';
+    const { verdicts } = await w.ctx.liveBatch([url], 'quick', true);
+    assert.equal(verdicts[url].overall.badge, expected);
+    await w.on.committed({ frameId: 0, tabId: 7, url });
+    assert.equal(w.badges.at(-1), expected ? '?' : '');
+    assert.equal(w.session.length, 0);
+  }
+});
+
+test('the six new signals work on this device even without an account and never add a blocking rule', async () => {
+  const offline = worker({ signedOut: true });
+  await offline.ctx.recalled;
+  const examples = {
+    U59: 'https://roblox.co.nz/users/38493654/profile',
+    U60: 'https://short.example/abc?facebook_secure_account%3Fid=1234',
+    U61: 'http://id702.agencypartnerdesk.example/',
+    U62: 'https://mailing.example/out?next=https%253A%252F%252Fpaypa1.example%252Fsignin',
+    U63: 'https://files.example/download?filename=Letter.pdf.exe',
+    U64: 'https://reading-room.pages.dev/sign-in/#student%40school.example'
+  };
+  const { verdicts } = await offline.ctx.liveBatch(Object.values(examples), 'quick');
+  for (const [id, u] of Object.entries(examples)) {
+    assert.equal(verdicts[u].overall.badge, 'yellow', id);
+    assert.equal(verdicts[u].reasons[0].id, id);
+    assert.doesNotMatch(JSON.stringify(verdicts[u].reasons), /student|38493654|Letter/);
+  }
+  assert.deepEqual(offline.session, []);
+  assert.deepEqual(offline.asked, []);
 });
 
 test('signed in with the scanner away: the same answers, said to be from this device, and never kept as a scanner answer', async () => {

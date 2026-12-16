@@ -14,7 +14,7 @@ const path = require('path');
 // The desktop app scans with its own copy of the scanner: refreshed from the server's, so the current one is measured.
 const shared = path.join(__dirname, '..', 'desktop', 'shared');
 fs.mkdirSync(shared, { recursive: true });
-for (const file of ['filescan.js', 'lists.js', 'brands.js']) {
+for (const file of ['filescan.js', 'archive.js', 'lists.js', 'brands.js']) {
   const to = path.join(shared, file);
   fs.copyFileSync(path.join(__dirname, '..', 'server', 'lib', 'scan', file), to);
 }

@@ -367,6 +367,7 @@ $rowCache = New-Object System.Windows.Automation.CacheRequest
 $rowCache.Add($A::BoundingRectangleProperty); $rowCache.Add($A::IsOffscreenProperty); $rowCache.Add($A::NameProperty)
 $rowCache.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::Full
 $mail = '^https://(mail\.google\.com/mail/|outlook\.live\.com/mail/|outlook\.office(365)?\.com/mail/)'
+$mailDigest = [Security.Cryptography.SHA256]::Create()
 $cache = New-Object System.Windows.Automation.CacheRequest
 $cache.Add($A::BoundingRectangleProperty); $cache.Add($A::IsOffscreenProperty); $cache.Add($VP::ValueProperty); $cache.Add($A::NameProperty)
 $cache.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::Full
@@ -832,7 +833,7 @@ while ($true) {
     $scope = $rowCache.Activate()
     try { $rows = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $rowCond) } catch { $rows = $null } finally { $scope.Dispose() }
     $list = New-Object System.Collections.ArrayList
-    $firstEl = $null
+    $firstEl = $null; $midY = $r.Top + $r.Height / 2
     if ($rows) {
       foreach ($row in $rows) {
         if ($list.Count -ge 40) { break }
@@ -842,13 +843,19 @@ while ($true) {
         $b = $row.GetCachedPropertyValue($A::BoundingRectangleProperty)
         if ([double]::IsInfinity($b.Width) -or $b.Width -lt 300 -or $b.Height -lt 16 -or $b.Height -gt 220) { continue }
         if ($b.Bottom -lt $r.Top -or $b.Top -gt $r.Bottom) { continue }
-        if (-not $firstEl) { $firstEl = $row; $fx = [int]$b.X; $fy = [int]$b.Y }
+        # A middle row stays on screen through more of a scroll in either direction.
+        if (-not $firstEl -or [Math]::Abs($b.Y - $midY) -lt [Math]::Abs($fy - $midY)) { $firstEl = $row; $fx = [int]$b.X; $fy = [int]$b.Y }
         [void]$list.Add(@{ t = $t.Substring(0, [Math]::Min(600, $t.Length)); x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height })
       }
     }
     $sw.Stop()
     $lastCount = $list.Count
-    $sig = ($list | ForEach-Object { "$($_.t.Length)|$($_.x)|$($_.y)" }) -join ';'
+    # Equal-length previews are common when Gmail recycles a row. The digest
+    # is only for comparison here and is never written to a file or the pipe.
+    $sig = ($list | ForEach-Object {
+      $tag = [Convert]::ToBase64String($mailDigest.ComputeHash([Text.Encoding]::UTF8.GetBytes($_.t)))
+      "$tag|$($_.x)|$($_.y)|$($_.w)|$($_.h)"
+    }) -join ';'
     if ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
       # The part of the page where the message list shows: rows scrolled out of it are hidden by the inbox (and
@@ -879,6 +886,7 @@ let restartTimer = null;
 // cannot run is not made to start PowerShell every few seconds all day. A minute of running resets the pace.
 let quickExits = 0;
 let retryTimer = null;        // a failed results check, tried again (see checkLinks)
+let mailRetryTimer = null;
 let latestLinks = null;       // the last list of on-screen links, so late verdicts land where the links are now
 let seenResults = { for: null, map: new Map() };   // which result each sitelink on this results page belongs to
 let pending = new Set();
@@ -1083,6 +1091,7 @@ function start() {
 function stop(reason, silent) {
   clearTimeout(settleTimer);
   clearTimeout(retryTimer);
+  clearTimeout(mailRetryTimer);
   clearTimeout(restartTimer);
   const old = child;
   child = null;
@@ -1455,7 +1464,7 @@ function publishMarks() {
     checking: latestLinks.links.filter((l) => !markFor(verdictKey(l))).length,
     // `k` keeps each mark on its own element in the overlay while results scroll in and out. A hash, so no address
     // reaches the overlay window.
-    marks: latestLinks.links.map((l) => ({ x: l.x, y: l.y, w: l.w, h: l.h, k: markKey(l.u), row: l.u.startsWith('mail:'), ...(markFor(verdictKey(l)) || { pending: true }) }))
+    marks: latestLinks.links.map((l) => ({ x: l.x, y: l.y, w: l.w, h: l.h, k: markKey(l.u) + (l.instance || ''), row: l.u.startsWith('mail:'), ...(markFor(verdictKey(l)) || { pending: true }) }))
   });
 }
 
@@ -1642,8 +1651,21 @@ function distinctRows(rows) {
   return kept.sort((a, b) => a.y - b.y);
 }
 
+// Separate visual identities for identical previews. Only one verdict is
+// needed per distinct preview, and no message text stays in latestLinks.
+function mailPositions(rows) {
+  const counts = new Map();
+  return rows.map(({ u, x, y, w, h }) => {
+    const n = counts.get(u) || 0;
+    counts.set(u, n + 1);
+    return { u, x, y, w, h, instance: n ? ':' + n : '' };
+  });
+}
+
 async function onMail(msg) {
   if (sitePaused()) return;
+  const run = generation;
+  const forUrl = msg.for;
   const isPrivate = Boolean(state.window && state.window.private);
   const rows = distinctRows((Array.isArray(msg.mail) ? msg.mail : []).map((r) => ({ u: rowKey(r.t), x: r.x, y: r.y, w: r.w, h: r.h, text: r.t })));
   // The end-to-end run's dump only: each read's rows as the reader compared them (name length and box), so a read that
@@ -1653,18 +1675,23 @@ async function onMail(msg) {
   }
   const fresh = !latestLinks || latestLinks.for !== msg.for;
   const clip = msg.clip && Number.isFinite(msg.clip.top) && Number.isFinite(msg.clip.bottom) ? { top: msg.clip.top, bottom: msg.clip.bottom } : null;
-  latestLinks = { for: msg.for, links: rows, clip, epoch: ++linkEpoch };
+  const failures = fresh ? 0 : latestLinks.failures || 0;
+  latestLinks = { for: msg.for, links: mailPositions(rows), clip, epoch: ++linkEpoch, failures };
   if (fresh && !isPrivate) log(`inbox: ${rows.length} messages on screen, read in ${msg.ms} ms`);
   publishMarks();
-  const missing = rows.filter((r) => !markFor(r.u) && !pending.has(r.u));
+  const unique = new Map(rows.map((r) => [r.u, r]));
+  const missing = [...unique.values()].filter((r) => !markFor(r.u) && !pending.has(r.u));
   if (!missing.length) return;
   missing.forEach((r) => pending.add(r.u));
+  const requested = new Set(missing.map((r) => r.u));
+  let locked = false;
   const scanned = new Map();   // the end-to-end run's dump only: each message's reasons as the scan returned them
   try {
     const { results } = await opts.api('/api/v1/live/email', { preview: true, emails: missing.map((r) => ({ key: r.u, ...mailFromRow(r.text) })) });
+    if (generation !== run || sitePaused()) return;
     for (const item of results || []) {
       const v = item.verdict;
-      if (!v || !item.key) continue;
+      if (!v || !v.overall || !requested.delete(item.key)) continue;
       const badge = (v.overall && v.overall.badge) || null;
       const kind = worstKind(v);
       verdicts.set(item.key, { at: Date.now(), mark: { badge, kind, label: v.overall ? v.overall.label : 'Checked', reason: badge ? reasonLine(v.reasons, kind) : '' } });
@@ -1674,10 +1701,24 @@ async function onMail(msg) {
     }
   } catch (err) {
     // Email checks are part of Pro and up: on another plan the inbox is simply left unmarked.
-    if (err.status !== 403) log(`inbox check failed: ${err.status || ''} ${err.code || err.message}`);
+    locked = err.status === 403 || err.status === 401;
+    if (!locked) log(`inbox check failed: ${err.status || ''} ${err.code || 'no response'}`);
   } finally {
     missing.forEach((r) => pending.delete(r.u));
   }
+  if (generation !== run || !latestLinks || latestLinks.for !== forUrl || sitePaused()) return;
+  if (latestLinks.links.some((l) => requested.has(l.u))) {
+    // Retry from a fresh foreground read so no message text is held by a timer.
+    if (!locked && latestLinks.failures < 2) {
+      clearTimeout(mailRetryTimer);
+      mailRetryTimer = setTimeout(() => {
+        if (run === generation && latestLinks?.for === forUrl && !sitePaused()) send('reread');
+      }, 1200 * ++latestLinks.failures);
+    } else {
+      // An unavailable check is neither a pending animation nor a clear tick.
+      latestLinks.links = latestLinks.links.filter((l) => !requested.has(l.u));
+    }
+  } else if (!requested.size) latestLinks.failures = 0;
   // The end-to-end run's stand-in inbox (see onLinks): what each message got.
   if (process.env.SENTINEL_LINK_DUMP && !isPrivate) {
     const got = rows.map((r) => { const m = markFor(r.u); return { t: r.text.slice(0, 70), y: r.y, badge: m ? m.badge : 'none', label: m ? m.label : '', reason: m ? m.reason : '', ...(scanned.get(r.u) || {}) }; });
@@ -1686,4 +1727,4 @@ async function onMail(msg) {
   publishMarks();
 }
 
-module.exports = { init, restart, stop, status, raise, front, wake, closeBrowser, keepAbove, backToBrowser, pauseChanged, _test: { resultLinks, unwrapResult, hoverLink, worstKind, mailFromRow, distinctRows, readerLaunch, hintsFor, payTitles, SCRIPT } };
+module.exports = { init, restart, stop, status, raise, front, wake, closeBrowser, keepAbove, backToBrowser, pauseChanged, _test: { resultLinks, unwrapResult, hoverLink, worstKind, mailFromRow, distinctRows, mailPositions, readerLaunch, hintsFor, payTitles, SCRIPT } };

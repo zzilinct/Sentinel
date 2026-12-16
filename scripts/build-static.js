@@ -163,7 +163,7 @@ function prelaunch(html) {
 // "Try a link" with no server: server/lib/scan/offline.js and what it requires, wrapped as CommonJS modules in one
 // script. Node's built-ins get only what these modules use them for. Built from the engine's own files at every
 // build, so the website cannot drift from the app (tests/static.test.js compares the two).
-const ENGINE_MODULES = ['brands', 'lists', 'url', 'kinds', 'checklist', 'verdict', 'offline'];
+const ENGINE_MODULES = ['brands', 'lists', 'url', 'kinds', 'link-checks', 'checklist', 'verdict', 'offline'];
 
 function engineBundle() {
   const dir = path.join(ROOT, 'server', 'lib', 'scan');

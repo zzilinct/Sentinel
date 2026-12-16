@@ -9,9 +9,20 @@
 const { parentPort, workerData } = require('worker_threads');
 const { scanPath } = require('../shared/filescan');
 
-try {
-  const { file, name, known } = workerData;
-  parentPort.postMessage({ report: scanPath(file, name, { lookupHash: () => known || null }) });
-} catch (err) {
-  parentPort.postMessage({ error: err && err.message ? err.message : String(err) });
+function localScan({ file, name, known }) {
+  // The outer file's verdict is never a verdict on its members. Return only
+  // the bounded set of member digests to the local coordinator.
+  const members = new Set();
+  const report = scanPath(file, name, {
+    lookupHash: () => known || null,
+    lookupEntryHash: (hash) => { members.add(hash); return null; }
+  });
+  if (members.size) report.memberHashes = [...members];
+  return report;
 }
+
+if (parentPort && require.main === module) {
+  try { parentPort.postMessage({ report: localScan(workerData) }); }
+  catch (err) { parentPort.postMessage({ error: err && err.message ? err.message : String(err) }); }
+}
+module.exports = localScan;

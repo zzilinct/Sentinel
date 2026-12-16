@@ -7,12 +7,13 @@
  * A match is evidence. No match anywhere is also information: it lowers the odds
  * that the site is a scam, which the engine applies as a discount.
  */
-const { db } = require('../db');
+const { db, now } = require('../db');
 const safeBrowsing = require('./safebrowsing');
 const feeds = require('./feeds');
 const { urlKey, isUserContent, isWellKnown, popularSites } = require('./url');
 
 const REPORTS_FOR_CONFIRMED = 3;
+const REPORTER_MIN_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 // Lists are queried by the exact host, the registrable domain and the host
 // without "www.", so a list that says "www.evil.com" still catches "evil.com".
@@ -22,9 +23,19 @@ const q = {
   feedHost: db.prepare('SELECT host, source, threat, category FROM feed_hosts WHERE host IN (?, ?, ?, ?)'),
   feedUrl: db.prepare('SELECT source, threat, category FROM feed_urls WHERE url_key = ?'),
   feedUrlHost: db.prepare('SELECT source, threat, COUNT(*) AS n FROM feed_urls WHERE host IN (?, ?, ?) GROUP BY source, threat ORDER BY n DESC'),
-  reports: db.prepare("SELECT CASE WHEN category = 'malware' THEN 'malware' ELSE 'scam' END AS threat, COUNT(DISTINCT user_id) AS n FROM reports WHERE host = ? AND category != 'false_alarm' GROUP BY threat"),
+  reports: db.prepare(`SELECT CASE WHEN r.category = 'malware' THEN 'malware' ELSE 'scam' END AS threat,
+    COUNT(DISTINCT r.user_id) AS n FROM reports r JOIN users u ON u.id = r.user_id
+    WHERE r.host = ? AND r.category != 'false_alarm' AND u.email_verified_at IS NOT NULL
+      AND u.created_at <= ? GROUP BY threat`),
   sources: db.prepare("SELECT source, entries FROM feed_status WHERE ok = 1 AND substr(source, 1, 1) != '_'")
 };
+
+// The reporting route and a subsequent live scan must use the same evidence.
+function eligibleReports(host) {
+  const counts = { scam: 0, malware: 0 };
+  for (const row of q.reports.all(host, now() - REPORTER_MIN_AGE_MS)) counts[row.threat] = row.n;
+  return counts;
+}
 
 const SOURCE_NAMES = {
   sentinel: 'Sentinel threat database',
@@ -56,7 +67,11 @@ async function lookup(p, { useSafeBrowsing = true } = {}) {
 
   const bare = p.host.replace(/^www\./, '');
   const www = `www.${bare}`;
-  for (const row of q.block.all(p.host, p.registrable, bare, www)) add(row.source === 'community' ? 'community' : 'sentinel', row.threat, row.category);
+  const allowed = Boolean(q.allow.get(p.host, p.registrable, bare, www));
+  for (const row of q.block.all(p.host, p.registrable, bare, www)) {
+    if (allowed && row.source === 'community') continue;
+    add(row.source === 'community' ? 'community' : 'sentinel', row.threat, row.category);
+  }
   for (const row of q.feedHost.all(p.host, p.registrable, bare, www)) add(row.source, row.threat, row.category);
 
   const key = urlKey(p.url);
@@ -68,7 +83,6 @@ async function lookup(p, { useSafeBrowsing = true } = {}) {
   // users upload content (GitHub, Google Drive, storage buckets...): there,
   // only the exact malicious URLs count.
   const userContent = isUserContent(p.host);
-  const allowed = Boolean(q.allow.get(p.host, p.registrable, bare, www));
   const verified = allowed && !userContent;
   //
   // That is an inference about this address, not a listing of it, and one bad
@@ -95,13 +109,11 @@ async function lookup(p, { useSafeBrowsing = true } = {}) {
     }
   }
 
-  let reports = 0;
-  const reportCounts = { scam: 0, malware: 0 };
-  for (const row of q.reports.all(p.registrable)) {
-    reports += row.n;
-    reportCounts[row.threat] = row.n;
-    if (row.n >= REPORTS_FOR_CONFIRMED) add('community', row.threat, 'community_confirmed');
-    else if (row.n > 0) add('community', row.threat, 'community_reported', 'reported');
+  const reportCounts = allowed ? { scam: 0, malware: 0 } : eligibleReports(p.registrable);
+  const reports = reportCounts.scam + reportCounts.malware;
+  for (const [threat, count] of Object.entries(reportCounts)) {
+    if (count >= REPORTS_FOR_CONFIRMED) add('community', threat, 'community_confirmed');
+    else if (count > 0) add('community', threat, 'community_reported', 'reported');
   }
 
   let unreached = null;
@@ -140,4 +152,4 @@ function dedupe(matches) {
   });
 }
 
-module.exports = { lookup };
+module.exports = { lookup, eligibleReports, REPORTS_FOR_CONFIRMED };

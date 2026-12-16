@@ -13,6 +13,7 @@
 const L = require('./lists');
 const config = require('../../config');
 const { analyze, entropy, hostWords, levenshtein, isRealWords, isUserContent, decodeLabel, scriptsOf, shownVersusReal } = require('./url');
+const { LINK_CHECKS, aboutPage, forwarded } = require('./link-checks');
 // Words that make an address look trustworthy, long enough that one letter off is never an ordinary word (U54).
 const TRUST_WORDS = ['support', 'account', 'security', 'service', 'billing', 'customer', 'recovery', 'password', 'verification', 'helpdesk'];
 
@@ -57,13 +58,6 @@ const CREDENTIAL_WORDS = ['verify', 'verification', 'validate', 'secure', 'secur
 const DEV_WORDS = new Set(['docs', 'document', 'documents', 'auth']);
 const PLATFORM_WORDS = new Set(['docs', 'document', 'documents', 'drive', 'file', 'forms', 'sites', 'view', 'edit']);
 const authorWords = (p, words) => (L.PATH_HOSTING.includes(p.host) ? new Set([...words].filter((w) => !PLATFORM_WORDS.has(w))) : words);
-// A page ABOUT a company (nerdwallet.com/reviews/banking/chase-bank, trustpilot.com/review/www.chase.com,
-// reddit.com/r/Chase/...): reviews, news, forums and listings name brands in their paths because that is their
-// subject. It says nothing about the page pretending to be the brand.
-const aboutPage = (p) => /\/(reviews?|news|articles?|story|blog|wiki|compare|comparisons?|guides?|how-to|learn|course|docs|advisor|terms|questions|comments|biz|company|companies|cmp|plugins|apps|integrations|package|tagged|topics?|r|20\d\d)\//i.test(p.path)
-  // An article's slug: four words or more joined by hyphens ("how-to-delete-your-paypal-account"). Not an address
-  // spelled out with hyphens ("roblox-com-users-...-profile"), which is a costume.
-  || p.path.split('/').some((s) => { const w = s.toLowerCase().split('-'); return !w.some((x) => /^(www|com|net|org)$/.test(x)) && w.filter((x) => /^[a-z]+$/.test(x)).length >= 4; });
 const MONEY_WORDS = ['free', 'gift', 'giftcard', 'giveaway', 'bonus', 'prize', 'winner', 'reward', 'claim', 'refund', 'cashback', 'lottery', 'survey', 'loyalty', 'win', 'robux', 'vbucks'];
 const CRYPTO_WORDS = ['btc', 'eth', 'bitcoin', 'ethereum', 'crypto', 'giveaway', 'airdrop', 'presale', 'wallet', 'walletconnect', 'restore', 'seed', 'staking', 'doubler', 'elon', 'dapp', 'defi', 'sync', 'rectify', 'mint', 'nft', 'swap', 'bridge', 'kyc', 'ledger', 'trezor', 'metamask', 'phantom'];
 const SHOP_WORDS = ['outlet', 'clearance', 'liquidation', 'closingdown', 'sale', 'off', 'discount', 'cheap', 'wholesale'];
@@ -243,10 +237,8 @@ const URL_CHECKS = [
 
   { id: 'U19', group: 'Address', threat: 'scam', title: 'Does not bounce you to another site through a parameter',
     run: ({ p }) => {
-      const m = /[?&](url|u|redirect|redirect_uri|next|target|dest|destination|goto|continue|r)=((https?%3A|https?:)[^&]+)/i.exec(p.query);
-      if (!m) return pass('No redirect parameter');
-      const target = analyze(decodeURIComponent(m[2]));
-      return target && target.registrable !== p.registrable ? warn(14, `Forwards to ${target.host}`) : pass('Redirects stay on the same site');
+      const target = forwarded(p)[0];
+      return target ? warn(14, `Forwards to ${target.host}`) : pass('No off-site hand-off found');
     } },
 
   { id: 'U20', group: 'Hosting', threat: 'scam', title: 'Not a free hosting or site-builder subdomain',
@@ -328,7 +320,7 @@ const URL_CHECKS = [
       // country far more often than not, and its domain list can never name them all. Not on the endings handed
       // out free or in bulk (.tk, .ml, .cc and the rest of RISKY_TLDS), where nobody checks who registers a name.
       const cc = p.suffix.split('.').pop();
-      if (p.sld.toLowerCase() === token && /^[a-z]{2}$/.test(cc) && !L.RISKY_TLDS[cc]) return pass(`${p.registrable} is ${token}'s own name on a country ending`);
+      if (p.sld.toLowerCase() === token && /^[a-z]{2}$/.test(cc) && !L.RISKY_TLDS[cc]) return pass('A matching name on a country ending alone does not establish impersonation');
       if (initialsOnly(brand.inDomain, p)) return pass(`"${token}" is also other organisations' initials, and nothing here leans on the brand`);
       // A brand joined to one ordinary word that asks nothing of you ("zoominfo", "chasecenter", the arena) is a name
       // of its own, the way people read it. A small note, which only counts next to other signs. Joined to a bait
@@ -800,6 +792,8 @@ const KNOWLEDGE_CHECKS = [
       const LURE = /(^|[/._-])(admin|login|log-in|signin|sign-in|verify|verification|webmail|mail|owa|tax|refund|invoice|payment|pay|billing|bank|secure|account|update|wallet|docs?|share|office|outlook)([/._-]|$)/;
       return LURE.test(rest) ? fail(34, `A "${rest.split('/')[0] || rest}" page inside the hosting account "~${m[1]}": the account is almost certainly hijacked`) : warn(8, "Served from a hosting account's home folder");
     } },
+
+  ...LINK_CHECKS,
 
   { id: 'X01', group: 'Impersonation', threat: 'scam', title: 'Its search result does not claim a brand its name only resembles',
     run: ({ brand, hint }) => {

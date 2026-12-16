@@ -115,6 +115,10 @@
       var worst = WORST.filter(function (b) { return c[b]; })[0];
       return { html: '<b>' + flaggedLinks + ' flagged</b>', color: tone(worst) };
     }
+    if (current.some(function (m) { return m.row; })) {
+      if (c.pending) return { html: 'Checking previews' };
+      if (c.clear) return { html: c.clear + (c.clear === 1 ? ' preview checked' : ' previews checked') };
+    }
     // A results page has no verdict of its own: its links are its news. A hovered link does not unsay a page's verdict.
     if (!site || !site.label || site.search) {
       if (c.pending) return { html: 'Checking links' };
@@ -306,9 +310,8 @@
     // One line: centred on the whole line, whatever its height (the link's box is the line's box).
     var y = m.y + m.h / 2 - size / 2;
     if (m.row) {
-      // Inbox rows span the page: the mark sits inside the row, near its right end, centred on it.
-      x = m.x + m.w - size - 64;
-      y = m.y + m.h / 2 - size / 2;
+      // Leave room for the timestamp. The dot, tick and warning share a centre.
+      x = Math.max(4, Math.min(W, m.x + m.w) - 67 - size / 2);
     } else {
       // Up to about three lines (Google: site name, address, title). A taller link is a whole card (a Bing ad with
       // its sitelinks inside): its title is at the top.
@@ -323,20 +326,28 @@
   // wherever it is: shrinking a little as it fades in Full motion, fading only in Calm, gone at once with motion Off.
   function dropMark(n) {
     if (document.documentElement.dataset.motion === 'off') { n.remove(); return; }
-    var cs = getComputedStyle(n);
+    var cs = n._exit;
+    n._exit = null;
     n.style.opacity = cs.opacity;
     n.style.scale = cs.scale === 'none' ? '1' : cs.scale;
     n.classList.add('is-out');
     setTimeout(function () { n.remove(); }, 200);
   }
 
-  function moveTo(n, x, y) { n.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)'; n._x = x; n._y = y; }
+  // Individual translate is applied outside scale. A transform translation
+  // would itself be scaled as a marker appears, taking it far off its row.
+  function moveTo(n, x, y) {
+    if (n._x === x && n._y === y) return;
+    n.style.translate = x + 'px ' + y + 'px';
+    n._x = x; n._y = y;
+  }
 
   // rebase: how far the whole layer had moved when these positions were read (a new read after a scroll). Marks that
   // stay are first put where they are on screen right now, on the new footing, and then glide the last few pixels
   // to where the fresh read says their result is. Without this they jumped back and forth after every scroll.
   function place(list, rebase, instant) {
     current = list;
+    tip.classList.remove('is-on');
     setTimeout(digCheck, 0);
     // The island counts every result this page has shown, by its hashed key, not only those on screen now.
     list.forEach(function (m) {
@@ -349,13 +360,24 @@
     var popped = 0;
     var W = window.innerWidth;
     var glide = [];
+    // Snapshot all departures together. Interleaving a style read with each
+    // removal forces layout for every row on a fast scroll.
+    list.forEach(function (m, i) {
+      if (!M.shows(marksLevel, m.pending ? null : m.badge)) { m._cx = null; return; }
+      seen[m.k || ('#' + i)] = true;
+    });
+    if (document.documentElement.dataset.motion !== 'off') nodes.forEach(function (n, key) {
+      if (seen[key]) return;
+      var cs = getComputedStyle(n);
+      n._exit = { opacity: cs.opacity, scale: cs.scale };
+    });
     list.forEach(function (m, i) {
       // Marks beside links (Settings): every result is still checked and counted above; only its mark is left out.
-      if (!M.shows(marksLevel, m.pending ? null : m.badge)) { m._cx = null; return; }
       var key = m.k || ('#' + i);
-      seen[key] = true;
+      if (!seen[key]) return;
       var state = m.pending ? 'pending' : (m.badge ? m.badge + ':' + m.kind : 'clear');
       var size = m.pending ? 10 : m.badge ? 28 : 20;
+      if (m.row) size = Math.max(6, Math.min(m.h - 4, m.pending ? 8 : m.badge ? 22 : 16));
       var to = spot(m, size, W);
       m._cx = to.x + size / 2; m._cy = to.y + size / 2;
       var n = nodes.get(key);
@@ -364,33 +386,37 @@
         n = document.createElement('div'); n.className = 'mark is-still';
         moveTo(n, to.x, to.y);
         marksEl.appendChild(n); nodes.set(key, n);
-      } else if (instant) {
+      } else if (instant || m.row || moving || gesture || pxActive(performance.now())) {
+        // While scrolling, the shared layer owns the motion. A second glide
+        // on each child makes it trail the row, especially on dense inboxes.
         n.classList.add('is-still'); moveTo(n, to.x, to.y);
       } else if (n._x !== to.x || n._y !== to.y) {
         if (rebase && (rebase.dx || rebase.dy)) { n.classList.add('is-still'); moveTo(n, n._x + rebase.dx, n._y + rebase.dy); }
         glide.push([n, to.x, to.y]);
       }
+      if (m.row) n.style.setProperty('--row-size', size + 'px');
       if (n.dataset.state === state) return;
       n.dataset.state = state;
-      n.className = 'mark is-still' + (m.pending ? ' is-pending' : m.badge ? ' is-' + m.badge : ' is-clear');
+      n.className = 'mark is-still' + (m.row ? ' is-mail' : '') + (m.pending ? ' is-pending' : m.badge ? ' is-' + m.badge : ' is-clear');
       if (m.pending) { n.innerHTML = ''; n.removeAttribute('role'); n.removeAttribute('aria-label'); return; }
       n.style.setProperty('--c', m.badge ? M.COLORS[m.badge] : M.COLORS.clear);
       n.innerHTML = m.badge ? M.mark(m.kind, m.badge) : M.tick();
       n.setAttribute('role', 'img');
-      n.setAttribute('aria-label', 'Sentinel: ' + (m.badge ? (M.SEVERITY[m.badge] || 'Caution') + ', ' + m.label : 'nothing found'));
+      n.setAttribute('aria-label', 'Sentinel: ' + (m.badge ? (M.SEVERITY[m.badge] || 'Caution') + ', ' + m.label : m.row ? 'no warning signs in this preview' : 'nothing found'));
       if (shown.has(key)) { n.classList.add('is-on'); return; }
       if (shown.size > 2000) shown.clear();
       shown.add(key);
       // A batch arriving together ripples in; a single newcomer during a scroll appears at once.
-      n.style.setProperty('--d', Math.min(popped++, 14) * 45 + 'ms');
-      void n.offsetWidth;
+      if (moving || gesture || pxActive(performance.now())) { n.classList.add('is-on'); return; }
+      n.style.setProperty('--d', Math.min(popped++, 8) * 12 + 'ms');
       n.classList.add('is-in');
     });
     nodes.forEach(function (n, key) { if (!seen[key]) { dropMark(n); nodes.delete(key); } });
-    // One layout for all of them, then every mark that moved glides to its new place.
+    // Arrival keyframes need no forced layout. Only a correction glide needs
+    // an initial rendered position, once per batch.
+    if (!glide.length) return;
     void marksEl.offsetWidth;
-    nodes.forEach(function (n) { n.classList.remove('is-still'); });
-    glide.forEach(function (g) { moveTo(g[0], g[1], g[2]); });
+    glide.forEach(function (g) { g[0].classList.remove('is-still'); moveTo(g[0], g[1], g[2]); });
   }
 
   // Where the tip goes for the mark at (cx, cy): below it, else above, else to its left, the first that covers no
@@ -424,7 +450,9 @@
     tip.style.setProperty('--c', color);
     // The severity in words first, so the tip never relies on its colour either.
     tip.querySelector('b').textContent = hit.badge ? (M.SEVERITY[hit.badge] || 'Caution') + ': ' + hit.label : 'Nothing found';
-    tip.querySelector('span').textContent = hit.badge ? (hit.reason || 'Open it with care.') : 'Sentinel checked this address and found no warning signs.';
+    tip.querySelector('span').textContent = hit.badge ? (hit.reason || 'Open it with care.') : hit.row
+      ? 'No warning signs in the visible preview. Links and attachments may need a separate check.'
+      : 'Sentinel checked this address and found no warning signs.';
     var others = [];
     current.forEach(function (o) { if (o !== hit && o._cx != null) others.push([o._cx + shiftX, o._cy + shiftY]); });
     var at = tipSpot(hit._cx + shiftX, hit._cy + shiftY, tip.offsetWidth, tip.offsetHeight, window.innerWidth, window.innerHeight, others);
@@ -512,7 +540,12 @@
   var epoch = 0;
   var shiftX = 0;
   var shiftY = 0;
-  function setShift(dx, dy) { shiftX = dx; shiftY = dy; marksEl.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)'; }
+  function setShift(dx, dy) {
+    if (dx === shiftX && dy === shiftY) return;
+    tip.classList.remove('is-on');
+    shiftX = dx; shiftY = dy;
+    marksEl.style.transform = 'translate3d(' + dx + 'px,' + dy + 'px,0)';
+  }
 
   /*
    * Moving with the page. Three things say where the page is, from fastest to surest:
@@ -544,7 +577,7 @@
   }
   var perNotch = 100;      // overlay pixels one wheel notch moves the page in this browser (learned in settleGesture)
   try { var saved = Number(localStorage.getItem('sentinel.perNotch')); if (saved >= 30 && saved <= 400) perNotch = saved; } catch (e) { /* not stored */ }
-  var gesture = null;      // a run of wheel notches: { base, steps: [{ at, px }], start, notches, lastWheel, moved, dir, held, freedAt }
+  var gesture = null;      // one direction of travel, only unfinished steps stay in the animation queue
   var report = { x: 0, y: 0, at: 0 };   // the browser's latest word (time on this page's clock)
   var goal = { x: 0, y: 0 };
   var frameAt = 0;
@@ -557,8 +590,12 @@
   // The page said at its last read whether it can scroll this gesture's way ('1'), or not ('0'), or nothing ('').
   function roomFor(g) { return ends.charAt(g.dir < 0 ? 1 : 0); }
   function gestureY(now) {
-    var y = 0;
-    for (var i = 0; i < gesture.steps.length; i++) y += gesture.steps[i].px * ease((now - gesture.steps[i].at) / SCROLL_MS);
+    var steps = gesture.steps;
+    var i = 0;
+    while (i < steps.length && now - steps[i].at >= SCROLL_MS) gesture.completed += steps[i++].px;
+    if (i) steps.splice(0, i);
+    var y = gesture.completed;
+    for (i = 0; i < steps.length; i++) y += steps[i].px * ease((now - steps[i].at) / SCROLL_MS);
     var room = roomFor(gesture);
     if (!gesture.moved && (room !== '1' || gesture.dir === stuckDir)) {
       // Until the browser confirms the page is moving, the marks run at most about two notches ahead of it, leveling
@@ -574,7 +611,7 @@
     var u = Math.min(1, (now - gesture.freedAt) / RELEASE_MS);
     return gesture.base + y - gesture.held * (1 - u * u * (3 - 2 * u));
   }
-  function kick() { if (!raf) { frameAt = performance.now(); raf = requestAnimationFrame(frame); } }
+  function kick() { if (!raf) { frameAt = performance.now() - 8; raf = requestAnimationFrame(frame); } }
   // The page's own pixels (overlay:px), a frame after each movement, from whatever moved it. While they come they are
   // the truth: no prediction, no stepping aside, and the browser's slower word only confirms them afterwards.
   var PX_MS = 300;         // pixels this recent mean the follower is watching this scroll
@@ -588,7 +625,7 @@
     // keyboard): the marks step aside where they are, and come back on the browser's word or the reader's settle.
     if (p.lone) { setMoving(true); if (tracing) console.log('P ' + now.toFixed(1) + ' ' + p.dy + ' lone'); return; }
     // A new run starts from where the page rested: before the wheel's lead, if a gesture had begun.
-    if (!pxActive(now)) pxY = gesture ? gesture.base : goal.y;
+    if (!pxActive(now)) pxY = gesture ? gesture.origin : goal.y;
     pxAt = now;
     pxY += p.dy;
     gesture = null;
@@ -602,8 +639,21 @@
     if (pxActive(now)) return;   // the pixels are already following this scroll
 
     var notches = p.delta / 120;
-    if (!gesture) gesture = { base: shiftY, steps: [], start: report.y, notches: 0, lastWheel: now, moved: false, dir: Math.sign(notches), held: 0, freedAt: 0 };
-    gesture.steps.push({ at: now, px: notches * perNotch });
+    if (!Number.isFinite(notches) || !notches) return;
+    var dir = Math.sign(notches);
+    if (!gesture || dir !== gesture.dir) {
+      // A reversal cancels pending acceleration. Use the displayed position
+      // and the new direction's boundary. Don't learn notch size from a turn.
+      var prior = gesture;
+      if (dir !== stuckDir) stuckDir = 0;
+      gesture = { base: shiftY, origin: prior ? prior.origin : shiftY, reversed: Boolean(prior),
+        steps: [], completed: 0, began: now, start: report.y, notches: 0, lastWheel: now,
+        moved: false, dir: dir, held: 0, freedAt: 0 };
+      if (prior && (prior.moved || Math.abs(shiftY - prior.origin) > 2)) ends = '';
+    }
+    var last = gesture.steps[gesture.steps.length - 1];
+    if (last && now - last.at < 4) last.px += notches * perNotch;
+    else gesture.steps.push({ at: now, px: notches * perNotch });
     gesture.notches += notches;
     gesture.lastWheel = now;
     setMoving(false);   // moving with the page, in view
@@ -626,7 +676,7 @@
       // settle onto it in view. Only movement nothing followed makes them step aside.
       var followed = now - pxAt < 1500 && Math.abs(p.dy - shiftY) < 40;
       goal = { x: p.dx, y: p.dy };
-      if (!followed && (moving || Math.abs(p.dx) + Math.abs(p.dy) > MOVING_PX)) setMoving(true);
+      if (!followed && (moving || Math.abs(p.dx - shiftX) + Math.abs(p.dy - shiftY) > MOVING_PX)) setMoving(true);
     }
     if (tracing) console.log('R ' + now.toFixed(1) + ' ' + p.t + ' ' + p.dy.toFixed(1));
     kick();
@@ -637,7 +687,7 @@
     gesture = null;
     var fresh = report.at > g.lastWheel + SCROLL_MS;   // a report from after the scroll, not one still catching up
     var actual = report.y - g.start;
-    if (fresh && g.moved && Math.abs(g.notches) >= 1 && actual * g.notches > 0 && Math.abs(actual) > 20) {
+    if (fresh && !g.reversed && g.moved && Math.abs(g.notches) >= 1 && actual * g.notches > 0 && Math.abs(actual) > 20) {
       var measured = Math.abs(actual / g.notches);
       if (measured >= 30 && measured <= 400) {
         perNotch = perNotch * 0.5 + measured * 0.5;
@@ -651,7 +701,7 @@
     var now = performance.now();
     var step = Math.min(Math.max(ts - frameAt, 0), 50); frameAt = ts;
     if (gesture) {
-      if (!gesture.moved && now - gesture.steps[0].at > SETTLE_MS && roomFor(gesture) !== '1') {
+      if (!gesture.moved && now - gesture.began > SETTLE_MS && roomFor(gesture) !== '1') {
         // The page did not move at all (its end, or the wheel was over something else): let go at once. Not when the
         // page said it has room: then silence only means the browser is slow to say where its links went (seen for
         // almost 3 s on a runner), and the wheel is trusted until the scroll is over.
@@ -708,7 +758,7 @@
       // Starting again is what threw marks off the page mid-scroll: the next report was applied a second time.
       var carryX = shiftX - report.x, carryY = shiftY - report.y;
       rebase = { dx: report.x, dy: report.y };
-      if (gesture) { gesture.base -= report.y; gesture.start -= report.y; }
+      if (gesture) { gesture.base -= report.y; gesture.start -= report.y; gesture.origin -= report.y; }
       goal = { x: goal.x - report.x, y: goal.y - report.y };
       pxY -= report.y;
       report = { x: 0, y: 0, at: report.at };

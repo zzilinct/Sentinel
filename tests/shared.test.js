@@ -4,8 +4,14 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
+const beforeSync = new Set(process.listeners('exit'));
 require('../desktop/scripts/sync-shared.js');
+const leftover = process.listeners('exit').filter((fn) => !beforeSync.has(fn));
 const SHARED = path.join(__dirname, '..', 'desktop', 'shared');
+
+test('a finished desktop sync leaves no exit callback that can release another process’s lock', () => {
+  assert.deepEqual(leftover.map((fn) => fn.name), []);
+});
 
 // The app loads these at startup: one missing neighbour (email.js needing qr.js) kept the whole app from starting.
 test('every file the desktop app copies into shared/ finds the files it requires there', () => {
