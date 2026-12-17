@@ -381,7 +381,7 @@ $runKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run'
 $madeAt = Get-Date
 New-ItemProperty -Path $runKey -Name 'SentinelE2EProbe' -Value "`"$probe`"" -PropertyType String -Force | Out-Null
 $seen = $false
-for ($i = 0; $i -lt 30 -and -not $seen; $i++) { Start-Sleep -Milliseconds 500; $seen = [bool](Select-String -Path $appLog -Pattern 'new startup entry HKCU Run\SentinelE2EProbe' -SimpleMatch -Quiet) }
+for ($i = 0; $i -lt 30 -and -not $seen; $i++) { Start-Sleep -Milliseconds 500; $seen = [bool](Select-String -Path $appLog -Pattern 'startup entry HKCU Run\SentinelE2EProbe, looked at' -SimpleMatch -Quiet) }
 Say ("new Run entry: {0}" -f $(if ($seen) { "looked at within $([int]((Get-Date) - $madeAt).TotalMilliseconds) ms" } else { 'NOT looked at within 15 s' }))
 if (-not $seen) { $regFailed = $true }
 Remove-ItemProperty -Path $runKey -Name 'SentinelE2EProbe' -ErrorAction SilentlyContinue
