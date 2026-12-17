@@ -496,6 +496,7 @@
 
   let queue = [];
   let busy = false;
+  const tries = new Map();                 // url -> times asked without an answer
   async function flush() {
     if (busy || !queue.length || !settings.enabled) return;
     busy = true;
@@ -507,12 +508,18 @@
     let checked = 0;
     let locked = false;
     let device = false;
+    let retry = false;
     try {
       const quick = await send({ type: 'live-batch', urls, phase: 'quick' });
       // Not looked at yet (opened in the background): kept for when it is, or a tab opened behind another never got its marks.
       if (quick.locked === 'inactive') { queue = urls.concat(queue); waiting = true; return; }
       if (quick.locked) { queue = []; locked = true; return; }
       apply(quick.verdicts);
+      // The worker was stopped or restarting as the message went (the browser puts an MV3 worker to sleep), or the
+      // scanner failed: nothing came back for these, and they are never asked again unless asked here. Up to 3 tries.
+      const missed = urls.filter((u) => !known.has(u) && (tries.get(u) || 0) < 3);
+      for (const u of missed) tries.set(u, (tries.get(u) || 0) + 1);
+      if (missed.length) { queue = missed.concat(queue); retry = true; }
       device = Boolean(quick.device);
       for (const v of Object.values(quick.verdicts || {})) { if (v && v.ok) { checked++; if (v.overall && v.overall.badge) flagged++; } }
       // Delicate scanning (Pro and up): follow up with researched verdicts, which may raise or clear masks.
@@ -520,7 +527,7 @@
     } finally {
       if (show) scanFinished(checked, flagged, locked, device);
       busy = false;
-      if (queue.length && !waiting) setTimeout(flush, 50);
+      if (queue.length && !waiting) setTimeout(flush, retry ? 800 : 50);
     }
   }
 
