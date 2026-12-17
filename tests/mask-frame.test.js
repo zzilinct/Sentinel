@@ -127,13 +127,15 @@ test('fall: reduced motion keeps it still and facing front at every reading', ()
   assert.equal(a.ry, 0);
 });
 
-test('fall: red ends nearly front-on, rolled rather than lying back (1.22.5 lay 54 to 66 degrees back, foreshortened)', () => {
-  for (const aspect of [1366 / 900, 360 / 740]) {
-    const q = fallPose(1, false, aspect);
+test('fall: red ends upright and nearly front-on (1.22.5 lay 54 to 66 degrees back, 1.22.7 at first rolled onto its side)', () => {
+  for (const aspect of [1366 / 900, 360 / 740]) for (const p of [0.96, 0.98, 1]) {
+    const q = fallPose(p, false, aspect);
     // The face's normal after the pivot's XYZ turn is (.., .., cos rx cos ry): its angle from the camera's axis.
     const face = (Math.acos(Math.cos(q.rx) * Math.cos(q.ry)) * 180) / Math.PI;
-    assert.ok(face < 30, `at ${aspect.toFixed(2)} its face ends ${face.toFixed(0)} degrees from front-on`);
-    assert.ok(Math.abs(q.rz) > 0.5, `and it ends rolled, not upright (rz ${q.rz.toFixed(2)})`);
+    assert.ok(face < 30, `at ${aspect.toFixed(2)} its face is ${face.toFixed(0)} degrees from front-on at p ${p}`);
+    // Its up axis on the screen after that turn (63-flip.js END.roll): at most 20 degrees from upright.
+    const roll = (Math.atan2(Math.sin(q.rz) * Math.cos(q.ry), Math.cos(q.rz) * Math.cos(q.rx) - Math.sin(q.rz) * Math.sin(q.ry) * Math.sin(q.rx)) * 180) / Math.PI;
+    assert.ok(Math.abs(roll) <= 20, `at ${aspect.toFixed(2)}, p ${p} it is rolled ${roll.toFixed(0)} degrees from upright`);
   }
 });
 
