@@ -178,7 +178,10 @@ const METAL = { range: 150, dark: 70 };
 // to the whole screen between the nav and the bottom edge instead.
 const TRAVEL = { desk: 0.5, phone: 0.32 };
 const TUMBLE = { ry: 4, rx: 1.2, rz: 0.6 };
-const END = { face: 35, area: 0.85 };
+// 1.22.7 rolled red onto its side (the face angle cannot see a turn about the view axis): it also ends at most END.roll
+// degrees from upright as seen, the angle of its own up axis on the screen after the pivot's XYZ turn.
+const END = { face: 35, area: 0.85, roll: 20 };
+const roll = (q) => (q ? (Math.atan2(Math.sin(q.rz) * Math.cos(q.ry), Math.cos(q.rz) * Math.cos(q.rx) - Math.sin(q.rz) * Math.sin(q.ry) * Math.sin(q.rx)) * 180) / Math.PI : 180);
 // The pictures of each reading (index.html .flip__set): at least this many shown, this many cropped by the screen's
 // edge, and the main and the deep tone at least this contrast against their outline.
 const ART = { n: 14, cut: 2, main: 3.5, deep: 1.5 };
@@ -217,6 +220,7 @@ const judge = (ms, still) => {
     if (m.topPx < m.navBottom) bad.push(`${s.status}: the mask's top is ${(m.navBottom - m.topPx).toFixed(0)} px under the floating nav`);
     // A phone's red settles low in the middle: the pictures leave it room, so the mask reads against the ground.
     if (!still && m.vw <= 760 && i === 2 && !(m.covered <= CLEAR)) bad.push(`${s.status}: ${(m.covered * 100).toFixed(0)}% of the mask has a picture drawn behind or over it, wanted ${CLEAR * 100}% or less`);
+    if (i === 2 && !(Math.abs(roll(m.pose)) <= END.roll)) bad.push(`${s.status}: the mask is rolled ${roll(m.pose).toFixed(0)} degrees from upright, wanted ${END.roll} or less`);
     // The page changes with the level, like the reel's background and illustrations: this level's set of decorations.
     if (m.sets !== String(i)) bad.push(`${s.status}: the decorations shown are set "${m.sets}", wanted "${i}"`);
     bad.push(...art(m, s.status));
@@ -330,11 +334,12 @@ async function checkFlip() {
         const face = last.pose ? (Math.acos(Math.max(-1, Math.min(1, Math.cos(last.pose.rx) * Math.cos(last.pose.ry)))) * 180) / Math.PI : 180;
         const areaEnd = film[0].area ? last.area / film[0].area : 0;
         if (!(face <= END.face)) fbad.push(`at the end red lies back, its face ${face.toFixed(0)} degrees from us, wanted ${END.face} or less`);
+        if (!(Math.abs(roll(last.pose)) <= END.roll)) fbad.push(`at the end red is rolled ${roll(last.pose).toFixed(0)} degrees from upright, wanted ${END.roll} or less`);
         if (!(areaEnd >= END.area)) fbad.push(`at the end red is foreshortened: ${(areaEnd * 100).toFixed(0)}% of the area yellow is drawn at, wanted ${END.area * 100}% or more`);
         // Through the whole fall no picture reaches the words or the nav (the layers drift as the page scrolls).
         film.forEach((m, i) => { if (m.art && (m.art.words.length || m.art.nav.length)) fbad.push(`film frame ${i}: pictures reach ${m.art.words.length ? `the words (${m.art.words.join(', ')})` : ''}${m.art.words.length && m.art.nav.length ? ' and ' : ''}${m.art.nav.length ? `the nav (${m.art.nav.join(', ')})` : ''}`); });
         result(`flip: ${x.id}: filmed, the mask travels down the screen with the scroll and tumbles on three axes, and red settles whole and nearly front-on at the end, the pictures clear of the words and the nav`, fbad.length === 0,
-          fbad.length ? fbad : `middle ${ys.map((v) => v.toFixed(2))} (travel ${travel.toFixed(3)}), top ${gapTop.toFixed(0)} px under the nav at the start, red ${gapEnd.toFixed(0)} px above the bottom at the end, turns ry ${spread('ry').toFixed(2)} rx ${spread('rx').toFixed(2)} rz ${spread('rz').toFixed(2)}, red ends ${face.toFixed(0)} degrees from front-on at ${(areaEnd * 100).toFixed(0)}% of yellow's area`);
+          fbad.length ? fbad : `middle ${ys.map((v) => v.toFixed(2))} (travel ${travel.toFixed(3)}), top ${gapTop.toFixed(0)} px under the nav at the start, red ${gapEnd.toFixed(0)} px above the bottom at the end, turns ry ${spread('ry').toFixed(2)} rx ${spread('rx').toFixed(2)} rz ${spread('rz').toFixed(2)}, red ends ${face.toFixed(0)} degrees from front-on, rolled ${roll(last.pose).toFixed(0)}, at ${(areaEnd * 100).toFixed(0)}% of yellow's area`);
       }
 
       if (x.id === SETUPS[0].id) {
