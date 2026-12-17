@@ -534,7 +534,7 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
 .qr { stroke: var(--d1); stroke-width: 6; } .qv { stroke: var(--lt); stroke-width: 6; }
 .flip[data-on="0"] .flip__set[data-level="0"], .flip[data-on="1"] .flip__set[data-level="1"], .flip[data-on="2"] .flip__set[data-level="2"] { opacity: 1; scale: 1; }
 /* --k: a piece's own drift on top of its layer's, so the pieces of one layer sit at different depths too. */
-.flip__set svg { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); rotate: calc(var(--r, 0deg) + (var(--p, 0) - .5) * var(--spin)); translate: 0 calc((.5 - var(--p, 0)) * var(--k, 0vh)); overflow: visible; }
+.flip__set svg { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); rotate: calc(var(--r, 0deg) + (var(--p, 0) - .5) * var(--spin)); translate: 0 calc((.5 - var(--p, 0)) * var(--k, 0vh)); overflow: visible; filter: url(#fz); }
 .js:not(.no-io) .flip.is-calm .flip__deco, .flip.is-calm .flip__set svg { translate: none; }
 /* Calm: every reading's words stand on the right, where some front pictures would cover them; nothing falls past them. */
 .js:not(.no-io) .flip.is-calm .flip__deco--front { display: none; }
@@ -551,10 +551,13 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
   .js:not(.no-io) .flip:not(.is-calm) .flip__list { align-self: start; }
   .js:not(.no-io) .flip:not(.is-calm) .flip__item { align-self: start; }
   /* The pictures keep to the lower part, under the words, and a little larger than vmin makes them on a narrow screen. */
-  .flip__set svg { top: calc(40% + var(--y) * .58); width: calc(var(--s) * 1.25); height: calc(var(--s) * 1.25); }
+  /* A piece may take a place of its own on a phone (--px, --py): red settles low in the middle there, so its wall, tape
+     and barrier go to the sides and the space above, and the red mask reads against the plain ground (1.22.6 sat it on
+     the wall). */
+  .flip__set svg { left: var(--px, var(--x)); top: var(--py, calc(40% + var(--y) * .58)); width: calc(var(--s) * 1.25); height: calc(var(--s) * 1.25); }
   /* Calm: the words stand at the bottom instead, so the pictures keep to the upper part, behind the still mask, below
      the nav and at their own size (the large ones would reach the words). */
-  .flip.is-calm .flip__set svg { top: calc(10% + var(--y) * .34); width: var(--s); height: var(--s); }
+  .flip.is-calm .flip__set svg { left: var(--x); top: calc(10% + var(--y) * .34); width: var(--s); height: var(--s); }
   .flip__item span { margin-inline: auto; }
   .flip__item { max-width: 30ch; }
 }

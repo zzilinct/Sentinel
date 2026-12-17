@@ -101,7 +101,8 @@ const STEPS = Array.from({ length: 101 }, (_, i) => i / 100);
 
 test('fall: it falls with the scroll and turns on all three axes', () => {
   const poses = STEPS.map((p) => fallPose(p, false, 1.5));
-  for (let i = 1; i < poses.length; i++) assert.ok(poses[i].y < poses[i - 1].y, `still falling at ${STEPS[i]}`);
+  // It holds still for the first and last 2% (pose.js) and falls the whole way between.
+  for (let i = 1; i < poses.length; i++) assert.ok(STEPS[i] <= 0.02 || STEPS[i] > 0.98 ? Math.abs(poses[i].y - poses[i - 1].y) < 1e-9 : poses[i].y < poses[i - 1].y, `still falling at ${STEPS[i]}`);
   for (const axis of ['rx', 'ry', 'rz']) assert.ok(Math.max(...poses.map((q) => Math.abs(q[axis]))) > 0.5, `turns about ${axis}`);
   assert.ok(Math.max(...poses.map((q) => q.ry)) > 4 * Math.PI - 0.01, 'two full turns');
 });
@@ -126,13 +127,15 @@ test('fall: reduced motion keeps it still and facing front at every reading', ()
   assert.equal(a.ry, 0);
 });
 
-test('fall: red ends nearly front-on, rolled rather than lying back (1.22.5 lay 54 to 66 degrees back, foreshortened)', () => {
-  for (const aspect of [1366 / 900, 360 / 740]) {
-    const q = fallPose(1, false, aspect);
+test('fall: red ends upright and nearly front-on (1.22.5 lay 54 to 66 degrees back, 1.22.7 at first rolled onto its side)', () => {
+  for (const aspect of [1366 / 900, 360 / 740]) for (const p of [0.96, 0.98, 1]) {
+    const q = fallPose(p, false, aspect);
     // The face's normal after the pivot's XYZ turn is (.., .., cos rx cos ry): its angle from the camera's axis.
     const face = (Math.acos(Math.cos(q.rx) * Math.cos(q.ry)) * 180) / Math.PI;
-    assert.ok(face < 30, `at ${aspect.toFixed(2)} its face ends ${face.toFixed(0)} degrees from front-on`);
-    assert.ok(Math.abs(q.rz) > 0.5, `and it ends rolled, not upright (rz ${q.rz.toFixed(2)})`);
+    assert.ok(face < 30, `at ${aspect.toFixed(2)} its face is ${face.toFixed(0)} degrees from front-on at p ${p}`);
+    // Its up axis on the screen after that turn (63-flip.js END.roll): at most 20 degrees from upright.
+    const roll = (Math.atan2(Math.sin(q.rz) * Math.cos(q.ry), Math.cos(q.rz) * Math.cos(q.rx) - Math.sin(q.rz) * Math.sin(q.ry) * Math.sin(q.rx)) * 180) / Math.PI;
+    assert.ok(Math.abs(roll) <= 20, `at ${aspect.toFixed(2)}, p ${p} it is rolled ${roll.toFixed(0)} degrees from upright`);
   }
 });
 
@@ -148,18 +151,22 @@ for (const [name, aspect] of [['computer', 1366 / 900], ['phone', 360 / 740]]) {
     const k = fallDiameter({ x: hx, y: hy }, aspect >= 1) / Math.max(hi[0] - lo[0], hi[1] - lo[1]);   // as mask3d.js sizes it
     let worst = 0;
     let lowest = 0;
+    let highest = -1;
     for (const p of STEPS) {
       const q = fallPose(p, false, aspect);
       const M = mul(mul(rot('x', q.rx), rot('y', q.ry)), rot('z', q.rz));
       for (const v of verts) {
-        const r = apply(M, v.map((c, i) => (c - mid[i]) * k));
+        const r = apply(M, v.map((c, i) => (c - mid[i]) * k * q.s));
         const depth = CAMERA.z - r[2];
         const sy = (r[1] + q.y * hy) / depth / half;
         worst = Math.max(worst, Math.abs((r[0] + q.x * hx) / depth / half / aspect), Math.abs(sy));
         if (p === 1) lowest = Math.min(lowest, sy);
+        highest = Math.max(highest, sy);
       }
     }
     assert.ok(worst < 0.98, `reaches ${(worst * 100).toFixed(1)}% of the way to the screen's edge`);
+    // Never under the floating nav (lux.css: 14 px down, 64 px tall): 1.22.6's yellow started with its top 39 px under it.
+    if (aspect >= 1) assert.ok((1 - highest) / 2 * 900 >= 80, `its top reaches ${((1 - highest) / 2 * 900).toFixed(0)} px down a 900 px screen, under the 78 px nav`);
     assert.equal(fallPose(1, false, aspect).level, 2, 'red at the end');
     // Settled low: the end of a fall, not a mask parked in the middle of the screen.
     assert.ok(lowest < -0.8, `at the end its lowest point is ${lowest.toFixed(2)} of the way down, wanted past 0.8`);
