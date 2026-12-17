@@ -1,29 +1,49 @@
-<!-- Generated from changelog/1.22.6.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.22.6">
+<!-- Generated from changelog/1.22.7.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.22.7">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.22.6 Argus</h2>
-    <p class="relnote__lead">A denser Colours section, safer server database upgrades, and steadier website tests.</p>
+    <h2 id="relnote-title">New in Sentinel 1.22.7 Argus</h2>
+    <p class="relnote__lead">More link, email and file checks, more phone number types, and a steadier falling mask.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
       <div class="relnote__groups">
         <section>
+          <h3>Checks (thanks to our contributor for PR #10)</h3>
+          <ul>
+            <li>Six new link checks and three new email checks, bringing Sentinel to 117 checks.</li>
+            <li>Gmail warnings now stay on their own message.</li>
+            <li>Up to 256 attachment names on an email are checked.</li>
+            <li>Live scanning marks follow the page more smoothly.</li>
+            <li>Windows file checks now combine a file's contents, its reputation and the Windows antivirus.</li>
+            <li>ZIP files are checked by what is inside them.</li>
+          </ul>
+        </section>
+        <section>
           <h3>Colours section</h3>
           <ul>
-            <li>Denser, edge-cropped pictures with clear paint in both themes.</li>
-            <li>The mask falls further and red settles facing you.</li>
+            <li>The red mask settles upright and facing you, and clears the navigation.</li>
+            <li>On phones, red has room to land.</li>
+            <li>The pictures look hand-drawn.</li>
           </ul>
         </section>
         <section>
-          <h3>Server</h3>
+          <h3>Search results</h3>
           <ul>
-            <li>Database upgrades are safe when several processes start at once.</li>
+            <li>Results that missed a verdict are asked about again, up to 3 tries.</li>
           </ul>
         </section>
         <section>
-          <h3>Website</h3>
+          <h3>Phone numbers</h3>
           <ul>
-            <li>Website tests are more reliable.</li>
+            <li>New Zealand mobiles and freephone numbers are recognised.</li>
+            <li>India and Philippines mobile numbers are recognised.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Fixes</h3>
+          <ul>
+            <li>The Windows check no longer reports a failure when no Windows provider is ready; it is skipped instead.</li>
+            <li>Scanning a file while signed out is no longer reported as being offline.</li>
           </ul>
         </section>
       </div>
