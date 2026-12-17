@@ -46,6 +46,9 @@ public static class SentinelFileCheck {
       }
       int result;
       int hr = AmsiScanBuffer(context, data, (uint)data.Length, Path.GetFileName(file), IntPtr.Zero, out result);
+      // ERROR_NOT_READY: no antimalware provider is running on this computer (real-time protection off), so there is
+      // nobody to ask. Not a failed check: the same as a computer without the Windows check.
+      if (hr == unchecked((int)0x80070015)) return "off";
       if (hr != 0 || result < 0) return "unavailable";
       if (result >= 32768) return "detected";
       if (result >= 16384 && result <= 20479) return "policy";
@@ -75,7 +78,7 @@ let queued = Promise.resolve();
 let backoffUntil = 0;
 let epoch = 0;
 const current = new Map();
-const replies = new Set(['detected', 'clear', 'inconclusive', 'unavailable', 'policy', 'changed']);
+const replies = new Set(['detected', 'clear', 'inconclusive', 'unavailable', 'policy', 'changed', 'off']);
 
 function retire(h, failed = false) {
   if (helper !== h) return;
@@ -109,7 +112,7 @@ function start() {
     const done = h.resolve;
     h.resolve = null;
     h.timer = setTimeout(() => retire(h), 12000);
-    done(status);
+    done(status === 'off' ? 'skipped' : status);
   });
   return h;
 }

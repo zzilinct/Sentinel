@@ -90,7 +90,7 @@ node -e "require('fs').writeFileSync(process.argv[1], require(process.argv[2]).f
 $before["run:$($late.Name)"] = [string](Get-ItemProperty $run).($late.Name)
 $before["file:$($late.Exe)"] = (Get-FileHash $late.Exe).Hash
 $before['startup:Microsoft Teams.lnk'] = (Get-FileHash "$startup\Microsoft Teams.lnk").Hash
-$heard = Until 120 { (Get-Content $log -Raw -ErrorAction SilentlyContinue) -match 'new startup entry HKCU Run\\com\.squirrel\.slack\.slack' }
+$heard = Until 120 { (Get-Content $log -Raw -ErrorAction SilentlyContinue) -match 'startup entry HKCU Run\\com\.squirrel\.slack\.slack, looked at' }
 Start-Sleep 20
 
 $vetted = Get-Content "$data\defense-vetted.json" -Raw -ErrorAction SilentlyContinue

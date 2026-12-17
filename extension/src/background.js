@@ -398,6 +398,9 @@ async function onNavigate(details) {
   const blocked = liveBlockReason();
   // Signed out, this device still answers for what it knows (its lists and look-alikes); only the scanner is out of reach.
   if (!settings.enabled || (blocked && blocked !== 'signed_out')) return;
+  // Sentinel's own site is never judged as a visit: its check page carries the address being checked in ?url=, and
+  // a look-alike sign-in there reads as a forwarded one (U62). A local copy is not on the verified list to stop that.
+  if (new URL(details.url).origin === new URL(settings.apiBase).origin) return;
 
   const tab = await ext.tabs.get(details.tabId).catch(() => null);
   const isPrivate = !tab || Boolean(tab.incognito);

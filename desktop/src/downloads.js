@@ -256,12 +256,13 @@ async function assess(file, stat, sha256, options) {
     // Only the embedded server sees archive hashes. Never pass them to a
     // hosted scanner, to the UI, or to the log.
     const list = members && options.embedded && options.api ? await lookUp(null, options.api, members) : null;
-    const missingMembers = Boolean(members && (!list || list.offline));
+    // Signed out (no api), the lists are not asked by choice: nothing about the file leaves this computer.
+    const missingMembers = Boolean(members && options.api && (!list || list.offline));
     return { report, list, missingMembers };
   };
   const [{ report = null, list, failure, missingMembers }, outer, system] = await Promise.all([
     analyzeFile().catch((failure) => ({ failure })),
-    options.api ? lookUp(sha256, options.api) : { known: null, offline: true },
+    options.api ? lookUp(sha256, options.api) : { known: null, offline: false },
     Promise.resolve().then(() => options.systemScan ? options.systemScan(file, sha256, stat.size) : 'skipped').catch(() => 'unavailable')
   ]);
   const changed = system === 'changed' || Boolean(report?.sha256 && report.sha256 !== sha256) || !unchanged(file, stat);
@@ -278,7 +279,7 @@ async function assess(file, stat, sha256, options) {
     report.evidence[known.threat] = known.name;
   }
   const summary = summarize(report, known, { failure, offline: outer.offline, system, missingMembers });
-  return { report, known, summary, asked: !outer.offline, changed: false };
+  return { report, known, summary, asked: Boolean(options.api) && !outer.offline, changed: false };
 }
 
 function hashStream(file) {
