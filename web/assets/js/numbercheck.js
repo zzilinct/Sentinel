@@ -46,7 +46,8 @@
   }
 
   // Countries whose own numbers start with a trunk 0 at home, which people also type after the code: +44 (0) 7700 ...
-  const TRUNK0 = new Set(['44', '61', '64', '353', '91', '234']);
+  // The Philippines' trunk prefix is 0 too (ITU, Annex to Operational Bulletin 994, "Dialling procedures", 15 December 2011).
+  const TRUNK0 = new Set(['44', '61', '64', '353', '91', '234', '63']);
 
   /** What country code and national number the digits mean. `home` is the person's own code, when known. */
   function split({ d, intl }, home) {
@@ -95,14 +96,18 @@
       return ['', 0];
     }
     // New Zealand: MBIE's dialling plan filed with the ITU, "New Zealand (country code +64)", 18 November 2025 (plan of
-    // 21 July 2025, itu.int/dms_pub/itu-t/oth/02/02/T02020000990003PDFE.pdf). Its 02 ranges are listed as "Non-geographic
-    // service numbers", so they are named that way and not guessed to be mobiles.
+    // 21 July 2025, itu.int/dms_pub/itu-t/oth/02/02/T02020000990003PDFE.pdf): 020, 021, 022, 027, 028 and 029 are
+    // "Non-geographic service numbers" whose use is "Mobile service", 026 "Paging service and mobile service", 090
+    // "Premium-Rate services", and "Geographic numbers for fixed services" 032 to 037, 039, 042 to 049, 062, 063, 065 to 069,
+    // 072 to 075, 077 to 079 and 092 to 099. The Number Administration Deed's register (nad.org.nz/number-register) lists
+    // 050XY and 080XYZ as "Free-Phone Service Codes".
     if (cc === '64') {
       if (/^90/.test(nsn)) return ['a premium-rate number (090). Calling it costs extra', 3];
-      if (/^(800|508)/.test(nsn)) return ['a value-added service number (0800 or 0508)', 0];
+      if (/^(800|508)/.test(nsn)) return ['a freephone number (0800 or 0508)', 0];
       if (/^70/.test(nsn)) return ['a personal number (070)', 1];
-      if (/^2/.test(nsn)) return ['a non-geographic number (02)', 0];
-      if (/^(3[2-79]|4[2-7]|6[235-7]|7[2-57-9]|9[2-9])/.test(nsn)) return ['a landline', 0];
+      if (/^2[0-2789]/.test(nsn)) return ['a mobile number', 0];
+      if (/^26/.test(nsn)) return ['a mobile or pager number (026)', 0];
+      if (/^(3[2-79]|4[2-9]|6[235-9]|7[2-57-9]|9[2-9])/.test(nsn)) return ['a landline', 0];
       return ['', 0];
     }
     // Ireland: ComReg 15/136R4, "Numbering Conditions of Use and Application Process" (3 April 2024): mobile "08X + 7-digit
@@ -116,12 +121,27 @@
       if (/^(1|2|4|5|6|7[1-57-9]|9)/.test(nsn)) return ['a landline', 0];
       return ['', 0];
     }
-    // India: DoT National Numbering Plan 2003 (dot.gov.in/sites/default/files/nnp2003.pdf): "N(S)N is 10-digit for both the
-    // basic as well as cellular mobile services"; level 9 "except '90', '95' and '96'" for mobiles, and the DoT amendment of
-    // 20 March 2008 adds 90 and 96. Levels 6, 7 and 8 are now shared by mobiles and landlines (TRAI, recommendations of
-    // 29 May 2020), so those are not named.
+    // India: TRAI, "Recommendations on Ensuring Adequate Numbering Resources for Fixed Line and Mobile Services", 29 May 2020
+    // (trai.gov.in/sites/default/files/2024-09/Recommendations_29052020.pdf), on DoT's National Numbering Plan 2003: a
+    // 10-digit number for both; "level '9' for mobile"; "Some sub-levels of levels '7' and '8' have also been used for mobile
+    // services", and DoT "allocated few sub-levels of '6' for mobile services", vacated by a wireline provider; local fixed
+    // numbers begin with 2, 3, 4, 5 and 6, and "existing SDCA codes" (landline area codes) start with 2, 3, 4 and 6. So a
+    // number starting 6, 7 or 8 can be either, only 9 is named a mobile by its first digit, and 2, 3 and 4 a landline. The
+    // ITU's list of mobile access codes (Annex to Operational Bulletin 1015, 1 November 2012) also gives India's as 9.
+    // Not named: 1 and 5, toll-free and premium ranges (no current official source found to read them from).
+    // ponytail: TRAI also recommended (para 2.60) giving SDCA codes of levels 2, 3, 4 and 6 to mobiles once the other
+    // numbers run out; if DoT does that, 2, 3 and 4 move to "a mobile or a landline" too.
     if (cc === '91') {
-      if (/^9[0-46-9]/.test(nsn)) return ['a mobile number', 0];
+      if (/^9/.test(nsn)) return ['a mobile number', 0];
+      if (/^[678]/.test(nsn)) return ['a mobile or a landline. India gives numbers starting 6, 7 and 8 to both', 0];
+      if (/^[234]/.test(nsn)) return ['a landline', 0];
+      return ['', 0];
+    }
+    // The Philippines: the ITU's list of mobile access codes (Annex to Operational Bulletin 1015, 1 November 2012) gives 9.
+    // Not named: landlines, toll-free and premium ranges. The NTC's numbering circulars (ntc.gov.ph) could not be read
+    // for this, so nothing beyond the mobile code is claimed.
+    if (cc === '63') {
+      if (/^9/.test(nsn)) return ['a mobile number', 0];
       return ['', 0];
     }
     // Nigeria: the NCC's plan filed with the ITU, "Nigeria (country code +234)", 1 and 6 November 2023
@@ -168,10 +188,13 @@
   // How long a national number is, where the country's plan says so (the plans are named at lineKind): [start, shortest, longest].
   // A number that matches no line here is not length-checked, beyond the 15 digits every number in the world fits in.
   const LENGTHS = {
-    64: [[/^(3|4|6|7|9)/, 8, 8], [/^20/, 9, 10], [/^21/, 8, 10], [/^22/, 9, 10], [/^240/, 8, 8], [/^26/, 8, 9], [/^2[789]/, 9, 10], [/^(800|508)/, 9, 9], [/^90/, 9, 11], [/^70/, 9, 9]],
+    // The first rule that matches wins, so 070 and 090 come before the 8-digit landline rule.
+    64: [[/^90/, 9, 11], [/^70/, 9, 9], [/^(800|508)/, 9, 9], [/^(3|4|6|7|9)/, 8, 8], [/^20/, 9, 10], [/^21/, 8, 10], [/^22/, 9, 10], [/^240/, 8, 8], [/^26/, 8, 9], [/^2[789]/, 9, 10]],
     353: [[/^8[3-79]/, 9, 9], [/^(1800|15|818)/, 10, 10]],
     91: [[/^[2-9]/, 10, 10]],
-    234: [[/^/, 10, 10]]
+    234: [[/^/, 10, 10]],
+    // The Philippines: 8 to 10 digits (ITU, Annex to Operational Bulletin 994, 15 December 2011).
+    63: [[/^/, 8, 10]]
   };
   const lengthOk = (cc, nsn) => {
     const rule = (LENGTHS[cc] || []).find(([re]) => re.test(nsn));
