@@ -106,6 +106,8 @@ async function checkHeroPhone() {
           // Once the page's entrance has reached the button (a slow machine takes its time), and it has finished.
           for (let i = 0; i < 60 && !(await evalIn(browser, s, "getComputedStyle(document.querySelector('.hero .hero__cta')).opacity === '1'")); i++) await sleep(250);
           await sleep(2600);
+          // A slow machine can still be part way through the opening: wait for it to finish (up to 10 s) before measuring.
+          await evalIn(browser, s, `Promise.race([Promise.all(document.querySelector('.hero__unmask').getAnimations().map((a) => a.finished.catch(() => {}))), new Promise((r) => setTimeout(r, 10000))]).then(() => true)`, { awaitPromise: true });
           const m = await evalIn(browser, s, MEASURE);
           const bad = phoneProblems(m);
           if (m.clip !== 'none') bad.push(`still clipped after opening: ${m.clip}`);
