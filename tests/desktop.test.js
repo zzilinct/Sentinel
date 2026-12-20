@@ -436,6 +436,67 @@ test('defense: a startup program with proof is reported, never changed: the pers
   }
 });
 
+test('defense: a partly checked startup entry is looked at again only when it changes, not on every Run key change', async () => {
+  const box = sandbox();
+  const appdata = process.env.APPDATA;
+  try {
+    process.env.APPDATA = path.join(box.dir, 'Roaming');   // no Startup folder: only the two Run values below
+    const macros = box.file('MyMacros.exe', fakeStealerExe());
+    const clock = box.file('Clock.exe', Buffer.from('MZ a small clock program'));
+    let asked = 0;
+    defense._test.configure({
+      dataDir: path.join(box.dir, 'data'), quarantineDir: path.join(box.dir, 'data', 'quarantine'), downloads: path.join(box.dir, 'dl'),
+      enabled: () => true, api: async () => ({ known: false }), onThreat: (t) => box.threats.push(t),
+      // Windows did not answer, so each file is only partly checked.
+      systemScan: async () => { asked++; return 'unavailable'; },
+      readRunKeys: async () => [`\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    MyMacros    REG_SZ    "${macros}"\r\n    Clock    REG_SZ    "${clock}" --tray\r\n`, '']
+    });
+    defense._test.setSigner(async () => null);
+    await defense._test.checkPersistence();
+    assert.equal(asked, 2, 'both looked at once');
+    for (let i = 0; i < 3; i++) await defense._test.checkPersistence();   // three changes to some other Run value
+    assert.equal(asked, 2, 'neither looked at again while it is unchanged');
+    fs.appendFileSync(clock, ' version 2');
+    await defense._test.checkPersistence();
+    assert.equal(asked, 3, 'only the one whose file changed is looked at again');
+    assert.equal(defense.ledger().filter((e) => e.name === 'MyMacros.exe').length, 1, 'one line for it');
+    assert.equal(box.threats.length, 1, 'told once');
+  } finally {
+    process.env.APPDATA = appdata;
+    defense._test.setSigner(null);
+    fs.rmSync(box.dir, { recursive: true, force: true });
+  }
+});
+
+test('defense: the ledger never holds the same line twice, and duplicates already saved are cleaned on load', async () => {
+  const box = sandbox();
+  try {
+    defense._test.configure({
+      dataDir: path.join(box.dir, 'data'), quarantineDir: path.join(box.dir, 'data', 'quarantine'), downloads: path.join(box.dir, 'dl'),
+      enabled: () => true, api: async () => ({ known: false }), onThreat: () => {}, systemScan: async () => 'unavailable'
+    });
+    defense._test.setSigner(async () => null);
+    const exe = box.file('MyMacros.exe', fakeStealerExe());
+    await defense.inspect(exe, 'startup entry HKCU Run\\MyMacros');
+    const first = defense.ledger().find((e) => e.name === 'MyMacros.exe');
+    await defense.inspect(exe, 'startup entry HKCU Run\\MyMacros');
+    const lines = defense.ledger().filter((e) => e.name === 'MyMacros.exe');
+    assert.equal(lines.length, 1, 'looked at twice, written once');
+    assert.equal(lines[0].id, first.id, 'with the same id, so a notification already shown still works');
+    // A ledger saved by an older version, with the same line three times, newest first.
+    const line = { kind: 'suspect', path: exe, name: 'MyMacros.exe', how: 'startup entry HKCU Run\\MyMacros', sha256: 'ab' };
+    const saved = [{ id: 'new', at: 3, ...line }, { id: 'old', at: 2, ...line }, { id: 'older', at: 1, ...line, path: exe.toUpperCase() },
+      { id: 'did1', at: 2, ...line, kind: 'threat' }, { id: 'did2', at: 1, ...line, kind: 'threat' }];
+    fs.writeFileSync(path.join(box.dir, 'data', 'defense.json'), JSON.stringify(saved));
+    defense._test.loadLedger();
+    assert.deepEqual(defense.ledger().map((e) => e.id), ['new', 'did1', 'did2'], 'the newest kept; what was done stays history');
+    assert.equal(JSON.parse(fs.readFileSync(path.join(box.dir, 'data', 'defense.json'), 'utf8')).length, 3, 'and saved cleaned');
+  } finally {
+    defense._test.setSigner(null);
+    fs.rmSync(box.dir, { recursive: true, force: true });
+  }
+});
+
 test('defense: a file that appears in the Startup folder is a startup entry, never quarantined on its own', async () => {
   const box = sandbox();
   const appdata = process.env.APPDATA;
@@ -690,6 +751,39 @@ test('a file gets no clean verdict it did not earn', async () => {
   assert.match(downloads.summarize(unlisted, null, { offline: true }).reason, /not the middle.*list of known threats.*what is inside/);
   // A list hit stands however little was read.
   assert.deepEqual(shape(downloads.summarize(null, { threat: 'virus', name: 'Bad' })), ['red', 'Virus detected', 'none']);
+});
+
+test('with no antivirus running, a clean file still says so, and says plainly that Windows\' own check did not run', () => {
+  const downloads = require('../desktop/src/downloads.js');
+  const { offlineResult } = require('../desktop/src/scanmenu.js');
+  const scanned = { checks: [{ status: 'warn', points: 5, threat: 'virus', detail: 'A minor sign' }], evidence: {}, size: 40 };
+  const off = downloads.summarize(scanned, null, { system: 'off' });
+  assert.deepEqual([off.badge, off.label, off.looked], [null, 'No threats found', 'all'], 'the same verdict and colour as before');
+  assert.equal(off.reason, 'Windows\' own virus check was not available, so only Sentinel\'s checks ran.');
+  const shown = offlineResult('D:\\notes.txt', 40, off, scanned);
+  assert.deepEqual([shown.badge, shown.why], ['green', off.reason], 'the right-click answer says it');
+  assert.match(read('desktop/src/pages/filescan-page.js'), /if \(badge === 'green'\) \{\n\s+lead\.textContent = \['Sentinel found nothing harmful in this file\.', why\]/);
+  assert.match(read('desktop/src/pages/filescan-page.js'), /else if \(why && badge !== 'green'\) where\.textContent/, 'the line under a clean answer keeps its wording');
+  // Windows answered, or the file was never Windows' to check: nothing extra.
+  for (const system of ['clear', 'skipped']) {
+    const s = downloads.summarize(scanned, null, { system });
+    assert.equal(s.windowsOff, undefined, system);
+    assert.equal(offlineResult('D:\\notes.txt', 40, s, scanned).why, '', system);
+  }
+  // Partly checked for another reason: both are said.
+  assert.match(downloads.summarize(scanned, null, { system: 'off', offline: true }).reason, /list of known threats\. Windows' own virus check was not available/);
+  // The helper's 'off' reaches the result; it is no longer turned into 'skipped'.
+  assert.doesNotMatch(read('desktop/src/windows-scan.js'), /status === 'off' \? 'skipped'/);
+});
+
+test('Windows\' own check gets longer for a big file or a cold start, and keeps its turn while Sentinel\'s checks run', () => {
+  const { deadline } = require('../desktop/src/windows-scan.js');
+  assert.equal(deadline(1, false), 7400, 'a small file, helper running: as before');
+  assert.ok(deadline(24 * 1024 * 1024, false) >= 16000, 'a 24 MB file (run 50174717099 ran out of 7 s)');
+  assert.ok(deadline(1, true) > deadline(1, false), 'starting PowerShell and the helper counts too');
+  assert.ok(deadline(25 * 1024 * 1024, true) <= 30000, 'never an endless wait');
+  const d = read('desktop/src/downloads.js');
+  assert.match(d, /options\.systemScan\(file, sha256, stat\.size, Promise\.all\(\[own, outerLook\]\)\)/);
 });
 
 test('a big download is read at both ends, says so, and a valid signature is named but does not make it read', async (t) => {

@@ -112,29 +112,52 @@ function start() {
     const done = h.resolve;
     h.resolve = null;
     h.timer = setTimeout(() => retire(h), 12000);
-    done(status === 'off' ? 'skipped' : status);
+    // 'off': no antimalware provider is running. Said apart from 'skipped' so the result can say Windows' check did not run.
+    done(status);
   });
   return h;
 }
 
-function ask(file, sha256) {
+/**
+ * How long Windows may take before the check counts as unanswered. A flat 7 s covered starting PowerShell and
+ * compiling the helper as well as reading the file, and on a slow computer a 24 MB file ran out of it (run
+ * 50174717099: "did not return a conclusive result" after 14 s, where it normally takes under a second). So the
+ * deadline grows with the file and with a cold start, and while Sentinel's own checks are still running (`others`)
+ * Windows keeps its turn: waiting for it then costs the person nothing.
+ */
+const deadline = (size, cold) => (cold ? 15000 : 7000) + Math.ceil(size / (1024 * 1024)) * 400;
+
+function ask(file, sha256, size, others) {
   if (Date.now() < backoffUntil) return 'unavailable';
+  const cold = !helper;
   const h = helper || start();
   clearTimeout(h.timer);
+  const started = Date.now();
   return new Promise((resolve) => {
     h.resolve = resolve;
-    h.timer = setTimeout(() => retire(h, true), 7000);
+    const expire = () => {
+      if (h.resolve !== resolve) return;
+      log(`windows check: no answer after ${Math.round((Date.now() - started) / 1000)} s (${Math.round(size / 1048576)} MB, ${cold ? 'cold' : 'warm'} start)`);
+      retire(h, true);
+    };
+    h.timer = setTimeout(() => {
+      if (!others) return expire();
+      // Sentinel's own checks are not done yet: wait for them, then a short grace.
+      Promise.resolve(others).catch(() => {}).then(() => { if (h.resolve === resolve) h.timer = setTimeout(expire, 2000); });
+    }, deadline(size, cold));
     h.child.stdin.write(sha256 + ' ' + Buffer.from(file, 'utf8').toString('base64') + '\n');
   });
 }
 
-function check(file, sha256, size) {
+let log = () => {};
+
+function check(file, sha256, size, others) {
   if (process.platform !== 'win32' || size < 1 || size > MAX_FILE_BYTES) return Promise.resolve('skipped');
   if (!path.isAbsolute(file) || !/^[0-9a-f]{64}$/i.test(sha256)) return Promise.resolve('unavailable');
   const key = file + '|' + sha256;
   if (current.has(key)) return current.get(key);
   const run = epoch;
-  const result = queued.then(() => run === epoch ? ask(file, sha256) : 'unavailable')
+  const result = queued.then(() => run === epoch ? ask(file, sha256, size, others) : 'unavailable')
     .catch(() => 'unavailable').finally(() => current.delete(key));
   queued = result;
   current.set(key, result);
@@ -146,4 +169,4 @@ function close() {
   if (helper) retire(helper);
 }
 
-module.exports = { check, close };
+module.exports = { check, close, deadline, setLog: (fn) => { log = fn || (() => {}); } };

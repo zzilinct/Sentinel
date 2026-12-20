@@ -84,13 +84,36 @@ function status() { return { ...state, watched: [...watched], cleanCount }; }
 function setState(active, reason) { state = { ...state, active, reason }; if (opts && opts.onChange) opts.onChange(); }
 
 function ledgerPath() { return path.join(opts.dataDir, 'defense.json'); }
-function loadLedger() { try { ledger = JSON.parse(fs.readFileSync(ledgerPath(), 'utf8')); } catch { ledger = []; } }
+// What Defense only noticed (clean, noted, suspect) is one line per file version and place: looking at the same
+// startup program again used to add the same line again. What it did (threat, restored) is history and stays.
+const ONE_LINE = new Set(['clean', 'noted', 'suspect']);
+const sameAs = (e) => `${e.kind}|${e.how || ''}|${String(e.path || '').toLowerCase()}|${e.sha256 || ''}`;
+function dedupe(list) {
+  const kept = new Set();
+  return list.filter((e) => {
+    if (!e || !ONE_LINE.has(e.kind)) return Boolean(e);
+    const k = sameAs(e);
+    if (kept.has(k)) return false;
+    kept.add(k);
+    return true;
+  });
+}
+function loadLedger() {
+  try { ledger = JSON.parse(fs.readFileSync(ledgerPath(), 'utf8')); } catch { ledger = []; }
+  if (!Array.isArray(ledger)) ledger = [];
+  const before = ledger.length;
+  ledger = dedupe(ledger);   // newest first, so the newest of each is kept
+  if (ledger.length !== before) persist();
+}
 function persist() {
   try { fs.mkdirSync(opts.dataDir, { recursive: true }); fs.writeFileSync(ledgerPath(), JSON.stringify(ledger, null, 2)); } catch { /* best effort */ }
   if (opts.onChange) opts.onChange();
 }
 function record(entry) {
-  const id = crypto.randomBytes(6).toString('hex');
+  // The same line again moves to the top with the same id, so a notification already shown can still act on it.
+  const old = ONE_LINE.has(entry.kind) ? ledger.find((e) => ONE_LINE.has(e.kind) && sameAs(e) === sameAs(entry)) : null;
+  const id = old ? old.id : crypto.randomBytes(6).toString('hex');
+  if (old) ledger = ledger.filter((e) => e !== old);
   ledger.unshift({ id, at: Date.now(), ...entry });
   ledger = ledger.slice(0, 200);
   persist();
@@ -600,7 +623,8 @@ async function removePersistence(target) {
 
 /* -------------------------------------------------------- persistence */
 
-const knownEntries = new Map();
+const knownEntries = new Map();   // Run value or Startup file -> { version (path, size, dates, day), until }
+const PARTLY_AGAIN_MS = 6 * 60 * 60 * 1000;   // a partly checked entry that did not change: looked at again after this
 let persistPrimed = false;     // the first read only learns what is there; later ones log what is new
 
 // Startup programs that were read and found clean, remembered across restarts by path, size and date. Without this
@@ -652,7 +676,7 @@ async function checkPersistence() {
   if (!state.active) return;
   const launches = [];
   const hives = ['HKCU', 'HKLM'];
-  const outputs = await readRunKeys(hives.map((hive) => `${hive}\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`));
+  const outputs = await (opts.readRunKeys || readRunKeys)(hives.map((hive) => `${hive}\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`));
   for (let h = 0; h < hives.length; h++) {
     const hive = hives[h];
     const out = outputs[h] || '';
@@ -673,12 +697,16 @@ async function checkPersistence() {
     const exe = firstPath(l.cmd);
     if (!exe || !PROGRAM.test(exe) || /\\windows\\|\\program files/i.test(exe)) continue;
     const version = vettedKey(exe);
-    if (!version || knownEntries.get(key) === version || isVetted(exe)) continue;
+    const known = knownEntries.get(key);
+    if (!version || (known && known.version === version && Date.now() < known.until) || isVetted(exe)) continue;
     if (primed) log(`startup entry ${l.where}, looked at`);
     const item = await inspect(exe, `startup entry ${l.where}`).catch(() => null);
-    if (item?.looked === 'all' && version === vettedKey(exe)) {
-      knownEntries.set(key, version);
-      if (!item.badge) rememberVetted(exe);
+    // Looked at, fully or in part: not again until this entry or its file changes (version), or, if only part of it
+    // could be checked, after a back-off. Since Run key changes are heard (PR #10), every change used to re-check
+    // every partly checked entry.
+    if (item && version === vettedKey(exe)) {
+      knownEntries.set(key, { version, until: item.looked === 'all' ? Infinity : Date.now() + PARTLY_AGAIN_MS });
+      if (item.looked === 'all' && !item.badge) rememberVetted(exe);
     }
   }
 }
@@ -763,5 +791,11 @@ module.exports = {
       try { runKeysHeard(word); } finally { state.active = was; clearTimeout(changeTimer); }
       return persistMode;
     },
-    removeRunKeys, signedBy, configure: (options) => { opts = options; ledger = []; }, setSigner: (fn) => { signer = fn || ((full) => signedBy(full)); } }
+    // One look at the startup entries, with opts.readRunKeys standing in for reg.exe.
+    checkPersistence: async () => {
+      const was = state.active; state.active = true;
+      try { await checkPersistence(); } finally { state.active = was; }
+    },
+    loadLedger,
+    removeRunKeys, signedBy, configure: (options) => { opts = options; ledger = []; knownEntries.clear(); persistPrimed = false; vetted = null; }, setSigner: (fn) => { signer = fn || ((full) => signedBy(full)); } }
 };

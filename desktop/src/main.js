@@ -23,6 +23,7 @@ const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, shell, ipcMain
 const { appLog } = require('./boot');
 const downloads = require('./downloads');
 const windowsScan = require('./windows-scan');
+windowsScan.setLog(appLog);   // only how long and how big when Windows did not answer, never which file
 const browsers = require('./browsers');
 const watch = require('./watch');
 const overlay = require('./overlay');
