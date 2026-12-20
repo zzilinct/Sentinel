@@ -289,10 +289,21 @@ async function checkFlip() {
       const still2 = await ev(unstyled);
       if (still2.length) { result(`flip: ${x.id}: the page's stylesheets load`, false, `not applied after opening the page three times: ${still2.join(' ')}`); continue; }
       if (reopened.length) result(`flip: ${x.id}: the page's stylesheets load (opened again: ${reopened.join('; ')} had not)`, true);
-      await ev(`document.querySelector('[data-flip]').scrollIntoView({ behavior: 'instant' }); true`);
-      let ready = false;
-      for (let i = 0; i < 160 && !ready; i++) { ready = await ev(`${STAGE}.classList.contains('mask3d--ready')`); if (!ready) await sleep(250); }
-      if (!ready) { result(`flip: ${x.id}: the colours mask is drawn in 3D`, false, 'no mask3d--ready on the colours stage after 40 s'); continue; }
+      // Ready: the model loaded and its shaders built. Run 50667808449 (round 1 of 3, phone-light-sapphire) never got
+      // there in 40 s while the same setup did in rounds 2 and 3: like a stylesheet, the page is opened once more, and it
+      // is said so in the result. Not ready twice fails.
+      const waitReady = async () => {
+        await ev(`document.querySelector('[data-flip]').scrollIntoView({ behavior: 'instant' }); true`);
+        for (let i = 0; i < 160; i++) { if (await ev(`${STAGE}.classList.contains('mask3d--ready')`)) return true; await sleep(250); }
+        return false;
+      };
+      let ready = await waitReady();
+      if (!ready) {
+        await goto(browser, s, `${files.base}/index.html`, `window.SentinelMask3D && ${STAGE}`);
+        ready = await waitReady();
+        if (ready) result(`flip: ${x.id}: the colours mask is drawn in 3D (opened again: not ready in 40 s the first time)`, true);
+      }
+      if (!ready) { result(`flip: ${x.id}: the colours mask is drawn in 3D`, false, 'no mask3d--ready on the colours stage after 40 s, twice'); continue; }
       await sleep(600);
 
       const got = await stops();
