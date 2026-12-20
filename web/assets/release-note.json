@@ -1,45 +1,33 @@
 {
-  "version": "1.22.7",
+  "version": "1.22.8",
   "model": "Argus",
-  "summary": "More link, email and file checks, more phone number types, and a steadier falling mask",
+  "summary": "Fairer Windows file checks, quieter startup protection, and a falling mask with more room",
   "groups": [
     {
-      "title": "Checks (thanks to our contributor for PR #10)",
+      "title": "Windows file checks",
       "items": [
-        "Six new link checks and three new email checks, bringing Sentinel to 117 checks.",
-        "Gmail warnings now stay on their own message.",
-        "Up to 256 attachment names on an email are checked.",
-        "Live scanning marks follow the page more smoothly.",
-        "Windows file checks now combine a file's contents, its reputation and the Windows antivirus.",
-        "ZIP files are checked by what is inside them."
+        "Windows' own virus check now gets more time on bigger files and on a cold start, so slow starts are not mistaken for failures.",
+        "When Windows' own virus check was not available, the result now says so in plain words instead of implying it ran."
+      ]
+    },
+    {
+      "title": "Defense",
+      "items": [
+        "A startup entry is checked again only when it changes (or after 6 hours), not on every pass.",
+        "The ledger no longer lists the same entry twice."
       ]
     },
     {
       "title": "Colours section",
       "items": [
-        "The red mask settles upright and facing you, and clears the navigation.",
-        "On phones, red has room to land.",
-        "The pictures look hand-drawn."
+        "The falling mask keeps 28 px of clearance under the navigation and above the bottom on computers, and 31 px at the bottom on phones.",
+        "Red still lands upright."
       ]
     },
     {
-      "title": "Search results",
+      "title": "Behind the scenes",
       "items": [
-        "Results that missed a verdict are asked about again, up to 3 tries."
-      ]
-    },
-    {
-      "title": "Phone numbers",
-      "items": [
-        "New Zealand mobiles and freephone numbers are recognised.",
-        "India and Philippines mobile numbers are recognised."
-      ]
-    },
-    {
-      "title": "Fixes",
-      "items": [
-        "The Windows check no longer reports a failure when no Windows provider is ready; it is skipped instead.",
-        "Scanning a file while signed out is no longer reported as being offline."
+        "Our build and website publishing tools were updated to their latest versions."
       ]
     }
   ]
