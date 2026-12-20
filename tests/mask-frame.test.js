@@ -166,7 +166,11 @@ for (const [name, aspect] of [['computer', 1366 / 900], ['phone', 360 / 740]]) {
     }
     assert.ok(worst < 0.98, `reaches ${(worst * 100).toFixed(1)}% of the way to the screen's edge`);
     // Never under the floating nav (lux.css: 14 px down, 64 px tall): 1.22.6's yellow started with its top 39 px under it.
-    if (aspect >= 1) assert.ok((1 - highest) / 2 * 900 >= 80, `its top reaches ${((1 - highest) / 2 * 900).toFixed(0)} px down a 900 px screen, under the 78 px nav`);
+    // 1.22.8: and clear of it, at least 24 px under it (1.22.7 started 4 px under it and read as touching it).
+    if (aspect >= 1) assert.ok((1 - highest) / 2 * 900 >= 78 + 24, `its top reaches ${((1 - highest) / 2 * 900).toFixed(0)} px down a 900 px screen, wanted 24 px under the 78 px nav`);
+    // Red settles with room under it, at least 24 px above the bottom edge (1.22.7 left 10 px).
+    const H = aspect >= 1 ? 900 : 740;
+    assert.ok((1 + lowest) / 2 * H >= 24, `at the end it is ${((1 + lowest) / 2 * H).toFixed(0)} px above the bottom edge, wanted 24 or more`);
     assert.equal(fallPose(1, false, aspect).level, 2, 'red at the end');
     // Settled low: the end of a fall, not a mask parked in the middle of the screen.
     assert.ok(lowest < -0.8, `at the end its lowest point is ${lowest.toFixed(2)} of the way down, wanted past 0.8`);

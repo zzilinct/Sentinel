@@ -51,7 +51,7 @@ function drift(t, look, sway, reduced) {
 // bottom edge wrong; tests/mask-frame.test.js keeps every vertex inside the screen). On a computer it settles a little
 // further from us (s: its size, 0.96 at the end), so it sinks lower. The colour changes half
 // way round (its back to us); each reading's middle (p = 1/6, 1/2, 5/6) faces front. On a computer it starts with its
-// top just under the floating nav, not behind it (1.22.6 hid its top 39 px under the nav), tipped back a little so it
+// top clear of the floating nav, not behind it (1.22.6 hid its top 39 px under the nav), tipped back a little so it
 // stands no taller than it must (it straightens soon after), which keeps its middle high and its fall long. It does
 // not sink for the first and last 2% of the section (the screen pinning, red settled), so the whole fall happens while
 // the section scrolls; it keeps turning and swinging there. On a computer it swings to the side its reading is not on; a phone's words take the top of the
@@ -59,7 +59,9 @@ function drift(t, look, sway, reduced) {
 // aspect: the screen's width over its height.
 const EDGE = 0.1;
 const smooth = (u) => { u = Math.min(1, Math.max(0, u)); return u * u * (3 - 2 * u); };
-const FALL_Y = { wide: [0.317, -0.537], narrow: [0.05, -0.675] };   // y at p = 0 and p = 1
+// 1.22.8: clear room at both ends (63-flip.js ROOM): on a computer its top starts about 28 px under the nav and red ends
+// about 28 px above the bottom edge (1.22.7: 4 and 10 px, it read as touching both); a phone's red about 30 px.
+const FALL_Y = { wide: [0.275, -0.511], narrow: [0.05, -0.62] };   // y at p = 0 and p = 1
 function fallPose(p, still, aspect) {
   p = Math.min(1, Math.max(0, p));
   const u = Math.min(1, Math.max(0, (p - 0.02) / 0.96));   // the fall itself: held for the first and last 2%
@@ -88,7 +90,8 @@ function fallPose(p, still, aspect) {
 
 // The falling mask's larger side in world units, given half the view's height and width there: about half the screen's
 // height on a computer (like the reel's can, it leaves room to fall: larger, it could only travel half the screen); on
-// a phone under a third of it (its words take the top) or seven tenths of its width.
-const fallDiameter = (half, wide) => (wide ? 0.48 * half.y : Math.min(0.3 * half.y, 0.7 * half.x)) * 2;
+// a phone under a third of it (its words take the top) or seven tenths of its width. 1.22.8 took the computer's from 0.48
+// to 0.47 of the screen's height, to give back some of the fall the room at both ends cost.
+const fallDiameter = (half, wide) => (wide ? 0.47 * half.y : Math.min(0.3 * half.y, 0.7 * half.x)) * 2;
 
 module.exports = { CAMERA, POSES, halfView, drift, fallPose, fallDiameter };
