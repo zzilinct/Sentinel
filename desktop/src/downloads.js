@@ -260,10 +260,13 @@ async function assess(file, stat, sha256, options) {
     const missingMembers = Boolean(members && options.api && (!list || list.offline));
     return { report, list, missingMembers };
   };
+  const own = analyzeFile().catch((failure) => ({ failure }));
+  const outerLook = options.api ? lookUp(sha256, options.api) : { known: null, offline: false };
+  // Windows may keep answering while Sentinel's own checks run: the person waits for those anyway (windows-scan.ask).
   const [{ report = null, list, failure, missingMembers }, outer, system] = await Promise.all([
-    analyzeFile().catch((failure) => ({ failure })),
-    options.api ? lookUp(sha256, options.api) : { known: null, offline: false },
-    Promise.resolve().then(() => options.systemScan ? options.systemScan(file, sha256, stat.size) : 'skipped').catch(() => 'unavailable')
+    own,
+    outerLook,
+    Promise.resolve().then(() => options.systemScan ? options.systemScan(file, sha256, stat.size, Promise.all([own, outerLook])) : 'skipped').catch(() => 'unavailable')
   ]);
   const changed = system === 'changed' || Boolean(report?.sha256 && report.sha256 !== sha256) || !unchanged(file, stat);
   if (changed) return { changed: true, report: null, summary: summarize(null, null, { changed: true }), asked: false };
@@ -293,6 +296,7 @@ const READ_ENDS = 'Sentinel read the start and end of this file, not the middle.
 const NOT_LISTED = 'Sentinel read all of it, but could not reach its list of known threats.';
 const NOT_LISTED_EITHER = 'It could not reach its list of known threats either.';
 const NOT_INSIDE = 'Sentinel could not see what is inside this archive.';
+const WINDOWS_OFF = 'Windows\' own virus check was not available, so only Sentinel\'s checks ran.';
 
 /**
  * Same scoring rules as the server: evidence -> red, 55+ orange, 30+ yellow; no record -> 15% lower.
@@ -327,7 +331,10 @@ function summarize(report, known, { failure = null, offline = false, system = 's
   // Packed so that only opening it would show the contents, or a zip whose list of contents was out of reach.
   const sealed = Boolean(report) && (report.archive?.complete === false || ['rar', '7z', 'gzip'].includes(report.type)
     || (report.type === 'zip' && report.checks.some((c) => c.id === 'F11' && c.status === 'skip')));
-  const missingSystem = !['skipped', 'clear', 'detected'].includes(system);
+  // 'off': no antimalware provider runs on this computer (real-time protection off, no other antivirus). Not a failed
+  // check, so the verdict keeps its colour, but the answer says plainly that only Sentinel looked.
+  const systemOff = system === 'off';
+  const missingSystem = !['skipped', 'off', 'clear', 'detected'].includes(system);
   const looked = !report ? 'none' : report.part || offline || sealed || missingSystem || missingMembers ? 'part' : 'all';
   let label = 'No threats found';
   if (worst) label = labels[worst][out[worst].badge];
@@ -340,12 +347,13 @@ function summarize(report, known, { failure = null, offline = false, system = 's
     reason = [report.part && READ_ENDS, offline && (report.part ? NOT_LISTED_EITHER : NOT_LISTED),
       sealed && (report.archive?.checked ? 'Some files inside this archive could not be checked.' : NOT_INSIDE),
       missingMembers && 'Sentinel could not compare files inside this archive with a local list of known threats.',
-      missingSystem && (system === 'policy' ? 'A Windows policy restricted this file.' : 'The Windows antimalware check did not return a conclusive result.')].filter(Boolean).join(' ');
+      missingSystem && (system === 'policy' ? 'A Windows policy restricted this file.' : 'The Windows antimalware check did not return a conclusive result.'),
+      systemOff && WINDOWS_OFF].filter(Boolean).join(' ');
   } else if (report.size === 0) {
     label = 'Empty file';
     reason = 'There is nothing in this file to check.';
-  }
-  return { virus: out.virus, malware: out.malware, badge: worst ? out[worst].badge : null, label, reason, looked };
+  } else if (systemOff) reason = WINDOWS_OFF;
+  return { virus: out.virus, malware: out.malware, badge: worst ? out[worst].badge : null, label, reason, looked, ...(systemOff ? { windowsOff: true } : {}) };
 }
 
 /** Move a file, also across drives: a rename cannot leave its drive (EXDEV), so the file is copied and then removed. */

@@ -18,10 +18,10 @@
     else if (why) where.textContent = 'Nothing about the file left this computer.';
     // Signing in compares the file with the list. Signed in already, or with nothing to compare, it cannot help.
     if (q.get('account') === '1' || badge === 'none') { document.getElementById('deeper').hidden = true; document.getElementById('signin').hidden = true; }
-    if (why) {
+    if (badge === 'green') {
+      lead.textContent = ['Sentinel found nothing harmful in this file.', why].filter(Boolean).join(' ');
+    } else if (why) {
       lead.textContent = why;
-    } else if (badge === 'green') {
-      lead.textContent = 'Sentinel found nothing harmful in this file.';
     } else {
       lead.innerHTML = badge === 'red'
         ? '<b>Do not open this file.</b> Delete it, unless you are sure where it came from.'

@@ -57,7 +57,8 @@ function offlineResult(file, size, summary, report) {
     size: String(Number(size) || 0),
     badge: summary.badge || (summary.label === 'No threats found' ? 'green' : summary.looked === 'part' ? 'part' : 'none'),
     label: summary.label,
-    why: !summary.badge && summary.label !== 'No threats found' ? summary.reason : '',
+    // A clean answer says nothing more, unless Windows' own check could not run: then it says so (summary.windowsOff).
+    why: !summary.badge && (summary.label !== 'No threats found' || summary.windowsOff) ? summary.reason : '',
     found: found.join('\n')
   };
 }
