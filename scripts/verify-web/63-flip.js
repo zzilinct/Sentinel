@@ -17,7 +17,8 @@
  *       owner flagged a red mask cut off by the bottom edge as wrong). At each reading the section's
  *       background tone and its set of pictures are that reading's, and the mask reads as polished metal (a wide range
  *       of brightness inside it, deep reflections to white highlights), not flat paint. The mask never sits under the
- *       floating nav, on a computer its fall starts just under the nav and ends just above the bottom, on a phone the
+ *       floating nav and never comes within 24 px of it or of the bottom edge (both sizes, light and dark), on a computer
+ *       its fall starts not far under the nav and ends not far above the bottom, on a phone the
  *       settled red has room (few pictures behind or over it), and every picture is drawn by hand (a wobbling filter,
  *       like the reel's hand-drawn pictures, not clean clip-art). Pictures:
  *       flip-<setup>-<level>.png and the film, flip-<setup>-fall-<nn>.png.
@@ -33,7 +34,10 @@ const SETUPS = [
   { id: 'desk-dark-gold', size: DESKTOP, scheme: 'dark', accent: 'gold', motion: 'no-preference' },
   { id: 'phone-light-sapphire', size: PHONE, scheme: 'light', accent: 'sapphire', motion: 'no-preference' },
   { id: 'desk-light-rose-still', size: DESKTOP, scheme: 'light', accent: 'rose', motion: 'reduce' },
-  { id: 'phone-dark-gold-still', size: PHONE, scheme: 'dark', accent: 'gold', motion: 'reduce' }
+  { id: 'phone-dark-gold-still', size: PHONE, scheme: 'dark', accent: 'gold', motion: 'reduce' },
+  // The other theme of each size with motion, so the room at both ends of the fall is measured in light and dark.
+  { id: 'desk-light-sapphire', size: DESKTOP, scheme: 'light', accent: 'sapphire', motion: 'no-preference' },
+  { id: 'phone-dark-gold', size: PHONE, scheme: 'dark', accent: 'gold', motion: 'no-preference' }
 ];
 // Scroll position through the section and the colour it should read.
 const STOPS = [{ p: 0.04, level: 0, status: 'yellow' }, { p: 0.5, level: 1, status: 'orange' }, { p: 0.96, level: 2, status: 'red' }];
@@ -175,8 +179,10 @@ const METAL = { range: 150, dark: 70 };
 // from us and its drawn area under two thirds of the upright yellow's on a computer. 1.22.6 moved 0.52, its red rolled
 // onto its side. 1.22.7: on a computer the mask no longer starts under the nav, and red ends upright and nearly
 // front-on (END), so it stands taller at the end: the fall left on 1366 x 900 is about 0.43 (pose.js fallPose), and
-// ROOM below holds it to the whole screen between the nav and the bottom edge, so it cannot shrink quietly.
-const TRAVEL = { desk: 0.42, phone: 0.32 };
+// ROOM below holds it to the whole screen between the nav and the bottom edge, so it cannot shrink quietly. 1.22.8 gives
+// it clear room at both ends (ROOM.min), which costs fall: about 0.39 on a computer (the mask a little smaller, 0.47 of
+// the screen's height, gives some back) and 0.34 on a phone.
+const TRAVEL = { desk: 0.37, phone: 0.32 };
 const TUMBLE = { ry: 4, rx: 1.2, rz: 0.6 };
 // 1.22.7 rolled red onto its side (the face angle cannot see a turn about the view axis): it also ends at most END.roll
 // degrees from upright as seen, the angle of its own up axis on the screen after the pivot's XYZ turn.
@@ -187,10 +193,12 @@ const roll = (q) => (q ? (Math.atan2(Math.sin(q.rz) * Math.cos(q.ry), Math.cos(q
 const ART = { n: 14, cut: 2, main: 3.5, deep: 1.5 };
 // A phone's settled red: at most this share of the mask with a picture drawn behind or over it (1.22.6 sat it on a wall).
 const CLEAR = 0.15;
-// The fall uses the screen on a computer: it starts at most this far (px) under the nav and red ends at most this far
-// above the bottom edge. With the nav cleared (1.22.6 started 39 px under it), a whole red and a mask at least 45% of the
-// screen tall and an upright red, the travel left on 1366 x 900 is about 0.43 (pose.js); this keeps it from shrinking quietly.
-const ROOM = 24;
+// The fall uses the screen without touching its ends: on a computer it starts at least ROOM.min px under the nav and at
+// most ROOM.max (1.22.6 started 39 px under it, 1.22.7 4 px, which read as touching it), and red ends at least ROOM.min px
+// above the bottom edge and at most ROOM.max (1.22.7 left 10 px). On a phone the words take the top, so the start is
+// held only to ROOM.min; its red ends inside the same band. The travel the room leaves on 1366 x 900 with an upright red
+// and a mask at least 45% of the screen tall is about 0.39 (pose.js; 0.43 in 1.22.7 with 4 and 10 px of room).
+const ROOM = { min: 24, max: 48 };
 const differ =(a, b) => { let d = 0, u = 0; for (let i = 0; i < a.length; i++) { if (a[i] !== b[i]) d++; if (a[i] === '1' || b[i] === '1') u++; } return d / Math.max(1, u); };
 
 /** What is wrong with a reading's pictures: too few, none run off the edge, any on the words or the nav, muddy paint. */
@@ -281,10 +289,21 @@ async function checkFlip() {
       const still2 = await ev(unstyled);
       if (still2.length) { result(`flip: ${x.id}: the page's stylesheets load`, false, `not applied after opening the page three times: ${still2.join(' ')}`); continue; }
       if (reopened.length) result(`flip: ${x.id}: the page's stylesheets load (opened again: ${reopened.join('; ')} had not)`, true);
-      await ev(`document.querySelector('[data-flip]').scrollIntoView({ behavior: 'instant' }); true`);
-      let ready = false;
-      for (let i = 0; i < 160 && !ready; i++) { ready = await ev(`${STAGE}.classList.contains('mask3d--ready')`); if (!ready) await sleep(250); }
-      if (!ready) { result(`flip: ${x.id}: the colours mask is drawn in 3D`, false, 'no mask3d--ready on the colours stage after 40 s'); continue; }
+      // Ready: the model loaded and its shaders built. Run 50667808449 (round 1 of 3, phone-light-sapphire) never got
+      // there in 40 s while the same setup did in rounds 2 and 3: like a stylesheet, the page is opened once more, and it
+      // is said so in the result. Not ready twice fails.
+      const waitReady = async () => {
+        await ev(`document.querySelector('[data-flip]').scrollIntoView({ behavior: 'instant' }); true`);
+        for (let i = 0; i < 160; i++) { if (await ev(`${STAGE}.classList.contains('mask3d--ready')`)) return true; await sleep(250); }
+        return false;
+      };
+      let ready = await waitReady();
+      if (!ready) {
+        await goto(browser, s, `${files.base}/index.html`, `window.SentinelMask3D && ${STAGE}`);
+        ready = await waitReady();
+        if (ready) result(`flip: ${x.id}: the colours mask is drawn in 3D (opened again: not ready in 40 s the first time)`, true);
+      }
+      if (!ready) { result(`flip: ${x.id}: the colours mask is drawn in 3D`, false, 'no mask3d--ready on the colours stage after 40 s, twice'); continue; }
       await sleep(600);
 
       const got = await stops();
@@ -326,7 +345,14 @@ async function checkFlip() {
         film.forEach((m, i) => { if (m.drawn && m.topPx < m.navBottom) fbad.push(`film frame ${i}: its top is ${(m.navBottom - m.topPx).toFixed(0)} px under the floating nav`); });
         const gapTop = film[0].drawn ? film[0].topPx - film[0].navBottom : NaN;
         const gapEnd = film[film.length - 1].drawn ? film[film.length - 1].vh - film[film.length - 1].botPx : NaN;
-        if (desk && !(gapTop <= ROOM && gapEnd <= ROOM)) fbad.push(`the fall does not use the screen: it starts ${gapTop.toFixed(0)} px under the nav and ends ${gapEnd.toFixed(0)} px above the bottom, wanted ${ROOM} px or less each`);
+        // The tightest room over the film, not only its first and last frame: the mask is never closer to the nav or the
+        // bottom edge than ROOM.min anywhere in its fall.
+        const nearTop = Math.min(...film.filter((m) => m.drawn).map((m) => m.topPx - m.navBottom));
+        const nearEnd = Math.min(...film.filter((m) => m.drawn).map((m) => m.vh - m.botPx));
+        if (!(nearTop >= ROOM.min)) fbad.push(`it comes within ${nearTop.toFixed(0)} px of the nav, wanted ${ROOM.min} px or more of clear room`);
+        if (!(nearEnd >= ROOM.min)) fbad.push(`it comes within ${nearEnd.toFixed(0)} px of the bottom edge, wanted ${ROOM.min} px or more of clear room`);
+        if (desk && !(gapTop <= ROOM.max)) fbad.push(`the fall does not use the screen: it starts ${gapTop.toFixed(0)} px under the nav, wanted ${ROOM.max} px or less`);
+        if (!(gapEnd <= ROOM.max)) fbad.push(`the fall does not use the screen: red ends ${gapEnd.toFixed(0)} px above the bottom, wanted ${ROOM.max} px or less`);
         const last = film[film.length - 1];
         if (!(last.drawn && last.pose.level === 2)) fbad.push(`at the end it is not the red mask on screen (drawn ${last.drawn}, reading ${last.pose && last.pose.level})`);
         // Red ends nearly front-on: its face's angle from us (the pivot turns X, then Y, then Z: the face's normal ends at
