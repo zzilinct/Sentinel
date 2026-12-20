@@ -79,7 +79,8 @@ test('a bad update: the good installer is kept, the second bad start returns to 
     assert.ok(args.includes('--force-run') && args.includes('/S'));
     assert.equal(b.data.skipVersion, '1.0.1');
     assert.equal(b.data.rolledBack.to, '1.0.0');
-    assert.equal(b.data.updateGuard, undefined);
+    assert.equal(b.data.updateGuard.returning, 1, 'kept until the next start shows the return took');
+    assert.equal(b.data.updateAttempt.rollback, true);
     assert.ok(fs.existsSync(path.join(b.dir, 'start-hidden')), 'it comes back in the tray');
   } finally { b.done(); }
 
@@ -97,6 +98,49 @@ test('a bad update: the good installer is kept, the second bad start returns to 
     c.au.emit('update-available', { version: '1.0.2' });
     assert.equal(c.au.downloads, 1, 'a newer version is');
   } finally { c.done(); }
+});
+
+// Seen on CI (run 50686032593, first attempt): the bad version was still running while the old installer ran, the
+// installer started the bad version again, and that start logged "updated to" the bad version and never went back.
+test('a return that did not take is tried again at the next start, a few times at most', async () => {
+  const b = setup('1.0.1');
+  const lines = [];
+  try {
+    const file = path.join(b.updater._test.lastGoodDir(), 'Sentinel-Setup-1.0.0.exe');
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, 'installer of 1.0.0');
+    const sha512 = require('crypto').createHash('sha512').update('installer of 1.0.0').digest('base64');
+    b.data.updateGuard = { good: '1.0.0', bad: '1.0.1', file, sha512, fails: 2, returning: 1 };
+    b.data.rolledBack = { from: '1.0.1', to: '1.0.0', at: 1 };
+    b.data.updateAttempt = { version: '1.0.0', at: 1, rollback: true };
+    b.updater.init({ store: b.store, log: (l) => lines.push(l), unclean: true, busy: async () => false });
+    assert.equal(b.updater.rollingBack(), true, 'the bad build stays up to go back');
+    await until(() => b.ran.length);
+    assert.equal(b.ran[0][0], file);
+    assert.equal(b.data.updateGuard.returning, 2);
+    assert.ok(!lines.some((l) => /updated to 1\.0\.1/.test(l)), 'a return that did not take is not an update');
+    assert.ok(lines.some((l) => /return to 1\.0\.0 did not take/.test(l)));
+  } finally { b.done(); }
+
+  const c = setup('1.0.1');
+  try {
+    c.data.updateGuard = { good: '1.0.0', bad: '1.0.1', file: 'x', sha512: '', fails: 2, returning: 3 };
+    c.updater.init({ store: c.store, log: () => {}, unclean: true, busy: async () => false });
+    assert.equal(c.updater.rollingBack(), false);
+    assert.equal(c.data.updateGuard, undefined, 'given up after three tries');
+    assert.deepEqual(c.ran, []);
+  } finally { c.done(); }
+
+  // The return took: the guard and the kept installer go.
+  const d = setup('1.0.0');
+  try {
+    const dir = d.updater._test.lastGoodDir();
+    fs.mkdirSync(dir, { recursive: true });
+    d.data.updateGuard = { good: '1.0.0', bad: '1.0.1', file: path.join(dir, 'x.exe'), sha512: '', fails: 2, returning: 1 };
+    d.updater.init({ store: d.store, log: () => {} });
+    assert.equal(d.data.updateGuard, undefined);
+    assert.equal(fs.existsSync(dir), false);
+  } finally { d.done(); }
 });
 
 test('a version that has been healthy, or an update that did not take, drops the way back', () => {

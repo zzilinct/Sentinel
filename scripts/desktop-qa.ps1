@@ -114,6 +114,13 @@ foreach ($c in $cases) {
   Check "menu-$($c.id)" ($ok -and $v -match $c.want) "by $how, after $took s: $(([string]$v).Substring(0, [Math]::Min(400, ([string]$v).Length)))"
   if ($c.id -eq 'empty') { Check 'menu-empty-size' ($v -notmatch '1 KB') "an empty file's size: $(([string]$v).Split('|')[1])" }
   if ($c.id -in 'video-24mb', 'exe-signed') { Check "menu-$($c.id)-quick" ($took -le 15) "answered in $took s" }
+  # The workflow turns Defender's real-time protection on for this job, so Windows' own check must have answered in
+  # time: not "not available" (skipped), not "did not return a conclusive result" (its deadline ran out).
+  if ($c.id -eq 'video-24mb') {
+    $mp = try { Get-MpComputerStatus } catch { $null }
+    $ran = $ok -and $v -notmatch 'own virus check was not available' -and $v -notmatch 'did not return a conclusive result'
+    Check 'menu-video-24mb-windows' ($mp -and $mp.RealTimeProtectionEnabled -and $ran) "real-time protection: $($mp.RealTimeProtectionEnabled), AM service: $($mp.AMServiceEnabled); the Windows check $(if ($ran) { 'ran and answered' } else { 'did not answer' }) within $took s"
+  }
   if ($c.id -in 'spaces', 'long-name', 'exe-windows') {
     $f = Fit 'filescan.html' $c.id
     Check "menu-$($c.id)-fits" ($f.ok -and $f.gap -le 80) "inside $($f.view), words $($f.words) px, empty $($f.gap) px, out of view '$($f.outOfView)', on screen $($f.onScreen)"

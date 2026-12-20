@@ -83,9 +83,12 @@ if ($local -and $Broken) {
   while ((Get-Date) -lt $deadline) {
     Start-Sleep 10
     $v = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.ProductVersion -replace '(\.0)+$', ''
-    $up =[bool](Get-Process Sentinel -ErrorAction SilentlyContinue)
+    $procs = @(Get-Process Sentinel -ErrorAction SilentlyContinue)
+    $up = $procs.Count -gt 0
     $inst = [bool](Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'Sentinel-Setup*' })
-    Say "installed $v, running: $up, installer running: $inst, started by hand: $starts"
+    # Process ids and start times: a copy that lingers while the installer runs is named (run 50686032593, attempt 1).
+    $ids = ($procs | ForEach-Object { "$($_.Id)@$(try { $_.StartTime.ToString('HH:mm:ss') } catch { '?' })" }) -join ' '
+    Say "installed $v, running: $up, installer running: $inst, started by hand: $starts$(if ($ids) { " ($ids)" })"
     if ($v -eq $want -and $before -lt 0) { $before = & $fetches }
     if ($v -eq $from -and $up -and $before -ge 0) { $back = $true; break }
     # Ended and nothing installing, twice in a row: a person starts it again.
