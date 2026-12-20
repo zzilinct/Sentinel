@@ -763,6 +763,7 @@ test('with no antivirus running, a clean file still says so, and says plainly th
   const shown = offlineResult('D:\\notes.txt', 40, off, scanned);
   assert.deepEqual([shown.badge, shown.why], ['green', off.reason], 'the right-click answer says it');
   assert.match(read('desktop/src/pages/filescan-page.js'), /if \(badge === 'green'\) \{\n\s+lead\.textContent = \['Sentinel found nothing harmful in this file\.', why\]/);
+  assert.match(read('desktop/src/pages/filescan-page.js'), /else if \(why && badge !== 'green'\) where\.textContent/, 'the line under a clean answer keeps its wording');
   // Windows answered, or the file was never Windows' to check: nothing extra.
   for (const system of ['clear', 'skipped']) {
     const s = downloads.summarize(scanned, null, { system });
