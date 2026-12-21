@@ -119,6 +119,7 @@ function tidy(reason, again = true) {
  * does not match is never run. The bad version is then only skipped, and the person is told it could not be returned from.
  */
 const HEALTHY_AFTER_MS = 10 * 60 * 1000;
+const MAX_RETURNS = 3;   // runs of the kept installer before the bad version is only skipped
 let rolling = false;
 
 function lastGoodDir() { return path.join(process.env.LOCALAPPDATA || app.getPath('temp'), 'sentinel-lastgood'); }
@@ -154,7 +155,15 @@ function reviewGuard() {
   }
   const g = store.get('updateGuard', null);
   if (!g) { dropLastGood(); return; }   // nothing to watch: a way back that was used leaves its copy to be removed
-  if (g.bad !== app.getVersion()) { dropGuard(); return; }   // the update did not take, or another version is running
+  if (g.bad !== app.getVersion()) { dropGuard(); return; }   // the update did not take, the return did, or another version is running
+  // Still the bad version after its installer ran: the return did not take (on CI the bad version was still running
+  // while the old installer ran, and it started the bad version again). Tried again, a few times, never left to chance.
+  if (g.returning) {
+    if (g.returning >= MAX_RETURNS) { log(`not going back to ${g.good}: the return did not take ${g.returning} times`); dropGuard(); return; }
+    log(`the return to ${g.good} did not take: this copy is still ${g.bad}. Trying again`);
+    rollBack(g);
+    return;
+  }
   if (hooks.unclean) unhealthy('the last run of this version did not quit');
   if (rolling) return;
   setTimeout(() => {
@@ -176,7 +185,7 @@ function rollBack(g) {
   const store = hooks.store;
   const done = (why) => { rolling = false; log(`not going back to ${g.good}: ${why}`); dropGuard(); };
   const prior = store.get('rolledBack', null);
-  if (prior && prior.from === g.bad) return done('that version was already returned from once');
+  if (prior && prior.from === g.bad && !g.returning) return done('that version was already returned from once');
   rolling = true;
   const go = async () => {
     // Not while a game, video or presentation is full screen: the installer restarts Sentinel. Asked again in a minute (the helper that knows may not be up yet).
@@ -195,7 +204,8 @@ function rollBack(g) {
     }
     store.set('rolledBack', { from: g.bad, to: g.good, at: Date.now() });
     if (pinned() === g.bad) store.set('modelPin', undefined);
-    store.set('updateGuard', undefined);
+    // Kept, marked as returning: the next start learns whether the return took (reviewGuard) and tries again if not.
+    store.set('updateGuard', { ...g, returning: (g.returning || 0) + 1 });
     log(`returning to ${g.good}: ${g.bad} did not run well on this computer`);
     const r = await installFile({ version: g.good, file: g.file, hidden: true, rollback: true });
     if (!r.ok) done(r.error);
@@ -213,6 +223,8 @@ function reviewLastAttempt() {
     clearCache('a previous install did not take');
     return;
   }
+  // A return to an older version that did not take is not an update: reviewGuard says so and tries it again.
+  if (attempt && attempt.version !== current && attempt.rollback) return;
   if (attempt) log(`updated to ${current}`);
   // The installer that did it is no longer needed: over 200 MB once stayed on disk for good.
   tidy(attempt ? 'the update is installed' : 'left from an earlier update');
@@ -351,7 +363,7 @@ async function install({ relaunch = true, hidden = false, rollback = false } = {
     log(`the installer could not start: ${err.message}`);
     return { ok: false, error: err.message };
   }
-  if (hooks.store) hooks.store.set('updateAttempt', { version, at: Date.now() });
+  if (hooks.store) hooks.store.set('updateAttempt', { version, at: Date.now(), rollback });
   log(`installing ${version} into ${path.dirname(process.execPath)}${relaunch ? ' and restarting' : ''}`);
   downloaded = null;
   setImmediate(() => app.quit());

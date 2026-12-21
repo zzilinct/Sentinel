@@ -42,6 +42,15 @@ jobs:
         run: |
           npm ci
           npm run dist:win
+      # menu-offline-windows-off needs Windows' antimalware check to be unavailable: real-time protection off, said
+      # explicitly rather than left to the runner image (the qa job below turns it on).
+      - name: Windows real-time protection off
+        shell: powershell
+        run: |
+          Set-MpPreference -DisableRealtimeMonitoring $true
+          Start-Sleep 5
+          $s = Get-MpComputerStatus
+          "RealTimeProtectionEnabled: $($s.RealTimeProtectionEnabled); AMServiceEnabled: $($s.AMServiceEnabled)"
       - shell: powershell
         run: ./scripts/desktop-e2e.ps1 -Installer (Get-ChildItem desktop/dist/Sentinel-Setup-*.exe | Select-Object -First 1).FullName -Out e2e-desktop -Repeat ${{ inputs.repeat || '1' }}
       # Sentinel's own logs, whatever happened: a start that failed still leaves app.log (and the screenshot above).
@@ -105,6 +114,19 @@ jobs:
         run: |
           npm ci
           npm run dist:win
+      # Windows' antimalware check (desktop/src/windows-scan.js) answers only with real-time protection on, which the
+      # runner image leaves off: turned on here so menu-video-24mb-windows proves the check runs and meets its deadline.
+      - name: Windows real-time protection on
+        shell: powershell
+        run: |
+          # Real-time on alone was not enough (run 50694086308: every file still "not available", the AMSI provider
+          # answered not ready): the image also turns off script scanning, which AMSI scans go through.
+          Set-MpPreference -DisableRealtimeMonitoring $false -DisableScriptScanning $false -DisableBehaviorMonitoring $false -DisableIOAVProtection $false
+          Start-Sleep 10
+          $s = Get-MpComputerStatus
+          $p = Get-MpPreference
+          "RealTimeProtectionEnabled: $($s.RealTimeProtectionEnabled); AMServiceEnabled: $($s.AMServiceEnabled); AMRunningMode: $($s.AMRunningMode); DisableScriptScanning: $($p.DisableScriptScanning); DisableBehaviorMonitoring: $($p.DisableBehaviorMonitoring); DisableIOAVProtection: $($p.DisableIOAVProtection)"
+          if (-not $s.RealTimeProtectionEnabled) { throw 'real-time protection did not turn on' }
       - shell: powershell
         run: ./scripts/desktop-qa.ps1 -Installer (Get-ChildItem desktop/dist/Sentinel-Setup-*.exe | Select-Object -First 1).FullName -Out e2e-desktop-qa -Repeat ${{ inputs.repeat || '1' }}
       - name: Sentinel's logs

@@ -1069,9 +1069,10 @@ $took = [int]((Get-Date) - $asked).TotalSeconds
 Start-Sleep 1
 Shot 'right-click-signed-out'
 Check 'menu-offline-verdict' ($signedOut -and $ok -and $v -match 'found nothing harmful' -and $v -match 'Nothing about the file left it' -and $v -match 'Sign in for a deeper check') "signed out: $signedOut; after $took s the window shows: $v"
-# This runner has Defender's real-time protection off: no antimalware provider answers, and the answer says so.
+# The workflow turns Defender's real-time protection off for this job: no antimalware provider answers, and the
+# answer says so. (The qa job turns it on and proves the Windows check answers.)
 $rtp = try { (Get-MpComputerStatus).RealTimeProtectionEnabled } catch { $null }
-if ($rtp -eq $false) { Check 'menu-offline-windows-off' ($v -match "Windows' own virus check was not available, so only Sentinel's checks ran\.") "Defender real-time off; the window shows: $v" }
+Check 'menu-offline-windows-off' ($rtp -eq $false -and $v -match "Windows' own virus check was not available, so only Sentinel's checks ran\.") "Defender real-time: $rtp (must be off); the window shows: $v"
 $log = AppLog
 Check 'menu-offline-log-private' ($log -match 'right-click menu: a file was checked on this computer \(signed out\)' -and $log -match 'right-click menu: No threats found' -and $log -notmatch 'Packing list' -and $log -notmatch 'signed out e2e' -and ([regex]::Matches($log, 'right-click menu: a file was handed over')).Count -eq $handed) "app.log says a file was checked here and the answer, not which file; handed to the account scan again: $(([regex]::Matches($log, 'right-click menu: a file was handed over')).Count - $handed)"
 [void](Cdp 'filescan.html' "(document.getElementById('close').click(), 1)")
