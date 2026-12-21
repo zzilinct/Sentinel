@@ -1,37 +1,29 @@
-<!-- Generated from changelog/1.22.8.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.22.8">
+<!-- Generated from changelog/1.22.9.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.22.9">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.22.8 Argus</h2>
-    <p class="relnote__lead">Fairer Windows file checks, quieter startup protection, and a falling mask with more room.</p>
+    <h2 id="relnote-title">New in Sentinel 1.22.9 Argus</h2>
+    <p class="relnote__lead">Updates that recover, and a mask that asks again.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
       <div class="relnote__groups">
         <section>
-          <h3>Windows file checks</h3>
+          <h3>Updates</h3>
           <ul>
-            <li>Windows' own virus check now gets more time on bigger files and on a cold start, so slow starts are not mistaken for failures.</li>
-            <li>When Windows' own virus check was not available, the result now says so in plain words instead of implying it ran.</li>
+            <li>If Sentinel goes back to the last good version and that return does not take, it now tries again, up to 3 times, instead of forgetting it.</li>
+            <li>Sentinel no longer writes an "updated to" line in its log when the update did not happen.</li>
           </ul>
         </section>
         <section>
-          <h3>Defense</h3>
+          <h3>Home page</h3>
           <ul>
-            <li>A startup entry is checked again only when it changes (or after 6 hours), not on every pass.</li>
-            <li>The ledger no longer lists the same entry twice.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Colours section</h3>
-          <ul>
-            <li>The falling mask keeps 28 px of clearance under the navigation and above the bottom on computers, and 31 px at the bottom on phones.</li>
-            <li>Red still lands upright.</li>
+            <li>The 3D mask now asks again for its model and studio files when a request fails or gets no answer in 30 seconds. If it still fails after 3 tries, the still pictures stay.</li>
           </ul>
         </section>
         <section>
           <h3>Behind the scenes</h3>
           <ul>
-            <li>Our build and website publishing tools were updated to their latest versions.</li>
+            <li>Our end to end checks now run with Windows real-time protection and script scanning on where that is being tested, and a new check covers the menu video on Windows.</li>
           </ul>
         </section>
       </div>
