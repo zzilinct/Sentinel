@@ -327,7 +327,7 @@ async function checkFlip() {
       await goto(browser, s, `${files.base}/robots.txt`);
       await ev(`(() => { localStorage.setItem('sentinel:theme', '${x.scheme}'); ${x.accent === 'gold' ? "localStorage.removeItem('sentinel:accent')" : `localStorage.setItem('sentinel:accent', '${x.accent}')`}; return true; })()`);
       said = [];
-      let served = files.log.length;
+      const served = files.log.length;
       await goto(browser, s, `${files.base}/index.html`, `window.SentinelMask3D && ${STAGE}`);
       // Every stylesheet really applied. Run 49397369207 measured a page whose sentinel.css had not arrived from the
       // local server (no status colours, no nav, the mask's canvas stretched without its size), and failed the metal
@@ -344,32 +344,20 @@ async function checkFlip() {
       const still2 = await ev(unstyled);
       if (still2.length) { result(`flip: ${x.id}: the page's stylesheets load`, false, `not applied after opening the page three times: ${still2.join(' ')}`); continue; }
       if (reopened.length) result(`flip: ${x.id}: the page's stylesheets load (opened again: ${reopened.join('; ')} had not)`, true);
-      // Ready: the model loaded and its shaders built. Run 50667808449 (round 1 of 3, phone-light-sapphire) never got
-      // there in 40 s while the same setup did in rounds 2 and 3: like a stylesheet, the page is opened once more, and it
-      // is said so in the result. Not ready twice fails.
-      const waitReady = async () => {
-        await ev(`document.querySelector('[data-flip]').scrollIntoView({ behavior: 'instant' }); true`);
-        for (let i = 0; i < 160; i++) { if (await ev(`${STAGE}.classList.contains('mask3d--ready')`)) return true; await sleep(250); }
-        return false;
-      };
-      // Not ready: where the build stopped, what the page fetched and the server served, what the browser said, and a
-      // picture of what a person would see there.
-      const stuck = async (tag) => {
-        const at = await ev(STUCK).catch((e) => ({ error: String(e) }));
-        await shot(browser, s, `flip-${x.id}-not-ready-${tag}`);
-        return [`page: ${JSON.stringify(at)}`, `served: ${files.log.slice(served).join(' ')}`, `browser said: ${said.join(' | ') || 'nothing'}`];
-      };
-      let ready = await waitReady();
-      let first = null;
+      // Ready: the model loaded and its shaders built, in about 3 s on a runner. Run 50667808449 (round 1 of 3,
+      // phone-light-sapphire) was not ready in 40 s; the page is not opened again for it (1.22.8 did): a mask that is
+      // not ready is the page's fault (mask3d.js now asks again for a model that failed or did not answer, again.js).
+      // Not ready, the result says where the build stopped, what the page fetched and the server served, what the
+      // browser said, and keeps a picture of what a person sees there.
+      await ev(`document.querySelector('[data-flip]').scrollIntoView({ behavior: 'instant' }); true`);
+      let ready = false;
+      for (let i = 0; i < 160 && !ready; i++) { ready = await ev(`${STAGE}.classList.contains('mask3d--ready')`); if (!ready) await sleep(250); }
       if (!ready) {
-        first = await stuck('1');
-        said = [];
-        served = files.log.length;
-        await goto(browser, s, `${files.base}/index.html`, `window.SentinelMask3D && ${STAGE}`);
-        ready = await waitReady();
-        if (ready) result(`flip: ${x.id}: the colours mask is drawn in 3D (opened again: not ready in 40 s the first time)`, true, first);
+        const at = await ev(STUCK).catch((e) => ({ error: String(e) }));
+        await shot(browser, s, `flip-${x.id}-not-ready`);
+        result(`flip: ${x.id}: the colours mask is drawn in 3D`, false, ['no mask3d--ready on the colours stage after 40 s', `page: ${JSON.stringify(at)}`, `served: ${files.log.slice(served).join(' ')}`, `browser said: ${said.join(' | ') || 'nothing'}`]);
+        continue;
       }
-      if (!ready) { result(`flip: ${x.id}: the colours mask is drawn in 3D`, false, ['no mask3d--ready on the colours stage after 40 s, twice', ...first, ...(await stuck('2'))]); continue; }
       // How long each mask's build took (ms by step), for the record: how far from the 40 s a ready mask was.
       console.log(`      ${x.id} builds: ${JSON.stringify(await ev('window.SentinelMask3D.state().builds'))}`);
       await sleep(600);

@@ -33,6 +33,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CAMERA, POSES, halfView, drift, fallPose, fallDiameter } from './pose.js';
 import { sample, make, hit, release, step as stepParticles } from './particles.js';
+import { again } from './again.js';
 
 const BASE = (document.currentScript && document.currentScript.src) ? new URL('../models/', document.currentScript.src).href : '/assets/models/';
 // Calm and Off (boot.js data-motion): a still render, posed, that neither drifts nor turns to the pointer. Asked each
@@ -77,10 +78,11 @@ const GEOMETRY = { onyx: 'scam', scam: 'scam', virus: 'virus', malware: 'malware
 
 /* ------------------------------------------------------------- models */
 
+// The model and the studios are asked for again when a request fails or does not answer (again.js).
 const loader = new GLTFLoader();
 const models = new Map();
 const model = (name) => {
-  if (!models.has(name)) models.set(name, loader.loadAsync(`${BASE}${name}.glb`).then((g) => g.scene));
+  if (!models.has(name)) models.set(name, again(() => loader.loadAsync(`${BASE}${name}.glb`)).then((g) => g.scene));
   return models.get(name);
 };
 
@@ -152,7 +154,7 @@ const studio = (name) => {
     }));
   }
   if (!studios.has(name)) {
-    studios.set(name, new HDRLoader().loadAsync(`${BASE}studio-${name}.hdr`).then(async (tex) => {
+    studios.set(name, again(() => new HDRLoader().loadAsync(`${BASE}studio-${name}.hdr`)).then(async (tex) => {
       const p = await prefilterer(tex.image.width / 4);
       const t = performance.now();
       const env = p.fromEquirectangular(tex).texture;
