@@ -48,6 +48,52 @@ const FALL = [0.02, 0.1, 0.18, 0.26, 0.34, 0.42, 0.5, 0.58, 0.66, 0.74, 0.82, 0.
 
 const STAGE = "document.querySelector('[data-flip] .flip__stage')";
 
+// Run in every page before its own scripts: what the page fetched and when each answer and body arrived, and what
+// happened to its WebGL contexts, so a mask that is not ready says where its build stopped.
+const WATCH = `(() => {
+  const d = window.__m3 = { fetches: [], gl: [], lost: [], errors: [] };
+  const now = () => Math.round(performance.now());
+  const f = window.fetch;
+  window.fetch = function (u) {
+    const e = { url: String((u && u.url) || u).replace(location.origin, ''), t: now() };
+    d.fetches.push(e);
+    return f.apply(this, arguments).then((r) => { e.status = r.status; e.head = now(); r.clone().arrayBuffer().then(() => { e.body = now(); }, (x) => { e.bodyErr = String(x); }); return r; }, (x) => { e.err = String(x); throw x; });
+  };
+  const g = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (type) {
+    if (/webgl/.test(type) && !this.__m3) {
+      this.__m3 = true;
+      const c = { type, t: now() };
+      d.gl.push(c);
+      this.addEventListener('webglcontextcreationerror', (e) => { c.error = e.statusMessage || 'creation error'; });
+      this.addEventListener('webglcontextlost', () => { d.lost.push(now()); });
+      this.addEventListener('webglcontextrestored', () => { d.lost.push('restored ' + now()); });
+      const ctx = g.apply(this, arguments);
+      c.ok = Boolean(ctx);
+      return ctx;
+    }
+    return g.apply(this, arguments);
+  };
+  addEventListener('error', (e) => d.errors.push(String(e.message)));
+  addEventListener('unhandledrejection', (e) => d.errors.push('rejection ' + String(e.reason && (e.reason.stack || e.reason))));
+})()`;
+/** Runs in the page: where the colours mask's build is, for a mask not ready in time. */
+const STUCK = `(async () => {
+  const st = ${STAGE};
+  const s = window.SentinelMask3D.state(st);
+  const t0 = s.ticks;
+  await new Promise((r) => setTimeout(r, 1000));
+  const img = st.querySelector('img.is-on');
+  return {
+    now: Math.round(performance.now()), visibility: document.visibilityState, ticksIn1s: window.SentinelMask3D.state(st).ticks - t0,
+    parallel: s.parallel, builds: s.builds, masksDrawing: window.SentinelMask3D.state().masks.map((m) => m.kind + ' ' + m.draws),
+    stageMask: s.masks.length, canvas: Boolean(st.querySelector('canvas')),
+    still: img ? { src: img.getAttribute('src').split('/').pop(), loaded: img.complete && img.naturalWidth > 0, opacity: getComputedStyle(img).opacity } : null,
+    resources: performance.getEntriesByType('resource').filter((e) => /\\.(glb|hdr|js)$/.test(e.name)).map((e) => e.name.split('/').pop() + ' ' + Math.round(e.startTime) + '-' + Math.round(e.responseEnd)),
+    watch: window.__m3 || null
+  };
+})()`;
+
 /** Runs in the page: goes to p, waits for the mask to catch up and stop changing, and says what it draws. */
 const LOOK = `(async (p) => {
   const f = document.querySelector('[data-flip]');
@@ -263,6 +309,13 @@ async function checkFlip() {
   try {
     const { sessionId: s } = await openPage(browser);
     await browser.send('Performance.enable', {}, s);
+    await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: WATCH }, s);
+    // What the browser itself said (WebGL warnings, a lost context, a failed load), kept per page for a mask not ready.
+    let said = [];
+    browser.on('Log.entryAdded', (p) => said.push(`${p.entry.level} ${p.entry.source}: ${p.entry.text}`.slice(0, 300)));
+    browser.on('Runtime.consoleAPICalled', (p) => { if (p.type !== 'log' && p.type !== 'debug') said.push(`console.${p.type}: ${p.args.map((a) => a.value || a.description || '').join(' ')}`.slice(0, 300)); });
+    await browser.send('Log.enable', {}, s);
+    await browser.send('Runtime.enable', {}, s);
     const ev = (expr) => evalIn(browser, s, expr);
     const stops = async () => { const out = []; for (const stop of STOPS) out.push(await ev(`(${LOOK})(${stop.p})`)); return out; };
     for (const x of SETUPS) {
@@ -273,6 +326,8 @@ async function checkFlip() {
       await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: x.scheme }, { name: 'prefers-reduced-motion', value: x.motion }] }, s);
       await goto(browser, s, `${files.base}/robots.txt`);
       await ev(`(() => { localStorage.setItem('sentinel:theme', '${x.scheme}'); ${x.accent === 'gold' ? "localStorage.removeItem('sentinel:accent')" : `localStorage.setItem('sentinel:accent', '${x.accent}')`}; return true; })()`);
+      said = [];
+      const served = files.log.length;
       await goto(browser, s, `${files.base}/index.html`, `window.SentinelMask3D && ${STAGE}`);
       // Every stylesheet really applied. Run 49397369207 measured a page whose sentinel.css had not arrived from the
       // local server (no status colours, no nav, the mask's canvas stretched without its size), and failed the metal
@@ -289,21 +344,22 @@ async function checkFlip() {
       const still2 = await ev(unstyled);
       if (still2.length) { result(`flip: ${x.id}: the page's stylesheets load`, false, `not applied after opening the page three times: ${still2.join(' ')}`); continue; }
       if (reopened.length) result(`flip: ${x.id}: the page's stylesheets load (opened again: ${reopened.join('; ')} had not)`, true);
-      // Ready: the model loaded and its shaders built. Run 50667808449 (round 1 of 3, phone-light-sapphire) never got
-      // there in 40 s while the same setup did in rounds 2 and 3: like a stylesheet, the page is opened once more, and it
-      // is said so in the result. Not ready twice fails.
-      const waitReady = async () => {
-        await ev(`document.querySelector('[data-flip]').scrollIntoView({ behavior: 'instant' }); true`);
-        for (let i = 0; i < 160; i++) { if (await ev(`${STAGE}.classList.contains('mask3d--ready')`)) return true; await sleep(250); }
-        return false;
-      };
-      let ready = await waitReady();
+      // Ready: the model loaded and its shaders built, in about 3 s on a runner. Run 50667808449 (round 1 of 3,
+      // phone-light-sapphire) was not ready in 40 s; the page is not opened again for it (1.22.8 did): a mask that is
+      // not ready is the page's fault (mask3d.js now asks again for a model that failed or did not answer, again.js).
+      // Not ready, the result says where the build stopped, what the page fetched and the server served, what the
+      // browser said, and keeps a picture of what a person sees there.
+      await ev(`document.querySelector('[data-flip]').scrollIntoView({ behavior: 'instant' }); true`);
+      let ready = false;
+      for (let i = 0; i < 160 && !ready; i++) { ready = await ev(`${STAGE}.classList.contains('mask3d--ready')`); if (!ready) await sleep(250); }
       if (!ready) {
-        await goto(browser, s, `${files.base}/index.html`, `window.SentinelMask3D && ${STAGE}`);
-        ready = await waitReady();
-        if (ready) result(`flip: ${x.id}: the colours mask is drawn in 3D (opened again: not ready in 40 s the first time)`, true);
+        const at = await ev(STUCK).catch((e) => ({ error: String(e) }));
+        await shot(browser, s, `flip-${x.id}-not-ready`);
+        result(`flip: ${x.id}: the colours mask is drawn in 3D`, false, ['no mask3d--ready on the colours stage after 40 s', `page: ${JSON.stringify(at)}`, `served: ${files.log.slice(served).join(' ')}`, `browser said: ${said.join(' | ') || 'nothing'}`]);
+        continue;
       }
-      if (!ready) { result(`flip: ${x.id}: the colours mask is drawn in 3D`, false, 'no mask3d--ready on the colours stage after 40 s, twice'); continue; }
+      // How long each mask's build took (ms by step), for the record: how far from the 40 s a ready mask was.
+      console.log(`      ${x.id} builds: ${JSON.stringify(await ev('window.SentinelMask3D.state().builds'))}`);
       await sleep(600);
 
       const got = await stops();
