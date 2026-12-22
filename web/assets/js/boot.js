@@ -223,6 +223,13 @@ document.documentElement.classList.add('js');
   // The system setting changed, or another tab chose: this page follows at once.
   if (sys && sys.addEventListener) sys.addEventListener('change', apply);
   addEventListener('storage', function (ev) { if (ev.key === 'sentinel:motion' || ev.key === 'sentinel:scan-effect') apply(); });
+  // A page arriving by a link stays pressable while it is uncovered (sentinel.css, html.vt-arrive).
+  addEventListener('pagereveal', function (ev) {
+    if (!ev.viewTransition || root.dataset.motion === 'off') return;
+    var over = function () { root.classList.remove('vt-arrive'); };
+    root.classList.add('vt-arrive');
+    ev.viewTransition.finished.then(over, over);
+  });
   window.SentinelMotionLevel = { get: get, set: set, scanEffect: scanEffect, setScanEffect: setScanEffect, system: system, control: control, glide: glide };
 })();
 

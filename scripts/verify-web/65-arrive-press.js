@@ -1,8 +1,8 @@
 'use strict';
 /**
  * arrive-press  A press while a page is still arriving reaches what is under the pointer. Every page is uncovered over
- *               0.7 s (sentinel.css @view-transition), and Chrome lays its picture of the page over the page itself while
- *               it does: a picture that takes the pointer swallows the press. Real link clicks between real pages (public,
+ *               0.7 s (sentinel.css @view-transition), and an element in a view transition takes no press until it is
+ *               over: with the new page itself in it, every press in that time was lost. Real link clicks between real pages (public,
  *               sign-in, and out of the app), then a real press at several moments; also a tab's panels on the home page and the
  *               app's own wipe. Chrome skips the animation on some visits, cache or no cache (runs 51188944616 and
  *               51190221865), and a press then always lands: so each moment is tried until the animation did run under
