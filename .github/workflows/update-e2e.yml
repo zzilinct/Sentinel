@@ -17,7 +17,7 @@ on:
     types: [completed]
   push:
     branches: ['work/e2e**']
-    paths: ['scripts/update-e2e.ps1', 'scripts/update-feed.js', '.github/workflows/update-e2e.yml', 'desktop/src/updater.js']
+    paths: ['scripts/update-e2e.ps1', 'scripts/update-feed.js', '.github/workflows/update-e2e.yml', 'desktop/src/updater.js', 'desktop/build/installer.nsh']
 
 permissions:
   contents: read

@@ -589,6 +589,15 @@ test('the updater installs the file it downloaded, into its own folder, and noti
   assert.doesNotMatch(read('desktop/build/installer.nsh'), /RMDir \/r "\$INSTDIR"(\s|$)/, 'never the whole install folder');
 });
 
+// Run 50686032593: one Sentinel process was left, electron-builder's own check did not count it, and the installer went on
+// over locked files. Proved end to end by scripts/update-e2e.ps1 -Broken.
+test('the installer waits until Sentinel.exe is free, and changes nothing when it never is', () => {
+  const nsh = read('desktop/build/installer.nsh');
+  const check = nsh.slice(nsh.indexOf('!macro customCheckAppRunning'), nsh.indexOf('!macro customUnInstall'));
+  assert.match(check, /!insertmacro sentinelInUse \$R0[\s\S]*\$\{loop\}[\s\S]*SetErrorLevel 2\s+Quit/);
+  assert.doesNotMatch(nsh.replace(/^;.*$/gm, ''), /\)\.Count/, 'empty for exactly one process in Windows PowerShell');
+});
+
 test('uninstalling leaves no startup entry, no downloaded updates and no uninstaller; an installed update clears its download', () => {
   const nsh = read('desktop/build/installer.nsh');
   const un = nsh.slice(nsh.indexOf('!macro customUnInstall'));
