@@ -106,7 +106,7 @@ Get-Process RobloxPlayerBeta -ErrorAction SilentlyContinue | Stop-Process -Force
 Start-Sleep 3
 
 # 3. A game Windows shows as black: the app says it cannot see it, not that the chat is closed.
-Say "A black game in front: $(Fake 'RobloxPlayerBeta' 'roblox.html?black')"
+Say "A black game in front: $(Fake 'RobloxPlayerBeta' 'roblox.html?black' $true)"
 # Full screen: Chrome draws its title bar inside its window, where the chat box of a real game would be.
 [K]::Tap(0x7A)
 $black = Until 25 { (Chat).seen.blind -eq 'roblox' }

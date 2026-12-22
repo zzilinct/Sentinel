@@ -258,22 +258,24 @@ function KeyboardDismiss($part) {
   return $r
 }
 # Something drawn on screen below the title bar: a stand-in Chrome sometimes shows its window and never paints the page
-# (Roblox read nothing from a blank white window), so a blank one is started again.
-function Painted {
+# (Roblox read nothing from a blank white window), so a blank one is started again. A page meant to be all black
+# ($dark) is painted when it is black: taken for blank, a good one was closed and the next came up white (run 50711516629).
+function Painted($dark) {
   $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
   $bmp = New-Object System.Drawing.Bitmap $b.Width, $b.Height
   $g = [System.Drawing.Graphics]::FromImage($bmp); $g.CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
   $colours = @{}
   for ($y = 60; $y -lt $b.Height - 60; $y += 6) { for ($x = 0; $x -lt $b.Width; $x += 6) { $colours[$bmp.GetPixel($x, $y).ToArgb()] = 1 } }
-  $g.Dispose(); $bmp.Dispose()
+  $mid = $bmp.GetPixel([int]($b.Width / 2), [int]($b.Height / 2)); $g.Dispose(); $bmp.Dispose()
+  if ($dark) { return ($mid.R + $mid.G + $mid.B) -lt 24 }
   return $colours.Count -gt 1
 }
-function Fake($name, $page) {
+function Fake($name, $page, $dark = $false) {
   for ($try = 1; $try -le 2; $try++) {
     $fp = Start-Process "$chromeDir\$name.exe" -ArgumentList '--no-first-run', '--no-default-browser-check', "--user-data-dir=$env:RUNNER_TEMP\$name-profile", '--start-maximized', "--app=http://127.0.0.1:47910/$page" -PassThru
     Start-Sleep 8
     $r = Front $name
-    if ($r -and (Until 15 { Painted })) { return $true }
+    if ($r -and (Until 15 { Painted $dark })) { return $true }
     if ($r) { Say "  $name's window stayed blank (try $try)"; Shot "blank-$name" } else { FakeDiag $name $fp $page }
     if ($try -lt 2) { Get-Process $name -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 3 }
   }

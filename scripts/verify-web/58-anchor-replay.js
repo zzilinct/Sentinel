@@ -56,7 +56,11 @@ async function checkAnchorReplay() {
   const urls = [...[...POPULAR].slice(0, FRONT_PAGES).map((d) => `https://${d}/`), ...DEEP];
   const pages = [];
   for (let i = 0; i < urls.length; i += 8) pages.push(...await Promise.all(urls.slice(i, i + 8).map(page)));
+  // A page that did not answer is asked once more: one busy site can hold a third of all the links.
+  const missed = urls.map((u, i) => i).filter((i) => !pages[i]);
+  for (let i = 0; i < missed.length; i += 8) await Promise.all(missed.slice(i, i + 8).map(async (n) => { pages[n] = await page(urls[n]); }));
   let read = 0;
+  const perPage = {};
   let compared = 0;
   const hits = [];
   for (const p of pages.filter(Boolean)) {
@@ -66,16 +70,20 @@ async function checkAnchorReplay() {
       // As the hover does: a link within the site in front is never looked at.
       if (new URL(a.href).hostname === host) continue;
       compared++;
+      perPage[p.at] = (perPage[p.at] || 0) + 1;
       const real = analyze(a.href);
       const m = shownVersusReal(a.text, a.href, Boolean(real && isWellKnown(real, POPULAR)));
       if (m) hits.push({ page: p.at, text: a.text.slice(0, 120), href: a.href.slice(0, 300), shown: m.shown, real: m.real, brand: Boolean(m.brand) });
     }
   }
-  fs.writeFileSync(path.join(OUT, 'anchor-replay.json'), JSON.stringify({ pagesAsked: urls.length, pagesRead: read, compared, hits }, null, 2));
+  fs.writeFileSync(path.join(OUT, 'anchor-replay.json'), JSON.stringify({ pagesAsked: urls.length, pagesRead: read, compared, perPage, notRead: urls.filter((u, i) => !pages[i]), hits }, null, 2));
   for (const h of hits.slice(0, 40)) console.log(`  hit: "${h.text}" -> ${h.href} (on ${h.page})`);
-  // Too few links read is not a pass: blocked or empty pages prove nothing.
+  console.log(`  most links: ${Object.entries(perPage).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([u, n]) => `${n} ${u}`).join(', ')}`);
+  console.log(`  pages of links not read: ${DEEP.filter((u) => !pages[urls.indexOf(u)]).join(', ') || 'none'}`);
+  // Too few links read is not a pass: blocked or empty pages prove nothing. The sites decide how many there are
+  // (3166 to 4983 over eight runs), so the floor is under what is left when one or two of the biggest are away.
   result('anchor-replay: real links from real pages, compared as a hover would, raise no false "shows one site, opens another"',
-    read >= 90 && compared >= 4000 && hits.length === 0, `${read} of ${urls.length} pages read, ${compared} links to other sites compared, ${hits.length} flagged`);
+    read >= 90 && compared >= 2500 && hits.length === 0, `${read} of ${urls.length} pages read, ${compared} links to other sites compared, ${hits.length} flagged`);
 }
 
 module.exports = checkAnchorReplay;
