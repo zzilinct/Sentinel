@@ -1,5 +1,6 @@
 # Which window or call keeps the first look waiting. Temporary.
 param([string]$Mode)   # on: live scanning on; off: Sentinel without it; none: no Sentinel at all
+$ErrorActionPreference = 'Continue'
 $data = "$env:APPDATA\Sentinel"
 if ($Mode -ne 'none') {
   $setup = (Get-ChildItem dist -Filter *.exe | Select-Object -First 1).FullName
@@ -33,30 +34,48 @@ public class K {
   }
 }
 '@
+$dbg = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+"CDB $(Test-Path $dbg)"
 Start-Process msedge -ArgumentList '--no-first-run', '--start-maximized', '"https://duckduckgo.com/?q=paypal+login+help&ia=web"'
 Start-Sleep 12
 $p = Get-Process msedge | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 $h = $p.MainWindowHandle
 [K]::SetForegroundWindow($h) | Out-Null
+# A second, unrelated reader, loaded and waiting: it asks the same thing at the same moment.
+$go = "$env:TEMP\go"; $dir = "$env:TEMP\dumps"; New-Item -ItemType Directory -Force $dir | Out-Null
+$other = Start-Job -ArgumentList ([long]$h), $go { param($h, $go)
+  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; $AE = [System.Windows.Automation.AutomationElement]
+  $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ClassNameProperty, 'OmniboxViewViews')
+  "OTHER ready"; while (-not (Test-Path $go)) { Start-Sleep -Milliseconds 20 }
+  $t = [Diagnostics.Stopwatch]::StartNew(); $r = $AE::FromHandle([IntPtr]$h); $w = $t.ElapsedMilliseconds
+  $found = $r.FindFirst('Descendants', $cond)
+  "OTHER window $w ms, address bar $($null -ne $found) after $($t.ElapsedMilliseconds) ms" }
+for ($i = 0; $i -lt 60 -and -not $other.HasMoreData; $i++) { Start-Sleep -Milliseconds 250 }
+$readers = @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { (Get-Process -Id $_.ParentProcessId -ErrorAction SilentlyContinue).ProcessName -eq 'Sentinel' } | ForEach-Object { $_.ProcessId })
+$ids = New-Object 'Collections.Generic.HashSet[int]'; Get-Process msedge, Sentinel -ErrorAction SilentlyContinue | ForEach-Object { [void]$ids.Add($_.Id) }
+$log = { Get-ChildItem $data -Recurse -Filter watch.log -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object { Get-Content $_.FullName -TotalCount 12 } }
+New-Item $go -ItemType File | Out-Null
 [K]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero); [K]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero)
 $t0 = [Diagnostics.Stopwatch]::StartNew()
-"TAP $([DateTime]::UtcNow.ToString('HH:mm:ss.fff'))"
-# A second, unrelated reader asks the same thing at the same moment.
-$other = Start-Job -ArgumentList ([long]$h) { param($h)
-  Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; $A = [System.Windows.Automation.AutomationElement]
-  $t = [Diagnostics.Stopwatch]::StartNew(); $r = $A::FromHandle([IntPtr]$h); $a = $t.ElapsedMilliseconds
-  [void]$r.FindFirst('Descendants', (New-Object System.Windows.Automation.PropertyCondition($A::ClassNameProperty, 'OmniboxViewViews')))
-  "OTHER $([DateTime]::UtcNow.ToString('HH:mm:ss.fff')) window $a ms, found after $($t.ElapsedMilliseconds) ms" }
-$log = { Get-ChildItem $data -Recurse -Filter watch.log -ErrorAction SilentlyContinue | Select-Object -First 1 | ForEach-Object { Get-Content $_.FullName -TotalCount 12 } }
-for ($i = 0; $i -lt 8; $i++) {
-  Start-Sleep -Milliseconds 700
-  $ids = New-Object 'Collections.Generic.HashSet[int]'; Get-Process msedge, Sentinel -ErrorAction SilentlyContinue | ForEach-Object { [void]$ids.Add($_.Id) }
-  "ASK at $($t0.ElapsedMilliseconds) ms, first look done: $([bool]((& $log) -match 'first look'))"
+"TAP $([DateTime]::UtcNow.ToString('HH:mm:ss.fff')), readers $($readers -join ' ')"
+$dumped = $false
+while ($t0.ElapsedMilliseconds -lt 20000) {
+  $done = [bool]((& $log) -match 'first look')
+  "ASK at $($t0.ElapsedMilliseconds) ms, first look done: $done, other reader: $($other.State)"
   [K]::Ask($ids) | ForEach-Object { "  WIN $_" }
-  $w = (Get-Process -Id $p.Id).Threads | Where-Object { $_.ThreadState -eq 'Wait' } | Group-Object WaitReason | ForEach-Object { "$($_.Name) $($_.Count)" }
-  "  THREADS $($w -join ', ')"
+  if (($done -or $Mode -ne 'on') -and $other.State -ne 'Running') { break }
+  if (-not $dumped -and $t0.ElapsedMilliseconds -gt 1800 -and (Test-Path $dbg)) {
+    $dumped = $true
+    foreach ($id in @($p.Id) + $readers + @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' AND ParentProcessId=$PID" | ForEach-Object { $_.ProcessId })) {
+      & $dbg -pv -p $id -c ".dump /mA $dir\$id.dmp; qd" | Out-Null; "DUMPED $id at $($t0.ElapsedMilliseconds) ms" }
+  }
+  Start-Sleep -Milliseconds 300
 }
-Get-Process msedge | ForEach-Object { "PROC $($_.Id) $((Get-CimInstance Win32_Process -Filter "ProcessId=$($_.Id)").CommandLine -replace '.*?(--type=[a-z-]+).*', '$1' -replace '^(?!--type).*', 'browser')" }
-Start-Sleep 14
+Start-Sleep 5
 Receive-Job $other
 & $log | ForEach-Object { "WATCH $_" }
+Get-ChildItem $dir -Filter *.dmp | ForEach-Object {
+  "STACKS $($_.BaseName) $(if ($_.BaseName -eq $p.Id) { 'Edge' } elseif ($readers -contains [int]$_.BaseName) { 'Sentinel reader' } else { 'other reader' })"
+  & $dbg -z $_.FullName -y 'srv*C:\sym*https://msdl.microsoft.com/download/symbols' -c '~*kc 30; q' | Where-Object { $_ -match '^\s*\.?\s*\d+\s+Id:|!|^[0-9a-f]+ ' } | ForEach-Object { "  STACK $_" }
+}
+exit 0
