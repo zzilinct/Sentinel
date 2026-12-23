@@ -366,7 +366,16 @@ let running = null;
 // While a refresh is writing, this file exists. Found at start, it means the last refresh was cut off part way
 // (the computer was switched off, the app was killed), and only then is the whole cache worth re-checking.
 const REFRESH_MARKER = config.dbPath === ':memory:' ? null : `${config.dbPath.replace(/\.db$/i, '')}-feeds.refreshing`;
-const mark = (on) => { if (!REFRESH_MARKER) return; try { if (on) require('fs').writeFileSync(REFRESH_MARKER, String(process.pid)); else require('fs').unlinkSync(REFRESH_MARKER); } catch { /* best effort */ } };
+const mark = (on) => { if (!REFRESH_MARKER) return; try { if (on) require('fs').writeFileSync(REFRESH_MARKER, String(process.pid), { flush: true }); else require('fs').unlinkSync(REFRESH_MARKER); } catch { /* best effort */ } };
+
+/** The refresh thread writes without waiting for the disk (feed-worker.js): one save at the end. True when it is all on the disk. */
+function settle() {
+  if (require('worker_threads').isMainThread) return true;
+  try {
+    db.exec('PRAGMA feeds.synchronous = NORMAL');
+    return db.prepare('PRAGMA feeds.wal_checkpoint(TRUNCATE)').get().busy === 0;
+  } catch { return false; }
+}
 
 // Lists no longer read (ThreatFox: abuse.ch now requires a key). What they stored is dropped, so nothing they once
 // named stays marked forever, and their status rows leave the threat-list page.
@@ -412,7 +421,8 @@ async function refreshAll({ log = false, force = false } = {}) {
     return await running;
   } finally {
     running = null;
-    mark(false);
+    // Not saved in full (a reader was in the way): the marker stays, and the next start checks the lists.
+    if (settle()) mark(false);
   }
 }
 

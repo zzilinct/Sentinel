@@ -28,14 +28,14 @@ try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* 
     // from disk again and writes it back, and a fresh install's import was waiting on the disk, not working. Freed
     // when this thread's connection closes below, before the server is told.
     db.exec('PRAGMA feeds.cache_size = -65536');
-    const V = process.env.DIAG_VARIANT || '';   // TEMPORARY, see scripts/diag/import.ps1
-    if (/cache/.test(V)) db.exec('PRAGMA feeds.cache_size = -262144');
-    if (/off/.test(V)) db.exec('PRAGMA feeds.synchronous = OFF');
     // Large transactions grow the log; once folded back into the file it is cut back, not left on disk at its peak.
     db.exec('PRAGMA feeds.journal_size_limit = 16777216');
+    // Windows writes the lists out at its own pace. Pushing every step to the disk made a fresh install's import wait on
+    // the disk for two thirds of its time (109 s against 36 s, measured). A power cut meanwhile can only cost the lists,
+    // which download again: the refresh marker (feeds.js) has them checked, and settle() there saves them at the end.
+    db.exec('PRAGMA feeds.synchronous = OFF');
     const feeds = require('./feeds');
     const results = await feeds.refreshAll({ log: Boolean(workerData && workerData.log), force: Boolean(workerData && workerData.force) });
-    if (/off/.test(V)) { console.log(`MARK import done, saving ${new Date().toISOString()}`); db.exec('PRAGMA feeds.synchronous = NORMAL'); db.prepare('PRAGMA feeds.wal_checkpoint(TRUNCATE)').all(); }
     msg = { ok: true, results, priority: os.getPriority() };
   } catch (err) {
     msg = { ok: false, error: String(err && err.message || err) };
