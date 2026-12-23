@@ -30,7 +30,7 @@ const APP = (over) => `(() => {
 const IN_VIEW = `(() => { const h = document.querySelector('[data-out] [data-result] h2'), n = document.querySelector('[data-out] .next-steps li');
   const bar = matchMedia('(max-width: 900px)').matches ? document.querySelector('.side').offsetHeight : 0; const box = (e) => e && e.getBoundingClientRect();
   return { heading: Math.round(box(h).top), firstStep: n ? Math.round(box(n).bottom) : null, screen: innerHeight - bar, focus: document.activeElement === h }; })()`;
-const GUARD = `(() => { const g = document.querySelector('.guard'), r = g.getBoundingClientRect(), b = document.querySelector('.scanbox').getBoundingClientRect(); return { tone: g.dataset.guard, says: g.querySelector('h2').textContent, act: (g.querySelector('.guard__go') || {}).textContent, bottom: Math.round(r.bottom), aboveBox: r.bottom <= b.top, screen: innerHeight }; })()`;
+const GUARD = `(() => { const g = document.querySelector('.guard'), r = g.getBoundingClientRect(), b = document.querySelector('.scanbox').getBoundingClientRect(); return { tone: g.dataset.guard, says: g.querySelector('h2').textContent, body: g.querySelector('p').textContent, act: (g.querySelector('.guard__go') || {}).textContent, bottom: Math.round(r.bottom), aboveBox: r.bottom <= b.top, screen: innerHeight }; })()`;
 
 async function checkPeople() {
   const server = await startServer('people');
@@ -175,9 +175,11 @@ async function checkPeople() {
         /* ------------------------------------------ the Windows app's Overview */
         for (const [name, over] of [['on', {}], ['live-off', { live: { supported: true, enabled: false } }], ['all-off', { live: { supported: true, enabled: false }, downloads: { active: false }, defense: { supported: true, active: false } }],
           ['used-up', { live: { supported: true, enabled: true, active: false, reason: 'Live hours for this week are used up' } }]]) {
-          for (const plan of name === 'on' ? ['free', 'max'] : ['max']) {
+          for (const plan of name === 'on' || name === 'used-up' ? ['free', 'max'] : ['max']) {
             await api('/billing/plan', { plan });
-            const { identifier } = await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: APP(over) }, s);
+            // On Free the real app never starts download protection (desktop/src/downloads.js).
+            const real = plan === 'free' ? { ...over, downloads: { active: false, reason: 'Download protection is part of Pro, Max and Ultimate' } } : over;
+            const { identifier } = await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: APP(real) }, s);
             await goto(browser, s, `${base}/app`, "document.querySelector('#view .view:not([data-shell=\"\"]) h1')");
             await run("localStorage.setItem('sentinel:first-choices', '1')");
             await goto(browser, s, `${base}/app`, "document.querySelector('#view .view:not([data-shell=\"\"]) h1')");
@@ -195,9 +197,13 @@ async function checkPeople() {
     result('people: no step of any walk logged an error', seen.every((f) => !f.errors.length), seen.flatMap((f) => f.errors));
     const at = (f) => `${f.size} ${f.theme}`;
     result('people: "am I protected?" is answered first, above the box, on the first screen', seen.every((f) => f.guard.aboveBox && f.guard.bottom < f.guard.screen), seen.map((f) => [at(f), f.guard]));
-    const TONES = { 'guard on free': 'ok', 'guard on max': 'ok', 'guard live-off max': 'warn', 'guard all-off max': 'off', 'guard used-up max': 'warn' };
+    const TONES = { 'guard on free': 'part', 'guard used-up free': 'warn', 'guard on max': 'ok', 'guard live-off max': 'warn', 'guard all-off max': 'off', 'guard used-up max': 'warn' };
     result('people: in the Windows app the answer is what is running, and never "protected" when something is off', seen.every((f) => Object.entries(TONES).every(([k, tone]) => f[k].tone === tone && f[k].aboveBox)), seen.map((f) => [at(f), ...Object.keys(TONES).map((k) => f[k])]));
     const inView = (v) => v.heading >= 0 && v.firstStep !== null && v.firstStep <= v.screen && v.focus;
+    result('people: on the Free plan the card says what Free gets: sites for 15 minutes a week, new programs, no downloads, and never "You are protected"', seen.every((f) => {
+      const [is, spent] = [f['guard on free'], f['guard used-up free']];
+      return /^Sentinel is on, within the Free plan$/.test(is.says) && /sites you open for 15 minutes a week, and watches new programs\. Download protection is not in this plan/.test(is.body) && /Sites are not being checked/.test(spent.says) && /15 minutes of site checks are used/.test(spent.body);
+    }), seen.map((f) => [at(f), f['guard on free'], f['guard used-up free']]));
     result('people: a bad text, file and link each show the verdict and the first thing to do without scrolling', seen.every((f) => inView(f['text in view']) && inView(f['file in view']) && inView(f['link in view'])), seen.map((f) => [at(f), f['text in view'], f['file in view'], f['link in view']]));
     result('people: a listed link names the list that has it, beside what was not checked', seen.every((f) => /Sentinel.s own threat list names this address/.test(f['link words']) && !/Threat lists name this address/.test(f['link words'])), seen.map((f) => f['link words'].slice(0, 600)));
     result('people: in a browser a bad file\'s advice never sends anyone to the Windows app\'s Defense', seen.every((f) => /Delete it\./.test(f['file words']) && !/quarantine/.test(f['file words'])), seen.map((f) => f['file words'].slice(0, 600)));

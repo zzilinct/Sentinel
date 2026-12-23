@@ -1060,30 +1060,40 @@
       </ul>`;
   }
 
-  /** "Am I protected right now?", answered from what the Windows app says is running, never from what a plan includes. */
-  function guardSays(info) {
+  /** "Am I protected right now?", answered from what the Windows app says is running, never from what a plan includes. A plan
+   * only takes away: without download protection (Free) the answer is never "You are protected", names no downloads, says
+   * how long sites are checked for, and offers no switch that would refuse. usedFast is this week's fast minutes. */
+  function guardSays(info, plan, usedFast) {
     if (!info) return ['unknown', 'The Sentinel app did not answer', 'It could not say what it is watching. Open Live protection to try again.', 'Open', '/app/protection'];
     const live = info.live || {};
-    const watched = [info.downloads && info.downloads.active && 'new downloads', info.defense && info.defense.active && 'new programs'].filter(Boolean);
+    const downloads = plan.features.liveScanning;
+    const weekly = plan.limits.fastMinutes;
+    const watched = [downloads && info.downloads && info.downloads.active && 'new downloads', info.defense && info.defense.active && 'new programs'].filter(Boolean);
     const list = (words) => words.join(', ').replace(/, ([^,]*)$/, ' and $1');
     const also = list(watched);
-    const missing = [!(info.downloads && info.downloads.active) && 'Download protection', info.defense && info.defense.supported !== false && !info.defense.active && 'Defense'].filter(Boolean);
+    const missing = [downloads && !(info.downloads && info.downloads.active) && 'Download protection', info.defense && info.defense.supported !== false && !info.defense.active && 'Defense'].filter(Boolean);
+    if (!downloads && live.enabled && (/used up/.test(live.reason || '') || (weekly !== null && usedFast >= weekly))) {
+      return ['warn', 'Sites are not being checked', `This week's ${weekly} minutes of site checks are used.${also ? ` Sentinel is still watching ${also}.` : ''}`, 'See why', '/app/protection'];
+    }
     if (live.enabled && live.active === false && live.reason && live.reason !== 'Starting') {
       return ['warn', 'Live scanning is not running', `${live.reason.replace(/\.?$/, '.')}${also ? ` Sentinel is still watching ${also}.` : ''}`, 'See why', '/app/protection'];
     }
+    if (!downloads && live.enabled && !missing.length) {
+      return ['part', 'Sentinel is on, within the Free plan', `It checks the sites you open for ${weekly} minutes a week${also ? `, and watches ${also}` : ''}. Download protection is not in this plan.`, 'Manage', '/app/protection'];
+    }
     if (live.enabled && !missing.length) return ['ok', 'You are protected', `Sentinel is watching ${list(['the sites you open', ...watched])}.`, 'Manage', '/app/protection'];
-    if (live.enabled) return ['warn', `${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} off`, `Sentinel is still watching ${list(['the sites you open', ...watched])}.`, 'Turn on', '/app/settings#protection'];
+    if (live.enabled) return ['warn', `${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} off`, downloads ? `Sentinel is still watching ${list(['the sites you open', ...watched])}.` : `Sentinel still checks the sites you open, for ${weekly} minutes a week.`, 'Turn on', '/app/settings#protection'];
     if (watched.length) return ['warn', 'Sites are not being checked', `Live scanning is off. Sentinel is still watching ${also}.`, live.supported ? 'live' : 'Open', '/app/protection'];
-    return ['off', 'You are not protected right now', 'Live scanning, Download protection and Defense are all off.', live.supported ? 'live' : 'Open', '/app/protection'];
+    return ['off', 'You are not protected right now', downloads ? 'Live scanning, Download protection and Defense are all off.' : 'Live scanning and Defense are both off.', live.supported ? 'live' : 'Open', '/app/protection'];
   }
 
   /** The Overview's first card. In a browser it is the template's own; the Windows app's words replace it and follow the app. */
   function wireGuard(card) {
     if (!desktop || !card) return;
-    const SEAL = { ok: 'm6.5 12.5 3.5 3.5 7.5-8', warn: 'M12 6.5v7M12 17v.01', off: 'm8 8 8 8M16 8l-8 8', unknown: 'M8 12h8' };
+    const SEAL = { part: 'M12 5.5 17 7.5v4c0 3.2-2 5.6-5 7-3-1.4-5-3.8-5-7v-4z', ok: 'm6.5 12.5 3.5 3.5 7.5-8', warn: 'M12 6.5v7M12 17v.01', off: 'm8 8 8 8M16 8l-8 8', unknown: 'M8 12h8' };
     let shown = '';
     const paint = () => {
-      const said = guardSays(state.desktopInfo);
+      const said = guardSays(state.desktopInfo, plan(), usage().fastMinutes.used);
       // The same answer is not drawn again: it would take the focus off its button and be read out once more.
       if (shown === said.join()) return;
       shown = said.join();
