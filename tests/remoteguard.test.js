@@ -84,7 +84,8 @@ test('the shield closes a window only by asking it to close, and only when the p
   assert.match(main, /if \(action === 'close-page'\) \{[\s\S]{0,120}watch\.closeBrowser\(\)/);
   assert.match(main, /handle\('sentinel:guard-action', [^\n]*trustedLocal\);/, 'only Sentinel\'s own page can ask');
   assert.equal((main.match(/watch\.closeBrowser\(/g) || []).length, 1, 'closed from one place only');
-  assert.equal((main.match(/endTask\(\[/g) || []).length, 2, 'programs are ended in two places, both behind buttons');
+  assert.equal((main.match(/endTask\(\[/g) || []).length, 3, 'programs are ended in three places: two behind buttons here, and the ransomware guard');
+  assert.match(main, /endTree: \(pid\) => endTask\(\['\/PID', String\(pid\)\]\)/, 'the third ends only the paused program it is given (ransomguard.test.js says when)');
   assert.match(main, /if \(!watch\.status\(\)\.window && await fullscreenInFront\(\)\)/, 'never over a game');
   // The helper that lists browsers looks for these programs too: no new process or timer.
   assert.match(main, /others: \{ names: remoteguard\.PROCESS_NAMES/);
