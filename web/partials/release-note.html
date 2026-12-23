@@ -1,29 +1,23 @@
-<!-- Generated from changelog/1.22.9.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.22.9">
+<!-- Generated from changelog/1.22.10.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.22.10">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.22.9 Argus</h2>
-    <p class="relnote__lead">Updates that recover, and a mask that asks again.</p>
+    <h2 id="relnote-title">New in Sentinel 1.22.10 Argus</h2>
+    <p class="relnote__lead">Presses that land, and an installer that waits.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
       <div class="relnote__groups">
         <section>
-          <h3>Updates</h3>
+          <h3>Website and app</h3>
           <ul>
-            <li>If Sentinel goes back to the last good version and that return does not take, it now tries again, up to 3 times, instead of forgetting it.</li>
-            <li>Sentinel no longer writes an "updated to" line in its log when the update did not happen.</li>
+            <li>A press made while the page change animation played was lost. It now reaches the new page. The look is unchanged.</li>
           </ul>
         </section>
         <section>
-          <h3>Home page</h3>
+          <h3>Windows installer</h3>
           <ul>
-            <li>The 3D mask now asks again for its model and studio files when a request fails or gets no answer in 30 seconds. If it still fails after 3 tries, the still pictures stay.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Behind the scenes</h3>
-          <ul>
-            <li>Our end to end checks now run with Windows real-time protection and script scanning on where that is being tested, and a new check covers the menu video on Windows.</li>
+            <li>The installer now waits, up to 2 minutes, until Sentinel's program file is free before replacing it. Before, a leftover process could be missed and going back to the last good version did not take.</li>
+            <li>In a silent update, if the file never becomes free, the installer changes nothing.</li>
           </ul>
         </section>
       </div>

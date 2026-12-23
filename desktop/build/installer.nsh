@@ -34,7 +34,8 @@
 ; Wait until no process runs from Sentinel.exe before touching a file.
 ;
 ; Sentinel's scanner writes the threat lists to disk in bulk. Ended in the middle of that, Windows keeps the process
-; until the write is finished: up to 31 seconds were measured on CI, all other processes long gone. electron-builder's
+; until the write is finished: it did so when the failure was reproduced on CI (up to 31 seconds), all other processes
+; long gone. electron-builder's
 ; own check counts processes with (...).Count, which is empty in Windows PowerShell for exactly one, so that last
 ; process was "not running": the old files were locked, stayed, and the version being replaced was started again.
 ; The question asked here is the one that matters: can Sentinel.exe be written? (32 = in use by another process.)

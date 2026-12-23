@@ -156,9 +156,9 @@ function reviewGuard() {
   const g = store.get('updateGuard', null);
   if (!g) { dropLastGood(); return; }   // nothing to watch: a way back that was used leaves its copy to be removed
   if (g.bad !== app.getVersion()) { dropGuard(); return; }   // the update did not take, the return did, or another version is running
-  // Still the bad version after its installer ran: the return did not take. On CI the scanner, ended in the middle of
-  // writing the threat lists, held the old files for 40 seconds and the installer did not see it (installers since
-  // wait for it: build/installer.nsh customCheckAppRunning). Tried again, a few times, never left to chance.
+  // Still the bad version after its installer ran: the return did not take. When the failure was reproduced,
+  // the scanner, ended in the middle of writing the threat lists, held the old files (up to 31 seconds) and the
+  // installer did not see it (installers since wait for it: build/installer.nsh customCheckAppRunning). Tried again, a few times, never left to chance.
   if (g.returning) {
     if (g.returning >= MAX_RETURNS) { log(`not going back to ${g.good}: the return did not take ${g.returning} times`); dropGuard(); return; }
     log(`the return to ${g.good} did not take: this copy is still ${g.bad}. Trying again`);
