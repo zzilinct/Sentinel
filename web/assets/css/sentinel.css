@@ -715,10 +715,10 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 .faq details { border-bottom: 1px solid var(--line); }
 .faq summary { list-style: none; cursor: pointer; padding: 24px 0; display: flex; justify-content: space-between; gap: 24px; font-size: var(--t-lead); font-weight: 450; }
 .faq summary::-webkit-details-marker { display: none; }
-.faq summary i { position: relative; flex: none; width: 18px; height: 18px; margin-top: 4px; }
-.faq summary i::before, .faq summary i::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; background: var(--gold-300); transition: transform .3s var(--ease); }
-.faq summary i::after { transform: rotate(90deg); }
-.faq details[open] summary i::after { transform: rotate(0); }
+:is(.faq, .kinds) summary i { position: relative; flex: none; width: 18px; height: 18px; margin-top: 4px; }
+:is(.faq, .kinds) summary i::before, :is(.faq, .kinds) summary i::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; background: var(--gold-300); transition: transform var(--dur-panel) var(--ease-in-out); }
+:is(.faq, .kinds) summary i::after { transform: rotate(90deg); }
+:is(.faq details, .kinds)[open] summary i::after { transform: rotate(0); }
 .faq details > div { padding: 0 0 26px; color: var(--text-2); max-width: 70ch; font-size: var(--t-text); }
 
 /* -------------------------------------------------------------------- cta */

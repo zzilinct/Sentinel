@@ -54,7 +54,7 @@ const PUBLIC = [
     ['masks heading', '.sec-masks h2', { text: true }], ['masks 3D', '.plate__art .mask3d__canvas', { canvas: true, n: 3 }], ['severity buttons (they break the mask into particles and back)', '.plate [data-sev]', { n: 9, text: true }],
     ['colour coins', '.colour__pick .swatch', { n: COINS }], ['colour preview', '.colour__crest', { text: true }], ['colour note', '.colour__note', { text: true }],
     ['how heading', '.sec-how h2', { text: true }], ['the figures', '.stat', { n: 4, text: true }],
-    ['every surface', '.sec-everywhere .tile h3', { n: 3, text: true }], ['the sixteen tricks, closed', '.kinds > summary h3', { text: true }], ['the four promises', '.vault__item h3', { n: 4, text: true }], ['practice link', '.try__practice a', { text: true }], ['every plan', '.sec-pricing .btn', { text: true }], ['try modes', '[data-try-mode]', { n: 2, text: true }], ['pricing heading', '.sec-pricing h2', { text: true }],
+    ['every surface', '.sec-everywhere .tile h3', { n: 3, text: true }], ['the sixteen tricks, closed', '.kinds > summary h3', { text: true }], ['the four promises', '.vault__item h3', { n: 4, text: true }], ['practice link', '.try__practice a', { text: true }], ['every plan', '.sec-pricing .btn', { text: true }], ['try options, tucked away', '.try__opts > summary', { text: true }], ['pricing heading', '.sec-pricing h2', { text: true }],
     ['security heading', '.sec-security h2', { text: true }], ['faq heading', '.sec-faq h2', { text: true }],
     ['closing heading', '.sec-cta h2', { text: true }], ['closing mask', '.sec-cta .mask3d--ready .mask3d__canvas', { canvas: true }]
   ]],

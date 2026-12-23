@@ -18,6 +18,7 @@ const MEASURE = `(() => {
   const words = (sel) => { const r = document.createRange(); r.selectNodeContents(document.querySelector(sel)); return box(r); };
   // Everything can be found under a point for a moment, even what lets the pointer through (a canvas laid over the mask did).
   const st = document.createElement('style'); st.textContent = '* { pointer-events: auto !important; }'; document.head.append(st);
+  const shown = [...document.querySelectorAll('.hero .hero__cta .btn')].filter((b) => b.checkVisibility());
   const mask = document.querySelector('[data-hero-mask]'), m = box(mask), over = new Set();
   for (let i = 1; i <= 7; i++) for (let k = 1; k <= 7; k++) {
     const x = m.left + (m.right - m.left) * i / 8, y = m.top + (m.bottom - m.top) * k / 8;
@@ -27,7 +28,7 @@ const MEASURE = `(() => {
   }
   st.remove();
   return { W: innerWidth, H: innerHeight, banner: Boolean(document.querySelector('.prelaunch')), sideways: document.documentElement.scrollWidth - innerWidth, over: [...over],
-    name: words('[data-hero-word]'), h1: words('.hero h1'), cta: box(document.querySelector('.hero__cta .btn')), second: box(document.querySelectorAll('.hero__cta .btn')[1]), fine: box(document.querySelector('.hero__fine')), mask: m };
+    name: words('[data-hero-word]'), h1: words('.hero h1'), main: shown[0].getAttribute('href'), cta: box(shown[0]), second: box(shown[1]), fine: box(document.querySelector('.hero__fine')), mask: m };
 })()`;
 
 function problems(m, phone) {
@@ -36,6 +37,8 @@ function problems(m, phone) {
   if (!m.banner) out.push('no preview notice: the first screen was not measured at its fullest');
   if (m.sideways > 0) out.push(`scrolls sideways by ${m.sideways}`);
   if (m.over.length) out.push(`over the mask: ${m.over.join(', ')}`);
+  // A phone cannot run the Windows app, so its main button is the check.
+  if (m.main !== (m.W <= 860 ? '#try' : '/download')) out.push(`the main button goes to ${m.main}`);
   if (m.name.left < 8 || m.name.right > m.W - 8) out.push('the name is not whole on the screen');
   // 320x568 is the one size where the button does not have to fit; every other must hold it.
   if (m.W >= 360) for (const what of phone ? ['h1', 'cta'] : ['h1', 'cta', 'second', 'fine']) if (!inside(m[what])) out.push(`${what} is not on the first screen: ${Math.round(m[what].top)} to ${Math.round(m[what].bottom)} of ${m.H}`);

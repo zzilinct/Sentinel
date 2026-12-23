@@ -51,11 +51,14 @@
       <h1>See which links are scams <em>before you click</em></h1>
       <p class="hero__lede">Sentinel puts a coloured mask on dangerous search results, emails and downloads, right where you see them.</p>
       <div class="hero__cta">
-        <a class="btn btn--gold btn--lg" href="/download">
+        <a class="btn btn--gold btn--lg only-wide" href="/download">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></svg>
           Download free for Windows
         </a>
-        <a class="btn btn--lg" href="#try">Check a link now</a>
+        <a class="btn btn--lg only-wide" href="#try">Check a link now</a>
+        <!-- A phone cannot run the Windows app: there the way in is the check, and the app is for their computer. -->
+        <a class="btn btn--gold btn--lg only-narrow" href="#try">Check a link now</a>
+        <a class="btn btn--lg only-narrow" href="/download">Get the app for your PC</a>
       </div>
       <ul class="hero__fine"><li>Free plan, no card</li><li>Chrome, Edge, Firefox, Brave and Opera</li><li>No browser add-on needed</li></ul>
     </div>
@@ -159,7 +162,7 @@
       <div class="try" data-reveal>
         <div class="try__copy">
           <h2>Got a link you&rsquo;re <em>not sure about?</em></h2>
-          <p data-try-lede>Paste it here, no account needed. Fast checks it against the known threats and the full checklist in about a second. Delicate also visits the site for you, three times a day.</p>
+          <p data-try-lede>Paste it here, no account needed. Sentinel checks it against the known threats and its full checklist in about a second.</p>
           <div class="try__examples" aria-label="Examples">
             <span class="muted">Try:</span>
             <button type="button" class="chip-q" data-try-example="paypal-account-verify.com/login">paypal-account-verify.com</button>
@@ -174,22 +177,14 @@
             <input name="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a link" aria-label="Link to check" required maxlength="2000">
             <button class="btn btn--gold" type="submit">Check</button>
           </form>
-          <div class="try__opts">
-            <label class="try__model"><span>Model</span>
-              <select data-try-model aria-label="Model">
-                <option value="argus" selected>Argus, the newest</option>
-                <option disabled>Cerberus, planned</option>
-                <option disabled>Talos, planned</option>
-                <option disabled>Heimdall, planned</option>
-                <option disabled>Lokapalas, planned</option>
-              </select>
-            </label>
+          <details class="try__opts">
+            <summary>Options</summary>
             <div class="try__seg" role="group" aria-label="Scan mode">
               <button type="button" class="is-on" data-try-mode="fast" aria-pressed="true">Fast</button>
               <button type="button" data-try-mode="delicate" aria-pressed="false">Delicate</button>
             </div>
             <span class="try__mode-note" data-try-note>Threat lists, the full checklist and known scams, in about a second.</span>
-          </div>
+          </details>
           <div class="try__out" data-try-out aria-live="polite">
             <div class="try__empty">
               <div class="try__masks"><span data-glyph="scam" style="color:var(--red)"></span><span data-glyph="virus" style="color:var(--orange)"></span><span data-glyph="malware" data-status="yellow" style="color:var(--c-ink)"></span></div>
@@ -389,7 +384,7 @@
       </div>
 
       <details class="kinds">
-        <summary><h3>What Sentinel tells apart</h3><span>A mask says which family and how sure Sentinel is. The result also names the specific trick, from the evidence it found, so you know what you are looking at.</span><i></i></summary>
+        <summary><h3>What Sentinel tells apart</h3><span>A mask says which family and how sure Sentinel is. The result also names the specific trick, from the evidence it found, so you know what you are looking at. See all sixteen.</span><i></i></summary>
         <div class="kinds__grid">
         <div class="kind" data-threat="scam">
           <span class="kind__icon" data-kind="phishing"></span>

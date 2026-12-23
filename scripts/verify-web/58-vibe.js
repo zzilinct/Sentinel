@@ -122,7 +122,7 @@ async function checkVibe() {
         const words = r['--text'];
         const status = f.red === L.STATUS[f.scheme].red && f.green === L.STATUS[f.scheme].green;
         if (f.accent === 'gold') return !status || f.text === '' || f.star.toLowerCase() !== '#ffe2b0';
-        return !status || f.text !== words || f.body !== rgb(words) || f.h1 !== rgb(words) || f.star !== r['--star-1'] || (f.scheme === 'dark' && !f.sky);
+        return !status || f.text !== words || f.body !== rgb(words) || f.h1 !== rgb(r['--text-2']) || f.star !== r['--star-1'] || (f.scheme === 'dark' && !f.sky);
       });
       result(`vibe: every colour draws the whole home page in its own words, grounds and stars, dark and light, and the warning colours never move (${size})`, got.length === IDS.length * 2 && !bad.length, { bad, got: got.map((f) => `${f.accent} ${f.scheme}: ${f.text} ${f.star}`) });
       // The top bar is the look's glass (no brown pill over a blue page), and the browser's own bar is the page's ground.

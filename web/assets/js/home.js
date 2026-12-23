@@ -310,10 +310,9 @@
       : { fast: 'Threat lists, the full checklist and known scams, in about a second.',
         delicate: 'Also researches the site: its age, certificate, redirects and page content. Three a day without an account.' };
     if (here) {
-      if (note) note.textContent = NOTES.fast;
       // Delicate would run the same fast check here, so the choice is not offered.
-      const seg = $('.try__seg');
-      if (seg) seg.hidden = true;
+      const opts = $('.try__opts');
+      if (opts) opts.hidden = true;
       const lede = $('[data-try-lede]');
       if (lede) lede.textContent = 'Paste it here. Sentinel’s address checks run right in your browser, so the link is never sent anywhere. The Sentinel app adds the public threat lists, research into the site and live scanning.';
     }
