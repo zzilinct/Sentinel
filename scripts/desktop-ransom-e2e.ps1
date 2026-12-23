@@ -56,18 +56,8 @@ Check 'guard-on' ($s.active -and $s.enabled) "status: $($s | ConvertTo-Json -Com
 $there = @($decoys | Where-Object { (Test-Path -LiteralPath $_) -and ((Get-Item -LiteralPath $_ -Force).Attributes -band [IO.FileAttributes]::Hidden) })
 Check 'decoys-placed' ($there.Count -eq $s.decoys -and $there.Count -gt 0) "hidden decoys: $($there.Count), $((Get-Item -LiteralPath $there[0] -Force).Length) bytes each; the app says $($s.decoys)"
 
-# Settings, as a person reads it: signed in to this computer's own server with an account made here.
-$r = Cdp '127.0.0.1:4782' "(async () => { const post = (p, b) => fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then((x) => x.status); const a = { email: 'ransom-e2e@example.com', password: 'Checkup-Sentinel-2026!' }; return [await post('/api/v1/auth/signup', Object.assign({ firstName: 'Alex', ageConfirmed: true, termsAccepted: true }, a)), await post('/api/v1/auth/login', a)].join(','); })()"
-Check 'signed-in' ($r.value -match ',200$') "sign-up, sign-in: $($r.value)"
-[void](Cdp '127.0.0.1:4782' "(location.href = '/app/settings#ransom-guard', 1)")
-[void](Until 30 { (Cdp '127.0.0.1:4782' "Boolean(document.querySelector('#ransom-guard details'))").value })
-[void](Cdp '127.0.0.1:4782' "(document.querySelector('#ransom-guard details').open = true, document.querySelector('#ransom-guard').scrollIntoView({ block: 'start' }), 1)")
-Start-Sleep 1
-foreach ($t in 'light', 'dark') { [void](Cdp '127.0.0.1:4782' "(document.documentElement.setAttribute('data-theme', '$t'), 1)"); Start-Sleep 1; Shot "settings-$t" }
-$row = (Cdp '127.0.0.1:4782' "(document.querySelector('#ransom-guard') || {}).innerText || ''").value
-Check 'settings-row' ($row -match 'decoy') "Settings says: $($row -replace '\s+', ' ')"
-
 # One program that sets off both guards: one answer, one line in the log, one window.
+# Nobody is signed in yet: neither guard may need an account. Everything after this runs signed in on the Free plan.
 function Fresh($path) { New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null; [IO.File]::WriteAllBytes($path, [IO.File]::ReadAllBytes($tool) + [Text.Encoding]::ASCII.GetBytes("#$(Get-Random)")) }
 function Lines($path) { return @((Info 'defense()').ledger | Where-Object { $_.path -eq $path }) }
 function Alive($path) { return @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $path }).Count }
@@ -103,6 +93,17 @@ Start-Sleep 3; $card = Card; $l = @(Lines $both)
 CloseCard; Start-Sleep 5; $more = Card
 Check 'both-let-run' ($asked -and $n0 -eq 0 -and $caught -and $gone -and $l.Count -eq 1 -and $l[0].label -eq 'Ransomware' -and $l[0].quarantined -and $card -match 'is stopped' -and $more -notmatch 'Photo helper') "asked as it started: $asked, files changed while it waited: $n0; let run, then paused: $caught after $n of 400 files; stopped $gone; lines in the Defense log $($l.Count) ($($l[0].kind), $($l[0].label)); the window: $card; after closing it: '$more'"
 CloseCard
+
+# Settings, as a person reads it: signed in to this computer's own server with an account made here.
+$r = Cdp '127.0.0.1:4782' "(async () => { const post = (p, b) => fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then((x) => x.status); const a = { email: 'ransom-e2e@example.com', password: 'Checkup-Sentinel-2026!' }; return [await post('/api/v1/auth/signup', Object.assign({ firstName: 'Alex', ageConfirmed: true, termsAccepted: true }, a)), await post('/api/v1/auth/login', a)].join(','); })()"
+Check 'signed-in' ($r.value -match ',200$') "sign-up, sign-in: $($r.value)"
+[void](Cdp '127.0.0.1:4782' "(location.href = '/app/settings#ransom-guard', 1)")
+[void](Until 30 { (Cdp '127.0.0.1:4782' "Boolean(document.querySelector('#ransom-guard details'))").value })
+[void](Cdp '127.0.0.1:4782' "(document.querySelector('#ransom-guard details').open = true, document.querySelector('#ransom-guard').scrollIntoView({ block: 'start' }), 1)")
+Start-Sleep 1
+foreach ($t in 'light', 'dark') { [void](Cdp '127.0.0.1:4782' "(document.documentElement.setAttribute('data-theme', '$t'), 1)"); Start-Sleep 1; Shot "settings-$t" }
+$row = (Cdp '127.0.0.1:4782' "(document.querySelector('#ransom-guard') || {}).innerText || ''").value
+Check 'settings-row' ($row -match 'decoy') "Settings says: $($row -replace '\s+', ' ')"
 
 # A program nobody knows scrambles files in the test folder.
 $bad = "$env:LOCALAPPDATA\stranger\stranger.exe"
