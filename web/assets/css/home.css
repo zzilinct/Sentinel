@@ -334,12 +334,11 @@ body:has(.nav) .trio { display: grid; gap: 56px; margin-top: 30px; background: n
   .colour__view .demo-row { padding: 10px 12px; }
   .colour__view .btn { margin-top: 0; }
 }
-}
 
 /* The change itself. A pick opens the new colour as a circle from the gem; gold comes back as a band of light sweeping
    down the page. Both are the browser's view transition: two pictures composited, nothing laid out per frame. */
 html.vt-pick::view-transition-old(root), html.vt-gold::view-transition-old(root) { animation: none; }
-/* The pictures never take a click: a second gem pressed while the first change runs reaches its button. */
+/* The pictures never take the pointer. A press while one opens is boot.js SentinelOpen's. */
 html.vt-pick::view-transition, html.vt-gold::view-transition,
 html.vt-pick::view-transition-group(*), html.vt-gold::view-transition-group(*),
 html.vt-pick::view-transition-image-pair(*), html.vt-gold::view-transition-image-pair(*),

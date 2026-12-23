@@ -20,3 +20,16 @@ test('elements GSAP animates (motion.js) are not placed with the CSS translate, 
   const home = fs.readFileSync(path.join(__dirname, '..', 'web', 'index.html'), 'utf8');
   assert.match(home, /data-hero-mask><span class="arc-drift"><span class="m3"/, 'the drift is not on what GSAP moves');
 });
+
+// A brace too many ends nothing and swallows the rule after it without a word: one in home.css took the first rule of the
+// colour change with it (CI run 51211285116).
+test('every stylesheet closes each block once', () => {
+  for (const file of fs.readdirSync(path.join(__dirname, '..', 'web', 'assets', 'css')).filter((f) => f.endsWith('.css'))) {
+    let depth = 0;
+    for (const [c] of css(file).replace(/\/\*[^]*?\*\/|'[^'\n]*'|"[^"\n]*"/g, '').matchAll(/[{}]/g)) {
+      depth += c === '{' ? 1 : -1;
+      assert.ok(depth >= 0, `${file} closes a block that is not open`);
+    }
+    assert.equal(depth, 0, `${file} leaves a block open`);
+  }
+});

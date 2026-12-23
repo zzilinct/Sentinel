@@ -65,17 +65,16 @@
     // from elsewhere, or with Motion off, is simply drawn.
     // Motion Off (boot.js data-motion, which the system asking for less motion also sets): simply drawn.
     var still = html.dataset.motion === 'off';
-    if (!from || still || !document.startViewTransition || document.visibilityState !== 'visible') { draw(); return; }
+    if (!from || still || !root.SentinelOpen || document.visibilityState !== 'visible') { draw(); return; }
     html.style.setProperty('--look-x', from.x + 'px');
     html.style.setProperty('--look-y', from.y + 'px');
-    html.classList.add('look-vt');
-    // A second press before the first has opened takes over: only the last one clears the class.
+    // A second press before the first has opened takes over: only the last one lets the coin go.
     var mine = ++show.n;
     spots = [].map.call(document.querySelectorAll('.look__coin'), function (c) { var r = c.getBoundingClientRect(); return { c: c, left: r.left, right: r.right, top: r.top, bottom: r.bottom }; });
     heat(document.querySelector('.look__coin:hover'));
     document.addEventListener('pointermove', follow, { passive: true });
-    var done = function () { if (mine === show.n) { html.classList.remove('look-vt'); document.removeEventListener('pointermove', follow); heat(null); spots = []; } };
-    document.startViewTransition(draw).finished.then(done, done);
+    var done = function () { if (mine === show.n) { document.removeEventListener('pointermove', follow); heat(null); spots = []; } };
+    root.SentinelOpen('look-vt', draw).finished.then(done, done);
   }
   show.n = 0;
   /** A record from elsewhere (the Windows app, the account, another tab): kept, and drawn if it changes anything. */

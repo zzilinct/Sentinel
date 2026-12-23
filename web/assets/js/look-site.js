@@ -82,11 +82,9 @@
     } catch (e) { /* this page only */ }
     // The new look opens out of the button (sentinel.css .look-vt); with Motion off, or no view transitions, it is drawn.
     var r = b.getBoundingClientRect();
-    if (html.dataset.motion === 'off' || !document.startViewTransition || document.visibilityState !== 'visible') { draw(); return; }
+    if (html.dataset.motion === 'off' || !window.SentinelOpen || document.visibilityState !== 'visible') { draw(); return; }
     html.style.setProperty('--look-x', (r.left + r.width / 2) + 'px');
     html.style.setProperty('--look-y', (r.top + r.height / 2) + 'px');
-    html.classList.add('look-vt');
-    var done = function () { html.classList.remove('look-vt'); };
-    document.startViewTransition(draw).finished.then(done, done);
+    window.SentinelOpen('look-vt', draw);
   });
 })();

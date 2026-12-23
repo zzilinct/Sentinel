@@ -19,7 +19,7 @@
       <span class="logo__mark" data-glyph="logo"></span>
       Sentinel
     </a>
-    <a class="model-badge" href="/app/plan" data-model-badge data-full hidden aria-label="The model running here. Open Plan &amp; usage to choose another"></a>
+    <a class="model-badge" href="/app/plan" data-model-badge data-full aria-label="The model running here. Open Plan &amp; usage to choose another"></a>
 
     <button class="side__search" type="button" data-palette aria-label="Search or scan (Ctrl K)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
@@ -78,7 +78,13 @@
 
     <div class="side__foot">
       <div class="usage-mini" data-usage-mini>
-        <div class="skeleton" style="height:64px"></div>
+        <div class="skeleton"></div>
+        <!-- The five figures' own rows, unseen, so the bar is as tall before they arrive as after (app.js paintAccount). -->
+        <div class="usage-mini__row skeleton__ghost">&nbsp;</div><div class="meter skeleton__ghost"></div>
+        <div class="usage-mini__row skeleton__ghost">&nbsp;</div><div class="meter skeleton__ghost"></div>
+        <div class="usage-mini__row skeleton__ghost">&nbsp;</div><div class="meter skeleton__ghost"></div>
+        <div class="usage-mini__row skeleton__ghost">&nbsp;</div><div class="meter skeleton__ghost"></div>
+        <div class="usage-mini__row skeleton__ghost">&nbsp;</div><div class="meter skeleton__ghost"></div>
       </div>
       <button class="me" type="button" data-signout title="Sign out" aria-label="Sign out">
         <span class="avatar" data-avatar></span>

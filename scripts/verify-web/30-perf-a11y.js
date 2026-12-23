@@ -54,8 +54,9 @@ function summarise(lhr) {
   if (lhr.error || !lhr.categories) return { error: lhr.error || (lhr.runtimeError && lhr.runtimeError.message) || 'no categories' };
   const a = lhr.audits;
   const num = (id) => (a[id] && typeof a[id].numericValue === 'number' ? a[id].numericValue : null);
+  // An audit's items are a list, or for document-latency-insight an object of named checks (a slow answer: run 51222621903).
   const failing = Object.values(a).filter((x) => typeof x.score === 'number' && x.score < 0.9 && x.scoreDisplayMode !== 'informative' && x.scoreDisplayMode !== 'manual')
-    .map((x) => ({ id: x.id, score: x.score, value: x.displayValue || '', items: ((x.details && x.details.items) || []).slice(0, 6).map((i) => i.url || (i.node && (i.node.selector || i.node.snippet)) || i.label || i.source || '').map((s) => String(typeof s === 'object' ? JSON.stringify(s) : s).slice(0, 160)) }));
+    .map((x) => ({ id: x.id, score: x.score, value: x.displayValue || '', items: Object.values((x.details && x.details.items) || []).slice(0, 6).map((i) => i.url || (i.node && (i.node.selector || i.node.snippet)) || i.label || i.source || '').map((s) => String(typeof s === 'object' ? JSON.stringify(s) : s).slice(0, 160)) }));
   // The element Lighthouse took for the largest paint, and how fast this runner's processor measured (its benchmark):
   // a score that moves between runs is told apart by these two.
   const lcpNode = ((a['lcp-breakdown-insight'] && a['lcp-breakdown-insight'].details && a['lcp-breakdown-insight'].details.items) || []).find((i) => i && i.type === 'node');

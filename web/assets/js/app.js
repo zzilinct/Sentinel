@@ -768,8 +768,7 @@
       const cat = (state.models && state.models.cat) || await api('/models');
       state.models = state.models || { cat, at: Date.now() };
       badge.innerHTML = `<span class="model-badge__dot" aria-hidden="true"></span>${esc(cat.current.label)}`;
-      badge.hidden = false;
-    } catch { /* the badge is optional */ }
+    } catch { /* the badge is optional: its place stays empty */ }
   }
 
   async function mountModels(root) {

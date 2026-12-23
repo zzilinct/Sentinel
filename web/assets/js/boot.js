@@ -234,6 +234,60 @@ document.documentElement.classList.add('js');
 })();
 
 /*
+ * A new look opening over the page: the theme buttons and coins (look-site.js, look-app.js: look-vt) and the home page's
+ * colours (accent.js: vt-pick, vt-gold), each drawn by its class in the stylesheets. Not there in a browser without view
+ * transitions: the caller then simply draws. Returns the browser's ViewTransition. A change started while another opens
+ * finishes that one at once, and only the last clears up.
+ *
+ * While the page is in a view transition the browser gives every press to <html>, whatever lies under the pointer and
+ * whatever the pictures' pointer-events, so a press in that time was lost. So a press finishes the change at once, and its
+ * click is handed to what was pressed. A page arriving by a link is left out of its own transition instead (sentinel.css,
+ * html.vt-arrive) and takes every press itself, unless it comes back scrolled far down: Chrome 159 then does not draw what is
+ * fixed, the bar and the stars, on a page left out (at 3000 px it did, at 6000 px not: run 51218851332).
+ */
+(function () {
+  if (!document.startViewTransition) return;
+  var root = document.documentElement, now = null, down = null;
+  window.SentinelOpen = function (kind, draw) {
+    root.classList.remove('look-vt', 'vt-pick', 'vt-gold');
+    root.classList.add(kind);
+    var vt = now = document.startViewTransition(draw);
+    var over = function () { if (now === vt) { now = null; root.classList.remove(kind); } };
+    vt.finished.then(over, over);
+    return vt;
+  };
+  addEventListener('pagereveal', function (ev) {
+    var vt = ev.viewTransition;
+    if (!vt || root.dataset.motion === 'off') return;
+    if (scrollY > 2000) now = vt; else root.classList.add('vt-arrive');
+    var over = function () { root.classList.remove('vt-arrive'); if (now === vt) now = null; };
+    vt.finished.then(over, over);
+  });
+  var under = function (e) { return document.elementFromPoint(e.clientX, e.clientY); };
+  addEventListener('pointerdown', function (e) {
+    down = null;
+    if (!now || e.target !== root || e.button) return;
+    now.skipTransition();
+    down = under(e);
+  }, true);
+  addEventListener('click', function (e) {
+    var on = down;
+    down = null;
+    if (!e.isTrusted || e.target !== root || !(on || now)) return;
+    if (now) now.skipTransition();
+    // As the browser does it: the click belongs to the nearest element that holds both where it went down and where it came up.
+    var up = under(e);
+    for (on = on || up; on && !on.contains(up);) on = on.parentElement;
+    if (!on || on === root) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    var field = on.closest('a[href], button, input, select, textarea, [tabindex]');
+    if (field) field.focus({ preventScroll: true });
+    on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window, detail: e.detail, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey }));
+  }, true);
+})();
+
+/*
  * The opening (intro.js) plays once per visit, only with Full motion, never in a test browser, and never for a
  * page that is only being printed or prerendered. The class goes on now, before the first paint, so the page does
  * not flash before the cover; whatever happens to intro.js, it comes off by itself after 10 s (intro.js itself never runs
