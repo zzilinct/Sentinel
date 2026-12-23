@@ -500,8 +500,11 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
 .js:not(.no-io) .flip__item.is-on { opacity: 1; transform: none; pointer-events: auto; }
 /* The page changes with each reading, like the reel's can: a tone per reading (not the status colours themselves, which
    never move, but a deep or a pale ground that carries them), and a set of flat pictures, some behind the mask and some
-   in front of it. home.js sets --p (0 to 1 through the section): the back set drifts up slowly, the front one faster and
-   turning, so the mask falls between depths. Calm motion: the tone and the set still change, crossfading, and hold still. */
+   in front of it. home.js sets --e on the reading's set (-1 at the change before it, 0 at its stop, 1 at the next, slowest at
+   the stop), so everything comes to rest where the mask does. The set behind moves as one, a little, on a layer of its own (so
+   its many pictures are painted once, not on every frame); the four in front each go their own way, further and turning,
+   on an arc: up with --e, and out to the side and back with its square. Calm motion: the tone and the set still change,
+   crossfading, and hold still. */
 .flip { --fb0: #3a3112; --fb1: #45230c; --fb2: #3d1018; }
 /* --fi1, --fi2: the pictures' own orange and red on a light ground. The light theme's status orange and red are deepened
    to carry words on a light page; as a picture's fill under a dark outline they read as mud (1.22.5). So the pictures
@@ -513,9 +516,18 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
 .js:not(.no-io) .flip__stick { background-color: var(--fb0); transition: background-color .5s var(--ease-out); }
 .js:not(.no-io) .flip[data-on="1"] .flip__stick { background-color: var(--fb1); }
 .js:not(.no-io) .flip[data-on="2"] .flip__stick { background-color: var(--fb2); }
-.js:not(.no-io) .flip__deco { display: block; position: absolute; inset: 0; pointer-events: none; translate: 0 calc((.5 - var(--p, 0)) * var(--depth)); }
+.js:not(.no-io) .flip__deco { display: block; position: absolute; inset: 0; pointer-events: none; }
 .flip__deco--back { --depth: 14vh; --spin: 24deg; }
 .flip__deco--front { --depth: 44vh; --spin: 70deg; }
+.flip__deco--back .flip__set { translate: calc(var(--e, 0) * var(--e, 0) * var(--m) * 2.5vw) calc(var(--e, 0) * -4vh); will-change: translate; }
+/* --o: where each reading's set sits (its stop's place in the section), --m: which side its arcs open to. */
+.flip__set[data-level="0"] { --o: .3333; --m: 1; }
+.flip__set[data-level="1"] { --o: 0; --m: -1; }
+.flip__set[data-level="2"] { --o: -.3333; --m: 1; }
+.flip__deco--front svg:nth-child(1) { --h: 5vw; --v: 7vh; --w: 26deg; }
+.flip__deco--front svg:nth-child(2) { --h: -3vw; --v: 4vh; --w: -14deg; }
+.flip__deco--front svg:nth-child(3) { --h: 3.5vw; --v: 8vh; --w: 38deg; }
+.flip__deco--front svg:nth-child(4) { --h: -5vw; --v: 5.5vh; --w: -20deg; }
 .flip__set { position: absolute; inset: 0; opacity: 0; scale: .9; transition: opacity .45s var(--ease-out), scale .6s var(--ease-out); }
 .flip__set[data-level="0"] { --d1: var(--yellow); }
 .flip__set[data-level="1"] { --d1: var(--fi1, var(--orange)); }
@@ -533,13 +545,14 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
 .qt { stroke: var(--lt); stroke-width: 5; } .qx { stroke: var(--dk); stroke-width: 13; } .qy { stroke: var(--d3); stroke-width: 5; }
 .qr { stroke: var(--d1); stroke-width: 6; } .qv { stroke: var(--lt); stroke-width: 6; }
 .flip[data-on="0"] .flip__set[data-level="0"], .flip[data-on="1"] .flip__set[data-level="1"], .flip[data-on="2"] .flip__set[data-level="2"] { opacity: 1; scale: 1; }
-/* --k: a piece's own drift on top of its layer's, so the pieces of one layer sit at different depths too. */
-.flip__set svg { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); rotate: calc(var(--r, 0deg) + (var(--p, 0) - .5) * var(--spin)); translate: 0 calc((.5 - var(--p, 0)) * var(--k, 0vh)); overflow: visible; filter: url(#fz); }
-.js:not(.no-io) .flip.is-calm .flip__deco, .flip.is-calm .flip__set svg { translate: none; }
+/* --k: how much further a piece sits from its place in the middle reading, on top of its layer's --depth. */
+.flip__set svg { position: absolute; left: var(--x); top: var(--y); width: var(--s); height: var(--s); rotate: calc(var(--r, 0deg) - var(--o) * var(--spin)); translate: 0 calc(var(--o) * (var(--depth) + var(--k, 0vh))); overflow: visible; filter: url(#fz); }
+.flip__deco--front .flip__set svg { rotate: calc(var(--r, 0deg) - var(--o) * var(--spin) + var(--e, 0) * var(--w)); translate: calc(var(--e, 0) * var(--e, 0) * var(--m) * var(--h)) calc(var(--o) * var(--depth) - var(--e, 0) * var(--v)); }
+.flip.is-calm .flip__deco .flip__set, .flip.is-calm .flip__deco .flip__set svg { translate: none; }
 /* Calm: every reading's words stand on the right, where some front pictures would cover them; nothing falls past them. */
 .js:not(.no-io) .flip.is-calm .flip__deco--front { display: none; }
 .flip.is-calm .flip__set { scale: 1; }
-.flip.is-calm .flip__set svg { rotate: var(--r, 0deg); }
+.flip.is-calm .flip__deco .flip__set svg { rotate: var(--r, 0deg); }
 @media (max-width: 760px) {
   .js:not(.no-io) .flip__stick { padding-block: 14vh 15vh; }
   .js:not(.no-io) .flip__stage img { left: 50%; }

@@ -231,9 +231,15 @@ const METAL = { range: 150, dark: 70 };
 const TRAVEL = { desk: 0.37, phone: 0.32 };
 const TUMBLE = { ry: 4, rx: 1.2, rz: 0.6 };
 // 1.22.7 rolled red onto its side (the face angle cannot see a turn about the view axis): it also ends at most END.roll
-// degrees from upright as seen, the angle of its own up axis on the screen after the pivot's XYZ turn.
+// degrees from upright as seen, the angle of its own up axis on the screen.
 const END = { face: 35, area: 0.85, roll: 20 };
-const roll = (q) => (q ? (Math.atan2(Math.sin(q.rz) * Math.cos(q.ry), Math.cos(q.rz) * Math.cos(q.rx) - Math.sin(q.rz) * Math.sin(q.ry) * Math.sin(q.rx)) * 180) / Math.PI : 180);
+// (1.23: the pivot turns Y, then X, then Z last, so rz is the roll as seen.)
+const roll = (q) => (q ? (q.rz * 180) / Math.PI : 180);
+// The owner (1.23): not "a perfect line ... more of a curved line", "faster in the middle, slower at the edges". Of the way
+// from one stop to the next (the mask's own places, frame by frame): it bows below the straight line by at least this
+// share of its length, on that side (but for a little as it rounds a stop), and its quickest step is at least this many times its slowest.
+const CURVE = { bow: 0.06, pace: 3 };
+const LEGS = [[1 / 6, 1 / 2], [1 / 2, 5 / 6]];
 // The pictures of each reading (index.html .flip__set): at least this many shown, this many cropped by the screen's
 // edge, and the main and the deep tone at least this contrast against their outline.
 const ART = { n: 14, cut: 2, main: 3.5, deep: 1.5 };
@@ -411,7 +417,7 @@ async function checkFlip() {
         if (!(gapEnd <= ROOM.max)) fbad.push(`the fall does not use the screen: red ends ${gapEnd.toFixed(0)} px above the bottom, wanted ${ROOM.max} px or less`);
         const last = film[film.length - 1];
         if (!(last.drawn && last.pose.level === 2)) fbad.push(`at the end it is not the red mask on screen (drawn ${last.drawn}, reading ${last.pose && last.pose.level})`);
-        // Red ends nearly front-on: its face's angle from us (the pivot turns X, then Y, then Z: the face's normal ends at
+        // Red ends nearly front-on: its face's angle from us (the face's normal ends at
         // cos rx cos ry toward the camera), and, as seen, its drawn area against the upright yellow's at the start.
         const face = last.pose ? (Math.acos(Math.max(-1, Math.min(1, Math.cos(last.pose.rx) * Math.cos(last.pose.ry)))) * 180) / Math.PI : 180;
         const areaEnd = film[0].area ? last.area / film[0].area : 0;
@@ -422,6 +428,51 @@ async function checkFlip() {
         film.forEach((m, i) => { if (m.art && (m.art.words.length || m.art.nav.length)) fbad.push(`film frame ${i}: pictures reach ${m.art.words.length ? `the words (${m.art.words.join(', ')})` : ''}${m.art.words.length && m.art.nav.length ? ' and ' : ''}${m.art.nav.length ? `the nav (${m.art.nav.join(', ')})` : ''}`); });
         result(`flip: ${x.id}: filmed, the mask travels down the screen with the scroll and tumbles on three axes, and red settles whole and nearly front-on at the end, the pictures clear of the words and the nav`, fbad.length === 0,
           fbad.length ? fbad : `middle ${ys.map((v) => v.toFixed(2))} (travel ${travel.toFixed(3)}), top ${gapTop.toFixed(0)} px under the nav at the start, red ${gapEnd.toFixed(0)} px above the bottom at the end, turns ry ${spread('ry').toFixed(2)} rx ${spread('rx').toFixed(2)} rz ${spread('rz').toFixed(2)}, red ends ${face.toFixed(0)} degrees from front-on, rolled ${roll(last.pose).toFixed(0)}, at ${(areaEnd * 100).toFixed(0)}% of yellow's area`);
+      }
+
+      if (!still) {
+        // The path: a curve, uneven in speed. The mask's places at nine steps of the scroll from stop to stop, in pixels.
+        const cbad = [];
+        const said3 = [];
+        for (const [k, [from, to]] of LEGS.entries()) {
+          const pts = [];
+          for (let i = 0; i <= 8; i++) {
+            const m = await ev(`(${LOOK})(${from + ((to - from) * i) / 8})`);
+            pts.push([(m.pose.x * z.width) / 2, (-m.pose.y * z.height) / 2]);
+            await shot(browser, s, `flip-${x.id}-path-${k * 9 + i < 10 ? '0' : ''}${k * 9 + i}`);
+          }
+          const [a, b] = [pts[0], pts[8]];
+          const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          const side = Math.sign(b[0] - a[0]);
+          const off = pts.map((v) => (side * ((b[0] - a[0]) * (v[1] - a[1]) - (b[1] - a[1]) * (v[0] - a[0]))) / len / len);
+          const steps = pts.slice(1).map((v, i) => Math.hypot(v[0] - pts[i][0], v[1] - pts[i][1]));
+          const pace = Math.max(...steps) / Math.max(0.5, Math.min(...steps));
+          const top = steps.indexOf(Math.max(...steps));
+          if (!(Math.max(...off) >= CURVE.bow)) cbad.push(`crossing ${k + 1}: its path bows ${(Math.max(...off) * 100).toFixed(1)}% of its length from a straight line, wanted ${CURVE.bow * 100}%`);
+          if (Math.min(...off) < -0.05) cbad.push(`crossing ${k + 1}: its path is on both sides of the straight line (${(Math.min(...off) * 100).toFixed(1)}%)`);
+          if (!(pace >= CURVE.pace)) cbad.push(`crossing ${k + 1}: its quickest step is ${pace.toFixed(1)} times its slowest, wanted ${CURVE.pace}: ${steps.map((v) => v.toFixed(0))} px`);
+          if (top < 1 || top > 6) cbad.push(`crossing ${k + 1}: it is quickest at an end (step ${top}), wanted in the middle: ${steps.map((v) => v.toFixed(0))} px`);
+          said3.push(`crossing ${k + 1}: bows ${(Math.max(...off) * 100).toFixed(1)}%, steps ${steps.map((v) => v.toFixed(0)).join(' ')} px`);
+        }
+        // One step of a wheel (120 px): the mask is taken up from rest and never overshoots, so the step does not show. A plain
+        // chase (1.22) is at its quickest in its first frame.
+        await ev(`(${LOOK})(0.3)`);
+        const track = await ev(`(async () => {
+          const st = ${STAGE};
+          const pose = () => window.SentinelMask3D.state(st).masks[0].pose;
+          const out = [[performance.now(), pose().p]];
+          scrollBy({ top: 120, behavior: 'instant' });
+          const t0 = performance.now();
+          while (performance.now() - t0 < 4000) { await new Promise((r) => requestAnimationFrame(r)); const q = pose(); out.push([performance.now(), q.p]); if (out.length > 8 && q.p === q.to) break; }
+          return { out, to: pose().to };
+        })()`);
+        const moves = track.out.slice(1).map((v, i) => v[1] - track.out[i][1]).filter((v) => v !== 0);
+        const first = moves[0] / Math.max(...moves);
+        const most = Math.max(...track.out.map((v) => v[1]));
+        if (!(moves.length > 3 && first < 0.75)) cbad.push(`a step of the wheel shows: the first of ${moves.length} moves is ${first.toFixed(2)} of the largest, wanted under 0.75`);
+        if (most > track.to + 0.002) cbad.push(`it overshoots the scroll: ${most.toFixed(4)} past ${track.to.toFixed(4)}`);
+        result(`flip: ${x.id}: from stop to stop it follows a curve, quick in the middle and slow at the ends, and a step of the wheel does not show`, cbad.length === 0,
+          cbad.length ? cbad : [...said3, `a wheel's step: ${moves.length} moves, the first ${first.toFixed(2)} of the largest`]);
       }
 
       if (x.id === SETUPS[0].id) {

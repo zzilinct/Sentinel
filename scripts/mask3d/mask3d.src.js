@@ -15,7 +15,8 @@
  *   data-fall                               the colours section's mask: the element is the whole pinned screen, and the
  *                                           page drives the mask with get(el).fall(p), p = 0 to 1 through the section
  *                                           (pose.js fallPose): it falls, turns on several axes, changes colour half way
- *                                           round. It glides to p, and draws only while it is still catching up.
+ *                                           round. It glides to p (pose.js GLIDE), and draws only while it is still catching up. Where it has
+ *                                           got to is told to get(el).onfall(p), so the words and pictures move with it.
  *
  * The <img> inside stays until the model is drawn (and stays for good without WebGL or with Calm or Off motion: a
  * still render is the right answer there). window.SentinelMask3D.get(el) returns the mask's controls: tint(name),
@@ -31,7 +32,7 @@ import {
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
-import { CAMERA, POSES, halfView, drift, fallPose, fallDiameter } from './pose.js';
+import { CAMERA, POSES, halfView, drift, spin, spring, GLIDE, SWING, fallPose, fallDiameter } from './pose.js';
 import { sample, make, hit, release, step as stepParticles } from './particles.js';
 import { again } from './again.js';
 
@@ -194,7 +195,7 @@ function glowTexture() {
  * over the model's surface (scripts/mask3d/particles.js), lit like the metal, each one a grain of it, with the
  * holographic touches of the reveal (web/assets/js/reveal.js): a glint band that slides with the pointer's tilt, fine
  * scan lines and a lit rim. Nothing is drawn under the grains (1.22.3: the owner did not want the mask showing
- * underneath); on screen the mask turns slowly (SPIN_S). A mouse, a pen or a finger over the mask
+ * underneath); on screen the mask turns slowly (pose.js spin). A mouse, a pen or a finger over the mask
  * knocks the grains it passes away, bright, and they fall a little and spring home; on a change of colour (scatter)
  * the whole mask falls to the floor, turns there and rises as the new one. The physics runs on the CPU, but only for
  * the grains that are away from home (the active list), so a settled mask costs no more than the drawing of it, and
@@ -208,7 +209,6 @@ function glowTexture() {
 const POINTS_MAX = matchMedia('(pointer: coarse)').matches ? 24000 : 48000;
 const POINTS_MIN = 6000;
 const POINTS_SIZED = 0.75;   // 1.22.2 had 36000 (18000 on a phone) and at least 4000
-const SPIN_S = 24;   // a mask of particles: one full turn on screen, in seconds (1.22.3)
 // A frame of drawing alone, and one with a pointer or a change of colour moving the grains, should take no more than this
 // to keep 60 frames a second with room to spare (a frame is 16.7 ms); the median of the last WATCH frames decides.
 const FRAME_MS = 4;
@@ -705,6 +705,10 @@ async function build(el) {
   let fallTo = 0;      // data-fall: where the page says it is (0 to 1), where the mask has glided to, the colour it wears
   let fallP = 0;
   let fallShown = -1;
+  let fallTold = -1;   // the place last told to api.onfall
+  let fallX = null;    // where across the screen it was last frame
+  const glide = { x: 0, v: 0 };
+  const swing = { x: 0, v: 0 };
   const fallHalf = { x: 1, y: 1 };   // data-fall: half the view's width and height, in world units, at the mask
   const resize = () => {
     // Drawn at the size the canvas is shown (sentinel.css --m3w/--m3h, a little larger than the box, times the zoom),
@@ -731,7 +735,7 @@ async function build(el) {
   let visible = false;
   new ResizeObserver(resize).observe(el);
   document.addEventListener('sentinel:motion', () => { dirty = true; stir(); });
-  new IntersectionObserver((e) => { visible = e[0].isIntersecting; if (visible) { mask.last = performance.now(); stir(); } }, { rootMargin: '80px' }).observe(el);
+  new IntersectionObserver((e) => { visible = e[0].isIntersecting; floatV = 0; if (visible) { mask.last = performance.now(); stir(); } }, { rootMargin: '80px' }).observe(el);
   resize();
 
   /* -------- motion: a calm spring toward where it should look */
@@ -770,6 +774,7 @@ async function build(el) {
   let live = false;
   let moved = false;   // the grains moved this frame (not only the spin)
   let floatT = 0;   // a mask of particles: how long it has floated
+  let floatV = 0;   // and how fast that clock runs: it starts from still and eases up to 1 as the mask comes on screen
   // The mask drawn into this mask's corner of the shared surface.
   const paint = () => {
     fit(w, h);
@@ -817,12 +822,13 @@ async function build(el) {
       // A mask of particles turns and floats all the while it is on screen (not with Calm or Off motion), on a clock of its
       // own that stops while it is off screen, so it picks up where it stopped, without a jump.
       const spinning = Boolean(pts) && !reduced();
-      if (spinning) floatT += dt;
+      if (spinning) { floatV += (1 - floatV) * (1 - Math.exp(-dt / 0.6)); floatT += dt * floatV; }
       target();
-      // A spring stiff enough to follow, damped so it settles without a swing, and soft enough that it turns rather
-      // than snaps (a stiffer one whipped the mask round, worst of all at a phone's low frame rate).
-      const k = 30;
-      const c = 11;
+      // A heavy head on a spring: slow to start, a little under damped (0.8), so it goes just past where the pointer is and
+      // comes back to it, and soft enough that it turns rather than snaps (a stiffer one whipped the mask round, worst of
+      // all at a phone's low frame rate).
+      const k = 24;
+      const c = 7.8;
       // Small steps, so a slow frame cannot throw the spring off.
       for (let left = dt; left > 0; left -= 1 / 120) {
         const s = Math.min(left, 1 / 120);
@@ -832,11 +838,18 @@ async function build(el) {
       }
       const t = pts ? floatT : (now - t0) / 1000;
       if (fall) {
-        /* data-fall: glide to the page's p (a damped catch-up, the same either way the page scrolls), then pose it. */
-        fallP += (fallTo - fallP) * (reduced() ? 1 : 1 - Math.exp(-dt * 7));
-        if (Math.abs(fallTo - fallP) < 0.0005) fallP = fallTo;
+        /* data-fall: glide to the page's p (from rest to rest, the same either way the page scrolls), then pose it. */
+        if (reduced()) { glide.x = fallTo; glide.v = 0; } else spring(glide, fallTo, GLIDE, dt);
+        if (Math.abs(fallTo - glide.x) < 0.0005 && Math.abs(glide.v) < 0.003) { glide.x = fallTo; glide.v = 0; }
+        fallP = glide.x;
+        if (fallP !== fallTold) { fallTold = fallP; if (api.onfall) api.onfall(fallP); }
         const q = fallPose(fallP, reduced(), w / h);
-        pivot.rotation.set(q.rx, q.ry, q.rz);
+        // Its weight: thrown a little by its own speed across, against the lean, and rocking once as it stops.
+        const vx = fallX === null || !dt || reduced() ? 0 : (q.x - fallX) / dt;
+        fallX = q.x;
+        spring(swing, Math.max(-SWING.most, Math.min(SWING.most, -vx * SWING.by)), SWING, dt);
+        if (reduced() || (!vx && Math.abs(swing.x) < 0.002 && Math.abs(swing.v) < 0.01)) swing.x = swing.v = 0;
+        pivot.rotation.set(q.rx, q.ry, q.rz + swing.x, 'ZXY');
         pivot.position.set(q.x * fallHalf.x, q.y * fallHalf.y, 0);
         pivot.scale.setScalar(q.s);
         if (fallShown !== q.level) {
@@ -848,9 +861,9 @@ async function build(el) {
       const face = look.w * 0.5;
       holder.rotation.set(rest.x * (1 - face), rest.y * (1 - face), rest.z * (1 - face));
       // Breathing, and for masks that do not watch a slow sway, like a piece turning on a display stand.
-      const d = drift(t, look, !reach, reduced() || still);
-      pivot.rotation.set(d.x, d.y + (spinning ? (floatT / SPIN_S) * Math.PI * 2 : 0), d.z);
-      pivot.position.y = frame.y + d.lift;
+      const d = drift(t, look, !reach && !pts, reduced() || still);
+      pivot.rotation.set(d.x, d.y + (spinning ? spin(floatT) : 0), d.z);
+      pivot.position.set(frame.x + d.side, frame.y + d.lift, 0);
       }
       if (riseFrom) {
         const u = Math.min(1, (now - riseFrom) / RISE_MS);
@@ -873,7 +886,7 @@ async function build(el) {
       const moving = Math.abs(tx - look.x) + Math.abs(ty - look.y) + Math.abs(tw - look.w) + Math.abs(look.vx) + Math.abs(look.vy) > 0.0005;
       // Only drifting (breathing, swaying, the eyes' flicker): half the frames are plenty, fewer at rest, and none
       // while scrolling. (At rest the timer is a little late or early: a frame's slack.)
-      const idle = !moving && !anim && !riseFrom && !live && fallP === fallTo;
+      const idle = !moving && !anim && !riseFrom && !live && fallP === fallTo && !swing.x && !swing.v;
       const scrolling = now < scrollingUntil;
       const every = resting ? REST_MS - 8 : IDLE_MS;
       const fixed = reduced() || still || fall;
@@ -911,7 +924,7 @@ async function build(el) {
     tint(name) { anim = null; setFinish(name); dirty = true; stir(); },
     // data-fall: the page's place in the colours section, 0 to 1. Opened part way down, the mask starts there.
     fall(p) {
-      if (fallShown < 0 && !fallTo) fallP = p;
+      if (fallShown < 0 && !fallTo) glide.x = fallP = p;
       fallTo = p; dirty = true; stir();
     },
     // A smooth change of colour, for the colour reading and the plates' quieter steps.

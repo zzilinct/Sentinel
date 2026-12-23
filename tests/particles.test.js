@@ -91,6 +91,35 @@ test('a knocked grain drifts, then comes home exactly, and the mask is at rest a
   assert.ok(s.off.every((v) => v === 0) && s.heat.every((v) => v === 0), 'each is exactly where it started');
 });
 
+// The owner (1.23): grains "come back on curved paths with a soft arrival, not straight lines".
+test('knocked grains come home on an arc, and arrive slowly', () => {
+  const { s } = mask();
+  const paths = new Map();
+  for (let f = 0; f < 600; f++) {
+    if (f < 24) hit(s, [-0.8 + 1.6 * f / 24, 0, 5], FRONT[1], [4, 0, 0], 1 / 60);
+    const live = step(s, 1 / 60);
+    for (let i = 0; i < s.n; i++) {
+      const v = [s.off[i * 3], s.off[i * 3 + 1], s.off[i * 3 + 2]];
+      if (paths.has(i)) paths.get(i).push(v); else if (Math.hypot(...v) > 0.5) paths.set(i, [v]);
+    }
+    if (!live && f > 30) break;
+  }
+  const bends = []; const soft = [];
+  for (const path of paths.values()) {
+    const far = path.map((v) => Math.hypot(...v));
+    const k = far.indexOf(Math.max(...far));
+    const u = path[k].map((v) => v / far[k]);
+    const back = path.slice(k);
+    bends.push(Math.max(...back.map((v) => { const a = v[0] * u[0] + v[1] * u[1] + v[2] * u[2]; return Math.hypot(v[0] - a * u[0], v[1] - a * u[1], v[2] - a * u[2]); })) / far[k]);
+    const pace = back.slice(1).map((v, i) => Math.hypot(v[0] - back[i][0], v[1] - back[i][1], v[2] - back[i][2]));
+    const near = back.findIndex((v) => Math.hypot(...v) < far[k] * 0.05);
+    soft.push(pace[Math.min(near, pace.length - 1)] / Math.max(...pace));
+  }
+  assert.ok(paths.size > 40, `${paths.size} flew`);
+  assert.ok(mean(bends) > 0.25, `the way home bows ${mean(bends).toFixed(3)} of its length from a straight line (1.22: 0.21)`);
+  assert.ok(mean(soft) < 0.35, `it arrives at ${mean(soft).toFixed(2)} of its quickest`);
+});
+
 test('a change of colour: it falls to the floor, turns there from the floor up, rises, and ends exactly home', () => {
   const { s } = mask();
   release(s);
