@@ -1137,12 +1137,17 @@ async function liveMotion(send) {
       ys.push(await run(`__a.forEach((a) => { a.currentTime = ${t}; }); document.querySelector('.line').getBoundingClientRect().top`));
       shots.push((await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data);
     }
+    const seen = await run("[...document.querySelectorAll('#marks .mark')].map((m) => getComputedStyle(m).opacity).join(',')");
     await send('Emulation.setDeviceMetricsOverride', { width: (W * 0.6 + 6) * times.length + 6, height: H * 0.6 + 30, deviceScaleFactor: 1, mobile: false }, sessionId);
     await send('Page.navigate', { url: 'about:blank' }, sessionId);
     await sleep(200);
     await run(`document.body.style.cssText = 'margin:6px;background:#777;color:#fff;font:12px system-ui;display:flex;gap:6px'; const T = ${JSON.stringify(times)}; for (const [i, s] of ${JSON.stringify(shots)}.entries()) { const d = document.createElement('div'); d.textContent = T[i] + ' ms'; const p = new Image(); p.src = 'data:image/png;base64,' + s; p.style.cssText = 'display:block;width:${W * 0.6}px'; d.appendChild(p); document.body.appendChild(d); } Promise.all([...document.images].map((i) => i.decode())).then(() => 1)`);
     fs.writeFileSync(path.join(OUT, `live-motion-${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data, 'base64'));
     console.log(`live-motion-${name}.png`);
+    if (name === 'marks') {
+      console.log(`${seen === '1,1,1,1,1,1' ? 'PASS' : 'FAIL'}  every mark is still there once its arrival has finished: opacity ${seen}`);
+      if (seen !== '1,1,1,1,1,1') throw new Error('marks went after they arrived');
+    }
     if (name === 'line') {
       const gaps = ys.slice(1, 10).map((y, i) => y - ys[i]);
       const ok = gaps[4] > gaps[0] * 3 && gaps[4] > gaps[8] * 3;

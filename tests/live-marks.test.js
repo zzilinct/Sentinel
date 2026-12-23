@@ -97,6 +97,7 @@ test('the arrival never holds a mark back: its opacity starts at once, only its 
   for (const at of ['.mark.is-in {', '.mark.is-red.is-in {']) {
     assert.match(css.slice(css.indexOf(at), css.indexOf('}', css.indexOf(at))), /animation: seen \.1s ease-out both, (pop|stamp) [^;]*var\(--d, 0ms\) both/);
   }
+  assert.match(css, /@keyframes seen \{ from \{ opacity: 0; \} to \{ opacity: 1; \} \}/, 'and it ends seen: .mark alone is at 0');
   assert.match(css, /@keyframes pop \{ from \{ scale: \.8; \}/);
   assert.match(css, /@keyframes stamp \{ from \{ scale: 1\.22; \}/);
   assert.match(ext, /animation: sentinel-seen \.1s ease-out both, sentinel-in /);

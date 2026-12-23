@@ -164,7 +164,7 @@
   .mark.is-mail.is-red svg { width: 74%; height: 74%; }
   .mark.is-mail.is-in, :root[data-motion="calm"] :is(.mark.is-in, .mark.is-red.is-in) { animation-name: mail-in; animation-duration: .14s; }
   @keyframes mail-in { from { opacity: 0; scale: 1; } to { opacity: 1; scale: 1; } }
-  @keyframes seen { from { opacity: 0; } }
+  @keyframes seen { from { opacity: 0; } to { opacity: 1; } }   /* .mark itself is at 0: without its end, a mark went as soon as it had come */
   @keyframes pop { from { scale: .8; } to { scale: 1; } }
   @keyframes stamp { from { scale: 1.22; } to { scale: 1; } }
   /* A mark that has popped in once just shows when it comes back (scrolled away and back, or its verdict refined). */
