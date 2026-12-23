@@ -4,25 +4,20 @@ on:
     branches: ['wip/r1230-firstread']
 permissions:
   contents: read
-  actions: read
-env:
-  SENTINEL_NO_UPDATE: '1'
 jobs:
-  look:
+  import:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        mode: ['on', 'installed', 'none']
-        copy: [1, 2, 3, 4, 5, 6]
+        variant: ['now', 'cache', 'off', 'off-cache']
+        copy: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/setup-node@v4
         with:
-          name: setup
-          path: dist
-          run-id: 51431022900
-          github-token: ${{ github.token }}
+          node-version: 24
+      - run: npm ci --omit=dev --ignore-scripts
       - shell: powershell
-        run: ./scripts/diag/real-first.ps1 -Mode ${{ matrix.mode }}
+        run: ./scripts/diag/import.ps1 -Variant ${{ matrix.variant }}
