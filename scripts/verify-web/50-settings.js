@@ -16,8 +16,8 @@ const REFUSED = 'Parent lock is on. Enter the PIN to switch this off.';
 const standIn = `(() => {
   const info = { version: '1.20.0', platform: 'win32', embeddedServer: true, liveMode: 'fast', autoScan: true, openAtLogin: true,
     live: { supported: true, enabled: true, active: false }, downloads: { active: true, folder: 'C:\\\\Users\\\\Sam\\\\Downloads' },
-    defense: { supported: true, active: true, watched: ['Downloads'] }, mySites: true, scanMenu: { supported: true, enabled: false },
-    clipboardCheck: true, commandShield: true, walletGuard: false, remoteGuard: { supported: true, enabled: true, trusted: [] }, runGuard: { supported: true, enabled: true, active: true, holds: true, reason: null }, ransomGuard: { supported: true, enabled: true, active: true, folders: 6, decoys: 3, windowsGuard: false, held: [], allowed: [] },
+    defense: { supported: true, active: true, watched: ['Downloads'] }, runGuard: { supported: true, enabled: true, active: true }, mySites: true, scanMenu: { supported: true, enabled: false },
+    clipboardCheck: true, commandShield: true, walletGuard: false, remoteGuard: { supported: true, enabled: true, trusted: [] }, ransomGuard: { supported: true, enabled: true, active: true, folders: 6, decoys: 3, windowsGuard: false, held: [], allowed: [] },
     snip: { supported: true, enabled: true, registered: true, key: 'ctrl-shift-s', keys: [{ id: 'ctrl-shift-s', label: 'Ctrl + Shift + S' }] },
     chatSafety: { supported: true, enabled: false }, textSafety: { supported: true, enabled: false }, exposureAlerts: false, weekRecap: true,
     update: { status: 'current', supported: true }, marksLevel: 'all', warningsLevel: 'all' };
@@ -97,7 +97,7 @@ async function checkSettings() {
         await until(browser, s, ready, 20000);
         await sleep(300);
         home = await evalIn(browser, s, `(() => { const on = (id) => (document.querySelector('#set-' + id + '-c') || {}).checked;
-          return { on: { copied: on('copied-links'), wallet: on('wallet-guard'), chat: on('chat-safety'), login: on('start-with-computer') },
+          return { on: { copied: on('copied-links'), wallet: on('wallet-guard'), chat: on('chat-safety'), login: on('start-with-computer'), runs: on('run-guard'), ransom: on('ransom-guard') },
             why: [...document.querySelectorAll('.set-why')].map((e) => e.textContent), wide: document.documentElement.scrollWidth - innerWidth,
             rail: [...document.querySelectorAll('.set-rail a')].map((a) => a.textContent), sites: (document.querySelector('#my-sites .list') || {}).innerText || '',
             said: ['[data-chat-seen]', '[data-text-seen]'].map((q) => { const e = document.querySelector(q); return e ? e.getAttribute('role') + ': ' + e.textContent : 'none'; }) }; })()`);
@@ -153,7 +153,7 @@ async function checkSettings() {
     };
     const slashed = { settings: await slash('/app/settings'), check: await slash('/app/check') };
     result('settings: the / key goes to the Settings search on Settings, and to the scan box elsewhere', slashed.settings === 'settings search' && slashed.check === 'scan box', slashed);
-    result('settings: with the app the switches say what the app says', home.on.copied === true && home.on.wallet === false && home.on.chat === false && home.on.login === true && !home.why.length, home);
+    result('settings: with the app the switches say what the app says', home.on.copied === true && home.on.wallet === false && home.on.chat === false && home.on.login === true && home.on.runs === true && home.on.ransom === true && !home.why.length, home);
     result('settings: what chat safety and Check my texts are doing is read out as it changes', home.said.every((t) => /^status: Off. Turn it on/.test(t)), home.said);
     result('settings: Your data holds download, history, what live scanning remembers and delete, and Account no longer holds delete',
       trust.data.join() === 'download-data,history-data,live-memory,delete-account' && !trust.account.includes('delete-account'), trust);
