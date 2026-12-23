@@ -274,6 +274,8 @@ while ($true) {
     elseif ($pending.Result -eq 'listen') { [SB.Clip]::Listen($true) }
     elseif ($pending.Result -eq 'quiet') { [SB.Clip]::Listen($false) }
     elseif ($pending.Result -eq 'runkeys') { [SB.RunKeys]::Start() }
+    elseif ($pending.Result.StartsWith('load ')) { try { Add-Type -EA Stop -TypeDefinition ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($pending.Result.Substring(5)))) } catch { [Console]::Out.WriteLine('guard:off|load') } }
+    elseif ($pending.Result.StartsWith('guard ')) { [SBG.Guard]::Told($pending.Result.Substring(6)) }
     $pending = $stdin.ReadLineAsync()
   }
 }`;
@@ -285,6 +287,7 @@ let frontHandler = null;     // told each time the window in front changes, and 
 const waiters = { clip: [], busy: [] };   // answers owed for "clip" and "busy"
 let clipHandler = null;      // wallet guard's ear for clipboard changes, or null when it does not want them
 let clipHearing = false;     // the helper said "clipboard:on"
+let guardHandler = null;     // the run guard's ear (runguard.js): 'ready' when the helper starts, its own words, 'gone' when it ended
 let runKeysHandler = null;   // defense's ear for Run key changes: 'on', 'on|partial', 'off', 'changed', or 'gone'
 
 function startProcessWatcher(onNames, extra = [], onGone = null) {
@@ -326,10 +329,12 @@ function startProcessWatcher(onNames, extra = [], onGone = null) {
         waiters.busy.splice(0).forEach((done) => done(Number.isFinite(answer) ? answer : null));
       }
       else if (line.startsWith('runkeys:')) tellRunKeys(line.slice(8));
+      else if (line.startsWith('guard:')) tellGuard(line.slice(6));
     }
   });
   if (clipHandler) tellHelper('listen');
   if (runKeysHandler) tellHelper('runkeys');
+  tellGuard('ready');
   const child = watcherChild;
   let ended = false;
   const gone = () => {
@@ -337,7 +342,7 @@ function startProcessWatcher(onNames, extra = [], onGone = null) {
     ended = true;
     const current = watcherChild === child || watcherChild === null;   // not a newer helper that already said 'on'
     watcherChild = null; watcherRunning = null; watcherFront = null; clipHearing = false; for (const w of Object.values(waiters)) w.splice(0).forEach((done) => done(null));
-    if (current) { tellRunKeys('gone'); tellFront(null); if (onGone) onGone(); }
+    if (current) { tellRunKeys('gone'); tellGuard('gone'); tellFront(null); if (onGone) onGone(); }
   };
   watcherChild.on('exit', gone);
   watcherChild.on('error', gone);
@@ -377,6 +382,18 @@ function frontListen(handler) {
 }
 function tellFront(name) {
   if (frontHandler) { try { frontHandler(name, watcherHandle); } catch { /* keep going */ } }
+}
+/**
+ * The run guard lives in the same helper (runguard.cs, sent to it as text once it is up): handler('ready' | its own
+ * lines | 'gone'), and guardTell to answer. Returns false when there is no helper to tell.
+ */
+function guardListen(handler) {
+  guardHandler = handler || null;
+  if (guardHandler && watcherChild) tellGuard('ready');
+}
+function guardTell(line) { if (!watcherChild) return false; tellHelper(line); return true; }
+function tellGuard(word) {
+  if (guardHandler) { try { guardHandler(word); } catch { /* keep going */ } }
 }
 function tellRunKeys(word) {
   if (runKeysHandler) { try { runKeysHandler(word); } catch { /* keep going */ } }
@@ -566,4 +583,4 @@ function watch({ onChange, everyMs = 15000, others = null }) {
 }
 
 module.exports = {
-  defaultBrowser, preferred, BROWSERS, installed, running, inFront, clipOwner, busy, clipListen, clipListening, runKeysListen, frontListen, bringForward, watch, _test: { WATCH_SCRIPT } };
+  defaultBrowser, preferred, BROWSERS, installed, running, inFront, clipOwner, busy, clipListen, clipListening, runKeysListen, guardListen, guardTell, frontListen, bringForward, watch, _test: { WATCH_SCRIPT } };

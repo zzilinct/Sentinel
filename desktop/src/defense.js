@@ -12,6 +12,8 @@
  *               as they change. The program an entry launches is scanned. An
  *               entry is never changed by Sentinel on its own, whatever was
  *               found: the person is told and chooses (STARTUP_IS_THEIRS).
+ *   running     A program that starts is checked by the run guard (runguard.js),
+ *               which calls checkRunning and stopAndQuarantine here.
  *   response    A flagged file that just arrived is quarantined; with
  *               evidence, any process running from it is ended first. What
  *               starts it with Windows is removed only when the person asks.
@@ -28,7 +30,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
-const { assess, fileKey, unchanged } = require('./downloads');
+const { assess, fileKey, unchanged, lookUp, summarize } = require('./downloads');
 const arrival = require('./arrival');
 
 const { PROGRAM } = arrival;   // the files that can run or start something: one list, here and for what is unpacked
@@ -336,7 +338,7 @@ async function inspectFile(full, how, run) {
     if (err && (err.code === 'EBUSY' || err.code === 'EPERM' || err.code === 'EACCES')) return null;   // still being written, or not ours to read
     throw err;
   }
-  if (run !== generation) return null;
+  if (run !== generation || vouched(sha256)) return null;
   const key = fileKey(stat, sha256);
   const prior = seen.get(full);
   if (prior?.key === key && (prior.restored || (how !== 'exposure check' && prior.until > Date.now()))) return null;
@@ -396,6 +398,8 @@ async function inspectFile(full, how, run) {
     return item;
   }
   item.gentle = !evidence || !PROGRAM.test(name);
+  // It is already running and the run guard is asking the person about it: nothing is moved from under it.
+  if (item.gentle && opts.handling && opts.handling(full)) return item;
 
   // A program can be replaced while a lookup or publisher check is in
   // progress. A response must still be for exactly the bytes we checked.
@@ -405,15 +409,106 @@ async function inspectFile(full, how, run) {
     return stale();
   }
 
-  const entryId = record({ kind: 'threat', ...item, actions: [{ did: 'detected', detail: 'responding' }] });
+  return stopAndQuarantine(item, stat);
+}
+
+/** The person put these exact bytes back once: theirs, now and after a restart. */
+const vouched = (sha256) => ledger.some((e) => e.restored && e.sha256 === sha256);
+
+const stops = new Map();   // path and version -> the response going on, or just done
+/**
+ * Stop it and put it away: end the program and what it started, move its file to quarantine, write each step down and
+ * tell the person (opts.onThreat). For a program with proof against it, or one the person asked to stop; the caller
+ * decides that. The run guard, the arrival scan and any other guard (ransomware behaviour) all come through here, and
+ * two of them at once get one response, one ledger line and one message.
+ *
+ * item: { path, badge, label, reason, threat, how } and, when known, { sha256, pid, start } (start as the run guard
+ * gives it). Without a pid, every program running from the file is ended. `gentle`: end nothing, only move the file if
+ * it is free. Resolves the item with { entryId, actions, quarantined, stopped: { ended, failed, left, ageMs, ranMs } };
+ * stopped is null when nothing could be asked to end it. Never rejects.
+ */
+function stopAndQuarantine(item, stat) {
+  const key = `${item.path.toLowerCase()}|${item.sha256 || ''}`;
+  // One just done stands only while its file is gone: the same file back at the same place is stopped again.
+  if (stops.has(key) && (stops.get(key).going || !fs.existsSync(item.path))) return stops.get(key);
+  const going = stopOnce(item, stat);
+  going.going = true;
+  stops.set(key, going);
+  going.then(() => { going.going = false; setTimeout(() => { if (stops.get(key) === going) stops.delete(key); }, 5000).unref(); });
+  return going;
+}
+
+async function stopOnce(item, stat) {
+  item = { name: path.basename(item.path), badge: 'red', at: Date.now(), ...item };
+  // The harm first: ended before anything else is read or written.
+  if (!item.gentle) item.stopped = await endRunning(item);
+  // A program the person was asked about keeps its line in the log.
+  let entryId = item.asked && item.entryId;
+  if (entryId) amend(entryId, { kind: 'threat', stopped: item.stopped });
+  else entryId = record({ kind: 'threat', ...item, actions: [{ did: 'detected', detail: 'responding' }] });
   item.entryId = entryId;
   let actions;
-  try { actions = await respond(item, stat); } catch (err) { actions = [{ did: 'response failed', detail: String(err && err.message || err) }]; }
-  seen.delete(full);
-  sweptAt.delete(full);
+  try {
+    if (!stat) stat = fs.lstatSync(item.path);
+    // Only the bytes that were judged are moved: a different file at the same place is left alone.
+    if (item.sha256 && item.stopped && item.stopped.ended.length && (await hashFile(item.path)) !== item.sha256) actions = [...endedActions(item.stopped), { did: 'left in place', detail: 'File changed or gone' }];
+    else actions = await respond(item, stat);
+  } catch (err) { actions = [...endedActions(item.stopped), { did: 'could not quarantine', detail: err && err.code === 'ENOENT' ? 'The file is gone' : String(err && err.message || err) }]; }
+  seen.delete(item.path);
+  sweptAt.delete(item.path);
+  item.actions = actions;
   amend(entryId, { actions, quarantined: item.quarantined || null });
-  if (opts.onThreat) opts.onThreat({ ...item, actions });
+  if (opts.onThreat) { try { opts.onThreat({ ...item }); } catch { /* told as far as it could be */ } }
   return item;
+}
+
+/** End it through the run guard, in milliseconds. null when that is not running (respond then uses PowerShell). */
+async function endRunning(item) {
+  try { return (opts.endRunning && await opts.endRunning(item)) || null; } catch { return null; }
+}
+function endedActions(s) {
+  if (!s) return [];
+  return [
+    ...s.ended.map((p) => ({ did: 'ended process', detail: `${p.name} (PID ${p.pid})` })),
+    ...s.failed.map((p) => ({ did: 'could not end process', detail: `${p.name} (PID ${p.pid}): Windows did not allow it` })),
+    ...s.left.map((p) => ({ did: 'left running', detail: `${p.name} (PID ${p.pid}), a known program it had opened` }))
+  ];
+}
+
+/**
+ * A program that is running right now: is there anything against it? Nothing is done about it here (runguard.js
+ * decides). The list of known threats is asked first, by fingerprint, so a known one is answered in milliseconds; the
+ * full check follows only for a program nobody signed. Resolves null when it could not be read, or
+ * { path, name, size, sha256, badge, label, threat, reason, looked, evidence, signedBy }.
+ */
+async function checkRunning(full, signedByWho = null) {
+  let stat;
+  try { stat = fs.lstatSync(full); } catch { return null; }
+  if (!stat.isFile() || stat.size === 0 || inside(opts.quarantineDir, full) || inside(opts.selfDir, full)) return null;
+  const sha256 = await hashFile(full).catch(() => null);
+  if (!sha256) return null;
+  const base = { path: full, name: path.basename(full), size: stat.size, sha256, how: 'started', at: Date.now(), badge: null, looked: 'all', signedBy: signedByWho };
+  const key = fileKey(stat, sha256);
+  const prior = seen.get(full);
+  if (vouched(sha256) || (prior?.key === key && (prior.restored || prior.until > Date.now()))) return base;
+  const quick = opts.api ? await lookUp(sha256, opts.api) : { known: null, offline: false };
+  const say = (s) => ({ ...base, badge: s.badge, label: s.label, threat: s.threat || null, reason: s.reason, looked: s.looked, evidence: s.badge === 'red' });
+  if (quick.known) return { ...say(summarize(null, quick.known)), threat: quick.known.threat };
+  if (signedByWho) return { ...base, looked: quick.offline ? 'part' : 'all' };
+  // Before any file that only arrived: this one is running.
+  if (running >= 2) await new Promise((resolve) => waiting.unshift(resolve)); else running++;
+  try {
+    const { summary, changed } = await assess(full, stat, sha256, opts);
+    if (changed) return null;
+    const item = say(summary);
+    if (!item.badge && item.looked === 'all') {
+      if (seen.size >= 3000) seen.delete(seen.keys().next().value);
+      seen.set(full, { key, until: Date.now() + SAFETY_EVERY_MS });
+      cleanCount++;
+    }
+    if (opts.onChecked) opts.onChecked(item);
+    return item;
+  } finally { if (waiting.length) waiting.shift()(); else running--; }
 }
 
 /* ----------------------------------------------------------- response */
@@ -494,10 +589,13 @@ if ($chosen -and $dir -and (Test-Path $dir)) {
     if (item.entryId) amend(item.entryId, { actions: [...actions], quarantined: item.quarantined || null });
   };
 
+  if (!item.gentle && item.stopped === undefined) item.stopped = await endRunning(item);
+  actions.push(...endedActions(item.stopped));
+
   // If nothing runs from the file, it can be moved right now, before PowerShell has even started.
   if (wantQuarantine) {
     try {
-      if (scannedStat && !unchanged(item.path, scannedStat)) return [{ did: 'left in place', detail: 'File changed or gone' }];
+      if (scannedStat && !unchanged(item.path, scannedStat)) return [...actions, { did: 'left in place', detail: 'File changed or gone' }];
       fs.mkdirSync(opts.quarantineDir, { recursive: true });
       const target = path.join(opts.quarantineDir, `${Date.now()}-${item.name}.quarantined`);
       moveFile(item.path, target);
@@ -521,6 +619,9 @@ if ($chosen -and $dir -and (Test-Path $dir)) {
     actions.push(...await removeRunKeys(item.path));
     if (item.entryId) amend(item.entryId, { actions: [...actions] });
   }
+
+  // The run guard has already ended it: nothing is left for PowerShell, which takes seconds to start.
+  if (item.stopped && !chosen) { await quarantine(); return actions; }
 
   // A running program can be renamed on Windows, so the early move may have
   // succeeded while it still runs: end it by either path.
@@ -758,7 +859,7 @@ async function restore(id) {
   isVetted(dest);
   rememberVetted(dest);
   entry.restored = Date.now();
-  record({ kind: 'restored', path: dest, name: path.basename(dest), ...(notRestored.length ? { notRestored } : {}) });
+  record({ kind: 'restored', restored: Date.now(), sha256: entry.sha256, path: dest, name: path.basename(dest), ...(notRestored.length ? { notRestored } : {}) });
   return { ok: true, path: dest, notRestored };
 }
 
@@ -782,7 +883,7 @@ async function act(id) {
 }
 
 module.exports = {
-  init, restart, stop, status, inspect, restore, act, ledger: () => ledger.slice(0, 50), signedBy: (full) => signer(full),
+  init, restart, stop, status, inspect, checkRunning, stopAndQuarantine, note: (entry) => record(entry), restore, act, ledger: () => ledger.slice(0, 50), signedBy: (full) => signer(full),
   // For tests: set the options without starting any watcher, and stand in for the signature check.
   _test: {
     // Run key mode changes without reading anything: the first look is held off for good.
