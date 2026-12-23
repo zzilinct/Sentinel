@@ -84,11 +84,23 @@
       '<g fill="' + INK + '">' + (BANG[badge] || BANG.yellow) + '</g></svg>';
   }
 
-  /** Checked, nothing found: a small tick, never a mask, with a dark edge so it reads on white pages as well as dark. */
+  // The danger tile's mask: flat and dark, as large as the tile lets it be.
+  var FLAT = { scam: 'translate(-14.4 -12.2) scale(1.45)', malware: 'translate(-8 -1.3) scale(1.25)', virus: '' };
+  /**
+   * The drawing inside a live-scanning tile. Danger is the one tile that is filled (solid red, cut like a stop sign, by
+   * the page's own styles), so its mask is a flat dark cut-out: with no colour at all it is still the only dark mask on
+   * a filled sign, where caution and warning are a light mask on a dark tile. The others are mark().
+   */
+  function tile(threat, badge) {
+    if (badge !== 'red') return mark(threat, badge);
+    return '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><g style="color:' + INK + '" transform="' + (threat in FLAT ? FLAT[threat] : FLAT.scam) + '">' + (GLYPHS[threat] || GLYPHS.scam) + '</g></svg>';
+  }
+
+  /** Checked, nothing found: a small shield with a tick cut into it, never a mask. The shield is Sentinel's own shape,
+      so it is not taken for one of the page's own ticks; its fill makes it read on white pages as well as dark. */
   function tick() {
-    var d = 'M5 12.5 9.5 17 19 7.5';
     return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false" fill="none" stroke-linecap="round" stroke-linejoin="round">' +
-      '<path d="' + d + '" stroke="' + INK + '" stroke-opacity=".6" stroke-width="5.4"/><path d="' + d + '" stroke="currentColor" stroke-width="2.6"/></svg>';
+      '<path d="M12 1.8 20.4 4.9v6.6c0 5.1-3.4 8.8-8.4 10.8-5-2-8.4-5.7-8.4-10.8V4.9Z" fill="currentColor"/><path d="m7.9 12.1 2.9 2.9 5.4-5.7" stroke="#fff" stroke-width="2.4"/></svg>';
   }
 
   /*
@@ -177,6 +189,6 @@
     return cut.slice(0, space > 60 ? space : cut.length).replace(/[\s,;:.]+$/, '') + '…';
   }
 
-  root.SentinelMasks = { svg: svg, mark: mark, setMetal: setMetal, tick: tick, kindIcon: kindIcon, reasonLine: reasonLine, GLYPHS: GLYPHS, KIND_GLYPHS: KIND_GLYPHS, COLORS: COLORS, NAMES: NAMES, SEVERITY: SEVERITY, LEVELS: LEVELS, level: level, shows: shows, warns: warns };
+  root.SentinelMasks = { svg: svg, mark: mark, tile: tile, setMetal: setMetal, tick: tick, kindIcon: kindIcon, reasonLine: reasonLine, GLYPHS: GLYPHS, KIND_GLYPHS: KIND_GLYPHS, COLORS: COLORS, NAMES: NAMES, SEVERITY: SEVERITY, LEVELS: LEVELS, level: level, shows: shows, warns: warns };
   if (typeof module === 'object' && module.exports) module.exports = root.SentinelMasks;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

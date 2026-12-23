@@ -147,7 +147,7 @@
     el.setAttribute('tabindex', '0');
     // The severity in words as well as in the seal's shape and colour, and why: the same words as the tip.
     el.setAttribute('aria-label', `Sentinel: ${Masks.SEVERITY[info.badge] || 'Caution'}, ${info.label}. ${Masks.reasonLine(verdict.reasons, threat)}`);
-    el.innerHTML = Masks.mark(threat, info.badge);
+    el.innerHTML = Masks.tile(threat, info.badge);
     tips.set(el, [verdict, threat]);
     return el;
   }
@@ -197,6 +197,9 @@
     group.dataset.researched = verdict.researched ? '1' : '0';
     if (shown.length) {
       for (const t of shown) group.appendChild(badgeFor(t, verdict));
+      // The worst of them says its word, once: "Danger" or "Warning" beside the title.
+      const worst = ['red', 'orange'].map((b) => shown.findIndex((t) => verdict.threats[t].badge === b)).find((i) => i >= 0);
+      if (worst !== undefined) group.children[worst].dataset.word = Masks.SEVERITY[verdict.threats[shown[worst]].badge];
     } else {
       const ok = document.createElement('span');
       ok.className = 'sentinel-mask sentinel-mask--clear';
@@ -214,9 +217,6 @@
     group.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') open(ev); });
     // Brave cuts its title off after one line, so marks put after a long one would be hidden: they go in front.
     if (heading.matches('.title')) { group.classList.add('sentinel-masks--lead'); heading.prepend(group); } else heading.appendChild(group);
-
-    const row = anchor.closest('[data-hveid], li, .result, article') || anchor.parentElement;
-    if (row) row.classList.toggle('sentinel-row--danger', verdict.overall.badge === 'red');
   }
 
   /* ---------------------------------------------------------- popover */
@@ -225,7 +225,7 @@
   /* ---------------------------------------------------------- live overlay */
 
   // What the site shows is what happens here: while results are being checked a
-  // golden line sweeps down the page under a faint golden tint, and when the
+  // golden line crosses the page once under a faint golden tint, and when the
   // verdicts arrive every result gets its mark. The overlay lives in a closed
   // shadow root so the page's CSS cannot touch it and it cannot touch the page;
   // it never takes a click (pointer-events: none).
@@ -254,7 +254,8 @@
         transform:translateY(-4px);will-change:transform}
       .line::after{content:"";position:absolute;left:0;right:0;bottom:2px;height:120px;
         background:linear-gradient(180deg, transparent, rgb(var(--s-rgb) / .10));}
-      .veil.on .line{animation:sweep 1.7s cubic-bezier(.45,.05,.35,1) infinite}
+      /* One pass, slow at both edges and quick through the middle. The pill says the rest. */
+      .veil.on .line{animation:sweep 1s cubic-bezier(.65,0,.35,1) both}
       @keyframes sweep{0%{transform:translateY(-4px);opacity:0}8%{opacity:1}92%{opacity:1}100%{transform:translateY(100vh);opacity:0}}
       /* The same pill as the Windows app's corner island (desktop/src/pages/overlay.html): the mask on the right, the
          words beside it, opening out of the mask with the island's spring. Clipped, so the words are never scaled. */
@@ -264,8 +265,7 @@
         opacity:0;clip-path:inset(0 0 0 calc(100% - 34px) round 17px);transition:clip-path .34s cubic-bezier(.3,0,.2,1), opacity .2s ease .14s}
       .chip.on{opacity:1;clip-path:inset(0 round 17px);transition:clip-path .5s linear(0, 0.063, 0.207, 0.382, 0.555, 0.706, 0.828, 0.918, 0.98, 1.018, 1.038, 1.046, 1.045, 1.039, 1.031, 1.023, 1.016, 1.009, 1), opacity .12s ease}
       .chip svg{width:24px;height:24px;color:var(--s-acc);flex:none}
-      /* Calm: the line crosses once, the tint stays. Off: no line, and the pill and tint appear without travel. */
-      :host([data-motion=calm]) .veil.on .line{animation-iteration-count:1}
+      /* Off: no line, and the pill and tint appear without travel. */
       :host([data-motion=off]) .veil.on .line{animation:none;opacity:0}
       :host([data-motion=off]) :is(.veil,.chip,.chip.on){transition:none}
       :host([data-motion=off]) .chip{clip-path:none}
@@ -467,7 +467,7 @@
     place(todo);
     todo.forEach(([a], i) => {
       const group = headingOf(a).querySelector(':scope > .sentinel-masks');
-      if (group) group.style.setProperty('--sentinel-delay', `${Math.min(i, 14) * 55}ms`);
+      if (group) group.style.setProperty('--sentinel-delay', `${Math.min(i, 9) * 32}ms`);
     });
   }
 

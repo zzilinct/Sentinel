@@ -1522,8 +1522,8 @@ test('a wheel turned over something that does not scroll: the reader\'s confirma
 
 test('live scanning looks settled: the corner island quietens after a moment, and a result\'s mark sits by its title', () => {
   const html = (read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js'));
-  assert.match(html, /\.corner\.is-on\.is-rested:not\(\.is-flagged\) \{ opacity: \.86;/, 'quieter, and still saying what it knows');
-  assert.match(html, /restTimer = setTimeout\(function \(\) \{ corner\.classList\.add\('is-rested'\); \}, 5000\);/);
+  assert.match(html, /\.corner\.is-on\.is-rested:not\(\.is-flagged\) \{ opacity: \.86;/, 'quieter');
+  assert.match(html, /restTimer = setTimeout\(function \(\) \{ corner\.classList\.add\('is-rested'\); if \(!panelOpen\) fit\(\); \}, 4200\);/, 'and folded into its mask');
   // A Bing result: the site-name block, then the title, then a description that is also a link and wider.
   const out = watch._test.resultLinks([
     { u: 'https://www.bestbuy.com/site/airpods', n: 'Bestbuy https://www.bestbuy.com', x: 22, y: 343, w: 336, h: 46 },
@@ -1573,9 +1573,8 @@ test('the corner island, chat cards and shield window lay nothing out as they mo
   const chat = (read('desktop/src/pages/chat.html') + read('desktop/src/pages/chat-page.js'));
   // The shield's window (and every other warning card) is drawn and moved by the shared card (pages/card.js).
   const guard = (read('desktop/src/pages/guard.html') + read('desktop/src/pages/guard-page.js')) + read('desktop/src/pages/card.js');
-  // Over games and browsers: nothing in these windows animates forever (pending marks wait for their verdict only).
-  assert.deepEqual(overlay.match(/infinite/g), ['infinite'], 'only the pending mark loops, until its verdict');
-  assert.match(overlay, /\.mark\.is-pending \{[^}]*infinite/);
+  // Over games and browsers: nothing in these windows animates forever.
+  assert.doesNotMatch(overlay, /infinite/);
   assert.doesNotMatch(chat, /infinite/);
   assert.doesNotMatch(guard, /infinite/);
   // The island opens by its clip: one shape from three numbers, the words never scaled, never by animating width.

@@ -31,28 +31,84 @@ test('a flagged mark is the threat\'s own mask in gold, vector and without docum
   assert.ok(M.mark('scam', 'purple').includes('<circle cx="50" cy="50"'));
 });
 
+test('danger in a live-scanning tile is a flat dark mask, unlike every other severity; the rest are mark()', () => {
+  for (const kind of ['scam', 'virus', 'malware']) {
+    const red = M.tile(kind, 'red');
+    assert.equal(red.split(M.GLYPHS[kind]).length - 1, 1, `${kind}: one flat mask`);
+    assert.match(red, /color:#0c0d10/);
+    for (const b of ['orange', 'yellow']) assert.equal(M.tile(kind, b), M.mark(kind, b));
+  }
+  const css = read('desktop/src/pages/overlay.html'), ext = read('extension/src/content/sentinel.css');
+  for (const s of [/\.mark\.is-red \{[^}]*background: var\(--c\);[^}]*clip-path: polygon/.exec(css), /\.sentinel-mask--red \{[^}]*background: currentColor !important;[^}]*clip-path: polygon/.exec(ext)]) assert.ok(s, 'filled, and cut like a stop sign');
+});
+
+/** desktop/src/overlay.js without Electron. */
+function overlayModule() {
+  const Module = require('module');
+  const load = Module._load;
+  Module._load = (req, ...rest) => (req === 'electron' ? {} : load(req, ...rest));
+  try { return require('../desktop/src/overlay.js'); } finally { Module._load = load; }
+}
+
+test('a mark stands beside the title\'s words, not at the end of a link as wide as the column', () => {
+  const { titleWidth } = overlayModule();
+  // Titles measured on real pages (live-e2e pictures and links.jsonl): [name, box width, box height, drawn width].
+  for (const [name, w, h, drawn] of [
+    ['Login & Security | PayPal US', 628, 27, 263],
+    ['PayPal', 628, 27, 64],
+    ['Help Center - Personal Account PayPal https://securepayments.paypal.com \u203a cshelp \u203a personal', 333, 70, 277],
+    ['Log in to your PayPal account PayPal https://www.paypal.com \u203a signin', 264, 71, 264]
+  ]) {
+    const got = titleWidth(name, w, h);
+    assert.ok(got >= drawn && got <= drawn * 1.06 + 4, `${name}: ${got} for ${drawn}`);
+  }
+  // Bing draws the box around the words: the box is the answer. So it is for a card, a description, or no title.
+  assert.equal(titleWidth('AirPods | Apple Official Site | Shop for the holidays', 533, 29), 0);
+  assert.equal(titleWidth('Clearance AirPods Deals - Best Buy', 312, 24), 0);
+  assert.equal(titleWidth('AirPods 5 Discover the magic of Active Noise Cancellation. Learn more', 251, 79), 0);
+  assert.equal(titleWidth('Some page https://unrelated.example', 300, 70), 0, 'a site name that cannot be told from the title');
+  assert.equal(titleWidth('', 300, 27), 0);
+});
+
+test('where a mark goes: on the title\'s line, on whole screen pixels, its word only where there is room', () => {
+  const src = read('desktop/src/pages/overlay-page.js').replace(/\r\n/g, '\n');
+  const at = (dpr) => new Function('window', `${/var WORDED = [^\n]*\n/.exec(src)[0]}${/ {2}function snap\([^\n]*\n/.exec(src)[0]}${/function spot\([\s\S]*?\n {2}\}\n/.exec(src)[0]}; return spot;`)({ devicePixelRatio: dpr });
+  const spot = at(1);
+  const m = { x: 45, y: 283, w: 628, h: 27, tw: 269, badge: 'red' };
+  assert.deepStrictEqual(spot(m, 1000, [m]), { x: 322, y: 286, w: 78, h: 22 });
+  assert.equal(spot({ ...m, tw: 0 }, 1000, [m]).x, 681, 'no estimate: the end of the box');
+  const beside = { x: 360, y: 280, w: 200, h: 27 };
+  assert.equal(spot(m, 1000, [m, beside]).w, 22, 'another result in the way: the sign alone');
+  assert.equal(spot(m, 380, [m]).w, 22, 'the page\'s edge in the way: the sign alone');
+  assert.deepStrictEqual(spot({ x: 710, y: 75, w: 140, h: 200 }, 1000, []), { x: 826, y: 83, w: 16, h: 16 }, 'a picture card: inside its own corner');
+  for (const dpr of [1.25, 1.5, 2]) for (const v of [{ ...m, x: 45.3, y: 283.1 }, { ...m, badge: null }]) {
+    const p = at(dpr)(v, 1000, [v]);
+    for (const k of ['x', 'y']) assert.ok(Math.abs(p[k] * dpr - Math.round(p[k] * dpr)) < 1e-6, `${dpr}: ${k} on a screen pixel`);
+  }
+});
+
 test('a safe link gets a small tick, never a mask', () => {
   const t = M.tick();
   assert.doesNotMatch(t, new RegExp(HELMET));
-  assert.equal((t.match(/<path /g) || []).length, 2, 'the tick and its dark edge');
-  assert.match(t, /stroke="currentColor"/, 'the clear colour comes from the element, never a threat colour');
+  assert.equal((t.match(/<path /g) || []).length, 2, 'the shield and its tick');
+  assert.match(t, /fill="currentColor"/, 'the clear colour comes from the element, never a threat colour');
 });
 
 test('the overlay and the companion draw the marks from masks.js, and the companion\'s copy is the same file', () => {
   assert.equal(read('extension/src/content/masks.js'), read('web/assets/js/masks.js'));
   const overlay = (read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js'));
-  assert.match(overlay, /n\.innerHTML = m\.badge \? M\.mark\(m\.kind, m\.badge\) : M\.tick\(\);/);
+  assert.match(overlay, /n\.innerHTML = m\.badge \? M\.tile\(m\.kind, m\.badge\) : M\.tick\(\);/);
   assert.doesNotMatch(overlay, /M\.svg\(m\.badge \? m\.kind : 'scam'\)/, 'no mask on a clear result');
   assert.match(overlay, /n\.setAttribute\('aria-label', 'Sentinel: '/);
   assert.match(overlay, /\.mark\.is-clear \{[^}]*background: none;[^}]*border: 0;/, 'the tick has no tile');
   assert.match(overlay, /@media \(forced-colors: active\) \{ \.mark \{ forced-color-adjust: none; \} \}/);
   const serp = read('extension/src/content/serp.js');
-  assert.match(serp, /Masks\.mark\(threat, info\.badge\)/);
+  assert.match(serp, /Masks\.tile\(threat, info\.badge\)/);
   assert.match(serp, /ok\.innerHTML = Masks\.tick\(\);/);
   assert.match(serp, /Masks\.SEVERITY\[info\.badge\]/);
   for (const f of ['mail.js', 'webchat.js']) {
     const code = read(`extension/src/content/${f}`);
-    assert.match(code, /Masks\.mark\(t, verdict\.threats\[t\]\.badge\)/, f);
+    assert.match(code, /Masks\.tile\(t, verdict\.threats\[t\]\.badge\)/, f);
     assert.match(code, /Masks\.SEVERITY\[verdict\.threats\[t\]\.badge\]/, `${f} names the severity`);
   }
   const css = read('extension/src/content/sentinel.css');

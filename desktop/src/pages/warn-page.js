@@ -1,11 +1,13 @@
     const q = new URLSearchParams(location.search);
     const badge = q.get('badge') || 'orange';
     SentinelCard.status(document.documentElement, ['red', 'orange', 'yellow'].includes(badge) ? badge : 'orange');
+    document.documentElement.dataset.badge = badge;
+    document.getElementById('sev').textContent = { red: 'Danger', orange: 'Warning', yellow: 'Caution' }[badge] || 'Warning';
     document.getElementById('label').textContent = q.get('label') || 'Sentinel warning';
     document.getElementById('host').textContent = q.get('host') || '';
     document.getElementById('lead').innerHTML = badge === 'red'
-      ? '<b>Leave this page.</b> Sentinel has evidence this site is dangerous. Do not enter passwords, codes or card details on it.'
-      : '<b>Be careful on this page.</b> Sentinel found warning signs, but no proof. Do not enter any details on it.';
+      ? '<b>Leave this page.</b> Do not enter passwords, codes or card details on it.'
+      : '<b>Do not enter anything on this page.</b> Sentinel found warning signs, but no proof.';
     // The strongest reason (the scanner lists them strongest first) in the heading line, the others below.
     const reasons = (q.get('reasons') || '').split('\n').filter(Boolean).slice(0, 4);
     document.getElementById('why').textContent = reasons.shift() || '';

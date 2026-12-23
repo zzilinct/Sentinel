@@ -8,7 +8,7 @@
   vertical-align: middle;
   cursor: pointer;
   line-height: 1 !important;
-  animation: sentinel-in .36s cubic-bezier(.2, .8, .2, 1) both;
+  animation: sentinel-in .28s cubic-bezier(.22, 1, .36, 1) both;
   animation-delay: var(--sentinel-delay, 0ms);
 }
 
@@ -99,35 +99,36 @@
   transition: transform .15s ease, background .15s ease;
 }
 
-.sentinel-mask svg { width: 19px; height: 19px; display: block; }
+.sentinel-mask svg { width: 19px; height: 19px; display: block; flex: none; }
+/* The word beside the mask on a search result (serp.js): the worst threat of a warning or danger result. */
+.sentinel-mask[data-word] { display: inline-flex !important; align-items: center; justify-content: center; gap: 5px; width: 86px; }
+.sentinel-mask[data-word]::after { content: attr(data-word); font: 600 12px/1 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; letter-spacing: 0; color: #f3f0e9; }
 .sentinel-masks:hover .sentinel-mask,
 .sentinel-masks:focus-visible .sentinel-mask { transform: translateY(-1px); background: #1b1d22 !important; }
 .sentinel-masks:focus-visible { outline: 2px solid #c9a64e; outline-offset: 2px; border-radius: 8px; }
 
 
-/* Checked, nothing found: only a small tick, never a mask and never a threat colour. Quiet by its size, not by
-   fading: its dark edge keeps it readable on white and dark pages alike. */
-.sentinel-mask--clear { color: #2f8f63 !important; width: 18px; height: 18px; border-radius: 6px; background: transparent !important; box-shadow: none; }
-.sentinel-mask--clear svg { width: 14px; height: 14px; }
-.sentinel-masks--clear:hover .sentinel-mask--clear { background: color-mix(in srgb, currentColor 14%, transparent) !important; }
+/* Checked, nothing found: only a small shield with its tick, never a mask and never a threat colour. Quiet by its size,
+   not by fading: this green reads at 4:1 on white pages and dark ones alike. */
+.sentinel-mask--clear { color: #2f8f63 !important; width: 16px; height: 16px; border-radius: 6px; background: transparent !important; box-shadow: none; }
+.sentinel-mask--clear svg { width: 16px; height: 16px; }
+.sentinel-masks--clear:hover .sentinel-mask--clear { background: transparent !important; }
 
 /* The ring sits on the dark tile, so it takes the bright colours in light and dark pages alike. */
 .sentinel-mask--yellow { color: #f5c542 !important; }
 .sentinel-mask--orange { color: #f08a24 !important; }
-.sentinel-mask--red    { color: #e5484d !important; box-shadow: inset 0 0 0 2px #e5484d, 0 1px 3px rgba(0, 0, 0, .25); }
-
-@media (prefers-color-scheme: dark) {
-  .sentinel-mask--clear { color: #4cb782 !important; }
-}
+/* Danger: the only filled mark, cut like a stop sign, with a dark mask. It reads by its shape with no colour at all. */
+.sentinel-mask.sentinel-mask--red { color: #e5484d !important; background: currentColor !important; box-shadow: none; border-radius: 0;
+  clip-path: polygon(6.5px 0, calc(100% - 6.5px) 0, 100% 6.5px, 100% calc(100% - 6.5px), calc(100% - 6.5px) 100%, 6.5px 100%, 0 calc(100% - 6.5px), 0 6.5px); }
+.sentinel-mask--red svg { width: 16px; height: 16px; }
+.sentinel-mask--red[data-word] { width: 78px; }
+.sentinel-mask--red[data-word]::after { font-weight: 700; color: #0c0d10; }
 
 /* Windows High Contrast would flatten the tile and the gold into one outline: the marks keep their own colours,
    whose contrast does not depend on the page. */
 @media (forced-colors: active) {
   .sentinel-mask { forced-color-adjust: none; }
 }
-
-.sentinel-row--danger { opacity: .6; filter: saturate(.5); transition: opacity .15s ease, filter .15s ease; }
-.sentinel-row--danger:hover { opacity: 1; filter: none; }
 
 @keyframes sentinel-in {
   from { opacity: 0; transform: translateY(2px) scale(.9); }

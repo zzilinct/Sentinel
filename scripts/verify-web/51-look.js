@@ -205,12 +205,13 @@ async function checkLook() {
       await ev("__on['overlay:verdict']({ badge: 'red', kind: 'scam', label: 'Confirmed scam' }), true");
       await sleep(1400);
       await shot(browser, s, `look-island-${accent}-${scheme}-danger`);
-      const got = await ev(`(() => { const c = document.getElementById('corner'); const seal = document.querySelector('.mark.is-red svg g[fill]'); return { corner: c.style.getPropertyValue('--c'), seal: seal && seal.getAttribute('fill'), sheet: getComputedStyle(document.querySelector('.isl__sheet')).backgroundColor, acc: ${VAR('--acc')} }; })()`);
+      const got = await ev(`(() => { const c = document.getElementById('corner'); const sign = document.querySelector('.mark.is-red'); return { corner: c.style.getPropertyValue('--c'), sign: sign && getComputedStyle(sign).backgroundColor, sheet: getComputedStyle(document.querySelector('.isl__sheet')).backgroundColor, acc: ${VAR('--acc')} }; })()`);
       islandSeen[`${accent} ${scheme}`] = got;
-      // The island stays dark in every theme (the owner's call): the dark red, the accent's dark-scheme shade, a dark fill.
-      if (got.corner !== L.STATUS.dark.red || got.seal !== L.STATUS.dark.red || got.acc !== L.ramp(accent, 'dark')['--acc'] || got.sheet !== rgbOf(L.ramp(accent, 'dark')['--sheet'] || '#0c0d10')) islandOk = false;
+      // On a dangerous page the pill is filled with the dark scheme's red in every theme and accent, as the sign beside a
+      // dangerous link is (tests/island.test.js holds the dark fill it has otherwise).
+      if (got.corner !== L.STATUS.dark.red || got.sign !== rgbOf(L.STATUS.dark.red) || got.acc !== L.ramp(accent, 'dark')['--acc'] || got.sheet !== rgbOf(L.STATUS.dark.red)) islandOk = false;
     }
-    result('look: the island draws the app\'s accent on its own dark fill in light and dark; a danger page is still red', islandOk, islandSeen);
+    result('look: the island draws in the app\'s accent in light and dark; a danger page and a danger mark are filled red in all of them', islandOk, islandSeen);
 
     let cardOk = true;
     const cardSeen = {};

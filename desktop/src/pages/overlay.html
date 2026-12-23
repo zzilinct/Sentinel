@@ -21,15 +21,16 @@
 
   /* The tint and the line */
   .tint { position: absolute; inset: 0; opacity: 0; pointer-events: none;
-    background: linear-gradient(180deg, rgb(var(--live-rgb) / .17), rgb(var(--live-rgb) / .07) 60%, rgb(var(--live-rgb) / .04)); }
-  .line { position: absolute; left: 0; right: 0; top: 0; height: 3px; opacity: 0; pointer-events: none; will-change: transform;
+    background: linear-gradient(180deg, rgb(var(--live-rgb) / .1), rgb(var(--live-rgb) / .04) 60%, rgb(var(--live-rgb) / .02)); }
+  /* One pass, slow at both edges and quick through the middle; then it is gone. */
+  .line { position: absolute; left: 0; right: 0; top: 0; height: 2px; opacity: 0; pointer-events: none; will-change: transform;
     background: linear-gradient(90deg, rgb(var(--live-rgb) / 0), var(--live-hi) 18%, var(--live-lite) 50%, var(--live-hi) 82%, rgb(var(--live-rgb) / 0));
-    box-shadow: 0 0 22px 5px rgb(var(--live-rgb) / .5), 0 0 3px 1px color-mix(in srgb, var(--live-lite) 80%, transparent); }
-  .line::before { content: ""; position: absolute; left: 0; right: 0; bottom: 3px; height: 140px;
+    box-shadow: 0 0 18px 3px rgb(var(--live-rgb) / .4), 0 0 3px 1px color-mix(in srgb, var(--live-lite) 80%, transparent); }
+  .line::before { content: ""; position: absolute; left: 0; right: 0; bottom: 2px; height: 140px;
     background: linear-gradient(0deg, rgb(var(--live-rgb) / .16), rgb(var(--live-rgb) / 0)); }
-  body.sweeping .tint { animation: tint 2.7s ease-out forwards; }
-  body.sweeping .line { animation: line 1.35s cubic-bezier(.45, .05, .25, 1) forwards; }
-  @keyframes tint { 0% { opacity: 0; } 12% { opacity: 1; } 55% { opacity: .85; } 100% { opacity: 0; } }
+  body.sweeping .tint { animation: tint 1.6s ease-in-out forwards; }
+  body.sweeping .line { animation: line 1s cubic-bezier(.65, 0, .35, 1) forwards; }
+  @keyframes tint { 0%, 100% { opacity: 0; } 35% { opacity: 1; } }
   @keyframes line { 0% { transform: translateY(-6px); opacity: 0; } 8% { opacity: 1; } 92% { opacity: 1; } 100% { transform: translateY(100vh); opacity: 0; } }
 
   /* The corner island: what Sentinel knows about the page in front. One shape for everything it does: at rest a pill
@@ -52,18 +53,30 @@
   .corner.is-on { opacity: 1; transform: none; }
   /* Fullscreen video: out of the way, unless the page is dangerous. */
   .corner.is-on.is-quiet:not(.is-flagged) { opacity: 0; }
-  /* After saying hello (and after each new page) it settles back: still there, a little quieter. A dangerous page keeps
-     it at full strength. */
+  /* After saying hello it folds back into its mask (overlay-page.js fit()): a small coin, so what the page has in that
+     corner can be seen and pressed. Its words come back when the pointer rests on it. A flagged page keeps it open and
+     at full strength. */
   .corner.is-on.is-rested:not(.is-flagged) { opacity: .86; transition-duration: .6s; }
+  .corner.is-rested:not(.is-flagged) .corner__label { opacity: 0; transition: opacity .12s ease; }
+  .corner.is-rested:not(.is-flagged) .corner__mask { scale: .75; }
   /* The pointer near it: the page's own corner buttons ("Share feedback", "Back to top", chat bubbles) can be seen, and
      every click still goes to them. Only a pointer that rests on the island opens it. */
   .corner.is-on.is-shy { opacity: .12; transition-duration: .18s; }
-  .corner__mask { position: absolute; right: 4px; bottom: 4px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; color: var(--c, var(--acc)); }
-  /* A glow that breathes twice when the mask arrives (and stays lit on a dangerous page), then stops: opacity only,
-     and never an endless loop over a game or a page being read. */
-  .corner__mask::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; box-shadow: 0 0 12px 1px color-mix(in srgb, var(--c, var(--acc)) 40%, transparent); opacity: 0; }
-  .corner.is-on:not(.is-quiet):not(.is-rested) .corner__mask::after { animation: breathe 1.8s ease-in-out 2; }
-  .corner.is-on.is-flagged .corner__mask::after { animation: breathe 1.8s ease-in-out 1.5 forwards; }   /* 1.5 runs: it ends lit */
+  .corner__mask { position: absolute; right: 4px; bottom: 4px; width: 24px; height: 24px; display: grid; place-items: center; border-radius: 50%; color: var(--c, var(--acc));
+    transform-origin: 100% 100%; transition: transform .5s var(--spring), scale .34s cubic-bezier(.3, 0, .2, 1); }
+  /* A glow that comes up once on a flagged page and stays lit. Nothing breathes and nothing loops. */
+  .corner__mask::after { content: ""; position: absolute; inset: -1px; border-radius: inherit; box-shadow: 0 0 12px 1px color-mix(in srgb, var(--c, var(--acc)) 40%, transparent); opacity: 0; transition: opacity .6s ease; }
+  .corner.is-on.is-flagged .corner__mask::after { opacity: 1; }
+  /* A warning lands: the mask comes down onto the pill, once, as the pill opens. */
+  .corner.is-flagged .corner__mask svg { animation: land .5s cubic-bezier(.22, 1, .36, 1); }
+  @keyframes land { from { scale: 1.45; opacity: 0; } }
+  /* A dangerous page: the whole pill is the danger sign, filled, as the marks beside links are. */
+  .corner.is-danger:not(.is-open) .isl__sheet { background: var(--c); }
+  .corner.is-danger:not(.is-open) .isl__rim { background: color-mix(in srgb, var(--c) 70%, var(--sheet)); }
+  .corner.is-danger:not(.is-open) :is(.corner__mask, .corner__label, .corner__label b) { color: #0c0d10; }
+  .corner.is-danger:not(.is-open) .corner__label { font-weight: 600; }
+  .corner.is-danger:not(.is-open) .corner__label b { font-weight: 700; }
+  .corner.is-danger:not(.is-open) .corner__mask::after { opacity: 0; }
   .corner__mask svg { width: 24px; height: 24px; display: block; }
   /* The words sit left of the mask. Each message is its own line: the old one rises out as the new one rises in, while
      the pill springs to the new width. They show once it is nearly open (at 160 ms they still stood out past its edge
@@ -75,29 +88,35 @@
   .corner__label > span.is-swap { transition-delay: .07s, 0s; }
   .corner__label > span.is-out { opacity: 0; transform: translate(0, calc(-50% - 7px)); transition: opacity .14s ease, transform .2s ease; }
   .corner__label b { font-weight: 600; color: var(--c, var(--acc-hi)); }
-  @keyframes breathe { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
-  /* The panel: the pill row stays where it is at the bottom, and the panel's lines rise above it. Hidden, it takes no
-     focus and a screen reader skips it. */
-  .panel { position: absolute; right: 0; bottom: 0; width: 318px; box-sizing: border-box; padding: 14px 16px 38px; visibility: hidden; opacity: 0; outline: 0;
+  /* The panel opens over the pill: its words go (the panel says them larger) and the mask steps in to stand level with
+     the buttons. Hidden, it takes no focus and a screen reader skips it. */
+  .corner.is-open .corner__label { opacity: 0; transition: opacity .1s ease; }
+  .corner.is-open .corner__mask { transform: translate(-7px, -7px); }
+  .panel { position: absolute; right: 0; bottom: 0; width: 338px; box-sizing: border-box; padding: 15px 16px 8px; visibility: hidden; opacity: 0; outline: 0;
     transform: translateY(6px); transition: opacity .12s ease, transform .2s ease, visibility 0s linear .12s; }
   .corner.is-open .isl__sheet { pointer-events: auto; }
   .corner.is-open .panel { visibility: visible; opacity: 1; transform: none; transition: opacity .2s ease .1s, transform .5s var(--spring) .04s; }
   .panel p { margin: 0; }
   .panel__site { --track: 0px; font: var(--t-label)/1.35 var(--mono); color: var(--ink-3); overflow-wrap: anywhere; }
-  .panel__verdict { margin-top: 2px !important; font-size: var(--t-text); line-height: 1.3; font-weight: 600; letter-spacing: -.005em; color: var(--c, var(--ink)); }
-  .panel__why { margin-top: 3px !important; font-size: var(--t-note); line-height: 1.4; color: var(--ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+  .panel__verdict { margin-top: 4px !important; font: 400 var(--t-title-s)/var(--lh-display) var(--display); color: var(--c, var(--ink)); overflow-wrap: anywhere; }
+  .panel__do { margin-top: 7px !important; font-size: var(--t-ui); line-height: 1.4; font-weight: 600; color: var(--ink); }
+  .panel__why { margin-top: 6px !important; font-size: var(--t-note); line-height: 1.4; color: var(--ink-2); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
   /* At the larger text sizes two lines hold fewer words: a third keeps the reason from stopping mid-sentence. */
   :root[data-text] .panel__why { -webkit-line-clamp: 3; }
-  .panel__links { list-style: none; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--hair-2); display: flex; flex-wrap: wrap; gap: 3px 12px; font-size: var(--t-label); color: var(--ink-2); font-variant-numeric: tabular-nums; }
+  .panel__links { list-style: none; margin: 10px 0 0; padding: 8px 0 0; border-top: 1px solid var(--hair-2); display: flex; flex-wrap: wrap; gap: 5px 14px; font-size: var(--t-label); color: var(--ink-2); font-variant-numeric: tabular-nums; }
   .panel__links li { display: flex; align-items: center; gap: 5px; }
-  .panel__links li::before { content: ""; width: 7px; height: 7px; border-radius: 2px; background: var(--c, #8d8a82); }
+  /* Each count wears its own shape as well as its colour: a cut-cornered sign, a triangle, a disc, a shield, a ring. */
+  .panel__links li::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c, #8d8a82); }
+  .panel__links .is-red::before { border-radius: 0; clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%); }
+  .panel__links .is-orange::before { border-radius: 0; clip-path: polygon(50% 4%, 100% 96%, 0 96%); }
+  .panel__links .is-clear::before { border-radius: 0; clip-path: polygon(50% 0, 94% 16%, 90% 62%, 50% 100%, 10% 62%, 6% 16%); }
+  .panel__links .is-pending::before { background: none; border: 1.5px solid var(--c); }
   .panel__links b { font-weight: 600; color: var(--ink); }
-  .panel__row { display: flex; gap: 8px; margin-top: 12px; }
-  .panel__row button { flex: 1 1 0; height: 30px; padding: 0 10px; border: 1px solid var(--hair); border-radius: 9px; cursor: pointer; font: 500 var(--t-label) var(--sans); color: var(--ink); background: var(--btn); white-space: nowrap; transition: transform .1s ease, background .12s ease; }
+  .panel__row { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 28px 0 0; }
+  .panel__row button { flex: 1 1 auto; height: 30px; padding: 0 10px; border: 1px solid var(--hair); border-radius: 9px; cursor: pointer; font: 500 var(--t-label) var(--sans); color: var(--ink); background: var(--btn); white-space: nowrap; transition: transform .1s ease, background .12s ease; }
   .panel__row button:hover { background: var(--btn-hi); }
   .panel__row button:active { transform: scale(.97); }
   .panel__row button:focus-visible { outline: 2px solid var(--acc-hi); outline-offset: 1px; }
-  .panel__key { margin-top: 8px !important; font-size: var(--t-micro); color: var(--ink-4); }
   [hidden] { display: none !important; }
   /* Windows High Contrast: the island keeps its own fill and accent, as the marks do. */
   @media (forced-colors: active) { .corner { forced-color-adjust: none; } }
@@ -108,41 +127,58 @@
   #marks { position: absolute; inset: 0; will-change: transform, opacity; transition: opacity .16s ease; }
   /* While the page is really moving the marks step aside (see overlay:shift), and come back in place once it stops. */
   #marks.is-moving { opacity: 0; transition: opacity .09s ease; }
-  .mark { position: absolute; left: 0; top: 0; width: 28px; height: 28px; margin: 0; display: grid; place-items: center; border-radius: 8px; pointer-events: none;
-    background: rgba(12, 13, 16, .88); box-shadow: 0 2px 10px rgba(0, 0, 0, .28), 0 0 12px -2px color-mix(in srgb, var(--c, #8f8a7a) 55%, transparent); border: 1px solid color-mix(in srgb, var(--c, #8f8a7a) 50%, transparent); color: var(--c, #8f8a7a);
+  .mark { position: absolute; left: 0; top: 0; width: 22px; height: 22px; margin: 0; display: flex; align-items: center; justify-content: center; gap: 5px; border-radius: 7px; pointer-events: none;
+    background: #0c0d10; box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c, #8f8a7a) 70%, transparent), 0 1px 3px rgba(0, 0, 0, .25); color: var(--c, #8f8a7a);
     opacity: 0; scale: 1; transition: translate .12s cubic-bezier(.2, .8, .2, 1); }
   .mark.is-still { transition: none; }
   /* A flagged result: its mask in cast gold, the corner seal's shape saying how bad (masks.js mark()). */
-  .mark svg { width: 24px; height: 24px; display: block; }
-  .mark.is-red { border-width: 2px; }
-  /* Checked, nothing found: only a small tick, no tile and no mask, so an honest page of results stays calm. */
-  .mark.is-clear { width: 20px; height: 20px; background: none; border: 0; box-shadow: none; }
+  .mark svg { width: 19px; height: 19px; display: block; flex: none; }
+  /* The word beside the mask, where there is room (overlay-page.js spot()): warning and danger. */
+  .mark.has-word { width: 86px; }
+  .mark.has-word::after { content: attr(data-word); font: 600 12px/1 var(--sans); color: #f3f0e9; }
+  .mark.has-word svg { width: 18px; height: 18px; }
+  /* Danger: the only filled mark, cut like a stop sign. Its shape, its fill, its dark mask and its word each say so
+     without the red. */
+  .mark.is-red { background: var(--c); border-radius: 0; box-shadow: none; clip-path: polygon(6.5px 0, calc(100% - 6.5px) 0, 100% 6.5px, 100% calc(100% - 6.5px), calc(100% - 6.5px) 100%, 6.5px 100%, 0 calc(100% - 6.5px), 0 6.5px); }
+  .mark.is-red.has-word { width: 78px; }
+  .mark.is-red.has-word::after { font-weight: 700; color: #0c0d10; }
+  .mark.is-red svg { width: 16px; height: 16px; }
+  /* Checked, nothing found: only a small shield with its tick, no tile and no mask, so an honest page of results stays
+     calm. This green reads at 4:1 on a white page and on a dark one. */
+  .mark.is-clear { width: 16px; height: 16px; background: none; border: 0; box-shadow: none; color: #2f8f63; }
   .mark.is-clear svg { width: 16px; height: 16px; }
   /* Windows High Contrast would flatten every mark into one outlined square: the marks keep their own dark tile,
      gold and seal shapes, which carry the meaning without hue. */
   @media (forced-colors: active) { .mark { forced-color-adjust: none; } }
-  .mark.is-pending { width: 10px; height: 10px; border-radius: 3px; border: 0; box-shadow: none; background: var(--live); opacity: .0; animation: wait 1s ease-in-out infinite; }
-  .mark.is-in { animation: pop .22s cubic-bezier(.2, .85, .4, 1) var(--d, 0ms) both; }
+  /* Being checked: a still dot. The island says that Sentinel is at work; nothing here has to blink. */
+  .mark.is-pending { width: 8px; height: 8px; border-radius: 50%; box-shadow: none; background: var(--live); opacity: .6; animation: wait .2s ease-out; }
+  .mark.is-in { animation: pop .26s cubic-bezier(.22, 1, .36, 1) var(--d, 0ms) both; }
+  /* Danger comes down onto the page, from a little larger, instead of growing out of it. */
+  .mark.is-red.is-in { animation: stamp .34s cubic-bezier(.22, 1, .36, 1) var(--d, 0ms) both; }
   .mark.is-mail { width: var(--row-size); height: var(--row-size); border-radius: 6px; }
   .mark.is-mail svg { width: 95%; height: 95%; }
-  .mark.is-mail:not(.is-pending):not(.is-clear) { box-shadow: 0 1px 3px #0003; background: #13161a; }
-  .mark.is-mail.is-in, :root[data-motion="calm"] .mark.is-in { animation-name: mail-in; animation-duration: .14s; }
+  .mark.is-mail:not(.is-pending):not(.is-clear):not(.is-red) { box-shadow: 0 1px 3px #0003; background: #13161a; }
+  .mark.is-mail.is-red { border-radius: 0; }
+  .mark.is-mail.is-red svg { width: 74%; height: 74%; }
+  .mark.is-mail.is-in, :root[data-motion="calm"] :is(.mark.is-in, .mark.is-red.is-in) { animation-name: mail-in; animation-duration: .14s; }
   @keyframes mail-in { from { opacity: 0; scale: 1; } to { opacity: 1; scale: 1; } }
-  @keyframes pop { 0% { opacity: 0; scale: .55; } 100% { opacity: 1; scale: 1; } }
+  @keyframes pop { 0% { opacity: 0; scale: .8; } 100% { opacity: 1; scale: 1; } }
+  @keyframes stamp { 0% { opacity: 0; scale: 1.22; } 45% { opacity: 1; } 100% { opacity: 1; scale: 1; } }
   /* A mark that has popped in once just shows when it comes back (scrolled away and back, or its verdict refined). */
   .mark.is-on { opacity: 1; scale: 1; }
-  @keyframes wait { 0%, 100% { opacity: .25; } 50% { opacity: .8; } }
+  @keyframes wait { from { opacity: 0; } }
   /* Leaving: from where it is (dropMark sets its opacity and scale), never popping back first. */
   .mark.is-out { animation: mark-out .16s cubic-bezier(.4, 0, 1, 1) forwards; }
   :root[data-motion="calm"] .mark.is-out { animation-name: mark-fade; }
-  @keyframes mark-out { to { opacity: 0; scale: .6; } }
+  @keyframes mark-out { to { opacity: 0; scale: .85; } }
   @keyframes mark-fade { to { opacity: 0; } }
 
-  .tip { position: absolute; max-width: 300px; padding: 9px 12px; border-radius: 9px; background: rgba(12, 13, 16, .95); border: 1px solid rgba(255, 255, 255, .1);
-    box-shadow: 0 10px 30px rgba(0, 0, 0, .45); opacity: 0; transition: opacity .15s ease; pointer-events: none; z-index: 5; }
-  .tip.is-on { opacity: 1; }
-  .tip b { display: block; font-weight: 600; color: var(--c, #e9e6df); margin-bottom: 2px; }
-  .tip span { color: var(--ink-3); font-size: var(--t-note); }
+  .tip { position: absolute; max-width: 300px; padding: 11px 14px 12px; border-radius: 12px; background: #0c0d10; border: 1px solid rgba(255, 255, 255, .12);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, .32); opacity: 0; transform: translateY(3px); transition: opacity .15s ease, transform .18s cubic-bezier(.22, 1, .36, 1); pointer-events: none; z-index: 5; }
+  .tip.is-on { opacity: 1; transform: none; }
+  .tip b { display: block; font-size: var(--t-ui); font-weight: 600; color: var(--c, #e9e6df); margin-bottom: 3px; }
+  .tip span { display: block; color: var(--ink-2); font-size: var(--t-note); }
+  .tip em { display: block; margin-top: 5px; font-style: normal; font-weight: 600; font-size: var(--t-note); color: var(--ink); }
 
   /* Before you pay: a calm card at the top right of a shop's checkout whose address is young or unknown. It springs in
      (transforms and opacity only) and stays while the page does; the pointer near it makes it step aside, like the
@@ -162,16 +198,17 @@
     body.sweeping .line { animation: none; }
     body.sweeping .tint { animation: tint 1.2s ease-out forwards; }
     /* Calm: the card still opens and the words still change (that is the message), with no spring and no travel. */
-    .corner.is-on:not(.is-quiet):not(.is-rested) .corner__mask::after, .corner.is-on.is-flagged .corner__mask::after { animation: none; }
-    .corner.is-on.is-flagged .corner__mask::after { opacity: .7; }
+    .corner.is-flagged .corner__mask svg { animation: none; }
+    .corner__mask, .tip, .tip.is-on { transition: opacity .2s ease; }
+    .tip { transform: none; }
     .isl__rim, .isl__sheet, .corner.is-folding .isl__rim, .corner.is-folding .isl__sheet { transition: none; }
     .corner, .corner.is-on { transform: none; transition: opacity .2s ease; }
     .panel, .corner.is-open .panel { transform: none; transition: opacity .2s ease, visibility 0s linear .2s; }
     .corner.is-open .panel { transition: opacity .2s ease; }
     .panel__row button:active { transform: none; }
     .corner__label > span, .corner__label > span.is-in, .corner__label > span.is-out { transform: translate(0, -50%); transition: opacity .2s ease; }
-    .mark.is-in { animation: none; opacity: 1; scale: 1; }
-    .mark.is-pending { animation: none; opacity: .5; }
+    .mark.is-in, .mark.is-red.is-in { animation: none; opacity: 1; scale: 1; }
+    .mark.is-pending { animation: none; }
   }
 </style>
 </head>
@@ -179,7 +216,7 @@
   <div class="tint"></div>
   <div class="line"></div>
   <div id="clip"><div id="marks"></div></div>
-  <div class="tip" id="tip"><b></b><span></span></div>
+  <div class="tip" id="tip"><b></b><span></span><em hidden></em></div>
   <div class="pay" id="pay" role="status"><i class="pay__mask" id="payMask"></i><b>Before you pay</b><span id="payText"></span></div>
   <div class="corner" id="corner" role="region" aria-label="Sentinel, this page">
     <i class="isl__rim"></i>
@@ -187,13 +224,13 @@
       <div class="panel" id="panel" tabindex="-1" aria-labelledby="panelSite panelVerdict" aria-describedby="panelWhy">
         <p class="panel__site" id="panelSite"></p>
         <p class="panel__verdict" id="panelVerdict"></p>
+        <p class="panel__do" id="panelDo"></p>
         <p class="panel__why" id="panelWhy"></p>
         <ul class="panel__links" id="panelLinks" aria-label="Links on this page"></ul>
         <div class="panel__row">
           <button type="button" id="panelPause"></button>
           <button type="button" id="panelOpen">Open Sentinel</button>
         </div>
-        <p class="panel__key" id="panelKey"></p>
       </div>
       <div class="corner__label" id="cornerLabel"></div>
       <div class="corner__mask" id="cornerMask"></div>

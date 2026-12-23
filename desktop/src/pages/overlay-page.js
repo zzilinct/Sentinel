@@ -32,7 +32,8 @@
 
   // The island's shape in px. The pointer tests below use the same numbers, so nothing is read from the page.
   var PILL = 34;           // its height, and its width with the mask alone; pages/card.js opens from this
-  var PANEL_W = 320;
+  var REST = 28;           // at rest: the mask alone, smaller, so the page's own corner buttons stay in reach
+  var PANEL_W = 340;
   var EDGE = 18;           // in from the page's corner; main.js islandCorner() is the same number
   var islandW = PILL;
   var islandH = PILL;
@@ -42,7 +43,14 @@
     islandW = w; islandH = h;
     corner.style.setProperty('--w', String(w));
     corner.style.setProperty('--h', String(h));
-    corner.style.setProperty('--r', String(r || PILL / 2));
+    corner.style.setProperty('--r', String(r || h / 2));
+  }
+  var wordsW = PILL;       // the pill's width with its words of the moment
+  /** The island in the shape of what it is doing now: its panel, the mask alone at rest, or its words. */
+  function fit() {
+    if (panelOpen) island(PANEL_W, panel.offsetHeight, 20);
+    else if (corner.classList.contains('is-rested') && !flagged) island(REST, REST);
+    else island(wordsW);
   }
   function leave(s) {
     s.classList.remove('is-in'); s.classList.add('is-out');
@@ -56,7 +64,7 @@
     if (html === shownWords) return;
     shownWords = html;
     cornerLabel.querySelectorAll(':scope > span:not(.is-out)').forEach(leave);
-    if (!html) { if (!panelOpen) island(PILL); return; }
+    if (!html) { wordsW = PILL; if (!panelOpen) fit(); return; }
     var s = document.createElement('span');
     if (color) s.style.setProperty('--c', color);
     s.innerHTML = html;
@@ -64,8 +72,8 @@
     if (islandW > PILL) s.classList.add('is-swap');
     cornerLabel.appendChild(s);
     // One layout read per message (its width), which also fixes the start state, so the class below transitions.
-    var w = Math.min(s.offsetWidth, 300) + PILL + 12;
-    if (!panelOpen) island(w);
+    wordsW = Math.min(s.offsetWidth, 300) + PILL + 12;
+    if (!panelOpen) fit();
     s.classList.add('is-in');
   }
   /** Words of the moment. They leave by themselves unless `keep` (a warning stays while its page does). */
@@ -92,7 +100,6 @@
    * overlay:verdict, overlay:marks), and it starts empty on every page: what is not known is not shown.
    */
   var site = null;         // set on overlay:page: { host, private, search, paused, checking, label, badge, why, unchecked }
-  var keyHint = '';        // the keyboard shortcut, when Windows gave it to Sentinel
   var lockedNote = false;  // the parent lock refused a pause
   var seenLinks = new Map();   // this page's results and links, by their hashed key: what the last read said of each
   function newSite(p) {
@@ -105,6 +112,8 @@
     return c;
   }
   var WORST = ['red', 'orange', 'yellow'];
+  function worstLink(c) { return WORST.filter(function (b) { return c[b]; })[0] || null; }
+  var toldFlagged = 0;     // flagged links already said: only one more of them opens a resting pill again
   /** The pill's words at rest: the page's own verdict if it is bad, then the links on it, then what the scanner said. */
   function rest() {
     var c = linkCounts();
@@ -112,8 +121,7 @@
     if (site && site.badge) return { html: '<b>' + esc(site.label) + '</b>', color: tone(site.badge) };
     if (site && site.paused) return { html: 'Paused here' };
     if (flaggedLinks) {
-      var worst = WORST.filter(function (b) { return c[b]; })[0];
-      return { html: '<b>' + flaggedLinks + ' flagged</b>', color: tone(worst) };
+      return { html: '<b>' + flaggedLinks + ' flagged</b>', color: tone(worstLink(c)) };
     }
     if (current.some(function (m) { return m.row; })) {
       if (c.pending) return { html: 'Checking previews' };
@@ -132,7 +140,13 @@
   /** The app has news: new resting words (unless a message is being said), and the panel if it is open. */
   function refresh() {
     if (!labelTimer && !sticky) { var r = rest(); words(r.html, r.color); }
-    if (panelOpen) { fillPanel(); island(PANEL_W, panel.offsetHeight, 18); }
+    var c = linkCounts();
+    var n = c.red + c.orange + c.yellow;
+    // Folded to its mask, the island still says that something here is flagged, by the mask's colour.
+    if (!flagged) setCorner('scam', n ? tone(worstLink(c)) : null);
+    if (n > toldFlagged) wake();
+    toldFlagged = n;
+    if (panelOpen) { fillPanel(); fit(); }
   }
 
   var panel = document.getElementById('panel');
@@ -141,23 +155,32 @@
   var panelOpen = false;
   var byKeyboard = false;
   var LINK_ROWS = [['red', null], ['orange', null], ['yellow', null], ['clear', 'Nothing found'], ['pending', 'Being checked']];
+  /** What to do about it, in one short sentence. Nothing to do: nothing said. */
+  var ADVICE = { red: 'Leave this page. Do not enter anything on it.', orange: 'Do not enter anything on this page.', yellow: 'Take care on this page.' };
   function fillPanel() {
     var s = site || newSite(null);
+    var c = linkCounts();
+    var bad = c.red + c.orange + c.yellow;
     if (s.badge) panel.style.setProperty('--c', tone(s.badge)); else panel.style.removeProperty('--c');
     document.getElementById('panelSite').textContent = s.host || (s.private ? 'Private window' : 'This browser');
     document.getElementById('panelVerdict').textContent = s.badge ? (M.SEVERITY[s.badge] || 'Caution') + ': ' + s.label
+      : s.search && bad ? bad + (bad === 1 ? ' result needs care' : ' results need care')
+      : s.search && c.clear && !c.pending ? 'No warning signs found'
       : s.paused ? 'Paused here' : s.checking ? 'Checking this site' : s.unchecked ? 'Could not check this site' : s.label || 'Watching this browser';
     var why = document.getElementById('panelWhy');
     // A private window's reason can name the site: the panel stays with the verdict.
     why.textContent = s.paused ? 'Pages and links here are not checked for up to an hour.'
       : lockedNote ? 'Locked by a parent. Unlock it with the PIN in Sentinel.' : s.private ? '' : s.why;
     why.hidden = !why.textContent;
+    var todo = document.getElementById('panelDo');
+    todo.textContent = ADVICE[s.badge] || '';
+    todo.hidden = !todo.textContent;
     var list = document.getElementById('panelLinks');
-    var c = linkCounts();
     list.textContent = '';
     LINK_ROWS.forEach(function (row) {
       if (!c[row[0]]) return;
       var li = document.createElement('li');
+      li.className = 'is-' + row[0];
       li.style.setProperty('--c', row[0] === 'pending' ? '#8d8a82' : tone(row[0]));
       var b = document.createElement('b'); b.textContent = String(c[row[0]]);
       li.appendChild(b);
@@ -169,9 +192,6 @@
     var pausable = Boolean(s.host && !s.private && !s.search && !s.badge && !s.checking && !s.unchecked && s.label);
     panelPause.hidden = !(pausable || s.paused);
     panelPause.textContent = s.paused ? 'Check this site again' : 'Pause here for an hour';
-    var hint = document.getElementById('panelKey');
-    hint.textContent = keyHint && !byKeyboard ? 'Keyboard: ' + keyHint : '';
-    hint.hidden = !hint.textContent;
   }
   function openPanel(keyboard) {
     if (panelOpen || !corner.classList.contains('is-on')) return;
@@ -181,7 +201,7 @@
     fillPanel();
     corner.classList.remove('is-rested', 'is-shy');
     corner.classList.add('is-open');
-    island(PANEL_W, panel.offsetHeight, 18);
+    fit();
     if (byKeyboard) (panelPause.hidden ? panelApp : panelPause).focus();
   }
   function closePanel() {
@@ -194,8 +214,7 @@
     interact(false);
     if (byKeyboard) { byKeyboard = false; api.act('released'); }
     wake();
-    var w = shownWords ? Math.min(cornerLabel.lastChild.offsetWidth, 300) + PILL + 12 : PILL;
-    island(w);
+    fit();
   }
 
   // Every click goes through to the page until the panel is open and the pointer is on it: the window only takes the
@@ -250,7 +269,11 @@
   window.addEventListener('blur', function () { if (byKeyboard) closePanel(); });
 
   // No colour: the accent (var(--acc)).
+  var cornerIs = null;
   function setCorner(kind, color) {
+    var is = kind + color;
+    if (is === cornerIs) return;
+    cornerIs = is;
     if (color) corner.style.setProperty('--c', color); else corner.style.removeProperty('--c');
     cornerMask.innerHTML = M.svg(kind || 'scam');
   }
@@ -260,7 +283,7 @@
     document.body.classList.remove('sweeping');
     void document.body.offsetWidth;   // restart the animation
     document.body.classList.add('sweeping');
-    sweepTimer = setTimeout(function () { document.body.classList.remove('sweeping'); }, 2800);
+    sweepTimer = setTimeout(function () { document.body.classList.remove('sweeping'); }, 1700);
   }
 
   // Delicate scanning digs in (binary.js): as the gold line finishes, faint digits settle over each result still being
@@ -302,24 +325,33 @@
     tip.classList.remove('is-on');
   }
 
-  // Where a mark goes for one result. A link covering several lines (Google now puts the site name and address
-  // above the title, inside the same link) gets its mark level with the last line, which is the title, not beside
-  // the small address line at the top.
-  function spot(m, size, W) {
-    var x = m.x + m.w + 8;
-    // One line: centred on the whole line, whatever its height (the link's box is the line's box).
-    var y = m.y + m.h / 2 - size / 2;
+  // Danger and warning marks carry their word beside the mask, where there is room for it: how wide each then is.
+  var WORDED = { red: 78, orange: 86 };
+  // On the screen's own pixels, not CSS ones: at 125 and 150 percent a whole CSS pixel falls between two of them, and
+  // the mark's edges blur.
+  function snap(v) { var d = window.devicePixelRatio || 1; return Math.round(v * d) / d; }
+  // Where a mark goes for one result, and its size: on the title's line, 8 px after its last word (tw: how far the
+  // title reaches, overlay.js titleWidth; else the link's own box). A link covering several lines (Google puts the site
+  // name and address above the title, inside the same link) gets its mark level with the last line, which is the title.
+  function spot(m, W, list) {
+    var h = m.pending ? 8 : m.badge ? 22 : 16;
     if (m.row) {
+      h = Math.max(6, Math.min(m.h - 4, h));
       // Leave room for the timestamp. The dot, tick and warning share a centre.
-      x = Math.max(4, Math.min(W, m.x + m.w) - 67 - size / 2);
-    } else {
-      // Up to about three lines (Google: site name, address, title). A taller link is a whole card (a Bing ad with
-      // its sitelinks inside): its title is at the top.
-      if (m.h > 40 && m.h <= 90) y = m.y + m.h - 15 - size / 2;
-      else if (m.h > 90) y = m.y + 15 - size / 2;
-      if (x + size > W - 6) x = Math.max(4, m.x - size - 8);
+      return { x: snap(Math.max(4, Math.min(W, m.x + m.w) - 67 - h / 2)), y: snap(m.y + m.h / 2 - h / 2), w: h, h: h };
     }
-    return { x: Math.round(x), y: Math.round(y) };
+    // A picture card (Bing's products): in its own top corner, not between it and the next card.
+    if (m.h > 90 && m.w <= 260) return { x: snap(m.x + m.w - h - 8), y: snap(m.y + 8), w: h, h: h };
+    var end = m.x + (m.tw ? Math.min(m.w, m.tw) : m.w);
+    var x = end + 8;
+    // One line: centred on the whole line, whatever its height (the link's box is the line's box). Up to about three
+    // lines: the last. A taller link is a whole card (a Bing ad with its sitelinks inside): its title is at the top.
+    var y = (m.h <= 40 ? m.y + m.h / 2 : m.h <= 90 ? m.y + m.h - 13 : m.y + 15) - h / 2;
+    var w = m.pending ? h : WORDED[m.badge] || h;
+    // No room for the word before the page's edge or the next result in the row: the sign alone.
+    if (w > h && (x + w > W - 6 || list.some(function (o) { return o !== m && o.x > end && o.x < x + w + 4 && o.y < y + h && o.y + o.h > y; }))) w = h;
+    if (x + w > W - 6) x = Math.max(4, m.x - w - 6);
+    return { x: snap(x), y: snap(y), w: w, h: h };
   }
 
   // A mark that is no longer wanted (its result scrolled away, or Marks beside links now leaves it out) eases out from
@@ -376,10 +408,8 @@
       var key = m.k || ('#' + i);
       if (!seen[key]) return;
       var state = m.pending ? 'pending' : (m.badge ? m.badge + ':' + m.kind : 'clear');
-      var size = m.pending ? 10 : m.badge ? 28 : 20;
-      if (m.row) size = Math.max(6, Math.min(m.h - 4, m.pending ? 8 : m.badge ? 22 : 16));
-      var to = spot(m, size, W);
-      m._cx = to.x + size / 2; m._cy = to.y + size / 2;
+      var to = spot(m, W, list);
+      m._cx = to.x + to.w / 2; m._cy = to.y + to.h / 2; m._hw = to.w / 2;
       var n = nodes.get(key);
       if (!n) {
         // A newcomer appears where it belongs, never flying in from the corner.
@@ -394,13 +424,14 @@
         if (rebase && (rebase.dx || rebase.dy)) { n.classList.add('is-still'); moveTo(n, n._x + rebase.dx, n._y + rebase.dy); }
         glide.push([n, to.x, to.y]);
       }
-      if (m.row) n.style.setProperty('--row-size', size + 'px');
-      if (n.dataset.state === state) return;
+      if (m.row) n.style.setProperty('--row-size', to.h + 'px');
+      if (n.dataset.state === state) { n.classList.toggle('has-word', to.w > to.h); return; }
       n.dataset.state = state;
-      n.className = 'mark is-still' + (m.row ? ' is-mail' : '') + (m.pending ? ' is-pending' : m.badge ? ' is-' + m.badge : ' is-clear');
+      n.className = 'mark is-still' + (m.row ? ' is-mail' : '') + (m.pending ? ' is-pending' : m.badge ? ' is-' + m.badge : ' is-clear') + (to.w > to.h ? ' has-word' : '');
       if (m.pending) { n.innerHTML = ''; n.removeAttribute('role'); n.removeAttribute('aria-label'); return; }
       n.style.setProperty('--c', m.badge ? M.COLORS[m.badge] : M.COLORS.clear);
-      n.innerHTML = m.badge ? M.mark(m.kind, m.badge) : M.tick();
+      n.innerHTML = m.badge ? M.tile(m.kind, m.badge) : M.tick();
+      n.dataset.word = m.badge ? M.SEVERITY[m.badge] || '' : '';
       n.setAttribute('role', 'img');
       n.setAttribute('aria-label', 'Sentinel: ' + (m.badge ? (M.SEVERITY[m.badge] || 'Caution') + ', ' + m.label : m.row ? 'no warning signs in this preview' : 'nothing found'));
       if (shown.has(key)) { n.classList.add('is-on'); return; }
@@ -408,7 +439,7 @@
       shown.add(key);
       // A batch arriving together ripples in; a single newcomer during a scroll appears at once.
       if (moving || gesture || pxActive(performance.now())) { n.classList.add('is-on'); return; }
-      n.style.setProperty('--d', Math.min(popped++, 8) * 12 + 'ms');
+      n.style.setProperty('--d', Math.min(popped++, 9) * 32 + 'ms');
       n.classList.add('is-in');
     });
     nodes.forEach(function (n, key) { if (!seen[key]) { dropMark(n); nodes.delete(key); } });
@@ -443,7 +474,7 @@
     for (var i = 0; i < current.length; i++) {
       var m = current[i];
       if (m.pending || m._cx == null) continue;
-      if (Math.abs(ev.clientX - (m._cx + shiftX)) <= 15 && Math.abs(ev.clientY - (m._cy + shiftY)) <= 15) { hit = m; break; }
+      if (Math.abs(ev.clientX - (m._cx + shiftX)) <= Math.max(15, m._hw + 4) && Math.abs(ev.clientY - (m._cy + shiftY)) <= 15) { hit = m; break; }
     }
     if (!hit) { tip.classList.remove('is-on'); return; }
     var color = hit.badge ? M.COLORS[hit.badge] : M.COLORS.clear;
@@ -453,6 +484,10 @@
     tip.querySelector('span').textContent = hit.badge ? (hit.reason || 'Open it with care.') : hit.row
       ? 'No warning signs in the visible preview. Links and attachments may need a separate check.'
       : 'Sentinel checked this address and found no warning signs.';
+    // What to do, after what is wrong. A caution without a reason of its own already says "Open it with care."
+    var todo = tip.querySelector('em');
+    todo.textContent = !hit.badge || !hit.reason || hit.reason === 'Open it with care.' ? '' : hit.badge === 'yellow' ? 'Open it with care.' : hit.row ? 'Do not reply or open its links.' : 'Do not open it.';
+    todo.hidden = !todo.textContent;
     var others = [];
     current.forEach(function (o) { if (o !== hit && o._cx != null) others.push([o._cx + shiftX, o._cy + shiftY]); });
     var at = tipSpot(hit._cx + shiftX, hit._cy + shiftY, tip.offsetWidth, tip.offsetHeight, window.innerWidth, window.innerHeight, others);
@@ -472,15 +507,14 @@
   function wake() {
     clearTimeout(restTimer);
     corner.classList.remove('is-rested');
-    restTimer = setTimeout(function () { corner.classList.add('is-rested'); }, 5000);
+    if (!panelOpen) fit();
+    restTimer = setTimeout(function () { corner.classList.add('is-rested'); if (!panelOpen) fit(); }, 4200);
   }
   api.on('overlay:watching', function (s) {
     corner.classList.add('is-on');
     wake();
     corner.classList.toggle('is-quiet', Boolean(s.fullscreen));
     if (s.fullscreen && !flagged) closePanel();
-    keyHint = s.key || '';
-    if (!flagged) setCorner('scam');
     if (s.private) say('<b>Private window.</b> Protected, and nothing is kept.');
     else if (s.appeared) say('<b>Sentinel is scanning</b> this browser.');
     else if (shownWords === null) hush();
@@ -489,6 +523,7 @@
   api.on('overlay:page', function (p) {
     site = p ? newSite(p) : null;
     seenLinks.clear();
+    toldFlagged = 0;
     lockedNote = false;
     closePanel();
     refresh();
@@ -504,18 +539,19 @@
   api.on('overlay:look', function (l) {
     look = L.paint(document.documentElement, L.dark(l));
     M.setMetal(L.metal(look.accent));
-    nodes.forEach(function (n) { var st = (n.dataset.state || '').split(':'); if (st.length === 2) n.innerHTML = M.mark(st[1], st[0]); });
+    nodes.forEach(function (n) { var st = (n.dataset.state || '').split(':'); if (st.length === 2) n.innerHTML = M.tile(st[1], st[0]); });
     refresh();
   });
   api.on('overlay:close', closePanel);
   api.on('overlay:sweep', function (p) {
     sweep(); wake();
-    // The gold line takes 1.35 s to cross: the digging starts as it finishes.
-    if (p && p.binary) setTimeout(startDig, 1100);
+    // The gold line takes 1 s to cross: the digging starts as it finishes.
+    if (p && p.binary) setTimeout(startDig, 850);
   });
   api.on('overlay:verdict', function (v) {
     flagged = Boolean(v && (v.badge === 'red' || v.badge === 'orange' || v.badge === 'yellow'));
     corner.classList.toggle('is-flagged', flagged);
+    corner.classList.toggle('is-danger', flagged && v.badge === 'red');
     // What the scanner said about the page in front. No label means there is no verdict (a new page has begun).
     if (site && v && (v.label || v.unchecked)) {
       site.checking = false;
@@ -530,7 +566,6 @@
       say('<b>' + esc(v.label) + '.</b> ' + (v.badge === 'yellow' ? 'Take care on this page.' : 'Do not enter anything here.'), color, v.badge !== 'yellow');
       if (panelOpen) refresh();
     } else {
-      setCorner('scam');
       // A warning about the last page must not hang over this one.
       if (sticky) hush(); else refresh();
     }
@@ -788,5 +823,5 @@
     document.getElementById('payText').textContent = p && p.text ? String(p.text) : '';
     pay.classList.toggle('is-on', Boolean(p && p.text));
   });
-  api.on('overlay:clear', function () { pay.classList.remove('is-on'); endDig(); stopFollowing(); setShift(0, 0); setMoving(false); clearMarks(); closePanel(); corner.classList.remove('is-on'); site = null; seenLinks.clear(); hush(); flagged = false; });
+  api.on('overlay:clear', function () { pay.classList.remove('is-on'); endDig(); stopFollowing(); setShift(0, 0); setMoving(false); clearMarks(); closePanel(); corner.classList.remove('is-on'); site = null; seenLinks.clear(); toldFlagged = 0; flagged = false; corner.classList.remove('is-flagged', 'is-danger'); hush(); });
 })();

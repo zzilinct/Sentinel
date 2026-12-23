@@ -106,7 +106,7 @@ test('Simple view reaches the Windows warning card: the answer and its main reas
   assert.match(warn, /:root\[data-simple\] h1 \{ font-size: var\(--t-title\); \}/, 'a bigger answer');
   assert.match(warn, /:root\[data-simple\] :is\(#reasons, #browser\) \{ display: none; \}/, 'fewer words');
   // The heading line says why: the strongest reason is in the h1, and not repeated below it.
-  assert.match(warn, /<h1 id="title"><span id="label">Sentinel warning<\/span><span class="why" id="why"><\/span><\/h1>/);
+  assert.match(warn, /<h1 id="title"><span class="sev" id="sev"><\/span><span id="label">Sentinel warning<\/span><span class="why" id="why"><\/span><\/h1>/);
   assert.match(warn, /document\.getElementById\('why'\)\.textContent = reasons\.shift\(\) \|\| '';\n\s+const ul = document\.getElementById\('reasons'\);\n\s+for \(const r of reasons\)/);
   assert.doesNotMatch(warn, /warning signs below/, 'the first sign is above now, in the heading');
   // A clear image on <html>: without one the body's sheet is handed to the whole window (a pale square round the card).

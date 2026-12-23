@@ -491,6 +491,7 @@ async function main() {
     await liveMarks(send);
     await desktopCards(send);
     await desktopIsland(send);
+    await liveMotion(send);
   } finally {
     try { await send('Browser.close'); } catch { /* gone */ }
     browser.kill();
@@ -848,7 +849,8 @@ async function liveMarks(send) {
           const cell = document.createElement('div'); cell.className = 'cell';
           const n = document.createElement('div'); n.className = 'mark is-on ' + (badge ? 'is-' + badge : 'is-clear');
           n.style.setProperty('--c', M.COLORS[badge || 'clear']);
-          n.innerHTML = badge ? M.mark(kind, badge) : M.tick();
+          n.innerHTML = badge ? M.tile(kind, badge) : M.tick();
+          if (kind === 'scam' && (badge === 'red' || badge === 'orange')) { n.classList.add('has-word'); n.dataset.word = M.SEVERITY[badge]; cell.style.width = '92px'; }
           n.setAttribute('role', 'img'); n.setAttribute('aria-label', 'Sentinel: ' + (badge ? M.SEVERITY[badge] + ', ' + kind : 'nothing found'));
           cell.appendChild(n); row.appendChild(cell);
           if (!badge) break;
@@ -859,7 +861,8 @@ async function liveMarks(send) {
         const h = document.createElement('h3'); h.textContent = badge ? 'Account verification required' : 'PayPal Help Center';
         const g = document.createElement('span'); g.className = 'sentinel-masks' + (badge ? '' : ' sentinel-masks--clear');
         const m = document.createElement('span'); m.className = 'sentinel-mask sentinel-mask--' + (badge || 'clear');
-        m.innerHTML = badge ? M.mark('scam', badge) : M.tick();
+        m.innerHTML = badge ? M.tile('scam', badge) : M.tick();
+        if (badge === 'red' || badge === 'orange') m.dataset.word = M.SEVERITY[badge];
         g.appendChild(m); h.appendChild(g); bg.appendChild(h);
       }
       return bg;
@@ -885,9 +888,9 @@ async function liveMarks(send) {
     fs.writeFileSync(path.join(OUT, `live-marks-${name}.png`), Buffer.from(shot.data, 'base64'));
     console.log(`live-marks-${name}.png`);
   }
-  // Each severity's seal is its own shape (not the same drawing in another colour), and every mark is named.
-  const seals = await run(`['red', 'orange', 'yellow'].map((b) => SentinelMasks.mark('scam', b).replace(/#[0-9a-f]{6}/gi, ''))`);
-  check(new Set(seals).size === 3, 'each severity has its own seal shape, not only its own colour');
+  // Each severity's mark is its own drawing (not the same one in another colour), and every mark is named.
+  const seals = await run(`['red', 'orange', 'yellow'].map((b) => SentinelMasks.tile('scam', b).replace(/#[0-9a-f]{6}/gi, ''))`);
+  check(new Set(seals).size === 3, 'each severity has its own drawing, not only its own colour');
   const unnamed = await run(`[...document.querySelectorAll('.mark')].filter((n) => !/^Sentinel: (Danger|Warning|Caution|nothing found)/.test(n.getAttribute('aria-label') || '')).length`);
   check(unnamed === 0, 'every overlay mark says its severity in words', unnamed);
   const masked = await run(`[...document.querySelectorAll('.mark.is-clear, .sentinel-mask--clear')].filter((n) => n.querySelectorAll('path').length !== 2 || n.innerHTML.includes('M32 11.6')).length`);
@@ -970,7 +973,7 @@ async function desktopCards(send) {
   ];
   // The screen's height in DIP less a 48 px taskbar: 1366x768 at 100%, 1366x768 at 125%, 1920x1080 at 150%.
   const SCREENS = [['100', 1, Math.floor(768 / 1) - 48], ['125', 1.25, Math.floor(768 / 1.25) - 48], ['150', 1.5, Math.floor(1080 / 1.5) - 48]];
-  const stand = `window.sentinelDesktop = { warnAction: async () => ({}), guardAction: async () => ({}), menuResultAction: async () => ({}), cardFit: async () => ({}) };\n${fs.readFileSync(path.join(ROOT, 'web', 'assets', 'js', 'steps.js'), 'utf8')}`;
+  const stand = `window.sentinelDesktop = { warnAction: async () => ({}), guardAction: async () => ({}), menuResultAction: async () => ({}), cardFit: async () => ({}) };\n${fs.readFileSync(path.join(ROOT, 'web', 'assets', 'js', 'steps.js'), 'utf8')}\n${fs.readFileSync(path.join(ROOT, 'web', 'assets', 'js', 'look.js'), 'utf8')}`;
   const failed = [];
   for (const [scale, dpr, room] of SCREENS) {
     for (const [name, address] of CASES) {
@@ -987,6 +990,8 @@ async function desktopCards(send) {
       if (!size) { failed.push(`${scale} ${name}: the card did not load`); await send('Target.closeTarget', { targetId }); continue; }
       await send('Emulation.setDeviceMetricsOverride', { width: size.width, height: size.height, deviceScaleFactor: dpr, mobile: false }, sessionId);
       await sleep(400);
+      // A page script that did not run leaves the card's own placeholder words: that is not a picture of the warning.
+      if (name.startsWith('warn') && await run("document.getElementById('label').textContent === 'Sentinel warning'")) failed.push(`${scale} ${name}: the warning was never filled in`);
       const cut = await run("window.SentinelCard.clipped().concat([...document.querySelectorAll('button')].filter((x) => x.offsetParent && x.getBoundingClientRect().bottom > innerHeight + 1).map((x) => 'button ' + x.textContent)).join(', ')");
       const shot = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
       fs.writeFileSync(path.join(OUT, `desktop-card-${scale}-${name}.png`), Buffer.from(shot.data, 'base64'));
@@ -1001,7 +1006,7 @@ async function desktopCards(send) {
 
 /**
  * The live-scanning corner island (desktop/src/pages/overlay.html, the real page, sent the app's own messages over a
- * stand-in page): at rest and with its panel open, on a light and a dark page, at 100% and 200%. Each picture is
+ * stand-in page): at rest and with its panel open, on a light and a dark page, at 100, 125, 150 and 200%. Each picture is
  * desktop-island-<scale>-<page>-<state>.png, and desktop-island-sheet.png lays them all out. Fails when the panel does
  * not fit the island's clip, or when anything is still animating at rest (a frame at rest is CPU over every page).
  */
@@ -1013,15 +1018,27 @@ async function desktopIsland(send) {
     light: { bg: '#ffffff', ink: '#202124', soft: '#e8eaed' },
     dark: { bg: '#121317', ink: '#e8e6e3', soft: '#2a2c31' }
   };
-  const result = (k, badge) => ({ x: 40, y: 30 + 30 * k.length, w: 200, h: 20, k, ...(badge === 'wait' ? { pending: true } : badge ? { badge, kind: 'scam', label: 'Phishing', reason: '' } : {}) });
+  // The results on the stand-in page: titles as DuckDuckGo lays them out, each a link as wide as the column, so the
+  // marks stand where the app's own estimate of each title's width puts them (overlay.js titleWidth).
+  const Module = require('module');
+  const load = Module._load;
+  Module._load = (req, ...rest) => (req === 'electron' ? {} : load(req, ...rest));
+  const { titleWidth } = require('../desktop/src/overlay.js');
+  Module._load = load;
+  const TITLES = ['PayPal account verification', 'Claim your outlet voucher', 'Cheap AirPods outlet', 'PayPal Help Center - Personal | PayPal US', 'PayPal', 'Log in to your PayPal account'];
+  const result = (k, badge) => ({ x: 28, y: 24 + 54 * (k.length - 1), w: 500, h: 27, tw: titleWidth(TITLES[k.length - 1], 500, 27), k, ...(badge === 'wait' ? { pending: true } : badge ? { badge, kind: 'scam', label: 'Phishing', reason: '' } : {}) });
   // The same order of messages the app sends: a page, then its verdict, then its links.
   const STATES = {
     rest: [['overlay:page', { host: 'www.example.com' }], ['overlay:verdict', { badge: null, label: 'No issues found', why: '' }]],
     open: [['overlay:page', { host: 'www.example.com' }], ['overlay:verdict', { badge: null, label: 'No issues found', why: '' }]],
     'rest-links': [['overlay:page', { host: 'www.bing.com', search: true }], ['overlay:verdict', { badge: null, label: 'Search results' }],
-      ['overlay:marks', { epoch: 1, marks: [result('a', 'red'), result('bb', 'yellow'), result('ccc'), result('dddd'), result('eeeee')] }]],
+      ['overlay:marks', { epoch: 1, marks: [result('a', 'red'), result('bb', 'orange'), result('ccc', 'yellow'), result('dddd'), result('eeeee')] }]],
+    'rest-clear': [['overlay:page', { host: 'www.bing.com', search: true }], ['overlay:verdict', { badge: null, label: 'Search results' }],
+      ['overlay:marks', { epoch: 1, marks: [result('a'), result('bb'), result('ccc'), result('dddd'), result('eeeee')] }]],
+    'rest-flagged': [['overlay:page', { host: 'paypal-account-verify-login.test' }],
+      ['overlay:verdict', { badge: 'red', kind: 'scam', label: 'Phishing', why: 'Pretends to be PayPal.' }]],
     'open-links': [['overlay:page', { host: 'www.bing.com', search: true }], ['overlay:verdict', { badge: null, label: 'Search results' }],
-      ['overlay:marks', { epoch: 1, marks: [result('a', 'red'), result('bb', 'yellow'), result('ccc'), result('dddd'), result('eeeee'), result('ffffff', 'wait')] }]],
+      ['overlay:marks', { epoch: 1, marks: [result('a', 'red'), result('bb', 'orange'), result('ccc', 'yellow'), result('dddd'), result('eeeee'), result('ffffff', 'wait')] }]],
     'open-flagged': [['overlay:page', { host: 'paypal-account-verify-login.test' }],
       ['overlay:verdict', { badge: 'red', kind: 'scam', label: 'Phishing', why: 'Pretends to be PayPal, and the address was registered four days ago, which real sign-in pages never are.' }]],
     'open-paused': [['overlay:page', { host: 'www.example.com', paused: true }]]
@@ -1029,7 +1046,8 @@ async function desktopIsland(send) {
   const W = 640, H = 420;
   const failed = [];
   const cells = [];
-  for (const [scale, dpr] of [['100', 1], ['200', 2]]) {
+  const SCALES = [['100', 1], ['125', 1.25], ['150', 1.5], ['200', 2]];
+  for (const [scale, dpr] of SCALES) {
     for (const [pageName, page] of Object.entries(PAGES)) {
       for (const [state, messages] of Object.entries(STATES)) {
         const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
@@ -1043,12 +1061,13 @@ async function desktopIsland(send) {
         await sleep(700);
         // The stand-in page goes under the overlay, in the same window, as the browser is under it on screen.
         await run(`(() => { const d = document.createElement('div'); d.style.cssText = 'position:absolute;inset:0;background:${page.bg};color:${page.ink};font:15px/1.6 system-ui,Segoe UI,sans-serif;padding:24px 28px';
-          d.innerHTML = '<div style="font-size:24px;font-weight:600;margin-bottom:10px">A page someone is reading</div>' + '<div style="height:12px;border-radius:6px;margin:12px 0;background:${page.soft}"></div>'.repeat(14);
+          if (${state.endsWith('links') || state === 'rest-clear'}) d.innerHTML = ${JSON.stringify(TITLES)}.map((t, i) => '<div style="position:absolute;left:28px;top:' + (24 + 54 * i) + 'px;font:20.3px/27px Arial;color:${pageName === 'light' ? '#1a0dab' : '#99c3ff'}">' + t + '</div><div style="position:absolute;left:28px;top:' + (24 + 54 * i + 31) + 'px;width:440px;height:9px;border-radius:5px;background:${page.soft}"></div>').join('');
+          else d.innerHTML = '<div style="font-size:24px;font-weight:600;margin-bottom:10px">A page someone is reading</div>' + '<div style="height:12px;border-radius:6px;margin:12px 0;background:${page.soft}"></div>'.repeat(14);
           document.body.insertBefore(d, document.body.firstChild); })()`);
         await run(`window.__h['overlay:watching']({ private: false, fullscreen: false, key: 'Win+Alt+I' })`);
         for (const [channel, payload] of messages) await run(`window.__h[${JSON.stringify(channel)}](${JSON.stringify(payload)})`);
         if (state.startsWith('open')) await run('window.sentinelIsland.open()');
-        await sleep(state.startsWith('open') ? 900 : 4400);   // the spring, and at rest the mask's two breaths as well
+        await sleep(state.startsWith('open') ? 900 : 5200);   // the spring, and at rest the fold back into the mask
         const fit = await run(`(() => { const p = document.getElementById('panel').offsetHeight; const c = document.getElementById('corner'); return { panel: p, box: c.offsetHeight, open: c.classList.contains('is-open'), running: document.getAnimations().filter((a) => a.playState === 'running').map((a) => a.animationName || a.transitionProperty || 'animation').join(','), words: document.getElementById('cornerLabel').innerText, text: document.getElementById('panel').innerText }; })()`);
         const shot = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
         const name = `desktop-island-${scale}-${pageName}-${state}.png`;
@@ -1068,7 +1087,7 @@ async function desktopIsland(send) {
   await send('Page.enable', {}, sessionId);
   const stateNames = Object.keys(STATES);
   const cw = 420, ch = Math.round(cw * H / W);
-  await send('Emulation.setDeviceMetricsOverride', { width: cw * stateNames.length + 24, height: (ch + 26) * 4 + 16, deviceScaleFactor: 1, mobile: false }, sessionId);
+  await send('Emulation.setDeviceMetricsOverride', { width: cw * stateNames.length + 24, height: (ch + 26) * SCALES.length * 2 + 16, deviceScaleFactor: 1, mobile: false }, sessionId);
   await send('Runtime.evaluate', { expression: `document.body.style.cssText = 'margin:8px;background:#333;color:#eee;font:12px system-ui,sans-serif;display:grid;grid-template-columns:repeat(${stateNames.length},${cw}px)';
     for (const c of ${JSON.stringify(cells.map(({ data, scale, pageName, state }) => ({ data, scale, pageName, state })))}) {
       const d = document.createElement('div'); d.textContent = c.scale + '% ' + c.pageName + ' ' + c.state;
@@ -1079,6 +1098,58 @@ async function desktopIsland(send) {
   fs.writeFileSync(path.join(OUT, 'desktop-island-sheet.png'), Buffer.from(sheet.data, 'base64'));
   await send('Target.closeTarget', { targetId });
   if (failed.length) throw new Error(`the corner island: ${failed.join('; ')}`);
+}
+
+/**
+ * How live scanning moves, as strips of frames 1/12 s apart or closer: the gold line's pass, the marks settling in, the
+ * pill of a dangerous page, and the panel opening. live-motion-<name>.png, for a human eye (equal gaps between frames
+ * would mean constant speed), and the line's own positions are checked: slow at both ends, fastest in the middle, once.
+ */
+async function liveMotion(send) {
+  const file = `file:///${path.join(ROOT, 'desktop', 'src', 'pages', 'overlay.html').replace(/\\/g, '/')}`;
+  const read = (f) => fs.readFileSync(path.join(ROOT, 'web', 'assets', 'js', f), 'utf8');
+  const stand = `window.__h = {}; window.sentinelOverlay = { on: (n, f) => { window.__h[n] = f; }, interact() {}, act() {} };\n${read('masks.js')}\n${read('look.js')}`;
+  const marks = [['red'], ['orange'], ['yellow'], [], [], []].map(([badge], i) => ({ k: `m${i}`, x: 24, y: 20 + i * 46, w: 210, h: 27, kind: 'scam', label: 'Phishing', reason: '', ...(badge ? { badge } : {}) }));
+  const SCENES = {
+    line: ["__h['overlay:sweep']({ kind: 'search' })", [0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 990]],
+    marks: [`__h['overlay:marks']({ epoch: 1, marks: ${JSON.stringify(marks)} })`, [0, 40, 80, 120, 160, 200, 260, 320, 420, 520, 640]],
+    danger: ["__h['overlay:verdict']({ badge: 'red', kind: 'scam', label: 'Phishing', why: '' })", [0, 40, 80, 120, 160, 200, 260, 320, 400, 500, 640]],
+    panel: ["__h['overlay:verdict']({ badge: null, label: 'No issues found', why: '' }); sentinelIsland.open()", [0, 40, 80, 120, 160, 200, 260, 320, 400, 500, 640]]
+  };
+  const W = 400, H = 320;
+  for (const [name, [start, times]] of Object.entries(SCENES)) {
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+    const run = async (expression) => (await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId)).result.value;
+    await send('Page.enable', {}, sessionId);
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: stand }, sessionId);
+    await send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: 1, mobile: false }, sessionId);
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] }, sessionId);
+    await send('Page.navigate', { url: file }, sessionId);
+    await sleep(700);
+    await run("document.body.style.background = '#fff'; __h['overlay:watching']({}); __h['overlay:page']({ host: 'www.example.com' }); 1");
+    await sleep(700);
+    // Every animation it starts is held, then set to each moment in turn: the frames do not depend on the machine's speed.
+    await run(`${start}; document.body.offsetWidth; window.__a = document.getAnimations(); __a.forEach((a) => a.pause()); 1`);
+    const shots = [], ys = [];
+    for (const t of times) {
+      ys.push(await run(`__a.forEach((a) => { a.currentTime = ${t}; }); document.querySelector('.line').getBoundingClientRect().top`));
+      shots.push((await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data);
+    }
+    await send('Emulation.setDeviceMetricsOverride', { width: (W * 0.6 + 6) * times.length + 6, height: H * 0.6 + 30, deviceScaleFactor: 1, mobile: false }, sessionId);
+    await send('Page.navigate', { url: 'about:blank' }, sessionId);
+    await sleep(200);
+    await run(`document.body.style.cssText = 'margin:6px;background:#777;color:#fff;font:12px system-ui;display:flex;gap:6px'; const T = ${JSON.stringify(times)}; for (const [i, s] of ${JSON.stringify(shots)}.entries()) { const d = document.createElement('div'); d.textContent = T[i] + ' ms'; const p = new Image(); p.src = 'data:image/png;base64,' + s; p.style.cssText = 'display:block;width:${W * 0.6}px'; d.appendChild(p); document.body.appendChild(d); } Promise.all([...document.images].map((i) => i.decode())).then(() => 1)`);
+    fs.writeFileSync(path.join(OUT, `live-motion-${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data, 'base64'));
+    console.log(`live-motion-${name}.png`);
+    if (name === 'line') {
+      const gaps = ys.slice(1, 10).map((y, i) => y - ys[i]);
+      const ok = gaps[4] > gaps[0] * 3 && gaps[4] > gaps[8] * 3;
+      console.log(`${ok ? 'PASS' : 'FAIL'}  the gold line is slow at both edges and quick through the middle: ${gaps.map((g) => g.toFixed(0)).join(', ')} px per 100 ms`);
+      if (!ok) throw new Error('the gold line moves at one speed');
+    }
+    await send('Target.closeTarget', { targetId });
+  }
 }
 
 // Its browser and server helpers are shared with scripts/perf-probe.js.

@@ -77,15 +77,15 @@
   button.quiet { margin-right: auto; padding: 0 2px; border: 0; background: none; color: var(--ink-4); text-decoration: underline; text-underline-offset: 3px; }
   button.link { height: auto; padding: 0; border: 0; background: none; border-radius: 4px; color: var(--acc-hi); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
   /* Opening: the card grows out of the island's 34 px mask in its bottom right corner with the island's own spring,
-     then the mask pops and the words settle. Once per opening (a new warning loads the page again); nothing loops. */
+     then the mask comes down onto it and the words settle. Once per opening (a new warning loads the page again); nothing loops. */
   body { animation: card-open .62s var(--spring) both; }
-  .mark { animation: card-pop .6s var(--spring) .08s both; }
+  .mark { animation: card-land .5s cubic-bezier(.22, 1, .36, 1) .1s both; }
   .head > div, .body, .row { animation: card-rise .5s cubic-bezier(.16, 1, .3, 1) both; }
   .head > div { animation-delay: .12s; }
   .body { animation-delay: .17s; }
   .row { animation-delay: .22s; }
   @keyframes card-open { from { clip-path: inset(calc(100% - 34px) 0 0 calc(100% - 34px) round 17px); } to { clip-path: inset(0 round 18px); } }
-  @keyframes card-pop { from { opacity: 0; transform: scale(.55) rotate(-8deg); } }
+  @keyframes card-land { from { opacity: 0; transform: scale(1.35); } }
   @keyframes card-rise { from { opacity: 0; transform: translateY(10px); } }
   @keyframes card-fade { from { opacity: 0; } }
   :root[data-motion="off"] { body, .mark, .head > div, .body, .row { animation: card-fade .2s ease both; } }

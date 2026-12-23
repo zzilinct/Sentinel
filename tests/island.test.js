@@ -58,7 +58,7 @@ function island() {
   ctx.window = Object.assign(ctx, {
     innerWidth: 1000, innerHeight: 700,
     addEventListener: (n, f) => { listeners[n] = f; },
-    SentinelMasks: { COLORS, SEVERITY, svg: () => '', mark: () => '', tick: () => '', setMetal() {}, shows: REAL.shows },
+    SentinelMasks: { COLORS, SEVERITY, svg: () => '', mark: () => '', tile: () => '', tick: () => '', setMetal() {}, shows: REAL.shows },
     SentinelLook: require('../web/assets/js/look.js'),
     sentinelOverlay: { on: (n, f) => { handlers[n] = f; }, interact: (on) => calls.push(['interact', on]), act: (a) => calls.push(['act', a]) }
   });
@@ -179,6 +179,35 @@ test('the pointer: it stays out of the way, and only a resting pointer opens it'
   o.pointer(100, 100);
   o.tick(601);
   assert.equal(o.isOpen(), false, 'collapses by itself');
+});
+
+test('at rest it folds into its mask and leaves the corner to the page; a flagged page never folds; new trouble unfolds it', () => {
+  const size = (o) => [o.els.corner.vars['--w'], o.els.corner.vars['--h']].join('x');
+  const o = island();
+  on(o, { host: 'www.bing.com', search: true });
+  o.send('overlay:marks', marks('clear', 'clear'));
+  assert.equal(size(o), '146x34', 'its words first');
+  o.tick(4300);
+  assert.equal(size(o), '28x28');
+  // The words are kept for the pointer and the panel, and where the pill was, the pointer opens nothing now.
+  assert.equal(o.words(), '2 links checked');
+  o.pointer(900, 665);
+  o.tick(500);
+  assert.equal(o.isOpen(), false);
+  o.send('overlay:marks', marks('clear', 'clear', 'clear'));
+  assert.equal(size(o), '28x28', 'more of the same says nothing');
+  o.send('overlay:marks', marks('clear', 'clear', 'red'));
+  assert.equal(size(o), '146x34', 'a flagged link does');
+  assert.equal(o.els.corner.vars['--c'], COLORS.red);
+  o.tick(4300);
+  assert.equal(size(o), '28x28');
+  assert.equal(o.els.corner.vars['--c'], COLORS.red, 'folded, its mask still says so');
+  o.send('overlay:verdict', { badge: 'red', kind: 'scam', label: 'Phishing' });
+  o.tick(20000);
+  assert.equal(size(o), '146x34', 'a dangerous page keeps its words');
+  assert.equal(o.els.corner.classList.contains('is-danger'), true);
+  o.send('overlay:open');
+  assert.equal(o.els.panelDo.textContent, 'Leave this page. Do not enter anything on it.');
 });
 
 test('hidden for full-screen video, unless the page is dangerous', () => {

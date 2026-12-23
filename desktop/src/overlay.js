@@ -196,6 +196,42 @@ function setLook(l) { look = l; send('overlay:look', l); }
 /** Before you pay: the card's words for the checkout in front, or null to take it away. */
 function setPay(text) { send('overlay:pay', text ? { text: String(text) } : null); }
 
+// How wide Arial (and the grotesques search pages use, within a few percent) sets each character, in thousandths of the
+// type size.
+const ADVANCE = [[/[ijl'|]/, 222], [/[ ftI.,:;/\\![\]]/, 278], [/[r()\-`"]/, 333], [/[cksvxyzJ]/, 500], [/[FTZ]/, 611],
+  [/[ABEKPSVXY&]/, 667], [/[CDHNRUw]/, 722], [/[GOQ]/, 778], [/[mM]/, 833], [/[W%@]/, 944], [/[\u2e80-\uffef]/, 1000]];
+/**
+ * How far a result's title reaches from the left of its link, in overlay pixels, or 0 when the link's own box is the
+ * answer. DuckDuckGo's titles are links as wide as the column, and Google's link is as wide as the address above the
+ * title, so a mark beside the box stood far from the words it is about. The reader gives the title's words, not their
+ * width: the width is worked out from the words and the height of the line.
+ * ponytail: an estimate, a little wide on purpose (a gap, never a mark on the last letter). The browser's own text
+ * boxes would be exact, at one more call to it per result.
+ */
+function titleWidth(title, w, h) {
+  let words = String(title || '').trim();
+  // Google: "Title Site name https://address". The site's name is the last words that its address holds too.
+  const shown = / https?:\/\/([^\s/]+)/.exec(words);
+  if (shown) {
+    if (h < 50 || h > 90) return 0;
+    const host = shown[1].toLowerCase().replace(/[^a-z0-9]/g, '');
+    const all = words.slice(0, shown.index).split(/\s+/);
+    let cut = 0;
+    for (let n = 1; n <= 4 && n < all.length; n++) {
+      const name = all.slice(-n).join('').toLowerCase().replace(/[^a-z0-9]/g, '');
+      if (name && host.includes(name)) cut = n;
+    }
+    if (!cut) return 0;
+    words = all.slice(0, -cut).join(' ');
+  } else if (h < 20 || h > 36) return 0;   // one line of title type; anything taller holds more than its title
+  const em = shown ? h * 0.29 : h * 0.77;
+  let sum = 0;
+  for (const c of words) { const at = ADVANCE.find(([set]) => set.test(c)); sum += at ? at[1] : 556; }
+  const wide = Math.ceil((sum / 1000) * em);
+  // A box about as wide as its words is drawn around them (Bing): it is exact, and the estimate is not.
+  return !shown && wide > w * 0.86 ? 0 : wide;
+}
+
 /** Marks beside results. Positions arrive in screen pixels and leave relative to the overlay. */
 function setMarks({ marks, checking, epoch, clip, ends }) {
   if (!area) return;
@@ -210,6 +246,7 @@ function setMarks({ marks, checking, epoch, clip, ends }) {
     reason: m.reason || '',
     pending: Boolean(m.pending),
     row: Boolean(m.row),
+    tw: m.row ? 0 : titleWidth(m.title, m.w / scale, m.h / scale),
     k: String(m.k || '').slice(0, 24)
   }));
   if (dryRun && local.length) {
@@ -269,4 +306,4 @@ function destroy() {
   win = null;
 }
 
-module.exports = { init, handle, revive, setWindow, isFullscreen, sweep, setVerdict, setPage, setPaused, setPay, setLook, setMarks, setMarksLevel, shift, wheel, pixels, keyboard, destroy, setKeyHint: (words) => { keyHint = words; }, setDryRun: (logger) => { dryRun = logger || null; } };
+module.exports = { titleWidth, init, handle, revive, setWindow, isFullscreen, sweep, setVerdict, setPage, setPaused, setPay, setLook, setMarks, setMarksLevel, shift, wheel, pixels, keyboard, destroy, setKeyHint: (words) => { keyHint = words; }, setDryRun: (logger) => { dryRun = logger || null; } };

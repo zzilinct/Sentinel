@@ -17,6 +17,13 @@
   /* The strongest reason is part of the heading: what Sentinel found, said with the verdict, not lines further down. */
   .why { display: block; margin-top: 4px; font: 500 var(--t-ui)/var(--lh-lead) var(--sans); color: var(--ink); overflow-wrap: anywhere; }
   .why:empty { display: none; }
+  /* How bad, in one word, before anything else. */
+  .sev { display: block; margin-bottom: 1px; font: 700 var(--t-label)/1.4 var(--sans); color: var(--c-ink, var(--c, var(--acc))); -webkit-text-stroke: 0; }
+  .sev:empty { display: none; }
+  /* Danger wears the sign its mark beside a link wears: filled, cut like a stop sign, the mask cut out of it dark. */
+  :root[data-badge="red"] .mark { box-sizing: border-box; width: 52px; height: 52px; padding: 9px; color: var(--sheet); background: var(--c);
+    clip-path: polygon(15px 0, calc(100% - 15px) 0, 100% 15px, 100% calc(100% - 15px), calc(100% - 15px) 100%, 15px 100%, 0 calc(100% - 15px), 0 15px); }
+  :root[data-badge="red"] .mark path { fill: currentColor; stroke: none; }
   /* Simple view (Settings): the answer and its reason in bigger type; the other reasons and the side note are one
      press away, behind "Open in Sentinel". */
   :root[data-simple] h1 { font-size: var(--t-title); }
@@ -28,7 +35,7 @@
   <div class="head">
     <div class="mark"><svg viewBox="16 10 32 41" aria-hidden="true"><path fill="currentColor" fill-rule="evenodd" d="M32 11.6c-5.6 0-10.4 1.8-12.6 5C18.4 18.1 18 19.9 18 21.8v7.8c0 3.8 1.2 7 3.4 9.8L32 49.4l10.6-10c2.2-2.8 3.4-6 3.4-9.8v-7.8c0-1.9-.4-3.7-1.4-5.2-2.2-3.2-7-5-12.6-5ZM21 23.4l8 3-.5 3.6-7.5-1.8ZM43 23.4l-8 3 .5 3.6 7.5-1.8ZM24.6 32l4.6 1.1v8.4l-3-3.4ZM39.4 32l-4.6 1.1v8.4l3-3.4Z"/></svg></div>
     <div>
-      <h1 id="title"><span id="label">Sentinel warning</span><span class="why" id="why"></span></h1>
+      <h1 id="title"><span class="sev" id="sev"></span><span id="label">Sentinel warning</span><span class="why" id="why"></span></h1>
       <p class="host" id="host"></p>
     </div>
   </div>
