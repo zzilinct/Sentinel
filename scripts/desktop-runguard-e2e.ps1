@@ -96,8 +96,9 @@ if (-not (StartSentinel)) { Check 'start' $false 'the installed app did not star
 $on = Until 60 { (Info 'info()').runGuard.active }
 Check 'on-by-default' $on "run guard: $((Info 'info()').runGuard | ConvertTo-Json -Compress)"
 Start-Sleep 15
-function Bad($paths) { Say "  $(& $node (Join-Path $PSScriptRoot 'e2e-fingerprint.js') "$data\sentinel.db" @paths)" }
-function Ledger { try { return @(Get-Content "$data\defense.json" -Raw -Encoding UTF8 | ConvertFrom-Json) } catch { return @() } }
+function Bad($path) { $said = [string](& $node (Join-Path $PSScriptRoot 'e2e-fingerprint.js') "$data\sentinel.db" $path); if ($said -notmatch 'written: 1') { Check 'fingerprint' $false "not written for $path" } }
+# Windows PowerShell hands a JSON list over as one object: it is taken apart here, or every filter would match all of it.
+function Ledger { try { $list = Get-Content "$data\defense.json" -Raw -Encoding UTF8 -ErrorAction Stop | ConvertFrom-Json; $list | ForEach-Object { $_ } } catch { } }
 function Alive($path) { return @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $path }).Count }
 function CloseCard { [void](Cdp 'guard.html' "window.sentinelDesktop.guardAction('dismiss'), 1"); Start-Sleep 1 }
 $times = @()
@@ -264,10 +265,13 @@ Start-Process $p -ArgumentList "$logs\on.log", '60'
 Say ('stop times: ' + (($times | ForEach-Object { "$($_.Case) $($_.EndedAfterMs) ms (ran $($_.RanMs))" }) -join '; '))
 $times | Format-Table -AutoSize | Out-String | Set-Content "$Out\times.txt"
 $text = AppLog
-Check 'log-private' ($text -notmatch 'setup-helper|Free game|Invoice viewer|cat pictures') 'app.log names none of the programs'
+# Download protection writes the name of a scanned download in this log; the guard and Defense write none.
+$ours = @(($text -split "`n") | Where-Object { $_ -match '\] (run guard|defense):' })
+Check 'log-private' ($ours.Count -gt 0 -and "$ours" -notmatch 'setup-helper|Free game|Invoice viewer|cat pictures|Macro tool|Trainer') "the guard's and Defense's $($ours.Count) lines in app.log name none of the programs"
 Say '--- app.log'; ($text -split "`n") | Select-Object -Last 60 | ForEach-Object { Say "  $_" }
 diskpart /s "$logs\vd3.txt" | Out-Null
 StopSentinel
 Copy-Item "$data\defense.json" $Out -ErrorAction SilentlyContinue
+New-Item -ItemType Directory -Force "$Out\beats" | Out-Null; Copy-Item "$logs\*.log" "$Out\beats" -ErrorAction SilentlyContinue
 Say "checks failed: $failed"
 exit [int]($failed -gt 0)

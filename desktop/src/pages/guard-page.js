@@ -240,7 +240,7 @@
       show({
         title: 'Do you know this program?',
         sub: name,
-        lead: `<b>${name} was just opened${q.get('folder') ? ` from ${plain(q.get('folder'))}` : ''}, and it has warning signs.</b> ${by ? `It is signed by ${by}, but a list of dangerous files names it.` : 'That is not proof: small tools and game mods can look like this too.'}`,
+        lead: `<b>${name} was just opened${q.get('folder') ? ` from the folder ${plain(q.get('folder'))}` : ''}, and it has warning signs.</b> ${by ? `It is signed by ${by}, but a list of dangerous files names it.` : 'That is not proof: small tools and game mods can look like this too.'}`,
         note: `What Sentinel saw: ${plain2(q.get('why'))}.${q.get('held') === '1' ? ' It is paused while you decide. With no answer it goes on.' : ' It is running while you decide.'}`,
         color: 'orange',
         buttons: [

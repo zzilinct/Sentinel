@@ -199,9 +199,10 @@ public static class Guard {
   static void Tell(P p, string what, string key, bool place, bool was, bool old, string by) {
     bool held = false;
     // Held only where downloads, sticks and archives are run from, only the first time, only unsigned, and only once
-    // for a program and all it starts: an installer that has been checked is not stopped again at each step.
+    // for a program and all it starts: an installer that has been checked is not stopped again at each step. That goes
+    // for programs that were themselves held and cleared, not for a launcher or a shell that was running all along.
     if (canHold && place && !was && !old && by == null) {
-      bool before = false; for (P u = p.parent; u != null; u = u.parent) if (u.cleared) before = true;
+      bool before = false; for (P u = p.parent; u != null; u = u.parent) if (u.cleared && u.heldFrom != 0) before = true;
       if (!before) held = Hold(p);
     }
     Say("new|" + p.pid + "|" + p.start + "|" + (held ? 1 : 0) + "|" + (place ? "hot" : "near") + "|" + (old ? 1 : 0) + "|" + B(by) + "|" + key + "|" + B(what) + "|" + B(p.path));
