@@ -1607,7 +1607,7 @@ test('a list the plan does not include is not called out of reach, and one that 
   fs.writeFileSync(file, 'harmless words');
   const sha256 = require('crypto').createHash('sha256').update('harmless words').digest('hex');
   const say = async (err, system) => {
-    const r = await downloads.assess(file, fs.lstatSync(file), sha256, { api: async () => { throw err; }, systemScan: async () => system });
+    const r = await require('../desktop/src/downloads.js').assess(file, fs.lstatSync(file), sha256, { api: async () => { throw err; }, systemScan: async () => system });
     assert.equal(r.summary.looked, 'part', 'neither counts as fully checked');
     assert.equal(r.asked, false);
     return r.summary.reason;
