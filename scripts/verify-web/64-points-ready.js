@@ -107,7 +107,9 @@ async function checkPointsReady() {
       for (let y = 0; y < height; y += Math.round(x.h * 0.6)) { await ev(`scrollTo(0, ${y}); true`); await sleep(300); }
       const want = await ev("document.querySelectorAll('[data-mask3d]').length");
       let built = [];
-      for (let i = 0; i < 80; i++) { built = (await ev('window.SentinelMask3D.state().builds || []')).filter((q) => q.kind); if (built.filter((q) => q.drawn !== undefined).length >= want) break; await sleep(250); }
+      // A mask draws only on screen. One that finished loading after the jump to the plate and was then passed in a moment
+      // (the hero's, run 51447839456) is still undrawn here, so each is visited in turn, as a reader going back does.
+      for (let i = 0; i < 80; i++) { built = (await ev('window.SentinelMask3D.state().builds || []')).filter((q) => q.kind); if (built.filter((q) => q.drawn !== undefined).length >= want) break; if (i % 4 === 0) await ev(`document.querySelectorAll('[data-mask3d]')[${(i / 4) % want}].scrollIntoView({ block: 'center', behavior: 'instant' }); true`); await sleep(250); }
       await sleep(1000);
       const rec = await ev('({ loaf: window.__ready.loaf, gaps: window.__ready.gaps, noLoaf: window.__ready.noLoaf, parallelCompile: window.SentinelMask3D.state().parallel, studios: window.SentinelMask3D.state().builds.filter((q) => q.studio) })');
       const longest = rec.loaf.slice().sort((a, b) => b[1] - a[1]);
