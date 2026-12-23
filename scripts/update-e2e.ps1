@@ -8,6 +8,10 @@
 #                         only a CI run ever writes). A installs it by itself; started by hand, it ends twice; the second
 #                         bad start must put A back from the copy of its own installer, skip the bad version, download
 #                         nothing again, say so once, and leave nothing behind. All inside this runner's own feed.
+#                         The program's files are held in use while it returns, as a scanner that is still writing to
+#                         disk holds them (run 50686032593, attempt 1): the first time for longer than the installer
+#                         waits, which must change nothing and be tried again by the app itself; the second time for
+#                         45 seconds, which the installer must wait out.
 #   neither               the release before the latest, started in the tray as Windows starts it at sign-in, must
 #                         update itself to the latest release.
 # Logs go to $Out; exits 1 when a check failed.
@@ -79,6 +83,21 @@ if ($local -and $Broken) {
   $deadline = (Get-Date).AddMinutes($Minutes)
   # The exe says 1.21.6.0, the app says 1.21.6: both compared without the trailing .0
   $from = $from -replace '(\.0)+$', ''; $want = $want -replace '(\.0)+$', ''
+  $holder = Start-Job -ArgumentList "$data\logs\app.log", (Split-Path $exe), "$Out\held.txt" -ScriptBlock {
+    param($log, $dir, $note)
+    $n = 0
+    foreach ($seconds in 140, 45) {
+      $n++
+      while (@(Select-String -Path $log -Pattern 'updater: returning to' -ErrorAction SilentlyContinue).Count -lt $n) { Start-Sleep -Milliseconds 100 }
+      $held = @("$dir\Sentinel.exe", "$dir\resources\app.asar" | ForEach-Object { [IO.File]::Open($_, 'Open', 'Read', 'Read') })
+      Add-Content $note "$(Get-Date -Format HH:mm:ss) return ${n}: $($held.Count) files held for $seconds s"
+      Start-Sleep $seconds
+      # What the installer left of the installed version when it gave up on the first return.
+      if ($n -eq 1) { Add-Content $note "whole after return 1: $((Test-Path "$dir\resources\sentinel\server\index.js") -and (Test-Path "$dir\icudtl.dat"))" }
+      $held | ForEach-Object { $_.Close() }
+      Add-Content $note "$(Get-Date -Format HH:mm:ss) return ${n}: released"
+    }
+  }
   $v = ''; $up = $false; $back = $false; $starts = 0; $still = 0; $before = -1
   while ((Get-Date) -lt $deadline) {
     Start-Sleep 10
@@ -97,6 +116,14 @@ if ($local -and $Broken) {
   }
   Check 'bad-version-installed' ($before -ge 0) "the app installed $want by itself ($before requests for its installer)"
   Check 'returned' $back "back on $from after $starts start(s) by hand (the second bad start is the one that returns); installed now $v"
+  $heldLog = Get-Content "$Out\held.txt" -ErrorAction SilentlyContinue
+  $heldLog | ForEach-Object { Say "  held: $_" }
+  $holder | Receive-Job -ErrorAction SilentlyContinue *>&1 | ForEach-Object { Say "  holder: $_" }
+  Remove-Job $holder -Force
+  $returns = Get-Content "$data\logs\app.log" -Raw -ErrorAction SilentlyContinue
+  $asked = [regex]::Matches($returns, 'updater: returning to').Count; $missed = [regex]::Matches($returns, 'updater: the return to \S+ did not take').Count
+  Check 'failed-return-changed-nothing' ($heldLog -contains 'whole after return 1: True') "the files the installed version needs were all there after the first return gave up"
+  Check 'return-retried' ($asked -eq 2 -and $missed -eq 1) "returns started: $asked, did not take: $missed (the first cannot, the app tries again by itself, the second waits for the files and takes)"
   Check 'second-bad-start' ($starts -eq 2) "started by hand $starts time(s)"
   # The old installer put back its own feed address (GitHub): point the app at the runner's feed again and start it
   # again, so its check for updates (20 s after start) meets the bad version here. Told once is checked across both starts.
