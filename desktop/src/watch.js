@@ -410,7 +410,10 @@ $editCache.Add($A::IsPasswordProperty); $editCache.Add($A::NameProperty); $editC
 $cardWords = '(?i)card ?num|cc-?(number|num|csc)|credit ?card|debit ?card|\bcvv|\bcvc|security code|kartennummer|num.ro de (la )?carte|n.mero de (la )?tarjeta'
 function HostOf($u) { if ([string]$u -match '^https?://([^/:?#]+)') { return $Matches[1].ToLower() }; return '' }
 # Hover: the link the pointer rests on (outside results pages and inboxes), where it was, and where the pointer was.
-$hoverEl = $null; $hoverB = $null; $lastCur = ''; $hoverTried = ''
+$hoverEl = $null; $hoverB = $null; $lastCur = ''; $hoverTried = ''; $hoverAsks = 0
+# The first look at a browser, step by step: milliseconds and the reader's own processor time, for the log (Step).
+$first = @(); $firstAt = 0
+function Step($name) { if ($script:firstAt -lt 0) { return }; $n = [Environment]::TickCount; if (-not $script:firstAt) { $script:firstAt = $n; $script:firstCpu = [Diagnostics.Process]::GetCurrentProcess().TotalProcessorTime.TotalMilliseconds }; $script:first += "$name $($n - $script:firstAt)" }
 # Not the console's own reader (Console.In): in Windows PowerShell it is synchronized, and its ReadLineAsync runs synchronously,
 # so the loop would stop at the first read until the app sent a command. A plain reader over the raw stream is
 # truly asynchronous.
@@ -460,7 +463,7 @@ function Covered($el, $b) {
 # A read found every link where the last one did: whatever the pixels saw was not the page moving. Say where the
 # links are (settle: the marks ease back in view, they do not step aside), and the pixels' count starts again from there.
 function Settle { Write-Output ('{"shift":{"dx":' + $script:lastDx + ',"dy":' + $script:lastDy + ',"t":' + [Environment]::TickCount + ',"settle":1}}'); try { [Glide]::Total = $script:lastDy } catch { } }
-function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Glide]::Enabled = $false } catch { }; $script:hoverEl = $null; $script:hoverTried = ''; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
+function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Glide]::Enabled = $false } catch { }; $script:hoverEl = $null; $script:hoverTried = ''; $script:hoverAsks = 0; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
 while ($true) {
   # Between full looks: follow the anchor about 60 times a second and report how far the page has moved, so the
   # marks move while the page scrolls instead of jumping after it. Wake at once for a command.
@@ -606,6 +609,7 @@ while ($true) {
   if ([SW]::IsIconic($h)) { Off 'minimised'; continue }
   if (-not $testName -and [SW]::IdleMs() -gt 120000) { if (-not $wasIdle) { $wasIdle = $true; Write-Output '{"idle":true}' }; Off 'idle'; continue }
   if ($wasIdle) { $wasIdle = $false; Write-Output '{"awake":true}' }
+  Step 'seen'
   # An app installed from the browser (Instagram, WhatsApp, YouTube as a window of their own) runs as the browser's
   # own process, but it is an app, not a browser: it has no address bar. Looked for once per window, and again every
   # few seconds while none is found: a browser that has only just started can answer before its address bar is
@@ -617,6 +621,7 @@ while ($true) {
     }
   }
   if ($isApp) { Off 'an app, not a browser'; $pause = 1000; continue }
+  Step 'kind'
 
   $url = $null; $r = $null; $doc = $null
   # Finding the page means walking the whole browser window, page included. The page in front only changes with
@@ -647,6 +652,7 @@ while ($true) {
     }
     if ($doc) { $url = $doc.GetCurrentPattern($VP::Pattern).Current.Value; $r = $doc.Current.BoundingRectangle }
   } catch { $url = $null; $cachedDoc = $null }
+  Step 'pages'
   if (-not $url -or -not $r -or [double]::IsInfinity($r.Width) -or $r.Width -lt 200) {
     if ($noDoc -ne $fname) { $noDoc = $fname; $noDocAt = $tick; Write-Output (@{ browser = $fname; nodoc = $true } | ConvertTo-Json -Compress) }
     Off 'no page'; continue
@@ -682,6 +688,10 @@ while ($true) {
   $browserH = $h; $browserPid = $fp
   if ($overlayH -ne [IntPtr]::Zero) { [void][SW]::Above($overlayH, $h) }
 
+  if ($firstAt -ge 0) {
+    Step 'placed'; $cpu = [int]([Diagnostics.Process]::GetCurrentProcess().TotalProcessorTime.TotalMilliseconds - $firstCpu)
+    Write-Output (@{ first = ($first -join ', '); cpu = $cpu } | ConvertTo-Json -Compress); $firstAt = -1
+  }
   $winKey = "$h|$([int]$r.X)|$([int]$r.Y)|$([int]$r.Width)|$([int]$r.Height)|$isPrivate"
   if ($winKey -ne $lastWin) {
     $lastWin = $winKey; $forceRead = $true; $changedAt = $tick
@@ -694,7 +704,7 @@ while ($true) {
   $payKind = if ($title -match $payCrypto) { 'crypto' } elseif ($title -match $payGift -and $title -notmatch $payNotGift) { 'gift' } else { '' }
   $key = $fname + '|' + $url + '|' + $pay + '|' + $payKind
   if ($key -ne $last) {
-    $last = $key; $lastLinks = ''; $anchor = $null; $forceRead = $true; $changedAt = $tick; $hoverEl = $null; $hoverTried = ''
+    $last = $key; $lastLinks = ''; $anchor = $null; $forceRead = $true; $changedAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
     Write-Output (@{ browser = $fname; url = $url; private = [bool]$isPrivate; search = [bool]($url -match $search); pay = $pay; paykind = $payKind } | ConvertTo-Json -Compress)
   }
 
@@ -729,10 +739,14 @@ while ($true) {
         $hb = $null
         try { $hb = $hoverEl.Current.BoundingRectangle } catch { $hb = $null }
         $gone = -not $hb -or [double]::IsInfinity($hb.Width) -or [Math]::Abs($hb.X - $hoverB.X) -gt 3 -or [Math]::Abs($hb.Y - $hoverB.Y) -gt 3 -or $cp.X -lt $hb.Left - 4 -or $cp.X -gt $hb.Right + 4 -or $cp.Y -lt $hb.Top - 4 -or $cp.Y -gt $hb.Bottom + 4
-        if ($gone) { $hoverEl = $null; $hoverTried = ''; Write-Output '{"hover":null}' }
+        if ($gone) { $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0; Write-Output '{"hover":null}' }
       }
       if (-not $hoverEl -and $cur -eq $lastCur -and $cur -ne $hoverTried -and $cp.X -ge $r.Left -and $cp.X -le $r.Right -and $cp.Y -ge $r.Top -and $cp.Y -le $r.Bottom) {
-        $hoverTried = $cur
+        # A page still being described to Windows answers with nothing, or with its outer frame. One such answer used to
+        # be final until the pointer moved, and a dangerous link under a resting pointer got no mark (desktop-e2e
+        # 51226172132 is the likely case). Asked up to four times per place, then left alone.
+        $hoverAsks++
+        if ($hoverAsks -ge 4) { $hoverTried = $cur }
         try {
           $hl = $A::FromPoint((New-Object System.Windows.Point($cp.X, $cp.Y)))
           if ($hl -and $hl.Current.ProcessId -ne $fp) { $hl = $null }
@@ -747,7 +761,7 @@ while ($true) {
             $hu = $hl.GetCurrentPattern($VP::Pattern).Current.Value
             $hb = $hl.Current.BoundingRectangle
             if ($hu -is [string] -and $hu -match '^https?://' -and -not [double]::IsInfinity($hb.Width) -and $hb.Width -ge 1) {
-              $hoverEl = $hl; $hoverB = $hb
+              $hoverEl = $hl; $hoverB = $hb; $hoverTried = $cur
               $hv = @{ u = $hu; x = [int]$hb.X; y = [int]$hb.Y; w = [int]$hb.Width; h = [int]$hb.Height }
               # The link's words (its name), for a link that shows one site and opens another. Never in a private window.
               $hn = [string]$hl.Current.Name
@@ -757,6 +771,7 @@ while ($true) {
           }
         } catch { }
       }
+      if ($cur -ne $lastCur) { $hoverAsks = 0 }
       $lastCur = $cur
     }
   }
@@ -1131,6 +1146,7 @@ function onLine(line) {
   if (msg.front) { if (msg.isBrowser) log(`${msg.front} is in front`); return; }
   if (msg.docAfter !== undefined) { log(`${msg.browser} gave its page address ${Math.round(Number(msg.docAfter) || 0)} ms after it first gave none`); return; }
   if (msg.nodoc) { log(`${msg.browser} is in front, but Windows gave no page address (a start page, a dialog over the page, or the browser's accessibility is off)`); return; }
+  if (msg.first) { log(`first look: ${msg.first} ms, ${Number(msg.cpu) || 0} ms of it processor time`); return; }
   if (msg.idle) { log('nobody at the keyboard: paused'); return; }
   if (msg.awake) { log('in use again'); return; }
   if (msg.quiet) { log('page still and nobody at the mouse or keyboard: looking less often'); return; }

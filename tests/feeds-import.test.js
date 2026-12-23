@@ -44,4 +44,24 @@ test('a refresh runs below normal priority, and the server has its own priority 
   assert.strictEqual(os.getPriority(), before);
 });
 
+test('a refresh ends saved on the disk, and its marker stays when it could not be', async () => {
+  const lists = path.join(dir, 'sentinel-feeds.db');
+  const marker = path.join(dir, 'sentinel-feeds.refreshing');
+  const touch = () => db.prepare("UPDATE feed_status SET entries = entries + 1 WHERE source = 'openphish'").run();
+  touch();
+  fs.writeFileSync(marker, 'x');
+  assert.strictEqual((await feeds._test.refreshInBackground()).ok, true);
+  assert.strictEqual(fs.statSync(`${lists}-wal`).size, 0);
+  assert.strictEqual(fs.existsSync(marker), false);
+  // A reader still on the old state: the log cannot be folded back in full, so the next start is to check the lists.
+  const reader = new (require('node:sqlite').DatabaseSync)(lists);
+  reader.exec('BEGIN');
+  reader.prepare('SELECT COUNT(*) FROM feed_status').get();
+  touch();
+  fs.writeFileSync(marker, 'x');
+  assert.strictEqual((await feeds._test.refreshInBackground()).ok, true);
+  assert.strictEqual(fs.existsSync(marker), true);
+  reader.close();
+});
+
 test.after(() => { try { db.close(); } catch { /* closed */ } fs.rmSync(dir, { recursive: true, force: true }); });

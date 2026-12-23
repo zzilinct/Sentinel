@@ -30,6 +30,10 @@ try { os.setPriority(os.constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* 
     db.exec('PRAGMA feeds.cache_size = -65536');
     // Large transactions grow the log; once folded back into the file it is cut back, not left on disk at its peak.
     db.exec('PRAGMA feeds.journal_size_limit = 16777216');
+    // Windows writes the lists out at its own pace. Pushing every step to the disk made a fresh install's import wait on
+    // the disk for two thirds of its time (109 s against 36 s, measured). A power cut meanwhile can only cost the lists,
+    // which download again: the refresh marker (feeds.js) has them checked, and settle() there saves them at the end.
+    db.exec('PRAGMA feeds.synchronous = OFF');
     const feeds = require('./feeds');
     const results = await feeds.refreshAll({ log: Boolean(workerData && workerData.log), force: Boolean(workerData && workerData.force) });
     msg = { ok: true, results, priority: os.getPriority() };
