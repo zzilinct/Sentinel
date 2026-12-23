@@ -283,7 +283,7 @@ body:has(.nav) .trio { display: grid; gap: 40px; margin-top: 30px; background: n
 
 /* ------------------------------------------- every scam wears a mask (momentum.js) */
 .sec-momentum .section__head { margin-bottom: 40px; }
-.mq { display: grid; justify-items: center; }
+.mq { display: grid; justify-items: center; -webkit-tap-highlight-color: transparent; }
 .mq__pick { display: flex; gap: 4px; margin: 0; padding: 4px; border: 0; border-radius: 16px; background: var(--surface); box-shadow: var(--press); }
 .mq__pick label { position: relative; cursor: pointer; }
 .mq__pick input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -294,7 +294,7 @@ body:has(.nav) .trio { display: grid; gap: 40px; margin-top: 30px; background: n
 .mq__stage { position: relative; z-index: 1; display: grid; width: min(100%, 600px); margin: 80px 0 36px; }
 .mq__truth, .mq__mask { grid-area: 1 / 1; display: grid; min-width: 0; }
 .mq__truth { border-radius: 22px; background: var(--surface); border: 1.5px solid var(--orange); }
-.mq__mask { position: relative; transform-style: preserve-3d; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.mq__mask { position: relative; transform-style: preserve-3d; cursor: pointer; }
 .mq__front { display: grid; min-width: 0; border-radius: 22px; background: var(--surface-2); border: 1px solid var(--line-2); box-shadow: 0 24px 50px -24px rgb(0 0 0 / .6); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .mq__back { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transform: rotateY(180deg); backface-visibility: hidden; -webkit-backface-visibility: hidden; }
 .mq__case { display: flex; flex-direction: column; grid-area: 1 / 1; min-width: 0; padding: 32px; visibility: hidden; }
