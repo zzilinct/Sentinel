@@ -234,6 +234,37 @@ document.documentElement.classList.add('js');
 })();
 
 /*
+ * A new look opening over the page: the theme buttons and coins (look-site.js, look-app.js: look-vt) and the home page's
+ * colours (accent.js: vt-pick, vt-gold). An element in a view transition takes no press until it is over, so the page
+ * itself stays out of it: it changes at once and lies live underneath, and the picture of the old look is drawn off it,
+ * for a circle as a hole that grows from `at` ({ x, y, r }: the middle, and how far it opens). Not there in a browser
+ * without view transitions: the caller then simply draws. One at a time: a change started while another opens finishes that
+ * one at once, and only the last clears up. Returns the browser's ViewTransition.
+ */
+(function () {
+  if (!document.startViewTransition) return;
+  var root = document.documentElement, last = 0;
+  var clear = function () { root.classList.remove('look-live', 'look-vt', 'vt-pick', 'vt-gold', 'vt-arrive'); };
+  // Everything but a circle: two half turns, so any two radii have the same commands and the browser opens one into the other.
+  var hole = function (at, r) {
+    return 'path(evenodd, "M-9 -9H19999V19999H-9ZM' + (at.x - r) + ' ' + at.y + 'a' + r + ' ' + r + ' 0 1 0 ' + 2 * r + ' 0a' + r + ' ' + r + ' 0 1 0 ' + -2 * r + ' 0Z")';
+  };
+  window.SentinelOpen = function (kind, draw, at) {
+    var mine = ++last;
+    clear();   // the page is in the picture taken now, whatever was running
+    if (at) {
+      root.style.setProperty('--open-from', hole(at, 0));
+      root.style.setProperty('--open-to', hole(at, at.r));
+    }
+    root.classList.add(kind);
+    var vt = document.startViewTransition(function () { if (mine === last) root.classList.add('look-live'); draw(); });
+    var over = function () { if (mine === last) clear(); };
+    vt.finished.then(over, over);
+    return vt;
+  };
+})();
+
+/*
  * The opening (intro.js) plays once per visit, only with Full motion, never in a test browser, and never for a
  * page that is only being printed or prerendered. The class goes on now, before the first paint, so the page does
  * not flash before the cover; whatever happens to intro.js, it comes off by itself after 10 s (intro.js itself never runs

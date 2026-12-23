@@ -85,8 +85,8 @@
 
   let current = rest;
   let vt = null;
-  // While a change runs the browser puts its pictures over the page, and the pointer is then over <html>, not over the gem
-  // under it: the gem loses :hover, though the pointer has not moved. So the gem under the pointer is found by where the
+  // While the browser takes its picture for a change, the pointer is over <html>, not over the gem under it: the gem loses
+  // :hover, though the pointer has not moved. So the gem under the pointer is found by where the
   // pointer is (this, and the click below), and drawn as hovered (data-hot) until the change has finished.
   let hot = null;
   const under = (x, y) => swatches.find((s) => { const r = s.getBoundingClientRect(); return x >= r.left && x <= r.right && y >= r.top && y <= r.bottom; });
@@ -104,35 +104,32 @@
     if (id === current) return;
     // A second click finishes the first change at once, so two never fight.
     if (vt) { vt.skipTransition(); vt = null; }
-    html.classList.remove('vt-pick', 'vt-gold');
-    if (how === 'instant' || still() || !doc.startViewTransition) { apply(id); return; }
+    if (how === 'instant' || still() || !root.SentinelOpen) { apply(id); return; }
+    let at = null;
     if (from) {
       const b = from.getBoundingClientRect();
       const x = b.left + b.width / 2, y = b.top + b.height / 2;
-      html.style.setProperty('--vt-x', `${x}px`);
-      html.style.setProperty('--vt-y', `${y}px`);
-      html.style.setProperty('--vt-r', `${Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y))}px`);
+      at = { x, y, r: Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y)) };
     }
-    html.classList.add(how === 'gold' ? 'vt-gold' : 'vt-pick');
     let band = null;
-    const t = doc.startViewTransition(() => {
+    const t = root.SentinelOpen(how === 'gold' ? 'vt-gold' : 'vt-pick', () => {
       apply(id);
       if (how === 'gold') { band = doc.createElement('div'); band.className = 'gold-band'; band.setAttribute('aria-hidden', 'true'); doc.body.appendChild(band); }
-    });
+    }, at);
     vt = t;
     heat(from || null);
     doc.addEventListener('pointermove', follow, { passive: true });
     t.finished.finally(() => {
       if (vt === t) { doc.removeEventListener('pointermove', follow); heat(null); }
       if (band) band.remove();
-      if (vt === t) { vt = null; html.classList.remove('vt-pick', 'vt-gold'); }
+      if (vt === t) vt = null;
     });
   }
 
-  // While a change runs, the browser shows pictures over the page and a click lands on <html>, not on the gem under
-  // it, so the gem is found by where the click fell. The second click then finishes the first and wins.
+  // A click in the moment the browser takes its picture lands on <html>, not on the gem under it, so the gem is found by
+  // where the click fell. A second click finishes the first change and wins.
   doc.addEventListener('click', (e) => {
-    const b = e.target.closest && e.target.closest('.swatch') || (vt && under(e.clientX, e.clientY));
+    const b = e.target.closest && e.target.closest('.swatch') || (vt && e.target === html && under(e.clientX, e.clientY));
     if (b) go(b.dataset.accent, 'pick', b);
   });
   group.addEventListener('keydown', (e) => {

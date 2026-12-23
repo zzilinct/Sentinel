@@ -36,10 +36,8 @@ const PUBLIC = [
   ['/', '.nav__links a[href="/pricing"]', '/pricing', DOWNLOAD]
 ];
 // Arriving at /app has no animation: its stylesheet lands after its first frame (server/lib/critical.js), and none of 32
-// arrivals ran one (run 51191339009). Leaving it does. The model badge comes in above the side bar's links and moves them,
-// so the app counts as open once it is there.
+// arrivals ran one (run 51191339009). Leaving it does.
 const FROM_APP = ['/app', '.side__link[href="/call"]', '/call', '.nav .logo'];
-const OPEN = { '/app': "document.querySelector('[data-model-badge]:not([hidden])')" };
 // The pages' own panels, on a page that stays: they are drawn over it and never take the pointer.
 const PANELS = [
   ['the home page under a tab\'s panels', '/', '.nav__links a[href="/#how"]', '.nav__links a[href="/pricing"]', '.wipe.is-cover'],
@@ -76,7 +74,7 @@ module.exports = async function checkArrivePress() {
       await goto(browser, s, server.base + to);      // once before, so its files are in the cache as on a second visit
       const presses = [];
       for (const delay of DELAYS) for (let n = 0; n < 8 && presses.filter((p) => p.delay === delay && p.vt === 'running').length < 2; n++) {
-        await goto(browser, s, server.base + from, `document.querySelector(${JSON.stringify(link)}) && ${OPEN[from] || true}`);
+        await goto(browser, s, server.base + from, `document.querySelector(${JSON.stringify(link)})`);
         await sleep(300);
         seen = [];
         await clickSel(browser, s, link);
@@ -96,7 +94,7 @@ module.exports = async function checkArrivePress() {
       const lines = [];
       let good = true;
       for (const delay of [100, 300]) {
-        await goto(browser, s, server.base + page, `document.querySelector(${JSON.stringify(first)}) && ${OPEN[page] || true}`);
+        await goto(browser, s, server.base + page, `document.querySelector(${JSON.stringify(first)})`);
         await sleep(1000);
         seen = [];
         await clickSel(browser, s, first);

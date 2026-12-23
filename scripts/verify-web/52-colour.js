@@ -99,10 +99,13 @@ async function checkColour() {
 
         // The pick, stopped half way and photographed: a circle opening from the gem.
         await click(s, gem('sapphire'));
-        const circle = await until(browser, s, `(() => { const a = document.getAnimations().find((x) => x.effect && x.effect.pseudoElement === '::view-transition-new(root)');
+        const circle = await until(browser, s, `(() => { const a = document.getAnimations().find((x) => x.effect && x.effect.pseudoElement === '::view-transition-old(root)');
           if (!a || !document.documentElement.classList.contains('vt-pick')) return null; a.pause(); a.currentTime = 90; return a.effect.getKeyframes().map((k) => k.clipPath).join(' '); })()`, 3000);
         if (scheme === 'dark' || mobile) await shot(browser, s, `colour-${label}-${scheme}-opening`);
-        result(`${tag}: the pick opens as a circle from the gem`, /circle\(/.test(String(circle)), { circle });
+        // The old picture's hole: from nothing at the gem's middle to a circle past the furthest corner (boot.js SentinelOpen).
+        const [gx, gy] = await at(s, gem('sapphire'));
+        const holes = [...String(circle).matchAll(/ZM(\S+) (\S+)a(\S+) /g)].map(([, x, y, r]) => ({ x: Number(x) + Number(r), y: Number(y), r: Number(r) }));
+        result(`${tag}: the pick opens as a circle from the gem`, holes.length === 2 && holes[0].r === 0 && holes[1].r >= Math.hypot(Math.max(gx, width - gx), Math.max(gy, height - gy)) - 60 && holes.every((h) => Math.abs(h.x - gx) < 3 && Math.abs(h.y - gy) < 60), { circle, gem: [gx, gy] });
         // A second click while it runs: the first finishes at once, the second wins, nothing is left over.
         await click(s, gem('rose'));
         await sleep(1100);
@@ -121,7 +124,7 @@ async function checkColour() {
 
         // Scrolled away: nothing while the page moves, then the gold band sweeps down. Photographed half way.
         await evalIn(browser, s, `window.__band = null; new MutationObserver(() => { if (document.documentElement.classList.contains('vt-gold')) window.__band = window.__band || 'seen'; }).observe(document.documentElement, { attributes: true }); Site.scrollTo(0); true`);
-        const band = await until(browser, s, `(() => { const a = document.getAnimations().find((x) => x.effect && x.effect.pseudoElement === '::view-transition-new(root)');
+        const band = await until(browser, s, `(() => { const a = document.getAnimations().find((x) => x.effect && x.effect.pseudoElement === '::view-transition-old(root)');
           if (!a || !document.documentElement.classList.contains('vt-gold')) return null; a.pause(); a.currentTime = 450; document.querySelectorAll('.gold-band').forEach((b) => b.getAnimations().forEach((x) => { x.pause(); x.currentTime = 450; })); return 'paused'; })()`, 4000);
         await shot(browser, s, `colour-${label}-${scheme}-return`);
         await evalIn(browser, s, "document.getAnimations().forEach((a) => a.play()); true");
@@ -365,7 +368,7 @@ async function checkColour() {
       // Press the sapphire gem; while its circle opens, the pointer is still over it, then moves on to teal.
       for (const type of ['mousePressed', 'mouseReleased']) await browser.send('Input.dispatchMouseEvent', { type, x: sx, y: sy, button: 'left', clickCount: 1 }, s);
       // The circle held half open (as the check above does), so "during" is certain: hover is read inside it, and the pointer moves on inside it.
-      const held = await until(browser, s, `(() => { const a = document.getAnimations().find((x) => x.effect && x.effect.pseudoElement === '::view-transition-new(root)'); if (!a) return null; a.pause(); a.currentTime = 200; return true; })()`, 3000);
+      const held = await until(browser, s, `(() => { const a = document.getAnimations().find((x) => x.effect && x.effect.pseudoElement === '::view-transition-old(root)'); if (!a) return null; a.pause(); a.currentTime = 200; return true; })()`, 3000);
       const during = held ? { ...(await hot()), vt: 'held open' } : null;
       await move(tx, ty);
       // How long the next gem takes to start lifting once the pointer is on it, in frames, not a fixed wait: a fixed 120 ms

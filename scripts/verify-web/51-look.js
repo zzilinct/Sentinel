@@ -122,7 +122,7 @@ async function checkLook() {
       await mouse('mouseMoved', a); await sleep(400);
       const before = await lift();
       await mouse('mousePressed', a); await mouse('mouseReleased', a);
-      const held = await until(browser, s, "(() => { const x = document.getAnimations().find((n) => n.effect && n.effect.pseudoElement === '::view-transition-new(root)'); if (!x) return null; x.pause(); x.currentTime = 200; return true; })()", 3000);
+      const held = await until(browser, s, "(() => { const x = document.getAnimations().find((n) => n.effect && n.effect.pseudoElement === '::view-transition-old(root)'); if (!x) return null; x.pause(); x.currentTime = 200; return true; })()", 3000);
       const during = held ? await lift() : null;
       await mouse('mouseMoved', b); await sleep(150);
       const onward = held ? await lift() : null;

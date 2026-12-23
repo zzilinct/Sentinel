@@ -37,7 +37,8 @@ body.app::before { opacity: .6; }
 .side__foot .theme-toggle { margin-left: 0; justify-self: start; }
 .side__foot .legal-links { justify-content: flex-start; gap: 4px 12px; padding: 0 8px; font-size: var(--t-label); }
 
-.usage-mini { padding: 14px; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.usage-mini { position: relative; padding: 14px; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.usage-mini > .skeleton { position: absolute; inset: 14px; }
 .usage-mini__row { display: flex; justify-content: space-between; font-size: var(--t-note); color: var(--text-2); margin-bottom: 6px; }
 .usage-mini__row b { font-weight: 500; color: var(--text); }
 .meter { height: 5px; border-radius: 3px; background: rgb(var(--ink) / .06); overflow: hidden; }
@@ -728,7 +729,8 @@ body:has(.auth)::before { animation: none; }
 
 /* ------------------------------------------------------------ interactive */
 
-.side__search { display: flex; align-items: center; gap: 9px; width: 100%; margin: 14px 0 6px; padding: 0 12px; height: 38px; border: 0; border-radius: var(--r); cursor: pointer; text-align: left; color: var(--muted); font: var(--t-ui) var(--sans); background: rgb(var(--ink) / .035); box-shadow: inset 0 0 0 1px var(--line); transition: color .2s, box-shadow .2s; }
+/* Never squeezed: when the bar is too tall for the window, the bar scrolls and the search box keeps its height. */
+.side__search { display: flex; flex: none; align-items: center; gap: 9px; width: 100%; margin: 14px 0 6px; padding: 0 12px; height: 38px; border: 0; border-radius: var(--r); cursor: pointer; text-align: left; color: var(--muted); font: var(--t-ui) var(--sans); background: rgb(var(--ink) / .035); box-shadow: inset 0 0 0 1px var(--line); transition: color .2s, box-shadow .2s; }
 .side__search:hover { color: var(--text); box-shadow: inset 0 0 0 1px var(--line-2); }
 .side__search svg { width: 15px; height: 15px; flex: none; }
 .side__search span { flex: 1; white-space: nowrap; }
@@ -1042,10 +1044,13 @@ label.seg__btn { display: inline-flex; align-items: center; }
 .shot.is-reading::after { content: ''; position: absolute; left: 0; top: 0; width: 120px; height: 2px; background: var(--gold-300); box-shadow: 0 0 14px 2px rgb(var(--gold-rgb) / .7); animation: shot-read 1.4s var(--ease) infinite; }
 @keyframes shot-read { from { transform: translateY(0); } to { transform: translateY(156px); } }
 
-/* The model running here, beneath the logo (app.js paintModelBadge). */
+/* The model running here, beneath the logo (app.js paintModelBadge). Its place is kept from the first paint, a line high
+   and unseen until it is known: it used to come in above the links and push them down from under the pointer. */
 .model-badge { display: inline-flex; align-items: center; gap: 7px; margin: -12px 0 16px 12px; padding: 5px 10px 5px 8px; border-radius: 99px;
-  font: 500 var(--t-label) var(--mono); color: var(--gold-200); text-decoration: none;
+  font: 500 var(--t-label)/calc(4 / 3) var(--mono); color: var(--gold-200); text-decoration: none;
   background: rgb(var(--gold-rgb) / .08); box-shadow: inset 0 0 0 1px rgb(var(--gold-rgb) / .22); transition: box-shadow .3s, background .3s; }
+.model-badge:empty { visibility: hidden; }
+.model-badge:empty::before { content: '\a0'; }
 .model-badge:hover { background: rgb(var(--gold-rgb) / .14); box-shadow: inset 0 0 0 1px rgb(var(--gold-rgb) / .45), 0 0 18px -4px rgb(var(--gold-rgb) / .6); }
 .model-badge__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold-300); box-shadow: 0 0 8px var(--gold-300); animation: model-pulse 2.6s ease-in-out infinite; }
 @keyframes model-pulse { 50% { opacity: .35; } }
