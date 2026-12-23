@@ -18,7 +18,7 @@
 /* The first screen says what this is, that it is free, and what to press, beside one large mask. The name and the words
    share the left; the mask has the right to itself, and nothing is ever laid over it. */
 .hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; column-gap: 1.5vw;
-  min-height: 100svh; margin: 0 2.6vw; padding: 100px 4.4vw 40px; overflow: clip; overflow-clip-margin: 12px; }
+  min-height: 100svh; margin: 0 2.6vw; padding: 100px 4.4vw 40px; }
 .hero .vframe { inset: 90px 0 16px; }
 /* The wordmark in cast gold. The gold is painted only inside the box, so the line is tall enough to hold the capitals'
    top serifs; the margins give the spare height back. */
@@ -41,7 +41,7 @@
 .only-narrow { display: none; }
 @media (max-width: 860px) { .only-wide { display: none; } .only-narrow { display: inline-flex; } }
 .hero__fine { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: var(--t-note); color: var(--text-2); }
-.hero__fine li + li::before { content: ''; display: inline-block; width: 4px; height: 4px; margin: 0 20px 3px 0; border-radius: 50%; background: var(--gold-400); }
+.hero__fine li:not(:last-child)::after { content: ''; display: inline-block; width: 4px; height: 4px; margin: 0 0 3px 20px; border-radius: 50%; background: var(--gold-400); }
 /* The preview notice stands above the hero in the static build, so the hero gives its height back. */
 .has-prelaunch .hero { min-height: calc(100svh - 150px); padding-top: 24px; padding-bottom: 32px; }
 .has-prelaunch .hero .vframe { inset: 12px 0 10px; }
@@ -217,7 +217,7 @@ body:has(.nav) .trio { display: grid; gap: 56px; margin-top: 30px; background: n
   .hero .hero__cta { order: 1; margin-top: 16px; }
   .hero .hero__lede { order: 2; margin-top: 18px; font-size: var(--t-body); }
   .hero__fine { order: 3; flex-direction: column; }
-  .hero__fine li + li::before { display: none; }
+  .hero__fine li:not(:last-child)::after { display: none; }
   .sec-demo { padding-top: 90px; }
   .plate, .plate--flip { grid-template-columns: 1fr; gap: 10px; }
   .plate--flip .plate__art { order: 0; }

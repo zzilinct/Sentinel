@@ -38,7 +38,7 @@ function problems(m, phone) {
   if (m.sideways > 0) out.push(`scrolls sideways by ${m.sideways}`);
   if (m.over.length) out.push(`over the mask: ${m.over.join(', ')}`);
   // A phone cannot run the Windows app, so its main button is the check.
-  if (m.main !== (m.W <= 860 ? '#try' : '/download')) out.push(`the main button goes to ${m.main}`);
+  if (!(m.W <= 860 ? /^#try$/ : /^\/?download(\.html)?$/).test(m.main)) out.push(`the main button goes to ${m.main}`);
   if (m.name.left < 8 || m.name.right > m.W - 8) out.push('the name is not whole on the screen');
   // 320x568 is the one size where the button does not have to fit; every other must hold it.
   if (m.W >= 360) for (const what of phone ? ['h1', 'cta'] : ['h1', 'cta', 'second', 'fine']) if (!inside(m[what])) out.push(`${what} is not on the first screen: ${Math.round(m[what].top)} to ${Math.round(m[what].bottom)} of ${m.H}`);
