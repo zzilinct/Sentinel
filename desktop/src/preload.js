@@ -119,6 +119,10 @@ contextBridge.exposeInMainWorld('sentinelDesktop', {
   cardFit: () => ipcRenderer.invoke('sentinel:card-fit'),
   // Tech-support scam shield: one switch in the app, and the answers of its own warning page (guard.html).
   setRemoteGuard: (enabled) => ipcRenderer.invoke('sentinel:set-remote-guard', Boolean(enabled)),
+  // Ransomware guard: its switch, the answer about a program it paused ('stop' or 'allow'), and asking again.
+  setRansomGuard: (enabled) => ipcRenderer.invoke('sentinel:set-ransom-guard', Boolean(enabled)),
+  answerRansom: (answer, pid) => ipcRenderer.invoke('sentinel:ransom-answer', String(answer), Number(pid)),
+  forgetRansomAllowed: () => ipcRenderer.invoke('sentinel:ransom-forget'),
   forgetTrustedRemote: () => ipcRenderer.invoke('sentinel:forget-trusted-remote'),
   guardAction: (action, arg) => ipcRenderer.invoke('sentinel:guard-action', String(action), arg == null ? '' : String(arg)),
   // The call check said "Hang up": only that, for the pay pause (paypause.js). Nothing ticked is passed.

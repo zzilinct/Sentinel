@@ -202,7 +202,71 @@
       });
     }
 
+    // Ransomware guard (ransomguard.js): a program scrambled the person's files and was paused, or could not be.
+    function ransom() {
+      const pid = q.get('pid') || '';
+      const name = plain(q.get('name')) || 'A program';
+      const n = Number(q.get('files')) || 0;
+      const files = `at least ${n} of your files`;
+      const publisher = plain(q.get('publisher'));
+      const state = q.get('state');
+      const finish = (title, lead) => show({ title, sub: name, lead, color: 'calm', steps: ['Do not delete the damaged files: some can be repaired later.', 'Keep backup drives unplugged until a full scan has come back clean.'], buttons: [
+        { label: 'Got it', cancel: true, run: () => act('dismiss') },
+        { label: 'What to do now', primary: true, run: () => act('recover', 'locked') }
+      ] });
+      const off = 'Turn the computer off now: hold the power button until the screen goes dark.';
+      if (state === 'ended') { finish('Sentinel stopped a program that was scrambling your files', `<b>${name} is closed and in quarantine.</b> It had scrambled ${files} and a hidden decoy, and nobody has signed it.`); return; }
+      if (state !== 'paused') {
+        show({
+          title: state === 'sync' ? 'Scrambled files are arriving' : 'Something is scrambling your files',
+          sub: state === 'unknown' ? 'Sentinel could not tell which program it is' : name,
+          lead: state === 'sync'
+            ? `<b>${name} is bringing in files that can no longer be opened, ${n} so far.</b> The damage is probably being done on another computer that shares them. Pause syncing here, then turn that computer off.`
+            : state === 'cannot'
+              ? `<b>${name} has scrambled ${files}, and Sentinel is not allowed to pause it.</b> It runs with administrator rights. ${off}`
+              : `<b>It has changed ${files} into something that cannot be opened.</b> Sentinel could not pause it. ${off}`,
+          color: 'red',
+          buttons: [
+            { label: 'Dismiss', cancel: true, run: () => act('dismiss') },
+            { label: 'What to do now', primary: true, run: () => act('recover', 'locked') }
+          ]
+        });
+        return;
+      }
+      const stop = { label: 'Stop it', primary: true, run: async () => {
+        const r = await act('ransom-stop', pid);
+        if (r && r.ok) { finish(`${name} is stopped`, `<b>${name} is closed${r.quarantined ? ' and in quarantine' : ''}.</b> It had scrambled ${files}. The rest were not touched.`); return; }
+        show({ title: `${name} could not be closed`, sub: name, lead: `<b>It is still paused, so it does no more harm for now.</b> ${off}`, color: 'red', buttons: [{ label: 'What to do now', primary: true, run: () => act('recover', 'locked') }] });
+      } };
+      show({
+        title: 'A program is scrambling your files',
+        sub: name,
+        lead: `<b>Sentinel paused ${name}.</b> It changed ${files} into something that cannot be opened. That is what ransomware does.`,
+        note: `${q.get('host') === '1' ? `${name} runs scripts for other programs. ` : publisher ? `Signed by ${publisher}. ` : 'Nobody has signed this program. '}While it is paused it does nothing. It stays paused until you choose, here or in Settings.`,
+        color: 'red',
+        buttons: [
+          { label: 'I am doing this myself', quiet: true, run: () => show({
+            title: `Did you start ${name} to lock your own files?`,
+            sub: name,
+            lead: '<b>Only if you are encrypting your own files on purpose right now.</b> It goes on where it was, and Sentinel does not pause it again.',
+            color: 'orange',
+            buttons: [
+              { label: 'Yes, let it go on', run: async () => {
+                const r = await act('ransom-allow', pid);
+                if (r && r.locked) { show({ title: 'Parent lock is on', sub: name, lead: `<b>${name} stays paused.</b> To let it go on, a parent enters the PIN in Sentinel first.`, color: 'orange', buttons: [{ label: 'Back', primary: true, cancel: true, run: ransom }] }); return; }
+                act('dismiss');
+              } },
+              { label: 'Back', primary: true, cancel: true, run: ransom }
+            ]
+          }) },
+          { label: 'Decide later', cancel: true, run: () => act('dismiss') },
+          stop
+        ]
+      });
+    }
+
     if (mode === 'escape') escape();
+    else if (mode === 'ransom') ransom();
     else if (mode === 'pause') pause();
     else if (mode === 'typed') typed();
     else if (mode === 'remote') remote();

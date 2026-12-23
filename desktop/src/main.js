@@ -34,6 +34,8 @@ const arrival = require('./arrival');
 const models = require('./models');
 const clipwatch = require('./clipwatch');
 const remoteguard = require('./remoteguard');
+const ransomguard = require('./ransomguard');
+const oddstartup = require('./oddstartup');
 const typedcheck = require('./typedcheck');
 const paypause = require('./paypause');
 const defense = require('./defense');
@@ -546,6 +548,7 @@ async function fitToWords(w) {
 }
 /** The shield's own small window. Above everything, a page that has taken the whole screen included. */
 function showGuard(mode, data = {}) {
+  if (guardMode === 'ransom' && mode !== 'ransom') return;   // files being scrambled comes before every other question
   if (!guardWin || guardWin.isDestroyed()) {
     guardWin = cardWindow({ alwaysOnTop: true });
     // An ordinary always-on-top window sits under a browser in full screen.
@@ -714,7 +717,7 @@ function askPause({ page, kind }) {
 }
 
 // What a warning may tick in the recovery guide (web/assets/js/recover.js reads ?happened=).
-const RECOVER_HAPPENED = new Set(['remote', 'password', 'card', 'password,card']);
+const RECOVER_HAPPENED = new Set(['remote', 'password', 'card', 'password,card', 'virus', 'locked']);
 /** The recovery guide inside the app when the app is signed in; otherwise the website's, which needs no account. */
 function recoverRoute(happened, fallback) {
   let inApp = false;
@@ -759,6 +762,11 @@ async function guardAction(action, arg) {
     appLog(`tech-support scam shield: ending ${tool.name} as administrator ${cancelled ? 'was refused' : ok ? 'worked' : 'did not work'}`);
     return { ok, cancelled };
   }
+  if (action === 'ransom-stop' || action === 'ransom-allow') {
+    const r = await answerRansom(action.slice(7), arg);
+    if (r.ok && guardMode === 'ransom') guardMode = 'done';
+    return r;
+  }
   if (action === 'trust-tool') {
     const tool = remoteguard.byId[arg];
     if (!tool) return { ok: false };
@@ -781,6 +789,38 @@ async function guardAction(action, arg) {
   }
   if (action === 'dismiss') closeGuard();
   return { ok: true };
+}
+
+/* ------------------------------------------------- ransomware guard */
+
+// A program scrambling the person's files is paused, and they are asked (ransomguard.js).
+let ransom = null;
+function startRansomGuard() {
+  if (process.platform !== 'win32') return;
+  const dir = (name) => { try { return app.getPath(name); } catch { return null; } };
+  ransom = ransomguard.create({
+    helper: browsers, store, me: process.execPath, log: appLog,
+    dirs: () => ({ watch: ['documents', 'pictures', 'desktop', 'downloads', 'videos', 'music'].map(dir), decoys: ['documents', 'pictures', 'desktop'].map(dir) }),
+    signedBy: (file) => defense.signedBy(file),
+    stopProgram: async (file, about) => { const r = await defense.stopProgram(file, about); if (r.quarantined) tally('files_quarantined'); return r; },
+    endTree: (pid) => endTask(['/PID', String(pid)]),
+    ask: (mode, data) => showGuard(mode, data),
+    onChange: () => push('sentinel:settings')
+  });
+  if (store.get('ransomGuard', true)) ransom.start().catch((err) => appLog(`ransomware guard: ${err.message}`));
+}
+function ransomStatus() { return { supported: process.platform === 'win32', enabled: store.get('ransomGuard', true), ...(ransom ? ransom.status() : {}) }; }
+async function setRansomGuard(enabled) {
+  store.set('ransomGuard', enabled);
+  if (ransom) await (enabled ? ransom.start() : ransom.off());
+  return ransomStatus();
+}
+/** The person's answer about a paused program: 'stop' or 'allow'. Letting one go on needs the parent's PIN when there is one. */
+async function answerRansom(answer, pid) {
+  if (!ransom) return { ok: false };
+  if (answer === 'stop') return ransom.stop(pid);
+  try { lock.guard('a paused program on', true, ['let', 'Let']); } catch { return { ok: false, locked: true }; }
+  return ransom.allow(pid);
 }
 
 /* --------------------------------------------------------------- tray */
@@ -1739,6 +1779,7 @@ function registerBridge() {
     chatSafety: chatSafetyStatus(),
     parentLock: lock.status(),
     remoteGuard: remoteGuardStatus(),
+    ransomGuard: ransomStatus(),
     textSafety: textSafetyStatus(),
     liveMode: store.get('liveMode', 'fast'),
     marksLevel: marksLevel(),
@@ -1754,6 +1795,9 @@ function registerBridge() {
 
   handle('sentinel:chat-safety', (enabled) => { lock.guard('chat safety off', !enabled); return setChatSafety(Boolean(enabled)); });
   handle('sentinel:set-remote-guard', (enabled) => { lock.guard('the tech-support scam shield off', !enabled); store.set('remoteGuard', Boolean(enabled)); if (!enabled) closeGuard(); return remoteGuardStatus(); });
+  handle('sentinel:set-ransom-guard', (enabled) => { lock.guard('the ransomware guard off', !enabled); return setRansomGuard(Boolean(enabled)); });
+  handle('sentinel:ransom-answer', (answer, pid) => answerRansom(answer === 'stop' ? 'stop' : 'allow', pid));
+  handle('sentinel:ransom-forget', () => { if (ransom) ransom.forget(); return ransomStatus(); });
   handle('sentinel:forget-trusted-remote', () => { store.set('remoteTrusted', []); return remoteGuardStatus(); });
   handle('sentinel:text-safety', (enabled) => { lock.guard('Check my texts off', !enabled); return setTextSafety(Boolean(enabled)); });
   handle('sentinel:live-start', () => { setAutoSession(false); return startScanning(); });
@@ -2025,7 +2069,10 @@ async function boot() {
     // Run key changes, heard as they happen by the running-browsers helper instead of reg.exe every minute.
     runKeys: (handler) => browsers.runKeysListen(handler),
     onChange: () => { refreshTray(); push('sentinel:defense', defense.status()); },
-    onChecked: fileChecked,
+    onChecked: (item) => {
+      fileChecked(item);
+      oddstartup.look(item, { signedBy: (file) => defense.signedBy(file) }).then((odd) => { if (odd) defense.suspectStartup(odd); }).catch(() => {});
+    },
     onThreat: (item) => {
       if (item.quarantined) tally('files_quarantined');
       const did = item.actions.map((a) => a.did).filter((d, i, arr) => arr.indexOf(d) === i).join(', ');
@@ -2185,6 +2232,7 @@ async function boot() {
     });
   }
 
+  step('ransomware guard', () => { if (!ransom) startRansomGuard(); });
   step('copied links and commands', () => syncClipboard());
   step('check on screen', () => { snip.init({ api: (pathname, body) => (ORIGIN ? apiCall(pathname, body) : Promise.reject(new Error('scanner not ready'))), log: appLog }); syncSnip(); });
   step('exposure alerts', () => { if (store.get('exposureAlerts', false)) setExposureAlerts(true); else forgetExposures().catch(() => {}); });

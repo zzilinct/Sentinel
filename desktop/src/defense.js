@@ -781,8 +781,28 @@ async function act(id) {
   return { ok: true, quarantined: Boolean(item.quarantined) };
 }
 
+/**
+ * Another guard caught a running program by what it did (ransomguard.js): the same response and the same ledger as a
+ * file known to be bad. Every process running from it is ended and it goes to quarantine, where it can be put back.
+ */
+async function stopProgram(file, { label, threat, reason }) {
+  const stat = fs.lstatSync(file);
+  const item = { path: file, name: path.basename(file), size: stat.size, sha256: await hashFile(file), how: 'what it did', at: Date.now(), badge: 'red', label, threat, reason };
+  item.entryId = record({ kind: 'threat', ...item, actions: [{ did: 'detected', detail: 'responding' }] });
+  let actions;
+  try { actions = await respond(item, stat); } catch (err) { actions = [{ did: 'response failed', detail: String(err && err.message || err) }]; }
+  amend(item.entryId, { actions, quarantined: item.quarantined || null });
+  return { ...item, actions };
+}
+/** Another guard's doubt about a startup program (oddstartup.js): nothing is touched, the person is told and decides (act). */
+function suspectStartup(item) {
+  const actions = [LEFT_ALONE];
+  const entryId = record({ kind: 'suspect', ...item, actions });
+  if (opts.onThreat) opts.onThreat({ ...item, entryId, suspect: true, actions });
+}
+
 module.exports = {
-  init, restart, stop, status, inspect, restore, act, ledger: () => ledger.slice(0, 50), signedBy: (full) => signer(full),
+  init, restart, stop, status, inspect, restore, act, stopProgram, suspectStartup, ledger: () => ledger.slice(0, 50), signedBy: (full) => signer(full),
   // For tests: set the options without starting any watcher, and stand in for the signature check.
   _test: {
     // Run key mode changes without reading anything: the first look is held off for good.

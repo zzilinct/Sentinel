@@ -114,6 +114,7 @@ async function installed() {
  * AddClipboardFormatListener, on its own thread) and says "clipboard:<sequence>|<tick>|<idle ms>|<owner>|<text>". The
  * text is given only when it is shaped like a wallet address or an IBAN, and is otherwise dropped on the spot: a
  * hijacker swaps the address within milliseconds of the copy, far quicker than any look at the clipboard on a timer.
+ * "ransom ..." carries the ransomware guard's part (ransomguard.cs), compiled only when that guard is switched on.
  * "quiet" stops it hearing. "clipboard:on" or "clipboard:off" says whether it is listening.
  */
 const WATCH_SCRIPT = `
@@ -274,6 +275,12 @@ while ($true) {
     elseif ($pending.Result -eq 'listen') { [SB.Clip]::Listen($true) }
     elseif ($pending.Result -eq 'quiet') { [SB.Clip]::Listen($false) }
     elseif ($pending.Result -eq 'runkeys') { [SB.RunKeys]::Start() }
+    elseif ($pending.Result -like 'ransom *') {
+      $a = $pending.Result.Substring(7)
+      if ($a -like 'code *') { Add-Type -TypeDefinition ([Text.Encoding]::UTF8.GetString([Convert]::FromBase64String($a.Substring(5)))) }
+      elseif ('SB.Ransom' -as [type]) { [SB.Ransom]::Tell($a) }
+      else { [Console]::Out.WriteLine('ransom:off|compile'); [Console]::Out.Flush() }
+    }
     $pending = $stdin.ReadLineAsync()
   }
 }`;
@@ -285,6 +292,7 @@ let frontHandler = null;     // told each time the window in front changes, and 
 const waiters = { clip: [], busy: [] };   // answers owed for "clip" and "busy"
 let clipHandler = null;      // wallet guard's ear for clipboard changes, or null when it does not want them
 let clipHearing = false;     // the helper said "clipboard:on"
+let ransom = null;           // the ransomware guard: { hear, code, start } or null when it is off
 let runKeysHandler = null;   // defense's ear for Run key changes: 'on', 'on|partial', 'off', 'changed', or 'gone'
 
 function startProcessWatcher(onNames, extra = [], onGone = null) {
@@ -326,10 +334,13 @@ function startProcessWatcher(onNames, extra = [], onGone = null) {
         waiters.busy.splice(0).forEach((done) => done(Number.isFinite(answer) ? answer : null));
       }
       else if (line.startsWith('runkeys:')) tellRunKeys(line.slice(8));
+      else if (line.startsWith('ransom:')) tellRansom(line.slice(7));
     }
   });
   if (clipHandler) tellHelper('listen');
   if (runKeysHandler) tellHelper('runkeys');
+  ransomCoded = false;
+  startRansom();
   const child = watcherChild;
   let ended = false;
   const gone = () => {
@@ -337,7 +348,7 @@ function startProcessWatcher(onNames, extra = [], onGone = null) {
     ended = true;
     const current = watcherChild === child || watcherChild === null;   // not a newer helper that already said 'on'
     watcherChild = null; watcherRunning = null; watcherFront = null; clipHearing = false; for (const w of Object.values(waiters)) w.splice(0).forEach((done) => done(null));
-    if (current) { tellRunKeys('gone'); tellFront(null); if (onGone) onGone(); }
+    if (current) { tellRansom('gone'); tellRunKeys('gone'); tellFront(null); if (onGone) onGone(); }
   };
   watcherChild.on('exit', gone);
   watcherChild.on('error', gone);
@@ -377,6 +388,26 @@ function frontListen(handler) {
 }
 function tellFront(name) {
   if (frontHandler) { try { frontHandler(name, watcherHandle); } catch { /* keep going */ } }
+}
+/**
+ * The ransomware guard (ransomguard.js) runs inside this helper: `guard` is { code, start(), hear(line) }. `code` is
+ * its source, handed over once per helper; `start()` gives the line that starts it, asked again each time the helper
+ * starts. null stops it.
+ */
+let ransomCoded = false;
+function ransomListen(guard) {
+  if (ransom && !guard) tellHelper('ransom stop');
+  ransom = guard || null;
+  startRansom();
+}
+function startRansom() {
+  if (!ransom || !watcherChild) return;
+  if (!ransomCoded) { ransomCoded = true; tellHelper(`ransom code ${Buffer.from(ransom.code, 'utf8').toString('base64')}`); }
+  tellHelper(`ransom ${ransom.start()}`);
+}
+function ransomTell(line) { tellHelper(`ransom ${line}`); }
+function tellRansom(line) {
+  if (ransom) { try { ransom.hear(line); } catch { /* keep going */ } }
 }
 function tellRunKeys(word) {
   if (runKeysHandler) { try { runKeysHandler(word); } catch { /* keep going */ } }
@@ -566,4 +597,4 @@ function watch({ onChange, everyMs = 15000, others = null }) {
 }
 
 module.exports = {
-  defaultBrowser, preferred, BROWSERS, installed, running, inFront, clipOwner, busy, clipListen, clipListening, runKeysListen, frontListen, bringForward, watch, _test: { WATCH_SCRIPT } };
+  defaultBrowser, preferred, BROWSERS, installed, running, inFront, clipOwner, busy, clipListen, clipListening, runKeysListen, ransomListen, ransomTell, frontListen, bringForward, watch, _test: { WATCH_SCRIPT } };
