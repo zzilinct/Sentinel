@@ -58,7 +58,7 @@ public static class Ransom {
   static readonly HashSet<string> Sync = new HashSet<string>(("onedrive onedrive.sync.service dropbox googledrivefs icloudservices iclouddrive icloudphotos megasync box nextcloud syncthing").Split(' '));
 
   class Ev { public char kind; public string path, old; public long at; }
-  class Again { public string path, key; public long at; public int tries; }
+  class Again { public string path, key; public long at, seen; public int tries; }
   class Nest { public List<string> young = new List<string>(), gone = new List<string>(); public long at; }
   class Prog { public int pid; public IntPtr h; public string path, name; public ulong first, last; public long made; public int hits, credit; public bool sync, canPause, host; }
   class Held { public int pid; public string path; public long made, at; public int hits; }
@@ -71,7 +71,7 @@ public static class Ransom {
   static readonly Dictionary<string, Nest> nests = new Dictionary<string, Nest>();
   static readonly HashSet<string> damaged = new HashSet<string>();     // counted already
   static readonly Queue<long> when = new Queue<long>();
-  static Dictionary<int, Prog> progs; static long progsAt, baseAt;
+  static Dictionary<int, Prog> progs; static long progsAt, baseAt, evAt;   // evAt: when Windows told of the change being looked at
   static readonly List<Held> held = new List<Held>();
   static readonly HashSet<string> allowed = new HashSet<string>(); static readonly HashSet<string> allowedPids = new HashSet<string>();   // under lock (held)
   static volatile HashSet<string> decoys = new HashSet<string>();
@@ -194,8 +194,8 @@ public static class Ransom {
         if (q.Count > 0) e = q.Dequeue();
       }
       try {
-        if (e != null) Handle(e);
-        while (again.Count > 0 && again.Peek().at <= Now) { Again a = again.Dequeue(); waiting.Remove(a.path); Judge(a.path, a.key, a.tries); }
+        if (e != null) { evAt = e.at; Handle(e); }
+        while (again.Count > 0 && again.Peek().at <= Now) { Again a = again.Dequeue(); waiting.Remove(a.path); evAt = a.seen; Judge(a.path, a.key, a.tries); }
         Tidy();
       } catch { }
     }
@@ -203,7 +203,7 @@ public static class Ransom {
 
   static void Tidy() {
     long t = Now;
-    if (askedAt > 0 && t - askedAt > 2000) { askedAt = 0; if (t - unknownSaid > WindowMs) { unknownSaid = t; Say("unknown|" + when.Count); } Forget(); }
+    if (askedAt > 0 && t - askedAt > 2000) { askedAt = 0; if (t - unknownSaid > WindowMs) { unknownSaid = t; Say("unknown|" + when.Count + "|" + Nearest()); } Forget(); }
     if (trial != null && t >= trialAt) Next();
     if (totalAt > 0 && t > totalAt) { totalAt = 0; Say("total|" + total); }
     if (progs != null && t - progsAt > 15000 && askedAt == 0 && trial == null && (when.Count == 0 || t - lastAt > WindowMs)) { foreach (Prog p in progs.Values) CloseHandle(p.h); progs = null; }
@@ -252,7 +252,7 @@ public static class Ransom {
     long at;
     if (judged.TryGetValue(path, out at) && Now - at < AgainMs) Later(path, key, 0); else Judge(path, key, 0);
   }
-  static void Later(string path, string key, int tries) { waiting.Add(path); again.Enqueue(new Again { path = path, key = key, at = Now + AgainMs, tries = tries }); }
+  static void Later(string path, string key, int tries) { waiting.Add(path); again.Enqueue(new Again { path = path, key = key, at = Now + AgainMs, seen = evAt, tries = tries }); }
 
   static void Judge(string path, string key, int tries) {
     judged[path] = Now;
@@ -406,11 +406,17 @@ public static class Ransom {
     Ready();
     Fill(false);                             // it may have started a moment ago
     if (when.Count == 1 && t - baseAt > 2000) { Afresh(); notThese.Clear(); }
-    steps++;
+    // Only what happened after the writes were first read can be compared with them. Reading them for every program takes
+    // a moment, longer on a busy computer, and files changed meanwhile were counted: the culprit then seemed to have
+    // written too little for as long as it went on.
+    if (evAt >= baseAt) steps++;
     foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io) && io.writeOps > p.last) { p.last = io.writeOps; p.credit++; } }
     Who(path); Who(Dir(path));
     if (weight >= Need) Respond();
   }
+
+  /// For the log when nobody was found: the counts of the program that came nearest, never its name.
+  static string Nearest() { Prog b = null; if (progs != null) foreach (Prog p in progs.Values) if (b == null || p.credit > b.credit) b = p; return (b == null ? "" : b.hits + "," + b.credit + "," + (b.last - b.first) + ",") + steps; }
 
   static bool Over(Prog p) { long m, e, k, u; return !GetProcessTimes(p.h, out m, out e, out k, out u) || e != 0; }
   static bool Allowed(Prog p) { lock (held) return (!p.host && allowed.Contains(p.path.ToLowerInvariant())) || allowedPids.Contains(p.pid + "|" + p.made); }
@@ -427,7 +433,7 @@ public static class Ransom {
       if (held.Exists(x => x.pid == p.pid && x.made == p.made)) continue;
       // Seen with the files open, or as many writes as there were damaged files and more of them each time: having
       // written something in the meantime is no sign at all, every program does.
-      if (wrote == 0 || !(p.hits >= 2 || ((long)wrote >= steps - 2 && p.credit >= 2))) continue;
+      if (wrote == 0 || !(p.hits >= 2 || ((long)wrote >= Math.Max(steps - 2, Math.Min(4, when.Count - 2)) && p.credit >= 2))) continue;
       could.Add(p); if (wrote > most) most = wrote;
     }
     long file = DateTime.UtcNow.ToFileTimeUtc();

@@ -1621,3 +1621,29 @@ test('a list the plan does not include is not called out of reach, and one that 
     assert.doesNotMatch(reason, /plan/);
   }
 });
+
+test('run guard windows: every finding that can open one is said in one everyday sentence, and the log keeps the exact words', () => {
+  const { summarize } = require('../desktop/src/downloads.js');
+  const { scanFile } = require('../server/lib/scan/filescan');
+  const ids = [...new Set([...read('server/lib/scan/filescan.js').matchAll(/add\('(F\d+)'/g)].map((m) => m[1]))];
+  assert.ok(ids.length >= 14, `found only ${ids.length}`);
+  for (const id of ids) {
+    const s = summarize({ checks: [{ id, threat: 'malware', status: 'fail', points: 70, detail: 'engine wording' }], evidence: { virus: null, malware: null }, size: 9 }, null);
+    assert.equal(s.badge, 'orange');
+    assert.equal(s.reason, 'engine wording', id);
+    assert.ok(s.plain && s.plain !== s.reason && /^[A-Z].*\.$/.test(s.plain), `${id} has no plain sentence: ${s.plain}`);
+  }
+  const other = summarize({ checks: [{ id: 'F99', threat: 'malware', status: 'fail', points: 70, detail: 'engine wording' }], evidence: { virus: null, malware: null }, size: 9 }, null);
+  assert.equal(other.plain, 'engine wording', 'a finding without a sentence keeps the engine\'s own words');
+  for (const source of ['sentinel', 'windows', 'archive']) for (const threat of ['virus', 'malware']) {
+    const s = summarize(null, { threat, name: 'Some.Name', source });
+    assert.equal(s.reason, 'Some.Name');
+    assert.ok(s.plain.endsWith('.') && !s.plain.includes('Some.Name'), `${source}: ${s.plain}`);
+  }
+  // The real thing: a program that mentions where passwords are kept is said to mention them, not to steal them.
+  const s = summarize(scanFile(fakeStealerExe(), 'a.exe'), null);
+  assert.match(s.reason, /credential stores/);
+  assert.equal(s.plain, 'This program refers to several places where passwords or wallet data are stored.');
+  const main = read('desktop/src/main.js');
+  assert.equal((main.match(/why: String\(item\.plain \|\| item\.reason/g) || []).length, 2, 'both windows use it');
+});

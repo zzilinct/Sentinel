@@ -15,6 +15,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { Worker } = require('worker_threads');
 const { END_BYTES } = require('../shared/filescan');
+const { plainFor } = require('../shared/plain');
 const source = require('./source');
 const arrival = require('./arrival');
 
@@ -312,13 +313,19 @@ function summarize(report, known, { failure = null, offline = false, refused = f
   const totals = { virus: 0, malware: 0 };
   const evidence = { virus: null, malware: null };
   let reason = '';
+  let plain = '';   // the same reason in one everyday sentence, for a question a person has to answer (plain.js)
   if (report) {
     for (const c of report.checks) if (c.status !== 'skip' && totals[c.threat] !== undefined) totals[c.threat] += c.points;
     Object.assign(evidence, report.evidence);
     const top = report.checks.filter((c) => c.status === 'fail' || c.status === 'warn').sort((a, b) => b.points - a.points)[0];
     reason = top ? top.detail : '';
+    plain = top ? plainFor(top) || top.detail : '';
   }
-  if (known) { evidence[known.threat] = known.name; reason = known.name; }
+  if (known) {
+    evidence[known.threat] = known.name; reason = known.name;
+    plain = known.source === 'windows' ? 'Windows\' own antivirus says this file is harmful.'
+      : plainFor(known.source === 'archive' ? { id: known.threat === 'virus' ? 'F15' : 'F16', detail: 'Known threat' } : { id: 'F01' });
+  }
 
   const out = {};
   let worst = null;
@@ -357,7 +364,7 @@ function summarize(report, known, { failure = null, offline = false, refused = f
     label = 'Empty file';
     reason = 'There is nothing in this file to check.';
   } else if (systemOff) reason = WINDOWS_OFF;
-  return { virus: out.virus, malware: out.malware, badge: worst ? out[worst].badge : null, label, reason, looked, ...(systemOff ? { windowsOff: true } : {}) };
+  return { virus: out.virus, malware: out.malware, badge: worst ? out[worst].badge : null, label, reason, looked, ...(worst ? { plain } : {}), ...(systemOff ? { windowsOff: true } : {}) };
 }
 
 /** Move a file, also across drives: a rename cannot leave its drive (EXDEV), so the file is copied and then removed. */

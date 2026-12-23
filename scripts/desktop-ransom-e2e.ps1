@@ -78,7 +78,7 @@ foreach ($pace in '0', '20') {
   $n = @(Get-ChildItem $work -Recurse -Filter *.k3y9).Count; $l = @(Lines $both); $card = Card
   Shot "both-$pace"
   CloseCard; Start-Sleep 8; $more = Card
-  Check "both-known-$pace" ($said -match 'written: 1' -and $gone -and $l.Count -eq 1 -and $l[0].quarantined -and $card -match "both$pace\.exe" -and $card -notmatch 'state=(paused|over|unknown)' -and $more -notmatch 'both|unknown' -and @((Info 'info()').ransomGuard.held).Count -eq 0) "files changed $n of 400; ended and quarantined $gone; lines in the Defense log $($l.Count) ($($l[0].label)); the window: $card; after closing it: '$more'"
+  Check "both-known-$pace" ($said -match 'written: 1' -and $gone -and $l.Count -eq 1 -and $l[0].quarantined -and $card -match "both$pace\.exe" -and $card -notmatch 'state=(paused|over|unknown)|still running' -and $more -notmatch 'both|unknown' -and @((Info 'info()').ransomGuard.held).Count -eq 0) "files changed $n of 400; ended and quarantined $gone; lines in the Defense log $($l.Count) ($($l[0].label)); the window: $card; after closing it: '$more'"
   CloseCard
 }
 #   Only suspicious: asked about as it starts, the person lets it run, then it scrambles files.
@@ -87,13 +87,14 @@ $both = "$env:LOCALAPPDATA\Temp\askboth\Photo helper.exe"; Fresh $both
 node -e "const fs=require('fs');fs.appendFileSync(process.argv[1], require(process.argv[2]).fakeStealerExe())" $both (Join-Path $PSScriptRoot '..\tests\fixtures.js')
 Start-Process $both -ArgumentList 'noise-beside', "`"$work`"", '20' -WindowStyle Hidden
 $asked = Until 30 { (Card) -match 'mode=ran-ask' }; Start-Sleep 2
-$n0 = @(Get-ChildItem $work -Recurse -Filter *.k3y9).Count; Shot 'both-asked'
+$n0 = @(Get-ChildItem $work -Recurse -Filter *.k3y9).Count; Shot 'both-asked'; $words0 = Card
 [void](Press 'Let it run')
 $caught = Until 30 { (Card) -match 'mode=ransom' -and (Card) -match 'Sentinel paused Photo helper\.exe' }
 $n = @(Get-ChildItem $work -Recurse -Filter *.k3y9).Count; Shot 'both-paused'
 [void](Press 'Stop it'); $gone = Until 40 { -not (Test-Path $both) -and (Alive $both) -eq 0 }
 Start-Sleep 3; $card = Card; $l = @(Lines $both)
 CloseCard; Start-Sleep 5; $more = Card
+Check 'asked-in-plain-words' ($words0 -match 'What Sentinel saw: This program refers to several places where passwords or wallet data are stored\.') "the question: $words0"
 Check 'both-let-run' ($asked -and $n0 -eq 0 -and $caught -and $gone -and $l.Count -eq 1 -and $l[0].label -eq 'Ransomware' -and $l[0].quarantined -and $card -match 'is stopped' -and $more -notmatch 'Photo helper') "asked as it started: $asked, files changed while it waited: $n0; let run, then paused: $caught after $n of 400 files; stopped $gone; lines in the Defense log $($l.Count) ($($l[0].kind), $($l[0].label)); the window: $card; after closing it: '$more'"
 CloseCard
 

@@ -606,7 +606,7 @@ function runGuardStatus() { return { ...runguard.status(), enabled: store.get('r
 function tellStopped(item) {
   const s = item.stopped || { ended: [], failed: [], left: [], ranMs: 0 };
   ranWaiting.push({ mode: 'ran', file: item.path, data: {
-    name: item.name, why: String(item.reason || item.label || ''), stopped: String(s.ended.length), failed: s.failed.length ? '1' : '',
+    name: item.name, why: String(item.plain || item.reason || item.label || ''), stopped: String(s.ended.length), failed: s.failed.length ? '1' : '',
     away: item.quarantined ? '1' : '', left: s.left.map((p) => p.name).join(', ').slice(0, 80), ran: String(s.ranMs), ...(s.ranMs < 0 && !s.failed.length ? { finished: '1' } : {}), ...(item.asked ? { asked: '1' } : {})
   } });
   nextRan();
@@ -2164,7 +2164,7 @@ async function boot() {
     onChange: () => push('sentinel:defense', defense.status()),
     onAsk: ({ item, seconds, answer, unanswered }) => {
       ranWaiting.push({ mode: 'ran-ask', file: item.path, until: Date.now() + seconds * 1000, ask: { answer, unanswered },
-        data: { name: item.name, why: String(item.reason || ''), folder: path.basename(path.dirname(item.path)), ...(item.held ? { held: '1' } : {}), ...(item.signedBy ? { by: item.signedBy } : {}) } });
+        data: { name: item.name, why: String(item.plain || item.reason || ''), folder: path.basename(path.dirname(item.path)), ...(item.held ? { held: '1' } : {}), ...(item.signedBy ? { by: item.signedBy } : {}) } });
       nextRan();
     }
   });

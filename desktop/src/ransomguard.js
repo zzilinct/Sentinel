@@ -131,9 +131,9 @@ function create(deps) {
       const before = foundAt;
       // Gone already? Then the run guard may be stopping it this very moment, and will know which one it was.
       await new Promise((resolve) => setTimeout(resolve, deps.graceMs ?? 2000));
-      if (foundAt !== before) return deps.log(`ransomware guard: ${m.value} file(s) damaged before the program was found`);
+      if (foundAt !== before) return deps.log(`ransomware guard: ${m.value} file(s) damaged before the program was found (${m.more})`);
       const s = deps.stoppedNow();
-      deps.log(`ransomware guard: ${m.value} file(s) damaged, ${s ? 'by a program the run guard stopped' : 'program not found'}`);
+      deps.log(`ransomware guard: ${m.value} file(s) damaged, ${s ? 'by a program the run guard stopped' : 'program not found'} (${m.more})`);
       return s ? deps.ask('ransom', { state: 'ended', files: m.value, name: s.name }, s.path) : deps.ask('ransom', { state: 'unknown', files: m.value });
     }
     if (!['paused', 'over', 'sync', 'cannot'].includes(m.what)) return undefined;

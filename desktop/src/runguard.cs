@@ -307,12 +307,16 @@ public static class Guard {
         if (p.windows && !Hosts.Contains(Path.GetFileName(p.path))) { left.Add(say); continue; }
         IntPtr h = OpenProcess(LOOK | 1 | 0x100000, false, p.pid);
         long a = 0, b, c, d;
-        if (h == IntPtr.Zero) { if (Gone(p)) continue; failed.Add(say); continue; }
+        if (h == IntPtr.Zero) {
+          // One that is on its way out can no longer be opened either: that takes a moment, and is not a refusal.
+          bool gone = false; for (int i = 0; i < 20 && !(gone = Gone(p)); i++) Thread.Sleep(50);
+          if (!gone) failed.Add(say); continue;
+        }
         if (GetProcessTimes(h, out a, out b, out c, out d) && a == p.start && WaitForSingleObject(h, 0) != 0) {
           bool ok = TerminateProcess(h, 1);
           long at = DateTime.UtcNow.ToFileTimeUtc();
           bool held; lock (gate) { held = p.state != IntPtr.Zero; Free(p); }
-          ok = ok && WaitForSingleObject(h, 3000) == 0;
+          ok = WaitForSingleObject(h, ok ? 3000 : 1000) == 0;   // refused because it was already ending counts as ended
           if (root) { age = Math.Max(age, at - p.start); ran = Math.Max(ran, at - p.start - p.heldTicks); }
           (ok ? ended : failed).Add(say);
         }

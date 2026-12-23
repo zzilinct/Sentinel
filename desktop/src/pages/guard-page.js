@@ -3,7 +3,7 @@
     // Names come from Sentinel's own lists; anything that could be markup is dropped all the same (the leads are HTML).
     const plain = (s) => String(s || '').replace(/[<>&"']/g, '').slice(0, 60);
     // A reason, as a sentence without its full stop.
-    const plain2 = (s) => String(s || 'warning signs').replace(/[<>&"']/g, '').slice(0, 160).replace(/[.\s]+$/, '');
+    const plain2 = (s) => String(s || 'warning signs').replace(/'/g, '\u2019').replace(/[<>&"]/g, '').slice(0, 160).replace(/[.\s]+$/, '');
     const tool = q.get('tool') || '';
     const toolName = plain(q.get('toolName')) || 'This program';
     const browser = plain(q.get('browser')) || 'the browser';

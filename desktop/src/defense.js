@@ -353,7 +353,7 @@ async function inspectFile(full, how, run) {
     if (seen.size >= 3000) seen.delete(seen.keys().next().value);
     seen.set(full, { key, until: Date.now() + SAFETY_EVERY_MS });
   } else sweptAt.delete(full);
-  const item = { path: full, name, size: stat.size, sha256, how, at: Date.now(), badge: worst.badge, label: worst.label, threat: worst.threat, reason: worst.reason, looked: worst.looked };
+  const item = { path: full, name, size: stat.size, sha256, how, at: Date.now(), badge: worst.badge, label: worst.label, threat: worst.threat, reason: worst.reason, plain: worst.plain, looked: worst.looked };
   if (!worst.badge) { if (worst.looked === 'all') cleanCount++; return item; }
 
   // What the on-device scan finds in a file is a guess from its contents. A guess is
@@ -495,7 +495,7 @@ async function checkRunning(full, signedByWho = null) {
   // Asked where every plan is answered: the paid download protection's own address would refuse the Free plan.
   const api = opts.api && ((url, body) => opts.api(opts.embedded && url === '/api/v1/live/file-hash' ? '/api/v1/live/running-hash' : url, body));
   const quick = api ? await lookUp(sha256, api) : { known: null, offline: false };
-  const say = (s) => ({ ...base, badge: s.badge, label: s.label, threat: s.threat || null, reason: s.reason, looked: s.looked, evidence: s.badge === 'red' });
+  const say = (s) => ({ ...base, badge: s.badge, label: s.label, threat: s.threat || null, reason: s.reason, plain: s.plain, looked: s.looked, evidence: s.badge === 'red' });
   if (quick.known) return { ...say(summarize(null, quick.known)), threat: quick.known.threat };
   if (quick.offline) base.offline = true;   // the list did not answer: not yet known to be clean
   if (signedByWho) return { ...base, looked: quick.offline ? 'part' : 'all' };
