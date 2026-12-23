@@ -32,7 +32,7 @@ const STANDIN = `window.sentinelDesktop = new Proxy({ framed: true, look: undefi
   info: async () => ({ version: '1.21.3', platform: 'win32', embeddedServer: true, openAtLogin: true, clipboardCheck: false, commandShield: true, walletGuard: true,
     snip: { supported: true, enabled: true, key: 'a', keys: [{ id: 'a', label: 'Ctrl+Shift+S' }] }, scanMenu: { supported: true, enabled: true }, exposureAlerts: false, mySites: true, weekRecap: false, pairedUserId: null,
     downloads: { active: true, folder: 'Downloads' }, live: { supported: true, enabled: false }, chatSafety: { supported: true, enabled: true }, parentLock: { enabled: false },
-    remoteGuard: { supported: true, enabled: true }, textSafety: { supported: true, enabled: false }, liveMode: 'fast', marksLevel: 'all', warningsLevel: 'all', autoScan: false,
+    remoteGuard: { supported: true, enabled: true }, ransomGuard: { supported: true, enabled: true, active: true, folders: 6, decoys: 3, windowsGuard: false, held: [], allowed: [] }, textSafety: { supported: true, enabled: false }, liveMode: 'fast', marksLevel: 'all', warningsLevel: 'all', autoScan: false,
     defense: { supported: true, active: true, enabled: true, watched: ['Downloads'] }, browsers: { installed: [], running: [] }, update: { status: 'idle' } }),
   recentDownloads: async () => [], mySites: async () => [], exposures: async () => [], lockStatus: async () => ({ enabled: false }), week: undefined, takeMenuFile: async () => null, defense: async () => ({ ledger: [] })
 }, { get: (k, n) => (n in k ? k[n] : typeof n !== 'string' || n === 'look' || n === 'setLook' || n === 'onLook' || n === 'then' ? undefined : /^on[A-Z]/.test(n) ? () => () => {} : async () => null) });`;

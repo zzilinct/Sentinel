@@ -581,7 +581,7 @@
           ['Hidden decoys.', 'One tiny hidden file each in Documents, Pictures and Desktop, named &ldquo;!Sentinel decoy, safe to ignore&rdquo;. Nothing you do opens it, so a program that scrambles it gives itself away. None is put in a folder that syncs, such as OneDrive. Switching this off, or uninstalling Sentinel, removes them.'],
           ['Exporting photos, syncing, unzipping, games and backups', 'do not set it off, because the files they write can still be opened. A program that locks your files because you asked it to does: Sentinel pauses it, and you let it go on.'],
           ['A few files are lost first.', 'Sentinel has to see several files scrambled before it is sure. It cannot pause a program running as administrator, and slow or partial damage can get past it. Keep a backup.'],
-          ['Windows has a stricter guard of its own,', `Controlled folder access${r.windowsGuard === true ? '. It is on' : r.windowsGuard === false ? '. It is off' : ''}. It stops every program it does not know from changing your documents, ordinary ones too. You find it in Windows Security, Virus &amp; threat protection, Ransomware protection. The two work together.`]])}`;
+          ['Windows has a stricter guard of its own,', `Controlled folder access${r.windowsGuard === true ? '. It is on' : r.windowsGuard === false ? '. It is off' : ''}. It lets only programs Microsoft trusts change your documents, so it can also stop an ordinary program that few people use. You find it in Windows Security, Virus &amp; threat protection, Ransomware protection. The two work together.`]])}`;
       },
       bind: (row, info, ctx) => {
         $$('[data-ransom]', row).forEach((b) => b.addEventListener('click', async () => {

@@ -20,7 +20,7 @@ static class Work {
     if (mode == "seed") { Seed(dir, wait); return 0; }
     if (!File.Exists(Path.Combine(dir, Marker))) { Console.Error.WriteLine("not a test folder"); return 2; }
     List<string> files = new List<string>();
-    foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) if (!f.EndsWith(Marker)) files.Add(f);
+    foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) if (!f.EndsWith(Marker) && f.IndexOf("\\.git\\") < 0) files.Add(f);
     files.Sort(StringComparer.OrdinalIgnoreCase);
     foreach (string f in files) {
       try { One(mode, f); } catch (IOException) { }
