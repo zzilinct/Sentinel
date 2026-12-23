@@ -1464,7 +1464,8 @@ function publishMarks() {
     checking: latestLinks.links.filter((l) => !markFor(verdictKey(l))).length,
     // `k` keeps each mark on its own element in the overlay while results scroll in and out. A hash, so no address
     // reaches the overlay window.
-    marks: latestLinks.links.map((l) => ({ x: l.x, y: l.y, w: l.w, h: l.h, k: markKey(l.u) + (l.instance || ''), row: l.u.startsWith('mail:'), ...(markFor(verdictKey(l)) || { pending: true }) }))
+    // `title` stops in overlay.js, which only takes from it how wide the title is drawn.
+    marks: latestLinks.links.map((l) => ({ x: l.x, y: l.y, w: l.w, h: l.h, title: l.title || '', k: markKey(l.u) + (l.instance || ''), row: l.u.startsWith('mail:'), ...(markFor(verdictKey(l)) || { pending: true }) }))
   });
 }
 

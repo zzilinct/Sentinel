@@ -252,7 +252,7 @@
       const t = shown[0];
       const m = document.createElement('span');
       m.className = `sentinel-mask sentinel-mask--${verdict.threats[t].badge}`;
-      m.innerHTML = Masks.mark(t, verdict.threats[t].badge);
+      m.innerHTML = Masks.tile(t, verdict.threats[t].badge);
       group.appendChild(m);
     }
     const show = () => showTip(group, labels[0], why, labels.slice(1).join('. '));
