@@ -55,22 +55,9 @@ const PAINT = `Promise.all([...document.querySelectorAll('iframe')].map((f) => n
     const read = () => w.requestAnimationFrame(() => {
       const cs = w.getComputedStyle(d.documentElement), v = (k) => cs.getPropertyValue(k).trim();
       const h1 = d.querySelector('.hero h1'), nav = d.querySelector('.nav__inner');
-      // The hero's binary under the pointer (home.js), as it rests with less motion: the mean of its lit pixels.
-      let ink = '';
-      const c = d.querySelector('canvas.hero__unmask');
-      if (c && c.width && c.height) {
-        try {
-          // getImageData gives colours unpremultiplied. The digits are most of what is drawn, each in the one ink at most .62 opaque: the commonest tinted colour at
-          // that cover is theirs (the marks' white light and the warnings' solid pills are left out by it).
-          const px = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, count = {};
-          for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 40 && px[i + 3] < 170 && Math.max(px[i], px[i + 1], px[i + 2]) - Math.min(px[i], px[i + 1], px[i + 2]) > 8) { const k = [0, 1, 2].map((j) => (256 | px[i + j]).toString(16).slice(1)).join(''); count[k] = (count[k] || 0) + 1; }
-          const top = Object.entries(count).sort((a, b) => b[1] - a[1])[0];
-          if (top && top[1] > 50) ink = '#' + top[0];
-        } catch (e) { ink = 'unread'; }
-      }
       const out = { accent: f.dataset.accent, scheme: f.dataset.scheme, text: v('--text'), star: v('--star-1'), red: v('--red'), green: v('--green'),
         body: w.getComputedStyle(d.body).color, h1: h1 ? w.getComputedStyle(h1).color : '', sky: Boolean(d.querySelector('canvas.cosmos')), tries,
-        nav: nav ? w.getComputedStyle(nav).backgroundColor : '', glass: (() => { const p = d.createElement('i'); p.style.background = 'var(--glass)'; d.body.append(p); const g = w.getComputedStyle(p).backgroundColor; p.remove(); return g; })(), ink, bar: (d.querySelector('meta[name="theme-color"]') || {}).content || '', bg: v('--bg') };
+        nav: nav ? w.getComputedStyle(nav).backgroundColor : '', glass: (() => { const p = d.createElement('i'); p.style.background = 'var(--glass)'; d.body.append(p); const g = w.getComputedStyle(p).backgroundColor; p.remove(); return g; })(), bar: (d.querySelector('meta[name="theme-color"]') || {}).content || '', bg: v('--bg') };
       if (out.body === rgb(out.text) || ++tries > 8) done(out); else setTimeout(read, 500);
     });
     setTimeout(read, 1500);
@@ -120,16 +107,6 @@ async function checkVibe() {
   const { browser, close } = await launch();
   try {
     /* ------------------------------------------------------------ the sheets */
-    const apart = (a, b) => { const d = Math.abs(a - b) % 360; return Math.min(d, 360 - d); };
-    const HUE = Object.fromEntries(L.ACCENTS.map((a) => [a.id, a.h]));
-    // The hero's binary is the colour's own: its hue within 30 degrees of the colour's (gold near gold's own,
-    // platinum nearly grey), never gold's on another colour.
-    const inkOk = (f) => {
-      if (!/^#[0-9a-f]{6}$/.test(f.ink)) return false;
-      const [, c, h] = L.toOklch(f.ink);
-      if (f.accent === 'platinum') return c < 0.05;
-      return c > 0.03 && apart(h, f.accent === 'gold' ? 85 : HUE[f.accent]) <= 30;
-    };
     const boardSize = (z) => { const [cw, ch] = cell(z); return { width: 36 + IDS.length * cw + (IDS.length - 1) * 12, height: 36 + 2 * (ch + 30) + 14, deviceScaleFactor: 1, mobile: false }; };
     for (const [size, z] of Object.entries(SIZES)) {
       const { sessionId: s } = await openPage(browser);
@@ -145,13 +122,12 @@ async function checkVibe() {
         const words = r['--text'];
         const status = f.red === L.STATUS[f.scheme].red && f.green === L.STATUS[f.scheme].green;
         if (f.accent === 'gold') return !status || f.text === '' || f.star.toLowerCase() !== '#ffe2b0';
-        return !status || f.text !== words || f.body !== rgb(words) || f.h1 !== rgb(r['--text-2']) || f.star !== r['--star-1'] || (f.scheme === 'dark' && !f.sky);
+        return !status || f.text !== words || f.body !== rgb(words) || f.h1 !== rgb(words) || f.star !== r['--star-1'] || (f.scheme === 'dark' && !f.sky);
       });
       result(`vibe: every colour draws the whole home page in its own words, grounds and stars, dark and light, and the warning colours never move (${size})`, got.length === IDS.length * 2 && !bad.length, { bad, got: got.map((f) => `${f.accent} ${f.scheme}: ${f.text} ${f.star}`) });
       // The top bar is the look's glass (no brown pill over a blue page), and the browser's own bar is the page's ground.
       const off = got.filter((f) => !f.nav || f.nav !== f.glass || f.bar.toLowerCase() !== f.bg.toLowerCase());
       result(`vibe: the top bar is the colour's glass and the browser's bar its ground, in every colour (${size})`, !off.length, got.map((f) => `${f.accent} ${f.scheme}: nav ${f.nav} glass ${f.glass} bar ${f.bar} bg ${f.bg}`));
-      if (size === 'desktop') result("vibe: the hero's binary reveal is drawn in the chosen colour, never gold on another colour", got.every(inkOk), got.map((f) => `${f.accent} ${f.scheme}: ${f.ink}`));
     }
 
     /* --------------------------------------------------------------- the app */

@@ -34,7 +34,7 @@ async function checkMotion() {
     await sleep(1200);
     return { s: sessionId, ev: (expr) => evalIn(browser, sessionId, expr) };
   };
-  const state = "({ lenis: document.documentElement.classList.contains('lenis'), scroller: Boolean(window.SentinelScroll), coarse: matchMedia('(pointer: coarse)').matches, lasers: document.querySelectorAll('.laser').length })";
+  const state = "({ lenis: document.documentElement.classList.contains('lenis'), scroller: Boolean(window.SentinelScroll), coarse: matchMedia('(pointer: coarse)').matches })";
   try {
     /* A computer: Lenis glides the wheel, rests when done, and every scroll the page makes lands where it should. */
     const d = await open({ mouse: true });
@@ -66,31 +66,28 @@ async function checkMotion() {
     };
     await lands('a tab\'s jump (under its wipe) lands its chapter just under the header', "scrollTo(0, 0); document.querySelector('.nav__links a[href*=\"#how\"]').click(); true",
       "document.getElementById('how').getBoundingClientRect().top - document.querySelector('[data-nav]').offsetHeight - 8", () => 0);
-    await lands('an anchor link (the scroll cue) glides to its place', "scrollTo(0, 0); document.querySelector('.scroll-cue').click(); true",
-      "document.getElementById('stage-demo').getBoundingClientRect().top - parseFloat(getComputedStyle(document.getElementById('stage-demo')).scrollMarginTop)", () => 0);
+    await lands('an anchor link (the hero\'s "Check a link now") glides to its place', "scrollTo(0, 0); document.querySelector('.hero__cta a[href=\"#try\"]').click(); true",
+      "document.getElementById('try').getBoundingClientRect().top - parseFloat(getComputedStyle(document.getElementById('try')).scrollMarginTop)", () => 0);
     await lands('back to top glides to the top', "scrollTo(0, 4000); setTimeout(() => document.querySelector('.to-top').click(), 300); true", 'scrollY', () => 0);
-    // A chapter's head, scrolled to: the laser has played and gone, the heading has risen, the paragraph is full.
+    // A chapter scrolled to: every part of it that was held back has arrived, whole and in its place.
     await d.ev("document.querySelector('#masks .section__head').scrollIntoView({ block: 'start' }); true");
-    // Settled = risen, laser gone, words in: waited for, not a fixed pause (the check below still judges the same state).
-    await settled(d, `(() => { const h = document.querySelector('#masks .section__head'); return h.querySelector('h2').classList.contains('is-in') && getComputedStyle(h.querySelector('.laser')).opacity === '0' && Math.min(...[...h.querySelectorAll('.wd')].map((w) => Number(getComputedStyle(w).opacity))) > 0.95; })()`);
-    const head = await d.ev(`(() => { const h = document.querySelector('#masks .section__head');
-      return { risen: h.querySelector('h2').classList.contains('is-in'), laser: getComputedStyle(h.querySelector('.laser')).opacity,
-        words: Math.min(...[...h.querySelectorAll('.wd')].map((w) => Number(getComputedStyle(w).opacity))) }; })()`);
-    result('motion: a chapter scrolled to has its laser played and gone, its heading risen and its paragraph in full', head.risen && head.laser === '0' && head.words > 0.95, head);
-    await d.ev("document.querySelector('.stats').scrollIntoView({ block: 'center' }); true");
-    await settled(d, "[...document.querySelectorAll('[data-count]')].every((el) => el.textContent === Number(el.dataset.count).toLocaleString() && el.closest('.stat').querySelector('.stat__bar').getBoundingClientRect().width > 60)");
-    const stats = await d.ev("[...document.querySelectorAll('[data-count]')].map((el) => [el.textContent, Number(el.dataset.count).toLocaleString(), el.closest('.stat').querySelector('.stat__bar').getBoundingClientRect().width])");
-    result('motion: the figures count up to their real numbers, with their bars grown', stats.length && stats.every(([t, n, w]) => t === n && w > 60), stats);
+    const HEAD = "[...document.querySelectorAll('#masks .section__head [data-split], #masks .section__head [data-reveal]')].map((e) => { const c = getComputedStyle(e); return [e.tagName, e.classList.contains('is-in'), c.opacity, c.transform]; })";
+    await settled(d, `${HEAD}.every(([, i, o, t]) => i && o === '1' && t === 'none')`);
+    const head = await d.ev(HEAD);
+    result('motion: a chapter scrolled to has its heading and paragraph in, whole and in place', head.length === 2 && head.every(([, i, o, t]) => i && o === '1' && t === 'none'), head);
+    const FIGURES = "[...document.querySelectorAll('[data-count]')].map((el) => [el.textContent, Number(el.dataset.count).toLocaleString()])";
+    const stats = await d.ev(FIGURES);
+    result('motion: the figures stand at their real numbers', stats.length === 4 && stats.every(([t, n]) => t === n), stats);
 
-    /* A phone: its own scroll, untouched. Reduced motion: the browser's own scroll and no laser. */
+    /* A phone: its own scroll, untouched. Reduced motion: the browser's own scroll. */
     const t = await open({ touch: true });
     const tOn = await t.ev(state);
     // coarse says whether this browser's touch emulation also reports a coarse pointer, as a real phone does.
     result('motion: on a touch screen, Lenis stays off', !tOn.lenis && !tOn.scroller, tOn);
     const r = await open({ mouse: true, reduce: true });
     const rOn = await r.ev(state);
-    const rStats = await r.ev("[...document.querySelectorAll('[data-count]')].every((el) => el.textContent === Number(el.dataset.count).toLocaleString() && el.closest('.stat').querySelector('.stat__bar').getBoundingClientRect().width > 60)");
-    result('motion: with reduced motion, Lenis and the lasers stay off and the figures stand at their numbers', !rOn.lenis && !rOn.scroller && !rOn.lasers && rStats, { ...rOn, figures: rStats });
+    const rStats = await r.ev(FIGURES);
+    result('motion: with reduced motion, Lenis stays off and the figures stand at their numbers', !rOn.lenis && !rOn.scroller && rStats.length === 4 && rStats.every(([x, n]) => x === n), { ...rOn, figures: rStats });
     result('motion: no console errors', !errors.length, errors);
   } finally {
     await close();

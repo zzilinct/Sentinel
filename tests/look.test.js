@@ -477,7 +477,6 @@ test('1.21.1: every surface takes the colour, and a device that kept an older se
   assert.match(call, /:where\(:root\[data-accent\]:not\(\[data-accent="gold"\]\)\) \.call__answer \{ color: rgb\(var\(--haze-rgb\)\); \}/);
   assert.doesNotMatch(fallbackless(rule(read('web', 'assets', 'css', 'download.css'), '.ss__ring {')), GOLDS);
   const lux = read('web', 'assets', 'css', 'lux.css');
-  for (const sel of ['.motes span {', '.laser i {']) assert.doesNotMatch(fallbackless(rule(lux, sel)), GOLDS, sel);
   assert.match(rule(lux, '.nav__inner {'), /background: var\(--glass\);/, 'the top bar is the look\'s glass');
   assert.doesNotMatch(lux, /\.nav__inner \{ background: rgb\(241 234 221/);
   const sentinel = read('web', 'assets', 'css', 'sentinel.css');
@@ -486,8 +485,6 @@ test('1.21.1: every surface takes the colour, and a device that kept an older se
   assert.doesNotMatch(fallbackless(rule(read('web', 'assets', 'css', 'app-lux.css'), '.lux-island {')), GOLDS, 'the island');
   const home = read('web', 'assets', 'js', 'home.js');
   for (const lit of ["'rgba(226,194,127,.26)'", "'rgba(9,7,5,.92)'", "'rgba(11,9,6,.85)'", "'226,194,127' :", "? '138,100,32'"]) assert.ok(!home.includes(lit), `home.js: ${lit}`);
-  assert.match(home, /tone = inks\(\);/);
-  assert.match(home, /attributeFilter: \['data-theme', 'data-accent'\]/, 'the hero is drawn again in a new colour');
   const alarm = read('extension', 'src', 'content', 'alarm.js');
   assert.match(alarm, /\.go\{background:\$\{t\.acc\};color:#131519\}\.go:hover\{background:\$\{t\.hi\}\}/);
   assert.match(alarm, /\.brand \.go\{background:linear-gradient\(180deg,\$\{goGrad\}\)/);

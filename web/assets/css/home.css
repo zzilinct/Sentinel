@@ -1,13 +1,9 @@
 /* =============================================================================
-   Home page, section by section. Each chapter has its own setting within the
-   lacquer-and-gold edition (lux.css): a framed hero, a specimen under glass,
-   medallions, mask plates, a catalogue, display cabinets, a pinned colour
-   reading, a technical drawing, a parlour game, an examination, a ribbon,
-   price tickets, a vault, a ledger of questions and a closing frame.
+   Home page, section by section, within the lacquer-and-gold edition (lux.css).
    ============================================================================= */
 
 #main { overflow-x: clip; position: relative; z-index: 2; }
-.section { padding: 130px 0; }
+.section { padding: 110px 0; }
 .section__head h2 { font-size: var(--t-d2); }
 .section__head p { font-size: var(--t-lead); line-height: var(--lh-lead); }
 
@@ -19,51 +15,35 @@
 
 /* ------------------------------------------------------------ I. hero */
 
-.hero { position: relative; min-height: 100dvh; min-height: max(100dvh, 880px); margin: 0 2.6vw; padding: 0; overflow: clip; overflow-clip-margin: 12px; }
-.hero .vframe { inset: 96px 0 24px; }
-.hero__stage { position: absolute; inset: 0; pointer-events: none; }
-/* The wordmark in cast gold; each letter carries the metal, because a clipped gradient does not reach into the
-   letters once they are split for the entrance. */
-/* Centred by layout, never by `translate`: GSAP (motion.js drifts it with the scroll and the pointer) folds a CSS
-   translate into its own transform as pixels, measured once, so the name slid right when the font or the window
-   later made it wider. Flex centring spills an over-wide name evenly both ways, as the translate did. */
-.hero__word { position: absolute; left: 0; right: 0; top: 22%; margin-top: -.65em; display: flex; justify-content: center; align-items: flex-start; font: 400 clamp(72px, 14.6vw, 250px)/1.3 'Newsreader', 'Wordmark Stand-in', 'Wordmark Stand-in Android', ui-serif, Georgia, serif; --track: .035em; white-space: nowrap; user-select: none;
+/* The first screen says what this is, that it is free, and what to press, beside one large mask. The name and the words
+   share the left; the mask has the right to itself, and nothing is ever laid over it. */
+.hero { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-content: center; column-gap: 1.5vw;
+  min-height: 100svh; margin: 0 2.6vw; padding: 100px 4.4vw 40px; overflow: clip; overflow-clip-margin: 12px; }
+.hero .vframe { inset: 90px 0 16px; }
+/* The wordmark in cast gold. The gold is painted only inside the box, so the line is tall enough to hold the capitals'
+   top serifs; the margins give the spare height back. */
+.hero__word { grid-area: 1 / 1; justify-self: start; margin: -.2em 0 -.12em -.04em; font: 400 min(10.6vw, 24svh, 210px)/1.3 'Newsreader', 'Wordmark Stand-in', 'Wordmark Stand-in Android', ui-serif, Georgia, serif; --track: .035em; white-space: nowrap; user-select: none;
   background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 30px 60px rgb(0 0 0 / .45)); }
-/* The gold is painted only inside the box, so the line is tall enough to hold the capitals' top serifs. */
-.hero__word span { display: inline-block; background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent; }
-.hero .sketch { position: absolute; left: 50%; top: 37%; translate: -50% -50%; width: min(58vw, 860px); height: auto; aspect-ratio: 1.3; }
-/* The mask sits under the name, not over it: both must read. A phone has no room for that here: see "phones" below. */
-.hero__mask { position: absolute; left: 50%; top: 30%; width: min(17vw, 280px); translate: -50% 0; pointer-events: auto; filter: drop-shadow(-20px 60px 50px rgb(0 0 0 / .7)) drop-shadow(0 0 60px rgb(var(--gold-rgb) / .14)); }
+.hero__stage { grid-area: 1 / 2 / 3 / 3; position: relative; display: grid; place-items: center; pointer-events: none; }
+.hero .sketch { position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: min(46vw, 96svh, 860px); aspect-ratio: 1; }
+.hero__mask { position: relative; width: min(27vw, 60svh, 520px); filter: drop-shadow(-20px 60px 50px rgb(0 0 0 / .7)) drop-shadow(0 0 60px rgb(var(--gold-rgb) / .14)); }
 .hero__mask img { width: 100%; height: auto; }
-.hero__copy { position: absolute; left: 4.4vw; bottom: calc(24px + 5vh); z-index: 2; max-width: 440px; text-align: left; margin: 0; }
-.unmasked { font: 400 var(--t-d3)/var(--lh-display) var(--display); --track: var(--tr-display); color: var(--gold-300); }
-.hero .hero__copy h1 { margin-top: 10px; font-size: var(--t-title); }
-.hero .hero__lede { margin: 14px 0 0; font-size: var(--t-text); max-width: 46ch; }
+/* It comes in once, down a short curve out of the dark, and then only watches and drifts. After the opening, not under it. */
+.js:not(.intro) .hero__mask { animation: mask-across .9s var(--ease-out) backwards, mask-down .9s var(--ease-in-out) backwards; }
+.js.intro .hero__mask { opacity: 0; }
+@keyframes mask-across { from { transform: translateX(46px) rotate(5deg); opacity: 0; } }
+@keyframes mask-down { from { translate: 0 -34px; } }
+.hero__copy { grid-area: 2 / 1; position: relative; z-index: 2; max-width: 640px; margin: 0; text-align: left; }
+.hero .hero__copy h1 { font-size: var(--t-d3); line-height: 1.08; }
+.hero .hero__lede { margin: 14px 0 0; font-size: var(--t-lead); max-width: 44ch; }
 .hero .hero__cta { justify-content: flex-start; margin-top: 24px; }
-.hero__card { position: absolute; right: 4.4vw; bottom: calc(24px + 5vh); z-index: 2; width: 270px; padding: 24px; border-radius: 22px; background: var(--relief), var(--surface); box-shadow: var(--raise); }
-.hero__card .caps { color: var(--gold-400); }
-.hero__fine { list-style: none; margin: 14px 0 0; padding: 0; display: grid; gap: 12px; font-size: var(--t-ui); color: var(--text-2); }
-.hero__fine li { display: grid; grid-template-columns: 18px 1fr; }
-.hero__fine li::before { content: '\2766' / ''; color: var(--gold-400); font-size: var(--t-label); }
-/* ShinyText (React Bits, ported in motion.js): a band of light crosses the gold, letter after letter, now and again.
-   A second background layer over the metal; only while .is-shining is on, so nothing repaints at rest. */
-.hero__word.is-shining span { background-image: linear-gradient(105deg, transparent 42%, rgb(var(--haze-rgb) / .85) 50%, transparent 58%), linear-gradient(var(--sheen, 176deg), var(--metal-stops));
-  background-size: 250% 100%, 100% 100%; background-repeat: no-repeat; animation: word-shine 1.3s cubic-bezier(.45, .05, .35, 1) calc(var(--i, 0) * 80ms) both; }
-@keyframes word-shine { from { background-position: 150% 0, 0 0; } to { background-position: -50% 0, 0 0; } }
-/* The dot field under the mask, and what Sentinel sees over it, brushed in by the pointer (home.js). */
-.hero__dots, .hero__unmask { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
-.hero__unmask { z-index: 1; }
-/* With no pointer to brush it, or no motion, what Sentinel sees stays on the screen: the name stands in front of it. */
-@media not all and (hover: hover) and (pointer: fine) { .hero__word { z-index: 2; } }
-:root[data-motion="off"] .hero__word { z-index: 2; }
-/* It opens once, outward from behind the mask, over the name's entrance, and then nothing here moves or repaints. */
-:root:not([data-motion="off"]) .hero__unmask.is-opening { animation: unmask-open 1.5s var(--ease-out) .55s backwards; }
-@keyframes unmask-open { from { clip-path: circle(0 at 50% 50%); } to { clip-path: circle(85% at 50% 50%); } }
-/* Covered by the next chapter (site.js, stacks): the stage leaves the screen, so its 3D mask and canvases rest. */
+.hero__fine { list-style: none; margin: 18px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 20px; font-size: var(--t-note); color: var(--text-2); }
+.hero__fine li + li::before { content: ''; display: inline-block; width: 4px; height: 4px; margin: 0 20px 3px 0; border-radius: 50%; background: var(--gold-400); }
+/* The preview notice stands above the hero in the static build, so the hero gives its height back. */
+.has-prelaunch .hero { min-height: calc(100svh - 150px); padding-top: 24px; padding-bottom: 32px; }
+.has-prelaunch .hero .vframe { inset: 12px 0 10px; }
+/* Covered by the next chapter (site.js, stacks): the mask leaves the screen, so its 3D model rests. */
 @media (min-width: 861px) { .is-stacked.is-over > .hero .hero__stage { transform: translateY(-400vh); } }
-.scroll-cue { position: absolute; left: 50%; bottom: 40px; translate: -50% 0; z-index: 2; width: 24px; height: 40px; border-radius: 14px; box-shadow: var(--press); }
-.scroll-cue i { position: absolute; left: 50%; top: 9px; width: 3px; height: 8px; margin-left: -1.5px; border-radius: 2px; background: var(--gold-300); animation: cue 2s var(--ease-out) infinite; }
-@keyframes cue { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: 1; } 80%, 100% { transform: translateY(14px); opacity: 0; } }
 
 /* --------------------------------------------- II. a specimen under glass */
 
@@ -76,43 +56,34 @@
 .chip-q { border-radius: 12px; background: var(--relief), var(--surface); box-shadow: var(--raise-sm); }
 .chip-q[aria-selected="true"] { color: #1a1206; background: var(--btn-grad); box-shadow: inset 0 1px 0 rgb(255 255 255 / .5), 0 10px 22px -10px rgb(var(--gold-rgb) / .8); }
 .float { border-radius: 22px; }
-/* The window leans toward the pointer (site.js), and turns over when a new search is picked (home.js). */
-.stage.is-in .window[data-tilt].tilt-on { transform: perspective(1600px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); }
-.window.is-swapping .serp { animation: swap .7s var(--ease-out); }
-@keyframes swap { 35% { opacity: 0; transform: perspective(900px) rotateX(14deg) translateY(-14px); filter: blur(6px); } 36% { transform: perspective(900px) rotateX(-14deg) translateY(14px); } }
 
-/* ------------------------------------------------------ medallions */
+/* ------------------------------------------------ the figures, under the four stages */
 
-.stats { margin-top: 70px; border: 0; }
+.stats { margin-top: 64px; padding-top: 36px; border: 0; border-top: 1px solid var(--line-gold); }
 .stats__grid { gap: 26px; }
-.stat { border: 0 !important; display: grid; justify-items: center; text-align: center; padding: 36px 20px 30px; border-radius: 50% 50% 28px 28px / 36% 36% 28px 28px; background: var(--relief), var(--surface); box-shadow: var(--raise); position: relative; }
-.stat::before { content: ''; position: absolute; inset: 9px; border-radius: inherit; border: 1px solid rgb(var(--gold-rgb) / .2); pointer-events: none; }
+.stat { border: 0 !important; padding: 0; }
 .stat__n { font-size: var(--t-d3); background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent; padding-bottom: .05em; }
 .stat__n .unit { -webkit-text-fill-color: var(--gold-300); }
-/* Two cards a row on a phone: "1,200,000+" must fit inside its arch. */
 @media (max-width: 520px) { .stat__n { font-size: var(--t-title); } }
-.stat__l { margin-inline: auto; }
-@media (max-width: 860px) { .stats__grid { grid-template-columns: 1fr 1fr; gap: 16px; } }
 
 /* --------------------------------------------- III. the masks: plates */
 
 /* The old list styling (a glass panel round all three) gives way to one plate per mask. */
-body:has(.nav) .trio { display: grid; gap: 40px; margin-top: 30px; background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; overflow: visible; }
+body:has(.nav) .trio { display: grid; gap: 56px; margin-top: 30px; background: none !important; box-shadow: none !important; -webkit-backdrop-filter: none; backdrop-filter: none; border-radius: 0; overflow: visible; }
 .trio > * + * { border-top: 0; }
-.plate { display: grid; grid-template-columns: 1.05fr 1fr; gap: 5vw; align-items: center; padding: 0; min-height: 80vh; background: none; overflow: visible; }
+.plate { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 5vw; align-items: center; padding: 0; background: none; overflow: visible; }
 .plate > * { grid-column: auto; }
+.plate--flip { grid-template-columns: minmax(0, 1fr) minmax(0, 460px); }
 .plate--flip .plate__art { order: 2; }
 .plate__art { position: relative; aspect-ratio: 1; display: grid; place-items: center; }
-.plate__glow { position: absolute; width: 62%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, var(--c), transparent); filter: blur(34px); opacity: .5; transition: background .7s var(--ease); }
+.plate__glow { position: absolute; width: 62%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, var(--c), transparent); filter: blur(34px); opacity: .5; transition: background var(--dur-panel); }
 .plate .cartouche { position: absolute; inset: 4%; width: 92%; height: 92%; }
-.plate__art img { position: absolute; width: 50%; height: auto; filter: drop-shadow(0 50px 40px rgb(0 0 0 / .7)); opacity: 0; transform: scale(.94) rotate(-4deg); transition: opacity .7s var(--ease), transform 1s var(--ease-out); }
-.plate__art img.is-on { opacity: 1; transform: none; }
-.plate__info { position: relative; padding: 46px 46px 40px; border-radius: 30px; background: var(--relief), var(--surface); box-shadow: var(--raise); }
-.plate__num { display: flex; align-items: center; gap: 14px; font: 400 var(--t-lead) var(--display); color: var(--gold-400); }
-.plate__num i { width: 70px; height: 1px; background: linear-gradient(90deg, var(--gold-400), transparent); }
-.plate__seal { width: 26px; height: 26px; margin-left: auto; color: var(--c-ink, var(--c)); transition: color .5s; }
+.plate__art img { position: absolute; width: 50%; height: auto; filter: drop-shadow(0 50px 40px rgb(0 0 0 / .7)); opacity: 0; transition: opacity var(--dur-panel); }
+.plate__art img.is-on { opacity: 1; }
+.plate__info { position: relative; padding: 38px 42px 36px; border-radius: 30px; background: var(--relief), var(--surface); box-shadow: var(--raise); }
+.plate__seal { position: absolute; right: 40px; top: 40px; width: 28px; height: 28px; color: var(--c-ink, var(--c)); transition: color var(--dur-panel); }
 .plate__seal svg { width: 100%; height: 100%; }
-.mask-card.plate h3 { margin-top: 18px !important; font-size: var(--t-d2); }
+.mask-card.plate h3 { margin-top: 0 !important; font-size: var(--t-d3); }
 .mask-card.plate h3 + p { margin-top: 12px; font: 400 var(--t-lead)/var(--lh-lead) var(--sans); color: var(--text-2); }
 .mask-card.plate ul { margin-top: 24px; gap: 10px; font-size: var(--t-text); color: var(--text-2); }
 /* The ornament sits in the grid's first column: static, or the reason itself falls into the 22px column (one word a line). */
@@ -122,17 +93,21 @@ body:has(.nav) .trio { display: grid; gap: 40px; margin-top: 30px; background: n
 .plate .severity button { height: 42px; border-radius: 11px; font-size: var(--t-note); }
 .plate .severity button[aria-pressed="true"] { box-shadow: var(--raise-sm), 0 0 26px -4px var(--sc); }
 .plate .example { border-radius: 16px; background: transparent; box-shadow: var(--press); }
-.plate__info .severity-cycle { margin-top: 12px; }
-.severity-cycle { border-radius: 12px; }
 
 /* --------------------------------------------------- the catalogue */
 
-.kinds { margin-top: 120px; padding: 60px 50px; border-radius: 34px; position: relative; background: var(--relief), var(--surface); box-shadow: var(--raise); }
+.kinds { margin-top: 72px; padding: 44px 46px; border-radius: 34px; position: relative; background: var(--relief), var(--surface); box-shadow: var(--raise); }
 .kinds::after { content: ''; position: absolute; inset: 10px; border-radius: 26px; border: 1px solid rgb(var(--gold-rgb) / .14); pointer-events: none; }
 .kinds__head h3 { font-size: var(--t-d3); }
+/* The sixteen tricks stay shut until asked for: the browser's own disclosure, with the questions' cross. */
+.kinds > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 24px; align-items: center; }
+.kinds > summary::-webkit-details-marker { display: none; }
+.kinds > summary h3 { font-size: var(--t-title-l); }
+.kinds > summary span { grid-row: 2; max-width: 74ch; color: var(--text-2); }
+.kinds[open] > .kinds__grid { margin-top: 26px; animation: arrive var(--dur-panel) var(--ease-out); }
 .kinds__grid { gap: 0 40px; }
 .kind { border-radius: 0; background: none; box-shadow: none; padding: 16px 0; border-bottom: 1px dotted var(--line-2); }
-.kind:hover { background: none; box-shadow: none; transform: translateX(6px); }
+.kind:hover { background: none; box-shadow: none; }
 .kind__icon { border-radius: 50%; box-shadow: var(--raise-sm); background: var(--surface); }
 @media (max-width: 760px) { .kinds { padding: 34px 22px; } }
 /* New in 1.12: the same panel as "What Sentinel tells apart", three across, each with a way in. */
@@ -154,23 +129,12 @@ body:has(.nav) .trio { display: grid; gap: 40px; margin-top: 30px; background: n
 /* ------------------------------------- VII. a technical drawing */
 
 .sec-how { background: repeating-linear-gradient(0deg, transparent 0 39px, rgb(var(--gold-rgb) / .035) 39px 40px); }
-/* The glyph field (glyphs.js): Sentinel reading a page's code, behind the chapter (it fades itself in and out). */
-.sec-how > .glyph-field { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 .sec-how > .wrap { position: relative; z-index: 1; }
 .pipeline__rail { height: 1px; background: repeating-linear-gradient(90deg, var(--sketch) 0 6px, transparent 6px 12px); }
 .pipeline__rail i { background: var(--metal); height: 2px; top: -.5px; }
 .step__num { font: 400 var(--t-lead) var(--display); }
 .step h3 { font-size: var(--t-title-l); }
 .step__sample { border-radius: 16px; }
-
-/* ------------------------------------------ VIII. the parlour game */
-
-.game { border-radius: 30px; background: var(--relief), var(--surface); box-shadow: var(--raise); position: relative; }
-.game::before { content: ''; position: absolute; inset: 10px; border-radius: 22px; border: 1px solid rgb(var(--gold-rgb) / .16); pointer-events: none; }
-.answer { border-radius: 16px; background: var(--relief), var(--surface); box-shadow: var(--raise-sm); }
-.answer:not([disabled]):hover { transform: translateY(-3px); }
-.answer.is-picked { box-shadow: var(--press); }
-.game__link, .game__reveal { border-radius: 16px; background: transparent; box-shadow: var(--press); }
 
 /* -------------------------------------------- IX. the examination */
 
@@ -191,27 +155,15 @@ body:has(.nav) .trio { display: grid; gap: 40px; margin-top: 30px; background: n
 .try__out { position: relative; }
 .try__masks span { opacity: .85; }
 .try__copy h2 { font-size: var(--t-d3); }
-
-/* --------------------------------------------------------- ribbon */
-
-.marquee { padding: 34px 0; border-block: 1px solid var(--line-gold); background: linear-gradient(90deg, transparent, rgb(var(--gold-rgb) / .05), transparent); }
-.marquee span { font-family: var(--display); -webkit-text-stroke: 1px rgb(var(--gold-rgb) / .55); }
-/* Both rows lean with the speed of the scroll (site.js sets --skew). */
-.marquee__track { transform: skewX(var(--skew, 0deg)); }
-.marquee__track--back { margin-top: 14px; animation: marquee 50s linear infinite reverse; }
-.marquee__track--back b { font: 400 var(--t-title-l) var(--display); --track: var(--tr-display); color: var(--text-2); white-space: nowrap; }
-.marquee i { background: var(--gold-400); box-shadow: 0 0 18px var(--gold-400); width: 8px; height: 8px; transform: rotate(45deg); border-radius: 1px; }
+.try__practice { font-size: var(--t-ui); }
+.try__practice a { color: var(--gold-300); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ----------------------------------------------- X. price tickets */
 
 .sec-pricing { background: radial-gradient(60% 50% at 50% 60%, rgb(var(--gold-rgb) / .07), transparent 70%); }
-.section--band::before { display: none; }
 
 /* --------------------------------------------------- XI. the vault */
 
-.lockart__core { width: 46%; border-radius: 50%; background: radial-gradient(closest-side, rgb(var(--gold-rgb) / .12), transparent); box-shadow: none; }
-.lockart__core img { width: 80%; height: auto; filter: drop-shadow(0 30px 30px rgb(0 0 0 / .6)); animation: drift-y 6s ease-in-out infinite; }
-.lockart__ring:nth-child(3) { box-shadow: inset 0 0 0 1px var(--line-gold); }
 .vault__icon { border-radius: 50%; }
 .vault__item { border-bottom: 1px dotted var(--line-2); }
 
@@ -221,52 +173,43 @@ body:has(.nav) .trio { display: grid; gap: 40px; margin-top: 30px; background: n
 .faq details { border: 0; border-radius: 20px; padding: 0 24px; background: var(--relief), var(--surface); box-shadow: var(--raise-sm); }
 .faq details[open] { box-shadow: var(--press); }
 .faq summary { font-family: var(--display); font-size: var(--t-title-s); }
-.faq details[open] > div { animation: rv-blur .6s var(--ease-out); }
+.faq details[open] > div { animation: arrive var(--dur-panel) var(--ease-out); }
 
 /* ------------------------------------------------- the closing frame */
 
 .cta { border-radius: 0; background: none; box-shadow: none; padding: 110px 32px; overflow: visible; }
 .cta .vframe { inset: 0; }
 .cta h2 { font-size: var(--t-d1); }
-.cta__mask { position: relative; inset: auto; display: block; width: clamp(110px, 10vw, 150px); height: auto; margin: 0 auto 26px; color: inherit; filter: drop-shadow(0 30px 30px rgb(0 0 0 / .6)); animation: drift-y 7s ease-in-out infinite; }
+.cta__mask { position: relative; inset: auto; display: block; width: clamp(110px, 10vw, 150px); height: auto; margin: 0 auto 26px; color: inherit; filter: drop-shadow(0 30px 30px rgb(0 0 0 / .6)); }
 
 /* --------------------------------------------------------- phones */
 
 @media (max-width: 860px) {
-  .hero { min-height: auto; margin: 0 10px; padding: 96px 16px 40px; display: block; }
-  .hero .vframe { inset: 78px 0 10px; }
-  /* The first screen has to hold the way in: the niche takes what the name, the headline and the button leave, and the
-     button comes before the lede. All but the name's own box sum to 397 px; a short screen drops "Unmasked" for 50 px more. */
-  /* Two rows, so nothing depends on where a phone's width happens to land. The name has the first alone: its letters
-     measure 5.3 em across (Newsreader with its tracking), so this size fills the frame at every width. The second is
-     a lacquer niche with the mask standing in it, both sized from the niche, which is sized from the screen. */
-  .hero { --word: min((100vw - 64px) / 5.3, 112px); --niche-h: clamp(190px, 100svh - 397px - 1.3 * var(--word), 96vw); }
+  /* The first screen has to hold the way in, so the mask takes what the name, the headline and the button leave, and the
+     button comes before the lede. All but the name's own box and the mask sum to about 372 px with the preview notice. */
+  .hero, .has-prelaunch .hero { --word: min((100vw - 64px) / 5.3, 112px); --mask-h: clamp(150px, 100svh - 372px - 1.18 * var(--word), 96vw);
+    display: flex; flex-direction: column; align-items: stretch; min-height: 0; margin: 0 10px; padding: 96px 16px 34px; }
   .has-prelaunch .hero { padding-top: 14px; }
+  .hero .vframe { inset: 78px 0 10px; }
   .has-prelaunch .hero .vframe { inset: 6px 0 10px; }
   .prelaunch { margin-top: 76px; }
   .prelaunch__more { display: none; }
-  .hero__stage { position: relative; display: grid; grid-template-rows: auto var(--niche-h); justify-items: center; align-items: center; margin: 18px -16px 0; }
-  .hero__word { position: relative; left: auto; right: auto; top: auto; margin: 0; font-size: var(--word); }
+  .hero__word { align-self: center; margin: 0 0 -.12em; font-size: var(--word); }
   /* Up to 445px wide the name is under 72px, where the optical size is still growing with the size: its own stand-ins (font-fit measures them). */
   @media (max-width: 445px) { .hero__word { font-family: 'Newsreader', 'Wordmark Phone Stand-in', 'Wordmark Phone Stand-in Android', ui-serif, Georgia, serif; } }
-  .hero__stage > :not(.hero__word, .hero__dots) { grid-area: 2 / 1; position: relative; left: auto; top: auto; translate: none; }
-  .hero__stage > .sketch { width: 120vw; }
-  .hero__stage > .hero__mask { z-index: 2; width: calc(var(--niche-h) * .46); }
-  .hero__stage > .hero__unmask { z-index: 0; width: min(84vw, 440px); height: 100%; border: 1px solid rgb(var(--gold-rgb) / .6); border-radius: 50% 50% 28px 28px / 34% 34% 28px 28px;
-    outline: 1px solid rgb(var(--gold-rgb) / .24); outline-offset: 5px; box-shadow: 0 36px 60px -34px rgb(0 0 0 / .75); }
-  /* Not until it is drawn: an empty frame is not a thing to look at. */
-  .hero__unmask:not(.is-opening) { visibility: hidden; }
-  .hero__copy, .hero__card { position: relative; left: auto; right: auto; bottom: auto; max-width: none; width: auto; }
-  .hero__copy { display: flex; flex-direction: column; margin-top: 14px; padding: 0 6px; }
-  .hero .hero__copy h1 { margin-top: 4px; }
-  .hero .hero__cta { order: 1; flex-wrap: wrap; margin-top: 14px; }
-  .hero .hero__lede { order: 2; margin-top: 18px; }
-  .hero__card { margin: 30px 6px 30px; }
-  .scroll-cue { display: none; }
+  .hero__stage { height: var(--mask-h); }
+  .hero .sketch { width: calc(var(--mask-h) * 1.25); }
+  .hero__mask { width: calc(var(--mask-h) * .74); }
+  .hero__copy { display: flex; flex-direction: column; max-width: none; margin-top: 12px; padding: 0 6px; }
+  .hero .hero__copy h1 { font-size: var(--t-title-l); }
+  .hero .hero__cta { order: 1; margin-top: 16px; }
+  .hero .hero__lede { order: 2; margin-top: 18px; font-size: var(--t-body); }
+  .hero__fine { order: 3; flex-direction: column; }
+  .hero__fine li + li::before { display: none; }
   .sec-demo { padding-top: 90px; }
-  .plate, .plate--flip { grid-template-columns: 1fr; gap: 10px; min-height: auto; }
+  .plate, .plate--flip { grid-template-columns: 1fr; gap: 10px; }
   .plate--flip .plate__art { order: 0; }
-  .plate__art { width: 92%; margin: 0 auto; }
+  .plate__art { width: min(78%, 340px); margin: 0 auto; }
   .plate__info { padding: 30px 24px 26px; border-radius: 24px; }
   .section { padding: 90px 0; }
   .cta { padding: 70px 22px; }
@@ -274,11 +217,6 @@ body:has(.nav) .trio { display: grid; gap: 40px; margin-top: 30px; background: n
   /* The field's hint must fit at Larger text too: the magnifier gives its room to the words. */
   .try__form { padding-left: 12px; }
   .try__form svg { display: none; }
-}
-
-@media (max-width: 860px) and (max-height: 700px) {
-  .hero { --niche-h: clamp(190px, 100svh - 347px - 1.3 * var(--word), 96vw); }
-  .unmasked { display: none; }
 }
 
 /* ------------------------------------------- the mask field: every scam wears a mask (momentum.js) */

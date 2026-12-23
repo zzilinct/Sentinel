@@ -1,11 +1,11 @@
-/* Sentinel marketing pages: navigation, reveals, counters, plan finder. */
+/* Sentinel marketing pages: navigation, reveals, live figures, plan finder. */
 (() => {
   'use strict';
 
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const Masks = window.SentinelMasks;
-  // Off (boot.js data-motion): no smooth scroll, no page wipe, no rising headings. still() is asked at the moment, so a
+  // Off (boot.js data-motion): no smooth scroll, no page wipe. still() is asked at the moment, so a
   // change of Motion holds at once; reduced is how the page was when it loaded (its entrances are decided once).
   const still = () => document.documentElement.dataset.motion === 'off';
   const reduced = still();
@@ -18,12 +18,10 @@
     disconnect() {}
   };
 
-  // The scroll motion (motion.js, with GSAP and ScrollTrigger) is on this page when its scripts are: then a chapter's
-  // head is revealed by its laser timeline there, not by the reveals here. A page without them keeps the reveals.
-  const gs = !reduced && Boolean(document.querySelector('script[src*="vendor/gsap"]'));
-
   window.Site = { $, $$, get reduced() { return still(); }, Observer };
 
+  // What is held back until it scrolls in, and arrives once with one quiet rise (sentinel.css).
+  const HELD = '[data-reveal], [data-split], [data-pipeline]';
   // Shown: its entrance plays (CSS).
   function reveal(el) {
     el.classList.add('is-in');
@@ -42,9 +40,6 @@
   // Only an empty slot gets the icon: the mask field's buttons carry data-kind too, and this used to wipe their
   // words, leaving buttons a screen reader could not name (scripts/verify-web/30-perf-a11y.js).
   $$('[data-kind]').forEach((el) => { if (Masks && !el.firstElementChild && !el.textContent.trim()) el.innerHTML = Masks.kindIcon(el.dataset.kind); });
-
-  // The big headings that rise letter by letter (split below); the rest keep their words and their binary decode.
-  if (!reduced) $$('.section__head h2[data-split], .page-head h1[data-split], .section h2[data-split], .cta h2[data-split]').forEach((h) => h.classList.add('rise'));
 
   /* ---------------------------------------------------------------- nav */
 
@@ -142,45 +137,13 @@
 
   function jump(target, hash) {
     // Everything in the chapter is shown at once, so the page never lands on held-back content.
-    [target, ...$$('[data-reveal], [data-split], [data-stagger], [data-pipeline]', target)].forEach(reveal);
+    [target, ...$$(HELD, target)].forEach(reveal);
     const top = target.getBoundingClientRect().top + scrollY - (nav ? nav.offsetHeight : 0) - 8;
     Site.scrollTo(Math.max(0, top));
     if (history.pushState) history.pushState(null, '', hash); else location.hash = hash;
     // Keyboard focus follows, as a native jump to a fragment would move it.
     if (!target.hasAttribute('tabindex')) target.tabIndex = -1;
     target.focus({ preventScroll: true });
-    arrive(target);
-  }
-
-  // Arriving by a tab is not arriving by scrolling: the chapter is sighted. As the panels sweep off, a scope opens
-  // from the middle of the screen (its ring, its crosshairs drawing out to four diamonds, like the threat plates'
-  // sights) and the chapter is seen through it; its heading lands with a flash, like struck metal. Then it all goes.
-  let sight = null;
-  function arrive(target) {
-    if (!sight) {
-      sight = document.createElement('div');
-      sight.className = 'sight';
-      sight.setAttribute('aria-hidden', 'true');
-      sight.innerHTML = '<svg viewBox="-100 -100 200 200" preserveAspectRatio="xMidYMid slice"><circle class="sight__ring" r="60" pathLength="1"/><circle class="sight__ring sight__ring--in" r="44" pathLength="1"/>'
-        + '<path class="sight__hair" d="M-96 0H-8M8 0H96M0 -96V-8M0 8V96" pathLength="1"/>'
-        + [[0, -60], [60, 0], [0, 60], [-60, 0]].map(([x, y]) => `<path class="sight__gem" d="M${x} ${y - 2.2}l2.2 2.2-2.2 2.2-2.2-2.2z"/>`).join('') + '</svg>';
-      document.body.appendChild(sight);
-    }
-    target.classList.remove('is-sighted');
-    sight.classList.remove('is-on');
-    void target.offsetWidth;
-    target.classList.add('is-sighted');
-    sight.classList.add('is-on');
-    // And the chapter is dug into: a moment of faint binary over its links.
-    if (window.SentinelBinary) {
-      window.SentinelBinary.burst(null, 650, {
-        links: () => [...target.querySelectorAll('a, button, .chip-q, .res__title')].map((a) => a.getBoundingClientRect())
-          .filter((r) => r.width > 20 && r.bottom > 0 && r.top < innerHeight).slice(0, 24)
-          .map((r) => ({ x: r.left, y: r.top, w: r.width, h: r.height }))
-      });
-    }
-    clearTimeout(arrive.t);
-    arrive.t = setTimeout(() => { target.classList.remove('is-sighted'); sight.classList.remove('is-on'); }, 1700);
   }
 
   function onTab(ev) {
@@ -191,7 +154,7 @@
     let url;
     try { url = new URL(a.href, location.href); } catch { return; }
     if (url.origin !== location.origin) return;
-    if (glider && links.contains(a)) { glide(a); glider.classList.remove('is-pressed'); void glider.offsetWidth; glider.classList.add('is-pressed'); }
+    if (glider && links.contains(a)) glide(a);
     if (samePage(url) && url.hash) {
       const target = document.getElementById(decodeURIComponent(url.hash.slice(1)));
       if (!target) return;
@@ -205,21 +168,6 @@
     }
   }
   $$('.nav__links a').forEach((a) => a.addEventListener('click', onTab));
-
-  // Binary (binary.js): each chapter's heading arrives out of binary the first time it scrolls in, and cards show a
-  // lens of binary around the pointer.
-  if (window.SentinelBinary && !reduced && 'IntersectionObserver' in window) {
-    const heads = $$('.section h2:not(.rise), .page-head h1:not(.rise)');
-    const io = new IntersectionObserver((entries) => {
-      for (const e of entries) {
-        if (!e.isIntersecting) continue;
-        io.unobserve(e.target);
-        window.SentinelBinary.decode(e.target);
-      }
-    }, { rootMargin: '0px 0px -12% 0px' });
-    heads.forEach((h) => io.observe(h));
-    window.SentinelBinary.lens('.tile, .plan, .stat, .feature, .kind, .card, .faq details, .demo-row');
-  }
 
   // Back-to-top button, shown once the reader is well down the page.
   const toTop = document.createElement('button');
@@ -280,82 +228,6 @@
     })
     .catch(() => {});
 
-  /* ------------------------------------------------------ split headings */
-
-  // Chapter titles rise letter by letter instead (each clipped, blurred upward, settling); the binary decode above
-  // stays on the headings that are not split this way, so no heading gets both.
-  for (const el of $$('[data-split]')) {
-    let i = 0;
-    const rise = !reduced && el.classList.contains('rise');
-    if (rise) el.setAttribute('aria-label', el.textContent.replace(/\s+/g, ' ').trim());
-    const walk = (node) => {
-      for (const child of [...node.childNodes]) {
-        if (child.nodeType === 3) {
-          const frag = document.createDocumentFragment();
-          for (const part of child.textContent.split(/(\s+)/)) {
-            if (!part) continue;
-            if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); continue; }
-            const span = document.createElement('span');
-            span.className = 'word';
-            if (rise) {
-              span.setAttribute('aria-hidden', 'true');
-              for (const ch of part) {
-                const c = document.createElement('span');
-                c.className = 'ch';
-                c.style.setProperty('--d', `${Math.min(0.75, 0.04 + i++ * 0.024).toFixed(3)}s`);
-                c.textContent = ch;
-                span.appendChild(c);
-              }
-              frag.appendChild(span);
-              continue;
-            }
-            span.style.setProperty('--d', `${0.05 + i++ * 0.055}s`);
-            span.textContent = part;
-            frag.appendChild(span);
-          }
-          child.replaceWith(frag);
-        } else if (child.nodeType === 1 && child.tagName !== 'BR') {
-          walk(child);
-        }
-      }
-    };
-    walk(el);
-    if (rise) {
-      // A letter in a box of its own loses its kerning and ligatures: once risen, each word is plain text again.
-      const chars = el.querySelectorAll('.ch');
-      const last = chars[chars.length - 1];
-      const settle = (e) => {
-        if (e.propertyName !== 'transform') return;
-        last.removeEventListener('transitionend', settle);
-        el.querySelectorAll('.word').forEach((w) => { w.textContent = w.textContent; });
-      };
-      if (last) last.addEventListener('transitionend', settle);
-    }
-  }
-
-  /* ------------------------------------------- long paragraphs, word by word */
-
-  // A chapter's opening paragraph is split into words here; motion.js brings them from faint to full with the scroll.
-  if (gs) for (const p of $$('.section__head > p[data-reveal]')) {
-    if (p.textContent.trim().length < 100) continue;
-    const walker = document.createTreeWalker(p, NodeFilter.SHOW_TEXT);
-    const nodes = [];
-    while (walker.nextNode()) nodes.push(walker.currentNode);
-    for (const node of nodes) {
-      const frag = document.createDocumentFragment();
-      for (const part of node.nodeValue.split(/(\s+)/)) {
-        if (!part) continue;
-        if (/^\s+$/.test(part)) { frag.appendChild(document.createTextNode(part)); continue; }
-        const w = document.createElement('span');
-        w.className = 'wd';
-        w.textContent = part;
-        frag.appendChild(w);
-      }
-      node.replaceWith(frag);
-    }
-    p.dataset.reveal = 'words';
-  }
-
   /* ------------------------------------------------- stacked chapters */
 
   // A chosen chapter slides up over the one before, which holds still (CSS sticky) once its foot reaches the bottom
@@ -376,8 +248,6 @@
 
   /* ------------------------------------------------------------ reveals */
 
-  // A chapter's heading and opening paragraph are motion.js's to reveal (after its laser), so they are held here.
-  const held = gs ? $$('.section__head h2[data-split], .section__head > p[data-reveal="words"]') : [];
   const io = new Observer((entries) => {
     for (const e of entries) {
       if (!e.isIntersecting) continue;
@@ -385,21 +255,16 @@
       io.unobserve(e.target);
     }
   }, { rootMargin: '0px 0px -8% 0px', threshold: 0 });
-  // Groups reveal their children one after another.
-  $$('[data-stagger]').forEach((g) => [...g.children].forEach((c, i) => c.style.setProperty('--i', i)));
   // Under the opening (intro.js) the page is covered: what is on screen reveals as the curtain lifts, not unseen.
-  const observeAll = () => $$('[data-reveal], [data-split], [data-pipeline], [data-stagger]').forEach((el) => { if (!held.includes(el)) io.observe(el); });
+  const observeAll = () => $$(HELD).forEach((el) => io.observe(el));
   if (document.documentElement.classList.contains('intro')) document.addEventListener('sentinel:intro-done', observeAll, { once: true });
   else observeAll();
-  // Fail open: if the motion never started (its script failed or was blocked), what it held is shown.
-  if (held.length) addEventListener('load', () => { if (!window.SentinelMotion) held.forEach(reveal); });
   // boot.js stops its fail-open timer once this is set.
   window.Site.ready = true;
 
-  /* ----------------------------------------------------------- counters */
+  /* ------------------------------------------------------- live figures */
 
-  // The figures in the markup are true; live ones replace them when the server (or the static demo) has them. The
-  // count up from nothing as they arrive is motion.js's, which waits for Site.live first.
+  // The figures in the markup are true; live ones replace them when the server (or the static demo) has them.
   const counters = $$('[data-count]');
   Site.live = !counters.length ? Promise.resolve() : (window.SENTINEL_STATIC
     ? Promise.resolve(window.SENTINEL_DEMO && window.SENTINEL_DEMO.stats)
@@ -492,64 +357,4 @@
     chapters.forEach((c) => railSpy.observe(c));
   }
 
-  /* --------------------------------------------------------------- tilt */
-
-  // Panels lean toward the pointer. Mouse only: touch scrolling never tilts anything.
-  if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
-    $$('[data-tilt]').forEach((el) => {
-      const max = Number(el.dataset.tilt) || 6;
-      el.addEventListener('pointermove', (ev) => {
-        if (still()) return;
-        const r = el.getBoundingClientRect();
-        el.style.setProperty('--ry', `${((ev.clientX - r.left) / r.width - 0.5) * max}deg`);
-        el.style.setProperty('--rx', `${(0.5 - (ev.clientY - r.top) / r.height) * max}deg`);
-        el.classList.add('tilt-on');
-      });
-      el.addEventListener('pointerleave', () => {
-        el.classList.remove('tilt-on');
-        el.style.removeProperty('--rx');
-        el.style.removeProperty('--ry');
-      });
-    });
-  }
-
-  /* ------------------------------------------------------------- ripples */
-
-  document.addEventListener('pointerdown', (ev) => {
-    if (still()) return;
-    const b = ev.target.closest && ev.target.closest('.chip-q, .severity button, .seg-toggle button');
-    if (!b) return;
-    const r = b.getBoundingClientRect();
-    const dot = document.createElement('span');
-    dot.className = 'ripple';
-    dot.style.left = `${ev.clientX - r.left}px`;
-    dot.style.top = `${ev.clientY - r.top}px`;
-    b.appendChild(dot);
-    setTimeout(() => dot.remove(), 750);
-  });
-
-  /* ------------------------------------------------------------ marquee */
-
-  // The words lean with the speed of the scroll.
-  const marquee = $('[data-marquee]');
-  if (marquee) {
-    let lastY = scrollY;
-    let skew = 0;
-    let running = false;
-    let visible = false;
-    // Runs only while the marquee is on screen, and settles back to upright before stopping.
-    const lean = () => {
-      const v = scrollY - lastY;
-      lastY = scrollY;
-      skew += (Math.max(-12, Math.min(12, v * 0.35)) - skew) * 0.12;
-      marquee.style.setProperty('--skew', `${skew.toFixed(2)}deg`);
-      running = visible || Math.abs(skew) > 0.05;
-      if (running) requestAnimationFrame(lean);
-    };
-    new Observer((entries) => {
-      visible = entries[0].isIntersecting;
-      lastY = scrollY;
-      if (visible && !running && !still()) { running = true; requestAnimationFrame(lean); }
-    }).observe(marquee);
-  }
 })();

@@ -1,6 +1,6 @@
 /* =============================================================================
    Sentinel, the luxury edition: black lacquer and gold, Victorian frames and
-   rules, pencil construction sketches, soft relief, mist and motes of light.
+   rules, pencil construction sketches, soft relief and mist.
    Loaded after sentinel.css on the marketing pages only; the app keeps its own.
    ============================================================================= */
 
@@ -56,30 +56,21 @@
 
 /* ------------------------------------------------------- atmosphere */
 
-/* Mist: three slow blooms of warm light behind everything. */
+/* Mist: three blooms of warm light behind everything. */
 body::before {
   background:
     radial-gradient(40vmax 32vmax at 12% 6%, rgb(var(--gold-rgb) / .16), transparent 70%),
     radial-gradient(34vmax 34vmax at 92% 40%, rgb(var(--haze-rgb) / .06), transparent 70%),
     radial-gradient(48vmax 30vmax at 50% 104%, rgb(var(--glow-rgb) / .14), transparent 70%);
-  animation-duration: 46s;
 }
 /* Film grain over the whole page. */
 body::after {
   content: ''; position: fixed; inset: -50%; z-index: 300; pointer-events: none; opacity: .05;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-  animation: grain 1.2s steps(6) infinite;
 }
-@keyframes grain { 20% { transform: translate(-3%, 2%); } 40% { transform: translate(2%, -3%); } 60% { transform: translate(-2%, -1%); } 80% { transform: translate(3%, 3%); } }
-/* Motes of light (lux.js places them), rising slowly. */
-.motes { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
 #main, .footer { position: relative; z-index: 2; }
-/* A chapter head's laser runs 12% past the head on both sides: on a phone or tablet that widened the page past the
-   screen (download page, 390 px wide laid out at 426). Clipped sideways here, as the home page already was. */
+/* Nothing decorative may widen the page past a phone's screen. */
 #main { overflow-x: clip; }
-.motes span { position: absolute; width: 3px; height: 3px; border-radius: 50%; background: var(--gold-200); box-shadow: 0 0 8px 2px color-mix(in srgb, var(--live-200, #f3dca4) 55%, transparent); opacity: 0;
-  animation: mote-rise 9s ease-in-out infinite both; will-change: transform, opacity; }
-@keyframes mote-rise { 0% { opacity: 0; transform: translate3d(0, 0, 0); } 50% { opacity: var(--o, .5); } 100% { opacity: 0; transform: translate3d(var(--dx, 0), var(--rise, -200px), 0); } }
 
 /* -------------------------------------------------------- typography */
 
@@ -148,14 +139,9 @@ body::after {
 .page-head .vframe { inset: 0; }
 .page-head .orn-rule { margin-bottom: 24px; }
 .page-head h1 { font-size: var(--t-d1); }
-.page-head__mask { display: block; width: clamp(130px, 14vw, 210px); height: auto; margin: 0 auto 18px; filter: drop-shadow(0 30px 30px rgb(0 0 0 / .55)); animation: drift-y 6s ease-in-out infinite; }
-@keyframes drift-y { 50% { transform: translateY(-10px) rotate(-1.5deg); } }
-/* Arrives with its zoom, then keeps drifting. */
-.js .page-head__mask[data-reveal="zoom"].is-in { animation: rv-zoom 1.2s var(--ease-out) var(--d, 0s) backwards, drift-y 6s ease-in-out 1.2s infinite; }
+.page-head__mask { display: block; width: clamp(130px, 14vw, 210px); height: auto; margin: 0 auto 18px; filter: drop-shadow(0 30px 30px rgb(0 0 0 / .55)); }
 .page-head--404 { min-height: 80vh; display: grid; place-items: center; overflow: clip; overflow-clip-margin: 12px; }
 .page-head--404 .page-head__mask { width: clamp(180px, 22vw, 300px); }
-.petals { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
-.petals i { position: absolute; top: -20px; width: 12px; height: 16px; border-radius: 70% 0 70% 0; background: linear-gradient(140deg, #ff6b6f, #a3141c); opacity: .75; }
 .has-prelaunch .page-head { margin-top: 20px; }
 
 /* ------------------------------------------------- panels and tables */
@@ -182,50 +168,6 @@ body::after {
 /* The tab change sweeps lacquer panels with gold edges. */
 .wipe > i:nth-child(n) { --c: var(--gold-400); }
 
-/* --------------------------------------------- rising headings (site.js) */
-
-/* Each letter rises from under its word's clipped foot, stretched and blurred upward as if moving fast, and settles.
-   The word holds still: only its letters move. Under a chapter's laser, motion.js says when (after the laser). */
-.ch { display: inline-block; }
-.js .rise .word { transform: none; clip-path: inset(-.4em -.3em -.16em -.3em); transition: none; }
-.js .rise .ch { transform: translateY(118%); opacity: 0;
-  transition: transform 1s var(--ease-out), opacity .35s linear; transition-delay: var(--d, 0s); }
-/* With a mouse (a computer, not a phone): stretched and blurred upward as it rises. */
-@media (hover: hover) and (pointer: fine) {
-  .js .rise .ch { transform: translateY(118%) scaleY(1.7); transform-origin: 50% 100%; filter: blur(6px);
-    transition: transform 1s var(--ease-out), filter .9s var(--ease-out), opacity .35s linear; transition-delay: var(--d, 0s); }
-}
-.js .rise.is-in .ch, .no-io .rise .ch { transform: none; filter: none; opacity: 1; }
-
-/* ------------------------- paragraphs, word by word (site.js splits, motion.js scrubs) */
-
-.js [data-reveal="words"]:not(.is-in) { clip-path: none; }
-.wd { display: inline-block; }
-/* Faint until motion.js takes them up with the scroll; shown in full if it never does (site.js, boot.js). */
-.js [data-reveal="words"] .wd { opacity: .12; }
-.js [data-reveal="words"].is-in .wd, .no-io .wd { opacity: 1 !important; transform: none !important; }
-
-/* ------------------------------------------------ the laser (motion.js) */
-
-/* Over a faint dot grid, the gold scan line comes in wavy, straightens, thickens and flares, and is gone. motion.js
-   plays it as a GSAP timeline when the chapter's head scrolls in; only transforms and opacity move. */
-.has-laser { position: relative; }
-.laser { position: absolute; left: -6%; right: -6%; top: -64px; height: 44px; pointer-events: none; opacity: 0; visibility: hidden; }
-.section__head--center .laser { left: -12%; right: -12%; }
-.laser__grid { position: absolute; inset: -40px 0; opacity: 0;
-  background: radial-gradient(circle, rgb(var(--gold-rgb) / .55) 1px, transparent 1.5px) 0 0 / 18px 18px;
-  -webkit-mask: radial-gradient(closest-side, #000, transparent); mask: radial-gradient(closest-side, #000, transparent); }
-.laser svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; transform-origin: 0 50%; }
-/* The glow is a wider, fainter stroke. */
-.laser path { fill: none; stroke: var(--gold-300); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.laser path:first-child { stroke: rgb(var(--gold-rgb) / .3); stroke-width: 7; }
-.laser i { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; border-radius: 2px; opacity: 0;
-  background: linear-gradient(90deg, transparent, var(--gold-300) 12%, rgb(var(--haze-rgb, 255 246 220)) 50%, var(--gold-300) 88%, transparent);
-  box-shadow: 0 0 12px rgb(var(--gold-rgb) / .9), 0 0 30px rgb(var(--gold-rgb) / .5); }
-/* Centred by its insets, not `translate`: GSAP scales it, and would fold a translate in as pixels from one width. */
-.laser__flare { position: absolute; left: 27%; top: 50%; width: 46%; height: 70px; margin-top: -35px; border-radius: 50%; opacity: 0;
-  background: radial-gradient(closest-side, rgb(255 244 214 / .9), rgb(var(--gold-rgb) / .35) 45%, transparent); }
-
 /* ------------------------------------------------ smooth scroll (motion.js, Lenis) */
 
 /* Lenis moves the page itself, so the browser's own smoothing stands aside while it is on (lenis.css, in short). */
@@ -248,21 +190,10 @@ html.lenis { scroll-behavior: auto; }
 .is-stacked > :nth-child(2) { position: relative; }
 .stack__mark { position: absolute; left: 0; top: 0; width: 1px; height: 1px; pointer-events: none; }
 
-/* ------------------------------------------- stat bars (motion.js counters) */
-
-/* A short gold bar under each number; motion.js grows it with the count, on the same curve and over the same 1.6 s. */
-.stat__bar { display: block; width: 64px; height: 2px; margin: 14px auto 0; border-radius: 2px; background: var(--metal);
-  box-shadow: 0 0 10px rgb(var(--gold-rgb) / .6); transform-origin: 0 50%; }
-
-:root[data-motion="off"] {
-  .ch, .wd { opacity: 1 !important; transform: none !important; filter: none !important; }
-  .laser { display: none; }
-  .motes, body::after { display: none; }
-  .page-head__mask { animation: none; }
-}
+:root[data-motion="off"] body::after { display: none; }
 
 @media print {
-  .nav, .footer, .skip-link, .recover__bar, .recover__what, .page-head .orn-rule, .motes { display: none !important; }
+  .nav, .footer, .skip-link, .recover__bar, .recover__what, .page-head .orn-rule { display: none !important; }
   .page-head { margin: 0; padding: 0 0 12px; }
   .recover, .recover__plan h3, .recover__steps span { color: #000; }
   .recover__report a::after { content: ' (' attr(href) ')'; }

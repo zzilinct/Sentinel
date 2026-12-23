@@ -44,17 +44,17 @@ const FOOT = [['footer logo', '.footer .logo', { text: true }], ['footer heading
 const H1 = [['heading', 'main h1', { text: true }]];
 const STARS = [['stars', 'canvas.cosmos', { canvas: true, bg: true, dark: true, op: 0.2 }]];
 const PUBLIC = [
-  ['/', 'home', "document.querySelector('.hero__unmask') && document.querySelector('.cosmos, .hero__word')", [
+  ['/', 'home', "document.querySelector('.cosmos, .hero__word')", [
     ...NAV, ...H1, ...STARS, ...FOOT,
     ['hero name', '[data-hero-word]', { top: true }], ['hero words', '.hero__lede', { text: true, top: true }],
     ['hero buttons', '.hero .hero__cta .btn', { n: 2, text: true, top: true }], ['hero essentials', '.hero__fine li', { n: 3, text: true, top: true }],
-    ['hero 3D mask', '[data-hero-mask] .mask3d--ready .mask3d__canvas', { canvas: true, top: true }], ['hero what Sentinel sees', '.hero__unmask', { bg: true }],
-    ['demo heading', '.sec-demo h2', { text: true }], ['reveal heading', '.sec-reveal h2', { text: true }], ['reveal painting', '.reveal__frame', {}], ['reveal button', '[data-reveal-toggle]', { text: true }], ['mask field', '.momentum__canvas', { canvas: true, bg: true }], ['mask field heading', '.sec-momentum h2', { text: true }], ['mask field hint', '.momentum__hint', { text: true }],
+    ['hero 3D mask', '[data-hero-mask] .mask3d--ready .mask3d__canvas', { canvas: true, top: true }],
+    ['demo heading', '.sec-demo h2', { text: true }], ['mask field', '.momentum__canvas', { canvas: true, bg: true }], ['mask field heading', '.sec-momentum h2', { text: true }], ['mask field hint', '.momentum__hint', { text: true }],
     ['colours 3D mask', '.flip__stage .mask3d__canvas', { canvas: true, bg: true, view: true }], ['colours words', '.flip__item.is-on', { text: true, bg: true }],
     ['masks heading', '.sec-masks h2', { text: true }], ['masks 3D', '.plate__art .mask3d__canvas', { canvas: true, n: 3 }], ['severity buttons (they break the mask into particles and back)', '.plate [data-sev]', { n: 9, text: true }],
     ['colour coins', '.colour__pick .swatch', { n: COINS }], ['colour preview', '.colour__crest', { text: true }], ['colour note', '.colour__note', { text: true }],
-    ['how heading', '.sec-how h2', { text: true }], ['game heading', '.sec-game h2', { text: true }],
-    ['try modes', '[data-try-mode]', { n: 2, text: true }], ['pricing heading', '.sec-pricing h2', { text: true }],
+    ['how heading', '.sec-how h2', { text: true }], ['the figures', '.stat', { n: 4, text: true }],
+    ['every surface', '.sec-everywhere .tile h3', { n: 3, text: true }], ['the sixteen tricks, closed', '.kinds > summary h3', { text: true }], ['the four promises', '.vault__item h3', { n: 4, text: true }], ['practice link', '.try__practice a', { text: true }], ['every plan', '.sec-pricing .btn', { text: true }], ['try modes', '[data-try-mode]', { n: 2, text: true }], ['pricing heading', '.sec-pricing h2', { text: true }],
     ['security heading', '.sec-security h2', { text: true }], ['faq heading', '.sec-faq h2', { text: true }],
     ['closing heading', '.sec-cta h2', { text: true }], ['closing mask', '.sec-cta .mask3d--ready .mask3d__canvas', { canvas: true }]
   ]],
@@ -270,11 +270,11 @@ async function checkVisualList() {
     const held = [];
     browser.on('Fetch.requestPaused', (e, sid) => { if (sid && sid !== s) return; if (holding) held.push(e.requestId); else browser.send('Fetch.continueRequest', { requestId: e.requestId }, s).catch(() => {}); });
     const boxes = (sels) => evalIn(browser, s, `${JSON.stringify(sels)}.map((q) => { const e = document.querySelector(q); if (!e) return null; let y = 0; for (let p = e; p; p = p.offsetParent) y += p.offsetTop; return [y, e.offsetHeight]; })`);
-    // The hero wordmark's letters, left edge of the first to right edge of the last, in page pixels (offsets ignore the entrance's transforms).
-    const wordX = () => evalIn(browser, s, "(() => { const q = [...document.querySelectorAll('.hero__word span')]; if (!q.length) return null; const x = (e) => { let n = 0; for (let p = e; p; p = p.offsetParent) n += p.offsetLeft; return n; }; const l = q[q.length - 1]; return [x(q[0]), x(l) + l.offsetWidth]; })()");
+    // The hero wordmark's edges, in page pixels: its box is as wide as its letters.
+    const wordX = () => evalIn(browser, s, "(() => { const e = document.querySelector('.hero__word'); if (!e) return null; const r = document.createRange(); r.selectNodeContents(e); const b = r.getBoundingClientRect(); return [b.left, b.right]; })()");
     swaps = [['/app', "document.querySelector('[data-quick]')", ['#view h1', '.page-title', '[data-quick]', '.scan-meta']],
       ['/app/check', "document.querySelector('[data-form]')", ['.page-title', '.ask', '.ask__call']],
-      ['/', "document.querySelector('.hero__copy h1')", ['.hero__copy h1', '.hero__lede', '.hero__cta', '.hero__card']]];
+      ['/', "document.querySelector('.hero__copy h1')", ['.hero__copy h1', '.hero__lede', '.hero__cta', '.hero__fine']]];
     swapRun = async (list) => { for (const [p, ready, sels] of list) {
       for (const x of [SETUPS[4], SETUPS[5], SETUPS[0], SETUPS[2]]) {
         await setup(x, 1);
