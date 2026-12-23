@@ -228,7 +228,6 @@ document.documentElement.classList.add('js');
     if (!ev.viewTransition || root.dataset.motion === 'off') return;
     var over = function () { root.classList.remove('vt-arrive'); };
     root.classList.add('vt-arrive');
-    ev.viewTransition.ready.catch(function () { /* skipped by the browser: the page is simply there */ });
     ev.viewTransition.finished.then(over, over);
   });
   window.SentinelMotionLevel = { get: get, set: set, scanEffect: scanEffect, setScanEffect: setScanEffect, system: system, control: control, glide: glide };

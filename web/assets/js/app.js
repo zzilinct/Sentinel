@@ -920,15 +920,15 @@
     $('h1', el).textContent = `${greet}, ${u.firstName}`;
     document.documentElement.dataset.part = part;
     el.insertAdjacentHTML('beforeend', `
-      <div data-week-card></div>
-      <div data-chat-ask></div>
-      <div data-exposure-ask></div>
-
       <div class="panel u-mt">
         <div class="panel__head"><div><h2>Recent scans</h2><p>Your last 30 days</p></div><a class="btn btn--sm" href="/app/history">View all</a></div>
         <div data-recent>${skel('recent', historyList([]))}</div>
       </div>
       <p class="home-left">${weekLeft()}</p>
+      <!-- These arrive after the page is drawn, so they stand last: nothing above them moves. -->
+      <div data-week-card></div>
+      <div data-chat-ask></div>
+      <div data-exposure-ask></div>
       <div data-first></div>`);
     wireGuard($('[data-guard]', el));
 

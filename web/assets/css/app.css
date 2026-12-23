@@ -167,9 +167,13 @@ html.framed .guard[data-guard="web"] > * { visibility: hidden; }
 .quick a:hover { background: var(--surface-2); }
 .quick a:active { transform: scale(.98); }
 .quick svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--gold-300); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-@media (max-width: 700px) { .quick { grid-template-columns: 1fr; gap: 8px; } }
+@media (max-width: 700px) {
+  .quick { gap: 8px; }
+  .quick a { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 12px 8px; text-align: center; }
+}
+.week-card .panel__head { margin-bottom: 0; }
 /* Nothing to print or clear until something is ticked. */
-.recover:not(:has(:checked)) .recover__actions { visibility: hidden; }
+.recover:not(:has(input:checked)) .recover__actions { visibility: hidden; }
 .home-left { margin-top: 18px; font-size: var(--t-ui); color: var(--text-2); }
 .home-left a { color: var(--gold-300); text-decoration: underline; text-underline-offset: 3px; }
 
@@ -984,7 +988,7 @@ label.seg__btn { display: inline-flex; align-items: center; }
 /* Chat or texts not being watched: said in the ordinary text colour, a step up from the grey around it, never red or bold. */
 .btn--danger { color: var(--error-text); }
 .connect-head { display: flex; gap: 14px; align-items: center; }
-.ai-tab__mark--lg { width: 44px; height: 44px; border-radius: var(--r); font-size: var(--t-ui); }
+.ai-tab__mark--lg { flex: none; width: 44px; height: 44px; border-radius: var(--r); font-size: var(--t-ui); }
 
 /* ------------------------------------------------------------ soft relief */
 

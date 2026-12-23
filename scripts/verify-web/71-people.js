@@ -185,7 +185,9 @@ async function checkPeople() {
             await browser.send('Page.removeScriptToEvaluateOnNewDocument', { identifier }, s);
           }
         }
-        facts.errors = errors.slice();
+        // Chrome's own notice, not the app's: leaving for /app starts a page transition, and /app opts out of it by having no
+        // styles for one in its first frame (65-arrive-press), so the browser drops it. No page code holds that promise.
+        facts.errors = errors.filter((e) => !/ViewTransition opt-in disabled/.test(e));
         await browser.send('Target.closeTarget', { targetId });
       }
     }
