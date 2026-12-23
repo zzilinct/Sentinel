@@ -45,7 +45,7 @@ test('a threat list that has not changed since the last download is not imported
   const server = http.createServer((req, res) => { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end(body); });
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   try {
-    const feed = { ...feeds.FEEDS.find((f) => f.id === 'phishing_database'), id: 'test_unchanged', url: `http://127.0.0.1:${server.address().port}/list.txt` };
+    const feed = { ...feeds.FEEDS.find((f) => f.id === 'phishing_database'), id: 'test_unchanged', parts: false, url: `http://127.0.0.1:${server.address().port}/list.txt` };
     const first = await feeds._test.refreshFeed(feed);
     assert.equal(first.ok, true);
     assert.ok(!first.unchanged, 'the first download is imported');
@@ -53,6 +53,25 @@ test('a threat list that has not changed since the last download is not imported
     assert.equal(second.ok, true);
     assert.equal(second.unchanged, true, 'the same list again is not');
     assert.equal(second.entries, first.entries);
+  } finally { server.close(); }
+});
+
+test('a list published in parts is read whole, and one missing part leaves what was there', async () => {
+  const files = { '/l/m.txt': 'part1.txt\npart1.txt\npart2.txt\n', '/l/part1.txt': 'in-part-one.example\n', '/l/part2.txt': 'in-part-two.example' };
+  const server = require('http').createServer((req, res) => { res.writeHead(files[req.url] ? 200 : 404); res.end(files[req.url]); });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  const { db } = require('../server/lib/db');
+  const stored = () => db.prepare("SELECT host FROM feed_hosts WHERE source = 'test_parts' ORDER BY host").all().map((r) => r.host);
+  try {
+    const feed = { ...feeds.FEEDS.find((f) => f.id === 'phishing_database'), id: 'test_parts', url: `http://127.0.0.1:${server.address().port}/l/m.txt` };
+    assert.equal((await feeds._test.refreshFeed(feed)).entries, 2);
+    delete files['/l/part2.txt'];
+    files['/l/part1.txt'] = 'changed.example\n';
+    assert.equal((await feeds._test.refreshFeed(feed)).ok, false);
+    assert.deepEqual(stored(), ['in-part-one.example', 'in-part-two.example']);
+    assert.equal(db.prepare("SELECT entries FROM feed_status WHERE source = 'test_parts'").get().entries, 2, 'and it still counts');
+    files['/l/m.txt'] = '../elsewhere.txt\n';
+    assert.equal((await feeds._test.refreshFeed(feed)).ok, false, 'a name that leaves the folder is refused');
   } finally { server.close(); }
 });
 
