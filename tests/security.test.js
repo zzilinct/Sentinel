@@ -113,6 +113,9 @@ test('two-factor authentication: setup, login challenge, replay protection', asy
   assert.equal((await c.post('/api/v1/account/2fa/enable', { code: codeAt(Date.now()) })).status, 401);
   assert.equal((await c.post('/api/v1/account/2fa/enable', { code: codeAt(Date.now()), password: 'wrong-password' })).status, 401);
   assert.equal((await c.post('/api/v1/account/2fa/enable', { code: '000000', password: 'Correct-Horse-42' })).status, 400);
+  // The previous step's code is accepted, but if the step turns before the server reads it, it is two steps old and
+  // rightly refused (Test 51462246350). So with under 5 s of this step left, wait for the next.
+  if (Date.now() % 30000 > 25000) await new Promise((r) => setTimeout(r, 30000 - (Date.now() % 30000)));
   const enable = await c.post('/api/v1/account/2fa/enable', { code: codeAt(Date.now() - 30000), password: 'Correct-Horse-42' });
   assert.equal(enable.status, 200, JSON.stringify(enable.data));
   assert.equal(enable.data.user.twoFactorEnabled, true);
