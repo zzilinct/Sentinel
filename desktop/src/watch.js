@@ -411,6 +411,9 @@ $cardWords = '(?i)card ?num|cc-?(number|num|csc)|credit ?card|debit ?card|\bcvv|
 function HostOf($u) { if ([string]$u -match '^https?://([^/:?#]+)') { return $Matches[1].ToLower() }; return '' }
 # Hover: the link the pointer rests on (outside results pages and inboxes), where it was, and where the pointer was.
 $hoverEl = $null; $hoverB = $null; $lastCur = ''; $hoverTried = ''; $hoverAsks = 0
+# The first look at a browser, step by step: milliseconds and the reader's own processor time, for the log (Step).
+$first = @(); $firstAt = 0
+function Step($name) { if ($script:firstAt -lt 0) { return }; $n = [Environment]::TickCount; if (-not $script:firstAt) { $script:firstAt = $n; $script:firstCpu = [Diagnostics.Process]::GetCurrentProcess().TotalProcessorTime.TotalMilliseconds }; $script:first += "$name $($n - $script:firstAt)" }
 # Not the console's own reader (Console.In): in Windows PowerShell it is synchronized, and its ReadLineAsync runs synchronously,
 # so the loop would stop at the first read until the app sent a command. A plain reader over the raw stream is
 # truly asynchronous.
@@ -606,6 +609,7 @@ while ($true) {
   if ([SW]::IsIconic($h)) { Off 'minimised'; continue }
   if (-not $testName -and [SW]::IdleMs() -gt 120000) { if (-not $wasIdle) { $wasIdle = $true; Write-Output '{"idle":true}' }; Off 'idle'; continue }
   if ($wasIdle) { $wasIdle = $false; Write-Output '{"awake":true}' }
+  Step 'seen'
   # An app installed from the browser (Instagram, WhatsApp, YouTube as a window of their own) runs as the browser's
   # own process, but it is an app, not a browser: it has no address bar. Looked for once per window, and again every
   # few seconds while none is found: a browser that has only just started can answer before its address bar is
@@ -617,6 +621,7 @@ while ($true) {
     }
   }
   if ($isApp) { Off 'an app, not a browser'; $pause = 1000; continue }
+  Step 'kind'
 
   $url = $null; $r = $null; $doc = $null
   # Finding the page means walking the whole browser window, page included. The page in front only changes with
@@ -647,6 +652,7 @@ while ($true) {
     }
     if ($doc) { $url = $doc.GetCurrentPattern($VP::Pattern).Current.Value; $r = $doc.Current.BoundingRectangle }
   } catch { $url = $null; $cachedDoc = $null }
+  Step 'pages'
   if (-not $url -or -not $r -or [double]::IsInfinity($r.Width) -or $r.Width -lt 200) {
     if ($noDoc -ne $fname) { $noDoc = $fname; $noDocAt = $tick; Write-Output (@{ browser = $fname; nodoc = $true } | ConvertTo-Json -Compress) }
     Off 'no page'; continue
@@ -682,6 +688,10 @@ while ($true) {
   $browserH = $h; $browserPid = $fp
   if ($overlayH -ne [IntPtr]::Zero) { [void][SW]::Above($overlayH, $h) }
 
+  if ($firstAt -ge 0) {
+    Step 'placed'; $cpu = [int]([Diagnostics.Process]::GetCurrentProcess().TotalProcessorTime.TotalMilliseconds - $firstCpu)
+    Write-Output (@{ first = ($first -join ', '); cpu = $cpu } | ConvertTo-Json -Compress); $firstAt = -1
+  }
   $winKey = "$h|$([int]$r.X)|$([int]$r.Y)|$([int]$r.Width)|$([int]$r.Height)|$isPrivate"
   if ($winKey -ne $lastWin) {
     $lastWin = $winKey; $forceRead = $true; $changedAt = $tick
@@ -1136,6 +1146,7 @@ function onLine(line) {
   if (msg.front) { if (msg.isBrowser) log(`${msg.front} is in front`); return; }
   if (msg.docAfter !== undefined) { log(`${msg.browser} gave its page address ${Math.round(Number(msg.docAfter) || 0)} ms after it first gave none`); return; }
   if (msg.nodoc) { log(`${msg.browser} is in front, but Windows gave no page address (a start page, a dialog over the page, or the browser's accessibility is off)`); return; }
+  if (msg.first) { log(`first look: ${msg.first} ms, ${Number(msg.cpu) || 0} ms of it processor time`); return; }
   if (msg.idle) { log('nobody at the keyboard: paused'); return; }
   if (msg.awake) { log('in use again'); return; }
   if (msg.quiet) { log('page still and nobody at the mouse or keyboard: looking less often'); return; }
