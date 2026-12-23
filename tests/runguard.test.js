@@ -25,7 +25,7 @@ function guard(check) {
   runguard.init({
     enabled: () => true, listen: (h) => { g.say = h || g.say; }, tell: (l) => { g.told.push(l); return true; },
     check: async (file, by) => check(file, by), stop: async (i) => { g.stopped.push(i); return i; },
-    note: (e) => { g.notes.push(e); return `id${g.notes.length}`; }, folders: () => ['C:\\Users\\x\\Downloads'], ownFolders: () => ['C:\\Sentinel'],
+    againMs: 30, note: (e) => { g.notes.push(e); return `id${g.notes.length}`; }, folders: () => ['C:\\Users\\x\\Downloads'], ownFolders: () => ['C:\\Sentinel'],
     dataDir: dir, onAsk: (q) => g.asks.push(q)
   });
   g.say('on|1');
@@ -45,6 +45,18 @@ test('run guard: a clean program is let go, and is not checked again while it is
   g.start({ pid: 44, key: '9.9.9' }); await tick();
   assert.equal(checks, 2, 'a changed file is another program');
   assert.deepEqual([g.stopped.length, g.asks.length, g.notes.length], [0, 0, 0]);
+  g.done();
+});
+
+test('run guard: when the list of known threats does not answer, the program goes on and is asked about again, never remembered as clean', windows, async () => {
+  let answers = false;
+  const g = guard((f) => (answers ? { name: 'a.exe', path: f, badge: 'red', evidence: true } : { path: f, badge: null, looked: 'part', offline: true }));
+  g.start(); await tick();
+  assert.ok(g.told.includes('guard release 42 1000') && !g.told.some((l) => / clear$|^guard known/.test(l)), g.told.join('\n'));
+  assert.equal(g.stopped.length, 0);
+  answers = true;
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(g.stopped.length, 1, 'stopped as soon as the list answers');
   g.done();
 });
 

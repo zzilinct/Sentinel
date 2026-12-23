@@ -28,6 +28,8 @@ const HOLD_MS = 3000;            // a program waits this long at most when nothi
 const ASK_S = 45;                // and this long while the person is being asked
 const OLD_AFTER_MS = 75 * 1000;  // what already ran when Sentinel started: not while the computer is still starting up
 const REMEMBER_DAYS = 60;
+const AGAIN_MS = 15 * 1000;      // the list of known threats did not answer: asked again this often, AGAIN_TIMES at most
+const AGAIN_TIMES = 20;
 
 let opts = null;
 let state = { active: false, holds: false, reason: 'Starting' };
@@ -118,7 +120,7 @@ async function lookAtOld() {
 
 /* ------------------------------------------------------------- one program */
 
-async function look(p) {
+async function look(p, turn = 0) {
   const k = `${p.path}|${p.key}`;
   const file = p.path.toLowerCase();
   if (fresh(k)) return let_go(p, true);
@@ -128,6 +130,13 @@ async function look(p) {
   try {
     const item = await opts.check(p.path, p.signer);
     if (!item) { let_go(p); return; }   // it could not be read
+    if (!item.badge && item.offline) {
+      // It goes on, but nothing is remembered as clean until the list has answered.
+      let_go(p);
+      if (turn === 0) log('the list of known threats did not answer; asked again shortly');
+      if (turn < AGAIN_TIMES) setTimeout(() => { if (state.active) look({ ...p, held: false }, turn + 1); }, opts.againMs || AGAIN_MS).unref();
+      return;
+    }
     if (!item.badge) {
       let_go(p, true);
       remember(k);
