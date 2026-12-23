@@ -20,8 +20,8 @@
  * Nothing leaves the computer. The log has counts and the program's name, never the name of a file or folder.
  *
  * What gets past it: a program run as administrator (it can be named, not paused), damage slower than six files in ten
- * minutes, damage that keeps the first 512 bytes of each file, files overwritten with nothing but zeros, and the first
- * few files in every case.
+ * minutes, damage that keeps the first 512 bytes of each file, files overwritten with nothing but zeros, files less than
+ * two minutes old, and the first few files in every case.
  */
 const fs = require('fs');
 const path = require('path');
@@ -85,6 +85,7 @@ function create(deps) {
   let state = { active: false, reason: 'Starting', folders: 0, decoys: 0 };
   let cfa = null;
   let held = [];          // paused and waiting for an answer
+  let foundAt = 0;        // counts the programs named so far
   const set = (next) => { state = { ...state, ...next }; deps.onChange(); };
   const allowed = () => (deps.store.get('ransomAllowed', []) || []).filter((a) => a && a.path);
   const keep = () => deps.store.set('ransomHeld', held.filter((h) => h.what === 'paused').map(({ who, files, decoy, b64 }) => ({ who, files, decoy, b64 })));
@@ -127,13 +128,16 @@ function create(deps) {
     if (m.what === 'total') return deps.log(`ransomware guard: ${m.value} file(s) damaged before the pause took hold`);
     if (m.what === 'wrong') { held = held.filter((h) => !h.pids.includes(Number(m.value))); keep(); return set({}); }
     if (m.what === 'unknown') {
+      const before = foundAt;
       // Gone already? Then the run guard may be stopping it this very moment, and will know which one it was.
       await new Promise((resolve) => setTimeout(resolve, deps.graceMs ?? 2000));
+      if (foundAt !== before) return deps.log(`ransomware guard: ${m.value} file(s) damaged before the program was found`);
       const s = deps.stoppedNow();
       deps.log(`ransomware guard: ${m.value} file(s) damaged, ${s ? 'by a program the run guard stopped' : 'program not found'}`);
       return s ? deps.ask('ransom', { state: 'ended', files: m.value, name: s.name }, s.path) : deps.ask('ransom', { state: 'unknown', files: m.value });
     }
     if (!['paused', 'over', 'sync', 'cannot'].includes(m.what)) return undefined;
+    foundAt++;
     deps.log(`ransomware guard: ${m.what} ${m.name}, ${m.files} file(s)${m.decoy ? ' and a decoy' : ''}, ${m.ms} ms after the first (${m.how})`);
     if (m.what === 'sync' || m.what === 'cannot') return deps.ask('ransom', { state: m.what, files: m.files, name: m.name });
     if (m.what === 'over' && deps.stoppedNow(m.path)) return deps.ask('ransom', { state: 'ended', files: m.files, name: m.name, ...(m.decoy ? { decoy: '1' } : {}) }, m.path);

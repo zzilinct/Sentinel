@@ -60,6 +60,12 @@ test('one program, two guards: the run guard stopping it answers the question he
   const nobody = make(t);
   await nobody.g._hear('unknown|7');
   assert.equal(nobody.seen.asked[0].state, 'unknown');
+  // Found while the other question was being held back: only the program that was found is asked about.
+  const found = make(t);
+  const slow = found.g._hear('unknown|88');
+  await found.g._hear(paused(exe));
+  await slow;
+  assert.deepEqual(found.seen.asked.map((a) => a.state), ['paused']);
   // Already ended by the shared response: nothing is left for this guard to end.
   const gone = make(t, { gone: true });
   await gone.g._hear(paused(exe));

@@ -47,6 +47,8 @@ const g = guard.create({
   dirs: () => ({ watch: [docs, path.join(base, 'Pictures')], decoys: [docs, path.join(base, 'Pictures')] }),
   signedBy: async () => null,
   stopProgram: async () => ({ quarantined: null, actions: [] }),
+  alive: (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } },
+  stoppedNow: () => null,
   endTree: async (pid) => run('taskkill', ['/PID', String(pid), '/T', '/F']).status === 0,
   ask: (mode, data) => asked.push({ ...data, at: Date.now() }),
   onChange: () => {}
@@ -97,6 +99,7 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   for (const [mode, wait] of styles) for (const r of [1, 2, 3]) rounds.push({ mode, wait, r, dir: seed(`${mode}-${wait}-${r}`) });
   const mixed = [1, 2, 3].map((r) => ({ mode: r === 2 ? 'noise-beside' : 'noise-over', wait: 10, r, dir: seed(`mixed-${r}`), busy: seed(`busy-${r}`, 480) }));
   const own = seed('own', 60);
+  const again = [1, 2, 3].map((r) => ({ mode: 'noise-beside', wait: 20, r, dir: seed(`again-${r}`), one: seed(`one-${r}`, 1) }));
   const pictures = path.join(base, 'Pictures');
   execFileSync(tool, ['seed', pictures, '60']);
 
@@ -160,7 +163,7 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
     const n2 = lost(before);
     // At full speed 400 small files are gone in a fifth of a second: named after the fact is the least it must do.
     const right = seen && (seen.state === 'paused' || (seen.state === 'over' && wait === 0)) && seen.name === path.basename(exe);
-    const row = { mode: m, wait, r, changed: n1, still: n1 === n2, right, ms: asked[0] ? asked[0].at - t : null, ended: p.exitCode !== null };
+    const row = { mode: m, wait, r, changed: n1, still: n1 === n2, right, ms: asked[0] ? asked[0].at - t : null, ended: p.exitCode !== null, pid: p.pid };
     say(`${busy ? 'mixed' : 'caught'} ${m} ${wait} ms #${r}: ${right ? (seen.state === 'paused' ? 'paused' : 'too quick, but named') : `NOT paused (${JSON.stringify(asked[0] || seen)})`}, ${n1} of ${before.size} files changed${n1 === n2 ? '' : `, then ${n2}`}, ${row.ms} ms after it started`);
     for (const h of g.status().held) await g.stop(h.pid);
     if (p.exitCode === null) p.kill();
@@ -177,6 +180,22 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   const mix = [];
   for (const x of mixed) mix.push(await caught(x, copy(`stranger-m${x.r}.exe`), copy('syncer.exe')));
   check('mixed', mix.every((x) => x.right && x.still), `the right one of two busy programs paused ${mix.filter((x) => x.right).length} of ${mix.length}; files changed first: ${mix.map((x) => x.changed).join(', ')}`);
+
+  // One damaged file, still being counted, and then a new program that gets the number of a Windows program that ran at
+  // that moment and has ended since: it is a different program, and is found all the same.
+  const reuse = [];
+  for (const x of again) {
+    const windows = Array.from({ length: 150 }, () => spawn('ping', ['-n', '60', '127.0.0.1'], { stdio: 'ignore', windowsHide: true }));
+    await sleep(3000);
+    run(tool, ['noise-over', x.one, '0']);
+    await sleep(1500);
+    const numbers = new Set(windows.map((w) => w.pid));
+    windows.forEach((w) => w.kill());
+    await sleep(1500);
+    const row = await caught(x, copy(`stranger-n${x.r}.exe`));
+    reuse.push({ ...row, same: numbers.has(row.pid) });
+  }
+  check('number-used-again', reuse.every((x) => x.right && x.still && x.changed < 40), `${reuse.filter((x) => x.right).length} of ${reuse.length} paused, ${reuse.filter((x) => x.same).length} of them with a number a Windows program had a moment before; files changed first: ${reuse.map((x) => x.changed).join(', ')} of ${FILES}`);
 
   // The hidden decoy comes first in the folder: scrambled with one more file, that is certain, and it is ended at once.
   asked.length = 0;

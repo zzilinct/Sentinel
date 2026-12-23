@@ -19,6 +19,7 @@ try { Add-Type -Path (Join-Path $PSScriptRoot '..\desktop\src\ransomguard.cs'); 
 if ($Part -ne 'app') {
   node (Join-Path $PSScriptRoot 'ransom-bench.js') $tool 'C:\sentinel-ransom-bench' $Out
   if ($LASTEXITCODE) { $script:failed++ }
+  Check 'bench-finished' ([string](Get-Content "$Out\ransom.txt" -Raw -ErrorAction SilentlyContinue) -match 'checks failed: \d') "the bench reached its end, exit $LASTEXITCODE"
 }
 if ($Part -eq 'bench') { Say "checks failed: $failed"; exit [int]($failed -gt 0) }
 

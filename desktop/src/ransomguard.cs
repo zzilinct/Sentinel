@@ -399,6 +399,8 @@ public static class Ransom {
     bool decoy = decoys.Contains(key);
     while (when.Count > 0 && t - when.Peek() > WindowMs) { when.Dequeue(); weight--; }
     if (when.Count == 0) { weight = 0; decoyHit = false; firstAt = t; }
+    // Windows gives the number of a program that ended to the next one: after a pause, who is who is asked again.
+    if (t - lastAt > 2000) notThese.Clear();
     when.Enqueue(t); weight++; lastAt = t;
     if (decoy && !decoyHit) { decoyHit = true; weight += Decoy - 1; }
     Ready();
@@ -432,7 +434,7 @@ public static class Ransom {
     could.Sort((a, b) => { int d = Score(b, file) - Score(a, file); return d != 0 ? d : (b.last - b.first).CompareTo(a.last - a.first); });
     // Only those that come near the likeliest one.
     if (could.Count > 0) { int best = Score(could[0], file); could.RemoveAll(p => Score(p, file) * 2 < best || (p.hits < 2 && (p.last - p.first) * 3 < most)); }
-    if (could.Count == 0) { if (askedAt == 0) askedAt = Now; return; }
+    if (could.Count == 0) { if (askedAt == 0) { askedAt = Now; notThese.Clear(); } return; }
     askedAt = 0;
     List<Prog> free = could.FindAll(p => p.canPause && !p.sync && !Allowed(p) && !Over(p)); aside = could.Find(p => !free.Contains(p));
     if (free.Count == 0) { Aside(); return; }
