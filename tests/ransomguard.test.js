@@ -23,6 +23,7 @@ function make(t, over = {}) {
     me: 'C:\\S\\Sentinel.exe', dirs: () => ({ watch: ['C:\\Users\\a\\Documents'], decoys: [dir] }),
     signedBy: async () => over.publisher || null,
     stopProgram: async (file) => { seen.quarantined.push(file); return { quarantined: 'q', actions: [] }; },
+    alive: () => !over.gone, stoppedNow: () => over.stopped || null, graceMs: 0,
     endTree: async (pid) => { seen.ended.push(pid); return over.ends !== false; },
     ask: (mode, d) => seen.asked.push(d), onChange: () => {}, log: (l) => seen.log.push(l)
   });
@@ -39,6 +40,31 @@ test('a paused program is asked about, and nothing is ended before the answer', 
   assert.deepEqual(await g.stop(40), { ok: true, quarantined: true });
   assert.deepEqual(seen.ended, [40, 41], 'every process of it');
   assert.equal(data.ransomHeld.length, 0);
+});
+
+test('one program, two guards: the run guard stopping it answers the question here, and there is one window', async (t) => {
+  const exe = 'C:\\x\\a.exe';
+  const { g, seen, data } = make(t);
+  await g._hear(paused(exe));
+  assert.equal(g.ended({ path: 'C:\\x\\other.exe', stopped: { failed: [] } }), false, 'another program is not this guard\'s to tell about');
+  assert.equal(g.ended({ path: exe.toUpperCase(), stopped: { failed: [] } }), true);
+  assert.deepEqual(seen.asked.map((a) => a.state), ['paused', 'ended']);
+  assert.equal(data.ransomHeld.length, 0);
+  assert.deepEqual(seen.quarantined, [], 'and it is not stopped a second time');
+  assert.equal(g.ended({ path: exe, stopped: { failed: [] } }), false);
+  // Stopped there first: what is heard here afterwards is told as ended, not asked about.
+  const late = make(t, { stopped: { path: exe, name: 'a.exe' } });
+  await late.g._hear(paused(exe).replace('paused', 'over'));
+  await late.g._hear('unknown|7');
+  assert.deepEqual(late.seen.asked.map((a) => [a.state, a.name]), [['ended', 'a.exe'], ['ended', 'a.exe']]);
+  const nobody = make(t);
+  await nobody.g._hear('unknown|7');
+  assert.equal(nobody.seen.asked[0].state, 'unknown');
+  // Already ended by the shared response: nothing is left for this guard to end.
+  const gone = make(t, { gone: true });
+  await gone.g._hear(paused(exe));
+  assert.deepEqual(await gone.g.stop(40), { ok: true, quarantined: true });
+  assert.deepEqual(gone.seen.ended, []);
 });
 
 test('ended without asking only when nobody signed it and it scrambled the decoy too', async (t) => {
@@ -113,7 +139,7 @@ test('the program is found later, was innocent, or cannot be paused: each is sai
 });
 
 test('one that closed itself before it could be paused is named, and can still be quarantined', async (t) => {
-  const { g, seen, data } = make(t, { ends: false });
+  const { g, seen, data } = make(t, { gone: true });
   await g._hear(`over|7:1|30|0|50|0,1,2|${b64('C:\\x\\quick.exe')}`);
   assert.equal(seen.asked[0].state, 'over');
   assert.equal(data.ransomHeld.length, 0, 'nothing is waiting: it is not running');

@@ -39,6 +39,7 @@ const oddstartup = require('./oddstartup');
 const typedcheck = require('./typedcheck');
 const paypause = require('./paypause');
 const defense = require('./defense');
+const runguard = require('./runguard');
 const checkup = require('./checkup');
 const snip = require('./snip');
 const scanmenu = require('./scanmenu');
@@ -483,7 +484,7 @@ function showWarning(item) {
 // A fake virus alert that takes the whole screen gets a way out, and a remote-control program that starts soon after
 // a flagged page (or soon after it was downloaded) gets a plain question. See remoteguard.js for what is looked at.
 const remote = remoteguard.create();
-let guardMode = null;          // what the shield's window shows: 'escape', 'remote', 'bank', or 'done' once acted on
+let guardMode = null;          // what the shield's window shows: 'escape', 'remote', 'bank', 'ransom', 'ran', 'ran-ask', or 'done' once acted on
 let guardPid = 0;              // the browser "Get me out" could not close, for "Close <browser>"
 let badPage = null;            // the page in front, while it is a fake virus alert or flagged orange or red
 let escapeOfferedFor = null;
@@ -553,7 +554,7 @@ function showGuard(mode, data = {}) {
     guardWin = cardWindow({ alwaysOnTop: true });
     // An ordinary always-on-top window sits under a browser in full screen.
     guardWin.setAlwaysOnTop(true, 'screen-saver');
-    guardWin.on('closed', () => { guardWin = null; guardMode = null; guardPid = 0; });
+    guardWin.on('closed', () => { guardWin = null; guardMode = null; guardPid = 0; if (ranAsked) answerRan(false); });
     // On top, but without taking the keyboard: nothing being typed lands in it by accident. The way out of a
     // full-screen page is the exception: that page holds the keyboard and nobody is typing into it, so the shield
     // takes the keyboard there, and Tab and Escape reach it.
@@ -592,6 +593,58 @@ function placeOnPage() {
   guardWin.setPosition(Math.round(area.x + (area.width - gw) / 2), Math.round(area.y + (area.height - gh) / 2));
 }
 function closeGuard() { if (guardWin && !guardWin.isDestroyed()) guardWin.close(); }
+
+/* ------------------------------------------------------------ run guard's window */
+
+// Programs stopped as they ran, and questions about suspicious ones (runguard.js), one at a time in the shield's window.
+let ranAsked = null;           // the question on screen: { answer, timer }
+const ranWaiting = [];
+let ranTimer = null;
+const runGuardOn = () => process.platform === 'win32' && store.get('defense', true) && store.get('runGuard', true);
+function runGuardStatus() { return { ...runguard.status(), enabled: store.get('runGuard', true) }; }
+/** Told once Defense has stopped a program that was running, or that had run and finished before it was recognised. */
+function tellStopped(item) {
+  const s = item.stopped || { ended: [], failed: [], left: [], ranMs: 0 };
+  ranWaiting.push({ mode: 'ran', file: item.path, data: {
+    name: item.name, why: String(item.reason || item.label || ''), stopped: String(s.ended.length), failed: s.failed.length ? '1' : '',
+    away: item.quarantined ? '1' : '', left: s.left.map((p) => p.name).join(', ').slice(0, 80), ran: String(s.ranMs), ...(s.ranMs < 0 && !s.failed.length ? { finished: '1' } : {}), ...(item.asked ? { asked: '1' } : {})
+  } });
+  nextRan();
+}
+/** The ransomware guard has more to say about this program: its window takes the place of anything the run guard had. */
+function dropRan(file) {
+  const same = (w) => Boolean(file && w.file && w.file.toLowerCase() === file.toLowerCase());
+  for (let i = ranWaiting.length - 1; i >= 0; i--) if (same(ranWaiting[i])) { const [w] = ranWaiting.splice(i, 1); if (w.ask) w.ask.unanswered(); }
+  // A question on screen is about to be covered: it counts as not answered, never as "let it run".
+  const a = ranAsked;
+  ranAsked = null;
+  if (a) { clearTimeout(a.timer); a.unanswered(); }
+}
+async function nextRan() {
+  clearTimeout(ranTimer);
+  if (!ranWaiting.length) return;
+  const showing = guardWin && !guardWin.isDestroyed() && ['remote', 'bank', 'escape', 'ransom', 'ran', 'ran-ask'].includes(guardMode);
+  // Never over a game: what had to be stopped is stopped already, and a question that cannot be shown is not asked.
+  const full = !watch.status().window && await fullscreenInFront();
+  if (showing || full) {
+    for (let i = ranWaiting.length - 1; full && i >= 0; i--) if (ranWaiting[i].ask) ranWaiting.splice(i, 1)[0].ask.unanswered();
+    ranTimer = setTimeout(nextRan, showing ? 3000 : 20000);
+    return;
+  }
+  const next = ranWaiting.shift();
+  if (!next) return;
+  if (next.ask && Date.now() > next.until) { next.ask.unanswered(); return nextRan(); }
+  if (next.ask) ranAsked = { answer: next.ask.answer, unanswered: next.ask.unanswered, timer: setTimeout(() => { const a = ranAsked; ranAsked = null; if (a) a.unanswered(); if (guardMode === 'ran-ask') closeGuard(); }, Math.max(1000, next.until - Date.now())) };
+  showGuard(next.mode, next.data);
+  if (ranWaiting.length) ranTimer = setTimeout(nextRan, 3000);
+}
+function answerRan(stopIt) {
+  const a = ranAsked;
+  ranAsked = null;
+  if (!a) return null;
+  clearTimeout(a.timer);
+  return a.answer(stopIt);
+}
 
 /** A flagged page in front that fills the screen: offer the way out, once for that page. */
 function offerEscape() {
@@ -787,6 +840,7 @@ async function guardAction(action, arg) {
     showWindow(recoverRoute(arg, 'password'));
     return { ok: true };
   }
+  if (action === 'ran-stop') { guardMode = 'done'; await answerRan(true); return { ok: true }; }   // what was done comes in its own words (tellStopped)
   if (action === 'dismiss') closeGuard();
   return { ok: true };
 }
@@ -795,6 +849,7 @@ async function guardAction(action, arg) {
 
 // A program scrambling the person's files is paused, and they are asked (ransomguard.js).
 let ransom = null;
+let lastStop = null;           // the program the run guard stopped last: { path, name, at }
 function startRansomGuard() {
   if (process.platform !== 'win32') return;
   const dir = (name) => { try { return app.getPath(name); } catch { return null; } };
@@ -802,9 +857,11 @@ function startRansomGuard() {
     helper: browsers, store, me: process.execPath, log: appLog,
     dirs: () => ({ watch: ['documents', 'pictures', 'desktop', 'downloads', 'videos', 'music'].map(dir), decoys: ['documents', 'pictures', 'desktop'].map(dir) }),
     signedBy: (file) => defense.signedBy(file),
-    stopProgram: async (file, about) => { const r = await defense.stopProgram(file, about); if (r.quarantined) tally('files_quarantined'); return r; },
+    stopProgram: (file, about) => defense.stopProgram(file, about),
+    alive: (pid) => { try { process.kill(pid, 0); return true; } catch (err) { return err.code === 'EPERM'; } },
+    stoppedNow: (file) => (lastStop && Date.now() - lastStop.at < 10000 && (!file || lastStop.path.toLowerCase() === file.toLowerCase()) ? lastStop : null),
     endTree: (pid) => endTask(['/PID', String(pid)]),
-    ask: (mode, data) => showGuard(mode, data),
+    ask: (mode, data, file) => { dropRan(file); showGuard(mode, data); },
     onChange: () => push('sentinel:settings')
   });
   if (store.get('ransomGuard', true)) ransom.start().catch((err) => appLog(`ransomware guard: ${err.message}`));
@@ -1786,6 +1843,7 @@ function registerBridge() {
     warningsLevel: warningsLevel(),
     autoScan: store.get('autoScan', false),
     defense: { ...defense.status(), enabled: store.get('defense', true) },
+    runGuard: runGuardStatus(),
     deviceProtection: Boolean(store.getSecret('deviceToken')) && !store.getSecret('token'),
     browsers: browserState,
     update: updater.status(),
@@ -1889,7 +1947,8 @@ function registerBridge() {
   handle('sentinel:take-menu-file', () => takeMenuFile());
   handle('sentinel:set-command-shield', (enabled) => { lock.guard('Stop pasted commands off', !enabled); return setCommandShield(Boolean(enabled)); });
   handle('sentinel:command-put-back', () => putBackCommand());
-  handle('sentinel:set-defense', (enabled) => { lock.guard('defense off', !enabled); store.set('defense', Boolean(enabled)); if (enabled) defense.restart(); else defense.stop('Turned off'); return { ...defense.status(), enabled: Boolean(enabled) }; });
+  handle('sentinel:set-defense', (enabled) => { lock.guard('defense off', !enabled); store.set('defense', Boolean(enabled)); if (enabled) defense.restart(); else defense.stop('Turned off'); runguard.restart(); return { ...defense.status(), enabled: Boolean(enabled) }; });
+  handle('sentinel:set-run-guard', (enabled) => { lock.guard('checking programs as they start off', !enabled); store.set('runGuard', Boolean(enabled)); runguard.restart(); return runGuardStatus(); });
   handle('sentinel:set-exposure-alerts', (enabled) => { lock.guard('exposure alerts off', !enabled); return setExposureAlerts(Boolean(enabled)); });
   handle('sentinel:set-my-sites', (enabled) => { lock.guard('Your sites off', !enabled); return setMySites(Boolean(enabled)); });
   handle('sentinel:my-sites', async () => (ORIGIN && store.get('mySites', true) ? (await apiCall('/api/v1/my-sites')).items || [] : []));
@@ -2073,12 +2132,40 @@ async function boot() {
       fileChecked(item);
       oddstartup.look(item, { signedBy: (file) => defense.signedBy(file) }).then((odd) => { if (odd) defense.suspectStartup(odd); }).catch(() => {});
     },
+    // A program that is running is ended through the run guard, in milliseconds.
+    endRunning: runguard.end,
+    handling: runguard.handling,
     onThreat: (item) => {
       if (item.quarantined) tally('files_quarantined');
       const did = item.actions.map((a) => a.did).filter((d, i, arr) => arr.indexOf(d) === i).join(', ');
-      if (item.suspect) notify(item.badge === 'red' ? 'Sentinel: a startup program is dangerous' :'Sentinel: a startup program looks suspicious', `${item.name}\nNothing was changed. Open Sentinel to quarantine it if you do not recognise it.`, () => showWindow('/app/protection'));
+      // It ran: one window for it. The ransomware guard speaks for a program it stopped or had paused; the run guard for the rest.
+      if (item.how === 'what it did') { /* said in the ransomware guard's window */ }
+      else if (item.stopped && (item.how === 'started' || item.stopped.ended.length + item.stopped.failed.length)) {
+        lastStop = { path: item.path, name: item.name, at: Date.now() };
+        if (!ransom || !ransom.ended(item)) tellStopped(item);
+      }
+      else if (item.suspect) notify(item.badge === 'red' ? 'Sentinel: a startup program is dangerous' :'Sentinel: a startup program looks suspicious', `${item.name}\nNothing was changed. Open Sentinel to quarantine it if you do not recognise it.`, () => showWindow('/app/protection'));
       else notifyAboutFile(item.path, `Sentinel stopped ${item.label}`, `${item.name}\n${did || 'Flagged'}`, () => showWindow('/app/protection'));
       push('sentinel:defense-threat', item);
+    }
+  });
+
+  runguard.init({
+    enabled: runGuardOn,
+    listen: (handler) => browsers.guardListen(handler),
+    tell: (line) => browsers.guardTell(line),
+    check: (file, publisher) => defense.checkRunning(file, publisher),
+    stop: (item) => defense.stopAndQuarantine(item),
+    note: (entry) => defense.note(entry),
+    folders: () => [app.getPath('downloads'), app.getPath('desktop'), app.getPath('temp'), ...saveFolders],
+    ownFolders: () => [path.dirname(process.execPath), updater.cacheDir()],
+    dataDir: app.getPath('userData'),
+    log: appLog,
+    onChange: () => push('sentinel:defense', defense.status()),
+    onAsk: ({ item, seconds, answer, unanswered }) => {
+      ranWaiting.push({ mode: 'ran-ask', file: item.path, until: Date.now() + seconds * 1000, ask: { answer, unanswered },
+        data: { name: item.name, why: String(item.reason || ''), folder: path.basename(path.dirname(item.path)), ...(item.held ? { held: '1' } : {}), ...(item.signedBy ? { by: item.signedBy } : {}) } });
+      nextRan();
     }
   });
 
@@ -2329,7 +2416,7 @@ app.whenReady().then(() => {
   });
 });
 
-app.on('before-quit', () => { if (!primary) return; quitting = true; heartbeat(true); try { require('fs').unlinkSync(runningFile()); } catch { /* none */ } snip.close(); globalShortcut.unregisterAll(); clipwatch.stop(); defense.stop(null, true); downloads.stop(null, true); windowsScan.close(); watch.stop(null, true); overlay.destroy(); if (browserWatcher) browserWatcher.stop(); server.stop(); });
+app.on('before-quit', () => { if (!primary) return; quitting = true; heartbeat(true); try { require('fs').unlinkSync(runningFile()); } catch { /* none */ } snip.close(); globalShortcut.unregisterAll(); clipwatch.stop(); defense.stop(null, true); runguard.stop(); downloads.stop(null, true); windowsScan.close(); watch.stop(null, true); overlay.destroy(); if (browserWatcher) browserWatcher.stop(); server.stop(); });
 app.on('window-all-closed', (event) => event.preventDefault());
 app.on('activate', () => showWindow());
 

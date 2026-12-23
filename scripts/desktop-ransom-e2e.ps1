@@ -33,9 +33,24 @@ Start-Process $Installer -ArgumentList '/S' -Wait
 $exe = "$env:LOCALAPPDATA\Programs\Sentinel\Sentinel.exe"
 Say "installed -> $((Get-Item $exe).VersionInfo.ProductVersion)"
 New-Item -ItemType Directory -Force $data | Out-Null
-[IO.File]::WriteAllText("$data\settings.json", '{"liveScanning":false,"openAtLogin":false}')
+[IO.File]::WriteAllText("$data\settings.json", '{"liveScanning":false,"openAtLogin":false,"ransomGuard":false,"runGuard":false}')
 if (-not (StartSentinel)) { Check 'start' $false 'the installed app did not start'; Shot 'not-started'; exit 1 }
-[void](Until 60 { (Info 'info()').ransomGuard.active })
+
+# What both guards cost together at rest: the one helper process and all of Sentinel, a minute without them and a minute with.
+function Helper { $ids = @(Get-Process Sentinel -ErrorAction SilentlyContinue | ForEach-Object { $_.Id }); return @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" | Where-Object { $ids -contains $_.ParentProcessId } | ForEach-Object { Get-Process -Id $_.ProcessId -ErrorAction SilentlyContinue }) }
+function Cost($name) {
+  Start-Sleep 45
+  $h = @(Helper); $a = ($h | Measure-Object CPU -Sum).Sum; $s = (Get-Process Sentinel | Measure-Object CPU -Sum).Sum
+  Start-Sleep 60
+  $h = @(Helper); $r = [pscustomobject]@{ Helpers = $h.Count; Ms = [int](1000 * (($h | Measure-Object CPU -Sum).Sum - $a)); AppMs = [int](1000 * ((Get-Process Sentinel | Measure-Object CPU -Sum).Sum - $s)); Mb = [int](($h | Measure-Object PrivateMemorySize64 -Sum).Sum / 1MB) }
+  Say "cost, $($name): $($r.Helpers) helper process(es), $($r.Ms) ms of processor time in 60 s and $($r.Mb) MB private; Sentinel itself $($r.AppMs) ms"
+  return $r
+}
+$without = Cost 'both guards off' | Select-Object -Last 1
+[void](Info 'setRansomGuard(true)'); [void](Info 'setRunGuard(true)')
+[void](Until 60 { $i = Info 'info()'; $i.ransomGuard.active -and $i.runGuard.active })
+$with = Cost 'both guards on' | Select-Object -Last 1
+Check 'cost-of-both' ($with.Helpers -eq $without.Helpers -and $with.Ms - $without.Ms -lt 600 -and $with.Mb - $without.Mb -lt 40) "both guards add $($with.Ms - $without.Ms) ms of processor time a minute (under 1% of one core is the limit) and $($with.Mb - $without.Mb) MB, in the same $($with.Helpers) helper process"
 $s = (Info 'info()').ransomGuard
 Check 'guard-on' ($s.active -and $s.enabled) "status: $($s | ConvertTo-Json -Compress)"
 $there = @($decoys | Where-Object { (Test-Path -LiteralPath $_) -and ((Get-Item -LiteralPath $_ -Force).Attributes -band [IO.FileAttributes]::Hidden) })
@@ -51,6 +66,43 @@ Start-Sleep 1
 foreach ($t in 'light', 'dark') { [void](Cdp '127.0.0.1:4782' "(document.documentElement.setAttribute('data-theme', '$t'), 1)"); Start-Sleep 1; Shot "settings-$t" }
 $row = (Cdp '127.0.0.1:4782' "(document.querySelector('#ransom-guard') || {}).innerText || ''").value
 Check 'settings-row' ($row -match 'decoy') "Settings says: $($row -replace '\s+', ' ')"
+
+# One program that sets off both guards: one answer, one line in the log, one window.
+function Fresh($path) { New-Item -ItemType Directory -Force (Split-Path $path) | Out-Null; [IO.File]::WriteAllBytes($path, [IO.File]::ReadAllBytes($tool) + [Text.Encoding]::ASCII.GetBytes("#$(Get-Random)")) }
+function Lines($path) { return @((Info 'defense()').ledger | Where-Object { $_.path -eq $path }) }
+function Alive($path) { return @(Get-CimInstance Win32_Process | Where-Object { $_.ExecutablePath -eq $path }).Count }
+function CloseCard { [void](Cdp 'guard.html' "window.sentinelDesktop.guardAction('dismiss'), 1"); Start-Sleep 1 }
+function Card { return [string](Cdp 'guard.html' "location.search + ' ' + document.body.innerText.replace(/\s+/g, ' ')").value }
+#   Known bad, run from a folder where programs are not held, scrambling as fast as it can and then at an ordinary pace:
+#   whichever guard is first, the other one adds nothing.
+foreach ($pace in '0', '20') {
+  $work = "$docs\sentinel-both-$pace"; & $tool seed $work 400
+  $both = "$env:APPDATA\Both$pace\both$pace.exe"; Fresh $both
+  $said = [string](node (Join-Path $PSScriptRoot 'e2e-fingerprint.js') "$data\sentinel.db" $both)
+  Start-Process $both -ArgumentList 'noise-beside', "`"$work`"", $pace -WindowStyle Hidden
+  $gone = Until 30 { -not (Test-Path $both) -and (Alive $both) -eq 0 }
+  Start-Sleep 6
+  $n = @(Get-ChildItem $work -Recurse -Filter *.k3y9).Count; $l = @(Lines $both); $card = Card
+  Shot "both-$pace"
+  CloseCard; Start-Sleep 8; $more = Card
+  Check "both-known-$pace" ($said -match 'written: 1' -and $gone -and $l.Count -eq 1 -and $l[0].quarantined -and $card -match "both$pace\.exe" -and $card -notmatch 'state=(paused|over|unknown)' -and $more -notmatch 'both|unknown' -and @((Info 'info()').ransomGuard.held).Count -eq 0) "files changed $n of 400; ended and quarantined $gone; lines in the Defense log $($l.Count) ($($l[0].label)); the window: $card; after closing it: '$more'"
+  CloseCard
+}
+#   Only suspicious: asked about as it starts, the person lets it run, then it scrambles files.
+$work = "$docs\sentinel-both-ask"; & $tool seed $work 400
+$both = "$env:LOCALAPPDATA\Temp\askboth\Photo helper.exe"; Fresh $both
+node -e "const fs=require('fs');fs.appendFileSync(process.argv[1], require(process.argv[2]).fakeStealerExe())" $both (Join-Path $PSScriptRoot '..\tests\fixtures.js')
+Start-Process $both -ArgumentList 'noise-beside', "`"$work`"", '20' -WindowStyle Hidden
+$asked = Until 30 { (Card) -match 'mode=ran-ask' }; Start-Sleep 2
+$n0 = @(Get-ChildItem $work -Recurse -Filter *.k3y9).Count; Shot 'both-asked'
+[void](Press 'Let it run')
+$caught = Until 30 { (Card) -match 'mode=ransom' -and (Card) -match 'Sentinel paused Photo helper\.exe' }
+$n = @(Get-ChildItem $work -Recurse -Filter *.k3y9).Count; Shot 'both-paused'
+[void](Press 'Stop it'); $gone = Until 40 { -not (Test-Path $both) -and (Alive $both) -eq 0 }
+Start-Sleep 3; $card = Card; $l = @(Lines $both)
+CloseCard; Start-Sleep 5; $more = Card
+Check 'both-let-run' ($asked -and $n0 -eq 0 -and $caught -and $gone -and $l.Count -eq 1 -and $l[0].label -eq 'Ransomware' -and $l[0].quarantined -and $card -match 'is stopped' -and $more -notmatch 'Photo helper') "asked as it started: $asked, files changed while it waited: $n0; let run, then paused: $caught after $n of 400 files; stopped $gone; lines in the Defense log $($l.Count) ($($l[0].kind), $($l[0].label)); the window: $card; after closing it: '$more'"
+CloseCard
 
 # A program nobody knows scrambles files in the test folder.
 $bad = "$env:LOCALAPPDATA\stranger\stranger.exe"

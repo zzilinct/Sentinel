@@ -296,7 +296,7 @@ test('defense: an unsigned program with strong evidence is still stopped, and "p
     // The same response code must never run for a yellow verdict.
     const src = read('desktop/src/defense.js');
     const yellow = src.indexOf("if (worst.badge === 'yellow')");
-    assert.ok(yellow > 0 && yellow < src.indexOf('const entryId = record({ kind: \'threat\''), 'yellow returns before any response');
+    assert.ok(yellow > 0 && yellow < src.indexOf('return stopAndQuarantine(item, stat)'), 'yellow returns before any response');
     assert.match(src.slice(yellow, yellow + 260), /kind: 'noted'[\s\S]*return item;/);
   } finally {
     defense._test.setSigner(null);

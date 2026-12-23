@@ -17,7 +17,7 @@ const standIn = `(() => {
   const info = { version: '1.20.0', platform: 'win32', embeddedServer: true, liveMode: 'fast', autoScan: true, openAtLogin: true,
     live: { supported: true, enabled: true, active: false }, downloads: { active: true, folder: 'C:\\\\Users\\\\Sam\\\\Downloads' },
     defense: { supported: true, active: true, watched: ['Downloads'] }, mySites: true, scanMenu: { supported: true, enabled: false },
-    clipboardCheck: true, commandShield: true, walletGuard: false, remoteGuard: { supported: true, enabled: true, trusted: [] }, ransomGuard: { supported: true, enabled: true, active: true, folders: 6, decoys: 3, windowsGuard: false, held: [], allowed: [] },
+    clipboardCheck: true, commandShield: true, walletGuard: false, remoteGuard: { supported: true, enabled: true, trusted: [] }, runGuard: { supported: true, enabled: true, active: true, holds: true, reason: null }, ransomGuard: { supported: true, enabled: true, active: true, folders: 6, decoys: 3, windowsGuard: false, held: [], allowed: [] },
     snip: { supported: true, enabled: true, registered: true, key: 'ctrl-shift-s', keys: [{ id: 'ctrl-shift-s', label: 'Ctrl + Shift + S' }] },
     chatSafety: { supported: true, enabled: false }, textSafety: { supported: true, enabled: false }, exposureAlerts: false, weekRecap: true,
     update: { status: 'current', supported: true }, marksLevel: 'all', warningsLevel: 'all' };

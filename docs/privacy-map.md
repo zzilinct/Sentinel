@@ -85,10 +85,11 @@ On the person's own computer (Windows app, `%APPDATA%\Sentinel`), never sent:
 | Account, settings, scan history, trusted and blocked sites (the app's own server database) | As in the hosted table below; the database never leaves the computer |
 | `logs/watch.log`: time, browser, verdict and address of each checked page, without the part after `?` or `#`. Never a private window, never a hovered link | Rolling, emptied past 512 KB |
 | Ransomware guard: programs you let go on (path, size and date), a program it paused until you answer (path, process number, how many files). Never a file or folder name; the 512 bytes it looks at in a changed file are dropped at once. Never sent | The first until you choose Ask again, the second until you answer |
-| Up to three hidden decoy files in Documents, Pictures and Desktop | Until the ransomware guard is switched off or Sentinel is uninstalled |
+| Up to three hidden decoy files (`!Sentinel decoy, safe to ignore.rtf`, 331 bytes, the text says what it is), one each in Documents, Pictures and Desktop. None in a folder OneDrive, Dropbox, Google Drive, iCloud or a similar program syncs, and none while Windows' own Controlled folder access is on. A person can see one by showing hidden files, and can delete it | Until the ransomware guard is switched off or Sentinel is uninstalled |
 | `logs/app.log`, the server's log | Rolling, 1 MB and 2 MB |
 | Exposure alerts: a keyed hash of each site and calendar day | 14 days; alerts 30 days. Off until turned on |
 | Your sites: a hashed day count per site, then the plain site name after three days in a month | Until removed. On by default, only on the computer's own server, never sent |
+| Run guard (`runguard-known.json`): the place, size and dates of each unknown program it checked as it started and found clean. Its fingerprint is compared with the app's own list on this computer | 60 days after it was last checked. On by default |
 | Week counters (numbers only) | 35 days |
 | Which minutes live scanning ran (no addresses) | 8 days |
 | Accounts file repair copies | 7 days |

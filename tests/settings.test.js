@@ -26,7 +26,7 @@ const groups = [...between('const SETTING_GROUPS = [', '];').matchAll(/\['([\w-]
 const fn = (name) => between(`function ${name}(`, '\n  }\n');
 
 // Every choice the Windows app takes. Each one is saved from Settings and nowhere else.
-const SETTERS = ['setLiveMode', 'setAutoScan', 'setDownloadProtection', 'setDefense', 'setMySites', 'setScanMenu', 'setOpenAtLogin',
+const SETTERS = ['setLiveMode', 'setAutoScan', 'setDownloadProtection', 'setDefense', 'setRunGuard', 'setMySites', 'setScanMenu', 'setOpenAtLogin',
   'setClipboardCheck', 'setCommandShield', 'setWalletGuard', 'setRemoteGuard', 'setRansomGuard', 'setSnip', 'setChatSafety', 'setTextSafety',
   'setExposureAlerts', 'setWeekRecap'];
 // The "New in Sentinel" cards may turn one on (never off), as the person answers them.

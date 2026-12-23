@@ -77,7 +77,9 @@ const fileKey = (file) => { try { const s = fs.statSync(file); return `${s.size}
 
 /**
  * `deps`: helper (ransomListen, ransomTell of browsers.js), store, dirs() -> { watch, decoys }, me (Sentinel.exe),
- * signedBy(file), stopProgram(file, about) (defense.js), endTree(pid), ask(mode, data), onChange(), log(text).
+ * signedBy(file), stopProgram(file, about) (defense.js: one response and one line in the log, whichever guard asks),
+ * alive(pid), endTree(pid), stoppedNow(file) (what the run guard stopped a moment ago, this file or any),
+ * ask(mode, data, file), onChange(), log(text), graceMs.
  */
 function create(deps) {
   let state = { active: false, reason: 'Starting', folders: 0, decoys: 0 };
@@ -124,10 +126,17 @@ function create(deps) {
     if (m.what === 'gone') { held = held.filter((h) => h.who !== m.value); return keep(); }
     if (m.what === 'total') return deps.log(`ransomware guard: ${m.value} file(s) damaged before the pause took hold`);
     if (m.what === 'wrong') { held = held.filter((h) => !h.pids.includes(Number(m.value))); keep(); return set({}); }
-    if (m.what === 'unknown') { deps.log(`ransomware guard: ${m.value} file(s) damaged, program not found`); return deps.ask('ransom', { state: 'unknown', files: m.value }); }
+    if (m.what === 'unknown') {
+      // Gone already? Then the run guard may be stopping it this very moment, and will know which one it was.
+      await new Promise((resolve) => setTimeout(resolve, deps.graceMs ?? 2000));
+      const s = deps.stoppedNow();
+      deps.log(`ransomware guard: ${m.value} file(s) damaged, ${s ? 'by a program the run guard stopped' : 'program not found'}`);
+      return s ? deps.ask('ransom', { state: 'ended', files: m.value, name: s.name }, s.path) : deps.ask('ransom', { state: 'unknown', files: m.value });
+    }
     if (!['paused', 'over', 'sync', 'cannot'].includes(m.what)) return undefined;
     deps.log(`ransomware guard: ${m.what} ${m.name}, ${m.files} file(s)${m.decoy ? ' and a decoy' : ''}, ${m.ms} ms after the first (${m.how})`);
     if (m.what === 'sync' || m.what === 'cannot') return deps.ask('ransom', { state: m.what, files: m.files, name: m.name });
+    if (m.what === 'over' && deps.stoppedNow(m.path)) return deps.ask('ransom', { state: 'ended', files: m.files, name: m.name, ...(m.decoy ? { decoy: '1' } : {}) }, m.path);
     held = [...held.filter((h) => h.who !== m.who), m];
     keep();
     set({});
@@ -136,25 +145,27 @@ function create(deps) {
     if (!held.includes(m)) return undefined;       // answered, or found innocent, meanwhile
     if (certain(m, publisher)) {
       const r = await stop(m.pids[0]);
-      return deps.ask('ransom', { state: r.ok ? 'ended' : m.what, files: m.files, name: m.name, pid: m.pids[0] });
+      return deps.ask('ransom', { state: r.ok ? 'ended' : m.what, files: m.files, name: m.name, pid: m.pids[0], decoy: '1' }, m.path);
     }
-    return deps.ask('ransom', { state: m.what, files: m.files, name: m.name, pid: m.pids[0], ...(publisher ? { publisher } : {}), ...(HOSTS.test(m.name) ? { host: '1' } : {}) });
+    return deps.ask('ransom', { state: m.what, files: m.files, name: m.name, pid: m.pids[0], ...(publisher ? { publisher } : {}), ...(HOSTS.test(m.name) ? { host: '1' } : {}) }, m.path);
   }
 
   /** "Stop it": every process of it is ended; an unsigned program goes to quarantine too. */
   async function stop(pid) {
     const m = held.find((h) => h.pids.includes(Number(pid)));
     if (!m) return { ok: false };
-    let ok = true;
-    for (const p of m.pids) ok = await deps.endTree(p) && ok;
+    m.stopping = true;
+    if (m.publisher === undefined) m.publisher = await Promise.resolve(deps.signedBy(m.path)).catch(() => null);
     let quarantined = false;
     if (!m.publisher && !HOSTS.test(m.name)) {
       try {
         const r = await deps.stopProgram(m.path, { label: 'Ransomware', threat: 'ransomware', reason: `It was scrambling files on this computer (${m.files} before Sentinel paused it)` });
         quarantined = Boolean(r.quarantined);
-        ok = ok || quarantined || r.actions.some((a) => a.did === 'ended process');
       } catch (err) { deps.log(`ransomware guard: could not quarantine it: ${err.code || err.message}`); }
     }
+    let ok = true;
+    for (const p of m.pids) if (deps.alive(p)) ok = await deps.endTree(p) && ok;
+    m.stopping = false;
     deps.log(`ransomware guard: ending ${m.name} ${ok ? 'worked' : 'did not work'}${quarantined ? ', quarantined' : ''}`);
     if (ok) { held = held.filter((h) => h !== m); keep(); }
     set({});
@@ -174,8 +185,23 @@ function create(deps) {
     return { ok: true };
   }
 
+  /**
+   * The run guard stopped this program (defense.js onThreat). True when it was paused here too: then this guard's
+   * window says what happened, and nobody else's.
+   */
+  function ended(item) {
+    const m = held.find((h) => h.path.toLowerCase() === item.path.toLowerCase());
+    if (!m || (item.stopped && item.stopped.failed.length)) return false;
+    if (m.stopping) return true;   // the same response, asked for here: said where it was asked
+    held = held.filter((h) => h !== m);
+    keep();
+    set({});
+    deps.ask('ransom', { state: 'ended', files: m.files, name: m.name, ...(m.decoy ? { decoy: '1' } : {}) }, m.path);
+    return true;
+  }
+
   return {
-    start, stop, allow,
+    start, stop, allow, ended,
     /** Off: nothing is watched, paused programs go on, and the decoys are gone. */
     async off() {
       turn++;

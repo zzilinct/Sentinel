@@ -133,10 +133,25 @@ add-on involved:
 - **No sign-up.** The embedded server issues the computer its own account on
   first start (`POST /api/v1/auth/device`, loopback only, enabled only by the
   desktop app), so download protection and defense are on from the first minute.
-- **Defense.** `desktop/src/defense.js` watches Downloads, Desktop, Temp and
-  Startup plus Run keys and scheduled tasks. A flagged program is quarantined
-  at once (a move, reversible), any process running from it is ended, and the
-  entries that would relaunch it are removed. No kernel driver: it runs beside
+- **Run guard.** `desktop/src/runguard.js` checks programs as they start, from
+  anywhere: a USB stick, Temp, a chat app's folder, a download opened before its
+  scan ends. Windows' own programs, Program Files and signed programs run
+  untouched. An unsigned new one from a risky place waits up to 3 seconds while
+  it is checked (Windows 11). Proof ends it, with what it started, and
+  quarantines its file; a suspicion asks. It has no driver, so it cannot stop
+  everything: a program running as administrator, code inside a trusted
+  program, or malware nothing recognises gets past it. Keep Windows Security on.
+  Measured in CI by `scripts/desktop-runguard-e2e.ps1`.
+- **Ransomware guard.** `desktop/src/ransomguard.js` notices a program turning
+  documents and pictures into something that cannot be opened, pauses it and
+  asks. It runs in the same helper process as the run guard and stops a program
+  the same way, so one program gives one window and one line in the Defense log.
+  It cannot pause a program running as administrator, and some files are lost
+  before it is sure.
+- **Defense.** `desktop/src/defense.js` watches Downloads, Desktop, Startup and
+  the browsers' save folders, plus the Run keys. A dangerous new program is quarantined
+  at once (a move, reversible) and any process running from it is ended. What
+  starts with Windows is changed only when the person says so. No kernel driver: it runs beside
   the system antivirus. Malware-side tests run in the `sentinel-lab`
   VirtualBox VM, never on a developer's machine. Last run there (1.4.4, a
   harmless program carrying the test suite's inert marker, started and given
