@@ -1,0 +1,17 @@
+name: Diagnose the first look
+on:
+  push:
+    branches: ['wip/r1230-firstread']
+permissions:
+  contents: read
+jobs:
+  look:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        copy: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - shell: powershell
+        run: ./scripts/diag/first-look-all.ps1
