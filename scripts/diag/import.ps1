@@ -33,8 +33,8 @@ $pd = "$env:TEMP\probe"; New-Item -ItemType Directory -Force $pd, "$env:TEMP\sdb
 Start-Sleep 8
 $env:DIAG_VARIANT = $Variant; $env:DB_PATH = "$env:TEMP\sdb\sentinel.db"
 "PROBES import starts $([DateTime]::UtcNow.ToString('HH:mm:ss')) $Variant"
-node scripts/diag/import.js
+node scripts/diag/import.js; $code = $LASTEXITCODE
 "PROBES import ended $([DateTime]::UtcNow.ToString('HH:mm:ss'))"
 Start-Sleep 25
 [Probe]::Slow.ToArray() | ForEach-Object { "SLOW $_" }
-exit 0
+exit $code
