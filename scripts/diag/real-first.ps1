@@ -34,15 +34,43 @@ public class K {
   }
 }
 '@
-$dbg = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
-"CDB $(Test-Path $dbg)"
+Add-Type -TypeDefinition @'
+using System; using System.IO; using System.Threading; using System.Diagnostics; using System.Collections.Concurrent; using System.Runtime.InteropServices;
+public class Probe {
+  [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern int GetWindowText(IntPtr h, System.Text.StringBuilder s, int n);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+  public static ConcurrentQueue<string> Slow = new ConcurrentQueue<string>();
+  public static ConcurrentDictionary<string, string> Busy = new ConcurrentDictionary<string, string>();
+  public static void Run(string name, Action a) {
+    var t = new Thread(() => { while (true) { var w = Stopwatch.StartNew(); var at = DateTime.UtcNow; string e = ""; try { a(); } catch (Exception x) { e = " " + x.GetType().Name; }
+      if (w.ElapsedMilliseconds > 700) Slow.Enqueue(name + " began " + at.ToString("HH:mm:ss.fff") + " took " + w.ElapsedMilliseconds + " ms" + e); Thread.Sleep(60); } }) { IsBackground = true }; t.Start();
+  }
+  public static void Start(string dir, string log) {
+    string old = Path.Combine(dir, "probe-old.txt"); File.WriteAllText(old, "x"); IntPtr r;
+    Run("clock only", () => {});
+    Run("read an old file", () => File.ReadAllText(old));
+    Run("write a new file", () => { var f = Path.Combine(dir, Guid.NewGuid() + ".txt"); File.WriteAllText(f, "x"); File.Delete(f); });
+    Run("list a folder", () => Directory.GetFiles(dir));
+    Run("read Sentinel's log", () => { if (File.Exists(log)) using (var f = new FileStream(log, FileMode.Open, FileAccess.Read, FileShare.ReadWrite)) f.ReadByte(); });
+    Run("read a system library", () => { using (var f = File.OpenRead(Environment.SystemDirectory + "\\oleacc.dll")) f.ReadByte(); });
+    Run("registry", () => { using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey("SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion")) k.GetValue("ProductName"); });
+    Run("message the front window", () => SendMessageTimeout(GetForegroundWindow(), 0, IntPtr.Zero, IntPtr.Zero, 0, 30000, out r));
+    Run("start a program", () => { using (var q = Process.Start(new ProcessStartInfo(Environment.SystemDirectory + "\\where.exe", "where.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true })) q.WaitForExit(); Thread.Sleep(400); });
+    Run("name lookup", () => { System.Net.Dns.GetHostAddresses("github.com"); Thread.Sleep(400); });
+  }
+}
+'@
+$logPath = Get-ChildItem $data -Recurse -Filter watch.log -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+$pd = "$env:TEMP\probe"; New-Item -ItemType Directory -Force $pd | Out-Null
+[Probe]::Start($pd, "$logPath")
 Start-Process msedge -ArgumentList '--no-first-run', '--start-maximized', '"https://duckduckgo.com/?q=paypal+login+help&ia=web"'
 Start-Sleep 12
 $p = Get-Process msedge | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
 $h = $p.MainWindowHandle
 [K]::SetForegroundWindow($h) | Out-Null
 # A second, unrelated reader, loaded and waiting: it asks the same thing at the same moment.
-$go = "$env:TEMP\go"; $dir = "$env:TEMP\dumps"; New-Item -ItemType Directory -Force $dir | Out-Null
+$go = "$env:TEMP\go"
 $other = Start-Job -ArgumentList ([long]$h), $go { param($h, $go)
   Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes; $AE = [System.Windows.Automation.AutomationElement]
   $cond = New-Object System.Windows.Automation.PropertyCondition($AE::ClassNameProperty, 'OmniboxViewViews')
@@ -58,24 +86,11 @@ New-Item $go -ItemType File | Out-Null
 [K]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero); [K]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero)
 $t0 = [Diagnostics.Stopwatch]::StartNew()
 "TAP $([DateTime]::UtcNow.ToString('HH:mm:ss.fff')), readers $($readers -join ' ')"
-$dumped = $false
-while ($t0.ElapsedMilliseconds -lt 20000) {
-  $done = [bool]((& $log) -match 'first look')
-  "ASK at $($t0.ElapsedMilliseconds) ms, first look done: $done, other reader: $($other.State)"
-  [K]::Ask($ids) | ForEach-Object { "  WIN $_" }
-  if (($done -or $Mode -ne 'on') -and $other.State -ne 'Running') { break }
-  if (-not $dumped -and $t0.ElapsedMilliseconds -gt 1800 -and (Test-Path $dbg)) {
-    $dumped = $true
-    foreach ($id in @($p.Id) + $readers + @(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' AND ParentProcessId=$PID" | ForEach-Object { $_.ProcessId })) {
-      & $dbg -pv -p $id -c ".dump /mA $dir\$id.dmp; qd" | Out-Null; "DUMPED $id at $($t0.ElapsedMilliseconds) ms" }
-  }
-  Start-Sleep -Milliseconds 300
-}
-Start-Sleep 5
+Start-Sleep 24
 Receive-Job $other
 & $log | ForEach-Object { "WATCH $_" }
-Get-ChildItem $dir -Filter *.dmp | ForEach-Object {
-  "STACKS $($_.BaseName) $(if ($_.BaseName -eq $p.Id) { 'Edge' } elseif ($readers -contains [int]$_.BaseName) { 'Sentinel reader' } else { 'other reader' })"
-  & $dbg -z $_.FullName -y 'srv*C:\sym*https://msdl.microsoft.com/download/symbols' -c '~*kc 30; q' | Where-Object { $_ -match '^\s*\.?\s*\d+\s+Id:|!|^[0-9a-f]+ ' } | ForEach-Object { "  STACK $_" }
-}
+[Probe]::Slow.ToArray() | ForEach-Object { "SLOW $_" }
+$st = Get-MpComputerStatus; "DEFENDER real time $($st.RealTimeProtectionEnabled), cloud $((Get-MpPreference).MAPSReporting), wait $((Get-MpPreference).CloudExtendedTimeout)"
+$since = (Get-Date).AddMinutes(-2)
+foreach ($l in 'Microsoft-Windows-Windows Defender/Operational', 'System', 'Application') { Get-WinEvent -FilterHashtable @{ LogName = $l; StartTime = $since } -ErrorAction SilentlyContinue | ForEach-Object { "EVENT $($_.TimeCreated.ToUniversalTime().ToString('HH:mm:ss.fff')) $($_.ProviderName) $($_.Id) $((($_.Message -split "`n")[0]).Trim())" } }
 exit 0
