@@ -16,7 +16,7 @@ const WATCH = `(() => {
   const look = () => {
     const links = [...document.querySelectorAll('.side__nav > *, .side__search, .side__foot > button')];
     if (document.querySelector('.side__foot') && links.length && document.readyState !== 'loading') {
-      const now = { links: Object.fromEntries(links.map((e, i) => [i + ' ' + e.textContent.trim().slice(0, 20), y(e)])),
+      const now = { links: Object.fromEntries(links.map((e, i) => [i + ' ' + (e.getAttribute('href') || e.className), y(e)])),
         parts: { logo: h('.side .logo'), badge: h('.model-badge'), search: h('.side__search'), nav: h('.side__nav'), foot: h('.side__foot') } };
       log.frames++;
       if (!log.first) log.first = now;

@@ -15,7 +15,7 @@ const SPY = `(() => {
   if (start) document.startViewTransition = (draw) => {
     const n = ++__vt.n, vt = start(draw);
     __vt.state = 'starting';
-    vt.ready.then(() => { if (n === __vt.n) { __vt.state = 'running'; __vt.at = performance.now(); } }, () => {});
+    vt.ready.then(() => { if (n === __vt.n) { __vt.state = 'running'; __vt.at = performance.now(); } }, (e) => { __vt.why = String(e); });
     const over = () => { if (n === __vt.n) __vt.state = 'over'; };
     vt.finished.then(over, over);
     return vt;
@@ -52,7 +52,7 @@ module.exports = async function checkLookPress() {
           await open();
           await ev('window.__hold = null; window.__pressed = null; true');
           await change();
-          if (!(await until(browser, s, "__vt.state === 'running'", 5000))) { lines.push(`+${delay} ms: the change never ran`); break; }
+          if (!(await until(browser, s, "__vt.state === 'running'", 5000))) { lines.push(`+${delay} ms: the change never ran: ${JSON.stringify(await ev('({ ...__vt, accent: document.documentElement.dataset.accent, on: document.documentElement.className })'))}`); break; }
           await sleep(delay);
           await ev(`window.__hold = ${JSON.stringify(target)}; true`);
           await clickSel(browser, s, target);

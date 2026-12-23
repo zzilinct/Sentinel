@@ -452,14 +452,14 @@ body:has(.nav) .trio { display: grid; gap: 40px; margin-top: 30px; background: n
   .colour__view .demo-row { padding: 10px 12px; }
   .colour__view .btn { margin-top: 0; }
 }
-}
 
 /* The change itself. A pick opens the new colour as a circle from the gem; gold comes back as a band of light sweeping
    down the page. Both are the browser's view transition: the page in its new colour, live, and the old colour's picture
    coming off it (boot.js SentinelOpen), nothing laid out per frame. */
 html.vt-pick::view-transition-old(root) { animation: look-in .72s cubic-bezier(.16, 1, .3, 1) both; }
 html.vt-gold::view-transition-old(root) { animation: gold-down .9s cubic-bezier(.65, 0, .35, 1) both; }
-@keyframes gold-down { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(100% 0 0 0); } }
+/* A pixel ahead of the gold, or the old picture's edge, rounded to whole pixels, covers the band's own bright line. */
+@keyframes gold-down { from { clip-path: inset(1px 0 0 0); } to { clip-path: inset(calc(100% + 1px) 0 0 0); } }
 /* The band's lower edge rides the edge of the gold, with the same curve and time. */
 .gold-band { position: fixed; inset: 0 0 auto; z-index: 500; height: 34vh; pointer-events: none; transform: translateY(-100%);
   background: linear-gradient(180deg, transparent, rgb(var(--gold-rgb) / .08) 60%, rgb(var(--gold-rgb) / .3));
