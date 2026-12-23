@@ -68,6 +68,11 @@ test('a mark stands beside the title\'s words, not at the end of a link as wide 
   assert.equal(titleWidth('AirPods 5 Discover the magic of Active Noise Cancellation. Learn more', 251, 79), 0);
   assert.equal(titleWidth('Some page https://unrelated.example', 300, 70), 0, 'a site name that cannot be told from the title');
   assert.equal(titleWidth('', 300, 27), 0);
+  // A long title in a column as wide as the other results' links (drawn 592 px): still beside its words.
+  const long = 'Send Money, Pay Online or Set Up a Merchant Account - PayPal';
+  assert.equal(titleWidth(long, 628, 27), 0);
+  const got = titleWidth(long, 628, 27, true);
+  assert.ok(got >= 588 && got <= 620, String(got));
 });
 
 test('where a mark goes: on the title\'s line, on whole screen pixels, its word only where there is room', () => {

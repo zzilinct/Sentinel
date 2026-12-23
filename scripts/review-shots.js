@@ -832,6 +832,7 @@ async function liveMarks(send) {
   const overlayCss = overlay.slice(overlay.indexOf('<style>') + 7, overlay.indexOf('</style>'));
   const companionCss = fs.readFileSync(path.join(ROOT, 'extension', 'src', 'content', 'sentinel.css'), 'utf8');
   const html = `<!doctype html><meta charset="utf-8"><style>${overlayCss}</style><style>${companionCss}</style><style>
+    :root { --t-label: 12px; --sans: system-ui, sans-serif; }
     html, body { overflow: visible; height: auto; background: #fff; color: #202124; font: 15px/1.4 system-ui, sans-serif; }
     .bg { padding: 14px 18px; display: inline-block; vertical-align: top; } .bg.dark { background: #202124; color: #e8eaed; }
     .row { display: flex; gap: 6px; align-items: center; margin: 4px 0; } .row i { font-style: normal; width: 70px; font-size: 12px; opacity: .7; }

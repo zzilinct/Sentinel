@@ -208,7 +208,7 @@ const ADVANCE = [[/[ijl'|]/, 222], [/[ ftI.,:;/\\![\]]/, 278], [/[r()\-`"]/, 333
  * ponytail: an estimate, a little wide on purpose (a gap, never a mark on the last letter). The browser's own text
  * boxes would be exact, at one more call to it per result.
  */
-function titleWidth(title, w, h) {
+function titleWidth(title, w, h, column = false) {
   let words = String(title || '').trim();
   // Google: "Title Site name https://address". The site's name is the last words that its address holds too.
   const shown = / https?:\/\/([^\s/]+)/.exec(words);
@@ -224,12 +224,13 @@ function titleWidth(title, w, h) {
     if (!cut) return 0;
     words = all.slice(0, -cut).join(' ');
   } else if (h < 20 || h > 36) return 0;   // one line of title type; anything taller holds more than its title
-  const em = shown ? h * 0.29 : h * 0.77;
+  const em = shown ? h * 0.285 : h * 0.77;
   let sum = 0;
   for (const c of words) { const at = ADVANCE.find(([set]) => set.test(c)); sum += at ? at[1] : 556; }
   const wide = Math.ceil((sum / 1000) * em);
-  // A box about as wide as its words is drawn around them (Bing): it is exact, and the estimate is not.
-  return !shown && wide > w * 0.86 ? 0 : wide;
+  // A box about as wide as its words is drawn around them (Bing): it is exact, and the estimate is not. Unless it is a
+  // column's width, shared by the other results: then a long title only happens to come near it.
+  return !shown && !column && wide > w * 0.86 ? 0 : wide;
 }
 
 /** Marks beside results. Positions arrive in screen pixels and leave relative to the overlay. */
@@ -246,7 +247,7 @@ function setMarks({ marks, checking, epoch, clip, ends }) {
     reason: m.reason || '',
     pending: Boolean(m.pending),
     row: Boolean(m.row),
-    tw: m.row ? 0 : titleWidth(m.title, m.w / scale, m.h / scale),
+    tw: m.row ? 0 : titleWidth(m.title, m.w / scale, m.h / scale, marks.some((o) => o !== m && o.x === m.x && o.w === m.w && o.title !== m.title)),
     k: String(m.k || '').slice(0, 24)
   }));
   if (dryRun && local.length) {
