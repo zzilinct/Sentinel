@@ -75,7 +75,7 @@ function addonDir(profile, id, recorded) {
   if (recorded && path.isAbsolute(recorded)) return recorded;
   if (recorded) return path.join(profile, 'Extensions', recorded);
   try {
-    const versions = fs.readdirSync(path.join(profile, 'Extensions', id)).sort();
+    const versions = fs.readdirSync(path.join(profile, 'Extensions', id)).sort(new Intl.Collator('en', { numeric: true }).compare);   // 1.10 is newer than 1.9
     return versions.length ? path.join(profile, 'Extensions', id, versions[versions.length - 1]) : null;
   } catch { return null; }
 }

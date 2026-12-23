@@ -106,8 +106,9 @@ function fixtureRoots() {
     } },
     default_search_provider_data: { template_url_data: { short_name: 'MyTab', url: 'https://search.mytab-search.net/s?q={searchTerms}' } }
   });
-  writeJson(path.join(chrome, 'Extensions', 'aaaa', '1.0_0', 'manifest.json'), { name: '__MSG_appName__', default_locale: 'en', version: '1.0', update_url: STORE, permissions: ['storage'] });
-  writeJson(path.join(chrome, 'Extensions', 'aaaa', '1.0_0', '_locales', 'en', 'messages.json'), { appname: { message: 'Dark Reader' } });
+  writeJson(path.join(chrome, 'Extensions', 'aaaa', '1.10_0', 'manifest.json'), { name: '__MSG_appName__', default_locale: 'en', version: '1.0', update_url: STORE, permissions: ['storage'] });
+  writeJson(path.join(chrome, 'Extensions', 'aaaa', '1.10_0', '_locales', 'en', 'messages.json'), { appname: { message: 'Dark Reader' } });
+  writeJson(path.join(chrome, 'Extensions', 'aaaa', '1.9_0', 'manifest.json'), { name: 'An older version', version: '1.9' });   // 1.10 is the newer folder
   writeJson(path.join(tmp, 'dev-addon', 'manifest.json'), { name: 'My dev add-on', version: '0.1', permissions: [] });
   writeJson(path.join(chrome, 'Extensions', 'cccc', '2.1_0', 'manifest.json'), {
     name: 'Search Defender', version: '2.1', update_url: 'https://updates.searchdefender.example/crx', permissions: ['cookies'], host_permissions: ['<all_urls>'],
