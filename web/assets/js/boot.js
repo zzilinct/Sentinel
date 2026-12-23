@@ -223,13 +223,6 @@ document.documentElement.classList.add('js');
   // The system setting changed, or another tab chose: this page follows at once.
   if (sys && sys.addEventListener) sys.addEventListener('change', apply);
   addEventListener('storage', function (ev) { if (ev.key === 'sentinel:motion' || ev.key === 'sentinel:scan-effect') apply(); });
-  // A page arriving by a link stays pressable while it is uncovered (sentinel.css, html.vt-arrive).
-  addEventListener('pagereveal', function (ev) {
-    if (!ev.viewTransition || root.dataset.motion === 'off') return;
-    var over = function () { root.classList.remove('vt-arrive'); };
-    root.classList.add('vt-arrive');
-    ev.viewTransition.finished.then(over, over);
-  });
   window.SentinelMotionLevel = { get: get, set: set, scanEffect: scanEffect, setScanEffect: setScanEffect, system: system, control: control, glide: glide };
 })();
 
@@ -240,9 +233,10 @@ document.documentElement.classList.add('js');
  * finishes that one at once, and only the last clears up.
  *
  * While the page is in a view transition the browser gives every press to <html>, whatever lies under the pointer and
- * whatever the pictures' pointer-events, so a press in that time was lost. (Leaving the page out of it, as an arriving page
- * is, does not do here: Chrome 159 then leaves out what is fixed, the bar and the stars, on a page scrolled far down.) So a
- * press finishes the change at once, and its click is handed to what was pressed.
+ * whatever the pictures' pointer-events, so a press in that time was lost. So a press finishes the change at once, and its
+ * click is handed to what was pressed. A page arriving by a link is left out of its own transition instead (sentinel.css,
+ * html.vt-arrive) and takes every press itself, unless it comes back scrolled far down: Chrome 159 then does not draw what is
+ * fixed, the bar and the stars, on a page left out (at 3000 px it did, at 6000 px not: run 51218851332).
  */
 (function () {
   if (!document.startViewTransition) return;
@@ -255,6 +249,13 @@ document.documentElement.classList.add('js');
     vt.finished.then(over, over);
     return vt;
   };
+  addEventListener('pagereveal', function (ev) {
+    var vt = ev.viewTransition;
+    if (!vt || root.dataset.motion === 'off') return;
+    if (scrollY > 2000) now = vt; else root.classList.add('vt-arrive');
+    var over = function () { root.classList.remove('vt-arrive'); if (now === vt) now = null; };
+    vt.finished.then(over, over);
+  });
   var under = function (e) { return document.elementFromPoint(e.clientX, e.clientY); };
   addEventListener('pointerdown', function (e) {
     down = null;

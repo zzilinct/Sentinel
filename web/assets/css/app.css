@@ -37,7 +37,8 @@ body.app::before { opacity: .6; }
 .side__foot .theme-toggle { margin-left: 0; justify-self: start; }
 .side__foot .legal-links { justify-content: flex-start; gap: 4px 12px; padding: 0 8px; font-size: var(--t-label); }
 
-.usage-mini { position: relative; padding: 14px; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.usage-mini { padding: 14px; border-radius: var(--r); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.usage-mini:has(> .skeleton) { position: relative; }
 .usage-mini > .skeleton { position: absolute; inset: 14px; }
 .usage-mini__row { display: flex; justify-content: space-between; font-size: var(--t-note); color: var(--text-2); margin-bottom: 6px; }
 .usage-mini__row b { font-weight: 500; color: var(--text); }

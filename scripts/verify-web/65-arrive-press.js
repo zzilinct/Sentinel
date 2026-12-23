@@ -8,7 +8,7 @@
  *               51190221865), and a press then always lands: so each moment is tried until the animation did run under
  *               the press, and a page where it never ran fails, saying so.
  */
-const { sleep, result, launch, evalIn, openPage, goto, startServer, clickSel } = require('./_shared');
+const { sleep, result, launch, evalIn, openPage, goto, startServer, clickSel, readPng } = require('./_shared');
 
 // Reported out of the page at once, so a press is seen whatever the page does next. Once __hold is set, a press is
 // noted and goes no further: the page stays, and only where the press landed is measured.
@@ -19,11 +19,20 @@ const SPY = `(() => {
     if (e.viewTransition) { vt = 'running'; e.viewTransition.finished.finally(() => { vt = 'over'; }); }
     say({ ev: 'reveal' });
   });
+  // Held still at 600 of its 700 ms, for a photograph.
+  if (sessionStorage.getItem('still')) addEventListener('pagereveal', (e) => { if (e.viewTransition) e.viewTransition.ready.then(() => {
+    document.getAnimations().filter((a) => a.effect && /view-transition/.test(a.effect.pseudoElement || '')).forEach((a) => { a.pause(); a.currentTime = 600; }); say({ ev: 'still' }); }, () => {}); });
+  // When the button went down: a press that ends the animation is still one made during it.
+  let down = 'none', done = false;
+  addEventListener('pointerdown', () => { down = vt; done = false; }, true);
   addEventListener('click', (e) => {
-    if (!window.__hold) return;
-    e.preventDefault(); e.stopImmediatePropagation();
+    if (!window.__hold || done) return;
     const on = e.target;
-    say({ ev: 'press', ok: Boolean(on.closest && on.closest(window.__hold)), on: on.tagName + (on.className && on.className.baseVal === undefined ? '.' + on.className : '') });
+    // A click on the page itself is boot.js's to hand on: lost only if nothing else has it a moment later.
+    if (on === document.documentElement) { setTimeout(() => { if (!done) say({ ev: 'press', ok: false, on: 'HTML', vt: down }); }, 50); return; }
+    done = true;
+    e.preventDefault(); e.stopImmediatePropagation();
+    say({ ev: 'press', vt: down, ok: Boolean(on.closest && on.closest(window.__hold)), on: on.tagName + (on.className && on.className.baseVal === undefined ? '.' + on.className : '') });
   }, true);
 })()`;
 
@@ -107,7 +116,43 @@ module.exports = async function checkArrivePress() {
       result(`arrive-press: ${name}: a press lands`, good, lines);
     };
 
+    // Back to a page left scrolled far down: a press lands there too, and the bar on top is drawn while it is uncovered.
+    const back = async () => {
+      const PRICING = '.nav__links a[href="/pricing"]';
+      const leave = async (still) => {
+        await goto(browser, s, `${server.base}/`, `document.querySelector('${PRICING}')`);
+        // Calm: the bar is compared with itself, so nothing on the page may move by itself.
+        await ev(`localStorage.setItem('sentinel:motion', 'calm'); ${still ? "sessionStorage.setItem('still', '1')" : "sessionStorage.removeItem('still')"}; scrollTo({ top: 9000, behavior: 'instant' }); true`);
+        await sleep(1200);
+        const rest = still && await photo();
+        await clickSel(browser, s, PRICING);
+        await waitFor('/pricing', () => ev("location.pathname === '/pricing' && document.readyState === 'complete'").catch(() => false));
+        await sleep(1200);
+        seen = [];
+        await ev('history.back(); true').catch(() => { /* the page went */ });
+        await waitFor('the home page again', () => seen.some((e) => e.ev === (still ? 'still' : 'reveal')));
+        return rest;
+      };
+      const photo = async () => readPng(Buffer.from((await browser.send('Page.captureScreenshot', { format: 'png' }, s)).data, 'base64'));
+      const rest = await leave(true);
+      await sleep(600);
+      const now = await photo();
+      const at = await ev('scrollY');
+      let gone = 0;
+      for (let y = 15; y < 78; y++) for (let x = 95; x < 1330; x++) if (Math.abs(rest.px[(y * rest.w + x) * rest.bpp + 1] - now.px[(y * now.w + x) * now.bpp + 1]) > 24) gone++;
+      const presses = [];
+      for (let n = 0; n < 8 && !presses.some((p) => p.vt === 'running'); n++) {
+        await leave(false);
+        await sleep(150);
+        presses.push(await press(PRICING));
+      }
+      result('arrive-press: back to a page left far down: its bar is drawn while it is uncovered, and a press lands', at > 6000 && gone < 1000 && presses.every((p) => p.ok) && presses.some((p) => p.vt === 'running'),
+        { at, gone, presses });
+      await ev("localStorage.removeItem('sentinel:motion'); sessionStorage.removeItem('still'); true");
+    };
+
     for (const a of PUBLIC) await arrive(a);
+    await back();
     await panel(PANELS[0]);
 
     const api = (p, body) => ev(`fetch('/api/v1${p}', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: ${JSON.stringify(JSON.stringify(body))} }).then((r) => r.status)`);
