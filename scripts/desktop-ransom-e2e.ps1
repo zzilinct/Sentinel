@@ -41,13 +41,16 @@ Check 'guard-on' ($s.active -and $s.enabled) "status: $($s | ConvertTo-Json -Com
 $there = @($decoys | Where-Object { (Test-Path -LiteralPath $_) -and ((Get-Item -LiteralPath $_ -Force).Attributes -band [IO.FileAttributes]::Hidden) })
 Check 'decoys-placed' ($there.Count -eq $s.decoys -and $there.Count -gt 0) "hidden decoys: $($there.Count), $((Get-Item -LiteralPath $there[0] -Force).Length) bytes each; the app says $($s.decoys)"
 
-# Settings, as a person reads it.
+# Settings, as a person reads it: signed in to this computer's own server with an account made here.
+$r = Cdp '127.0.0.1:4782' "(async () => { const post = (p, b) => fetch(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }).then((x) => x.status); const a = { email: 'ransom-e2e@example.com', password: 'Checkup-Sentinel-2026!' }; return [await post('/api/v1/auth/signup', Object.assign({ firstName: 'Alex', ageConfirmed: true, termsAccepted: true }, a)), await post('/api/v1/auth/login', a)].join(','); })()"
+Check 'signed-in' ($r.value -match ',200$') "sign-up, sign-in: $($r.value)"
 [void](Cdp '127.0.0.1:4782' "(location.href = '/app/settings#ransom-guard', 1)")
 [void](Until 30 { (Cdp '127.0.0.1:4782' "Boolean(document.querySelector('#ransom-guard details'))").value })
 [void](Cdp '127.0.0.1:4782' "(document.querySelector('#ransom-guard details').open = true, document.querySelector('#ransom-guard').scrollIntoView({ block: 'start' }), 1)")
 Start-Sleep 1
 foreach ($t in 'light', 'dark') { [void](Cdp '127.0.0.1:4782' "(document.documentElement.setAttribute('data-theme', '$t'), 1)"); Start-Sleep 1; Shot "settings-$t" }
-Say "settings row: $((Cdp '127.0.0.1:4782' "document.querySelector('#ransom-guard').innerText").value)"
+$row = (Cdp '127.0.0.1:4782' "(document.querySelector('#ransom-guard') || {}).innerText || ''").value
+Check 'settings-row' ($row -match 'decoy') "Settings says: $($row -replace '\s+', ' ')"
 
 # A program nobody knows scrambles files in the test folder.
 $bad = "$env:LOCALAPPDATA\stranger\stranger.exe"
@@ -60,7 +63,7 @@ $n1 = & $scrambled; Start-Sleep 3; $n2 = & $scrambled
 Check 'paused' ($card -and -not $p.HasExited -and $n1 -eq $n2 -and $n1 -lt 40) "files changed: $n1, three seconds later $n2, of 400; still there, paused: $(-not $p.HasExited)"
 Check 'asked' ($words -match 'Sentinel paused stranger\.exe') "the card says: $($words -replace '\s+', ' ')"
 Shot 'card-paused'
-Check 'press-stop' ([bool](Press 'Stop it').value) 'Stop it pressed'
+Check 'press-stop' (Press 'Stop it') 'Stop it pressed'
 $gone = Until 60 { (Cdp 'guard.html' "document.getElementById('title').textContent").value -match 'is stopped' }
 Shot 'card-stopped'
 $p.Refresh()
@@ -70,6 +73,8 @@ Check 'ledger' ($led.Count -eq 1 -and $led[0].quarantined) "Defense log: $(($led
 [void](Press 'What to do now')
 $guide = Until 30 { (Cdp '127.0.0.1:4782' "location.pathname + location.search + '|' + document.querySelectorAll('[data-recover-plan] li').length").value -match 'recover\?happened=locked\|[1-9]' }
 Start-Sleep 2; Shot 'guide'
+$seen = Until 10 { (Cdp '127.0.0.1:4782' "(() => { const li = document.querySelector('.recover__steps li'); const t = li ? li.getBoundingClientRect().top : -1; return t > 0 && t < innerHeight; })()").value -eq $true }
+Check 'guide-on-steps' $seen 'the first step is on screen without scrolling'
 Check 'guide' $guide "the recovery guide opened with its steps: $((Cdp '127.0.0.1:4782' "[...document.querySelectorAll('.recover__steps span')].slice(0, 5).map((x) => x.textContent).join(' / ')").value)"
 
 # Closed without an answer: still paused, and asked again at the next start.

@@ -187,6 +187,9 @@
       draw();
     });
     draw();
+    // Sent here by the app after an infection: the steps are already known, so the page opens on them. After the
+    // app's router has put the new page at its top.
+    if (asked.includes('virus') || asked.includes('locked')) setTimeout(() => { out.style.scrollMarginTop = '110px'; out.scrollIntoView(); }, 60);
   }
 
   window.SentinelRecover = { mount };
