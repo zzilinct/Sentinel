@@ -186,37 +186,78 @@
     </div>
   </section>
 
-  <!-- ========================================================== the mask field -->
-  <!-- Masks float in a hyperspace tunnel that opens as the chapter arrives (momentum.js); a click pushes them, and starts
-       Sentinel checking one made-up scam. The list below is the same masks, for the keyboard and screen readers. The
-       scam pictures are drawn in scripts/galaxy/scenes.js; what the check finds in each is in momentum.js. -->
+  <!-- ===================================================== every scam wears a mask -->
+  <!-- Three everyday messages, one at a time. The button takes the mask off (momentum.js) and the signs lie where the
+       message was. Senders are made up and every address ends in a reserved name; tests/momentum.test.js runs Sentinel's
+       engine on these words, so what they say it finds is what it finds. -->
   <section class="section sec-momentum" id="masquerade" data-chapter="Every scam">
     <div class="wrap">
       <div class="section__head section__head--center">
         <h2 data-split>Every scam <em>wears a mask</em></h2>
-        <p data-reveal>A sign-in page on the wrong address, a parcel that needs a small fee, a program named like a document. Each one is dressed to look harmless. Click a mask to watch Sentinel check one.</p>
+        <p data-reveal>It looks like something you know. Take the mask off, and the signs are easy to see.</p>
+      </div>
+      <div class="mq" data-unmask="parcel">
+        <fieldset class="mq__pick">
+          <legend class="sr-only">Choose a message</legend>
+          <label><input type="radio" name="mq" value="parcel" checked><span>Parcel text</span></label>
+          <label><input type="radio" name="mq" value="bank"><span>Bank sign-in</span></label>
+          <label><input type="radio" name="mq" value="family"><span>Family text</span></label>
+        </fieldset>
+        <div class="mq__stage">
+          <div class="mq__truth" aria-live="polite">
+            <div class="mq__case" data-truth="parcel">
+              <p class="mq__verdict"><span class="m m--orange is-on" data-glyph="scam" aria-hidden="true"></span>Probably dangerous</p>
+              <h3>Not a courier</h3>
+              <ol>
+                <li><q>Confirm your address</q><b>A problem, then a link.</b> Often there is no parcel. The link is the trap.</li>
+                <li><q>$1.99 redelivery fee</q><b>A tiny fee.</b> Too small to question, and paying it hands over your card number.</li>
+                <li><q>Final notice</q><b>A rush.</b> Hurry is there to stop you checking.</li>
+              </ol>
+            </div>
+            <div class="mq__case" data-truth="bank">
+              <p class="mq__verdict"><span class="m m--orange is-on" data-glyph="scam" aria-hidden="true"></span>Probably dangerous</p>
+              <h3>Not the bank</h3>
+              <ol>
+                <li><q>bank.example.com.<wbr><mark>account-verify.example</mark></q><b>The wrong address.</b> The end of the name says who owns a page. The bank&rsquo;s name in front is only decoration.</li>
+                <li><q>account-verify</q><b>Words picked to calm you.</b> Scam addresses stack words like bank, account and verify.</li>
+              </ol>
+            </div>
+            <div class="mq__case" data-truth="family">
+              <p class="mq__verdict"><span class="m m--orange is-on" data-glyph="scam" aria-hidden="true"></span>Probably dangerous</p>
+              <h3>Maybe not family</h3>
+              <ol>
+                <li><q>This is my new number</q><b>A new number.</b> Anyone can write this. Call the number you already have.</li>
+                <li><q>Can you send $480</q><b>Money, soon.</b> A new number that quickly needs money is a well known scam.</li>
+              </ol>
+            </div>
+          </div>
+          <div class="mq__mask">
+            <div class="mq__front">
+              <div class="mq__case mq__text" data-front="parcel">
+                <p class="mq__from"><i aria-hidden="true">N</i><span><b>Northway Courier</b>(202) 555-0142</span></p>
+                <p class="mq__bubble" data-message>Your parcel could not be delivered. Confirm your address and pay the $1.99 redelivery fee: <u>northway-courier.example/fee</u> Final notice.</p>
+                <p class="mq__reply" aria-hidden="true">Text message</p>
+              </div>
+              <div class="mq__case mq__page" data-front="bank">
+                <p class="mq__bar" data-address>bank.example.com.account-verify.example/login</p>
+                <p class="mq__name">Example Bank</p>
+                <p class="mq__lede">Welcome back. Sign in to your account.</p>
+                <p class="mq__field">Email</p>
+                <p class="mq__field">Password</p>
+                <p class="mq__go">Sign in</p>
+              </div>
+              <div class="mq__case mq__text" data-front="family">
+                <p class="mq__from"><i aria-hidden="true">?</i><span><b>(202) 555-0178</b>Text message</span></p>
+                <p class="mq__bubble" data-message>Hi Mom, I dropped my phone. This is my new number. Can you send $480 for my rent today? I will pay you back tomorrow.</p>
+                <p class="mq__reply" aria-hidden="true">Text message</p>
+              </div>
+            </div>
+            <img class="mq__back" src="/assets/img/masks/scam-orange.webp" width="700" height="1000" alt="" loading="lazy">
+          </div>
+        </div>
+        <button class="btn btn--gold btn--lg" type="button" data-unmask-toggle>Take off its mask</button>
       </div>
     </div>
-    <div class="momentum" data-momentum>
-      <div class="momentum__core" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><path fill="currentColor" fill-rule="evenodd" d="M32 2.6 57.4 10v18.6c0 14.6-9.9 24.6-25.4 31.4C16.5 53.2 6.6 43.2 6.6 28.6V10Zm0 4.2L10.6 13v15.6c0 12.2 8 20.7 21.4 26.8 13.4-6.1 21.4-14.6 21.4-26.8V13Z"/><g transform="translate(32 30.5) scale(.70) translate(-32 -30.5)"><path fill="currentColor" fill-rule="evenodd" d="M32 11.6c-5.6 0-10.4 1.8-12.6 5C18.4 18.1 18 19.9 18 21.8v7.8c0 3.8 1.2 7 3.4 9.8L32 49.4l10.6-10c2.2-2.8 3.4-6 3.4-9.8v-7.8c0-1.9-.4-3.7-1.4-5.2-2.2-3.2-7-5-12.6-5ZM21 23.4l8 3-.5 3.6-7.5-1.8ZM43 23.4l-8 3 .5 3.6 7.5-1.8ZM24.6 32l4.6 1.1v8.4l-3-3.4ZM39.4 32l-4.6 1.1v8.4l3-3.4Z"/><path fill="currentColor" fill-rule="evenodd" d="M42.8 16.2a2.3 2.3 0 1 1 0 4.6 2.3 2.3 0 0 1 0-4.6Z"/></g></svg></div>
-      <canvas class="momentum__canvas" aria-hidden="true"></canvas>
-      <div class="momentum__tag" aria-hidden="true"><span class="m is-on"></span><span class="momentum__why"><b></b><i></i></span></div>
-      <ol class="momentum__list" aria-label="Scams Sentinel unmasks">
-        <li><button type="button" data-id="signin" data-img="galaxy/signin.webp" data-kind="scam" data-tint="red" data-finish="colour" data-tag="Look-alike domain" data-caption="A sign-in page on a look-alike address, made to catch a password.">A fake sign-in page. Scam mask, red: Look-alike domain.</button></li>
-        <li><button type="button" data-id="toll" data-img="galaxy/toll.webp" data-kind="scam" data-tint="orange" data-finish="colour" data-phone="no" data-tag="Unpaid toll bait" data-caption="A text about a small unpaid toll, with a link that is not the toll road’s.">An unpaid toll text. Scam mask, orange: Unpaid toll bait.</button></li>
-        <li><button type="button" data-id="parcel" data-img="galaxy/parcel.webp" data-kind="scam" data-tint="orange" data-finish="silver" data-tag="Parcel fee lure" data-caption="A parcel is held for a tiny fee, so a card number can be taken.">A parcel fee text. Scam mask, silver with orange eyes: Parcel fee lure.</button></li>
-        <li><button type="button" data-id="shop" data-img="galaxy/shop.webp" data-kind="scam" data-tint="yellow" data-finish="colour" data-tag="New shop, too-good prices" data-caption="A shop that opened last week, with every price cut by 90 percent.">A fake shop checkout. Scam mask, yellow: New shop, too-good prices.</button></li>
-        <li><button type="button" data-id="fakeupdate" data-img="galaxy/fakeupdate.webp" data-kind="malware" data-tint="red" data-finish="colour" data-tag="Fake browser update" data-caption="A page says the browser is out of date and offers a program to download.">A fake browser update. Malware mask, red: Fake browser update.</button></li>
-        <li><button type="button" data-id="bankalert" data-img="galaxy/bankalert.webp" data-kind="scam" data-tint="orange" data-finish="black" data-tag="Urgent bank alert" data-caption="A text that says a card is blocked, with a link to “verify” it.">A text about a blocked bank card. Scam mask, black with orange eyes: Urgent bank alert.</button></li>
-        <li><button type="button" data-id="extension" data-img="galaxy/extension.webp" data-kind="malware" data-tint="yellow" data-finish="colour" data-phone="no" data-tag="Add-on with too many rights" data-caption="A coupon add-on that asks to read and change everything on every site.">A browser add-on that wants to read every site. Malware mask, yellow: Add-on with too many rights.</button></li>
-        <li><button type="button" data-id="doubleext" data-img="galaxy/doubleext.webp" data-kind="virus" data-tint="red" data-finish="colour" data-tag="Program dressed as a PDF" data-caption="A file called Statement.pdf.exe: a program wearing a document’s name.">A program named like a PDF. Virus mask, red: Program dressed as a PDF.</button></li>
-        <li><button type="button" data-id="nitro" data-img="galaxy/nitro.webp" data-kind="scam" data-tint="orange" data-finish="black" data-phone="no" data-tag="Nitro gift bait" data-caption="A gift link from a friend’s account, sent to everyone it knows.">A free Discord Nitro gift. Scam mask, black with orange eyes: Nitro gift bait.</button></li>
-        <li><button type="button" data-id="crack" data-img="galaxy/crack.webp" data-kind="virus" data-tint="orange" data-finish="colour" data-phone="no" data-tag="Archive hiding a program" data-caption="A paid game for free, in a zip with a password and a program inside.">A cracked game download. Virus mask, orange: Archive hiding a program.</button></li>
-        <li><button type="button" data-id="player" data-img="galaxy/player.webp" data-kind="malware" data-tint="orange" data-finish="colour" data-tag="Install a player to watch" data-caption="A free film stream that needs a “player” installed first.">A stream that needs a player installed. Malware mask, orange: Install a player to watch.</button></li>
-        <li><button type="button" data-id="macro" data-img="galaxy/macro.webp" data-kind="virus" data-tint="orange" data-finish="silver" data-tag="Asks to enable macros" data-caption="A blurry document that says to click Enable Content to read it.">A document asking to enable content. Virus mask, silver with orange eyes: Asks to enable macros.</button></li>
-      </ol>
-    </div>
-    <p class="momentum__hint"><span class="momentum__hint--mouse">Point at a mask for Sentinel&rsquo;s verdict. Click one to watch it checked.</span><span class="momentum__hint--touch">Tap a mask to watch Sentinel check it.</span></p>
   </section>
 
   <!-- =============================================================== stats -->
