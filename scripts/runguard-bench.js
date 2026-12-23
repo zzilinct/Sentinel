@@ -29,12 +29,14 @@ const gap = (b) => b.slice(1).reduce((m, x, i) => Math.max(m, x - b[i]), 0);
 
 const cpuOf = (pid) => Number(execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-Process -Id ${pid}).TotalProcessorTime.TotalMilliseconds`]).toString().trim().replace(',', '.'));
 const helperPid = () => Number(execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "ParentProcessId=${process.pid} AND Name='powershell.exe'" | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'EncodedCommand' } | Select-Object -First 1).ProcessId`]).toString().trim());
+const memoryOf = (pid) => Number(execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-Process -Id ${pid}).PrivateMemorySize64`]).toString().trim()) / 1048576;
 async function cost(seconds) { const pid = helperPid(); const a = cpuOf(pid); const t = Date.now(); await sleep(seconds * 1000); return (cpuOf(pid) - a) / (Date.now() - t) * 100; }
 
 (async () => {
   const watcher = browsers.watch({ onChange() {} });
   await sleep(15000);
   const without = await cost(60);
+  const memBefore = memoryOf(helperPid());
   let enabled = true;
   let answer = async () => ({ badge: null, looked: 'all' });
   const noticed = [];
@@ -52,6 +54,9 @@ async function cost(seconds) { const pid = helperPid(); const a = cpuOf(pid); co
   await sleep(5000);
   const withGuard = await cost(60);
   say(`idle: the helper uses ${without.toFixed(2)}% of one core without the guard, ${withGuard.toFixed(2)}% with it`);
+  const memWith = memoryOf(helperPid());
+  say(`memory: the helper holds ${memBefore.toFixed(1)} MB of its own without the guard, ${memWith.toFixed(1)} MB with it`);
+  check('memory-cost', memWith - memBefore < 40, `the guard adds ${(memWith - memBefore).toFixed(1)} MB (limit 40)`);
   check('idle-cost', withGuard - without < 0.5, `noticing adds ${(withGuard - without).toFixed(2)}% of one core at rest (limit 0.5%)`);
 
   // How soon a start is noticed: from Windows' own start time of the program to the app hearing of it.

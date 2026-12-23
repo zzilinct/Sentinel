@@ -599,12 +599,12 @@ const ranWaiting = [];
 let ranTimer = null;
 const runGuardOn = () => process.platform === 'win32' && store.get('defense', true) && store.get('runGuard', true);
 function runGuardStatus() { return { ...runguard.status(), enabled: store.get('runGuard', true) }; }
-/** Told once Defense has stopped a program that was running. */
+/** Told once Defense has stopped a program that was running, or that had run and finished before it was recognised. */
 function tellStopped(item) {
   const s = item.stopped || { ended: [], failed: [], left: [], ranMs: 0 };
   ranWaiting.push({ mode: 'ran', data: {
     name: item.name, why: String(item.reason || item.label || ''), stopped: String(s.ended.length), failed: s.failed.length ? '1' : '',
-    away: item.quarantined ? '1' : '', left: s.left.map((p) => p.name).join(', ').slice(0, 80), ran: String(s.ranMs), ...(item.asked ? { asked: '1' } : {})
+    away: item.quarantined ? '1' : '', left: s.left.map((p) => p.name).join(', ').slice(0, 80), ran: String(s.ranMs), ...(s.ranMs < 0 && !s.failed.length ? { finished: '1' } : {}), ...(item.asked ? { asked: '1' } : {})
   } });
   nextRan();
 }
@@ -2079,7 +2079,7 @@ async function boot() {
     onThreat: (item) => {
       if (item.quarantined) tally('files_quarantined');
       const did = item.actions.map((a) => a.did).filter((d, i, arr) => arr.indexOf(d) === i).join(', ');
-      if (item.stopped && item.stopped.ended.length + item.stopped.failed.length) tellStopped(item);   // it was running: its own window
+      if (item.stopped && (item.how === 'started' || item.stopped.ended.length + item.stopped.failed.length)) tellStopped(item);   // it ran: its own window
       else if (item.suspect) notify(item.badge === 'red' ? 'Sentinel: a startup program is dangerous' :'Sentinel: a startup program looks suspicious', `${item.name}\nNothing was changed. Open Sentinel to quarantine it if you do not recognise it.`, () => showWindow('/app/protection'));
       else notifyAboutFile(item.path, `Sentinel stopped ${item.label}`, `${item.name}\n${did || 'Flagged'}`, () => showWindow('/app/protection'));
       push('sentinel:defense-threat', item);

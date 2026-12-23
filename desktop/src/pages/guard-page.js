@@ -211,15 +211,18 @@
       const failed = q.get('failed') === '1';
       const away = q.get('away') === '1';
       const ms = Number(q.get('ran')) || 0;
-      const long = ms > 3000;
+      const finished = q.get('finished') === '1';   // it ran to its own end first: never told as stopped in time
+      const long = ms > 3000 || finished;
       const more = n > 1 ? ` and ${n - 1} other program${n > 2 ? 's' : ''} it had started` : '';
       const time = ms < 1000 ? 'less than a second' : ms < 90000 ? `about ${Math.round(ms / 1000)} second${Math.round(ms / 1000) === 1 ? '' : 's'}` : `about ${Math.round(ms / 60000)} minutes`;
       const left = plain(q.get('left'));
       show({
-        title: failed ? 'A dangerous program is still running' : q.get('asked') === '1' ? 'The program is stopped' : 'Sentinel stopped a dangerous program',
+        title: failed ? 'A dangerous program is still running' : finished ? 'A dangerous program ran on this computer' : q.get('asked') === '1' ? 'The program is stopped' : 'Sentinel stopped a dangerous program',
         sub: name,
         lead: failed
           ? `<b>Windows did not let Sentinel close ${name}.</b> It runs as an administrator. ${away ? 'Its file is in quarantine, so it cannot start again.' : ''} Restart the computer now.`
+          : finished
+          ? `<b>${name} had already finished when Sentinel recognised it.</b> ${away ? 'Its file is in quarantine and cannot run again.' : 'Its file could not be moved, so do not open it again.'}${n ? ` Sentinel closed ${n === 1 ? 'a program' : `${n} programs`} it had started.` : ''}`
           : `<b>${name}${more} ${n > 1 ? 'are' : 'is'} closed.</b> ${away ? 'Its file is in quarantine and cannot run.' : 'Its file could not be moved, so do not open it again.'} It ran for ${time}.`,
         steps: long || failed
           ? [window.SentinelSteps.text.scan, window.SentinelSteps.text['other-device']]

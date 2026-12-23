@@ -6,7 +6,9 @@
 #   2. a known bad program from Temp, a mounted virtual drive, an unpacked archive, a folder nobody watches, started by
 #      another program, with programs of its own, as a script, and before its download scan is done
 #   3. a suspicious one: the question, both answers
-#   4. at least twenty ordinary programs and an installer: the same output, nothing moved, nothing said
+#   4. at least twenty ordinary programs and an installer: the same output, nothing moved, nothing said, and how much
+#      later each one's first start ends than the first start of another fresh copy with the guard switched off
+#   5. known bad programs that are over at once: how many were caught, and what the person is told
 param([string]$Installer = '', [string]$Out = 'e2e-runguard')
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -224,12 +226,20 @@ function RunIt($file, $a) {
   return @{ ok = $true; code = $q.ExitCode; out = [string](Get-Content $o -Raw); ms = $sw.ElapsedMilliseconds }
 }
 $cand = @(Get-Command $names -CommandType Application -ErrorAction SilentlyContinue | Where-Object { $_.Source -like '*.exe' } | Group-Object { [IO.Path]::GetFileName($_.Source).ToLower() } | ForEach-Object { $_.Group[0].Source })
-foreach ($file in $cand) {
-  $n = [IO.Path]::GetFileNameWithoutExtension($file); $dir = Join-Path $apps $n
-  if ((Get-Item $file).Length -gt 200MB) { continue }
-  $arg = '--version'
-  New-Item -ItemType Directory -Force $dir | Out-Null; $to = Join-Path $dir (Split-Path $file -Leaf); Copy-Item $file $to
+function CopyOf($file, $root) {
+  $dir = Join-Path $root ([IO.Path]::GetFileNameWithoutExtension($file)); New-Item -ItemType Directory -Force $dir | Out-Null
+  $to = Join-Path $dir (Split-Path $file -Leaf); Copy-Item $file $to
   Get-ChildItem (Split-Path $file) -Filter *.dll -ErrorAction SilentlyContinue | Select-Object -First 60 | Copy-Item -Destination $dir -ErrorAction SilentlyContinue
+  return $to
+}
+$cand = @($cand | Where-Object { (Get-Item $_).Length -le 200MB }); $arg = '--version'
+# The measure of delay: the first start of a fresh copy with the guard off. The original runs once before, so that what
+# it reads from the disk is as warm for this one as for the next.
+[void](Info 'setRunGuard(false)'); $plain = @{}
+foreach ($file in $cand) { [void](RunIt $file $arg); $c = CopyOf $file (Join-Path $downloads 'plain'); Start-Sleep -Milliseconds 1500; $plain[$file] = (RunIt $c $arg).ms }
+[void](Info 'setRunGuard(true)'); [void](Until 20 { (Info 'info()').runGuard.active }); Start-Sleep 3
+foreach ($file in $cand) {
+  $n = [IO.Path]::GetFileNameWithoutExtension($file); $to = CopyOf $file $apps; Start-Sleep -Milliseconds 1500
   # The first run is the new program, checked as it starts; the second is known. A program that does not work away from
   # its own folder (it fails both times the same way) proves nothing and is left out.
   $one = RunIt $to $arg; Start-Sleep -Milliseconds 1500; $two = RunIt $to $arg
@@ -237,11 +247,13 @@ foreach ($file in $cand) {
   $ran++
   $sig = (Get-AuthenticodeSignature $to).Status -eq 'Valid'; if (-not $sig) { $unsigned++ }
   if (-not $one.ok -or $one.code -ne $two.code -or $one.out -ne $two.out -or -not (Test-Path $to)) { $wrong += "$n ($($one.code)/$($two.code))" }
-  $slow += [pscustomobject]@{ Name = $n; Signed = $sig; FirstMs = $one.ms; NextMs = $two.ms }
+  $slow += [pscustomobject]@{ Name = $n; Signed = $sig; FirstMs = $one.ms; NextMs = $two.ms; PlainMs = $plain[$file] }
 }
-$slow | Sort-Object FirstMs -Descending | ForEach-Object { Say "  $($_.Name): signed $($_.Signed), first start $($_.FirstMs) ms, next $($_.NextMs) ms" }
-$extra = @($slow | ForEach-Object { $_.FirstMs - $_.NextMs } | Sort-Object)
-if ($extra.Count) { Say "first start against the next one: median +$($extra[[int]($extra.Count / 2)]) ms, most +$($extra[-1]) ms" }
+$slow | Sort-Object FirstMs -Descending | ForEach-Object { Say "  $($_.Name): signed $($_.Signed), first start $($_.FirstMs) ms (guard off $($_.PlainMs) ms), next $($_.NextMs) ms" }
+foreach ($g in @(@('all', $slow), @('not signed', @($slow | Where-Object { -not $_.Signed })), @('signed', @($slow | Where-Object { $_.Signed })))) {
+  $extra = @($g[1] | Where-Object { $null -ne $_.PlainMs } | ForEach-Object { $_.FirstMs - $_.PlainMs } | Sort-Object)
+  if ($extra.Count) { Say "delay, first start with the guard on against off ($($g[0]), $($extra.Count)): median $($extra[[int][math]::Floor($extra.Count / 2)]) ms, least $($extra[0]) ms, most $($extra[-1]) ms" }
+}
 Check 'ordinary-programs' ($ran -ge 20 -and $wrong.Count -eq 0) "$ran programs run from Downloads ($unsigned not signed), the same answer both times; different: $($wrong -join ', ')"
 
 # An installer nobody signed (7-Zip's own), from Downloads.
@@ -261,6 +273,30 @@ Check 'switched-off' ((Test-Path $p) -and (Beats "$logs\off.log").Count -gt 100)
 Start-Sleep 3
 Start-Process $p -ArgumentList "$logs\on.log", '60'
 [void](Stopped 'switched-on-again' $p "$logs\on.log" 3000); CloseCard
+
+# Over at once: twenty known bad programs that write one line and end by themselves. Some end before they are noticed.
+$quick = 1..20 | ForEach-Object { $q = Join-Path $work "quick\q$_.exe"; Variant $q "quick$_"; Bad $q; $q }
+foreach ($q in $quick) { Start-Process $q -ArgumentList "$logs\$([IO.Path]::GetFileNameWithoutExtension($q)).log", '0'; Start-Sleep -Milliseconds 700 }
+Start-Sleep 15
+$l = @(Ledger); $cut = 0; $after = 0; $missed = 0; $half = @()
+foreach ($q in $quick) {
+  $e = $l | Where-Object { $_.path -eq $q } | Select-Object -First 1
+  if (-not $e) { $missed++ } elseif (-not $e.quarantined -or (Test-Path $q)) { $half += Split-Path $q -Leaf } elseif ($e.stopped.ranMs -lt 0) { $after++ } else { $cut++ }
+}
+Check 'over-at-once' ($half.Count -eq 0 -and $cut + $after -gt 0) "of 20 that end by themselves at once: $cut stopped first, $after had finished and their file is in quarantine, $missed never noticed; left half done: $($half -join ', ')"
+# The windows about those come one at a time: closed until no more follow.
+$empty = 0; for ($i = 0; $i -lt 60 -and $empty -lt 4; $i++) { Start-Sleep 2; if ([string](Cdp 'guard.html' 'location.search').value -match 'mode=ran') { CloseCard; $empty = 0 } else { $empty++ } }
+# What the person is told when it was over first: it ends during the question, and the answer is "Stop it".
+$p = Join-Path $work 'over\Long gone.exe'; Suspicious $p
+Start-Process $p -ArgumentList "$logs\over.log", '60'
+$asked = Until 30 { [string](Cdp 'guard.html' 'location.search').value -match 'mode=ran-ask' }; Start-Sleep 2
+Get-Process 'Long gone' -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 1
+[void](Press 'Stop it')
+$told = Until 30 { [string](Cdp 'guard.html' 'location.search').value -match 'finished=1' }; Start-Sleep 2
+$f = Fit 'guard.html' 'finished'; Shot 'finished-window'
+$words = [string](Cdp 'guard.html' "document.body.innerText.replace(/\s+/g, ' ')").value
+Check 'finished-is-said' ($told -and $f.ok -and -not (Test-Path $p) -and $words -match 'Long gone.exe had already finished' -and $words -notmatch 'nothing you need to do') "asked $asked; its file moved $(-not (Test-Path $p)); the window: $words"
+CloseCard
 
 Say ('stop times: ' + (($times | ForEach-Object { "$($_.Case) $($_.EndedAfterMs) ms (ran $($_.RanMs))" }) -join '; '))
 $times | Format-Table -AutoSize | Out-String | Set-Content "$Out\times.txt"

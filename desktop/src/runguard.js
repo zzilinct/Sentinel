@@ -17,7 +17,7 @@
  *   act      Proof: ended with what it started, its file quarantined (defense.stopAndQuarantine). Only suspicious: the
  *            person is asked, and it goes on if nobody answers.
  *
- * What gets past it: anything in the moment before it is noticed, a program running as administrator (Windows does not
+ * What gets past it: a program that is over before it is noticed, anything one does in that moment, a program running as administrator (Windows does not
  * let an ordinary program end it), code loaded into a trusted program, and malware no list or check knows. Windows' own
  * antivirus stays on beside it.
  */

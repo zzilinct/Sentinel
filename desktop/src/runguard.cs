@@ -9,7 +9,7 @@
 // Says, one line each, on standard output:
 //   guard:on|<1 when it can hold>    guard:off|<why>
 //   guard:new|pid|start|held|place|old|signer|key|what|program    a program worth a look (texts are base64)
-//   guard:released|pid|start|why    guard:ended|ref|found|ended|failed|left|age ms|ran ms
+//   guard:released|pid|start|why    guard:ended|ref|found|ended|failed|left|age ms|ran ms   (ran -1: it had already finished)
 using System; using System.Collections.Generic; using System.IO; using System.Runtime.InteropServices; using System.Text;
 using System.Text.RegularExpressions; using System.Threading; using System.Security.Cryptography.X509Certificates;
 namespace SBG {
@@ -287,13 +287,14 @@ public static class Guard {
   // program of Windows or of a known publisher, is left running and said so.
   static void End(string id, int pid, long start, string file) {
     List<string> ended = new List<string>(), failed = new List<string>(), left = new List<string>();
-    HashSet<P> roots = new HashSet<P>(), done = new HashSet<P>(); long now = DateTime.UtcNow.ToFileTimeUtc(), age = 0, ran = 0;
+    HashSet<P> roots = new HashSet<P>(), done = new HashSet<P>(); long now = DateTime.UtcNow.ToFileTimeUtc(), age = 0, ran = -10000;
     if (file.Length > 0) file = Long(file);
     int quiet = 0;
     for (int turn = 0; turn < 40 && quiet < 3; turn++) {
       List<P> todo = new List<P>();
       lock (gate) {
-        foreach (P p in live.Values) if ((p.pid == pid && p.start == start) || (file.Length > 0 && p.what != null && string.Equals(p.what, file, StringComparison.OrdinalIgnoreCase))) roots.Add(p);
+        // Through what started it as well: a program that has already finished can have left others running.
+        foreach (P p in live.Values) for (P u = p; u != null; u = u.parent) if ((u.pid == pid && u.start == start) || (file.Length > 0 && u.what != null && string.Equals(u.what, file, StringComparison.OrdinalIgnoreCase))) roots.Add(u);
         foreach (P p in live.Values) { if (done.Contains(p)) continue; for (P u = p; u != null; u = u.parent) if (roots.Contains(u)) { todo.Add(p); break; } }
       }
       if (roots.Count == 0) break;
