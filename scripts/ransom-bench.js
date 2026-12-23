@@ -22,6 +22,7 @@ const browsers = require('../desktop/src/browsers.js');
 const guard = require('../desktop/src/ransomguard.js');
 
 const [tool, base, out] = process.argv.slice(2);
+fs.mkdirSync(base, { recursive: true });
 const FILES = 400;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
@@ -54,6 +55,22 @@ const g = guard.create({
 // One long look at the helper in a PowerShell of its own: processor seconds and memory.
 const helperPid = () => Number(execFileSync('powershell.exe', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' AND ParentProcessId=${process.pid}" | Where-Object { $_.CommandLine -match 'EncodedCommand' } | Select-Object -First 1).ProcessId`]).toString().trim());
 const usage = (pid) => { const [cpu, ws, priv] = execFileSync('powershell.exe', ['-NoProfile', '-Command', `$p = Get-Process -Id ${pid}; "$($p.TotalProcessorTime.TotalMilliseconds) $($p.WorkingSet64 / 1MB) $($p.PrivateMemorySize64 / 1MB)"`]).toString().trim().split(' ').map(Number); return { cpu, ws, priv }; };
+
+// A program that has nothing to do with it and is paused all the same is the worst mistake the guard can make, and here
+// it can be the very program running this. A PowerShell apart from it all looks twice a second, writes down any paused
+// program that is not one of the test's own, and lets it go on.
+const innocent = path.join(out, 'innocent.txt');
+fs.writeFileSync(path.join(base, 'watch.ps1'), `
+Add-Type -Namespace W -Name P -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr h);'
+while (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) {
+  foreach ($p in Get-Process) {
+    if ($p.Id -eq $PID -or -not $p.Path -or $p.Path -like '${base}\\*' -or $p.Path -like "$env:windir\\*" -or $p.Path -like '*\\WindowsApps\\*' -or $p.Path -like '*\\SystemApps\\*') { continue }
+    $t = @($p.Threads); if (-not $t.Count) { continue }
+    if (@($t | Where-Object { $_.ThreadState -eq 'Wait' -and $_.WaitReason -eq 'Suspended' }).Count -eq $t.Count) { Add-Content -LiteralPath '${innocent}' $p.Path; [void][W.P]::NtResumeProcess($p.Handle) }
+  }
+  Start-Sleep -Milliseconds 500
+}`);
+spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', path.join(base, 'watch.ps1')], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
 
 (async () => {
   for (const d of [docs, path.join(base, 'Pictures')]) fs.mkdirSync(d, { recursive: true });
@@ -169,6 +186,8 @@ const usage = (pid) => { const [cpu, ws, priv] = execFileSync('powershell.exe', 
   await until(20000, () => mine.exitCode !== null);
   check('allowed', paused && mine.exitCode === 0 && asked.length === 1 && lost(own0) === own0.size - 1, `asked once: ${asked.length === 1}, then finished ${lost(own0)} of ${own0.size - 1} files, exit ${mine.exitCode}`);
 
+  const wronged = fs.existsSync(innocent) ? fs.readFileSync(innocent, 'utf8').trim() : '';
+  check('innocent', !wronged, `programs paused that had nothing to do with it: ${wronged || 'none'}`);
   const end = usage(pid);
   say(`cost: helper after all of it: ${end.ws.toFixed(0)} MB (${end.priv.toFixed(0)} MB private)`);
   await g.off();

@@ -71,7 +71,7 @@ public static class Ransom {
   static readonly Dictionary<string, Nest> nests = new Dictionary<string, Nest>();
   static readonly HashSet<string> damaged = new HashSet<string>();     // counted already
   static readonly Queue<long> when = new Queue<long>();
-  static Dictionary<int, Prog> progs; static long progsAt;
+  static Dictionary<int, Prog> progs; static long progsAt, baseAt;
   static readonly List<Held> held = new List<Held>();
   static readonly HashSet<string> allowed = new HashSet<string>(); static readonly HashSet<string> allowedPids = new HashSet<string>();   // under lock (held)
   static volatile HashSet<string> decoys = new HashSet<string>();
@@ -340,7 +340,9 @@ public static class Ransom {
   static string PathOf(IntPtr h) { StringBuilder s = new StringBuilder(1024); int n = 1024; return QueryFullProcessImageNameW(h, 0, s, ref n) ? s.ToString() : ""; }
 
   /// Every program of this person that could be the one, with its count of writes as it is now.
-  static void Ready() { if (progs == null) { progs = new Dictionary<int, Prog>(); Fill(true); } progsAt = Now; }
+  static void Ready() { if (progs == null) { progs = new Dictionary<int, Prog>(); Fill(true); baseAt = Now; } progsAt = Now; }
+  /// Counts from here. Without it an hour of ordinary work before the damage would count against every program that wrote anything.
+  static void Afresh() { foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io)) p.first = p.last = io.writeOps; p.hits = p.credit = 0; } baseAt = Now; }
   static void Fill(bool first) {
     int[] ids = new int[4096]; int size;
     if (!EnumProcesses(ids, ids.Length * 4, out size)) return;
@@ -391,6 +393,7 @@ public static class Ransom {
     when.Enqueue(t); weight++; lastAt = t;
     if (decoy && !decoyHit) { decoyHit = true; weight += Decoy - 1; }
     Ready();
+    if (when.Count == 1 && t - baseAt > 2000) Afresh();
     foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io) && io.writeOps > p.last) { p.last = io.writeOps; p.credit++; } }
     Who(path); Who(Dir(path));
     if (weight >= Need) Respond();
@@ -405,7 +408,9 @@ public static class Ransom {
       p.last = io.writeOps;
       long wrote = (long)(p.last - p.first);
       if (held.Exists(x => x.pid == p.pid && x.made == p.made)) continue;
-      if (wrote > 0 && (wrote >= n - 2 || p.hits >= 2)) could.Add(p);
+      // Seen with the files open, or writing at every other file that was damaged at least: having written something in
+      // the meantime is no sign at all, every program does.
+      if (wrote > 0 && (p.hits >= 2 || (wrote >= n - 2 && p.credit * 2 >= n))) could.Add(p);
     }
     if (could.Count == 0) { if (askedAt == 0) askedAt = Now; return; }
     long file = DateTime.UtcNow.ToFileTimeUtc();
@@ -432,7 +437,7 @@ public static class Ransom {
     Say("paused|" + who + "|" + about);
   }
   static int Score(Prog p, long now) { return p.hits * 3 + p.credit + (now - p.made < 10L * 60 * 10000000 ? 2 : 0); }
-  static void Forget() { when.Clear(); weight = 0; decoyHit = false; }
+  static void Forget() { baseAt = -100000; when.Clear(); weight = 0; decoyHit = false; }
   static void Hold(Prog p) { lock (held) held.Add(new Held { pid = p.pid, path = p.path, made = p.made, at = Now, hits = p.hits }); }
 
   /// Lets a paused program go on, and every other paused one of the same program. `never`: not paused again while it runs.
