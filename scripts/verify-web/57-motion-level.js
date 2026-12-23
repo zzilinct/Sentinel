@@ -148,7 +148,8 @@ async function checkMotionLevel() {
     /* The public site, changed while open (another tab, or the system): no reload. */
     await evalIn(browser, s, "localStorage.removeItem('sentinel:motion')");
     await browser.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }, s);
-    await goto(browser, s, `${base}/`, 'window.SentinelMotion');
+    // The hero mask's drift is what moves by itself here, and it starts once the model is drawn.
+    await goto(browser, s, `${base}/`, "window.SentinelMotion && document.querySelector('.arc-drift.mask3d--ready')");
     await sleep(1500);
     const siteFull = await evalIn(browser, s, LOOPS);
     const CHOREO = "({ scrubs: ScrollTrigger.getAll().filter((t) => t.vars.scrub).length, smooth: Boolean(window.SentinelScroll && window.SentinelScroll.lenis) })";

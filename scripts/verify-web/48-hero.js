@@ -52,8 +52,9 @@ const DRIFT = `(() => {
   const el = document.querySelector('.hero .arc-drift > .mask3d__canvas');
   const all = el.getAnimations().filter((a) => /^arc-/.test(a.animationName));
   all.forEach((a) => a.pause());
-  window.__swing = (t) => { all.forEach((a) => { a.currentTime = t + a.effect.getTiming().delay; }); const r = el.getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; };
   const long = Math.max(...all.map((a) => a.effect.getComputedTiming().duration));
+  // One whole swing on, as a time before the start holds nothing.
+  window.__swing = (t) => { all.forEach((a) => { a.currentTime = t + 2 * long + a.effect.getTiming().delay; }); const r = el.getBoundingClientRect(); return [(r.left + r.right) / 2, (r.top + r.bottom) / 2]; };
   return { long, at: Array.from({ length: ${SWING} }, (_, i) => window.__swing(long * i / ${SWING - 1})), full: all.length };
 })()`;
 
