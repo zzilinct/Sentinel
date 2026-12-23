@@ -40,7 +40,7 @@ test('the mask starts gently, is fastest in the middle, slows into place, and is
 });
 
 test('it travels an arc, not a line: it rises above its place and comes down onto it, turning over once', () => {
-  for (const [W, H, wide] of [[520, 470, true], [342, 560, false]]) {
+  for (const [W, H, wide] of [[600, 470, true], [342, 560, false]]) {
     const end = M.place(W, H, wide);
     const way = Array.from({ length: 101 }, (_, i) => M.pose(i / 100, 0, end));
     const len = Math.hypot(end.x, end.y);

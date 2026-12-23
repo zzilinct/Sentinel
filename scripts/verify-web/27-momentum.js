@@ -17,7 +17,10 @@ const STATE = 'window.SentinelUnmask.state()';
 const LOOK = `(() => {
   const host = document.querySelector('[data-unmask]'); const box = (r) => [r.left, r.top, r.right, r.bottom].map(Math.round);
   const seen = (e) => getComputedStyle(e).visibility === 'visible';
-  const back = host.querySelector('.mq__back').getBoundingClientRect(); const lines = [];
+  // The picture is fitted into the turned card: its own box is seven tenths as wide as it is high, about the same middle.
+  const card = host.querySelector('.mq__back').getBoundingClientRect(); const high = host.querySelector('.mq__mask').offsetHeight * Number(/scale\\(([\\d.]+)/.exec(host.querySelector('.mq__mask').style.transform)[1]);
+  const mx = (card.left + card.right) / 2, my = (card.top + card.bottom) / 2;
+  const back = { left: mx - high * 0.35, right: mx + high * 0.35, top: my - high / 2, bottom: my + high / 2 }; const lines = [];
   for (const e of host.querySelectorAll('[data-truth] p, [data-truth] h3, [data-truth] li')) if (seen(e)) { const r = document.createRange(); r.selectNodeContents(e); lines.push(...r.getClientRects()); }
   const covered = lines.filter((r) => Math.min(r.right, back.right) - Math.max(r.left, back.left) > 2 && Math.min(r.bottom, back.bottom) - Math.max(r.top, back.top) > 2).length;
   return { fronts: [...host.querySelectorAll('[data-front]')].filter(seen).map((e) => e.dataset.front), signs: [...host.querySelectorAll('[data-truth]')].filter(seen).map((e) => e.dataset.truth),
@@ -68,6 +71,8 @@ async function checkMomentum() {
     const sheet = await openPage(browser);
     await browser.send('Emulation.setDeviceMetricsOverride', { width: 1640, height: 1100, deviceScaleFactor: 1, mobile: false }, sheet.sessionId);
     await evalIn(browser, sheet.sessionId, `document.body.style.cssText = 'margin:0;display:grid;grid-template-columns:repeat(6,1fr);gap:4px;align-content:start;background:#888'; document.body.innerHTML = ${JSON.stringify(cells.join(''))}; for (const i of document.images) i.style.width = '100%'; Promise.all([...document.images].map((i) => i.decode())).then(() => true)`);
+    const tall = await evalIn(browser, sheet.sessionId, 'Math.ceil(document.images[11].getBoundingClientRect().bottom)');
+    await browser.send('Emulation.setDeviceMetricsOverride', { width: 1640, height: tall, deviceScaleFactor: 1, mobile: false }, sheet.sessionId);
     await shot(browser, sheet.sessionId, name);
     await browser.send('Target.closeTarget', { targetId: sheet.targetId }).catch(() => {});
   };
@@ -137,6 +142,7 @@ async function checkMomentum() {
     const r = await open({ theme: 'dark', reduce: true });
     await r.press(BTN);
     const still = await until(browser, r.s, `${STATE}.target === 1 && ${STATE}`, 5000);
+    await sleep(300);   // the site's own rule for less motion gives every change a hundredth of a millisecond
     result('momentum: under reduced motion the mask is simply off', Boolean(still) && still.p === 1 && !still.moving && (await r.ev(LOOK)).signs.join() === 'parcel', still);
     await r.close();
     result('momentum: no errors on the page', errors.length === 0, errors.slice(0, 5));

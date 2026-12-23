@@ -29,7 +29,7 @@
 
   /** Where the mask is set down beside a card of W by H: its middle, from the card's, and its size against the card's. */
   function place(W, H, wide) {
-    return wide ? { x: W / 2 + 56, y: 96 - H / 2, k: 300 / H } : { x: W / 2 - 46, y: 32 - H / 2, k: 170 / H };
+    return wide ? { x: W / 2 + 76, y: 100 - H / 2, k: 320 / H } : { x: W / 2 - 46, y: 32 - H / 2, k: 170 / H };
   }
 
   /** The mask at p on its way to end: over a curve that rises first, then crosses, then comes down onto its place. */
