@@ -287,7 +287,7 @@ public static class Guard {
   // program of Windows or of a known publisher, is left running and said so.
   static void End(string id, int pid, long start, string file) {
     List<string> ended = new List<string>(), failed = new List<string>(), left = new List<string>();
-    HashSet<P> roots = new HashSet<P>(), done = new HashSet<P>(); long now = DateTime.UtcNow.ToFileTimeUtc(), age = 0, ran = -10000;
+    List<P> refused = new List<P>(); HashSet<P> roots = new HashSet<P>(), done = new HashSet<P>(); long now = DateTime.UtcNow.ToFileTimeUtc(), age = 0, ran = -10000;
     if (file.Length > 0) file = Long(file);
     int quiet = 0;
     for (int turn = 0; turn < 40 && quiet < 3; turn++) {
@@ -307,16 +307,13 @@ public static class Guard {
         if (p.windows && !Hosts.Contains(Path.GetFileName(p.path))) { left.Add(say); continue; }
         IntPtr h = OpenProcess(LOOK | 1 | 0x100000, false, p.pid);
         long a = 0, b, c, d;
-        if (h == IntPtr.Zero) {
-          // One that is on its way out can no longer be opened either: that takes a moment, and is not a refusal.
-          bool gone = false; for (int i = 0; i < 20 && !(gone = Gone(p)); i++) Thread.Sleep(50);
-          if (!gone) failed.Add(say); continue;
-        }
+        if (h == IntPtr.Zero) { refused.Add(p); continue; }
         if (GetProcessTimes(h, out a, out b, out c, out d) && a == p.start && WaitForSingleObject(h, 0) != 0) {
           bool ok = TerminateProcess(h, 1);
           long at = DateTime.UtcNow.ToFileTimeUtc();
           bool held; lock (gate) { held = p.state != IntPtr.Zero; Free(p); }
-          ok = WaitForSingleObject(h, ok ? 3000 : 1000) == 0;   // refused because it was already ending counts as ended
+          if (!ok) { CloseHandle(h); refused.Add(p); continue; }
+          ok = WaitForSingleObject(h, 3000) == 0;
           if (root) { age = Math.Max(age, at - p.start); ran = Math.Max(ran, at - p.start - p.heldTicks); }
           (ok ? ended : failed).Add(say);
         }
@@ -325,6 +322,10 @@ public static class Guard {
       quiet = todo.Count == 0 ? quiet + 1 : 0;
       Thread.Sleep(TICK);   // the loop beside this one meets anything started meanwhile
     }
+    // A program that is already ending refuses too. Looked at only now, so that waiting for one never gives the others time;
+    // one that ended by itself was not stopped by us, and is not said to be.
+    for (int i = 0; i < 20 && refused.RemoveAll(Gone) >= 0 && refused.Count > 0; i++) Thread.Sleep(50);
+    foreach (P p in refused) failed.Add(p.pid + "," + B(Path.GetFileName(p.path)));
     Say("ended|" + id + "|" + roots.Count + "|" + string.Join(";", ended.ToArray()) + "|" + string.Join(";", failed.ToArray()) + "|" + string.Join(";", left.ToArray()) + "|" + age / 10000 + "|" + ran / 10000);
   }
   static bool Gone(P p) { IntPtr h = OpenProcess(LOOK, false, p.pid); if (h == IntPtr.Zero) return true; try { long a, b, c, d; return !GetProcessTimes(h, out a, out b, out c, out d) || a != p.start || b != 0; } finally { CloseHandle(h); } }

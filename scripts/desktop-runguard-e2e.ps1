@@ -49,12 +49,14 @@ if (-not (Test-Path "$Out\bench.txt")) { Check 'bench' $false 'nothing was measu
 
 # With an ordinary person's rights (Windows' "basic user" token), beside the ways that need more.
 $asUser = Join-Path $logs 'as-user.ps1'
+$refuses = Join-Path $work 'as-admin.exe'; Variant $refuses 'admin'
+$admin = Start-Process $refuses -ArgumentList "$refuses.log", 400 -PassThru
 @"
 `$id = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 "administrator: `$(`$id.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"
 try { Register-CimIndicationEvent -ClassName Win32_ProcessStartTrace -SourceIdentifier t -ErrorAction Stop; 'Win32_ProcessStartTrace: allowed' } catch { "Win32_ProcessStartTrace: `$(`$_.Exception.Message)" }
 "event tracing: `$((logman start rgtest -p Microsoft-Windows-Kernel-Process -ets -o $logs\t.etl 2>&1) -join ' ')"
-& '$node' '$(Join-Path $PSScriptRoot 'runguard-bench.js')' '$beat' '$work\bench-user' '$logs\bench-user.txt' --on-ci
+& '$node' '$(Join-Path $PSScriptRoot 'runguard-bench.js')' '$beat' '$work\bench-user' '$logs\bench-user.txt' --on-ci '--refuses=$refuses'
 'finished'
 "@ | Set-Content $asUser -Encoding utf8
 $wrap = Join-Path $logs 'as-user.cmd'
@@ -63,9 +65,10 @@ Say "runas: $((runas /trustlevel:0x20000 $wrap 2>&1) -join ' ')"
 $u = Until 330 { (Get-Content "$logs\as-user.txt" -Raw -ErrorAction SilentlyContinue) -match 'finished' }
 Get-Content "$logs\as-user.txt" -ErrorAction SilentlyContinue | ForEach-Object { Say "  ordinary rights: $_" }
 Get-Content "$logs\bench-user.txt" -ErrorAction SilentlyContinue | ForEach-Object { Say "  ordinary rights: $_" }
+Stop-Process -Id $admin.Id -Force -ErrorAction SilentlyContinue
 $userBench = [string](Get-Content "$logs\bench-user.txt" -Raw -ErrorAction SilentlyContinue)
 $userSaid = [string](Get-Content "$logs\as-user.txt" -Raw -ErrorAction SilentlyContinue)
-Check 'ordinary-rights' ($u -and $userSaid -match 'administrator: False' -and $userBench -match 'PASS noticed-all' -and $userBench -notmatch 'FAIL') "the same measurements without administrator rights: $(([regex]::Matches($userBench, '(PASS|FAIL) [\w-]+') | ForEach-Object { $_.Value }) -join ', ')"
+Check 'ordinary-rights' ($u -and $userSaid -match 'administrator: False' -and $userBench -match 'PASS noticed-all' -and $userBench -match 'PASS refusal-said' -and $userBench -notmatch 'FAIL') "the same measurements without administrator rights: $(([regex]::Matches($userBench, '(PASS|FAIL) [\w-]+') | ForEach-Object { $_.Value }) -join ', ')"
 
 # What a WMI query for new processes costs and how late it is, for the record.
 function WmiCpu { $t = 0.0; Get-Process WmiPrvSE -ErrorAction SilentlyContinue | ForEach-Object { $t += $_.CPU }; return $t }
