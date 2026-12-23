@@ -14,11 +14,11 @@ const rule = (text, selector) => {
 
 // GSAP folds an element's CSS `translate` (and `rotate`, `scale`) into its own transform, in pixels measured once.
 // Anything it animates must be placed another way, or it moves when the font or the window changes its size. The one
-// thing it moves is the hero mask's model; the drift around it, which does use translate, is on a wrapper of its own.
+// thing it moves is the hero mask's box; the drift, which does use translate, is on the picture inside it.
 test('elements GSAP animates (motion.js) are not placed with the CSS translate, rotate or scale properties', () => {
   assert.doesNotMatch(rule(css('sentinel.css'), '.m3'), /(^|[\s;{])(translate|rotate|scale)\s*:/);
   const home = fs.readFileSync(path.join(__dirname, '..', 'web', 'index.html'), 'utf8');
-  assert.match(home, /data-hero-mask><span class="arc-drift"><span class="m3"/, 'the drift is not on what GSAP moves');
+  assert.match(home, /data-hero-mask><span class="m3 arc-drift"/, 'the drift is on what the box holds');
 });
 
 // A brace too many ends nothing and swallows the rule after it without a word: one in home.css took the first rule of the
