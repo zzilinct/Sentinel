@@ -292,7 +292,7 @@
       const time = ms < 1000 ? 'less than a second' : ms < 90000 ? `about ${Math.round(ms / 1000)} second${Math.round(ms / 1000) === 1 ? '' : 's'}` : `about ${Math.round(ms / 60000)} minutes`;
       const left = plain(q.get('left'));
       show({
-        title: failed ? 'A dangerous program is still running' : finished ? 'A dangerous program ran on this computer' : q.get('asked') === '1' ? 'The program is stopped' : 'Sentinel stopped a dangerous program',
+        title: failed ? 'A dangerous program is still running' : finished ? (q.get('asked') === '1' ? 'The program had already finished' : 'A dangerous program ran on this computer') : q.get('asked') === '1' ? 'The program is stopped' : 'Sentinel stopped a dangerous program',
         sub: name,
         lead: failed
           ? `<b>Windows did not let Sentinel close ${name}.</b> It runs as an administrator. ${away ? 'Its file is in quarantine, so it cannot start again.' : ''} Restart the computer now.`
