@@ -63,7 +63,7 @@ function controlledFolderAccess() {
 function read(line) {
   const f = String(line).split('|');
   const what = f[0];
-  if (what === 'paused' || what === 'sync' || what === 'cannot') {
+  if (['paused', 'over', 'sync', 'cannot'].includes(what)) {
     const file = Buffer.from(f[6] || '', 'base64').toString('utf8');
     return { what, who: f[1], pids: f[1].split(',').map((w) => parseInt(w, 10)), files: Number(f[2]), decoy: f[3] === '1', ms: Number(f[4]), how: f[5], path: file, name: path.win32.basename(file), b64: f[6] };
   }
@@ -85,7 +85,7 @@ function create(deps) {
   let held = [];          // paused and waiting for an answer
   const set = (next) => { state = { ...state, ...next }; deps.onChange(); };
   const allowed = () => (deps.store.get('ransomAllowed', []) || []).filter((a) => a && a.path);
-  const keep = () => deps.store.set('ransomHeld', held.map(({ who, files, decoy, b64 }) => ({ who, files, decoy, b64 })));
+  const keep = () => deps.store.set('ransomHeld', held.filter((h) => h.what === 'paused').map(({ who, files, decoy, b64 }) => ({ who, files, decoy, b64 })));
 
   async function removeDecoys(dirs) {
     for (const d of dirs) {
@@ -125,9 +125,9 @@ function create(deps) {
     if (m.what === 'total') return deps.log(`ransomware guard: ${m.value} file(s) damaged before the pause took hold`);
     if (m.what === 'wrong') { held = held.filter((h) => !h.pids.includes(Number(m.value))); keep(); return set({}); }
     if (m.what === 'unknown') { deps.log(`ransomware guard: ${m.value} file(s) damaged, program not found`); return deps.ask('ransom', { state: 'unknown', files: m.value }); }
-    if (!['paused', 'sync', 'cannot'].includes(m.what)) return undefined;
+    if (!['paused', 'over', 'sync', 'cannot'].includes(m.what)) return undefined;
     deps.log(`ransomware guard: ${m.what} ${m.name}, ${m.files} file(s)${m.decoy ? ' and a decoy' : ''}, ${m.ms} ms after the first (${m.how})`);
-    if (m.what !== 'paused') return deps.ask('ransom', { state: m.what, files: m.files, name: m.name });
+    if (m.what === 'sync' || m.what === 'cannot') return deps.ask('ransom', { state: m.what, files: m.files, name: m.name });
     held = [...held.filter((h) => h.who !== m.who), m];
     keep();
     set({});
@@ -136,9 +136,9 @@ function create(deps) {
     if (!held.includes(m)) return undefined;       // answered, or found innocent, meanwhile
     if (certain(m, publisher)) {
       const r = await stop(m.pids[0]);
-      return deps.ask('ransom', { state: r.ok ? 'ended' : 'paused', files: m.files, name: m.name, pid: m.pids[0] });
+      return deps.ask('ransom', { state: r.ok ? 'ended' : m.what, files: m.files, name: m.name, pid: m.pids[0] });
     }
-    return deps.ask('ransom', { state: 'paused', files: m.files, name: m.name, pid: m.pids[0], ...(publisher ? { publisher } : {}), ...(HOSTS.test(m.name) ? { host: '1' } : {}) });
+    return deps.ask('ransom', { state: m.what, files: m.files, name: m.name, pid: m.pids[0], ...(publisher ? { publisher } : {}), ...(HOSTS.test(m.name) ? { host: '1' } : {}) });
   }
 
   /** "Stop it": every process of it is ended; an unsigned program goes to quarantine too. */
@@ -152,7 +152,7 @@ function create(deps) {
       try {
         const r = await deps.stopProgram(m.path, { label: 'Ransomware', threat: 'ransomware', reason: `It was scrambling files on this computer (${m.files} before Sentinel paused it)` });
         quarantined = Boolean(r.quarantined);
-        ok = ok || r.actions.some((a) => a.did === 'ended process');
+        ok = ok || quarantined || r.actions.some((a) => a.did === 'ended process');
       } catch (err) { deps.log(`ransomware guard: could not quarantine it: ${err.code || err.message}`); }
     }
     deps.log(`ransomware guard: ending ${m.name} ${ok ? 'worked' : 'did not work'}${quarantined ? ', quarantined' : ''}`);
@@ -187,7 +187,7 @@ function create(deps) {
       await removeDecoys(deps.dirs().decoys.filter(Boolean));
     },
     forget() { deps.store.set('ransomAllowed', []); if (state.active) start(); },
-    status: () => ({ ...state, windowsGuard: cfa, held: held.map((h) => ({ pid: h.pids[0], name: h.name, files: h.files })), allowed: allowed().map((a) => path.win32.basename(a.path)) }),
+    status: () => ({ ...state, windowsGuard: cfa, held: held.filter((h) => h.what === 'paused').map((h) => ({ pid: h.pids[0], name: h.name, files: h.files })), allowed: allowed().map((a) => path.win32.basename(a.path)) }),
     _hear: (line) => hear(read(line))
   };
 }

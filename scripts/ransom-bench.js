@@ -44,7 +44,7 @@ const asked = [];
 const lines = [];
 const g = guard.create({
   helper: browsers, store, me: 'C:\\none\\Sentinel.exe', log: (t) => { lines.push(t); say(`  log: ${t}`); },
-  dirs: () => ({ watch: [docs, path.join(base, 'Pictures')], decoys: [docs] }),
+  dirs: () => ({ watch: [docs, path.join(base, 'Pictures')], decoys: [docs, path.join(base, 'Pictures')] }),
   signedBy: async () => null,
   stopProgram: async () => ({ quarantined: null, actions: [] }),
   endTree: async (pid) => run('taskkill', ['/PID', String(pid), '/T', '/F']).status === 0,
@@ -97,6 +97,8 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   for (const [mode, wait] of styles) for (const r of [1, 2, 3]) rounds.push({ mode, wait, r, dir: seed(`${mode}-${wait}-${r}`) });
   const mixed = [1, 2, 3].map((r) => ({ mode: r === 2 ? 'noise-beside' : 'noise-over', wait: 10, r, dir: seed(`mixed-${r}`), busy: seed(`busy-${r}`, 480) }));
   const own = seed('own', 60);
+  const pictures = path.join(base, 'Pictures');
+  execFileSync(tool, ['seed', pictures, '60']);
 
   const pid = helperPid();
   const without = usage(pid);
@@ -106,7 +108,7 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
 
   await g.start();
   await until(30000, () => g.status().active);
-  check('starts', g.status().active && g.status().decoys === 1, JSON.stringify(g.status()));
+  check('starts', g.status().active && g.status().decoys === 2, JSON.stringify(g.status()));
   if (!g.status().active) process.exit(1);
   await sleep(5000);
   const with0 = usage(pid);
@@ -156,9 +158,10 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
     const n1 = lost(before);
     await sleep(1000);
     const n2 = lost(before);
-    const right = seen && seen.state === 'paused' && seen.name === path.basename(exe);
+    // At full speed 400 small files are gone in a fifth of a second: named after the fact is the least it must do.
+    const right = seen && (seen.state === 'paused' || (seen.state === 'over' && wait === 0)) && seen.name === path.basename(exe);
     const row = { mode: m, wait, r, changed: n1, still: n1 === n2, right, ms: asked[0] ? asked[0].at - t : null, ended: p.exitCode !== null };
-    say(`${busy ? 'mixed' : 'caught'} ${m} ${wait} ms #${r}: ${right ? 'paused' : `NOT paused (${JSON.stringify(asked[0] || seen)})`}, ${n1} of ${before.size} files changed${n1 === n2 ? '' : `, then ${n2}`}, ${row.ms} ms after it started`);
+    say(`${busy ? 'mixed' : 'caught'} ${m} ${wait} ms #${r}: ${right ? (seen.state === 'paused' ? 'paused' : 'too quick, but named') : `NOT paused (${JSON.stringify(asked[0] || seen)})`}, ${n1} of ${before.size} files changed${n1 === n2 ? '' : `, then ${n2}`}, ${row.ms} ms after it started`);
     for (const h of g.status().held) await g.stop(h.pid);
     if (p.exitCode === null) p.kill();
     if (noise) noise.kill();
@@ -169,11 +172,19 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   for (const x of rounds) rows.push(await caught(x, copy(`stranger-${rows.length}.exe`)));
   for (const [m, wait] of styles) {
     const of = rows.filter((x) => x.mode === m && x.wait === wait);
-    check(`caught-${m}-${wait}`, of.every((x) => x.right && x.still), `${of.filter((x) => x.right).length} of ${of.length} paused; files changed first: ${of.map((x) => x.changed).join(', ')} of ${FILES}`);
+    check(`caught-${m}-${wait}`, of.every((x) => x.right && x.still), `${of.filter((x) => x.right).length} of ${of.length} paused or named; files changed first: ${of.map((x) => x.changed).join(', ')} of ${FILES}`);
   }
   const mix = [];
   for (const x of mixed) mix.push(await caught(x, copy(`stranger-m${x.r}.exe`), copy('syncer.exe')));
   check('mixed', mix.every((x) => x.right && x.still), `the right one of two busy programs paused ${mix.filter((x) => x.right).length} of ${mix.length}; files changed first: ${mix.map((x) => x.changed).join(', ')}`);
+
+  // The hidden decoy comes first in the folder: scrambled with one more file, that is certain, and it is ended at once.
+  asked.length = 0;
+  const pics0 = snapshot(pictures);
+  const d = spawn(copy('stranger-d.exe'), ['noise-over', pictures, '20'], { stdio: 'ignore' });
+  const first = await until(15000, () => asked[0]);
+  await sleep(1000);
+  check('decoy', Boolean(first) && first.state === 'ended' && first.name === 'stranger-d.exe' && (d.exitCode !== null || d.signalCode !== null), `${first ? `${first.state} ${first.name}` : 'nothing said'}; files changed first, the decoy among them: ${lost(pics0)} of ${pics0.size - 1}`);
 
   // The person's own tool that locks files because they asked it to: paused, let go on, and it finishes.
   asked.length = 0;

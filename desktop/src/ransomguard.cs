@@ -78,7 +78,9 @@ public static class Ransom {
   static readonly Dictionary<string, string> moved = new Dictionary<string, string>();   // a document given a new name, and the name it had
   static List<FileSystemWatcher> watchers = new List<FileSystemWatcher>();
   static Thread worker; static string me = ""; static volatile bool on;
-  static int weight; static bool decoyHit; static long firstAt, lastAt, pausedAt = -100000, askedAt, unknownSaid = -WindowMs, totalAt; static int total;
+  static int weight; static bool decoyHit; static long firstAt, lastAt, pausedAt = -100000, askedAt, unknownSaid = -WindowMs, totalAt; static int total, steps;
+  static List<Prog> trial; static Prog trying, aside; static long trialAt, trialMs; static int late;   // which of several it is, see Respond
+  static readonly HashSet<int> notThese = new HashSet<int>();   // Windows' own and other people's, looked at once
   static readonly Stopwatch clock = Stopwatch.StartNew();
   static readonly string windir = Environment.GetFolderPath(Environment.SpecialFolder.Windows).ToLowerInvariant() + "\\";
   static readonly int self = Process.GetCurrentProcess().Id;
@@ -186,7 +188,7 @@ public static class Ransom {
       lock (q) {
         if (q.Count == 0) {
           // Nothing going on: asleep until Windows says a file changed.
-          int wait = again.Count > 0 ? (int)Math.Max(1, again.Peek().at - Now) : askedAt > 0 || totalAt > 0 ? 200 : progs != null ? 5000 : Timeout.Infinite;
+          int wait = trial != null ? (int)Math.Max(1, trialAt - Now) : again.Count > 0 ? (int)Math.Max(1, again.Peek().at - Now) : askedAt > 0 || totalAt > 0 ? 200 : progs != null ? 5000 : Timeout.Infinite;
           Monitor.Wait(q, wait);
         }
         if (q.Count > 0) e = q.Dequeue();
@@ -201,9 +203,10 @@ public static class Ransom {
 
   static void Tidy() {
     long t = Now;
-    if (askedAt > 0 && t - askedAt > 2000) { askedAt = 0; if (t - unknownSaid > WindowMs) { unknownSaid = t; Say("unknown|" + when.Count); } }
+    if (askedAt > 0 && t - askedAt > 2000) { askedAt = 0; if (t - unknownSaid > WindowMs) { unknownSaid = t; Say("unknown|" + when.Count); } Forget(); }
+    if (trial != null && t >= trialAt) Next();
     if (totalAt > 0 && t > totalAt) { totalAt = 0; Say("total|" + total); }
-    if (progs != null && t - progsAt > 15000 && askedAt == 0 && (when.Count == 0 || t - lastAt > WindowMs)) { foreach (Prog p in progs.Values) CloseHandle(p.h); progs = null; }
+    if (progs != null && t - progsAt > 15000 && askedAt == 0 && trial == null && (when.Count == 0 || t - lastAt > WindowMs)) { foreach (Prog p in progs.Values) CloseHandle(p.h); progs = null; }
     if (made.Count > 20000) made.Clear();       // the date a file was made still tells old from new
     if (judged.Count > 5000) judged.Clear();
     if (nests.Count > 500) nests.Clear();
@@ -340,24 +343,24 @@ public static class Ransom {
   static string PathOf(IntPtr h) { StringBuilder s = new StringBuilder(1024); int n = 1024; return QueryFullProcessImageNameW(h, 0, s, ref n) ? s.ToString() : ""; }
 
   /// Every program of this person that could be the one, with its count of writes as it is now.
-  static void Ready() { if (progs == null) { progs = new Dictionary<int, Prog>(); Fill(true); baseAt = Now; } progsAt = Now; }
+  static void Ready() { if (progs == null) { progs = new Dictionary<int, Prog>(); notThese.Clear(); Fill(true); baseAt = Now; } progsAt = Now; }
   /// Counts from here. Without it an hour of ordinary work before the damage would count against every program that wrote anything.
-  static void Afresh() { foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io)) p.first = p.last = io.writeOps; p.hits = p.credit = 0; } baseAt = Now; }
+  static void Afresh() { foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io)) p.first = p.last = io.writeOps; p.hits = p.credit = 0; } baseAt = Now; steps = 0; }
   static void Fill(bool first) {
     int[] ids = new int[4096]; int size;
     if (!EnumProcesses(ids, ids.Length * 4, out size)) return;
     for (int i = 0; i < size / 4; i++) {
       int pid = ids[i];
-      if (pid <= 4 || pid == self || progs.ContainsKey(pid)) continue;
+      if (pid <= 4 || pid == self || progs.ContainsKey(pid) || notThese.Contains(pid)) continue;
       bool can = true;
       IntPtr h = OpenProcess(0x1000 | 0x800, false, pid);
       if (h == IntPtr.Zero) { can = false; h = OpenProcess(0x1000, false, pid); }
-      if (h == IntPtr.Zero) continue;
+      if (h == IntPtr.Zero) { notThese.Add(pid); continue; }
       Prog p = new Prog { pid = pid, h = h, canPause = can, path = PathOf(h) };
       string low = p.path.ToLowerInvariant();
       p.name = Path.GetFileNameWithoutExtension(low);
       p.host = Hosts.Contains(p.name); p.sync = Sync.Contains(p.name);
-      if (low == "" || low == me || (low.StartsWith(windir) && !p.host)) { CloseHandle(h); continue; }
+      if (low == "" || low == me || (low.StartsWith(windir) && !p.host)) { CloseHandle(h); notThese.Add(pid); continue; }
       long a, b, c; GetProcessTimes(h, out p.made, out a, out b, out c);
       IO io; if (first && GetProcessIoCounters(h, out io)) p.first = p.last = io.writeOps;
       progs[pid] = p;
@@ -385,6 +388,12 @@ public static class Ransom {
     key = key.ToLowerInvariant();
     if (!damaged.Add(key)) return;
     long t = Now;
+    if (trial != null) {
+      total++;
+      if (trying == null) { if (t - pausedAt > 200) late++; return; }
+      NtSuspendProcess(trying.h); foreach (Prog p in trial) NtResumeProcess(p.h);
+      Prog it = trying; trial = null; trying = null; Convict(it); return;
+    }
     if (t - pausedAt < 400 || totalAt > 0) total++;
     if (t - pausedAt < 400) return;          // done before the pause, heard after it
     bool decoy = decoys.Contains(key);
@@ -393,46 +402,79 @@ public static class Ransom {
     when.Enqueue(t); weight++; lastAt = t;
     if (decoy && !decoyHit) { decoyHit = true; weight += Decoy - 1; }
     Ready();
-    if (when.Count == 1 && t - baseAt > 2000) Afresh();
+    Fill(false);                             // it may have started a moment ago
+    if (when.Count == 1 && t - baseAt > 2000) { Afresh(); notThese.Clear(); }
+    steps++;
     foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io) && io.writeOps > p.last) { p.last = io.writeOps; p.credit++; } }
     Who(path); Who(Dir(path));
     if (weight >= Need) Respond();
   }
 
+  static bool Over(Prog p) { long m, e, k, u; return !GetProcessTimes(p.h, out m, out e, out k, out u) || e != 0; }
+  static bool Allowed(Prog p) { lock (held) return (!p.host && allowed.Contains(p.path.ToLowerInvariant())) || allowedPids.Contains(p.pid + "|" + p.made); }
+  static string told = ""; static long toldAt = -WindowMs;      // the same thing about the same program: once in ten minutes
+  static string About(Prog p) { return when.Count + "|" + (decoyHit ? 1 : 0) + "|" + (Now - firstAt) + "|" + p.hits + "," + p.credit + "," + (p.last - p.first) + "|" + B64(p.path); }
+  static void Told(string what, Prog p) { string about = About(p); Forget(); if (Now - toldAt > WindowMs || told != what + p.path) { toldAt = Now; told = what + p.path; Say(what + "|" + p.pid + ":" + p.made + "|" + about); } }
+
   static void Respond() {
-    int n = when.Count;
-    Fill(false);
-    List<Prog> could = new List<Prog>();
+    List<Prog> could = new List<Prog>(); ulong most = 0;
     foreach (Prog p in progs.Values) {
       IO io; if (!GetProcessIoCounters(p.h, out io)) continue;
       p.last = io.writeOps;
-      long wrote = (long)(p.last - p.first);
+      ulong wrote = p.last - p.first;
       if (held.Exists(x => x.pid == p.pid && x.made == p.made)) continue;
-      // Seen with the files open, or writing at every other file that was damaged at least: having written something in
-      // the meantime is no sign at all, every program does.
-      if (wrote > 0 && (p.hits >= 2 || (wrote >= n - 2 && p.credit * 2 >= n))) could.Add(p);
+      // Seen with the files open, or as many writes as there were damaged files and more of them each time: having
+      // written something in the meantime is no sign at all, every program does.
+      if (wrote == 0 || !(p.hits >= 2 || ((long)wrote >= steps - 2 && p.credit >= 2))) continue;
+      could.Add(p); if (wrote > most) most = wrote;
     }
-    if (could.Count == 0) { if (askedAt == 0) askedAt = Now; return; }
     long file = DateTime.UtcNow.ToFileTimeUtc();
-    Comparison<Prog> best = (a, b) => { int d = Score(b, file) - Score(a, file); return d != 0 ? d : (b.last - b.first).CompareTo(a.last - a.first); };
-    could.Sort(best);
-    // A sync program is always writing something: it is the one only when nobody else has a real sign against them.
-    Prog sync = could.Find(x => x.sync);
-    if (sync != null) { could.RemoveAll(x => x.sync || (x.hits == 0 && x.credit * 2 < n)); if (could.Count == 0) could.Add(sync); }
-    Prog top = could[0];
-    // Two that fit equally well: one more damaged file tells them apart. Not for ever.
-    if (could.Count > 1 && n < 12 && Score(top, file) <= Score(could[1], file) && top.last - top.first < 3 * (could[1].last - could[1].first)) { if (askedAt == 0) askedAt = Now; return; }
+    could.Sort((a, b) => { int d = Score(b, file) - Score(a, file); return d != 0 ? d : (b.last - b.first).CompareTo(a.last - a.first); });
+    // Only those that come near the likeliest one.
+    if (could.Count > 0) { int best = Score(could[0], file); could.RemoveAll(p => Score(p, file) * 2 < best || (p.hits < 2 && (p.last - p.first) * 3 < most)); }
+    if (could.Count == 0) { if (askedAt == 0) askedAt = Now; return; }
     askedAt = 0;
-    lock (held) if ((!top.host && allowed.Contains(top.path.ToLowerInvariant())) || allowedPids.Contains(top.pid + "|" + top.made)) { Forget(); return; }
-    string about = n + "|" + (decoyHit ? 1 : 0) + "|" + (Now - firstAt) + "|" + top.hits + "," + top.credit + "," + (top.last - top.first) + "|" + B64(top.path);
-    if (top.sync) { Forget(); if (Now - unknownSaid > WindowMs) { unknownSaid = Now; Say("sync|" + top.pid + "|" + about); } return; }
-    if (!top.canPause || NtSuspendProcess(top.h) != 0) { Forget(); if (Now - unknownSaid > WindowMs) { unknownSaid = Now; Say("cannot|" + top.pid + "|" + about); } return; }
-    // It was somebody else, if the damage went on: the first one, paused only for its count of writes, goes on.
-    foreach (Held x in held.ToArray()) if (x.hits == 0 && Now - x.at < 10000) { Resume(x.pid, false); Say("wrong|" + x.pid); }
+    List<Prog> free = could.FindAll(p => p.canPause && !p.sync && !Allowed(p) && !Over(p)); aside = could.Find(p => !free.Contains(p));
+    if (free.Count == 0) { Aside(); return; }
+    if (free.Count > 4) free.RemoveRange(4, free.Count - 4);
+    free.RemoveAll(p => NtSuspendProcess(p.h) != 0);
+    if (free.Count == 0) { if (askedAt == 0) askedAt = Now; return; }
+    pausedAt = Now; total = when.Count;
+    if (free.Count == 1 && aside == null) { Convict(free[0]); return; }
+    // More than one it could be: all of them are paused, so no more is lost, and they are let go on one by one, the least
+    // likely first. The one that damages another file is the one. An innocent program stands still for a second or two.
+    trial = free; trying = null; late = 0; trialAt = Now + 400;
+    trialMs = Math.Min(3000, Math.Max(400, 4 * (Now - firstAt) / Math.Max(1, when.Count)));
+  }
+
+  /// The likeliest one is not to be paused (a sync program, one the person allowed) or cannot be.
+  static void Aside() {
+    if (aside == null) { Forget(); return; }
+    if (Allowed(aside)) Forget();
+    else if (Over(aside)) { Hold(aside); Told("over", aside); }
+    else Told(aside.sync ? "sync" : "cannot", aside);
+  }
+
+  static void Next() {
+    if (trying == null && late >= 2) {
+      // All paused and the damage went on: it is none of them.
+      foreach (Prog p in trial) NtResumeProcess(p.h);
+      trial = null; Aside(); return;
+    }
+    if (trial.Count == 1) { Prog last = trial[0]; trial = null; trying = null; Convict(last); return; }
+    trying = trial[trial.Count - 1]; trial.RemoveAt(trial.Count - 1);
+    NtResumeProcess(trying.h); trialAt = Now + trialMs;
+  }
+
+  /// Paused already: written down, its other processes paused as well, and said.
+  static void Convict(Prog top) {
+    // It was somebody else, if the damage went on: the one paused before, only for its count of writes, goes on.
+    foreach (Held x in held.ToArray()) if (x.hits == 0 && Now - x.at < 10000 && x.path != top.path) { Resume(x.pid, false); Say("wrong|" + x.pid); }
     Hold(top);
     string who = top.pid + ":" + top.made;
     if (!top.host) foreach (Prog p in progs.Values) if (p != top && p.canPause && p.path == top.path && NtSuspendProcess(p.h) == 0) { Hold(p); who += "," + p.pid + ":" + p.made; }
-    pausedAt = Now; total = n; totalAt = Now + 1500;
+    string about = About(top);
+    pausedAt = Now; totalAt = Now + 1500;
     Forget();
     Say("paused|" + who + "|" + about);
   }

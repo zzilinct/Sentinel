@@ -112,6 +112,14 @@ test('the program is found later, was innocent, or cannot be paused: each is sai
   assert.equal(g.status().held.length, 0);
 });
 
+test('one that closed itself before it could be paused is named, and can still be quarantined', async (t) => {
+  const { g, seen, data } = make(t, { ends: false });
+  await g._hear(`over|7:1|30|0|50|0,1,2|${b64('C:\\x\\quick.exe')}`);
+  assert.equal(seen.asked[0].state, 'over');
+  assert.equal(data.ransomHeld.length, 0, 'nothing is waiting: it is not running');
+  assert.deepEqual(await g.stop(7), { ok: true, quarantined: true });
+});
+
 test('folders: each once, none inside another, no drive and no other computer; decoys never where files sync', () => {
   assert.deepEqual(guard.roots(['C:\\U\\Documents', 'C:\\U\\documents\\', 'C:\\U\\Documents\\Pictures', 'D:\\', '\\\\nas\\x', null, 'E:\\Photos']), ['C:\\U\\Documents', 'E:\\Photos']);
   for (const d of ['C:\\Users\\a\\OneDrive\\Documents', 'C:\\Users\\a\\OneDrive - School\\Pictures', 'D:\\Dropbox', 'C:\\Users\\a\\iCloudDrive\\x']) assert.ok(guard.synced(d, {}), d);

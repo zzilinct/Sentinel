@@ -216,6 +216,18 @@
       ] });
       const off = 'Turn the computer off now: hold the power button until the screen goes dark.';
       if (state === 'ended') { finish('Sentinel stopped a program that was scrambling your files', `<b>${name} is closed and in quarantine.</b> It had scrambled ${files} and a hidden decoy, and nobody has signed it.`); return; }
+      if (state === 'over') {
+        // It was quick, and had closed itself before it could be paused.
+        const unsigned = !publisher && q.get('host') !== '1';
+        show({ title: 'A program scrambled your files', sub: name, lead: `<b>${name} changed ${files} into something that cannot be opened, then closed itself.</b> ${unsigned ? 'Nobody has signed it. Quarantine it so that it cannot start again.' : 'Do not open it again.'}`, color: 'red',
+          buttons: [
+            { label: unsigned ? 'Not now' : 'Dismiss', cancel: true, run: () => act('dismiss') },
+            unsigned
+              ? { label: 'Quarantine it', primary: true, run: async () => { const r = await act('ransom-stop', pid); finish(r && r.quarantined ? `${name} is in quarantine` : `${name} could not be moved`, r && r.quarantined ? '<b>It cannot start again.</b> You can put it back from the Defense log.' : `<b>Do not open ${name} again.</b> Run a full scan in Windows Security.`); } }
+              : { label: 'What to do now', primary: true, run: () => act('recover', 'locked') }
+          ] });
+        return;
+      }
       if (state !== 'paused') {
         show({
           title: state === 'sync' ? 'Scrambled files are arriving' : 'Something is scrambling your files',
