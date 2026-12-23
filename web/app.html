@@ -109,18 +109,26 @@
   (home, verifyBar) takes those over, or draws these when the Overview or the bar is opened from another page.
 -->
 <template id="home-top">
-<div class="page-title"><div><h1 data-lux="1"><span class="greet"><span data-part="late">Up late</span><span data-part="morning">Good morning</span><span data-part="afternoon">Good afternoon</span><span data-part="evening">Good evening</span></span>, <span data-name></span></h1><svg class="lux-rule" viewBox="0 0 260 26" aria-hidden="true" focusable="false"><path pathLength="1" d="M130 13H0M130 13h130"/><path class="lux-rule__c" pathLength="1" d="M130 3l10 10-10 10-10-10z"/><path pathLength="1" d="M120 13c-6-9-16-9-20 0 4 9 14 9 20 0M140 13c6-9 16-9 20 0-4 9-14 9-20 0"/></svg><p>Paste anything you are unsure about. Sentinel will tell you exactly what it finds.</p></div><div class="lux-mask-room" aria-hidden="true"></div></div>
+<div class="page-title"><div><h1 data-lux="1"><span class="greet"><span data-part="late">Up late</span><span data-part="morning">Good morning</span><span data-part="afternoon">Good afternoon</span><span data-part="evening">Good evening</span></span>, <span data-name></span></h1><svg class="lux-rule" viewBox="0 0 260 26" aria-hidden="true" focusable="false"><path pathLength="1" d="M130 13H0M130 13h130"/><path class="lux-rule__c" pathLength="1" d="M130 3l10 10-10 10-10-10z"/><path pathLength="1" d="M120 13c-6-9-16-9-20 0 4 9 14 9 20 0M140 13c6-9 16-9 20 0-4 9-14 9-20 0"/></svg><p>Paste anything you are unsure about. Sentinel tells you what it finds and what to do.</p></div><div class="lux-mask-room" aria-hidden="true"></div></div>
+<section class="guard" data-guard="web" role="status" aria-label="Your protection">
+  <span class="guard__seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3 5 6v6c0 4.5 3 8.2 7 9 4-.8 7-4.5 7-9V6l-7-3Z"/></svg></span>
+  <div class="guard__text"><h2>Here, Sentinel checks what you paste</h2><p>To be warned while you browse, use the free Sentinel app on a Windows computer.</p></div>
+  <a class="btn btn--sm guard__go" href="/download">Get the app</a>
+</section>
 <form class="scanbox" data-quick action="/app/check" method="get">
   <svg class="lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
   <input name="url" type="text" autocomplete="off" spellcheck="false" placeholder="Paste a link or text" aria-label="What to check">
   <button class="btn btn--gold" type="submit">Check</button>
 </form>
-<div class="scan-meta"><span>Sentinel works out what it is and says which check it runs.</span><a href="/app/check">Check an email, a file or a picture &rarr;</a></div>
-<div data-first></div>
+<nav class="quick" aria-label="Other ways to get help">
+  <a href="/app/check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8Z"/><path d="M14 3v5h5"/></svg>Check a file or picture</a>
+  <a href="/call"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h4l1.5 5-2.2 1.6a12 12 0 0 0 5.1 5.1L15 13.5l5 1.5v4a1.6 1.6 0 0 1-1.7 1.6A15.6 15.6 0 0 1 3.4 5.7 1.6 1.6 0 0 1 5 4Z"/></svg>Someone is calling me</a>
+  <a href="/app/recover"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.5-4.6-7.5-10A4.3 4.3 0 0 1 12 7.2 4.3 4.3 0 0 1 19.5 10c0 5.4-7.5 10-7.5 10Z"/><path d="M12 10v5M9.5 12.5h5"/></svg>I think I was scammed</a>
+</nav>
 </template>
 <template id="verify-bar">
 <div class="verify-bar" role="status">
-  <span><b>Confirm your email address.</b> <span class="verify-bar__more">We sent a link to <span data-email></span>. Confirming it shows the address is yours, so nobody else can claim this account with it.</span></span>
+  <span><b>Confirm your email address.</b> <span class="verify-bar__more">We sent a link to <span data-email></span>. Open it to show the address is yours.</span></span>
   <button class="btn btn--sm" type="button" data-resend>Resend email</button>
 </div>
 </template>

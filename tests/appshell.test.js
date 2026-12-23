@@ -23,10 +23,10 @@ test('a signed-in /app carries the greeting with the name, the box and the confi
   assert.match(view, /^<div id="view" data-tab="home"><div class="verify-bar" data-shell role="status">/, 'the bar first, as app.js puts it');
   assert.match(view, /<span data-email>sam@example\.com<\/span>/);
   assert.match(view, /<div class="view" data-shell><div class="page-title"><div><h1 data-lux="1">[\s\S]*<span data-name>Sam<\/span><\/h1><svg class="lux-rule"/);
-  assert.match(view, /<form class="scanbox" data-quick action="\/app\/check" method="get">[\s\S]*<div class="scan-meta">/);
+  assert.match(view, /<form class="scanbox" data-quick action="\/app\/check" method="get">[\s\S]*<nav class="quick"/);
   // What is drawn before the stylesheets arrive must already be styled: the page's inline styles hold the first view's rules.
   const style = body.slice(body.indexOf('<style'), body.indexOf('</style>'));
-  for (const rule of ['.page-title{', '.scanbox{', '.verify-bar{', '.greet > span{', '.lux-rule{']) assert.ok(style.includes(rule), `${rule} is in the inline styles`);
+  for (const rule of ['.page-title{', '.scanbox{', '.verify-bar{', '.greet > span{', '.lux-rule{', '.guard{', '.quick{']) assert.ok(style.includes(rule), `${rule} is in the inline styles`);
   assert.equal(head['Cache-Control'], 'private, no-store', 'a page that holds a name is never shared');
   assert.match(head.Vary, /Cookie/);
 });
@@ -56,8 +56,6 @@ test('the heading the server draws and the one app.js draws are the same markup,
   assert.equal(/<svg class="lux-rule".*?<\/svg>/.exec(html)[0], /const RULE = '(.*?)';/.exec(lux)[1]);
   assert.match(js, /\$\('\.view\[data-shell=""\]', view\)/, 'the drawn view is found while nobody has taken it');
   assert.match(js, /el\.dataset\.shell = 'kept'/);
-  assert.match(js, /document\.dispatchEvent\(new Event\('sentinel:shell'\)\)/);
-  assert.match(lux, /document\.addEventListener\('sentinel:shell'[\s\S]*seen\.add\(part\)[\s\S]*newPage\(null\)/, 'what is drawn is never staged to arrive again');
   assert.doesNotMatch(js, /\$\{greet\}, \$\{esc\(u\.firstName\)\}/, 'the old copy of the heading is gone');
   // The mask's room is held empty in the first view and the mask takes its place, so nothing below the heading moves when it arrives.
   assert.match(html, /<div class="lux-mask-room" aria-hidden="true"><\/div>/);

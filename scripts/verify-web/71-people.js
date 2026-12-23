@@ -26,6 +26,12 @@ const APP = (over) => `(() => {
   window.sentinelDesktop = new Proxy(known, { get: (k, n) => k[n] || (typeof n !== 'string' ? undefined : /^on[A-Z]/.test(n) ? () => () => {} : /^set[A-Z]/.test(n) ? async () => ({}) : undefined) });
 })();`;
 
+/** Where the verdict and the first thing to do are on the screen, above a phone's bar. */
+const IN_VIEW = `(() => { const h = document.querySelector('[data-out] [data-result] h2'), n = document.querySelector('[data-out] .next-steps li');
+  const bar = matchMedia('(max-width: 900px)').matches ? document.querySelector('.side').offsetHeight : 0; const box = (e) => e && e.getBoundingClientRect();
+  return { heading: Math.round(box(h).top), firstStep: n ? Math.round(box(n).bottom) : null, screen: innerHeight - bar, focus: document.activeElement === h }; })()`;
+const GUARD = `(() => { const g = document.querySelector('.guard'), r = g.getBoundingClientRect(), b = document.querySelector('.scanbox').getBoundingClientRect(); return { tone: g.dataset.guard, says: g.querySelector('h2').textContent, act: (g.querySelector('.guard__go') || {}).textContent, bottom: Math.round(r.bottom), aboveBox: r.bottom <= b.top, screen: innerHeight }; })()`;
+
 async function checkPeople() {
   const server = await startServer('people');
   const { base } = server;
@@ -95,6 +101,7 @@ async function checkPeople() {
         await shifts('overview');
         facts.moving = await run("document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().iterations === Infinity).map((a) => a.animationName + ' on ' + (a.effect.target.className.baseVal ?? a.effect.target.className))");
         facts.top = await run(`[...document.querySelectorAll('#view h1, #view h2')].map((h) => h.textContent.trim() + ' @' + Math.round(h.getBoundingClientRect().top + scrollY))`);
+        facts.guard = await run(GUARD);
         await press('.scanbox input');
         await typeText(browser, s, TEXT);
         await pic('1c-pasted');
@@ -103,8 +110,9 @@ async function checkPeople() {
         await sleep(120); await pic('1d-checking');
         await until(browser, s, "document.querySelector('[data-text-result], [data-out] .banner, [data-out] .empty')", 20000);
         facts['text answer ms'] = Date.now() - t;
-        await sleep(900); await pic('1e-answer', true);
-        facts['text in view'] = await run("(() => { const h = document.querySelector('[data-text-result] h2'), n = document.querySelector('.next-steps li'); const bar = matchMedia('(max-width: 900px)').matches ? document.querySelector('.side').offsetHeight : 0; const y = (e) => e && Math.round(e.getBoundingClientRect().bottom); return { heading: y(h), firstStep: y(n), screen: innerHeight - bar, focus: document.activeElement.tagName }; })()");
+        await sleep(900);
+        facts['text in view'] = await run(IN_VIEW);
+        await pic('1e-answer', true);
         await shifts('text answer');
 
         /* ------------------------------------------ 2. someone with a file */
@@ -115,17 +123,17 @@ async function checkPeople() {
         await press('.ask__go');
         await until(browser, s, "document.querySelector('[data-out] [data-result], [data-out] .banner, [data-out] .empty')", 30000);
         facts['file answer ms'] = Date.now() - t;
-        await sleep(1200); await pic('2c-bad-file', true);
+        await sleep(1200); facts['file in view'] = await run(IN_VIEW); await pic('2c-bad-file', true);
         await nav('check'); await sleep(500);
         await setFile('Garden notes.txt'); await sleep(300); await press('.ask__go');
         await until(browser, s, "document.querySelector('[data-out] [data-result], [data-out] .banner, [data-out] .empty')", 30000);
         await sleep(1200); await pic('2d-clean-file', true);
         await nav('check'); await sleep(500);
         await press('.ask__go'); await sleep(700); await pic('2e-pressed-empty');
+        facts['pressed empty'] = await run("document.querySelector('[data-says]').textContent");
         await press('[data-check-text]'); await typeText(browser, s, 'paypa1-secure-login.com/account'); await sleep(200); await pic('2f-link-typed');
         await pressEnter(browser, s);
-        await until(browser, s, "document.querySelector('[data-out] [data-result]')", 30000); await sleep(1200); await pic('2g-bad-link', true);
-        facts['link in view'] = await run("(() => { const h = document.querySelector('[data-result] h2'), n = document.querySelector('.next-steps li'); const y = (e) => e && Math.round(e.getBoundingClientRect().bottom); return { heading: y(h), firstStep: y(n), screen: innerHeight }; })()");
+        await until(browser, s, "document.querySelector('[data-out] [data-result]')", 30000); await sleep(1200); facts['link in view'] = await run(IN_VIEW); await pic('2g-bad-link', true);
         await nav('history'); await until(browser, s, settled); await sleep(900); await pic('2h-history', true);
 
         /* ------------------------------- 3. someone on the phone right now */
@@ -165,14 +173,15 @@ async function checkPeople() {
         for (const [route, at] of [['check', 60], ['history', 160]]) { await press(`.side__link[data-route="${route}"]`); await sleep(at); await pic(`5g-to-${route}-${at}ms`); await sleep(900); }
 
         /* ------------------------------------------ the Windows app's Overview */
-        for (const [name, over] of [['on', {}], ['live-off', { live: { supported: true, enabled: false } }], ['all-off', { live: { supported: true, enabled: false }, downloads: { active: false }, defense: { supported: true, active: false } }]]) {
+        for (const [name, over] of [['on', {}], ['live-off', { live: { supported: true, enabled: false } }], ['all-off', { live: { supported: true, enabled: false }, downloads: { active: false }, defense: { supported: true, active: false } }],
+          ['used-up', { live: { supported: true, enabled: true, active: false, reason: 'Live hours for this week are used up' } }]]) {
           for (const plan of name === 'on' ? ['free', 'max'] : ['max']) {
             await api('/billing/plan', { plan });
             const { identifier } = await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: APP(over) }, s);
             await goto(browser, s, `${base}/app`, "document.querySelector('#view .view:not([data-shell=\"\"]) h1')");
             await run("localStorage.setItem('sentinel:first-choices', '1')");
             await goto(browser, s, `${base}/app`, "document.querySelector('#view .view:not([data-shell=\"\"]) h1')");
-            await until(browser, s, settled); await sleep(1600); await pic(`6-windows-${name}-${plan}`, true); await shifts(`windows ${name} ${plan}`);
+            await until(browser, s, settled); await sleep(1600); facts[`guard ${name} ${plan}`] = await run(GUARD); await pic(`6-windows-${name}-${plan}`, true); await shifts(`windows ${name} ${plan}`);
             await browser.send('Page.removeScriptToEvaluateOnNewDocument', { identifier }, s);
           }
         }
@@ -182,6 +191,17 @@ async function checkPeople() {
     }
     fs.writeFileSync(path.join(OUT, 'people.json'), JSON.stringify(seen, null, 1));
     result('people: no step of any walk logged an error', seen.every((f) => !f.errors.length), seen.flatMap((f) => f.errors));
+    const at = (f) => `${f.size} ${f.theme}`;
+    result('people: "am I protected?" is answered first, above the box, on the first screen', seen.every((f) => f.guard.aboveBox && f.guard.bottom < f.guard.screen), seen.map((f) => [at(f), f.guard]));
+    const TONES = { 'guard on free': 'ok', 'guard on max': 'ok', 'guard live-off max': 'warn', 'guard all-off max': 'off', 'guard used-up max': 'warn' };
+    result('people: in the Windows app the answer is what is running, and never "protected" when something is off', seen.every((f) => Object.entries(TONES).every(([k, tone]) => f[k].tone === tone && f[k].aboveBox)), seen.map((f) => [at(f), ...Object.keys(TONES).map((k) => f[k])]));
+    const inView = (v) => v.heading >= 0 && v.firstStep !== null && v.firstStep <= v.screen && v.focus;
+    result('people: a bad text, file and link each show the verdict and the first thing to do without scrolling', seen.every((f) => inView(f['text in view']) && inView(f['file in view']) && inView(f['link in view'])), seen.map((f) => [at(f), f['text in view'], f['file in view'], f['link in view']]));
+    result('people: Check pressed with nothing in the box says so beside the box', seen.every((f) => /^Nothing to check yet/.test(f['pressed empty'])), seen.map((f) => f['pressed empty']));
+    result('people: nothing on the Overview moves by itself', seen.every((f) => !f.moving.length), seen.map((f) => [at(f), f.moving]));
+    // The side bar is measured by its own checks (58-vibe); this is the page a person is reading.
+    const jumps = (f) => Object.entries(f).filter(([k]) => k.endsWith(' shifts')).flatMap(([k, l]) => l.filter(([, v, what]) => v > 0.005 && !/^side__/.test(what)).map((x) => [at(f), k, ...x]));
+    result('people: no page moves under the person once it is drawn', !seen.flatMap(jumps).length, seen.flatMap(jumps));
   } finally { fs.writeFileSync(path.join(OUT, 'people.json'), JSON.stringify(seen, null, 1)); await close(); await server.stop(); fs.rmSync(files, { recursive: true, force: true }); }
 }
 

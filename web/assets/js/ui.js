@@ -547,6 +547,8 @@ window.UI = (() => {
     const clues = (v.clues || []).slice(head.lead ? 1 : 0);
     const cluesTitle = head.lead ? 'Other clues' : head.tone === 'clear' || head.tone === 'partial' ? 'Small things Sentinel noticed' : 'Why';
     const skipped = notRunLine(v);
+    // Under a warning the gaps come last, and say they change nothing: read straight after "This is a confirmed scam" they took it back.
+    const warned = head.tone === 'red' || head.tone === 'orange';
     const ran = v.checklist.total - v.checklist.skipped;
     const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
@@ -558,7 +560,7 @@ window.UI = (() => {
           <p><span class="mono">${esc(subject)}</span></p>
           ${head.kind ? `<p class="result__kind">${Masks.kindIcon(head.kind)}<span>${esc(head.kindLabel)}</span></p>` : ''}
           <p class="result__sub result__lead">${esc(head.sub)}</p>
-          ${gaps ? `<p class="result__sub result__partly" data-partly>${esc(gaps)}</p>` : ''}
+          ${gaps && !warned ? `<p class="result__sub result__partly" data-partly>${esc(gaps)}</p>` : ''}
         </div>
       </header>
       ${realSite(v)}
@@ -588,6 +590,7 @@ window.UI = (() => {
           ${checklist(v.checklist.items)}
         </div>
       </details>
+      ${gaps && warned ? `<p class="result__notrun" data-partly>${esc(gaps)} The warning stands either way.</p>` : ''}
       ${skipped ? `<p class="result__notrun" data-not-run>${esc(skipped)}</p>` : ''}
     </article>`;
   }

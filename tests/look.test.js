@@ -503,8 +503,6 @@ test('1.21.1: the overview, Settings, the side bar and the camera, as a person m
   assert.match(lux, /\[data-tab="home"\] > \.view > \.page-title \{ min-height: calc\(clamp\(84px, 10vw, 128px\) \* 896 \/ 788\); \}/);
   assert.match(lux, /\.lux-mask, \.lux-mask-room \{ width: clamp\(84px, 10vw, 128px\);/);
   assert.match(luxJs, /onyx\.webp" width="788" height="896"/);
-  // A pointer within one half-degree step restyles nothing.
-  assert.match(luxJs, /if \(ry === lean\.ry && rx === lean\.rx\) return;/);
   // Without the Windows app, its rows are a name and one line.
   assert.match(read('web', 'assets', 'js', 'app', 'first.js'), /set-row\$\{r\.app && !desktop \? ' set-row--app' : ''\}/);
   assert.match(read('web', 'assets', 'css', 'settings.css'), /\.set-row--app \.set-row__hint, \.set-row--app \.set-row__control, \.set-row--app \.set-row__body \{ display: none; \}/);

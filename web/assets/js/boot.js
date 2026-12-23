@@ -152,7 +152,7 @@ document.documentElement.classList.add('js');
   }
 
   var NOTES = {
-    full: 'Masks turn, panels spring open and backgrounds drift.',
+    full: 'Masks follow your pointer, panels ease open and the website\'s backgrounds drift.',
     calm: 'Panels still open and answers still fade in. Nothing drifts, turns or loops by itself.',
     off: 'Nothing moves. Pages and answers appear at once.',
     locked: 'Your computer asks for less motion, so Sentinel follows.'
@@ -228,6 +228,7 @@ document.documentElement.classList.add('js');
     if (!ev.viewTransition || root.dataset.motion === 'off') return;
     var over = function () { root.classList.remove('vt-arrive'); };
     root.classList.add('vt-arrive');
+    ev.viewTransition.ready.catch(function () { /* skipped by the browser: the page is simply there */ });
     ev.viewTransition.finished.then(over, over);
   });
   window.SentinelMotionLevel = { get: get, set: set, scanEffect: scanEffect, setScanEffect: setScanEffect, system: system, control: control, glide: glide };

@@ -108,7 +108,7 @@ async function checkStates() {
     }
     await evalIn(browser, s, "(localStorage.removeItem('sentinel:type'), true)");
     result('states: the confirm-email bar keeps its whole sentence and its button inside it, with no sideways scroll, at 360 px and at Larger text',
-      barFits.every((f) => f.shown && /^We sent a link to \S+@\S+\. Confirming it shows the address is yours/.test(f.sentence) && f.inside && f.side <= 0), barFits);
+      barFits.every((f) => f.shown && /^We sent a link to \S+@\S+\. Open it to show the address is yours\.$/.test(f.sentence) && f.inside && f.side <= 0), barFits);
 
     const seen = { empty: [], fault: [], down: [], slow: [] };
     for (const [name, [width, height, mobile]] of Object.entries(SIZES)) {

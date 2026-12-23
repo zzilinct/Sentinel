@@ -2,7 +2,7 @@
 
 body.app { overflow-x: hidden; }
 /* The site's ambient light, dimmed so it never competes with results. */
-body.app::before { opacity: .6; }
+body.app::before { opacity: .6; animation: none; will-change: auto; }
 
 .shell { display: grid; grid-template-columns: 256px 1fr; min-height: 100vh; min-height: 100dvh; }
 @media (max-width: 900px) { .shell { grid-template-columns: 1fr; } }
@@ -130,7 +130,7 @@ body.app::before { opacity: .6; }
   transition: box-shadow .25s, background .25s;
 }
 .scanbox:focus-within { background: rgb(var(--ink) / .045); box-shadow: inset 0 0 0 1px rgb(var(--gold-rgb) / .5), 0 0 0 4px rgb(var(--gold-rgb) / .08); }
-.scanbox svg.lead { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.scanbox > svg { width: 18px; height: 18px; color: var(--muted); flex: none; }
 .scanbox input { flex: 1; min-width: 0; height: 44px; background: none; border: 0; outline: none; color: var(--text); font: var(--t-text) var(--mono); }
 .scanbox input::placeholder { color: var(--faint); font-family: var(--sans); }
 .scanbox .btn { --h: 44px; }
@@ -141,7 +141,37 @@ body.app::before { opacity: .6; }
   .scanbox .btn { flex: 1 1 100%; }
 }
 .scan-meta { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; font-size: var(--t-note); color: var(--muted); }
-.scan-meta a { color: var(--gold-300); }
+
+/* The Overview's first card: "am I protected right now?" in one line, with a seal whose shape says it without colour. */
+.guard { --g: var(--muted); display: flex; align-items: center; gap: 16px; min-height: 84px; margin-bottom: 16px; padding: 16px 20px; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--raise), inset 0 0 0 1px color-mix(in srgb, var(--g) 34%, transparent); }
+.guard[data-guard="ok"] { --g: var(--green); } .guard[data-guard="warn"] { --g: var(--yellow); } .guard[data-guard="off"] { --g: var(--orange); }
+.guard__seal { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--g); background: color-mix(in srgb, var(--g) 14%, transparent); box-shadow: inset 0 0 0 1.5px var(--g); }
+.guard__seal svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.guard__text { flex: 1; min-width: 0; }
+.guard__text h2 { font-size: var(--t-title); line-height: 1.2; }
+.guard__text p { margin-top: 4px; font-size: var(--t-ui); color: var(--text-2); }
+.guard__go { flex: none; }
+/* The Windows app's answer takes the browser's words' place: they are not read on the way. */
+html.framed .guard[data-guard="web"] > * { visibility: hidden; }
+@media (max-width: 560px) {
+  .guard { flex-wrap: wrap; gap: 10px 14px; padding: 14px 16px; }
+  .guard__seal { width: 38px; height: 38px; } .guard__text { flex: 1 1 60%; }
+  .guard__go { flex: 1 1 100%; }
+  /* The app is for a Windows computer: a phone is told so, and is not sent to a download it cannot use. */
+  .guard[data-guard="web"] a[href="/download"] { display: none; }
+}
+
+/* What else someone may have come for, one press away: on a phone these pages are not in the bar. */
+.quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.quick a { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 16px; border-radius: var(--r); font-size: var(--t-ui); line-height: 1.3; color: var(--text); background: var(--surface); box-shadow: var(--raise-sm); transition: background .15s, transform .15s; }
+.quick a:hover { background: var(--surface-2); }
+.quick a:active { transform: scale(.98); }
+.quick svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--gold-300); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 700px) { .quick { grid-template-columns: 1fr; gap: 8px; } }
+/* Nothing to print or clear until something is ticked. */
+.recover:not(:has(:checked)) .recover__actions { visibility: hidden; }
+.home-left { margin-top: 18px; font-size: var(--t-ui); color: var(--text-2); }
+.home-left a { color: var(--gold-300); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ------------------------------------------------- check: one box for anything */
 
@@ -219,7 +249,7 @@ body.app::before { opacity: .6; }
 .ask__help[hidden] { display: none; }
 .ask__help b { font-weight: 600; color: var(--text-2); }
 .ask__from { max-width: 420px; }
-.ask__call { margin: 18px 4px 0; font-size: var(--t-ui); color: var(--muted); }
+.ask__call { margin: 18px 4px 20px; font-size: var(--t-ui); color: var(--muted); }
 .ask__call a { color: var(--gold-300); text-decoration: underline; text-decoration-color: rgb(var(--gold-rgb) / .5); text-underline-offset: 3px; }
 .ask .shot { margin: 0; }
 @media (max-width: 560px) {
@@ -853,8 +883,8 @@ select.input option { background: var(--surface-3); color: var(--text); }
 .feed__item.is-new { transform: translateY(-6px); background: rgb(var(--gold-rgb) / .08); }
 .feed__empty { padding: 14px 0; font-size: var(--t-ui); }
 .live-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--faint); flex: none; }
-.live-dot.is-on { background: var(--green); animation: pulse 1.8s ease-out infinite; }
-:root[data-motion="off"] { .feed__item { transition: none; } .live-dot.is-on { animation: none; } }
+.live-dot.is-on { background: var(--green); }
+:root[data-motion="off"] .feed__item { transition: none; }
 
 /* The mask as a navigation icon, sized like the stroke icons beside it. */
 .side__glyph { width: 18px; height: 18px; flex: none; display: inline-grid; place-items: center; }
@@ -1047,7 +1077,5 @@ label.seg__btn { display: inline-flex; align-items: center; }
   font: 500 var(--t-label) var(--mono); color: var(--gold-200); text-decoration: none;
   background: rgb(var(--gold-rgb) / .08); box-shadow: inset 0 0 0 1px rgb(var(--gold-rgb) / .22); transition: box-shadow .3s, background .3s; }
 .model-badge:hover { background: rgb(var(--gold-rgb) / .14); box-shadow: inset 0 0 0 1px rgb(var(--gold-rgb) / .45), 0 0 18px -4px rgb(var(--gold-rgb) / .6); }
-.model-badge__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold-300); box-shadow: 0 0 8px var(--gold-300); animation: model-pulse 2.6s ease-in-out infinite; }
-@keyframes model-pulse { 50% { opacity: .35; } }
-:root[data-motion="off"] { .model-badge__dot { animation: none; } }
+.model-badge__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold-300); box-shadow: 0 0 8px var(--gold-300); }
 

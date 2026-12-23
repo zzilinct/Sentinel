@@ -50,14 +50,13 @@ const SHELL = [
   { what: 'theme button', sel: '.theme-toggle', only: 'desktop' },
   { what: 'account row and its avatar', sel: '.me .avatar', only: 'desktop' },
   { what: 'the stars', sel: 'canvas.cosmos', only: 'dark', through: true, stars: true },
-  { what: 'floating motes', sel: '.lux-atmos i', n: 8, exists: true },
   { what: 'page title', sel: '.page-title h1' },
   { what: 'rule under the title, drawn', sel: '.page-title .lux-rule', drawn: true }
 ];
 const CHECKLIST = {
   '/app': [
     { what: 'the 3D mask beside the greeting', sel: '.lux-mask .m3', only: 'desktop', through: true },
-    { what: 'paste box', sel: '.scanbox input' }, { what: 'Check button', sel: '.scanbox .btn--gold' }, { what: 'what it can check line', sel: '.scan-meta a' },
+    { what: 'paste box', sel: '.scanbox input' }, { what: 'Check button', sel: '.scanbox .btn--gold' }, { what: 'the answer to "am I protected?"', sel: '.guard h2' }, { what: 'the three other ways in', sel: '.quick a', n: 3, all: true },
     { what: 'make it yours: colour coins', sel: '.look__coin', n: 6, all: true }
   ],
   '/app/check': [

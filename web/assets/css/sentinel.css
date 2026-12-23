@@ -1080,8 +1080,8 @@ html.vt-arrive::view-transition-old(root) { animation: vt-off .7s cubic-bezier(.
 /* Calm: what answers you still moves (a panel opening, a verdict arriving, a hover); what moves by itself stands still:
    drifting light, floating masks, pulsing dots, marquees and orbits. Spinners and reading lines stay, they mean "working". */
 :root[data-motion="calm"] :is(.motes span, .marquee__track, .lockart__orbit, .lockart__core img, .cta__mask, .page-head__mask, .scroll-cue i,
-  .window__shield .dot, .live-dot.is-on, .model-badge__dot, .lux-atmos i, .lux-mask img, .lux-app .empty svg) { animation: none !important; }
-:root[data-motion="calm"] body::before, :root[data-motion="calm"] body::after, :root[data-motion="calm"] .lux-atmos::before { animation: none !important; }
+  .window__shield .dot, .empty svg) { animation: none !important; }
+:root[data-motion="calm"] body::before, :root[data-motion="calm"] body::after { animation: none !important; }
 
 /* ------------------------------------------------------ the opening */
 /* A pencil sketch of the page on warm paper, which becomes the page (intro.js, started by boot.js). Until

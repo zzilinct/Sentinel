@@ -64,11 +64,10 @@
    * by its Settings row (ROW), so a choice made here works at once and is the same choice there. Each slot below takes the
    * first of its ids that has a row; a row that cannot work here (its why) is left out. Hooks for rows built elsewhere:
    *   'accent'      the accent colours (work/e2e-c-design); 'theme' (light or dark) stands in until it lands
-   *   'motion'      Full, Calm or Off (work/e2e-c-motion)
    *   'warn-level'  how loud Sentinel is (work/e2e-c-quiet)
    * Done, or Escape, keeps what is chosen, and the step never comes back. Storage that cannot be used: never shown.
    */
-  const FIRST_CHOICES = [['accent', 'theme'], ['motion'], ['warn-level'], ['text-size']];
+  const FIRST_CHOICES = [['text-size'], ['accent', 'theme'], ['warn-level']];
   function firstChoices(slot) {
     try { if (localStorage.getItem(FIRST_KEY)) return false; } catch { return false; }
     const rows = FIRST_CHOICES.map((ids) => ids.map((id) => ROW[id]).find(Boolean)).filter(Boolean);

@@ -205,7 +205,6 @@ async function main() {
         // at full height, so the photograph holds what someone scrolling would see.
         const { result: inner } = await send('Runtime.evaluate', { returnByValue: true, expression: `(() => {
           document.querySelectorAll('[data-reveal], [data-split], [data-pipeline]').forEach((el) => el.classList.add('is-in', 'is-visible'));
-          document.querySelectorAll('.lux-wait').forEach((el) => { el.classList.remove('lux-wait'); el.classList.add('lux-in'); });
           let tallest = document.documentElement.scrollHeight;
           for (const el of document.querySelectorAll('main, .main, .app__main, [data-view], .view')) {
             if (el.scrollHeight > el.clientHeight + 20) { el.style.overflow = 'visible'; el.style.height = 'auto'; el.style.maxHeight = 'none'; tallest = Math.max(tallest, el.scrollHeight + el.getBoundingClientRect().top); }

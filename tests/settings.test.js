@@ -89,10 +89,20 @@ test('settings: the side bar has one Settings link in place of the Account group
 });
 
 test('home and Live protection call on only what is running: no "Protection is on", no switched-off feature marked On', () => {
-  const teaser = fn('protectionTeaser');
-  assert.doesNotMatch(teaser, /Protection is on/);
-  assert.match(teaser, /downloads\.active/);
-  assert.match(teaser, /defense\.active/);
+  // The Overview's first card, asked with what the Windows app can say.
+  const says = new Function(`${fn('guardSays')}
+}
+return guardSays;`)();
+  const on = { live: { supported: true, enabled: true, active: true }, downloads: { active: true }, defense: { supported: true, active: true } };
+  const off = { live: { supported: true, enabled: false }, downloads: { active: false }, defense: { supported: true, active: false } };
+  const tone = (over) => says({ ...on, ...over })[0];
+  assert.equal(says(null)[0], 'unknown', 'no answer is never "protected"');
+  assert.deepEqual(says(on).slice(0, 3), ['ok', 'You are protected', 'Sentinel is watching the sites you open, new downloads and new programs.']);
+  assert.equal(tone({ downloads: { active: false } }), 'warn');
+  assert.equal(tone({ defense: { supported: true, active: false } }), 'warn');
+  assert.equal(tone({ live: off.live }), 'warn');
+  assert.equal(tone({ live: { supported: true, enabled: true, active: false, reason: 'Live hours for this week are used up' } }), 'warn', 'on, but not running, is not green');
+  assert.deepEqual(says(off).slice(0, 2), ['off', 'You are not protected right now']);
   const page = fn('protectionView');
   assert.doesNotMatch(page, /st\(!lock && desktop,/, 'page warnings and search marks are On only while live scanning is');
   assert.match(page, /st\(!lock && liveOn, lock \|\| 'Off'\)/);

@@ -78,8 +78,8 @@ const SIDE = [
 const APP = [
   ['/app', 'app-home', "document.querySelector('[data-quick]') && !document.querySelector('[data-recent] .skeleton')", [
     ...SIDE, ['check box', '[data-quick] input', {}], ['check button', '[data-quick] .btn', { text: true }],
-    ['line under the check box', '.scan-meta', { text: true, clear: true }], ['corner mask', '.lux-mask .mask3d--ready .mask3d__canvas', { only: 'desktop', canvas: true }],
-    ['usage cards', '.usage-list .usage-link', { n: 2 }]
+    ['ways in under the check box', '.quick', { text: true, clear: true }], ['corner mask', '.lux-mask .mask3d--ready .mask3d__canvas', { only: 'desktop', canvas: true }],
+    ['protection card', '.guard', { text: true }]
   ]],
   ['/app/check', 'check', "document.querySelector('[data-form]')", [
     ...SIDE, ['check box', '.ask__text', {}], ['check button', '.ask__go', { text: true }], ['add a file', '.ask__add', { text: true }],
@@ -272,7 +272,7 @@ async function checkVisualList() {
     const boxes = (sels) => evalIn(browser, s, `${JSON.stringify(sels)}.map((q) => { const e = document.querySelector(q); if (!e) return null; let y = 0; for (let p = e; p; p = p.offsetParent) y += p.offsetTop; return [y, e.offsetHeight]; })`);
     // The hero wordmark's letters, left edge of the first to right edge of the last, in page pixels (offsets ignore the entrance's transforms).
     const wordX = () => evalIn(browser, s, "(() => { const q = [...document.querySelectorAll('.hero__word span')]; if (!q.length) return null; const x = (e) => { let n = 0; for (let p = e; p; p = p.offsetParent) n += p.offsetLeft; return n; }; const l = q[q.length - 1]; return [x(q[0]), x(l) + l.offsetWidth]; })()");
-    swaps = [['/app', "document.querySelector('[data-quick]')", ['#view h1', '.page-title', '[data-quick]', '.scan-meta']],
+    swaps = [['/app', "document.querySelector('[data-quick]')", ['#view h1', '.page-title', '.guard', '[data-quick]', '.quick']],
       ['/app/check', "document.querySelector('[data-form]')", ['.page-title', '.ask', '.ask__call']],
       ['/', "document.querySelector('.hero__copy h1')", ['.hero__copy h1', '.hero__lede', '.hero__cta', '.hero__card']]];
     swapRun = async (list) => { for (const [p, ready, sels] of list) {

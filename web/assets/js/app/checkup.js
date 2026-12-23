@@ -24,7 +24,7 @@
         <div class="recover__bar">
           <label class="recover__country"><span>Where you live</span><select data-recover-country></select></label>
           <div class="recover__actions">
-            <button type="button" class="btn btn--gold btn--sm" data-recover-print>Print</button>
+            <button type="button" class="btn btn--sm" data-recover-print>Print</button>
             <button type="button" class="btn btn--ghost btn--sm" data-recover-reset>Start over</button>
           </div>
         </div>
