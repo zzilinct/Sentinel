@@ -1600,3 +1600,24 @@ test('1.21.3: the wallet look-alike note is photographed in the notification cen
   assert.match(e2e, /\[K\]::keybd_event\(0x5B, 0, 0, \[UIntPtr\]::Zero\); \[K\]::Tap\(0x4E\)/, 'Win+N');
   assert.match(e2e, /Check 'wallet-lookalike-notification' \(\$listed\.Count -eq 2\)/);
 });
+
+test('a list the plan does not include is not called out of reach, and one that is out of reach still is', async (t) => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'plan-')), 'notes.txt');
+  t.after(() => fs.rmSync(path.dirname(file), { recursive: true, force: true }));
+  fs.writeFileSync(file, 'harmless words');
+  const sha256 = require('crypto').createHash('sha256').update('harmless words').digest('hex');
+  const say = async (err, system) => {
+    const r = await downloads.assess(file, fs.lstatSync(file), sha256, { api: async () => { throw err; }, systemScan: async () => system });
+    assert.equal(r.summary.looked, 'part', 'neither counts as fully checked');
+    assert.equal(r.asked, false);
+    return r.summary.reason;
+  };
+  const refused = Object.assign(new Error('not in this plan'), { status: 403, code: 'plan_required' });
+  assert.equal(await say(refused, 'clear'), 'Sentinel\'s own checks and Windows\' antivirus ran and found nothing. Comparing new files with the list of known threats is not in the Free plan.');
+  assert.doesNotMatch(await say(refused, 'off'), /antivirus ran|could not reach/, 'Windows\' antivirus is only said to have run when it did');
+  for (const err of [new Error('offline'), Object.assign(new Error('no'), { status: 403, code: 'forbidden' })]) {
+    const reason = await say(err, 'clear');
+    assert.match(reason, /could not reach its list of known threats/);
+    assert.doesNotMatch(reason, /plan/);
+  }
+});

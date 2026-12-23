@@ -221,7 +221,10 @@ async function checkSource(full, name, report) {
   return flag;
 }
 
-/** The list of known threats, asked by hash. offline: it could not be reached; the analysis on this computer still runs. */
+/**
+ * The list of known threats, asked by hash. offline: there was no answer; the analysis on this computer still runs.
+ * refused: there was none because the plan does not include it, which is not the same as out of reach and is not said so.
+ */
 async function lookUp(sha256, request = api, members = null) {
   let timer;
   try {
@@ -233,7 +236,7 @@ async function lookUp(sha256, request = api, members = null) {
     if (r?.known !== true || !['virus', 'malware'].includes(r.threat)) throw new Error('Invalid file verdict');
     const name = typeof r.name === 'string' && r.name.trim() ? r.name.slice(0, 200) : 'Known malicious file';
     return { known: { threat: r.threat, name: members ? `Archive member: ${name}` : name, source: members ? 'archive' : 'sentinel' }, offline: false };
-  } catch { return { known: null, offline: true }; }
+  } catch (err) { return { known: null, offline: true, ...(err && err.code === 'plan_required' ? { refused: true } : {}) }; }
   finally { clearTimeout(timer); }
 }
 
@@ -281,7 +284,7 @@ async function assess(file, stat, sha256, options) {
     Object.assign(check, { threat: known.threat, status: 'fail', points: 100, detail: known.name });
     report.evidence[known.threat] = known.name;
   }
-  const summary = summarize(report, known, { failure, offline: outer.offline, system, missingMembers });
+  const summary = summarize(report, known, { failure, offline: outer.offline, refused: outer.refused, system, missingMembers });
   return { report, known, summary, asked: Boolean(options.api) && !outer.offline, changed: false };
 }
 
@@ -295,6 +298,7 @@ function hashStream(file) {
 const READ_ENDS = 'Sentinel read the start and end of this file, not the middle.';
 const NOT_LISTED = 'Sentinel read all of it, but could not reach its list of known threats.';
 const NOT_LISTED_EITHER = 'It could not reach its list of known threats either.';
+const notInPlan = (system) => `${system === 'clear' ? 'Sentinel\'s own checks and Windows\' antivirus ran' : 'Sentinel\'s own checks ran'} and found nothing. Comparing new files with the list of known threats is not in the Free plan.`;
 const NOT_INSIDE = 'Sentinel could not see what is inside this archive.';
 const WINDOWS_OFF = 'Windows\' own virus check was not available, so only Sentinel\'s checks ran.';
 
@@ -304,7 +308,7 @@ const WINDOWS_OFF = 'Windows\' own virus check was not available, so only Sentin
  * threats asked), 'part' or 'none'. Finding nothing is "No threats found" only with 'all'. A hash that is not on the
  * list is not looking: on its own it leaves 'none'.
  */
-function summarize(report, known, { failure = null, offline = false, system = 'skipped', changed = false, missingMembers = false } = {}) {
+function summarize(report, known, { failure = null, offline = false, refused = false, system = 'skipped', changed = false, missingMembers = false } = {}) {
   const totals = { virus: 0, malware: 0 };
   const evidence = { virus: null, malware: null };
   let reason = '';
@@ -344,9 +348,9 @@ function summarize(report, known, { failure = null, offline = false, system = 's
       : failure && failure.timedOut ? 'The check took too long and was stopped.' : 'Sentinel could not open this file. It may have been moved, or another program may be using it.';
   } else if (looked === 'part') {
     label = 'Partly checked';
-    reason = [report.part && READ_ENDS, offline && (report.part ? NOT_LISTED_EITHER : NOT_LISTED),
+    reason = [report.part && READ_ENDS, refused ? notInPlan(system) : offline && (report.part ? NOT_LISTED_EITHER : NOT_LISTED),
       sealed && (report.archive?.checked ? 'Some files inside this archive could not be checked.' : NOT_INSIDE),
-      missingMembers && 'Sentinel could not compare files inside this archive with a local list of known threats.',
+      missingMembers && !refused && 'Sentinel could not compare files inside this archive with a local list of known threats.',
       missingSystem && (system === 'policy' ? 'A Windows policy restricted this file.' : 'The Windows antimalware check did not return a conclusive result.'),
       systemOff && WINDOWS_OFF].filter(Boolean).join(' ');
   } else if (report.size === 0) {
