@@ -424,16 +424,16 @@
   // The pinned colours section: a real 3D mask (mask3d.js, data-fall) falls down the screen as the page scrolls and
   // tumbles on several axes, changing colour half way round at each reading. This only tells it how far through the
   // section the page is (mask3d.js glides to it: drawn while catching up, never at rest or off screen) and keeps the
-  // words, the section's tone and pictures (data-on, --p), and the stills that stand in without WebGL, on the same reading.
+  // words, the section's tone and pictures (data-on, --e), and the stills that stand in without WebGL, on the reading the
+  // mask has got to (the page's own place, where there is no 3D mask to follow).
   const flip = $('[data-flip]');
   if (flip) {
     const stage = $('.flip__stage', flip);
     const front = $$('img', stage);
     const items = $$('.flip__item', flip);
+    const sets = $$('.flip__set', flip);
     let at = -1;
-    const pick = () => {
-      const r = flip.getBoundingClientRect();
-      const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)));
+    const place = (p) => {
       const level = p < 1 / 3 ? 0 : p < 2 / 3 ? 1 : 2;
       if (level !== at) {
         at = level;
@@ -441,11 +441,20 @@
         items.forEach((li, i) => li.classList.toggle('is-on', i === level));
         front.forEach((img, i) => img.classList.toggle('is-on', i === level));
       }
+      // This reading's pictures come in quickly, slow to nothing at its stop and leave as they came: -1 at one change, 0
+      // at the stop, 1 at the next, squared (home.css --e). Told only to them, not to the whole section.
+      // Nothing comes before the first or after the last, so yellow's do not arrive and red's do not leave: they rest.
+      const d = Math.max(level ? -1 : 0, Math.min(level < 2 ? 1 : 0, (p * 3 - level) * 2 - 1));
+      const e = (d * Math.abs(d)).toFixed(4);
+      for (const set of sets) if (Number(set.dataset.level) === level) set.style.setProperty('--e', e);
+    };
+    const pick = () => {
+      const r = flip.getBoundingClientRect();
+      const p = Math.min(1, Math.max(0, -r.top / Math.max(1, r.height - innerHeight)));
       flip.classList.toggle('is-calm', reduced());
-      // The pictures around the mask drift at their depths (home.css --p).
-      flip.style.setProperty('--p', p.toFixed(4));
       const m = window.SentinelMask3D && window.SentinelMask3D.get(stage);
-      if (m) m.fall(p);
+      if (m) { m.onfall = place; m.fall(p); }
+      if (!m || !stage.classList.contains('mask3d--ready')) place(p);
     };
     let queued = false;
     addEventListener('scroll', () => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; pick(); }); } }, { passive: true });

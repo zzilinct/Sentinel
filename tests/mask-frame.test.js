@@ -7,7 +7,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
-const { CAMERA, POSES, halfView, drift } = require('../scripts/mask3d/pose.js');
+const { CAMERA, POSES, halfView, drift, spin, spring, GLIDE } = require('../scripts/mask3d/pose.js');
 
 const MODELS = path.join(__dirname, '..', 'web', 'assets', 'models');
 
@@ -44,7 +44,7 @@ function reach(verts, { pose, aspect, watches, sways }) {
   const { rest, frame, zoom } = POSES[pose];
   const half = halfView(aspect, zoom);
   const looks = [];
-  for (const w of watches ? [0, 0.5, 1] : [0]) for (const x of [-w, 0, w]) for (const y of [-w, 0, w]) looks.push({ x, y, w });
+  for (const w of watches ? [0, 0.5, 1] : [0]) for (const x of [-w, 0, w]) for (const y of [-w, 0, w]) for (const vx of w ? [-9, 9] : [0]) looks.push({ x, y, w, vx });
   let worst = 0;
   for (const look of looks) {
     const face = look.w * 0.5;
@@ -56,7 +56,7 @@ function reach(verts, { pose, aspect, watches, sways }) {
       for (const v of verts) {
         const p = apply(M, v.map((c) => c * frame.s));
         const depth = CAMERA.z - p[2];
-        worst = Math.max(worst, Math.abs((p[0] + frame.x) / depth / half / aspect), Math.abs((p[1] + frame.y + d.lift) / depth / half));
+        worst = Math.max(worst, Math.abs((p[0] + frame.x + d.side) / depth / half / aspect), Math.abs((p[1] + frame.y + d.lift) / depth / half));
       }
     }
   }
@@ -81,6 +81,12 @@ for (const [place, model, how] of PLACES) {
   });
 }
 
+test('plates: the turn is slow facing us, quicker round the back, and never goes backwards', () => {
+  const pace = (t) => spin(t + 0.05) - spin(t - 0.05);
+  assert.ok(Math.abs(spin(24) - 2 * Math.PI) < 1e-9, 'one turn in 24 s');
+  assert.ok(pace(0) > 0 && pace(12) > 2.5 * pace(0), `${pace(0)} facing us, ${pace(12)} round the back`);
+});
+
 // The studios (scripts/blender/masks.py --env): Radiance HDR panoramas, 2:1, small enough to fetch with the page.
 for (const name of ['scam', 'onyx']) {
   test(`studio-${name}.hdr: a small 2:1 Radiance panorama`, () => {
@@ -101,10 +107,49 @@ const STEPS = Array.from({ length: 101 }, (_, i) => i / 100);
 
 test('fall: it falls with the scroll and turns on all three axes', () => {
   const poses = STEPS.map((p) => fallPose(p, false, 1.5));
-  // It holds still for the first and last 2% (pose.js) and falls the whole way between.
-  for (let i = 1; i < poses.length; i++) assert.ok(STEPS[i] <= 0.02 || STEPS[i] > 0.98 ? Math.abs(poses[i].y - poses[i - 1].y) < 1e-9 : poses[i].y < poses[i - 1].y, `still falling at ${STEPS[i]}`);
+  // It holds still for the first and last 2% (pose.js). Between, it falls, but for the small swoop up into a stop (1.23): at
+  // most 0.03 of the screen's height each (0.06 of the half view), and nothing it has not first fallen.
+  for (let i = 1; i < poses.length; i++) if (STEPS[i] <= 0.02 || STEPS[i] > 0.98) assert.ok(Math.abs(poses[i].y - poses[i - 1].y) < 1e-9, `still at ${STEPS[i]}`);
+  let low = Infinity;
+  for (const [i, q] of poses.entries()) { low = Math.min(low, q.y); assert.ok(q.y - low < 0.06, `it rises ${(q.y - low).toFixed(3)} at ${STEPS[i]}`); }
+  assert.ok(poses[17].y > poses[50].y + 0.2 && poses[50].y > poses[83].y + 0.2, 'each stop is well below the one before');
   for (const axis of ['rx', 'ry', 'rz']) assert.ok(Math.max(...poses.map((q) => Math.abs(q[axis]))) > 0.5, `turns about ${axis}`);
-  assert.ok(Math.max(...poses.map((q) => q.ry)) > 4 * Math.PI - 0.01, 'two full turns');
+  // Two full turns: toward the right as it goes right, and back toward the left as it goes left.
+  const turn = (a, b) => fallPose(b, false, 1.5).ry - fallPose(a, false, 1.5).ry;
+  assert.ok(turn(1 / 6, 0.5) > 2 * Math.PI - 0.01 && turn(0.5, 5 / 6) < -2 * Math.PI + 0.01, 'a full turn each way');
+});
+
+// The owner (1.23): "they work in a perfect line ... it should be more of a curved line", "move faster in the middle, slower
+// at the edges".
+for (const [name, aspect] of [['computer', 1366 / 900], ['phone', 360 / 740]]) {
+  test(`fall: on a ${name} its way from stop to stop is a curve under the straight line, fast in the middle and slow at both ends`, () => {
+    const at = (p) => { const q = fallPose(p, false, aspect); return [q.x * aspect, q.y]; };   // in half screen heights
+    for (const [from, to] of [[1 / 6, 1 / 2], [1 / 2, 5 / 6]]) {
+      const pts = Array.from({ length: 41 }, (_, i) => at(from + ((to - from) * i) / 40));
+      const [a, b] = [pts[0], pts[40]];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      // How far below (or on the inside of) the straight line between the stops each point is, as a share of its length.
+      const side = Math.sign(b[0] - a[0]);
+      const off = pts.map((v) => (-side * ((b[0] - a[0]) * (v[1] - a[1]) - (b[1] - a[1]) * (v[0] - a[0]))) / len / len);
+      assert.ok(Math.max(...off) > 0.07 && Math.min(...off) > -0.035, `it bows ${(Math.max(...off) * 100).toFixed(1)}% of the way below the line, and ${(Math.min(...off) * 100).toFixed(1)}% at the least`);
+      const step = pts.slice(1).map((v, i) => Math.hypot(v[0] - pts[i][0], v[1] - pts[i][1]));
+      const mean = (s) => s.reduce((t, v) => t + v, 0) / s.length;
+      const middle = Math.max(...step.slice(8, 29).map((_, i) => mean(step.slice(8 + i, 12 + i))));   // the quickest tenth of the middle part
+      assert.ok(middle > 2.5 * mean(step.slice(0, 4)) && middle > 2.5 * mean(step.slice(-4)), `middle ${middle.toFixed(4)}, ends ${mean(step.slice(0, 4)).toFixed(4)} and ${mean(step.slice(-4)).toFixed(4)}`);
+      // It leans the way it is going (clockwise to the right).
+      assert.ok(fallPose((from + to) / 2, false, aspect).rz * side < -0.4, 'it leans into its direction');
+    }
+  });
+}
+
+test('fall: a step of the wheel is taken up from rest, quickest part way, and never overshot', () => {
+  const s = { x: 0, v: 0 };
+  const at = [0];
+  for (let i = 0; i < 90; i++) at.push(spring(s, 0.1, GLIDE, 1 / 60));
+  const pace = at.slice(1).map((v, i) => v - at[i]);
+  const top = pace.indexOf(Math.max(...pace));
+  assert.ok(top >= 4 && pace[0] < pace[top] / 3, `quickest at frame ${top}, the first ${(pace[0] / pace[top]).toFixed(2)} of that`);
+  assert.ok(Math.max(...at) < 0.1005 && at[60] > 0.098, `at ${at[60].toFixed(4)} of 0.1 after a second, most ${Math.max(...at).toFixed(4)}`);
 });
 
 test('fall: the colour changes when it is turned away, and each reading faces front', () => {
@@ -130,11 +175,11 @@ test('fall: reduced motion keeps it still and facing front at every reading', ()
 test('fall: red ends upright and nearly front-on (1.22.5 lay 54 to 66 degrees back, 1.22.7 at first rolled onto its side)', () => {
   for (const aspect of [1366 / 900, 360 / 740]) for (const p of [0.96, 0.98, 1]) {
     const q = fallPose(p, false, aspect);
-    // The face's normal after the pivot's XYZ turn is (.., .., cos rx cos ry): its angle from the camera's axis.
+    // The face's normal after the pivot's turn is (.., .., cos rx cos ry): its angle from the camera's axis.
     const face = (Math.acos(Math.cos(q.rx) * Math.cos(q.ry)) * 180) / Math.PI;
     assert.ok(face < 30, `at ${aspect.toFixed(2)} its face is ${face.toFixed(0)} degrees from front-on at p ${p}`);
-    // Its up axis on the screen after that turn (63-flip.js END.roll): at most 20 degrees from upright.
-    const roll = (Math.atan2(Math.sin(q.rz) * Math.cos(q.ry), Math.cos(q.rz) * Math.cos(q.rx) - Math.sin(q.rz) * Math.sin(q.ry) * Math.sin(q.rx)) * 180) / Math.PI;
+    // Its up axis on the screen: rz is applied last (mask3d.js 'ZXY'), so it is the roll as seen. At most 20 degrees.
+    const roll = (q.rz * 180) / Math.PI;
     assert.ok(Math.abs(roll) <= 20, `at ${aspect.toFixed(2)}, p ${p} it is rolled ${roll.toFixed(0)} degrees from upright`);
   }
 });
@@ -154,7 +199,7 @@ for (const [name, aspect] of [['computer', 1366 / 900], ['phone', 360 / 740]]) {
     let highest = -1;
     for (const p of STEPS) {
       const q = fallPose(p, false, aspect);
-      const M = mul(mul(rot('x', q.rx), rot('y', q.ry)), rot('z', q.rz));
+      const M = mul(mul(rot('z', q.rz), rot('x', q.rx)), rot('y', q.ry));   // three.js 'ZXY'
       for (const v of verts) {
         const r = apply(M, v.map((c, i) => (c - mid[i]) * k * q.s));
         const depth = CAMERA.z - r[2];

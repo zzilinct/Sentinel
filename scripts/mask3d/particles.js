@@ -14,8 +14,8 @@
  * active list, and a settled one leaves it. s.dirty says the buffers changed since the last step.
  */
 
-const SPRING = 70;          // a rising particle's pull to its home, and the drag that stops it overshooting
-const DRAG = 15;
+const SPRING = 100;         // a rising particle's pull to its home, and the drag that stops it overshooting
+const DRAG = 17;
 const LIFT = 1.0;           // seconds into a change of colour when the first particle rises
 const RISE_SPREAD = 0.3;    // the pile lifts bottom first over this long
 const CHANGE = 0.65;        // the heap takes the new colour from the floor up: from here, over CHANGE_SPREAD,
@@ -27,6 +27,11 @@ const PUSH = 24;            // the pointer's push, in model heights per second s
 const CARRY = 18;
 const HOME_K = 9;           // a knocked particle's pull home, softer while it is bright (heat), and its drag
 const HOME_C = 4.5;
+const SOFT_K = 14;          // as it cools it is held more firmly and dragged more, so it arrives softly and in good time
+const SOFT_C = 4.5;
+const BEND = 0.6;           // the way home is an arc: a pull sideways round its home, as a share of the pull toward it
+const RISE_EASE = 0.4;      // seconds over which a rising grain is taken up: it leaves the floor slowly
+const RISE_BEND = 0.4;
 const HEAT_LIFE = 1.1;      // seconds for the bright front to go out
 
 function sample(pos, nrm, index, n, rand = Math.random) {
@@ -175,18 +180,31 @@ function step(s, dt) {
       }
       rising = !free && T >= up[i];
       const u = (T - cs[i]) / CHANGE_LEN;
-      tone[i] = u >= 1 ? 1 : u > 0 ? u : 0;
+      tone[i] = u >= 1 ? 1 : u > 0 ? u * u * (3 - 2 * u) : 0;
       // Loose grains glint while they fall and the bright front goes out as they rise.
       if (!rising && !free) heat[i] = Math.max(heat[i], 0.6);
     }
     let ax; let ay; let az; let c;
-    if (rising) { ax = -SPRING * off[i3]; ay = -SPRING * off[i3 + 1]; az = -SPRING * off[i3 + 2]; c = DRAG; }
-    else if (!free) { ax = 0; ay = -s.g; az = 0; c = 0; }
+    let bend = 0;
+    if (rising) {
+      // Taken up slowly, quick in the middle, slowed by the drag as it arrives; each half of the mask bows out to its side.
+      const u = Math.min(1, (T - up[i]) / RISE_EASE);
+      const k = SPRING * u * u * (3 - 2 * u);
+      ax = -k * off[i3]; ay = -k * off[i3 + 1]; az = -k * off[i3 + 2]; c = DRAG;
+      bend = k * RISE_BEND * (p[i3] < s.c[0] ? -1 : 1);
+    } else if (!free) { ax = 0; ay = -s.g; az = 0; c = 0; }
     else {
-      // A knocked grain: weakly held while it is bright, so it drifts and falls a little, then comes home.
+      // A knocked grain: weakly held while it is bright, so it drifts and falls a little, then comes home. The spray itself
+      // flies as it is struck; only the way home bends, more the cooler it is, on round the way it is already going.
       const h = heat[i];
-      const k = HOME_K * (1 - 0.85 * h);
-      ax = -k * off[i3]; ay = -k * off[i3 + 1] - s.g * 0.5 * h; az = -k * off[i3 + 2]; c = HOME_C;
+      const k = HOME_K * (1 - 0.85 * h) + SOFT_K * (1 - h) * (1 - h);
+      ax = -k * off[i3]; ay = -k * off[i3 + 1] - s.g * 0.5 * h; az = -k * off[i3 + 2]; c = HOME_C + SOFT_C * (1 - h);
+      bend = k * BEND * (1 - h) * (off[i3] * vel[i3 + 1] < off[i3 + 1] * vel[i3] ? -1 : 1);
+    }
+    if (bend) {
+      // Its own amount for each grain (the golden ratio's even spread), so they fan out rather than follow one track.
+      bend *= 0.5 + 0.5 * ((i * 0.618034) % 1);
+      ax -= bend * off[i3 + 1]; ay += bend * off[i3];
     }
     vel[i3] += (ax - c * vel[i3]) * dt; vel[i3 + 1] += (ay - c * vel[i3 + 1]) * dt; vel[i3 + 2] += (az - c * vel[i3 + 2]) * dt;
     off[i3] += vel[i3] * dt; off[i3 + 1] += vel[i3 + 1] * dt; off[i3 + 2] += vel[i3 + 2] * dt;
