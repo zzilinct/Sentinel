@@ -479,7 +479,7 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 .bar { display: grid; grid-template-columns: 62px 1fr 34px; align-items: center; gap: 10px; font-size: var(--t-label); color: var(--text-2); }
 .bar__track { height: 5px; border-radius: var(--r-sm); background: rgb(var(--ink) / .06); overflow: hidden; }
 /* The fill is full width and slides in from the left; --w (0-100) is the score. */
-.bar__fill { height: 100%; width: 100%; border-radius: var(--r-sm); background: var(--c); transform: translateX(calc(var(--w, 0) * 1% - 100%)); transition: transform 1.2s var(--ease-out); }
+.bar__fill { height: 100%; width: 100%; border-radius: var(--r-sm); background: var(--c); transform: translateX(calc(var(--w, 0) * 1% - 100%)); transition: transform var(--dur-scene) var(--ease-out); }
 .bar b { font: 500 var(--t-label) var(--mono); text-align: right; color: var(--text); }
 .verdict__foot { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; justify-content: space-between; font: var(--t-label) var(--mono); color: var(--muted); }
 

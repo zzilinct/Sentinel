@@ -197,7 +197,6 @@
             $('.masks', row).insertAdjacentHTML('beforeend', `<span class="m m--${color} is-on" role="img" aria-label="${Masks.NAMES[threat]}: ${{ yellow: 'possible', orange: 'likely', red: 'confirmed' }[color]}">${Masks.svg(threat)}</span>`);
           }));
           verdictFloat.classList.add('is-on');
-          $$('.bar__fill', stage).forEach((b) => { b.style.setProperty('--w', Number(b.dataset.w) || 0); });
           $('.stage__controls', stage).hidden = true;
           $('.stage__hint', stage).hidden = true;
           return;
