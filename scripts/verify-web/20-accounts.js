@@ -134,6 +134,8 @@ async function checkAccounts() {
 
     /* ------------------------------------------------------- confirm the email */
 
+    // The Overview is the one page that asks; the sign-in above went back to History.
+    await open('/app', "document.querySelector('.verify-bar[data-shell=kept]')");
     const bar = await text('.verify-bar');
     result('accounts: a new account is asked to confirm its email, and what the bar says is true', /Confirm your email address/.test(bar) && !/can.t recover this account/.test(bar), bar);
     const [link] = mails('Confirm your Sentinel email address', email);

@@ -109,7 +109,7 @@ async function checkStates() {
     }
     await evalIn(browser, s, "(localStorage.removeItem('sentinel:type'), true)");
     result('states: the confirm-email bar is one row with its button and the way to put it away, nothing sideways, at 360 px and at Larger text',
-      barFits.every((f) => /^Confirm your email address\./.test(f.words) && f.inside && f.row && f.side <= 0 && (!/^3/.test(f.at) || f.height <= 80)), barFits);
+      barFits.every((f) => /^Confirm your email/.test(f.words) && (f.at === '1366 larger' || f.lines === 1) && f.inside && f.row && f.side <= 0 && (!/^3/.test(f.at) || f.height <= 64)), barFits);
     await evalIn(browser, s, "(document.querySelector('[data-bar-away]').click(), true)");
     const away = [];
     for (const at of ['/app', '/app/history']) {

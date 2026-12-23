@@ -136,7 +136,8 @@ body.app::before { opacity: .6; animation: none; will-change: auto; }
 .scanbox .btn { --h: 44px; }
 /* A phone: the field has the whole row, so its hint reads whole, and Check is a full-width button under it. */
 @media (max-width: 480px) {
-  .scanbox { flex-wrap: wrap; row-gap: 6px; padding: 8px 8px 8px 16px; }
+  .scanbox { flex-wrap: wrap; row-gap: 6px; padding: 8px; }
+  .scanbox > svg { margin-left: 8px; }
   .scanbox input { flex: 1 1 calc(100% - 40px); }
   .scanbox .btn { flex: 1 1 100%; }
 }
