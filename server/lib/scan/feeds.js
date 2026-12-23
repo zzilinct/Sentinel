@@ -29,6 +29,7 @@ const exposure = require('./exposure');
  *           ("0.0.0.0 domain"), 'json' (an array, or the array under `pick`),
  *           'csv' (the column at `column`, header skipped), 'abp' (ad-blocker
  *           rules, "||host/path^")
+ * parts     true: `url` names the list's files, one to a line, each next to it
  * hours     refresh interval
  */
 const FEEDS = [
@@ -37,8 +38,8 @@ const FEEDS = [
     url: 'https://openphish.com/feed.txt' },
   { id: 'phishtank', name: 'PhishTank', kind: 'urls', threat: 'scam', category: 'phishing', hours: 6, format: 'csv', column: 1,
     url: 'https://data.phishtank.com/data/online-valid.csv' },
-  { id: 'phishing_database', name: 'Phishing.Database', kind: 'hosts', threat: 'scam', category: 'phishing', hours: 24,
-    url: 'https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt' },
+  { id: 'phishing_database', name: 'Phishing.Database', kind: 'hosts', threat: 'scam', category: 'phishing', hours: 24, parts: true,
+    url: 'https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE/phishing-domains-ACTIVE.manifest.txt' },
   { id: 'phishing_filter', name: 'Phishing Filter (malware-filter)', kind: 'hosts', threat: 'scam', category: 'phishing', hours: 12,
     url: 'https://malware-filter.gitlab.io/malware-filter/phishing-filter-domains.txt' },
   { id: 'certpl', name: 'CERT Polska warning list', kind: 'hosts', threat: 'scam', category: 'phishing', hours: 12,
@@ -290,9 +291,24 @@ function recomputeDf() {
   } catch (err) { db.exec('ROLLBACK'); throw err; }
 }
 
+const download = (url) => fetch(url, { signal: AbortSignal.timeout(120000), headers: { 'User-Agent': 'SentinelScan/1.0 (+threat-feed-sync)' } });
+
+/** A list published in parts (`parts`). One part missing fails the whole: what it holds would be taken for delisted and removed. */
+async function readParts(feed, manifest) {
+  const names = [...new Set(manifest.split(/\r?\n/).map((l) => l.trim()).filter(Boolean))];
+  if (!names.length || names.length > 50 || !names.every((n) => /^[\w-][\w.-]*\.txt$/.test(n))) throw new Error('the list of its parts cannot be read');
+  const texts = [];
+  for (const name of names) {
+    const res = await download(new URL(name, feed.url));
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${name}`);
+    texts.push(await res.text());
+  }
+  return texts.join('\n');
+}
+
 async function refreshFeed(feed) {
   try {
-    const res = await fetch(feed.url, { signal: AbortSignal.timeout(120000), headers: { 'User-Agent': 'SentinelScan/1.0 (+threat-feed-sync)' } });
+    const res = await download(feed.url);
     // 404 or 410: the list is gone, not down. Said once, and not asked for again until its own interval has passed
     // (see isStale), instead of every hour.
     if (res.status === 404 || res.status === 410) {
@@ -303,7 +319,8 @@ async function refreshFeed(feed) {
       return { source: feed.id, ok: false, error };
     }
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
-    const text = await res.text();
+    let text = await res.text();
+    if (feed.parts) text = await readParts(feed, text);
     // A list that has not changed since the last import is not imported again: importing rewrites every one of its
     // rows (hundreds of thousands, for the largest), which is minutes of work in the background for nothing.
     const digest = require('crypto').createHash('sha1').update(text).digest('hex');
@@ -317,7 +334,8 @@ async function refreshFeed(feed) {
     q.status.run(`_digest:${feed.id}`, now(), result.count, 1, digest);
     return { source: feed.id, ok: true, entries: result.count, added: result.added, removed: result.removed };
   } catch (err) {
-    q.status.run(feed.id, now(), 0, 0, String(err.message).slice(0, 200));
+    const kept = q.oneStatus.get(feed.id);   // what it had stays in use, and is still counted (readiness)
+    q.status.run(feed.id, now(), kept ? kept.entries : 0, 0, String(err.message).slice(0, 200));
     return { source: feed.id, ok: false, error: err.message };
   }
 }
