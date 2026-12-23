@@ -410,7 +410,7 @@ $editCache.Add($A::IsPasswordProperty); $editCache.Add($A::NameProperty); $editC
 $cardWords = '(?i)card ?num|cc-?(number|num|csc)|credit ?card|debit ?card|\bcvv|\bcvc|security code|kartennummer|num.ro de (la )?carte|n.mero de (la )?tarjeta'
 function HostOf($u) { if ([string]$u -match '^https?://([^/:?#]+)') { return $Matches[1].ToLower() }; return '' }
 # Hover: the link the pointer rests on (outside results pages and inboxes), where it was, and where the pointer was.
-$hoverEl = $null; $hoverB = $null; $lastCur = ''; $hoverTried = ''
+$hoverEl = $null; $hoverB = $null; $lastCur = ''; $hoverTried = ''; $hoverAsks = 0
 # Not the console's own reader (Console.In): in Windows PowerShell it is synchronized, and its ReadLineAsync runs synchronously,
 # so the loop would stop at the first read until the app sent a command. A plain reader over the raw stream is
 # truly asynchronous.
@@ -460,7 +460,7 @@ function Covered($el, $b) {
 # A read found every link where the last one did: whatever the pixels saw was not the page moving. Say where the
 # links are (settle: the marks ease back in view, they do not step aside), and the pixels' count starts again from there.
 function Settle { Write-Output ('{"shift":{"dx":' + $script:lastDx + ',"dy":' + $script:lastDy + ',"t":' + [Environment]::TickCount + ',"settle":1}}'); try { [Glide]::Total = $script:lastDy } catch { } }
-function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Glide]::Enabled = $false } catch { }; $script:hoverEl = $null; $script:hoverTried = ''; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
+function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Glide]::Enabled = $false } catch { }; $script:hoverEl = $null; $script:hoverTried = ''; $script:hoverAsks = 0; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
 while ($true) {
   # Between full looks: follow the anchor about 60 times a second and report how far the page has moved, so the
   # marks move while the page scrolls instead of jumping after it. Wake at once for a command.
@@ -694,7 +694,7 @@ while ($true) {
   $payKind = if ($title -match $payCrypto) { 'crypto' } elseif ($title -match $payGift -and $title -notmatch $payNotGift) { 'gift' } else { '' }
   $key = $fname + '|' + $url + '|' + $pay + '|' + $payKind
   if ($key -ne $last) {
-    $last = $key; $lastLinks = ''; $anchor = $null; $forceRead = $true; $changedAt = $tick; $hoverEl = $null; $hoverTried = ''
+    $last = $key; $lastLinks = ''; $anchor = $null; $forceRead = $true; $changedAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
     Write-Output (@{ browser = $fname; url = $url; private = [bool]$isPrivate; search = [bool]($url -match $search); pay = $pay; paykind = $payKind } | ConvertTo-Json -Compress)
   }
 
@@ -729,10 +729,14 @@ while ($true) {
         $hb = $null
         try { $hb = $hoverEl.Current.BoundingRectangle } catch { $hb = $null }
         $gone = -not $hb -or [double]::IsInfinity($hb.Width) -or [Math]::Abs($hb.X - $hoverB.X) -gt 3 -or [Math]::Abs($hb.Y - $hoverB.Y) -gt 3 -or $cp.X -lt $hb.Left - 4 -or $cp.X -gt $hb.Right + 4 -or $cp.Y -lt $hb.Top - 4 -or $cp.Y -gt $hb.Bottom + 4
-        if ($gone) { $hoverEl = $null; $hoverTried = ''; Write-Output '{"hover":null}' }
+        if ($gone) { $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0; Write-Output '{"hover":null}' }
       }
       if (-not $hoverEl -and $cur -eq $lastCur -and $cur -ne $hoverTried -and $cp.X -ge $r.Left -and $cp.X -le $r.Right -and $cp.Y -ge $r.Top -and $cp.Y -le $r.Bottom) {
-        $hoverTried = $cur
+        # A page still being described to Windows answers with nothing, or with its outer frame. One such answer used to
+        # be final until the pointer moved, and a dangerous link under a resting pointer got no mark (desktop-e2e
+        # 51226172132 is the likely case). Asked up to four times per place, then left alone.
+        $hoverAsks++
+        if ($hoverAsks -ge 4) { $hoverTried = $cur }
         try {
           $hl = $A::FromPoint((New-Object System.Windows.Point($cp.X, $cp.Y)))
           if ($hl -and $hl.Current.ProcessId -ne $fp) { $hl = $null }
@@ -747,7 +751,7 @@ while ($true) {
             $hu = $hl.GetCurrentPattern($VP::Pattern).Current.Value
             $hb = $hl.Current.BoundingRectangle
             if ($hu -is [string] -and $hu -match '^https?://' -and -not [double]::IsInfinity($hb.Width) -and $hb.Width -ge 1) {
-              $hoverEl = $hl; $hoverB = $hb
+              $hoverEl = $hl; $hoverB = $hb; $hoverTried = $cur
               $hv = @{ u = $hu; x = [int]$hb.X; y = [int]$hb.Y; w = [int]$hb.Width; h = [int]$hb.Height }
               # The link's words (its name), for a link that shows one site and opens another. Never in a private window.
               $hn = [string]$hl.Current.Name
@@ -757,6 +761,7 @@ while ($true) {
           }
         } catch { }
       }
+      if ($cur -ne $lastCur) { $hoverAsks = 0 }
       $lastCur = $cur
     }
   }
