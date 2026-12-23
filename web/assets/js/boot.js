@@ -392,12 +392,13 @@ if (!('IntersectionObserver' in window)) document.documentElement.classList.add(
   // Checkboxes are left alone: a consent box is only ever ticked by the person, never put back for them.
   const skip = (el) => !el.name || el.type === 'password' || el.type === 'checkbox' || el.type === 'radio' || el.type === 'hidden' || el.type === 'file' || el.autocomplete === 'one-time-code' || el.closest('[data-no-draft]');
   const key = (form) => `sentinel:draft:${location.pathname}:${form.dataset.draft || form.id || 'form'}`;
+  const sent = new Set();   // sent moments ago: not put back into a page opened meanwhile
   const forms = () => document.querySelectorAll('form[data-draft]');
   function restore() {
     for (const form of forms()) {
       let saved = null;
       try { saved = JSON.parse(sessionStorage.getItem(key(form)) || 'null'); } catch { saved = null; }
-      if (!saved) continue;
+      if (!saved || sent.has(key(form))) continue;
       for (const el of form.elements) {
         if (skip(el) || !(el.name in saved)) continue;
         // Only a field still as the page drew it takes the draft back: never one the person has typed in since. A
@@ -410,6 +411,7 @@ if (!('IntersectionObserver' in window)) document.documentElement.classList.add(
   document.addEventListener('input', (ev) => {
     const form = ev.target.closest && ev.target.closest('form[data-draft]');
     if (!form) return;
+    sent.delete(key(form));
     const out = {};
     for (const el of form.elements) if (!skip(el)) out[el.name] = el.type === 'checkbox' ? el.checked : el.value;
     try { sessionStorage.setItem(key(form), JSON.stringify(out)); } catch { /* private window */ }
@@ -417,7 +419,14 @@ if (!('IntersectionObserver' in window)) document.documentElement.classList.add(
   // A form that was sent has nothing left to keep.
   document.addEventListener('submit', (ev) => {
     const form = ev.target.closest && ev.target.closest('form[data-draft]');
-    if (form) setTimeout(() => { if (!form.querySelector('[aria-invalid="true"], .is-invalid')) { try { sessionStorage.removeItem(key(form)); } catch { /* ignore */ } } }, 1500);
+    if (!form) return;
+    // Named now: by the time it is let go the person may be on another page, whose address is not this form's.
+    const k = key(form);
+    sent.add(k);
+    setTimeout(() => {
+      if (!sent.delete(k) || form.querySelector('[aria-invalid="true"], .is-invalid')) return;
+      try { sessionStorage.removeItem(k); } catch { /* ignore */ }
+    }, 1500);
   });
   document.addEventListener('DOMContentLoaded', restore);
   addEventListener('pageshow', (ev) => { if (ev.persisted) restore(); });

@@ -109,6 +109,18 @@ async function checkCheck() {
     result('check: the parcel text is checked once, as a message, and spends one fast scan, nothing else, even pressed twice',
       Boolean(text) && text.tone !== 'clear' && u1.link === u0.link + 1 && u1.file === u0.file && u1.deep === u0.deep, { text, before: u0, after: u1 });
 
+    // Gone to another page and back at once: what was already checked is not waiting in the box as if it were not.
+    await put(PARCEL);
+    await clickSel(browser, s, '.ask__go');
+    await sleep(100);
+    for (const to of ['/app/history', '/app/check']) { await clickSel(browser, s, `.side__nav a[href="${to}"]`); await sleep(250); }
+    await until(browser, s, ready);
+    const soon = await evalIn(browser, s, "document.querySelector('[data-check-text]').value");
+    await sleep(1600);
+    for (const to of ['/app/history', '/app/check']) { await clickSel(browser, s, `.side__nav a[href="${to}"]`); await sleep(250); }
+    const later = await evalIn(browser, s, "document.querySelector('[data-check-text]').value");
+    result('check: a message already checked is not put back in the box, at once or later', soon === '' && later === '', { soon, later });
+
     await put(EXE);
     u0 = await used();
     await clickSel(browser, s, '.ask__go');
@@ -147,9 +159,9 @@ async function checkCheck() {
         if (size === 'phone') {
           const bar = await evalIn(browser, s, "(() => { const a = document.querySelector('.side__nav a[href=\"/app/check\"]'); const r = a.getBoundingClientRect(); return { seen: r.width > 0 && r.bottom <= innerHeight + 1, current: a.getAttribute('aria-current') }; })()");
           if (!bar.seen || bar.current !== 'page') wide.push(`${theme}: Check is not in the phone's bottom bar ${JSON.stringify(bar)}`);
-          // With the confirm-email notice showing, the Check button is still on screen, above the phone's bar.
+          // The confirm-email notice belongs to the Overview; here the Check button is on screen, above the phone's bar.
           const go = await evalIn(browser, s, "(() => { const g = document.querySelector('.ask__go').getBoundingClientRect(); const navTop = document.querySelector('.side__nav').getBoundingClientRect().top; const v = document.querySelector('.verify-bar'); return { bottom: Math.round(g.bottom), navTop: Math.round(navTop), notice: v ? Math.round(v.getBoundingClientRect().height) : 0 }; })()");
-          if (!go.notice || go.bottom > go.navTop) wide.push(`${theme}: the Check button is off screen with the notice showing ${JSON.stringify(go)}`);
+          if (go.notice || go.bottom > go.navTop) wide.push(`${theme}: the Check button is off screen, or the notice shows ${JSON.stringify(go)}`);
         }
       }
     }

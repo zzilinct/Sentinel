@@ -335,7 +335,7 @@ async function checkQaWeb() {
       const before = requests.length;
       await clickAt('form[data-form] button[type=submit]');
       await sleep(1500);
-      const said = await ev("(() => { const t = [...document.querySelectorAll('.toast')].map((x) => x.textContent).join(' | '); const o = document.querySelector('#view [data-out]').innerText; return { toast: t, out: o, focus: (document.activeElement || {}).name || '' }; })()");
+      const said = await ev("(() => { const t = [...document.querySelectorAll('.toast')].map((x) => x.textContent).join(' | '); const o = document.querySelector('#view [data-says]').innerText + document.querySelector('#view [data-out]').innerText; return { toast: t, out: o, focus: (document.activeElement || {}).name || '' }; })()");
       const sent = requests.slice(before).filter((r) => /\/scan\//.test(r.url)).length;
       result('qa-web: email, Check with nothing pasted says what to do, calmly, without "Scan failed" and without spending a scan',
         !/Scan failed|did not finish/.test(said.out) && /Paste/.test(said.toast + said.out) && !sent, { ...said, sent });
@@ -422,8 +422,8 @@ async function checkQaWeb() {
       await ev("(() => { const f = document.querySelector('[data-form]'); f.text.value = '   '; return true; })()");
       await clickAt('#view [data-form] button[type=submit]');
       await sleep(700);
-      const toast = await ev("[...document.querySelectorAll('.toast')].map((x) => x.textContent).join(' | ')");
-      result('qa-web: text, Check with nothing in it asks for the message and sends nothing', /Paste a link, a message/.test(toast) && !requests.slice(before).some((r) => r.url.endsWith('/scan/text')), toast);
+      const says = await ev("document.querySelector('#view [data-says]').innerText");   // said beside the box, not in a passing toast
+      result('qa-web: text, Check with nothing in it asks for the message and sends nothing', /Paste a link, a message/.test(says) && !requests.slice(before).some((r) => r.url.endsWith('/scan/text')), says);
 
       const ar = 'مرحبا! هل هذا رقم أحمد؟ 😊🙏 أنا آسف، أرسلت إلى الرقم الخطأ';
       const r = await textScan(ar);
