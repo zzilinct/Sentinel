@@ -3,8 +3,7 @@
  * arrive-press  A press while a page is still arriving reaches what is under the pointer. Every page is uncovered over
  *               0.7 s (sentinel.css @view-transition), and an element in a view transition takes no press until it is
  *               over: with the new page itself in it, every press in that time was lost. Real link clicks between real pages (public,
- *               sign-in, and out of the app), then a real press at several moments; also a tab's panels on the home page and the
- *               app's own wipe. Chrome skips the animation on some visits, cache or no cache (runs 51188944616 and
+ *               sign-in, and out of the app), then a real press at several moments; also a tab's panels on the home page. Chrome skips the animation on some visits, cache or no cache (runs 51188944616 and
  *               51190221865), and a press then always lands: so each moment is tried until the animation did run under
  *               the press, and a page where it never ran fails, saying so.
  */
@@ -49,8 +48,7 @@ const PUBLIC = [
 const FROM_APP = ['/app', '.side__link[href="/call"]', '/call', '.nav .logo'];
 // The pages' own panels, on a page that stays: they are drawn over it and never take the pointer.
 const PANELS = [
-  ['the home page under a tab\'s panels', '/', '.nav__links a[href="/#how"]', '.nav__links a[href="/pricing"]', '.wipe.is-cover'],
-  ['the app under its wipe', '/app', '.side__link[data-route="check"]', '.side__link[data-route="history"]', '.lux-wipe']
+  ['the home page under a tab\'s panels', '/', '.nav__links a[href="/#how"]', '.nav__links a[href="/pricing"]', '.wipe.is-cover']
 ];
 const DELAYS = [0, 150, 300, 450];
 
@@ -160,6 +158,5 @@ module.exports = async function checkArrivePress() {
     await api('/auth/signup', { ...who, firstName: 'Sam', ageConfirmed: true, termsAccepted: true });
     await api('/auth/login', who);
     await arrive(FROM_APP);
-    await panel(PANELS[1]);
   } finally { await close(); await server.stop(); }
 };

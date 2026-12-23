@@ -130,10 +130,18 @@ test('research that finished leaves no gap; each part that did not is named', ()
   assert.deepEqual(what({ ...FACTS, lite: true, http: { ok: false } }), [], 'registry-only research never opens the page');
 });
 
+test('a listed address names the list that has it, so it never contradicts "Not checked: 14 of 14 outside threat lists"', () => {
+  const says = (by) => plainFor({ id: 'K01', detail: `Listed as phishing by ${by}` });
+  assert.equal(says('Sentinel threat database'), "Sentinel's own threat list names this address as a scam.");
+  assert.equal(says('OpenPhish'), 'OpenPhish lists this address as a scam.');
+  assert.equal(says('Sentinel threat database, OpenPhish'), "Sentinel's own threat list and outside ones name this address as a scam.");
+  assert.equal(says('OpenPhish, URLhaus'), 'Threat lists name this address as a scam.');
+});
+
 test('a list that has not loaded or did not answer is a gap', () => {
   assert.deepEqual(listGaps({ feeds: { ready: 15, total: 15 }, unreached: null }), []);
   const [lists] = listGaps({ feeds: { ready: 12, total: 15 } });
-  assert.match(lists.text, /^3 of 15 threat lists/);
+  assert.match(lists.text, /^3 of 15 outside threat lists/);
   assert.equal(listGaps({ feeds: null, unreached: 'Google Safe Browsing' })[0].what, 'live-list');
   assert.equal(coverage([{ what: 'dns' }, { what: 'dns' }]).missing.length, 1, 'one gap said once');
   assert.equal(coverage([]).complete, true);

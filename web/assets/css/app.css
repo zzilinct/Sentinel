@@ -2,7 +2,7 @@
 
 body.app { overflow-x: hidden; }
 /* The site's ambient light, dimmed so it never competes with results. */
-body.app::before { opacity: .6; }
+body.app::before { opacity: .6; animation: none; will-change: auto; }
 
 .shell { display: grid; grid-template-columns: 256px 1fr; min-height: 100vh; min-height: 100dvh; }
 @media (max-width: 900px) { .shell { grid-template-columns: 1fr; } }
@@ -132,18 +132,53 @@ body.app::before { opacity: .6; }
   transition: box-shadow .25s, background .25s;
 }
 .scanbox:focus-within { background: rgb(var(--ink) / .045); box-shadow: inset 0 0 0 1px rgb(var(--gold-rgb) / .5), 0 0 0 4px rgb(var(--gold-rgb) / .08); }
-.scanbox svg.lead { width: 18px; height: 18px; color: var(--muted); flex: none; }
+.scanbox > svg { width: 18px; height: 18px; color: var(--muted); flex: none; }
 .scanbox input { flex: 1; min-width: 0; height: 44px; background: none; border: 0; outline: none; color: var(--text); font: var(--t-text) var(--mono); }
 .scanbox input::placeholder { color: var(--faint); font-family: var(--sans); }
 .scanbox .btn { --h: 44px; }
 /* A phone: the field has the whole row, so its hint reads whole, and Check is a full-width button under it. */
 @media (max-width: 480px) {
-  .scanbox { flex-wrap: wrap; row-gap: 6px; padding: 8px 8px 8px 16px; }
+  .scanbox { flex-wrap: wrap; row-gap: 6px; padding: 8px; }
+  .scanbox > svg { margin-left: 8px; }
   .scanbox input { flex: 1 1 calc(100% - 40px); }
   .scanbox .btn { flex: 1 1 100%; }
 }
 .scan-meta { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; font-size: var(--t-note); color: var(--muted); }
-.scan-meta a { color: var(--gold-300); }
+
+/* The Overview's first card: "am I protected right now?" in one line, with a seal whose shape says it without colour. */
+.guard { --g: var(--muted); display: flex; align-items: center; gap: 16px; min-height: 84px; margin-bottom: 16px; padding: 16px 20px; border-radius: var(--r-lg); background: var(--surface); box-shadow: var(--raise), inset 0 0 0 1px color-mix(in srgb, var(--g) 34%, transparent); }
+.guard[data-guard="ok"] { --g: var(--green); } .guard[data-guard="warn"] { --g: var(--yellow); } .guard[data-guard="off"] { --g: var(--orange); }
+.guard__seal { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; color: var(--g); background: color-mix(in srgb, var(--g) 14%, transparent); box-shadow: inset 0 0 0 1.5px var(--g); }
+.guard__seal svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.guard__text { flex: 1; min-width: 0; }
+.guard__text h2 { font-size: var(--t-title); line-height: 1.2; }
+.guard__text p { margin-top: 4px; font-size: var(--t-ui); color: var(--text-2); }
+.guard__go { flex: none; }
+/* The Windows app's answer takes the browser's words' place: they are not read on the way. */
+html.framed .guard[data-guard="web"] > * { visibility: hidden; }
+@media (max-width: 560px) {
+  .guard { flex-wrap: wrap; gap: 10px 14px; padding: 14px 16px; }
+  .guard__seal { width: 38px; height: 38px; } .guard__text { flex: 1 1 60%; }
+  .guard__go { flex: 1 1 100%; }
+  /* The app is for a Windows computer: a phone is told so, and is not sent to a download it cannot use. */
+  .guard[data-guard="web"] a[href="/download"] { display: none; }
+}
+
+/* What else someone may have come for, one press away: on a phone these pages are not in the bar. */
+.quick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
+.quick a { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 10px 16px; border-radius: var(--r); font-size: var(--t-ui); line-height: 1.3; color: var(--text); background: var(--surface); box-shadow: var(--raise-sm); transition: background .15s, transform .15s; }
+.quick a:hover { background: var(--surface-2); }
+.quick a:active { transform: scale(.98); }
+.quick svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--gold-300); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 700px) {
+  .quick { gap: 8px; }
+  .quick a { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 12px 8px; text-align: center; }
+}
+.week-card .panel__head { margin-bottom: 0; }
+/* Nothing to print or clear until something is ticked. */
+.recover:not(:has(input:checked)) .recover__actions { visibility: hidden; }
+.home-left { margin-top: 18px; font-size: var(--t-ui); color: var(--text-2); }
+.home-left a { color: var(--gold-300); text-decoration: underline; text-underline-offset: 3px; }
 
 /* ------------------------------------------------- check: one box for anything */
 
@@ -221,7 +256,7 @@ body.app::before { opacity: .6; }
 .ask__help[hidden] { display: none; }
 .ask__help b { font-weight: 600; color: var(--text-2); }
 .ask__from { max-width: 420px; }
-.ask__call { margin: 18px 4px 0; font-size: var(--t-ui); color: var(--muted); }
+.ask__call { margin: 18px 4px 20px; font-size: var(--t-ui); color: var(--muted); }
 .ask__call a { color: var(--gold-300); text-decoration: underline; text-decoration-color: rgb(var(--gold-rgb) / .5); text-underline-offset: 3px; }
 .ask .shot { margin: 0; }
 @media (max-width: 560px) {
@@ -831,13 +866,17 @@ select.input option { background: var(--surface-3); color: var(--text); }
 .gate .consent { margin-top: 22px; }
 
 /* Verification reminder shown until the address is confirmed. */
-.verify-bar { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 18px; padding: 12px 16px; border-radius: var(--r); font-size: var(--t-ui); color: var(--text-2); background: rgb(var(--gold-rgb) / .07); box-shadow: inset 0 0 0 1px var(--line-gold); }
+.verify-bar { display: flex; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 18px; padding: 12px 16px; border-radius: var(--r); font-size: var(--t-ui); color: var(--text-2); background: rgb(var(--gold-rgb) / .07); box-shadow: inset 0 0 0 1px var(--line-gold); }
 .verify-bar b { color: var(--text); font-weight: 500; }
-/* The sentence is whole at every width and text size: it wraps, and the button drops under it when the two cannot share a
-   row. (Until 1.21.3 a phone hid the sentence, which also hid which address the link went to.) */
-.verify-bar > span { flex: 1 1 16em; min-width: 0; }
+/* One line, on the Overview only. A phone has room for the request and its button; the address is said by the button's answer and in Settings. */
+.verify-bar > span { flex: 1 1 0; min-width: 0; }
+.verify-bar .btn { flex: none; }
 .verify-bar [data-email] { overflow-wrap: anywhere; }
-@media (max-width: 560px) { .verify-bar { padding: 10px 12px 10px 14px; margin-bottom: 12px; gap: 8px 12px; } }
+.verify-bar__away { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -10px -8px -6px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); cursor: pointer; }
+.verify-bar__away:hover { color: var(--text); }
+.verify-bar__away svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+html[data-confirm="away"] .verify-bar { display: none; }
+@media (max-width: 700px) { .verify-bar { padding: 6px 10px 6px 14px; margin-bottom: 12px; gap: 4px; } .verify-bar .btn { padding-inline: 10px; } .verify-bar__more { display: none; } .verify-bar__away { margin-block: 0; } }
 .shell--guest { grid-template-columns: 1fr; }
 .shell--guest .main { max-width: 1040px; margin: 0 auto; }
 
@@ -856,8 +895,8 @@ select.input option { background: var(--surface-3); color: var(--text); }
 .feed__item.is-new { transform: translateY(-6px); background: rgb(var(--gold-rgb) / .08); }
 .feed__empty { padding: 14px 0; font-size: var(--t-ui); }
 .live-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--faint); flex: none; }
-.live-dot.is-on { background: var(--green); animation: pulse 1.8s ease-out infinite; }
-:root[data-motion="off"] { .feed__item { transition: none; } .live-dot.is-on { animation: none; } }
+.live-dot.is-on { background: var(--green); }
+:root[data-motion="off"] .feed__item { transition: none; }
 
 /* The mask as a navigation icon, sized like the stroke icons beside it. */
 .side__glyph { width: 18px; height: 18px; flex: none; display: inline-grid; place-items: center; }
@@ -957,7 +996,7 @@ label.seg__btn { display: inline-flex; align-items: center; }
 /* Chat or texts not being watched: said in the ordinary text colour, a step up from the grey around it, never red or bold. */
 .btn--danger { color: var(--error-text); }
 .connect-head { display: flex; gap: 14px; align-items: center; }
-.ai-tab__mark--lg { width: 44px; height: 44px; border-radius: var(--r); font-size: var(--t-ui); }
+.ai-tab__mark--lg { flex: none; width: 44px; height: 44px; border-radius: var(--r); font-size: var(--t-ui); }
 
 /* ------------------------------------------------------------ soft relief */
 
@@ -1053,7 +1092,5 @@ label.seg__btn { display: inline-flex; align-items: center; }
 .model-badge:empty { visibility: hidden; }
 .model-badge:empty::before { content: '\a0'; }
 .model-badge:hover { background: rgb(var(--gold-rgb) / .14); box-shadow: inset 0 0 0 1px rgb(var(--gold-rgb) / .45), 0 0 18px -4px rgb(var(--gold-rgb) / .6); }
-.model-badge__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold-300); box-shadow: 0 0 8px var(--gold-300); animation: model-pulse 2.6s ease-in-out infinite; }
-@keyframes model-pulse { 50% { opacity: .35; } }
-:root[data-motion="off"] { .model-badge__dot { animation: none; } }
+.model-badge__dot { width: 6px; height: 6px; border-radius: 50%; background: var(--gold-300); box-shadow: 0 0 8px var(--gold-300); }
 

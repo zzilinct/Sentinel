@@ -89,10 +89,35 @@ test('settings: the side bar has one Settings link in place of the Account group
 });
 
 test('home and Live protection call on only what is running: no "Protection is on", no switched-off feature marked On', () => {
-  const teaser = fn('protectionTeaser');
-  assert.doesNotMatch(teaser, /Protection is on/);
-  assert.match(teaser, /downloads\.active/);
-  assert.match(teaser, /defense\.active/);
+  // The Overview's first card, asked with what the Windows app can say.
+  const ask = new Function(`${fn('guardSays')}
+}
+return guardSays;`)();
+  const { planFor } = require('../server/lib/plans');
+  const says = (info) => ask(info, planFor({ plan: 'max' }), 0);
+  const on = { live: { supported: true, enabled: true, active: true }, downloads: { active: true }, defense: { supported: true, active: true } };
+  const off = { live: { supported: true, enabled: false }, downloads: { active: false }, defense: { supported: true, active: false } };
+  const tone = (over) => says({ ...on, ...over })[0];
+  assert.equal(says(null)[0], 'unknown', 'no answer is never "protected"');
+  assert.deepEqual(says(on).slice(0, 3), ['ok', 'You are protected', 'Sentinel is watching the sites you open, new downloads and new programs.']);
+  assert.equal(tone({ downloads: { active: false } }), 'warn');
+  assert.equal(tone({ defense: { supported: true, active: false } }), 'warn');
+  assert.equal(tone({ live: off.live }), 'warn');
+  assert.equal(tone({ live: { supported: true, enabled: true, active: false, reason: 'Live hours for this week are used up' } }), 'warn', 'on, but not running, is not green');
+  assert.deepEqual(says(off).slice(0, 2), ['off', 'You are not protected right now']);
+  // Free, from the server's own plan: no download protection (downloads.js never starts), and minutes that run out.
+  const plansFree = planFor({ plan: 'free' });
+  assert.equal(plansFree.features.liveScanning, false, 'when Free gets download protection, the card may say so');
+  const none = { active: false, reason: 'Download protection is part of Pro, Max and Ultimate' };
+  const free = (over, used = 0) => ask({ ...on, downloads: none, ...over }, plansFree, used);
+  assert.deepEqual(free({}).slice(0, 4), ['part', 'Sentinel is on, within the Free plan', 'It checks the sites you open for 15 minutes a week, and watches new programs. Download protection is not in this plan.', 'Manage']);
+  const spent = ['warn', 'Sites are not being checked', "This week's 15 minutes of site checks are used. Sentinel is still watching new programs."];
+  assert.deepEqual(free({}, 15).slice(0, 3), spent);
+  assert.deepEqual(free({ live: { supported: true, enabled: true, active: false, reason: 'Live hours for this week are used up' } }).slice(0, 3), spent);
+  for (const live of [on.live, off.live, { supported: true, enabled: true, active: false, reason: 'No browser found' }]) for (const defense of [on.defense, off.defense]) for (const downloads of [none, on.downloads]) for (const used of [0, 15]) {
+    const [tone, head, body] = free({ live, defense, downloads }, used);
+    assert.ok(tone !== 'ok' && !/You are protected/.test(head) && !/new downloads/.test(body) && !/Download protection (is|and .* are) off/.test(head), `${head}: ${body}`);
+  }
   const page = fn('protectionView');
   assert.doesNotMatch(page, /st\(!lock && desktop,/, 'page warnings and search marks are On only while live scanning is');
   assert.match(page, /st\(!lock && liveOn, lock \|\| 'Off'\)/);

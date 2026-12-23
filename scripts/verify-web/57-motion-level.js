@@ -69,7 +69,7 @@ async function checkMotionLevel() {
     await sleep(900);
     const fullLoops = await evalIn(browser, s, LOOPS);
     const ambient = (list) => list.filter((n) => !WORKING.includes(n));
-    result('motion-level: under Full something drifts by itself (so the Calm count below can see it)', ambient(fullLoops).length > 0, fullLoops);
+    result('motion-level: in the app nothing moves by itself, even under Full', ambient(fullLoops).length === 0, fullLoops);
     result('motion-level: Full digs during a delicate scan', await evalIn(browser, s, DIG) === true);
 
     /* Calm, by mouse: the loops that move by themselves stop at once, the working signs stay. The page scrolls smoothly

@@ -5,7 +5,7 @@
   const { api, esc, $, $$, h, until, bytes, toast, stateBlock, busy, verdict, resultGlyph, wireVerdict, status } = window.UI;
   const {
     desktop, still, glide, state, Share, iphone, IPHONE_NOTE, ICON, applyUsage, plan, usage, uncapped, render,
-    restoreDrafts, desktopError, title, linkSteps, EMAIL_STEPS, TEXT_STEPS, FILE_STEPS, watchScan, localNote,
+    restoreDrafts, desktopError, title, linkSteps, EMAIL_STEPS, TEXT_STEPS, FILE_STEPS, watchScan,
     friendlyError
   } = window.SentinelApp;
 
@@ -20,14 +20,13 @@
   }
 
   // The answer is somewhere new on the page: keyboard and screen reader users are taken to its heading, and everyone
-  // sees the heading with its first sentence. Focus alone scrolls only the heading in, which left that sentence under
-  // a phone's bottom bar; the head brought in by 'nearest' stops above the bar (html's scroll-padding-bottom, app.css).
+  // sees it from its top, so what to do is on the screen with the verdict and not under a phone's bottom bar.
   function toAnswer(out) {
     const heading = $('h2', out);
     if (!heading) return;
     heading.tabIndex = -1;
     heading.focus({ preventScroll: true });
-    (heading.closest('header') || heading).scrollIntoView({ block: 'nearest' });
+    out.scrollIntoView({ behavior: glide(), block: 'start' });
   }
 
   // The verdict's real 3D mask, over its still picture, which stays where there is no WebGL and with reduced motion
@@ -132,7 +131,6 @@
       </form>
       ${iphone ? `<p class="field__hint" data-iphone-note>${esc(IPHONE_NOTE)}</p>` : ''}
       <p class="ask__call">On the phone with someone right now? <a href="/call">Is this call a scam?</a> A number you do not know called or texted? <a href="/number">Check the number</a></p>
-      ${localNote()}
       <div data-qr-out aria-live="polite"></div>
       <div data-out aria-live="polite"></div>`;
 
@@ -221,7 +219,7 @@
       if (running) return;
       const key = [r.kind, r.path, r.url || '', r.mode || '', file ? `${file.name}:${file.size}` : box.value].join('|');
       if (r.path && key === last.key && performance.now() - last.at < 1500) return;
-      if (r.kind === 'empty') { toast('Paste a link, a message or an email first, or add a file.', 'info'); box.focus(); return; }
+      if (r.kind === 'empty') { saysEl.innerHTML = '<b>Nothing to check yet.</b> Paste a link, a message or an email above, or add a file.'; box.focus(); return; }
       // A number is read on this device, by the public number check: it takes the number and nothing else goes with it.
       if (r.kind === 'number') { try { sessionStorage.setItem('sentinel:number', box.value.trim()); } catch { /* the page opens empty */ } location.assign('/number'); return; }
       if (r.kind === 'file' && file.size > 25 * 1024 * 1024) { toast('Files up to 25 MB can be checked.', 'error'); return; }
@@ -274,9 +272,7 @@
         riseMask(out);
         watch.done();
         wireWarn(out, () => window.SentinelWarnCard.fromText(data.text, from, $('[data-text-result]', out).dataset.textResult));
-        const heading = $('h2', out);
-        if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
-        out.scrollIntoView({ behavior: glide(), block: 'start' });
+        toAnswer(out);
       } catch (err) { watch.fail(); out.innerHTML = friendlyError(err); }
     }
 

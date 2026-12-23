@@ -14,7 +14,12 @@
 const USES = /uses: (.+)$/;
 const FILE = /^"([^"]+)"/;
 const READ_AS = /read as "([^"]+)"; the real site is (\S+)$/;
+// One source is named, so the sentence is still true beside "Not checked: 14 of 14 outside threat lists": Sentinel's own
+// list ships with it and always answers, whether or not any outside list has loaded.
 const listed = (what) => ['listed', `Threat lists name this address as ${what}.`,
+  /^Listed as .+ by Sentinel threat database$/, `Sentinel's own threat list names this address as ${what}.`,
+  /^Listed as .+ by Sentinel threat database, /, `Sentinel's own threat list and outside ones name this address as ${what}.`,
+  /^Listed as .+ by ([^,]+)$/, `$1 lists this address as ${what}.`,
   /^Hosting/, `This site hosts pages that threat lists name as ${what}.`,
   /this is not one of them$/, 'A different page on this site is on a threat list, but this address is not.',
   /this (?:one|address) is not$/, 'Other pages on this site are on a threat list, though this address is not.',
@@ -317,7 +322,7 @@ function listGaps(know) {
   const f = know.feeds;
   if (f && f.ready < f.total) {
     const left = f.total - f.ready;
-    gaps.push({ what: 'lists', text: `${left} of ${f.total} threat lists, because ${left === 1 ? 'it has' : 'they have'} not loaded yet`, retry: true });
+    gaps.push({ what: 'lists', text: `${left} of ${f.total} outside threat lists, because ${left === 1 ? 'it has' : 'they have'} not loaded yet`, retry: true });
   }
   if (know.unreached) gaps.push({ what: 'live-list', text: `${know.unreached}, because it did not answer`, retry: true });
   return gaps;

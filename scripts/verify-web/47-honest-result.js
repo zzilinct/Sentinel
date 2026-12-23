@@ -54,6 +54,7 @@ async function checkHonestResult() {
     const show = (v) => evalIn(browser, s, `(() => { const out = document.querySelector('[data-out]'); const v = ${JSON.stringify(v)}; out.innerHTML = UI.verdict(v); UI.wireVerdict(out, v); window.scrollTo(0, 0); return true; })()`);
     const read = () => evalIn(browser, s, `(() => { const r = document.querySelector('[data-out] [data-result]'); const seen = (e) => e && e.checkVisibility();
       return { title: r.querySelector('h2').textContent.trim(), tone: [...r.classList].find((c) => /^result--/.test(c)), lead: r.querySelector('.result__lead').textContent, partly: (r.querySelector('[data-partly]') || {}).textContent || '',
+        gapsLast: Boolean(r.querySelector('.next-steps ~ [data-partly]')),
         notRun: [...r.querySelectorAll('[data-not-run]')].map((e) => e.textContent), glyph: getComputedStyle(r.querySelector('.result__glyph')).color, text: r.innerText, all: r.textContent,
         tiles: seen(r.querySelector('.threat-list')), checklist: seen(r.querySelector('.result__checklist')), green: getComputedStyle(document.documentElement).getPropertyValue('--green').trim(),
         wide: document.documentElement.scrollWidth - innerWidth, grey: r.querySelectorAll('.check--skip, [data-status=skip]').length }; })()`);
@@ -67,9 +68,9 @@ async function checkHonestResult() {
     result('honest-result: a warning leads with one plain reason', /result--(yellow|orange)/.test(seen.warning.tone) && !RULE_ID.test(seen.warning.lead) && seen.warning.lead.length > 20, summary.warning);
     result('honest-result: a scam leads with one plain reason and stays red', seen.scam.tone === 'result--red' && !RULE_ID.test(seen.scam.lead) && seen.scam.lead.length > 20, summary.scam);
     result('honest-result: partly checked is never green and never says clear',
-      seen.partly.tone === 'result--partial' && seen.partly.title === 'Partly checked' && /Not checked: 1 of \d+ threat lists/.test(seen.partly.partly) && /not a sign of danger/.test(seen.partly.partly)
+      seen.partly.tone === 'result--partial' && seen.partly.title === 'Partly checked' && /Not checked: 1 of \d+ outside threat lists/.test(seen.partly.partly) && /not a sign of danger/.test(seen.partly.partly)
         && !/No threats found/.test(seen.partly.all) && !/\bClear\b/.test(seen.partly.all), summary.partly);
-    result('honest-result: a scam that was partly checked is still a scam, and says it was partly checked', seen['scam-partly'].tone === 'result--red' && /^Partly checked\. Not checked/.test(seen['scam-partly'].partly) && !/not a sign of danger/.test(seen['scam-partly'].all), summary['scam-partly']);
+    result('honest-result: a scam that was partly checked is still a scam, and says it was partly checked', seen['scam-partly'].tone === 'result--red' && /^Partly checked\. Not checked[^]*The warning stands either way\.$/.test(seen['scam-partly'].partly) && seen['scam-partly'].gapsLast && !/not a sign of danger/.test(seen['scam-partly'].all), summary['scam-partly']);
     const states = Object.entries(seen);
     result('honest-result: what did not run is one line, with no grey rows', states.every(([, r]) => r.notRun.length === 1 && /did not run\./.test(r.notRun[0]) && !r.grey), states.map(([k, r]) => `${k}: ${r.notRun[0]}`));
     result('honest-result: the details stay closed until asked for', states.every(([, r]) => !r.tiles && !r.checklist));

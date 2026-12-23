@@ -319,13 +319,11 @@
     // nothing else until they've given it. Google sign-ups land here.
     if (state.me.user.needsTerms) { view.appendChild(el); termsGate(el); return; }
     // The reminder lives beside the view, not inside it: every view replaces its own innerHTML.
-    const bar = state.config.verificationAvailable && !state.me.user.emailVerified ? verifyBar() : null;
+    const bar = name === 'home' && state.config.verificationAvailable && !state.me.user.emailVerified && !barAway() ? verifyBar() : null;
     if (drawn) {
       $$('.verify-bar[data-shell]', view).forEach((b) => { if (b !== bar) b.remove(); });
       if (bar && !bar.isConnected) view.insertBefore(bar, el);
-      // app-lux.js: what is on screen is not staged to arrive again; the page's entrance starts from here.
-      document.dispatchEvent(new Event('sentinel:shell'));
-      el.dataset.shell = 'kept';   // still the server's (its entrance is CSS on this mark), no longer waiting to be taken
+      el.dataset.shell = 'kept';   // still the server's, no longer waiting to be taken
     } else {
       if (bar) view.appendChild(bar);
       view.appendChild(el);
@@ -423,7 +421,7 @@
     ['Overview', '/app', 'home'], ['Your week', '/app/week', 'week'], ['Check a link, message, email, file or picture', '/app/check', 'check'],
     ['Is this call a scam?', '/call', 'call'], ['History', '/app/history', 'history'], ['Site rules', '/app/sites', 'sites'], ['Browser checkup', '/app/checkup', 'checkup'],
     ['Live protection', '/app/protection', 'protection'], ['Settings', '/app/settings', 'settings'], ['Plan & usage', '/app/plan', 'plan'],
-    ['AI assistants', '/app/assistants', 'assistants'], ['Recovery guide', '/app/recover', 'recover']
+    ['AI assistants', '/app/assistants', 'assistants'], ['Been scammed? Recovery guide', '/app/recover', 'recover']
   ];
   // Simple view lists the pages most people need; the side bar hides the rest the same way (app.html data-full).
   // They are never gone: a search finds every page, and the palette ends with Show all pages.
@@ -467,7 +465,7 @@
         const kind = window.SentinelRoute.guess({ text: q });
         items.push({ label: 'Check what you pasted', hint: kind === 'number' ? 'Phone number' : 'Message', run: () => { state.shared = { text: q }; navigate('/app/check'); }, icon: ICON.search });
       }
-      for (const [label, href, route] of PAGES) if (q ? label.toLowerCase().includes(q.toLowerCase()) : allPages || !FULL_ONLY.includes(route)) items.push({ label, hint: 'Page', href, icon: ICON.shield });
+      for (const [label, href, route] of PAGES) if (q ? label.toLowerCase().includes(q.toLowerCase()) : allPages || !FULL_ONLY.includes(route)) items.push({ label, hint: 'Page', href, icon: ($(`.side__link[href="${href}"] svg`) || {}).outerHTML || ICON.shield });
       if (!q && !allPages) items.push({ label: 'Show all pages', hint: 'Simple view', run: () => { allPages = true; paint(); }, keep: true, icon: ICON.search });
       // A single setting, by any of its words ("roblox", "pin", "dark"), straight to its row.
       if (q) for (const r of SETTINGS) if (settingMatches(r, q)) items.push({ label: r.label, hint: 'Setting', href: `/app/settings#${r.id}`, icon: ICON.shield });
@@ -574,13 +572,30 @@
     const bar = $('.verify-bar[data-shell=""]', view) || h($('#verify-bar').innerHTML);
     if (bar.hasAttribute('data-shell')) bar.dataset.shell = 'kept';
     $('[data-email]', bar).textContent = state.me.user.email;
-    $('[data-resend]', bar).addEventListener('click', (ev) => busy(ev.currentTarget, 'Sending', async () => {
+    $('[data-resend]', bar).addEventListener('click', (ev) => resendLink(ev.currentTarget));
+    $('[data-bar-away]', bar).addEventListener('click', () => {
+      try { localStorage.setItem(BAR_AWAY, '1'); } catch { /* it comes back next time */ }
+      bar.remove();
+      const top = $('#view h1');
+      top.tabIndex = -1;
+      top.focus({ preventScroll: true });
+      toast('Put away. You can send the link again from Settings, under Account and security.', 'info');
+    });
+    return bar;
+  }
+
+  // Put away on this device: boot.js reads the same key before the first paint, so the server's bar never flashes.
+  const BAR_AWAY = 'sentinel:confirm-away';
+  const barAway = () => { try { return Boolean(localStorage.getItem(BAR_AWAY)); } catch { return false; } };
+
+  /** Sends the confirmation link again, from the Overview's bar or from Settings, and says where it went. */
+  function resendLink(btn) {
+    return busy(btn, 'Sending', async () => {
       try {
         const { verification } = await api('/auth/verify/resend', { method: 'POST', body: {} });
-        toast({ sent: 'Verification email sent.', already: 'This address is already confirmed.', failed: 'The email could not be sent right now. Try again later.', unavailable: 'This Sentinel cannot send email.' }[verification] || 'Done.', verification === 'sent' ? 'success' : 'info');
+        toast({ sent: `We sent a new link to ${state.me.user.email}. Open it to show the address is yours.`, already: 'This address is already confirmed.', failed: 'The email could not be sent right now. Try again later.', unavailable: 'This Sentinel cannot send email.' }[verification] || 'Done.', verification === 'sent' ? 'success' : 'info');
       } catch (err) { toast(err.message, 'error'); }
-    }));
-    return bar;
+    });
   }
 
   /* ============================================================ helpers */
@@ -680,13 +695,6 @@
         ${link ? '<span class="list__go" aria-hidden="true">&rarr;</span>' : ''}
       </li>`;
     }).join('')}</ul>`;
-  }
-
-  // The self-contained desktop build runs its server on this computer, so it
-  // never opens a suspicious page (that is what research does). Say so.
-  function localNote() {
-    if (state.config.researchAvailable !== false) return '';
-    return '<div class="banner"><div><b>Running on this computer.</b> This copy of Sentinel keeps its server and database on your machine. Suspicious pages are never opened from here, so research (domain age, certificates, redirects, page content) waits for the hosted service. Everything else works.</div></div>';
   }
 
   /** The live allowance that can run out: delicate where the plan has it, fast otherwise. */
@@ -916,30 +924,22 @@
     const greet = { late: 'Up late', morning: 'Good morning', afternoon: 'Good afternoon', evening: 'Good evening' }[part];
 
     // Its top is the server's, already drawn into the page; opened from another page it is drawn here from the same
-    // template, without the rule that the page's own copy carries (app-lux.js dresses a heading with it as it arrives).
-    if (!$('.page-title', el)) {
-      el.innerHTML = $('#home-top').innerHTML;
-      $('h1', el).removeAttribute('data-lux');
-      $('.lux-rule', el).remove();
-    }
+    // template.
+    if (!$('.page-title', el)) el.innerHTML = $('#home-top').innerHTML;
     $('h1', el).textContent = `${greet}, ${u.firstName}`;
     document.documentElement.dataset.part = part;
     el.insertAdjacentHTML('beforeend', `
-      <div class="usage-list u-mt-lg">
-        ${scanCards(us)}
-        <a class="usage-link" href="/app/check">${usageCard(ICON.shield, left('fileScans'), `/ ${us.fileScans.limit}`, 'Virus & malware scans left', us.fileScans.used, us.fileScans.limit)}</a>
-        <a class="usage-link" href="/app/protection">${liveCard(us, f)}</a>
-      </div>
-
-      <div class="u-mt">${protectionTeaser()}</div>
-      <div data-week-card></div>
-      <div data-chat-ask></div>
-      <div data-exposure-ask></div>
-
       <div class="panel u-mt">
         <div class="panel__head"><div><h2>Recent scans</h2><p>Your last 30 days</p></div><a class="btn btn--sm" href="/app/history">View all</a></div>
         <div data-recent>${skel('recent', historyList([]))}</div>
-      </div>`);
+      </div>
+      <p class="home-left">${weekLeft()}</p>
+      <!-- These arrive after the page is drawn, so they stand last: nothing above them moves. -->
+      <div data-week-card></div>
+      <div data-chat-ask></div>
+      <div data-exposure-ask></div>
+      <div data-first></div>`);
+    wireGuard($('[data-guard]', el));
 
     weekCard($('[data-week-card]', el));
     // One offer at a time: the first-run choices, then chat safety, then exposure alerts, each on a later visit.
@@ -1059,40 +1059,77 @@
       </ul>`;
   }
 
-  function protectionTeaser() {
-    const f = plan().features;
-    if (!f.liveScanning) {
-      return lockedCard({
-        tag: 'Pro & up',
-        heading: 'Research every result, and protect email and downloads',
-        body: `Your plan includes ${plan().limits.fastMinutes} minutes a week of fast live scanning. Pro and up add delicate live scanning, which researches every result, and mark emails and downloads too.`,
-        actions: '<a class="btn btn--gold" href="/app/plan">See plans</a>'
+  /** "Am I protected right now?", answered from what the Windows app says is running, never from what a plan includes. A plan
+   * only takes away: without download protection (Free) the answer is never "You are protected", names no downloads, says
+   * how long sites are checked for, and offers no switch that would refuse. usedFast is this week's fast minutes. */
+  function guardSays(info, plan, usedFast) {
+    if (!info) return ['unknown', 'The Sentinel app did not answer', 'It could not say what it is watching. Open Live protection to try again.', 'Open', '/app/protection'];
+    const live = info.live || {};
+    const downloads = plan.features.liveScanning;
+    const weekly = plan.limits.fastMinutes;
+    const watched = [downloads && info.downloads && info.downloads.active && 'new downloads', info.defense && info.defense.active && 'new programs'].filter(Boolean);
+    const list = (words) => words.join(', ').replace(/, ([^,]*)$/, ' and $1');
+    const also = list(watched);
+    const missing = [downloads && !(info.downloads && info.downloads.active) && 'Download protection', info.defense && info.defense.supported !== false && !info.defense.active && 'Defense'].filter(Boolean);
+    if (!downloads && live.enabled && (/used up/.test(live.reason || '') || (weekly !== null && usedFast >= weekly))) {
+      return ['warn', 'Sites are not being checked', `This week's ${weekly} minutes of site checks are used.${also ? ` Sentinel is still watching ${also}.` : ''}`, 'See why', '/app/protection'];
+    }
+    if (live.enabled && live.active === false && live.reason && live.reason !== 'Starting') {
+      return ['warn', 'Live scanning is not running', `${live.reason.replace(/\.?$/, '.')}${also ? ` Sentinel is still watching ${also}.` : ''}`, 'See why', '/app/protection'];
+    }
+    if (!downloads && live.enabled && !missing.length) {
+      return ['part', 'Sentinel is on, within the Free plan', `It checks the sites you open for ${weekly} minutes a week${also ? `, and watches ${also}` : ''}. Download protection is not in this plan.`, 'Manage', '/app/protection'];
+    }
+    if (live.enabled && !missing.length) return ['ok', 'You are protected', `Sentinel is watching ${list(['the sites you open', ...watched])}.`, 'Manage', '/app/protection'];
+    if (live.enabled) return ['warn', `${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} off`, downloads ? `Sentinel is still watching ${list(['the sites you open', ...watched])}.` : `Sentinel still checks the sites you open, for ${weekly} minutes a week.`, 'Turn on', '/app/settings#protection'];
+    if (watched.length) return ['warn', 'Sites are not being checked', `Live scanning is off. Sentinel is still watching ${also}.`, live.supported ? 'live' : 'Open', '/app/protection'];
+    return ['off', 'You are not protected right now', downloads ? 'Live scanning, Download protection and Defense are all off.' : 'Live scanning and Defense are both off.', live.supported ? 'live' : 'Open', '/app/protection'];
+  }
+
+  /** The Overview's first card. In a browser it is the template's own; the Windows app's words replace it and follow the app. */
+  function wireGuard(card) {
+    if (!desktop || !card) return;
+    const SEAL = { part: 'M12 5.5 17 7.5v4c0 3.2-2 5.6-5 7-3-1.4-5-3.8-5-7v-4z', ok: 'm6.5 12.5 3.5 3.5 7.5-8', warn: 'M12 6.5v7M12 17v.01', off: 'm8 8 8 8M16 8l-8 8', unknown: 'M8 12h8' };
+    let shown = '';
+    const paint = () => {
+      const said = guardSays(state.desktopInfo, plan(), usage().fastMinutes.used);
+      // The same answer is not drawn again: it would take the focus off its button and be read out once more.
+      if (shown === said.join()) return;
+      shown = said.join();
+      const [tone, head, body, act, href] = said;
+      card.dataset.guard = tone;
+      card.innerHTML = `<span class="guard__seal" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="${SEAL[tone]}"/></svg></span>
+        <div class="guard__text"><h2>${esc(head)}</h2><p>${esc(body)}</p></div>
+        ${act === 'live' ? '<button class="btn btn--sm btn--gold guard__go" type="button" data-guard-on>Turn on</button>' : `<a class="btn btn--sm${act === 'Turn on' ? ' btn--gold' : ''} guard__go" href="${href}">${act}</a>`}`;
+    };
+    card.addEventListener('click', (ev) => {
+      const b = ev.target.closest('[data-guard-on]');
+      if (b) busy(b, 'Turning on', async () => {
+        try { const l = await desktop.liveStart(); if (!l.active) toast(l.reason || 'Live scanning could not start.', 'error'); } catch (err) { toast(desktopError(err), 'error'); }
+        try { state.desktopInfo = await desktop.info(); } catch { /* the card keeps what was last known */ }
+        paint();
+        const go = $('.guard__go', card);
+        if (go) go.focus({ preventScroll: true });
       });
-    }
-    if (!desktop) {
-      return lockedCard({
-        tag: 'Needs the Sentinel app',
-        heading: 'Your live protection is ready to switch on',
-        body: 'Live search masks, email masks and download protection run through the Sentinel app. Download it once and sign in.',
-        actions: `<a class="btn btn--gold" href="/download">${ICON.download}Download Sentinel</a><a class="btn" href="/app/protection">Learn more</a>`
-      });
-    }
-    const live = (state.desktopInfo && state.desktopInfo.live) || {};
-    if (live.supported && !live.enabled) {
-      return `<div class="panel live"><div class="live__main"><span class="live__mask" aria-hidden="true">${Masks.svg('scam')}</span>
-        <div class="live__text"><h2>Live scanning is off</h2><p>One click. Sentinel then watches whichever browser is in front of you, and rests when none is.</p></div>
-        <a class="btn btn--gold live__button" href="/app/protection">Start scanning</a></div></div>`;
-    }
-    // Only what the app says is running is named: never "on" for something that is off, never a count.
-    const info = state.desktopInfo;
-    if (!info) return `<div class="panel"><div class="panel__head"><div><h2>Live protection</h2><p>The Sentinel app did not say what it is watching. Open Live protection to see.</p></div><a class="btn btn--sm" href="/app/protection">Open</a></div></div>`;
-    const watched = [info.downloads && info.downloads.active && 'new downloads', info.defense && info.defense.active && 'new programs and startup entries'].filter(Boolean);
-    const also = watched.join(' and ');
-    const head = live.enabled ? 'Live scanning is on' : watched.length ? `Sentinel is watching ${also}` : 'Sentinel is not watching anything right now';
-    const body = live.enabled ? `Look for the mask in the corner of your browser.${also ? ` Sentinel is also watching ${also}.` : ''}`
-      : watched.length ? 'Live scanning is off, so pages and search results are not checked as you browse.'
-        : 'Live scanning, Download protection and Defense are all off.';
-    return `<div class="panel"><div class="panel__head"><div><h2>${head}</h2><p>${body}</p></div><a class="btn btn--sm${live.enabled || watched.length ? '' : ' btn--gold'}" href="/app/settings#protection">${live.enabled || watched.length ? 'Manage' : 'Turn on'}</a></div></div>`;
+    });
+    const offs = [];
+    const follow = async (live) => {
+      if (!card.isConnected) { offs.splice(0).forEach((off) => off()); return; }
+      try { state.desktopInfo = await desktop.info(); } catch { if (state.desktopInfo && live) state.desktopInfo.live = live; }
+      if (card.isConnected && !$('[aria-busy="true"]', card)) paint();
+    };
+    // Counts tick while a browser is in front; only a change of what runs draws the card again.
+    let was = '';
+    if (desktop.onLive) offs.push(desktop.onLive((l) => { const now = [l.enabled, l.active, l.reason].join(); if (now !== was || !card.isConnected) { was = now; follow(l); } }));
+    for (const name of ['onDefense', 'onSettings']) if (desktop[name]) offs.push(desktop[name](() => follow()));
+    paint();
+  }
+
+  /** The week's allowances in one line: the full meters are on Plan & usage, and the side bar shows them on a wide screen. */
+  function weekLeft() {
+    const us = usage();
+    const of = (key, name) => (uncapped(us[key].limit) ? `no limit on ${name}` : `${left(key)} of ${us[key].limit} ${name} left`);
+    return `${esc(plan().name)} plan: ${of('linkScans', 'fast scans')} and ${of('fileScans', 'virus scans')} this week. <a href="/app/plan">Plan and usage</a>`;
   }
 
   // What the page files (assets/js/app/) take from here, and where they leave their pages.
@@ -1100,7 +1137,7 @@
     FIRST_KEY, state, Masks, desktop, glide, still, Share, plan, iphone, IPHONE_NOTE, ICON, title, left, failed,
     paintAccount, navigate, render, signOut, applyUsage, usage, uncapped, hours, restoreDrafts, desktopError, LATE,
     skel, keep, simpleView, lockedCard, linkSteps, EMAIL_STEPS, TEXT_STEPS, FILE_STEPS, watchScan, historyList,
-    localNote, liveCard, usageCard, scanCards, updateText, mountModels, modelSlot, guardiansHTML, friendlyError,
+    resendLink, liveCard, usageCard, scanCards, updateText, mountModels, modelSlot, guardiansHTML, friendlyError,
     fetchOnce, pages: {}
   };
 

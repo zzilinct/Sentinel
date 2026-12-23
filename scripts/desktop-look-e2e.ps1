@@ -65,6 +65,10 @@ $parts = @('title bar mark', 'side bar mark', 'Check button')
 
 # The window and its page, photographed, then each part read where the page says it is.
 function PhotographWindow($accent) {
+  # The colours are the last thing on the Overview, and choosing one leaves the page scrolled to them: back to the top, where Check is.
+  # No quotes in it: Windows PowerShell drops them on the way to node. The page scrolls smoothly, so it is given its time.
+  [void](Until 5 { (Cdp '127.0.0.1:4782' '(scrollTo(0, 0), scrollY)').value -eq 0 })
+  Start-Sleep -Milliseconds 400
   Shot "window-$accent"
   $g = Geometry
   if (-not $g) { Check "window-geometry-$accent" $false 'the window or its page did not answer'; return }

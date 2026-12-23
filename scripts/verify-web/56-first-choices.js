@@ -86,8 +86,8 @@ async function checkFirstChoices() {
         await shot(browser, s, `first-step-${name}-${theme}`);
       }
     }
-    result('first-choices: a new account finds one step on home, drawn from Settings rows (colour, animation and text size; pop-up warnings need the Windows app)',
-      Boolean(step) && step.title === 'Make Sentinel yours' && step.rows.join() === 'accent,motion,text-size' && step.pressed.join() === 'Standard', step);
+    result('first-choices: a new account finds one step on home, drawn from Settings rows (text size and colour; pop-up warnings need the Windows app)',
+      Boolean(step) && step.title === 'Make Sentinel yours' && step.rows.join() === 'text-size,accent' && step.pressed.join() === 'Standard', step);
 
     /* ------------------------------------- a choice works at once, and is the same choice in Settings */
     await size(SIZES.phone);
