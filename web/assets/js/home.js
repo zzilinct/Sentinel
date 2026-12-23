@@ -658,7 +658,8 @@
       }
       // This reading's pictures come in quickly, slow to nothing at its stop and leave as they came: -1 at one change, 0
       // at the stop, 1 at the next, squared (home.css --e). Told only to them, not to the whole section.
-      const d = (p * 3 - level) * 2 - 1;
+      // Nothing comes before the first or after the last, so yellow's do not arrive and red's do not leave: they rest.
+      const d = Math.max(level ? -1 : 0, Math.min(level < 2 ? 1 : 0, (p * 3 - level) * 2 - 1));
       const e = (d * Math.abs(d)).toFixed(4);
       for (const set of sets) if (Number(set.dataset.level) === level) set.style.setProperty('--e', e);
     };

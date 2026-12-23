@@ -519,8 +519,9 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
 .js:not(.no-io) .flip__deco { display: block; position: absolute; inset: 0; pointer-events: none; }
 .flip__deco--back { --depth: 14vh; --spin: 24deg; }
 .flip__deco--front { --depth: 44vh; --spin: 70deg; }
-.flip__deco--back .flip__set { translate: calc(var(--e, 0) * var(--e, 0) * var(--m) * 2.5vw) calc(var(--e, 0) * -4vh); will-change: translate; }
-/* --o: where each reading's set sits (its stop's place in the section), --m: which side its arcs open to. */
+.flip__deco--back .flip__set { translate: calc(var(--e, 0) * var(--e, 0) * var(--m) * -2.5vw) calc(var(--e, 0) * -3vh); will-change: translate; }
+/* --o: where each reading's set sits (its stop's place in the section), --m: the side its words are on (1 right), which the set
+   behind arcs away from. */
 .flip__set[data-level="0"] { --o: .3333; --m: 1; }
 .flip__set[data-level="1"] { --o: 0; --m: -1; }
 .flip__set[data-level="2"] { --o: -.3333; --m: 1; }
