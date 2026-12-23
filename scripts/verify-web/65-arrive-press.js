@@ -19,8 +19,8 @@ const SPY = `(() => {
     if (e.viewTransition) { vt = 'running'; e.viewTransition.finished.finally(() => { vt = 'over'; }); }
     say({ ev: 'reveal' });
   });
-  // Held still at 600 of its 700 ms, for a photograph.
-  if (sessionStorage.getItem('still')) addEventListener('pagereveal', (e) => { if (e.viewTransition) e.viewTransition.ready.then(() => {
+  // Held still at 600 of its 700 ms, for a photograph. Asked at the time: a page come back to may be the same one, kept.
+  addEventListener('pagereveal', (e) => { if (e.viewTransition && sessionStorage.getItem('still')) e.viewTransition.ready.then(() => {
     document.getAnimations().filter((a) => a.effect && /view-transition/.test(a.effect.pseudoElement || '')).forEach((a) => { a.pause(); a.currentTime = 600; }); say({ ev: 'still' }); }, () => {}); });
   // When the button went down: a press that ends the animation is still one made during it.
   let down = 'none', done = false;
