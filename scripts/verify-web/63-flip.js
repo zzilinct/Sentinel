@@ -245,6 +245,9 @@ const LEGS = [[1 / 6, 1 / 2], [1 / 2, 5 / 6]];
 const ART = { n: 14, cut: 2, main: 3.5, deep: 1.5 };
 // A phone's settled red: at most this share of the mask with a picture drawn behind or over it (1.22.6 sat it on a wall).
 const CLEAR = 0.15;
+// On a computer, at every stop and where red settles (film frames), next to none: a red brick wall behind the red mask hid its
+// left edge (1.23, light).
+const CLEAR_DESK = { most: 0.06, frames: [2, 6, 10, 12] };
 // The fall uses the screen without touching its ends: on a computer it starts at least ROOM.min px under the nav and at
 // most ROOM.max (1.22.6 started 39 px under it, 1.22.7 4 px, which read as touching it), and red ends at least ROOM.min px
 // above the bottom edge and at most ROOM.max (1.22.7 left 10 px). On a phone the words take the top, so the start is
@@ -405,6 +408,7 @@ async function checkFlip() {
         film.forEach((m, i) => { if (m.edge > 0) fbad.push(`film frame ${i}: it is cut off at the top or a side (${m.edge} pixels)`); });
         film.forEach((m, i) => { if (m.bottom > 0) fbad.push(`film frame ${i}: it is cut off by the bottom edge (${m.bottom} pixels)`); });
         film.forEach((m, i) => { if (m.drawn && m.topPx < m.navBottom) fbad.push(`film frame ${i}: its top is ${(m.navBottom - m.topPx).toFixed(0)} px under the floating nav`); });
+        if (desk) for (const i of CLEAR_DESK.frames) if (!(film[i].covered <= CLEAR_DESK.most)) fbad.push(`film frame ${i}: ${(film[i].covered * 100).toFixed(1)}% of the mask has a picture drawn behind or over it, wanted ${CLEAR_DESK.most * 100}% or less`);
         const gapTop = film[0].drawn ? film[0].topPx - film[0].navBottom : NaN;
         const gapEnd = film[film.length - 1].drawn ? film[film.length - 1].vh - film[film.length - 1].botPx : NaN;
         // The tightest room over the film, not only its first and last frame: the mask is never closer to the nav or the
@@ -427,7 +431,7 @@ async function checkFlip() {
         // Through the whole fall no picture reaches the words or the nav (the layers drift as the page scrolls).
         film.forEach((m, i) => { if (m.art && (m.art.words.length || m.art.nav.length)) fbad.push(`film frame ${i}: pictures reach ${m.art.words.length ? `the words (${m.art.words.join(', ')})` : ''}${m.art.words.length && m.art.nav.length ? ' and ' : ''}${m.art.nav.length ? `the nav (${m.art.nav.join(', ')})` : ''}`); });
         result(`flip: ${x.id}: filmed, the mask travels down the screen with the scroll and tumbles on three axes, and red settles whole and nearly front-on at the end, the pictures clear of the words and the nav`, fbad.length === 0,
-          fbad.length ? fbad : `middle ${ys.map((v) => v.toFixed(2))} (travel ${travel.toFixed(3)}), top ${gapTop.toFixed(0)} px under the nav at the start, red ${gapEnd.toFixed(0)} px above the bottom at the end, turns ry ${spread('ry').toFixed(2)} rx ${spread('rx').toFixed(2)} rz ${spread('rz').toFixed(2)}, red ends ${face.toFixed(0)} degrees from front-on, rolled ${roll(last.pose).toFixed(0)}, at ${(areaEnd * 100).toFixed(0)}% of yellow's area`);
+          fbad.length ? fbad : `pictures on the mask at the stops ${CLEAR_DESK.frames.map((i) => `${(film[i].covered * 100).toFixed(1)}%`).join(' ')}, middle ${ys.map((v) => v.toFixed(2))} (travel ${travel.toFixed(3)}), top ${gapTop.toFixed(0)} px under the nav at the start, red ${gapEnd.toFixed(0)} px above the bottom at the end, turns ry ${spread('ry').toFixed(2)} rx ${spread('rx').toFixed(2)} rz ${spread('rz').toFixed(2)}, red ends ${face.toFixed(0)} degrees from front-on, rolled ${roll(last.pose).toFixed(0)}, at ${(areaEnd * 100).toFixed(0)}% of yellow's area`);
       }
 
       if (!still) {
