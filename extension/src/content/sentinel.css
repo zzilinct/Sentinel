@@ -8,8 +8,9 @@
   vertical-align: middle;
   cursor: pointer;
   line-height: 1 !important;
-  animation: sentinel-in .28s cubic-bezier(.22, 1, .36, 1) both;
-  animation-delay: var(--sentinel-delay, 0ms);
+  /* Seen at once; only the settling waits its turn, so the arrival never holds back what a mark says. */
+  animation: sentinel-seen .1s ease-out both, sentinel-in .28s cubic-bezier(.22, 1, .36, 1) both;
+  animation-delay: 0ms, var(--sentinel-delay, 0ms);
 }
 
 .sentinel-masks--lead { margin: 0 6px 0 0; }
@@ -131,9 +132,10 @@
 }
 
 @keyframes sentinel-in {
-  from { opacity: 0; transform: translateY(2px) scale(.9); }
-  to { opacity: 1; transform: none; }
+  from { transform: translateY(2px) scale(.9); }
+  to { transform: none; }
 }
+@keyframes sentinel-seen { from { opacity: 0; } }
 
 /* Motion Off (the companion's setting, or the system asking for less): the masks appear without their entrance. */
 .sentinel-masks[data-motion="off"] { animation: none; }

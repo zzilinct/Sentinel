@@ -92,6 +92,18 @@ test('where a mark goes: on the title\'s line, on whole screen pixels, its word 
   }
 });
 
+test('the arrival never holds a mark back: its opacity starts at once, only its settling is staggered', () => {
+  const css = read('desktop/src/pages/overlay.html'), ext = read('extension/src/content/sentinel.css');
+  for (const at of ['.mark.is-in {', '.mark.is-red.is-in {']) {
+    assert.match(css.slice(css.indexOf(at), css.indexOf('}', css.indexOf(at))), /animation: seen \.1s ease-out both, (pop|stamp) [^;]*var\(--d, 0ms\) both/);
+  }
+  assert.match(css, /@keyframes pop \{ from \{ scale: \.8; \}/);
+  assert.match(css, /@keyframes stamp \{ from \{ scale: 1\.22; \}/);
+  assert.match(ext, /animation: sentinel-seen \.1s ease-out both, sentinel-in /);
+  assert.match(ext, /animation-delay: 0ms, var\(--sentinel-delay, 0ms\);/);
+  assert.doesNotMatch(/@keyframes sentinel-in \{[\s\S]*?\n\}/.exec(ext.replace(/\r/g, ''))[0], /opacity/);
+});
+
 test('a safe link gets a small tick, never a mask', () => {
   const t = M.tick();
   assert.doesNotMatch(t, new RegExp(HELMET));
