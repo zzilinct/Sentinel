@@ -25,6 +25,8 @@ if ($Part -eq 'bench') { Say "checks failed: $failed"; exit [int]($failed -gt 0)
 $docs = [Environment]::GetFolderPath('MyDocuments')
 $mine = "$docs\sentinel-test-files"
 & $tool seed $mine 400
+# Made before the guard starts: a file it saw being made in the last two minutes is not yet one of the person's.
+foreach ($w in '0', '20', 'ask') { & $tool seed "$docs\sentinel-both-$w" 400 }
 $decoy = '!Sentinel decoy, safe to ignore.rtf'
 $decoys = @('MyDocuments', 'MyPictures', 'DesktopDirectory') | ForEach-Object { Join-Path ([Environment]::GetFolderPath($_)) $decoy }
 $scrambled = { @(Get-ChildItem $mine -Recurse -Filter *.k3y9).Count }
@@ -66,7 +68,7 @@ function Card { return [string](Cdp 'guard.html' "location.search + ' ' + docume
 #   Known bad, run from a folder where programs are not held, scrambling as fast as it can and then at an ordinary pace:
 #   whichever guard is first, the other one adds nothing.
 foreach ($pace in '0', '20') {
-  $work = "$docs\sentinel-both-$pace"; & $tool seed $work 400
+  $work = "$docs\sentinel-both-$pace"
   $both = "$env:APPDATA\Both$pace\both$pace.exe"; Fresh $both
   $said = [string](node (Join-Path $PSScriptRoot 'e2e-fingerprint.js') "$data\sentinel.db" $both)
   Start-Process $both -ArgumentList 'noise-beside', "`"$work`"", $pace -WindowStyle Hidden
@@ -79,7 +81,7 @@ foreach ($pace in '0', '20') {
   CloseCard
 }
 #   Only suspicious: asked about as it starts, the person lets it run, then it scrambles files.
-$work = "$docs\sentinel-both-ask"; & $tool seed $work 400
+$work = "$docs\sentinel-both-ask"
 $both = "$env:LOCALAPPDATA\Temp\askboth\Photo helper.exe"; Fresh $both
 node -e "const fs=require('fs');fs.appendFileSync(process.argv[1], require(process.argv[2]).fakeStealerExe())" $both (Join-Path $PSScriptRoot '..\tests\fixtures.js')
 Start-Process $both -ArgumentList 'noise-beside', "`"$work`"", '20' -WindowStyle Hidden
