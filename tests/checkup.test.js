@@ -98,7 +98,7 @@ function fixtureRoots() {
   });
   writeJson(path.join(chrome, 'Secure Preferences'), {
     extensions: { settings: {
-      aaaa: { location: 1, path: 'aaaa/1.0_0' },
+      aaaa: { location: 1 },
       bbbb: { location: 4, path: path.join(tmp, 'dev-addon') },
       cccc: { location: 9, path: 'cccc/2.1_0', disable_reasons: 0 },
       dddd: { location: 5, path: 'dddd/1' },
