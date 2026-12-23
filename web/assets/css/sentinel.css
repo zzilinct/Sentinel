@@ -778,10 +778,13 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 @keyframes arrive { from { opacity: 0; transform: translateY(16px); } }
 
 /* Back and forth for ever, on a small arc: the way across is on transform and the dip half way is on translate, at twice
-   the pace, so it hangs at each end like a pendulum and is quickest at the bottom. Goes on a wrapper of its own. */
-.arc-drift { display: block; animation: arc-x 3.6s var(--ease-loop) infinite alternate, arc-y 1.8s var(--ease-loop) infinite alternate; }
+   the pace, so it hangs at each end like a pendulum and is quickest at the bottom.
+   On what is drawn, not on the box around it: the model turns to the pointer by where its box is, and a box that never
+   stood still kept it turning, and drawing every frame, for as long as the pointer rested near it. */
+/* It starts half way across (the delay), where the picture it takes over from stands. */
+.arc-drift > .mask3d__canvas { animation: arc-x 3.6s var(--ease-loop) -1.8s infinite alternate, arc-y 1.8s var(--ease-loop) -1.8s infinite alternate; }
 @keyframes arc-x { from { transform: translateX(-9px) rotate(1.3deg); } to { transform: translateX(9px) rotate(-1.3deg); } }
-@keyframes arc-y { from { translate: 0 -5px; } to { translate: 0 5px; } }
+@keyframes arc-y { from { translate: -50% calc(-50% - 5px); } to { translate: -50% calc(-50% + 5px); } }
 
 /* --------------------------------------------------------------- helpers */
 
@@ -932,7 +935,7 @@ html.vt-arrive::view-transition-old(root) { animation: vt-off .7s var(--ease-in-
 }
 /* Calm: what answers you still moves (a panel opening, a verdict arriving, a hover); what moves by itself stands still:
    a drifting mask, pulsing dots, the app's light. Spinners and reading lines stay, they mean "working". */
-:root[data-motion="calm"] :is(.arc-drift, .live-dot.is-on, .model-badge__dot, .lux-atmos i, .lux-mask img, .lux-app .empty svg) { animation: none !important; }
+:root[data-motion="calm"] :is(.arc-drift > *, .live-dot.is-on, .model-badge__dot, .lux-atmos i, .lux-mask img, .lux-app .empty svg) { animation: none !important; }
 :root[data-motion="calm"] .lux-atmos::before { animation: none !important; }
 
 /* ------------------------------------------------------ the opening */
