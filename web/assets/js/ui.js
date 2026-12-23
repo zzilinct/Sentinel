@@ -425,7 +425,8 @@ window.UI = (() => {
     'Entered card details? Call the number on the back of your card and ask for a new one.'
   ];
   const FILE = [
-    'Do not open the file. Delete it, or let Sentinel Defense quarantine it.',
+    // Defense is the Windows app's: a browser or a phone has nothing to quarantine with.
+    window.sentinelDesktop ? 'Do not open the file. Delete it, or let Sentinel Defense quarantine it.' : 'Do not open the file. Delete it.',
     'Already opened it? Turn off Wi-Fi or unplug the cable, and run a full scan in Windows Security.',
     'Then change important passwords (email, bank) from another device.'
   ];

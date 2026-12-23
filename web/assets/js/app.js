@@ -319,7 +319,7 @@
     // nothing else until they've given it. Google sign-ups land here.
     if (state.me.user.needsTerms) { view.appendChild(el); termsGate(el); return; }
     // The reminder lives beside the view, not inside it: every view replaces its own innerHTML.
-    const bar = state.config.verificationAvailable && !state.me.user.emailVerified ? verifyBar() : null;
+    const bar = name === 'home' && state.config.verificationAvailable && !state.me.user.emailVerified && !barAway() ? verifyBar() : null;
     if (drawn) {
       $$('.verify-bar[data-shell]', view).forEach((b) => { if (b !== bar) b.remove(); });
       if (bar && !bar.isConnected) view.insertBefore(bar, el);
@@ -572,13 +572,30 @@
     const bar = $('.verify-bar[data-shell=""]', view) || h($('#verify-bar').innerHTML);
     if (bar.hasAttribute('data-shell')) bar.dataset.shell = 'kept';
     $('[data-email]', bar).textContent = state.me.user.email;
-    $('[data-resend]', bar).addEventListener('click', (ev) => busy(ev.currentTarget, 'Sending', async () => {
+    $('[data-resend]', bar).addEventListener('click', (ev) => resendLink(ev.currentTarget));
+    $('[data-bar-away]', bar).addEventListener('click', () => {
+      try { localStorage.setItem(BAR_AWAY, '1'); } catch { /* it comes back next time */ }
+      bar.remove();
+      const top = $('#view h1');
+      top.tabIndex = -1;
+      top.focus({ preventScroll: true });
+      toast('Put away. You can send the link again from Settings, under Account and security.', 'info');
+    });
+    return bar;
+  }
+
+  // Put away on this device: boot.js reads the same key before the first paint, so the server's bar never flashes.
+  const BAR_AWAY = 'sentinel:confirm-away';
+  const barAway = () => { try { return Boolean(localStorage.getItem(BAR_AWAY)); } catch { return false; } };
+
+  /** Sends the confirmation link again, from the Overview's bar or from Settings, and says where it went. */
+  function resendLink(btn) {
+    return busy(btn, 'Sending', async () => {
       try {
         const { verification } = await api('/auth/verify/resend', { method: 'POST', body: {} });
-        toast({ sent: 'Verification email sent.', already: 'This address is already confirmed.', failed: 'The email could not be sent right now. Try again later.', unavailable: 'This Sentinel cannot send email.' }[verification] || 'Done.', verification === 'sent' ? 'success' : 'info');
+        toast({ sent: `We sent a new link to ${state.me.user.email}. Open it to show the address is yours.`, already: 'This address is already confirmed.', failed: 'The email could not be sent right now. Try again later.', unavailable: 'This Sentinel cannot send email.' }[verification] || 'Done.', verification === 'sent' ? 'success' : 'info');
       } catch (err) { toast(err.message, 'error'); }
-    }));
-    return bar;
+    });
   }
 
   /* ============================================================ helpers */
@@ -678,13 +695,6 @@
         ${link ? '<span class="list__go" aria-hidden="true">&rarr;</span>' : ''}
       </li>`;
     }).join('')}</ul>`;
-  }
-
-  // The self-contained desktop build runs its server on this computer, so it
-  // never opens a suspicious page (that is what research does). Say so.
-  function localNote() {
-    if (state.config.researchAvailable !== false) return '';
-    return '<div class="banner"><div><b>Running on this computer.</b> This copy of Sentinel keeps its server and database on your machine. Suspicious pages are never opened from here, so research (domain age, certificates, redirects, page content) waits for the hosted service. Everything else works.</div></div>';
   }
 
   /** The live allowance that can run out: delicate where the plan has it, fast otherwise. */
@@ -1118,7 +1128,7 @@
     FIRST_KEY, state, Masks, desktop, glide, still, Share, plan, iphone, IPHONE_NOTE, ICON, title, left, failed,
     paintAccount, navigate, render, signOut, applyUsage, usage, uncapped, hours, restoreDrafts, desktopError, LATE,
     skel, keep, simpleView, lockedCard, linkSteps, EMAIL_STEPS, TEXT_STEPS, FILE_STEPS, watchScan, historyList,
-    localNote, liveCard, usageCard, scanCards, updateText, mountModels, modelSlot, guardiansHTML, friendlyError,
+    resendLink, liveCard, usageCard, scanCards, updateText, mountModels, modelSlot, guardiansHTML, friendlyError,
     fetchOnce, pages: {}
   };
 

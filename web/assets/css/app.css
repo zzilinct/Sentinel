@@ -862,13 +862,17 @@ select.input option { background: var(--surface-3); color: var(--text); }
 .gate .consent { margin-top: 22px; }
 
 /* Verification reminder shown until the address is confirmed. */
-.verify-bar { display: flex; gap: 14px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin-bottom: 18px; padding: 12px 16px; border-radius: var(--r); font-size: var(--t-ui); color: var(--text-2); background: rgb(var(--gold-rgb) / .07); box-shadow: inset 0 0 0 1px var(--line-gold); }
+.verify-bar { display: flex; gap: 14px; align-items: center; justify-content: space-between; margin-bottom: 18px; padding: 12px 16px; border-radius: var(--r); font-size: var(--t-ui); color: var(--text-2); background: rgb(var(--gold-rgb) / .07); box-shadow: inset 0 0 0 1px var(--line-gold); }
 .verify-bar b { color: var(--text); font-weight: 500; }
-/* The sentence is whole at every width and text size: it wraps, and the button drops under it when the two cannot share a
-   row. (Until 1.21.3 a phone hid the sentence, which also hid which address the link went to.) */
-.verify-bar > span { flex: 1 1 16em; min-width: 0; }
+/* One line, on the Overview only. A phone has room for the request and its button; the address is said by the button's answer and in Settings. */
+.verify-bar > span { flex: 1 1 0; min-width: 0; }
+.verify-bar .btn { flex: none; }
 .verify-bar [data-email] { overflow-wrap: anywhere; }
-@media (max-width: 560px) { .verify-bar { padding: 10px 12px 10px 14px; margin-bottom: 12px; gap: 8px 12px; } }
+.verify-bar__away { flex: none; display: grid; place-items: center; width: 44px; height: 44px; margin: -8px -10px -8px -6px; padding: 0; border: 0; border-radius: var(--r-sm); background: none; color: var(--text-2); cursor: pointer; }
+.verify-bar__away:hover { color: var(--text); }
+.verify-bar__away svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+html[data-confirm="away"] .verify-bar { display: none; }
+@media (max-width: 700px) { .verify-bar { padding: 6px 12px 6px 14px; margin-bottom: 12px; gap: 8px; } .verify-bar__more { display: none; } .verify-bar__away { margin-block: 0; } }
 .shell--guest { grid-template-columns: 1fr; }
 .shell--guest .main { max-width: 1040px; margin: 0 auto; }
 

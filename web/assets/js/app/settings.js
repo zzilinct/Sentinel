@@ -5,7 +5,7 @@
   const { api, esc, $, $$, h, ago, until, bytes, toast, stateBlock, busy, status } = window.UI;
   const {
     Masks, desktop, still, glide, state, ICON, plan, usage, left, uncapped, hours, paintAccount, signOut,
-    desktopError, failed, LATE, skel, keep, simpleView, title, lockedCard, localNote, updateText
+    desktopError, failed, LATE, skel, keep, simpleView, title, lockedCard, resendLink, updateText
   } = window.SentinelApp;
   const { appWhy, liveOf, onWindows, levelRow, seg, ROW, rowHTML, paintRow } = window.SentinelApp.first;
 
@@ -28,7 +28,6 @@
 
     el.innerHTML = `
       ${title('Live protection', 'Sentinel watching in real time: on search results, in your inbox and on every download.')}
-      ${localNote()}
       ${planLocked ? lockedCard({ tag: 'Not in this plan', heading: 'Turn on live protection', body: 'Live scanning is not part of this plan.', actions: '<a class="btn btn--gold" href="/app/plan">See plans</a>' })
         : needsApp ? lockedCard({ tag: 'Unlocked by the Sentinel app', heading: 'Download Sentinel to switch these on', body: 'Your plan includes live protection. It runs through the Sentinel app on your computer, so it can watch downloads and draw its masks over your browser.', actions: `<a class="btn btn--gold" href="/download">${ICON.download}Download Sentinel</a>` })
         : ''}
@@ -748,12 +747,15 @@
           <div class="field"><label for="p-last">Last name <span class="opt">(optional)</span></label><input class="input" id="p-last" name="lastName" value="${esc(u.lastName || '')}" maxlength="60"></div>
         </div>
         <div class="field"><label for="p-email">Email ${u.emailVerified ? '<span class="status is-on u-ml">Confirmed</span>' : '<span class="status is-locked u-ml">Not confirmed</span>'}</label><input class="input" id="p-email" value="${esc(u.email)}" disabled></div>
+        ${state.config.verificationAvailable && !u.emailVerified ? '<button class="btn btn--sm" type="button" data-resend>Send the confirmation link again</button>' : ''}
         <button class="btn u-mt" type="submit">Save profile</button>
       </form>`;
+    const resend = $('[data-resend]', body);
+    if (resend) resend.addEventListener('click', () => resendLink(resend));
     $('form', body).addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const f = ev.target;
-      await busy($('button', f), 'Saving', async () => {
+      await busy($('[type=submit]', f), 'Saving', async () => {
         try {
           const data = await api('/account/name', { method: 'POST', body: { firstName: f.firstName.value, lastName: f.lastName.value } });
           state.me.user = data.user;

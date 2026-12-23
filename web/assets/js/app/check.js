@@ -5,7 +5,7 @@
   const { api, esc, $, $$, h, until, bytes, toast, stateBlock, busy, verdict, resultGlyph, wireVerdict, status } = window.UI;
   const {
     desktop, still, glide, state, Share, iphone, IPHONE_NOTE, ICON, applyUsage, plan, usage, uncapped, render,
-    restoreDrafts, desktopError, title, linkSteps, EMAIL_STEPS, TEXT_STEPS, FILE_STEPS, watchScan, localNote,
+    restoreDrafts, desktopError, title, linkSteps, EMAIL_STEPS, TEXT_STEPS, FILE_STEPS, watchScan,
     friendlyError
   } = window.SentinelApp;
 
@@ -131,7 +131,6 @@
       </form>
       ${iphone ? `<p class="field__hint" data-iphone-note>${esc(IPHONE_NOTE)}</p>` : ''}
       <p class="ask__call">On the phone with someone right now? <a href="/call">Is this call a scam?</a> A number you do not know called or texted? <a href="/number">Check the number</a></p>
-      ${localNote()}
       <div data-qr-out aria-live="polite"></div>
       <div data-out aria-live="polite"></div>`;
 

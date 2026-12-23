@@ -123,7 +123,7 @@ async function checkPeople() {
         await press('.ask__go');
         await until(browser, s, "document.querySelector('[data-out] [data-result], [data-out] .banner, [data-out] .empty')", 30000);
         facts['file answer ms'] = Date.now() - t;
-        await sleep(1200); facts['file in view'] = await run(IN_VIEW); await pic('2c-bad-file', true);
+        await sleep(1200); facts['file in view'] = await run(IN_VIEW); facts['file words'] = await run("document.querySelector('[data-out] [data-result]').innerText"); await pic('2c-bad-file', true);
         await nav('check'); await sleep(500);
         await setFile('Garden notes.txt'); await sleep(300); await press('.ask__go');
         await until(browser, s, "document.querySelector('[data-out] [data-result], [data-out] .banner, [data-out] .empty')", 30000);
@@ -133,7 +133,7 @@ async function checkPeople() {
         facts['pressed empty'] = await run("document.querySelector('[data-says]').textContent");
         await press('[data-check-text]'); await typeText(browser, s, 'paypa1-secure-login.com/account'); await sleep(200); await pic('2f-link-typed');
         await pressEnter(browser, s);
-        await until(browser, s, "document.querySelector('[data-out] [data-result]')", 30000); await sleep(1200); facts['link in view'] = await run(IN_VIEW); await pic('2g-bad-link', true);
+        await until(browser, s, "document.querySelector('[data-out] [data-result]')", 30000); await sleep(1200); facts['link in view'] = await run(IN_VIEW); facts['link words'] = await run("document.querySelector('[data-out] [data-result]').innerText"); await pic('2g-bad-link', true);
         await nav('history'); await until(browser, s, settled); await sleep(900); await pic('2h-history', true);
 
         /* ------------------------------- 3. someone on the phone right now */
@@ -199,6 +199,8 @@ async function checkPeople() {
     result('people: in the Windows app the answer is what is running, and never "protected" when something is off', seen.every((f) => Object.entries(TONES).every(([k, tone]) => f[k].tone === tone && f[k].aboveBox)), seen.map((f) => [at(f), ...Object.keys(TONES).map((k) => f[k])]));
     const inView = (v) => v.heading >= 0 && v.firstStep !== null && v.firstStep <= v.screen && v.focus;
     result('people: a bad text, file and link each show the verdict and the first thing to do without scrolling', seen.every((f) => inView(f['text in view']) && inView(f['file in view']) && inView(f['link in view'])), seen.map((f) => [at(f), f['text in view'], f['file in view'], f['link in view']]));
+    result('people: a listed link names the list that has it, beside what was not checked', seen.every((f) => /Sentinel.s own threat list names this address/.test(f['link words']) && !/Threat lists name this address/.test(f['link words'])), seen.map((f) => f['link words'].slice(0, 600)));
+    result('people: in a browser a bad file\'s advice never sends anyone to the Windows app\'s Defense', seen.every((f) => /Delete it\./.test(f['file words']) && !/quarantine/.test(f['file words'])), seen.map((f) => f['file words'].slice(0, 600)));
     result('people: Check pressed with nothing in the box says so beside the box', seen.every((f) => /^Nothing to check yet/.test(f['pressed empty'])), seen.map((f) => f['pressed empty']));
     result('people: nothing on the Overview moves by itself', seen.every((f) => !f.moving.length), seen.map((f) => [at(f), f.moving]));
     // The side bar is measured by its own checks (58-vibe); this is the page a person is reading.

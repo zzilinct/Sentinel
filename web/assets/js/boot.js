@@ -23,6 +23,9 @@ document.documentElement.classList.add('js');
   } catch (e) { /* storage blocked: gold, as the system has it */ }
 })();
 
+/* The confirm-email reminder, put away on this device (app.js, BAR_AWAY): not drawn, not even for a moment. */
+(function () { try { if (localStorage.getItem('sentinel:confirm-away')) document.documentElement.dataset.confirm = 'away'; } catch (e) { /* storage blocked: it shows */ } })();
+
 /* The hour's word for the Overview's greeting (app.html, home-top), so the server's first view greets correctly before app.js runs. */
 (function () { var h = new Date().getHours(); document.documentElement.dataset.part = h < 5 ? 'late' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'; })();
 
