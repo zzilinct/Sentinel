@@ -1046,6 +1046,14 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 ::view-transition-old(root) { animation: none; }
 ::view-transition-new(root) { animation: vt-in .7s cubic-bezier(.7, 0, .2, 1) both; }
 @keyframes vt-in { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0 0 0 0); } }
+/* The same picture with the pages the other way up, so a press while the page arrives reaches it. An element in a view
+   transition takes no press until it is over, whatever its pointer-events, and the page itself is one: every press in
+   that 0.7 s was lost. So the new page stays out of it (boot.js sets vt-arrive) and lies live underneath, and the old
+   page's picture is drawn off it along the same edge. */
+html.vt-arrive { view-transition-name: none; }
+html.vt-arrive::view-transition, html.vt-arrive::view-transition-group(*), html.vt-arrive::view-transition-image-pair(*), html.vt-arrive::view-transition-old(*) { pointer-events: none; }
+html.vt-arrive::view-transition-old(root) { animation: vt-off .7s cubic-bezier(.7, 0, .2, 1) both; }
+@keyframes vt-off { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
 
 /* ------------------------------------------------- reading position */
 
