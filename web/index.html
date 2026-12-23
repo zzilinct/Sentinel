@@ -10,7 +10,6 @@
 <meta property="og:url" content="https://www.usesentinel.technology/">
 <link rel="canonical" href="https://www.usesentinel.technology/">
 <link rel="stylesheet" href="/assets/css/home.css">
-<link rel="stylesheet" href="/assets/css/reveal.css">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -37,38 +36,32 @@
   <div class="stack" data-stack id="top" data-chapter="Welcome">
   <section class="hero">
     <div class="vframe" aria-hidden="true"><svg viewBox="0 0 74 74"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M8 66V22C8 14 14 8 22 8h44"/><path d="M15 66V28c0-7 6-13 13-13h38"/><path d="M28 28c-6 0-10 4-10 9 0 4 3 7 6 7 3 0 5-2 5-5 0-2-2-4-4-4"/><path d="M38 8c0 6 4 10 10 10M8 38c6 0 10 4 10 10"/><circle cx="8" cy="8" r="3"/></g></svg><svg viewBox="0 0 74 74"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M8 66V22C8 14 14 8 22 8h44"/><path d="M15 66V28c0-7 6-13 13-13h38"/><path d="M28 28c-6 0-10 4-10 9 0 4 3 7 6 7 3 0 5-2 5-5 0-2-2-4-4-4"/><path d="M38 8c0 6 4 10 10 10M8 38c6 0 10 4 10 10"/><circle cx="8" cy="8" r="3"/></g></svg><svg viewBox="0 0 74 74"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M8 66V22C8 14 14 8 22 8h44"/><path d="M15 66V28c0-7 6-13 13-13h38"/><path d="M28 28c-6 0-10 4-10 9 0 4 3 7 6 7 3 0 5-2 5-5 0-2-2-4-4-4"/><path d="M38 8c0 6 4 10 10 10M8 38c6 0 10 4 10 10"/><circle cx="8" cy="8" r="3"/></g></svg><svg viewBox="0 0 74 74"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M8 66V22C8 14 14 8 22 8h44"/><path d="M15 66V28c0-7 6-13 13-13h38"/><path d="M28 28c-6 0-10 4-10 9 0 4 3 7 6 7 3 0 5-2 5-5 0-2-2-4-4-4"/><path d="M38 8c0 6 4 10 10 10M8 38c6 0 10 4 10 10"/><circle cx="8" cy="8" r="3"/></g></svg></div>
+    <div class="hero__word" data-hero-word aria-hidden="true">SENTINEL</div>
+    <!-- Nothing may ever be drawn over the mask (scripts/verify-web/48-hero.js). It watches the pointer (mask3d.js) and
+         drifts on a small arc; those two are all that moves on this screen. -->
     <div class="hero__stage" aria-hidden="true">
-      <div class="hero__word" data-hero-word>SENTINEL</div>
-      <svg class="sketch" viewBox="0 0 1300 1000" data-sketch>
-        <circle cx="650" cy="500" r="330"/><circle class="dash" cx="650" cy="500" r="410"/>
-        <ellipse cx="650" cy="520" rx="250" ry="330" transform="rotate(26 650 520)"/>
-        <path d="M650 70v860M220 500h860"/><path class="dash" d="M330 180 980 820M980 180 330 820"/>
-        <path d="M1010 330h170M1010 330l-60 40"/><text x="1020" y="320">fig. I: the mask</text>
-        <path d="M1000 760h130"/><text x="1010" y="750">&theta; 26&deg;</text>
-        <path d="M650 92a408 408 0 0 1 230 70"/><text x="840" y="120">64 u</text>
+      <svg class="sketch" viewBox="0 0 1000 1000">
+        <circle cx="500" cy="500" r="330"/><circle class="dash" cx="500" cy="500" r="410"/>
+        <ellipse cx="500" cy="520" rx="250" ry="330" transform="rotate(26 500 520)"/>
+        <path d="M500 70v860M70 500h860"/><path class="dash" d="M180 180 830 820M830 180 180 820"/>
       </svg>
-      <div class="hero__mask" data-hero-mask><span class="m3" data-mask3d="onyx" data-pose="lay" data-look="620" data-eyes><img src="/assets/img/masks/onyx.webp" width="788" height="896" alt="" fetchpriority="high"></span></div>
+      <div class="hero__mask" data-hero-mask><span class="arc-drift"><span class="m3" data-mask3d="onyx" data-pose="lay" data-look="620" data-eyes><img src="/assets/img/masks/onyx.webp" width="788" height="896" alt="" fetchpriority="high"></span></span></div>
     </div>
     <div class="hero__copy">
-      <p class="unmasked" data-reveal="blur">Unmasked</p>
-      <h1 data-split>The internet wears masks. <em>Sentinel sees through them.</em></h1>
-      <p class="hero__lede" data-reveal style="--d:.5s">
-        Sentinel checks the links in your search results, the messages in your inbox and the files you
-        download, and marks the dangerous ones before you open them.
-      </p>
-      <div class="hero__cta" data-reveal style="--d:.65s">
-        <a class="btn btn--gold btn--lg" href="/download">
+      <h1>See which links are scams <em>before you click</em></h1>
+      <p class="hero__lede">Sentinel puts a coloured mask on dangerous search results, emails and downloads, right where you see them.</p>
+      <div class="hero__cta">
+        <a class="btn btn--gold btn--lg only-wide" href="/download">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0 4.5-4.5M12 15l-4.5-4.5M5 20h14"/></svg>
-          Download Sentinel
+          Download free for Windows
         </a>
-        <a class="btn btn--lg" href="/app">Open in your browser <span class="arrow">&rarr;</span></a>
+        <a class="btn btn--lg only-wide" href="#try">Check a link now</a>
+        <!-- A phone cannot run the Windows app: there the way in is the check, and the app is for their computer. -->
+        <a class="btn btn--gold btn--lg only-narrow" href="#try">Check a link now</a>
+        <a class="btn btn--lg only-narrow" href="/download">Get the app for your PC</a>
       </div>
+      <ul class="hero__fine"><li>Free plan, no card</li><li>Chrome, Edge, Firefox, Brave and Opera</li><li>No browser add-on needed</li></ul>
     </div>
-    <div class="hero__card" data-reveal="rise" style="--d:.8s">
-      <span class="caps">The essentials</span>
-      <ul class="hero__fine"><li>Free plan, no card</li><li>Windows app for Chrome, Edge, Firefox, Brave and Opera</li><li>No browser add-on needed on Windows</li></ul>
-    </div>
-    <a class="scroll-cue" href="#stage-demo" aria-label="Scroll to the live demo"><i></i></a>
   </section>
 
   <!-- ============================================================ the demo -->
@@ -79,7 +72,7 @@
       </div>
       <div class="stage" id="stage-demo" data-stage>
         <div class="stage__glow"></div>
-        <div class="stage__controls" data-reveal style="--d:.9s">
+        <div class="stage__controls" data-reveal>
           <div class="stage__chips" role="tablist" aria-label="Example searches">
             <button class="chip-q" type="button" role="tab" aria-selected="true" data-query="paypal">PayPal locked</button>
             <button class="chip-q" type="button" role="tab" aria-selected="false" data-query="crypto">Crypto support</button>
@@ -90,8 +83,8 @@
             Replay
           </button>
         </div>
-        <p class="stage__hint" data-reveal style="--d:1s">Real verdicts from Sentinel&rsquo;s engine. Click any result to see why.</p>
-        <div class="window" data-tilt="3">
+        <p class="stage__hint" data-reveal>Real verdicts from Sentinel&rsquo;s engine. Click any result to see why.</p>
+        <div class="window">
           <div class="window__bar">
             <div class="window__dots"><i></i><i></i><i></i></div>
             <div class="window__url">
@@ -141,9 +134,9 @@
             </div>
           </div>
           <div class="verdict__bars">
-            <div class="bar" data-status="red" data-v-bar="scam"><span>Scam</span><div class="bar__track"><div class="bar__fill" data-w="100"></div></div><b>100</b></div>
-            <div class="bar" data-status="green" data-v-bar="virus"><span>Virus</span><div class="bar__track"><div class="bar__fill" data-w="0"></div></div><b>0</b></div>
-            <div class="bar" data-status="green" data-v-bar="malware"><span>Malware</span><div class="bar__track"><div class="bar__fill" data-w="0"></div></div><b>0</b></div>
+            <div class="bar" data-status="red" data-v-bar="scam"><span>Scam</span><div class="bar__track"><div class="bar__fill" style="--w:100"></div></div><b>100</b></div>
+            <div class="bar" data-status="green" data-v-bar="virus"><span>Virus</span><div class="bar__track"><div class="bar__fill" style="--w:0"></div></div><b>0</b></div>
+            <div class="bar" data-status="green" data-v-bar="malware"><span>Malware</span><div class="bar__track"><div class="bar__fill" style="--w:0"></div></div><b>0</b></div>
           </div>
           <ul class="verdict__why" data-v-why></ul>
           <div class="verdict__foot"><span data-v-checks>117 checks</span><span data-v-source>Known threat</span></div>
@@ -163,26 +156,43 @@
   </section>
   </div>
 
-  <!-- ===================================================== the face behind the mask -->
-  <!-- The painting and the mask painted over its face come from Sentinel's first teaser (reveal.js; the painter, title and date are not recorded in the teaser files and were not checked against a museum, so the caption names none of them; the Blender masks
-       are untouched). Without script, or under calm motion, the button swaps the two pictures. -->
-  <section class="section sec-reveal" id="face" data-chapter="Behind the face">
-    <div class="wrap reveal">
-      <div class="reveal__copy">
-        <h2 data-split>A trusted face <em>can wear a mask</em></h2>
-        <p data-reveal>Scams borrow faces you already trust: a bank, a courier, a friend. Look closely and you can see what is under the face.</p>
-        <p class="reveal__hint" data-reveal><span class="reveal__hint--mouse">Move across the painting.</span><span class="reveal__hint--touch">Drag a finger across the painting.</span></p>
-        <button type="button" class="btn btn--lg" data-reveal-toggle aria-pressed="false">Show the mask</button>
-      </div>
-      <figure class="reveal__fig" data-reveal-paint>
-        <div class="reveal__plane">
-          <div class="reveal__frame">
-            <img src="/assets/img/reveal/painting.webp" width="1000" height="1227" loading="lazy" decoding="async" alt="A painted portrait of a man in a dark red coat, holding a magnifying glass. A white painted mask can be revealed over his face.">
-            <canvas aria-hidden="true" hidden></canvas>
+  <!-- ============================================================= try it -->
+  <section class="section sec-try" id="try" data-chapter="Try a link">
+    <div class="wrap">
+      <div class="try" data-reveal>
+        <div class="try__copy">
+          <h2>Got a link you&rsquo;re <em>not sure about?</em></h2>
+          <p data-try-lede>Paste it here, no account needed. Sentinel checks it against the known threats and its full checklist in about a second.</p>
+          <div class="try__examples" aria-label="Examples">
+            <span class="muted">Try:</span>
+            <button type="button" class="chip-q" data-try-example="paypal-account-verify.com/login">paypal-account-verify.com</button>
+            <button type="button" class="chip-q" data-try-example="https://www.wikipedia.org">wikipedia.org</button>
+            <button type="button" class="chip-q" data-try-example="https://files-share.site/Invoice.pdf.exe">Invoice.pdf.exe</button>
+          </div>
+          <p class="try__practice">Want to get better at this yourself? <a href="/practice">Sort twelve practice messages</a></p>
+        </div>
+        <div class="try__panel">
+          <form class="try__form" data-try-form>
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input name="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a link" aria-label="Link to check" required maxlength="2000">
+            <button class="btn btn--gold" type="submit">Check</button>
+          </form>
+          <details class="try__opts">
+            <summary>Options</summary>
+            <div class="try__seg" role="group" aria-label="Scan mode">
+              <button type="button" class="is-on" data-try-mode="fast" aria-pressed="true">Fast</button>
+              <button type="button" data-try-mode="delicate" aria-pressed="false">Delicate</button>
+            </div>
+            <span class="try__mode-note" data-try-note>Threat lists, the full checklist and known scams, in about a second.</span>
+          </details>
+          <div class="try__out" data-try-out aria-live="polite">
+            <div class="try__empty">
+              <div class="try__masks"><span data-glyph="scam" style="color:var(--red)"></span><span data-glyph="virus" style="color:var(--orange)"></span><span data-glyph="malware" data-status="yellow" style="color:var(--c-ink)"></span></div>
+              <p>Your result will appear here, with every reason Sentinel found.</p>
+            </div>
           </div>
         </div>
-        <figcaption>A painted portrait, with the mask from Sentinel&rsquo;s first teaser.</figcaption>
-      </figure>
+      </div>
     </div>
   </section>
 
@@ -260,14 +270,89 @@
     </div>
   </section>
 
-  <!-- =============================================================== stats -->
-  <div class="stack" data-stack>
-  <section class="stats" aria-label="Sentinel in numbers">
-    <div class="wrap stats__grid">
-      <div class="stat" data-reveal="flip" data-tilt="8"><div class="stat__n tabular"><span data-count="1200000" data-live="threats">1,200,000</span><span class="unit">+</span></div><div class="stat__l">known threats tracked from live public feeds</div></div>
-      <div class="stat" data-reveal="flip" data-tilt="8" style="--d:.08s"><div class="stat__n tabular"><span data-count="117" data-live="checks">117</span></div><div class="stat__l">checks in Sentinel&rsquo;s checklist, from look-alike names to hidden downloads</div></div>
-      <div class="stat" data-reveal="flip" data-tilt="8" style="--d:.16s"><div class="stat__n tabular"><span data-count="3">3</span></div><div class="stat__l">masks: scam, virus and malware</div></div>
-      <div class="stat" data-reveal="flip" data-tilt="8" style="--d:.24s"><div class="stat__n tabular"><span data-count="24" data-live="kinds">24</span></div><div class="stat__l">kinds of threat it can name, from a fake login to a fake browser update</div></div>
+  <!-- ========================================================== everywhere -->
+  <section class="section sec-everywhere" id="everywhere" data-chapter="Where it works">
+    <div class="wrap">
+      <div class="section__head">
+        <h2 data-split>Marked on the page, <em>before you click</em></h2>
+      </div>
+
+      <div class="surfaces">
+        <article class="tile" data-reveal>
+          <h3>Masks on search results, before you choose</h3>
+          <p>Google, Bing, DuckDuckGo, Brave, Yahoo, Ecosia and more, in Chrome, Edge, Brave and Firefox. Masks appear as the page loads. With delicate scanning, from Pro up, each result is researched too.</p>
+          <div class="tile__demo demo-list">
+            <div class="demo-row" data-why="The real Coinbase: a long-established domain on Sentinel’s verified list, so it gets a green mask."><div class="grow"><div class="t">Coinbase | Buy and Sell Bitcoin</div><div class="s">coinbase.com</div></div><span class="m m--clear" role="img" aria-label="No threats found" data-glyph="scam"></span></div>
+            <div class="demo-row" data-why="Listed in public phishing feeds. Brand name + “airdrop claim” on a free .tk domain."><div class="grow"><div class="t">Claim Your Coinbase Airdrop Now</div><div class="s">coinbase-airdrop-claim.tk</div></div><span class="m m--red" role="img" aria-label="Confirmed scam" data-glyph="scam"></span></div>
+            <div class="demo-row" data-why="A direct program download from a throwaway .site domain with no reputation, dressed up as a free tool."><div class="grow"><div class="t">Crypto Price Tracker | Free Download</div><div class="s">tracker-apps.site/setup.exe</div></div><span class="m m--orange" role="img" aria-label="Likely virus" data-glyph="virus"></span><span class="m m--yellow" role="img" aria-label="Possible malware" data-glyph="malware"></span></div>
+          </div>
+          <div class="tile__lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Live scanning: <!-- @include pricing-live --></div>
+        </article>
+
+        <article class="tile" data-reveal>
+          <h3>Emails, unmasked</h3>
+          <p>In Gmail and Outlook on the web, the Sentinel app marks the messages in your inbox list before you open them: a green mask when nothing is wrong, a coloured mask when there is evidence of a scam. It reads only what the list already shows.</p>
+          <div class="tile__demo demo-list">
+            <div class="demo-row" data-why="DocuSign never sends from a free Gmail address, and the display name doesn’t match the sender."><div class="file">DS</div><div class="grow"><div class="t">DocuSign: Please review</div><div class="s">docs-sign.support@gmail.com</div></div><span class="m m--orange" role="img" aria-label="Likely scam" data-glyph="scam"></span></div>
+            <div class="demo-row" data-why="Sent from github.com with passing sender authentication."><div class="file">GH</div><div class="grow"><div class="t">GitHub: Your weekly digest</div><div class="s">noreply@github.com</div></div><span class="m m--clear" role="img" aria-label="No threats found" data-glyph="scam"></span></div>
+          </div>
+        </article>
+
+        <article class="tile" data-reveal>
+          <h3>Every download, inspected</h3>
+          <p>The Sentinel app checks new downloads on your computer. The file stays there: only its fingerprint is compared online.</p>
+          <div class="tile__demo demo-list">
+            <div class="demo-row" data-why="The real extension is .exe. The “.pdf” is there to trick you into running it."><div class="file">EXE</div><div class="grow"><div class="t">Invoice_March.pdf.exe</div><div class="s">Named like a PDF, runs as a program</div></div><span class="m m--red" role="img" aria-label="Confirmed virus" data-glyph="virus"></span></div>
+            <div class="demo-row" data-why=".docm files carry macros that can download and run other programs as soon as you enable editing."><div class="file">DOC</div><div class="grow"><div class="t">Quarterly_Report.docm</div><div class="s">Macro runs on open</div></div><span class="m m--orange" role="img" aria-label="Likely malware" data-glyph="malware"></span></div>
+          </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================= new -->
+  <section class="section sec-new" id="new" data-chapter="New">
+    <div class="wrap">
+      <div class="kinds kinds--new">
+        <div class="kinds__head" data-reveal>
+          <h3>Help for the moments that go wrong</h3>
+          <p>Not only marks on links: Sentinel now steps in when <a href="/call">a scammer is on the phone</a>, <a href="/number">a number you do not know</a> calls or texts, a code is waiting to be scanned, or the money has already gone.</p>
+        </div>
+        <div class="kinds__grid">
+          <div class="kind">
+            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9 8h6M9 11.5h4"/><path d="M11 18h2"/></svg></span>
+            <div><b>Text scan</b><p>Paste a text, WhatsApp message or DM, or a screenshot from your phone, and see if it is a toll, parcel, bank or &ldquo;Hi Mum&rdquo; scam. <a href="/app/check">Check a text</a></p></div>
+          </div>
+          <div class="kind">
+            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/><path d="M15 3.5h5M15 7h3"/></svg></span>
+            <div><b>Unknown number check</b><p>A call or text from a number you have not saved: what its digits say, read on your device with no account. <a href="/number">Check a number</a></p></div>
+          </div>
+          <div class="kind">
+            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M9 8l6 4M15 8l-6 4"/></svg></span>
+            <div><b>Tech-support scam shield</b><p>Gets you out of a fake virus screen, and asks before a stranger takes over your PC. <a href="/download">In the Windows app</a></p></div>
+          </div>
+          <div class="kind">
+            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15v2"/></svg></span>
+            <div><b>Parent lock</b><p>Switching Sentinel&rsquo;s protection off, or quitting it, needs your PIN. <a href="/download">In the Windows app</a></p></div>
+          </div>
+          <div class="kind">
+            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></span>
+            <div><b>QR code checker</b><p>Says where a code really goes, and catches sign-in codes that hand over your account. <a href="/app/check">Check a code</a></p></div>
+          </div>
+          <div class="kind">
+            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.5 3 8.2 7 9 4-.8 7-4.5 7-9V6l-7-3Z"/><path d="M9 12h.01M12 12h.01M15 12h.01"/></svg></span>
+            <div><b>Password alarm</b><p>Stops you typing your Google or bank password into a site that only looks like it. <a href="/download">In the browser companion</a></p></div>
+          </div>
+          <div class="kind">
+            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-7-10.2A4.3 4.3 0 0 1 12 8a4.3 4.3 0 0 1 7 2.8C19 16.6 12 21 12 21Z"/><path d="M9 13h6M12 10v6"/></svg></span>
+            <div><b>Recovery guide</b><p>Paid, or let someone in? Tick what happened and get every step in order, with where to report it. <a href="/recover">Open the guide</a></p></div>
+          </div>
+          <div class="kind">
+            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/><path d="m9 15 2 2 4-4"/></svg></span>
+            <div><b>Browser checkup</b><p>Reads the add-ons and settings in every browser on the computer and points out the risky ones. <a href="/download">In the Windows app</a></p></div>
+          </div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -281,9 +366,9 @@
 
       <div class="trio">
         <article class="mask-card plate" data-status="red" data-trio data-threat="scam">
-          <div class="plate__art" data-reveal="zoom" data-mask3d="scam" data-points data-tint="red" aria-hidden="true"><i class="plate__glow"></i><svg class="cartouche" viewBox="0 0 600 600"><ellipse class="g" cx="300" cy="300" rx="232" ry="280"/><ellipse cx="300" cy="300" rx="244" ry="292"/><circle class="dash" cx="300" cy="300" r="290"/><path d="M300 0v600M0 300h600"/><path class="g" d="M300 8l8 10-8 10-8-10z"/><path class="g" d="M300 572l8 10-8 10-8-10z"/><path class="g" d="M8 300l10-8 10 8-10 8z"/><path class="g" d="M572 300l10-8 10 8-10 8z"/><text x="420" y="70">fig. III: scam</text><path d="M436 76l-60 50"/></svg><img data-tint="yellow" src="/assets/img/masks/scam-yellow.webp" width="700" height="1000" alt="" loading="lazy"><img data-tint="orange" src="/assets/img/masks/scam-orange.webp" width="700" height="1000" alt="" loading="lazy"><img data-tint="red" src="/assets/img/masks/scam-red.webp" width="700" height="1000" alt="" loading="lazy" class="is-on"></div>
-          <div class="plate__info" data-reveal="right">
-            <div class="plate__num"><span>III</span><i></i><span class="plate__seal" data-glyph="scam"></span></div>
+          <div class="plate__art" data-reveal data-mask3d="scam" data-points data-tint="red" aria-hidden="true"><i class="plate__glow"></i><svg class="cartouche" viewBox="0 0 600 600"><ellipse class="g" cx="300" cy="300" rx="232" ry="280"/><ellipse cx="300" cy="300" rx="244" ry="292"/><circle class="dash" cx="300" cy="300" r="290"/><path d="M300 0v600M0 300h600"/><path class="g" d="M300 8l8 10-8 10-8-10z"/><path class="g" d="M300 572l8 10-8 10-8-10z"/><path class="g" d="M8 300l10-8 10 8-10 8z"/><path class="g" d="M572 300l10-8 10 8-10 8z"/></svg><img data-tint="yellow" src="/assets/img/masks/scam-yellow.webp" width="700" height="1000" alt="" loading="lazy"><img data-tint="orange" src="/assets/img/masks/scam-orange.webp" width="700" height="1000" alt="" loading="lazy"><img data-tint="red" src="/assets/img/masks/scam-red.webp" width="700" height="1000" alt="" loading="lazy" class="is-on"></div>
+          <div class="plate__info" data-reveal>
+            <span class="plate__seal" data-glyph="scam"></span>
             <h3>Scam</h3>
             <p>Sites built to take your money, passwords or wallet.</p>
             <ul>
@@ -299,10 +384,10 @@
             </div>
           </div>
         </article>
-        <article class="mask-card plate plate--flip" data-status="orange" style="--d:.08s" data-trio data-threat="virus">
-          <div class="plate__art" data-reveal="zoom" data-mask3d="virus" data-points data-tint="orange" aria-hidden="true"><i class="plate__glow"></i><svg class="cartouche" viewBox="0 0 600 600"><ellipse class="g" cx="300" cy="300" rx="232" ry="280"/><ellipse cx="300" cy="300" rx="244" ry="292"/><circle class="dash" cx="300" cy="300" r="290"/><path d="M300 0v600M0 300h600"/><path class="g" d="M300 8l8 10-8 10-8-10z"/><path class="g" d="M300 572l8 10-8 10-8-10z"/><path class="g" d="M8 300l10-8 10 8-10 8z"/><path class="g" d="M572 300l10-8 10 8-10 8z"/><text x="40" y="70">fig. IV: virus</text><path d="M160 76l60 50"/></svg><img data-tint="yellow" src="/assets/img/masks/virus-yellow.webp" width="700" height="1000" alt="" loading="lazy"><img data-tint="orange" src="/assets/img/masks/virus-orange.webp" width="700" height="1000" alt="" loading="lazy" class="is-on"><img data-tint="red" src="/assets/img/masks/virus-red.webp" width="700" height="1000" alt="" loading="lazy"></div>
-          <div class="plate__info" data-reveal="left">
-            <div class="plate__num"><span>IV</span><i></i><span class="plate__seal" data-glyph="virus"></span></div>
+        <article class="mask-card plate plate--flip" data-status="orange" data-trio data-threat="virus">
+          <div class="plate__art" data-reveal data-mask3d="virus" data-points data-tint="orange" aria-hidden="true"><i class="plate__glow"></i><svg class="cartouche" viewBox="0 0 600 600"><ellipse class="g" cx="300" cy="300" rx="232" ry="280"/><ellipse cx="300" cy="300" rx="244" ry="292"/><circle class="dash" cx="300" cy="300" r="290"/><path d="M300 0v600M0 300h600"/><path class="g" d="M300 8l8 10-8 10-8-10z"/><path class="g" d="M300 572l8 10-8 10-8-10z"/><path class="g" d="M8 300l10-8 10 8-10 8z"/><path class="g" d="M572 300l10-8 10 8-10 8z"/></svg><img data-tint="yellow" src="/assets/img/masks/virus-yellow.webp" width="700" height="1000" alt="" loading="lazy"><img data-tint="orange" src="/assets/img/masks/virus-orange.webp" width="700" height="1000" alt="" loading="lazy" class="is-on"><img data-tint="red" src="/assets/img/masks/virus-red.webp" width="700" height="1000" alt="" loading="lazy"></div>
+          <div class="plate__info" data-reveal>
+            <span class="plate__seal" data-glyph="virus"></span>
             <h3>Virus</h3>
             <p>Files that infect your computer the moment they run.</p>
             <ul>
@@ -319,9 +404,9 @@
           </div>
         </article>
         <article class="mask-card plate" data-status="yellow" data-trio data-threat="malware">
-          <div class="plate__art" data-reveal="zoom" data-mask3d="malware" data-points data-tint="yellow" aria-hidden="true"><i class="plate__glow"></i><svg class="cartouche" viewBox="0 0 600 600"><ellipse class="g" cx="300" cy="300" rx="232" ry="280"/><ellipse cx="300" cy="300" rx="244" ry="292"/><circle class="dash" cx="300" cy="300" r="290"/><path d="M300 0v600M0 300h600"/><path class="g" d="M300 8l8 10-8 10-8-10z"/><path class="g" d="M300 572l8 10-8 10-8-10z"/><path class="g" d="M8 300l10-8 10 8-10 8z"/><path class="g" d="M572 300l10-8 10 8-10 8z"/><text x="420" y="70">fig. V: malware</text><path d="M436 76l-60 50"/></svg><img data-tint="yellow" src="/assets/img/masks/malware-yellow.webp" width="700" height="1000" alt="" loading="lazy" class="is-on"><img data-tint="orange" src="/assets/img/masks/malware-orange.webp" width="700" height="1000" alt="" loading="lazy"><img data-tint="red" src="/assets/img/masks/malware-red.webp" width="700" height="1000" alt="" loading="lazy"></div>
-          <div class="plate__info" data-reveal="right">
-            <div class="plate__num"><span>V</span><i></i><span class="plate__seal" data-glyph="malware"></span></div>
+          <div class="plate__art" data-reveal data-mask3d="malware" data-points data-tint="yellow" aria-hidden="true"><i class="plate__glow"></i><svg class="cartouche" viewBox="0 0 600 600"><ellipse class="g" cx="300" cy="300" rx="232" ry="280"/><ellipse cx="300" cy="300" rx="244" ry="292"/><circle class="dash" cx="300" cy="300" r="290"/><path d="M300 0v600M0 300h600"/><path class="g" d="M300 8l8 10-8 10-8-10z"/><path class="g" d="M300 572l8 10-8 10-8-10z"/><path class="g" d="M8 300l10-8 10 8-10 8z"/><path class="g" d="M572 300l10-8 10 8-10 8z"/></svg><img data-tint="yellow" src="/assets/img/masks/malware-yellow.webp" width="700" height="1000" alt="" loading="lazy" class="is-on"><img data-tint="orange" src="/assets/img/masks/malware-orange.webp" width="700" height="1000" alt="" loading="lazy"><img data-tint="red" src="/assets/img/masks/malware-red.webp" width="700" height="1000" alt="" loading="lazy"></div>
+          <div class="plate__info" data-reveal>
+            <span class="plate__seal" data-glyph="malware"></span>
             <h3>Malware</h3>
             <p>Pages and documents that attack from the inside.</p>
             <ul>
@@ -339,12 +424,9 @@
         </article>
       </div>
 
-      <div class="kinds">
-        <div class="kinds__head" data-reveal="blur">
-          <h3>What Sentinel tells apart</h3>
-          <p>A mask says which family and how sure Sentinel is. The result also names the specific trick, from the evidence it found, so you know what you are looking at.</p>
-        </div>
-        <div class="kinds__grid" data-stagger>
+      <details class="kinds">
+        <summary><h3>What Sentinel tells apart</h3><span>A mask says which family and how sure Sentinel is. The result also names the specific trick, from the evidence it found, so you know what you are looking at. See all sixteen.</span><i></i></summary>
+        <div class="kinds__grid">
         <div class="kind" data-threat="scam">
           <span class="kind__icon" data-kind="phishing"></span>
           <div><b>Fake login page</b><p>Asks for a password or card on a site that is not the brand.</p></div>
@@ -410,121 +492,7 @@
           <div><b>Hidden or obfuscated code</b><p>Invisible frames and scripts that hide what they do.</p></div>
         </div>
         </div>
-      </div>
-    </div>
-  </section>
-  </div>
-
-  <!-- ========================================================== everywhere -->
-  <section class="section sec-everywhere" id="everywhere" data-chapter="Where it works">
-    <div class="wrap">
-      <div class="section__head">
-        <h2 data-split>Marked on the page, <em>before you click</em></h2>
-      </div>
-
-      <div class="surfaces">
-        <article class="tile" data-reveal="tilt" data-tilt="4">
-          <h3>Masks on search results, before you choose</h3>
-          <p>Google, Bing, DuckDuckGo, Brave, Yahoo, Ecosia and more, in Chrome, Edge, Brave and Firefox. Masks appear as the page loads. With delicate scanning, from Pro up, each result is researched too.</p>
-          <div class="tile__demo demo-list">
-            <div class="demo-row" data-why="The real Coinbase: a long-established domain on Sentinel’s verified list, so it gets a green mask."><div class="grow"><div class="t">Coinbase | Buy and Sell Bitcoin</div><div class="s">coinbase.com</div></div><span class="m m--clear" role="img" aria-label="No threats found" data-glyph="scam"></span></div>
-            <div class="demo-row" data-why="Misspelled brand (“coinbse”) on a free website builder, promising to “restore access” to a wallet."><div class="grow"><div class="t">Coinbase Wallet Extension | Restore Access</div><div class="s">coinbse-extension.framer.website</div></div><span class="m m--orange" role="img" aria-label="Likely scam" data-glyph="scam"></span></div>
-            <div class="demo-row" data-why="Listed in public phishing feeds. Brand name + “airdrop claim” on a free .tk domain."><div class="grow"><div class="t">Claim Your Coinbase Airdrop Now</div><div class="s">coinbase-airdrop-claim.tk</div></div><span class="m m--red" role="img" aria-label="Confirmed scam" data-glyph="scam"></span></div>
-            <div class="demo-row" data-why="A direct program download from a throwaway .site domain with no reputation, dressed up as a free tool."><div class="grow"><div class="t">Crypto Price Tracker | Free Download</div><div class="s">tracker-apps.site/setup.exe</div></div><span class="m m--orange" role="img" aria-label="Likely virus" data-glyph="virus"></span><span class="m m--yellow" role="img" aria-label="Possible malware" data-glyph="malware"></span></div>
-            <div class="demo-row" data-why="A subdomain of the verified coinbase.com, so it inherits its trust."><div class="grow"><div class="t">Coinbase Help | Contact Support</div><div class="s">help.coinbase.com</div></div><span class="m m--clear" role="img" aria-label="No threats found" data-glyph="scam"></span></div>
-            <div class="demo-row" data-why="Crypto exchanges don’t run phone support lines on look-alike domains. Classic support-number scam pattern."><div class="grow"><div class="t">Coinbase Support Number 24/7 | Call Now</div><div class="s">coinbase-helpdesk-number.online</div></div><span class="m m--orange" role="img" aria-label="Likely scam" data-glyph="scam"></span></div>
-            <div class="demo-row" data-why="An established site with a normal history and nothing suspicious on the page."><div class="grow"><div class="t">Crypto Tax Calculator | Free Guide 2026</div><div class="s">koinly.io/guides</div></div><span class="m m--clear" role="img" aria-label="No threats found" data-glyph="scam"></span></div>
-          </div>
-          <div class="tile__lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Live scanning: <!-- @include pricing-live --></div>
-        </article>
-
-        <article class="tile" data-reveal="tilt" data-tilt="4" style="--d:.1s">
-          <h3>Emails, unmasked</h3>
-          <p>In Gmail and Outlook on the web, the Sentinel app marks the messages in your inbox list before you open them: a green mask when nothing is wrong, a coloured mask when there is evidence of a scam. It reads only what the list already shows.</p>
-          <div class="tile__demo demo-list">
-            <div class="demo-row" data-why="DocuSign never sends from a free Gmail address, and the display name doesn’t match the sender."><div class="file">DS</div><div class="grow"><div class="t">DocuSign: Please review</div><div class="s">docs-sign.support@gmail.com</div></div><span class="m m--orange" role="img" aria-label="Likely scam" data-glyph="scam"></span></div>
-            <div class="demo-row" data-why="Sent from github.com with passing sender authentication."><div class="file">GH</div><div class="grow"><div class="t">GitHub: Your weekly digest</div><div class="s">noreply@github.com</div></div><span class="m m--clear" role="img" aria-label="No threats found" data-glyph="scam"></span></div>
-          </div>
-        </article>
-
-        <article class="tile" data-reveal="tilt" data-tilt="4" style="--d:.2s">
-          <h3>Every download, inspected</h3>
-          <p>The Sentinel app checks new downloads on your computer. The file stays there: only its fingerprint is compared online.</p>
-          <div class="tile__demo demo-list">
-            <div class="demo-row" data-why="The real extension is .exe. The “.pdf” is there to trick you into running it."><div class="file">EXE</div><div class="grow"><div class="t">Invoice_March.pdf.exe</div><div class="s">Named like a PDF, runs as a program</div></div><span class="m m--red" role="img" aria-label="Confirmed virus" data-glyph="virus"></span></div>
-            <div class="demo-row" data-why=".docm files carry macros that can download and run other programs as soon as you enable editing."><div class="file">DOC</div><div class="grow"><div class="t">Quarterly_Report.docm</div><div class="s">Macro runs on open</div></div><span class="m m--orange" role="img" aria-label="Likely malware" data-glyph="malware"></span></div>
-          </div>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============================================================== colour -->
-  <section class="section sec-colour" id="colour" data-chapter="Make it yours">
-    <div class="wrap colour">
-      <div class="colour__copy">
-        <div class="section__head">
-          <h2 data-split>Make it yours</h2>
-          <p>Try Sentinel in another colour. The whole page changes with it. Nothing is saved, and gold comes back as you move on.</p>
-        </div>
-        <div class="colour__pick" role="radiogroup" aria-label="Colour of this page"></div>
-        <p class="colour__note">Warnings never change colour. Yellow, orange and red mean the same thing in every one.</p>
-      </div>
-      <div class="colour__view" aria-hidden="true">
-        <div class="colour__crest"><span class="colour__mask" data-glyph="logo"></span><b data-accent-name>Gold</b></div>
-        <div class="colour__row"><span>Live scanning</span><i class="colour__switch"></i></div>
-        <div class="demo-list">
-          <div class="demo-row"><div class="grow"><div class="t">Claim Your Coinbase Airdrop Now</div><div class="s">coinbase-airdrop-claim.tk</div></div><span class="m m--red" data-glyph="scam"></span></div>
-          <div class="demo-row"><div class="grow"><div class="t">Coinbase | Buy and Sell Bitcoin</div><div class="s">coinbase.com</div></div><span class="m m--clear" data-glyph="scam"></span></div>
-        </div>
-        <span class="btn btn--gold">Check a link</span>
-      </div>
-    </div>
-  </section>
-
-  <!-- ================================================================= new -->
-  <section class="section sec-new" id="new" data-chapter="New">
-    <div class="wrap">
-      <div class="kinds kinds--new">
-        <div class="kinds__head" data-reveal="blur">
-          <h3>Help for the moments that go wrong</h3>
-          <p>Not only marks on links: Sentinel now steps in when <a href="/call">a scammer is on the phone</a>, <a href="/number">a number you do not know</a> calls or texts, a code is waiting to be scanned, or the money has already gone.</p>
-        </div>
-        <div class="kinds__grid" data-stagger>
-          <div class="kind">
-            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9 8h6M9 11.5h4"/><path d="M11 18h2"/></svg></span>
-            <div><b>Text scan</b><p>Paste a text, WhatsApp message or DM, or a screenshot from your phone, and see if it is a toll, parcel, bank or &ldquo;Hi Mum&rdquo; scam. <a href="/app/check">Check a text</a></p></div>
-          </div>
-          <div class="kind">
-            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2"/><path d="M15 3.5h5M15 7h3"/></svg></span>
-            <div><b>Unknown number check</b><p>A call or text from a number you have not saved: what its digits say, read on your device with no account. <a href="/number">Check a number</a></p></div>
-          </div>
-          <div class="kind">
-            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4M9 8l6 4M15 8l-6 4"/></svg></span>
-            <div><b>Tech-support scam shield</b><p>Gets you out of a fake virus screen, and asks before a stranger takes over your PC. <a href="/download">In the Windows app</a></p></div>
-          </div>
-          <div class="kind">
-            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15v2"/></svg></span>
-            <div><b>Parent lock</b><p>Switching Sentinel&rsquo;s protection off, or quitting it, needs your PIN. <a href="/download">In the Windows app</a></p></div>
-          </div>
-          <div class="kind">
-            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></span>
-            <div><b>QR code checker</b><p>Says where a code really goes, and catches sign-in codes that hand over your account. <a href="/app/check">Check a code</a></p></div>
-          </div>
-          <div class="kind">
-            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 5 6v6c0 4.5 3 8.2 7 9 4-.8 7-4.5 7-9V6l-7-3Z"/><path d="M9 12h.01M12 12h.01M15 12h.01"/></svg></span>
-            <div><b>Password alarm</b><p>Stops you typing your Google or bank password into a site that only looks like it. <a href="/download">In the browser companion</a></p></div>
-          </div>
-          <div class="kind">
-            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-4.4-7-10.2A4.3 4.3 0 0 1 12 8a4.3 4.3 0 0 1 7 2.8C19 16.6 12 21 12 21Z"/><path d="M9 13h6M12 10v6"/></svg></span>
-            <div><b>Recovery guide</b><p>Paid, or let someone in? Tick what happened and get every step in order, with where to report it. <a href="/recover">Open the guide</a></p></div>
-          </div>
-          <div class="kind">
-            <span class="kind__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/><path d="m9 15 2 2 4-4"/></svg></span>
-            <div><b>Browser checkup</b><p>Reads the add-ons and settings in every browser on the computer and points out the risky ones. <a href="/download">In the Windows app</a></p></div>
-          </div>
-        </div>
-      </div>
+      </details>
     </div>
   </section>
 
@@ -602,162 +570,109 @@
   </section>
 
   <!-- ============================================================ pipeline -->
-  <section class="section sec-how" id="how" data-chapter="How it works" data-glyph-field>
+  <section class="section sec-how" id="how" data-chapter="How it works">
     <div class="wrap">
       <div class="section__head">
         <h2 data-split>Evidence first, <em>then everything else</em></h2>
         <p data-reveal>Red means proof: a known threat list or a known malicious file, never a hunch. Every link goes through the same four stages, and you can open the full checklist behind any mask.</p>
       </div>
 
-      <div class="pipeline" data-pipeline>
+      <div class="pipeline" data-pipeline data-reveal>
         <div class="pipeline__rail"><i></i></div>
-        <div class="step" data-reveal="domino">
+        <div class="step">
           <div class="step__num">01</div>
           <h3>Knowledge</h3>
           <p>First, what&rsquo;s already known. Live phishing and malware feeds, Sentinel&rsquo;s own database and community reports.</p>
           <div class="step__sample">5 sources checked<br><span class="ok">No record found</span><br><b>Risk lowered 20%</b></div>
         </div>
-        <div class="step" data-reveal="domino" style="--d:.1s">
+        <div class="step">
           <div class="step__num">02</div>
           <h3>Checklist</h3>
           <p>Dozens of individual checks on the address itself: look-alikes, abused endings, bait wording, disguised downloads.</p>
           <div class="step__sample"><span class="bad">&times;</span> Near-identical to paypal.com<br><span class="bad">&times;</span> .xyz heavily abused<br><span class="ok">&check;</span> Uses HTTPS</div>
         </div>
-        <div class="step" data-reveal="domino" style="--d:.2s">
+        <div class="step">
           <div class="step__num">03</div>
           <h3>Compare</h3>
           <p>Is it built like scams we&rsquo;ve already caught? Name patterns, known phishing kits, copies of confirmed pages.</p>
           <div class="step__sample">Matches<br><b>&ldquo;Microsoft 365 phishing kit&rdquo;</b><br>4 signature phrases</div>
         </div>
-        <div class="step" data-reveal="domino" style="--d:.3s">
+        <div class="step">
           <div class="step__num">04</div>
           <h3>Research</h3>
           <p>On Pro, Max and Ultimate, Sentinel visits for you: domain age, certificate, redirects, forms and scripts, safely, from our servers.</p>
           <div class="step__sample">Registered <b>3 days ago</b><br>Password form posts to .ru<br><span class="bad">Sends data to a Telegram bot</span></div>
         </div>
       </div>
-    </div>
-  </section>
 
-  <!-- ================================================================ game -->
-  <section class="section section--spot sec-game" id="game" data-chapter="Spot the scam">
-    <div class="wrap">
-      <div class="section__head section__head--center">
-        <h2 data-split>Can you read <em>the masks?</em></h2>
-        <p data-reveal>Six real links. Decide how dangerous each one is, then see what Sentinel found.</p>
+      <!-- The figures are true as written; live ones replace them (site.js). -->
+      <div class="stats stats__grid" role="group" aria-label="Sentinel in numbers">
+        <div class="stat"><div class="stat__n tabular"><span data-count="1200000" data-live="threats">1,200,000</span><span class="unit">+</span></div><div class="stat__l">known threats tracked from live public feeds</div></div>
+        <div class="stat"><div class="stat__n tabular"><span data-count="117" data-live="checks">117</span></div><div class="stat__l">checks in Sentinel&rsquo;s checklist, from look-alike names to hidden downloads</div></div>
+        <div class="stat"><div class="stat__n tabular"><span data-count="3">3</span></div><div class="stat__l">masks: scam, virus and malware</div></div>
+        <div class="stat"><div class="stat__n tabular"><span data-count="24" data-live="kinds">24</span></div><div class="stat__l">kinds of threat it can name, from a fake login to a fake browser update</div></div>
       </div>
-
-      <div class="game" data-game data-reveal="iris">
-        <div class="game__top">
-          <div class="game__dots" data-game-dots aria-hidden="true"></div>
-          <div class="game__score mono" data-game-score>Score 0</div>
-        </div>
-
-        <div class="game__stage" data-game-stage>
-          <div class="game__loading"><span class="spinner"></span> Loading real links&hellip;</div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============================================================= try it -->
-  <section class="section sec-try" id="try" data-chapter="Try a link">
-    <div class="wrap">
-      <div class="try" data-reveal="doors">
-        <div class="try__copy">
-          <h2>Got a link you&rsquo;re <em>not sure about?</em></h2>
-          <p data-try-lede>Paste it here. No account needed. Fast gives you the known-threat lookup and the full checklist in about a second; Delicate also researches the site, and you can try it three times a day. A free account adds history and a little live scanning; Pro adds delicate scans every week.</p>
-          <div class="try__examples" aria-label="Examples">
-            <span class="muted">Try:</span>
-            <button type="button" class="chip-q" data-try-example="paypal-account-verify.com/login">paypal-account-verify.com</button>
-            <button type="button" class="chip-q" data-try-example="https://www.wikipedia.org">wikipedia.org</button>
-            <button type="button" class="chip-q" data-try-example="https://files-share.site/Invoice.pdf.exe">Invoice.pdf.exe</button>
-          </div>
-        </div>
-        <div class="try__panel">
-          <form class="try__form" data-try-form>
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-            <input name="url" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Paste a link" aria-label="Link to check" required maxlength="2000">
-            <button class="btn btn--gold" type="submit">Check</button>
-          </form>
-          <div class="try__opts">
-            <label class="try__model"><span>Model</span>
-              <select data-try-model aria-label="Model">
-                <option value="argus" selected>Argus, the newest</option>
-                <option disabled>Cerberus, planned</option>
-                <option disabled>Talos, planned</option>
-                <option disabled>Heimdall, planned</option>
-                <option disabled>Lokapalas, planned</option>
-              </select>
-            </label>
-            <div class="try__seg" role="group" aria-label="Scan mode">
-              <button type="button" class="is-on" data-try-mode="fast" aria-pressed="true">Fast</button>
-              <button type="button" data-try-mode="delicate" aria-pressed="false">Delicate</button>
-            </div>
-            <span class="try__mode-note" data-try-note>Threat lists, the full checklist and known scams, in about a second.</span>
-          </div>
-          <div class="try__out" data-try-out aria-live="polite">
-            <div class="try__empty">
-              <div class="try__masks"><span data-glyph="scam" style="color:var(--red)"></span><span data-glyph="virus" style="color:var(--orange)"></span><span data-glyph="malware" data-status="yellow" style="color:var(--c-ink)"></span></div>
-              <p>Your result will appear here, with every reason Sentinel found.</p>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============================================================ marquee -->
-  <div class="marquee" data-marquee aria-hidden="true">
-    <div class="marquee__track">
-      <span>Scam</span><i></i><span class="gold-text">Virus</span><i></i><span>Malware</span><i></i><span class="gold-text">Seen through</span><i></i>
-      <span>Scam</span><i></i><span class="gold-text">Virus</span><i></i><span>Malware</span><i></i><span class="gold-text">Seen through</span><i></i>
-    </div>
-    <div class="marquee__track marquee__track--back">
-      <b>Look closer</b><i></i><b>Probably dangerous</b><i></i><b>Proven threat</b><i></i><b>Before you click</b><i></i>
-      <b>Look closer</b><i></i><b>Probably dangerous</b><i></i><b>Proven threat</b><i></i><b>Before you click</b><i></i>
-    </div>
-  </div>
-
-  <!-- ============================================================= pricing -->
-  <section class="section section--band sec-pricing" id="pricing" data-chapter="Pricing">
-    <div class="wrap">
-      <div class="section__head section__head--center">
-        <h2 data-split>Free today, <em>nothing to buy yet</em></h2>
-        <!-- @include pricing-lead -->
-      </div>
-      <!-- @include pricing -->
     </div>
   </section>
 
   <!-- ============================================================ security -->
   <section class="section sec-security" id="security" data-chapter="Your data">
-    <div class="wrap vault">
-      <div>
-        <h2 data-split style="margin-top:22px">What Sentinel keeps, <em>and what it never does</em></h2>
-        <div class="vault__list" style="margin-top:36px">
-          <div class="vault__item" data-reveal="left">
+    <div class="wrap">
+      <div class="section__head">
+        <h2 data-split>What Sentinel keeps, <em>and what it never does</em></h2>
+      </div>
+      <div class="vault__list" data-reveal>
+          <div class="vault__item">
             <div class="vault__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3 5 6v6c0 4.5 3 8.2 7 9 4-.8 7-4.5 7-9V6l-7-3Z"/><path d="m9 12 2 2 4-4"/></svg></div>
             <div><h3>Addresses, not content</h3><p>Sentinel checks where a link goes. It never records what you type or reads pages behind your logins.</p></div>
           </div>
-          <div class="vault__item" data-reveal="left" style="--d:.08s">
+          <div class="vault__item">
             <div class="vault__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></div>
             <div><h3>Two-factor sign-in</h3><p>Authenticator-app codes, lockout after repeated failures, and a list of every signed-in device you can revoke.</p></div>
           </div>
-          <div class="vault__item" data-reveal="left" style="--d:.16s">
+          <div class="vault__item">
             <div class="vault__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h16M12 4v16"/><circle cx="12" cy="12" r="8"/></svg></div>
             <div><h3>Research happens on our side</h3><p>Suspicious pages are opened by Sentinel&rsquo;s servers, which refuse to reach private networks, never by your computer.</p></div>
           </div>
-          <div class="vault__item" data-reveal="left" style="--d:.24s">
+          <div class="vault__item">
             <div class="vault__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h10v10H7z"/><path d="M4 4h3M17 4h3M4 20h3M17 20h3"/></svg></div>
             <div><h3>Downloads stay on your computer</h3><p>The Sentinel app analyses them where they are. Only a SHA-256 fingerprint is compared online. A file you check on the website is uploaded for that check and not kept.</p></div>
           </div>
         </div>
+    </div>
+  </section>
+
+  <!-- ============================================================= pricing -->
+  <!-- The plans themselves are on their own page: nothing is on sale yet, and the whole table was a screen and a half here. -->
+  <section class="section sec-pricing" id="pricing" data-chapter="Pricing">
+    <div class="wrap">
+      <div class="section__head section__head--center">
+        <h2 data-split>Free today, <em>nothing to buy yet</em></h2>
+        <!-- @include pricing-lead -->
+        <p><a class="btn btn--lg" href="/pricing">See every plan</a></p>
       </div>
-      <div class="lockart" data-reveal="spin" aria-hidden="true">
-        <div class="lockart__ring"></div><div class="lockart__ring"></div><div class="lockart__ring"></div>
-        <div class="lockart__orbit"><i></i></div><div class="lockart__orbit"><i></i></div>
-        <div class="lockart__core"><span class="m3" data-mask3d="onyx" data-pose="lay" data-look="420"><img src="/assets/img/masks/onyx.webp" width="788" height="896" alt="" loading="lazy"></span></div>
+    </div>
+  </section>
+
+  <!-- ============================================================== colour -->
+  <section class="section sec-colour" id="colour" data-chapter="Make it yours">
+    <div class="wrap colour">
+      <div class="colour__copy">
+        <div class="section__head">
+          <h2 data-split>Make it yours</h2>
+          <p>Try Sentinel in another colour. The whole page changes with it. Nothing is saved, and gold comes back as you move on.</p>
+        </div>
+        <div class="colour__pick" role="radiogroup" aria-label="Colour of this page"></div>
+        <p class="colour__note">Warnings never change colour. Yellow, orange and red mean the same thing in every one.</p>
+      </div>
+      <div class="colour__view" aria-hidden="true">
+        <div class="colour__crest"><span class="colour__mask" data-glyph="logo"></span><b data-accent-name>Gold</b></div>
+        <div class="colour__row"><span>Live scanning</span><i class="colour__switch"></i></div>
+        <div class="demo-list">
+          <div class="demo-row"><div class="grow"><div class="t">Claim Your Coinbase Airdrop Now</div><div class="s">coinbase-airdrop-claim.tk</div></div><span class="m m--red" data-glyph="scam"></span></div>
+          <div class="demo-row"><div class="grow"><div class="t">Coinbase | Buy and Sell Bitcoin</div><div class="s">coinbase.com</div></div><span class="m m--clear" data-glyph="scam"></span></div>
+        </div>
+        <span class="btn btn--gold">Check a link</span>
       </div>
     </div>
   </section>
@@ -768,7 +683,7 @@
       <div class="section__head section__head--center" style="margin-bottom:48px">
         <h2 data-split>Good <em>to know</em></h2>
       </div>
-      <div class="faq" data-stagger>
+      <div class="faq" data-reveal>
         <details>
           <summary>What&rsquo;s the difference between yellow, orange and red?<i></i></summary>
           <div>Yellow means a few warning signs, worth a second look. Orange means many strong signs at once, so it&rsquo;s probably dangerous. Red is only ever shown with evidence: the site is on a live threat list, matches a known scam kit while impersonating a brand, or does something unmistakably hostile.</div>
@@ -796,7 +711,7 @@
   <!-- ================================================================= cta -->
   <section class="section--tight sec-cta">
     <div class="wrap">
-      <div class="cta" data-reveal="zoom">
+      <div class="cta" data-reveal>
         <div class="vframe" aria-hidden="true"><svg viewBox="0 0 74 74"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M8 66V22C8 14 14 8 22 8h44"/><path d="M15 66V28c0-7 6-13 13-13h38"/><path d="M28 28c-6 0-10 4-10 9 0 4 3 7 6 7 3 0 5-2 5-5 0-2-2-4-4-4"/><path d="M38 8c0 6 4 10 10 10M8 38c6 0 10 4 10 10"/><circle cx="8" cy="8" r="3"/></g></svg><svg viewBox="0 0 74 74"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M8 66V22C8 14 14 8 22 8h44"/><path d="M15 66V28c0-7 6-13 13-13h38"/><path d="M28 28c-6 0-10 4-10 9 0 4 3 7 6 7 3 0 5-2 5-5 0-2-2-4-4-4"/><path d="M38 8c0 6 4 10 10 10M8 38c6 0 10 4 10 10"/><circle cx="8" cy="8" r="3"/></g></svg><svg viewBox="0 0 74 74"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M8 66V22C8 14 14 8 22 8h44"/><path d="M15 66V28c0-7 6-13 13-13h38"/><path d="M28 28c-6 0-10 4-10 9 0 4 3 7 6 7 3 0 5-2 5-5 0-2-2-4-4-4"/><path d="M38 8c0 6 4 10 10 10M8 38c6 0 10 4 10 10"/><circle cx="8" cy="8" r="3"/></g></svg><svg viewBox="0 0 74 74"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M8 66V22C8 14 14 8 22 8h44"/><path d="M15 66V28c0-7 6-13 13-13h38"/><path d="M28 28c-6 0-10 4-10 9 0 4 3 7 6 7 3 0 5-2 5-5 0-2-2-4-4-4"/><path d="M38 8c0 6 4 10 10 10M8 38c6 0 10 4 10 10"/><circle cx="8" cy="8" r="3"/></g></svg></div>
         <span class="m3 m3--fit" data-mask3d="scam" data-tint="yellow" data-idle="sway"><img class="cta__mask" src="/assets/img/masks/scam-yellow.webp" width="700" height="1000" alt="" loading="lazy"></span>
         <h2 data-split>See which links are dangerous <em>before you open them</em></h2>
@@ -813,9 +728,7 @@
 <!-- @include footer -->
 <script src="/assets/js/masks.js"></script>
 <script src="/assets/js/binary.js"></script>
-<script src="/assets/js/glyphs.js" defer></script>
 <script src="/assets/js/momentum.js" defer></script>
-<script src="/assets/js/reveal.js" defer></script>
 <!-- Deferred, so they run after site.js; before it in the page, so site.js can see they are coming. -->
 <script src="/assets/js/vendor/gsap.min.js" defer></script>
 <script src="/assets/js/vendor/ScrollTrigger.min.js" defer></script>
@@ -823,8 +736,6 @@
 <script src="/assets/js/motion.js" defer></script>
 <script src="/assets/js/site.js"></script>
 <script src="/assets/js/home.js"></script>
-<script src="/assets/js/anime.min.js" defer></script>
-<script src="/assets/js/lux.js" defer></script>
 <script src="/assets/js/look.js" defer></script>
 <script src="/assets/js/accent.js" defer></script>
 </body>

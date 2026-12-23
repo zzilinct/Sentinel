@@ -256,7 +256,7 @@ async function main() {
       console.log(`intro-${name}: 8 frames`);
       await send('Target.closeTarget', { targetId });
     }
-    // The niche opening once behind the mask on a phone (home.css), frame by frame.
+    // The hero arriving on a phone (home.css), frame by frame.
     {
       const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
@@ -269,9 +269,9 @@ async function main() {
       for (const ms of [1400, 2000, 2600, 3200, 3800, 4800]) {
         await sleep(Math.max(0, ms - (Date.now() - t0)));
         const shot = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
-        fs.writeFileSync(path.join(OUT, `wipe-phone-${String(ms).padStart(4, '0')}ms.png`), Buffer.from(shot.data, 'base64'));
+        fs.writeFileSync(path.join(OUT, `arrive-phone-${String(ms).padStart(4, '0')}ms.png`), Buffer.from(shot.data, 'base64'));
       }
-      console.log('wipe-phone: 6 frames');
+      console.log('arrive-phone: 6 frames');
       await send('Target.closeTarget', { targetId });
     }
     // Each app page's entrance, caught mid-way: open the overview, then click through the sidebar.
@@ -311,7 +311,7 @@ async function main() {
       console.log('motion: island photographed');
       await send('Target.closeTarget', { targetId });
     }
-    // Hover (hover.js): a real pointer moved round the home page, photographed as it goes.
+    // A real pointer moved round the home page, photographed as it goes.
     {
       const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
@@ -346,33 +346,13 @@ async function main() {
         await move(1340, 880, 10); await sleep(700); await shoot('gaze-away');
         await sleep(3200); await shoot('gaze-rest');
       }
-      // The hero unmasked (home.js): the pointer dragged across the left half of the hero, photographed mid-drag after
-      // each stretch (the pointer still moving), then twice after it stops. Each frame also logs how much of the
-      // canvas is revealed, so a blank frame says whether the brush painted at all.
+      // The pointer dragged over the hero's words and across its mask: nothing may be laid over either.
       {
         await send('Runtime.evaluate', { expression: 'scrollTo(0, 0)' }, sessionId);
         await sleep(600);
-        const revealed = async () => (await send('Runtime.evaluate', { returnByValue: true, expression: `(() => {
-          const c = document.querySelector('.hero__unmask'); if (!c || !c.width) return 'no canvas';
-          const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let solid = 0; let any = 0; const all = d.length / 64;
-          for (let i = 3; i < d.length; i += 64) { if (d[i] > 200) solid++; if (d[i] > 24) any++; }
-          return (100 * solid / all).toFixed(1) + '% of the hero shown solid, ' + (100 * any / all).toFixed(1) + '% touched';
-        })()` }, sessionId)).result.value;
         await move(90, 260, 6);
-        const path = [[240, 330], [380, 250], [520, 380], [400, 520], [220, 470], [330, 360]];
-        for (let i = 0; i < path.length; i++) {
-          await move(path[i][0], path[i][1], 16);
-          // Read the canvas first (a screenshot on this software renderer takes a second or two, while it fades).
-          const share = await revealed();
-          await shoot(`unmask-drag-${i + 1}`);
-          console.log(`unmask-drag-${i + 1}: ${share}`);
-        }
-        const t0 = Date.now();
-        for (const ms of [700, 2600]) {
-          await sleep(Math.max(0, ms - (Date.now() - t0)));
-          await shoot(`unmask-after-${String(ms).padStart(4, '0')}ms`);
-          console.log(`unmask-after-${ms}ms: ${await revealed()}`);
-        }
+        const path = [[240, 330], [380, 250], [620, 380], [860, 520], [1040, 470], [1120, 360]];
+        for (let i = 0; i < path.length; i++) { await move(path[i][0], path[i][1], 16); await shoot(`hero-drag-${i + 1}`); }
       }
       // The demo sliding up over the held hero (stacked chapters), half way.
       {
@@ -381,38 +361,15 @@ async function main() {
         await sleep(700);
         await shoot('stack-half');
       }
-      // motion.js: a chapter's paragraph half way through its word-by-word scrub, the figures counting with their bars,
-      // and the band of light (ShinyText) crossing the wordmark.
-      {
-        await send('Runtime.evaluate', { expression: "(() => { const s = document.querySelector('.stats').closest('[data-stack]'); scrollTo(0, Math.round(s.getBoundingClientRect().top + scrollY - innerHeight * 0.6)); })()" }, sessionId);
-        const t0 = Date.now();
-        for (const ms of [350, 800, 2200]) {
-          await sleep(Math.max(0, ms - (Date.now() - t0)));
-          await shoot(`count-${String(ms).padStart(4, '0')}ms`);
-        }
-        await send('Runtime.evaluate', { expression: "(() => { const p = document.querySelector('#masks .section__head > p'); scrollTo(0, Math.round(p.getBoundingClientRect().top + scrollY - innerHeight * 0.78)); })()" }, sessionId);
-        await sleep(900);
-        await shoot('words-scrub-half');
-        await send('Runtime.evaluate', { expression: "scrollTo(0, 0); const w = document.querySelector('[data-hero-word]'); [...w.children].forEach((c, i) => c.style.setProperty('--i', i)); w.classList.remove('is-shining'); void w.offsetWidth; w.classList.add('is-shining'); true" }, sessionId);
-        const t1 = Date.now();
-        for (const ms of [450, 900]) {
-          await sleep(Math.max(0, ms - (Date.now() - t1)));
-          await shoot(`shine-${String(ms).padStart(4, '0')}ms`);
-        }
-        await sleep(1200);
-      }
-      // A chapter's laser line (motion.js) as its head arrives: wavy, straight, flaring, then the heading rising.
+      // A chapter arriving: one quiet rise.
       {
         await send('Runtime.evaluate', { expression: "document.querySelector('#how .section__head').scrollIntoView({ block: 'center' })" }, sessionId);
         const t0 = Date.now();
-        for (const ms of [120, 380, 650, 850, 1150, 1700]) {
-          await sleep(Math.max(0, ms - (Date.now() - t0)));
-          await shoot(`laser-${String(ms).padStart(4, '0')}ms`);
-        }
+        for (const ms of [60, 240, 600]) { await sleep(Math.max(0, ms - (Date.now() - t0))); await shoot(`arrive-${String(ms).padStart(4, '0')}ms`); }
         await send('Runtime.evaluate', { expression: 'scrollTo(0, 0)' }, sessionId);
         await sleep(800);
       }
-      // A tab clicked: the panels, then the chapter sighted through the scope (site.js arrive), frame by frame.
+      // A tab clicked: the panels, then the chapter, frame by frame.
       {
         await send('Runtime.evaluate', { expression: "scrollTo(0, 0); document.querySelector('.nav__links a[href=\"/#how\"]').click()" }, sessionId);
         const t0 = Date.now();
@@ -423,7 +380,7 @@ async function main() {
         await send('Runtime.evaluate', { expression: 'scrollTo(0, 0)' }, sessionId);
         await sleep(800);
       }
-      // Binary (binary.js): the example browser digging into its results, and a delicate "Try a link".
+      // The example browser scanning its results, and a delicate "Try a link" (binary.js).
       {
         const stageRect = await rect('[data-stage] .window, .stage .window');
         if (stageRect) {
@@ -431,7 +388,7 @@ async function main() {
           const t0 = Date.now();
           for (const ms of [900, 1500, 2200, 3200]) {
             await sleep(Math.max(0, ms - (Date.now() - t0)));
-            await shoot(`binary-stage-${String(ms).padStart(4, '0')}ms`);
+            await shoot(`demo-stage-${String(ms).padStart(4, '0')}ms`);
           }
         }
         await send('Runtime.evaluate', { expression: "document.querySelector('#try').scrollIntoView({ block: 'center' }); document.querySelector('[data-try-mode=\"delicate\"]').click(); const f = document.querySelector('[data-try-form]'); f.url.value = 'paypal-account-verify.com/login'; f.requestSubmit();" }, sessionId);
@@ -459,7 +416,7 @@ async function main() {
         const { result: m3 } = await send('Runtime.evaluate', { returnByValue: true, expression: "[!!window.SentinelMask3D, document.querySelectorAll('.mask3d--ready').length, document.querySelectorAll('[data-mask3d]').length].join(' ')" }, sessionId);
         console.log(`3D masks (loaded, ready, total): ${m3.value}`);
       }
-      for (const [name, sel, fx, fy] of [['gold-button', '.hero__cta .btn--gold', 0.25, 0.4], ['plan', '.ledger', 0.15, 0.12], ['kind', '.kind', 0.05, 0.5], ['footer-link', '.footer ul a', 0.02, 0.5], ['stat', '.stat', 0.85, 0.2]]) {
+      for (const [name, sel, fx, fy] of [['gold-button', '.hero__cta .btn--gold', 0.25, 0.4], ['plan', '.ledger', 0.15, 0.12], ['kind', '.kind', 0.05, 0.5], ['footer-link', '.footer ul a', 0.02, 0.5]]) {
         const r = await rect(sel);
         if (!r) continue;
         await move(r.x - 30, r.y + r.h * fy, 4);
@@ -486,7 +443,6 @@ async function main() {
     await featureShots(send);
     await textScan(send);
     await emailMarks(send);
-    await heroCentred(send);
     await weekCheck(send);
     await liveMarks(send);
     await desktopCards(send);
@@ -682,54 +638,6 @@ const EXPECTED_MARKS = [
  * The email scan (app.js showMarks) shows the email itself inside the result, each warning sign marked where it is
  * and labelled, and a tap on a mark says why. Asserted at a computer's size and a phone's, and photographed.
  */
-// The hero's name stays centred over the hero after the window changes size. GSAP (motion.js) drifts it, and once
-// froze a CSS translate into pixels from the first width: on a wider screen it slid right and was cut off.
-async function heroCentred(send) {
-  const check = (ok, what, got) => { console.log(`${ok ? 'PASS' : 'FAIL'}  hero: ${what}${ok ? '' : `  got ${JSON.stringify(got)}`}`); if (!ok) throw new Error(`hero: ${what}`); };
-  const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
-  const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
-  await send('Page.enable', {}, sessionId);
-  await send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }, sessionId);
-  await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }, { name: 'prefers-color-scheme', value: 'dark' }] }, sessionId);
-  // A mouse, as on a desktop: motion.js only drifts the name with a fine pointer.
-  await send('Page.addScriptToEvaluateOnNewDocument', { source: "(() => { const mm = window.matchMedia.bind(window); window.matchMedia = (q) => /hover: hover|pointer: fine/.test(q) ? { matches: true, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} } : mm(q); })()" }, sessionId);
-  await send('Page.navigate', { url: BASE + '/' }, sessionId);
-  await sleep(6000);
-  const off = async () => (await send('Runtime.evaluate', { returnByValue: true, expression: `(() => {
-    const w = document.querySelector('[data-hero-word]').getBoundingClientRect();
-    const s = document.querySelector('.hero__stage').getBoundingClientRect();
-    const el = document.querySelector('[data-hero-word]'); const cs = getComputedStyle(el);
-    // Its middle sits on its own top line (33% down the hero), as it was drawn: the old translate's -50% upward was
-    // dropped by GSAP's parallax (yPercent 0), which put it half its height too low.
-    return { off: Math.round((w.left + w.right) / 2 - (s.left + s.right) / 2), offY: Math.round((w.top + w.bottom) / 2 - (s.top + parseFloat(cs.top))), word: [Math.round(w.left), Math.round(w.right)], stage: [Math.round(s.left), Math.round(s.right)],
-      inline: [el.style.translate, el.style.transform], computed: [cs.translate, cs.transform], gsap: typeof gsap, x: typeof gsap === 'object' ? gsap.getProperty(el, 'x') : null,
-      y: typeof gsap === 'object' ? gsap.getProperty(el, 'y') : null, fine: matchMedia('(hover: hover) and (pointer: fine)').matches, reduced: matchMedia('(prefers-reduced-motion: reduce)').matches };
-  })()` }, sessionId)).result.value;
-  // GSAP first takes hold of the name when it moves it: with the pointer, and with the scroll. Both, as a person would,
-  // then the pointer rests at the middle (no drift) and the page back at the top.
-  for (const [x, y] of [[300, 400], [1100, 300], [683, 450]]) {
-    for (let i = 0; i < 8; i++) { await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x - 40 + i * 10, y }, sessionId); await sleep(16); }
-  }
-  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 683, y: 450 }, sessionId);
-  await send('Runtime.evaluate', { expression: 'scrollTo(0, 300)' }, sessionId);
-  await sleep(800);
-  await send('Runtime.evaluate', { expression: 'scrollTo(0, 0)' }, sessionId);
-  await sleep(1600);
-  for (const [width, height] of [[1366, 900], [1920, 1080], [1100, 800]]) {
-    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false }, sessionId);
-    // The pointer at the middle of the new width, so the name's drift with it is nothing.
-    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: width / 2, y: height / 2 }, sessionId);
-    await sleep(2000);
-    const r = await off();
-    console.log(`hero state at ${width}x${height}: ${JSON.stringify(r)}`);
-    check(Math.abs(r.off) <= 4, `at ${width}x${height} the name is centred across the hero (off by ${r.off} px)`, r);
-    check(Math.abs(r.offY) <= 4, `at ${width}x${height} the name sits on its line, not pushed down (off by ${r.offY} px)`, r);
-    const shot = await send('Page.captureScreenshot', { format: 'png' }, sessionId);
-    fs.writeFileSync(path.join(OUT, `hero-${width}.png`), Buffer.from(shot.data, 'base64'));
-  }
-  await send('Target.closeTarget', { targetId });
-}
-
 async function emailMarks(send) {
   const check = (ok, what, got) => { console.log(`${ok ? 'PASS' : 'FAIL'}  email marks: ${what}${ok ? '' : `  got ${JSON.stringify(got)}`}`); if (!ok) throw new Error(`email marks: ${what}`); };
   for (const [size, width, height, mobile, scheme] of [['desktop', 1366, 900, false, 'dark'], ['phone', 390, 844, true, 'dark'], ['light', 1366, 900, false, 'light']]) {

@@ -151,7 +151,7 @@ async function checkMotionLevel() {
     await goto(browser, s, `${base}/`, 'window.SentinelMotion');
     await sleep(1500);
     const siteFull = await evalIn(browser, s, LOOPS);
-    const CHOREO = "({ scrubs: ScrollTrigger.getAll().filter((t) => t.vars.scrub).length, smooth: Boolean(window.SentinelScroll && window.SentinelScroll.lenis), lasers: document.querySelectorAll('.laser').length, heads: document.querySelectorAll('.section__head').length })";
+    const CHOREO = "({ scrubs: ScrollTrigger.getAll().filter((t) => t.vars.scrub).length, smooth: Boolean(window.SentinelScroll && window.SentinelScroll.lenis) })";
     const before = await evalIn(browser, s, CHOREO);
     await evalIn(browser, s, "window.SentinelMotionLevel.set('calm')");
     await sleep(400);
@@ -168,13 +168,13 @@ async function checkMotionLevel() {
     // arriving, makes a zero-length transition that moves nothing), with its own timing, so a failure says why.
     const siteOff = await evalIn(browser, s, "document.getAnimations().filter((a) => a.playState === 'running' && a.effect.getComputedTiming().endTime > 0.05).map((a) => { const t = a.effect.getComputedTiming(); const el = a.effect.target; return [a.animationName || a.transitionProperty || 'script', el && (el.className && el.className.baseVal !== undefined ? el.className.baseVal : el.className), Math.round(t.duration), Math.round(t.delay), Math.round(a.currentTime)].join(' '); })");
     result('motion-level: on the home page, Calm stills every loop that moves by itself at once, and Off everything, without a reload', ambient(siteFull).length > 0 && ambient(siteCalm).length === 0 && siteOff.length === 0, { full: siteFull, calm: siteCalm, off: siteOff });
-    // And back to Full: the scroll choreography (the smooth wheel, the scrubs, the chapters not yet reached) comes back
+    // And back to Full: the scroll choreography (the smooth wheel, the scrub) comes back
     // without a reload, and what already played does not play again.
     await evalIn(browser, s, "window.SentinelMotionLevel.set('full')");
     await sleep(600);
     const restored = await evalIn(browser, s, CHOREO);
     result('motion-level: on the home page, Off then Full brings the scroll choreography back without a reload, nothing doubled',
-      before.scrubs > 0 && restored.scrubs === before.scrubs && restored.smooth === before.smooth && restored.lasers === restored.heads, { before, restored });
+      before.scrubs > 0 && restored.scrubs === before.scrubs && restored.smooth === before.smooth, { before, restored });
     await evalIn(browser, s, "localStorage.removeItem('sentinel:motion')");
     result('motion-level: no errors on the page', errors.length === 0, errors);
   } finally {

@@ -48,7 +48,7 @@ function measure(width) {
   const box = (b) => ({ left: b.left, right: b.right, top: b.top, bottom: b.bottom });
   const cut = (a, b) => ({ left: Math.max(a.left, b.left), right: Math.min(a.right, b.right), top: Math.max(a.top, b.top), bottom: Math.min(a.bottom, b.bottom) });
   const empty = (b) => b.right - b.left < 1 || b.bottom - b.top < 1;
-  // Fixed boxes (the header, the motes) span whatever width the page has: they show sideways scroll, never cause it.
+  // Fixed boxes (the header) span whatever width the page has: they show sideways scroll, never cause it.
   const fixed = (el) => { for (let e = el; e && e !== document.body; e = e.parentElement) if (getComputedStyle(e).position === 'fixed') return true; return false; };
   // What may be moving it: an entrance still to play, or a transform on it or above it.
   const moving = (el) => {
@@ -138,7 +138,8 @@ function measure(width) {
     if (Math.abs(off) > 4) out.push({ kind: 'off-centre', el: name(el), text: words(el), detail: `${what} is ${r(off)} px off (its middle ${r(mid(b))}, meant ${r(mid(ref))})` });
   };
   const word = document.querySelector('[data-hero-word]');
-  if (word && seen(word)) { const t = allText(word); if (t) centred('the hero\'s name', word, t, document.querySelector('.hero__stage').getBoundingClientRect()); }
+  // On a phone; a wide screen sets it over the words at the left (48-hero.js holds it there).
+  if (word && seen(word) && W <= 860) { const t = allText(word); if (t) centred('the hero\'s name', word, t, document.querySelector('.hero').getBoundingClientRect()); }
   for (const head of document.querySelectorAll('.section__head--center, .page-head')) {
     if (!seen(head) || head.getBoundingClientRect().width < 1) continue;
     if (head.classList.contains('section__head--center')) centred('the centred head', head, head.getBoundingClientRect(), inner(head.parentElement));
@@ -185,10 +186,9 @@ async function scrollThrough() {
     }
     el.scrollTo({ top: 0, behavior: 'instant' });
   }
-  // (A paragraph revealed word by word is motion.js's, scrubbed with the scroll, and never marked as played.)
   // An entrance still unplayed after that is brought to the middle of the screen once, as a person stopping there
   // would; one that still does not play is reported (its box is moved and hidden for good).
-  const late = [...document.querySelectorAll('[data-reveal]:not(.is-in):not([data-reveal="words"])')].filter((el) => el.getClientRects().length);
+  const late = [...document.querySelectorAll('[data-reveal]:not(.is-in)')].filter((el) => el.getClientRects().length);
   const said = (el) => el.tagName.toLowerCase() + [...el.classList].slice(0, 2).map((c) => `.${c}`).join('') + ` (${el.dataset.reveal || 'unveil'})`;
   for (const el of late) {
     document.scrollingElement.scrollBy({ top: el.getBoundingClientRect().top - innerHeight / 2, behavior: 'instant' });   // its top edge, where it opens from

@@ -153,14 +153,13 @@ test('scroll motion: GSAP, ScrollTrigger and Lenis ship with their licences and 
   }
 });
 
-test('home masks: every rendered mask the pages point at exists, and anime.js loads before the motion', () => {
+test('home masks: every rendered mask the pages point at exists', () => {
   const web = path.join(ROOT, 'web');
   for (const page of ['index.html', 'pricing.html', 'download.html', '404.html']) {
     const html = fs.readFileSync(path.join(web, page), 'utf8');
     for (const [, src] of html.matchAll(/src="(\/assets\/img\/masks\/[^"]+)"/g)) {
       assert.ok(fs.existsSync(path.join(web, src)), `${page} points at missing ${src}`);
     }
-    assert.ok(html.indexOf('assets/js/anime.min.js') < html.indexOf('assets/js/lux.js'), `${page}: anime.js has to load first`);
     assert.ok(!/scene3d|three\.min/.test(html), `${page} still loads the old WebGL scene`);
   }
   // Each mask plate carries its mask in all three severity colours, one of them showing.
@@ -211,7 +210,7 @@ test('the app page paints its side bar from styles inside it; its stylesheets no
   // The rules come before every stylesheet, so each sheet put in later overrides them in the page's own order.
   assert.ok(html.indexOf('<style>') < html.indexOf('data-late>') && !html.includes(critical.MARK));
   const late = [...html.matchAll(/<link rel="preload" href="([^"]+\.css)" as="style" data-late>/g)].map((m) => m[1]);
-  assert.deepEqual(late, ['/assets/fonts/fonts.css', '/assets/css/sentinel.css', '/assets/css/interactive.css', '/assets/css/hover.css', '/assets/css/app.css', '/assets/css/app-lux.css']);
+  assert.deepEqual(late, ['/assets/fonts/fonts.css', '/assets/css/sentinel.css', '/assets/css/interactive.css', '/assets/css/app.css', '/assets/css/app-lux.css']);
   assert.match(fs.readFileSync(path.join(ROOT, 'web/assets/js/app.js'), 'utf8').replace(/\r\n/g, '\n'), /const styled = Promise\.all\(\$\$\('link\[data-late\]'\)[\s\S]*?await styled;\n    try \{/);
   // What the side bar, the phone's top bar and the faces need is in it; what only a page or the website uses is not.
   for (const rule of ['@font-face', ':root', '.side__link{', '.side__nav{', '.topbar-mobile', '.logo', '.btn{', '.theme-toggle', '.skeleton']) assert.ok(css.includes(rule), `the first view's styles lack ${rule}`);

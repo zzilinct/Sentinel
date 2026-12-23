@@ -126,7 +126,7 @@ async function checkPricing() {
       }
       await media('dark');
       await size(name);
-      await goto(browser, s, `${base}/`, "document.querySelector('#pricing .ledger')");
+      await goto(browser, s, `${base}/`, "document.querySelector('#pricing .btn')");
       await sleep(1500);
       await evalIn(browser, s, "document.querySelector('#pricing').scrollIntoView({ block: 'start', behavior: 'instant' })");
       await sleep(1800);

@@ -13,10 +13,10 @@ const rule = (text, selector) => {
 };
 
 // GSAP folds an element's CSS `translate` (and `rotate`, `scale`) into its own transform, in pixels measured once.
-// Anything it animates must be placed another way, or it moves when the font or the window changes its size: the
-// hero's name slid right and was cut off at the edge.
+// Anything it animates must be placed another way, or it moves when the font or the window changes its size. The one
+// thing it moves is the hero mask's model; the drift around it, which does use translate, is on a wrapper of its own.
 test('elements GSAP animates (motion.js) are not placed with the CSS translate, rotate or scale properties', () => {
-  for (const [file, selector] of [['home.css', '.hero__word'], ['lux.css', '.laser__flare'], ['lux.css', '.laser svg'], ['lux.css', '.laser i']]) {
-    assert.doesNotMatch(rule(css(file), selector), /(^|[\s;{])(translate|rotate|scale)\s*:/, `${file} ${selector}`);
-  }
+  assert.doesNotMatch(rule(css('sentinel.css'), '.m3'), /(^|[\s;{])(translate|rotate|scale)\s*:/);
+  const home = fs.readFileSync(path.join(__dirname, '..', 'web', 'index.html'), 'utf8');
+  assert.match(home, /data-hero-mask><span class="arc-drift"><span class="m3"/, 'the drift is not on what GSAP moves');
 });
