@@ -298,6 +298,14 @@ $words = [string](Cdp 'guard.html' "document.body.innerText.replace(/\s+/g, ' ')
 Check 'finished-is-said' ($told -and $f.ok -and -not (Test-Path $p) -and $words -match 'Long gone.exe had already finished' -and $words -notmatch 'nothing you need to do') "asked $asked; its file moved $(-not (Test-Path $p)); the window: $words"
 CloseCard
 
+# The same for a person signed in on the Free plan (everything above ran with nobody signed in): an account made here,
+# signed in and paired the way the app's own pages do it.
+$who = [string](Cdp '127.0.0.1:4782' "(async () => { const post = async (p, b) => { const r = await fetch('/api/v1/auth/' + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return r.json(); }; const email = 'runner' + Date.now() + '@example.com', password = 'Kiln-' + crypto.randomUUID(); await post('signup', { email, password, firstName: 'Runner', ageConfirmed: true, termsAccepted: true }); await post('login', { email, password, staySignedIn: true }); const t = await post('client-token', { client: 'desktop' }); await window.sentinelDesktop.setToken(t.token, t.user.id); const i = await window.sentinelDesktop.info(); const paid = await fetch('/api/v1/live/file-hash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sha256: 'a'.repeat(64) }) }); return t.user.plan + ' ' + (i.pairedUserId === t.user.id) + ' ' + paid.status; })()").value
+Check 'signed-in-on-free' ($who -eq 'free True 403' -or $who -eq 'free true 403') "plan, paired, answer of the paid download lookup: $who"
+$p = Join-Path $work 'free\free-plan.exe'; Variant $p 'free'; Bad $p
+Start-Process $p -ArgumentList "$logs\free.log", '60'
+[void](Stopped 'on-free-plan' $p "$logs\free.log" 3000); CloseCard
+
 Say ('stop times: ' + (($times | ForEach-Object { "$($_.Case) $($_.EndedAfterMs) ms (ran $($_.RanMs))" }) -join '; '))
 $times | Format-Table -AutoSize | Out-String | Set-Content "$Out\times.txt"
 $text = AppLog

@@ -492,7 +492,9 @@ async function checkRunning(full, signedByWho = null) {
   const key = fileKey(stat, sha256);
   const prior = seen.get(full);
   if (vouched(sha256) || (prior?.key === key && (prior.restored || prior.until > Date.now()))) return base;
-  const quick = opts.api ? await lookUp(sha256, opts.api) : { known: null, offline: false };
+  // Asked where every plan is answered: the paid download protection's own address would refuse the Free plan.
+  const api = opts.api && ((url, body) => opts.api(opts.embedded && url === '/api/v1/live/file-hash' ? '/api/v1/live/running-hash' : url, body));
+  const quick = api ? await lookUp(sha256, api) : { known: null, offline: false };
   const say = (s) => ({ ...base, badge: s.badge, label: s.label, threat: s.threat || null, reason: s.reason, looked: s.looked, evidence: s.badge === 'red' });
   if (quick.known) return { ...say(summarize(null, quick.known)), threat: quick.known.threat };
   if (quick.offline) base.offline = true;   // the list did not answer: not yet known to be clean
@@ -500,7 +502,7 @@ async function checkRunning(full, signedByWho = null) {
   // Before any file that only arrived: this one is running.
   if (running >= 2) await new Promise((resolve) => waiting.unshift(resolve)); else running++;
   try {
-    const { summary, changed } = await assess(full, stat, sha256, opts);
+    const { summary, changed } = await assess(full, stat, sha256, { ...opts, api });
     if (changed) return null;
     const item = say(summary);
     if (!item.badge && item.looked === 'all') {
