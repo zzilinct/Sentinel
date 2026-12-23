@@ -7,7 +7,7 @@ if ($Mode -ne 'none') {
   Start-Process $setup -ArgumentList '/S' -Wait
   New-Item -ItemType Directory -Force $data | Out-Null
   [IO.File]::WriteAllText("$data\settings.json", '{"liveScanning":' + $(if ($Mode -eq 'on') { 'true' } else { 'false' }) + ',"autoScan":true,"openAtLogin":false}')
-  Start-Process "$env:LOCALAPPDATA\Programs\Sentinel\Sentinel.exe" -ArgumentList '--hidden'
+  if ($Mode -ne 'installed') { Start-Process "$env:LOCALAPPDATA\Programs\Sentinel\Sentinel.exe" -ArgumentList '--hidden' }
 }
 Start-Sleep 60
 Add-Type -TypeDefinition @'
@@ -64,6 +64,8 @@ public class Probe {
 $logPath = Get-ChildItem $data -Recurse -Filter watch.log -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
 $pd = "$env:TEMP\probe"; New-Item -ItemType Directory -Force $pd | Out-Null
 [Probe]::Start($pd, "$logPath")
+Start-Sleep 5
+"PROBES from $([DateTime]::UtcNow.ToString('HH:mm:ss'))"
 Start-Process msedge -ArgumentList '--no-first-run', '--start-maximized', '"https://duckduckgo.com/?q=paypal+login+help&ia=web"'
 Start-Sleep 12
 $p = Get-Process msedge | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
@@ -89,6 +91,9 @@ $t0 = [Diagnostics.Stopwatch]::StartNew()
 Start-Sleep 24
 Receive-Job $other
 & $log | ForEach-Object { "WATCH $_" }
+"PROBES to $([DateTime]::UtcNow.ToString('HH:mm:ss'))"
+Get-Process | Sort-Object { $_.CPU } -Descending | Select-Object -First 6 | ForEach-Object { "CPUTOTAL $($_.ProcessName) $([int]$_.CPU)" }
+$io = Get-CimInstance Win32_Process | Sort-Object WriteTransferCount -Descending | Select-Object -First 8; $io | ForEach-Object { "WROTE $($_.Name) $([int]($_.WriteTransferCount/1MB)) MB in $($_.WriteOperationCount) writes" }
 [Probe]::Slow.ToArray() | ForEach-Object { "SLOW $_" }
 $st = Get-MpComputerStatus; "DEFENDER real time $($st.RealTimeProtectionEnabled), cloud $((Get-MpPreference).MAPSReporting), wait $((Get-MpPreference).CloudExtendedTimeout)"
 $since = (Get-Date).AddMinutes(-2)
