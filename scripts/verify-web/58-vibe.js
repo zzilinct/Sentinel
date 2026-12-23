@@ -99,8 +99,7 @@ const TIMER = `(() => {
       const half = Math.hypot(innerWidth, innerHeight) / 2;
       const tick = () => {
         const now = performance.now() - rec.t0;
-        // The hole in the old look's picture (boot.js SentinelOpen): the first arc's radius.
-        const m = /a ?([\\d.]+)/i.exec((getComputedStyle(document.documentElement, '::view-transition-old(root)').clipPath || '').replace(/^path/, ''));
+        const m = /circle\\(([\\d.]+)px/.exec(getComputedStyle(document.documentElement, '::view-transition-new(root)').clipPath || '');
         const r = m ? Number(m[1]) : NaN;
         if (rec.seen == null && r >= 200) rec.seen = now;
         if (rec.most == null && r >= half) rec.most = now;

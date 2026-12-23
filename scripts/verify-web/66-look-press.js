@@ -2,13 +2,15 @@
 /**
  * look-press  A press while a theme or a colour is changing reaches what is under the pointer. The change is a view
  *             transition of 0.6 to 0.9 s, and an element in one takes no press until it is over: with the page itself in
- *             it, every press in that time was lost. Each kind of change is started as a person starts it (a theme
+ *             it, every press in that time was lost. Now a press ends the change and is handed to what was pressed (boot.js
+ *             SentinelOpen). Each kind of change is started as a person starts it (a theme
  *             button, a coin, a gem, scrolling away from the gems), then a link is really pressed at several moments of
  *             it. A moment counts only when the change was still running under the press.
  */
 const { sleep, result, launch, evalIn, openPage, goto, startServer, clickSel, until } = require('./_shared');
 
-// Whether a change is running, and where a press lands. Once __hold is set a press is noted and goes no further.
+// Whether a change is running when the button goes down, and where the press lands. Once __hold is set, a press that reaches it
+// is noted and goes no further.
 const SPY = `(() => {
   window.__vt = { state: 'none', n: 0 }; window.__pressed = null;
   const start = document.startViewTransition && document.startViewTransition.bind(document);
@@ -20,12 +22,16 @@ const SPY = `(() => {
     vt.finished.then(over, over);
     return vt;
   };
-  addEventListener('click', (e) => {
-    if (!window.__hold) return;
-    e.preventDefault(); e.stopImmediatePropagation();
+  let went = null;
+  addEventListener('pointerdown', () => { went = { vt: __vt.state, ms: Math.round(performance.now() - __vt.at) }; }, true);
+  document.addEventListener('click', (e) => {
     const on = e.target;
-    window.__pressed = { ok: Boolean(on.closest && on.closest(window.__hold)), on: on.tagName, vt: __vt.state, ms: Math.round(performance.now() - __vt.at) };
+    if (!window.__hold || !on.closest || !on.closest(window.__hold)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    window.__pressed = { n: window.__pressed ? window.__pressed.n + 1 : 1, ...went };
   }, true);
+  // Asked for once the press is over: where it went, or that it went nowhere.
+  window.__landed = () => window.__pressed || { n: 0, ...went };
 })()`;
 
 const DELAYS = [0, 150, 300];
@@ -56,9 +62,10 @@ module.exports = async function checkLookPress() {
           await sleep(delay);
           await ev(`window.__hold = ${JSON.stringify(target)}; true`);
           await clickSel(browser, s, target);
-          p = await until(browser, s, 'window.__pressed', 5000) || { ok: false, on: 'nothing', vt: 'running' };
-          if (!p.ok) lost++;
-          lines.push(`+${delay} ms (${p.ms} ms into it, ${p.vt}): ${p.ok ? 'landed' : `LOST to ${p.on}`}`);
+          await sleep(100);
+          p = await ev('__landed()');
+          if (p.n !== 1) lost++;
+          lines.push(`+${delay} ms (${p.ms} ms into it, ${p.vt}): ${p.n === 1 ? 'landed' : p.n ? `landed ${p.n} times` : 'LOST'}`);
         }
         if (p && p.vt === 'running') ran++;
       }
@@ -88,6 +95,14 @@ module.exports = async function checkLookPress() {
     await during('the theme button in the app', settings, press('.side [data-theme-toggle]'), HISTORY);
     // Whichever of the two is not on: the account keeps the last one chosen.
     await during('a coin in the app\'s Settings', settings, () => ev("document.documentElement.dataset.accent === 'rose' ? 'teal' : 'rose'").then((id) => press(`.look__coin input[value="${id}"]`)()), HISTORY);
+
+    // And it does what it does at any other time: the link is followed.
+    await page('/download', "document.querySelector('[data-theme-toggle]')")();
+    await press('[data-theme-toggle]')();
+    const opened = await until(browser, s, "__vt.state === 'running'", 5000);
+    await clickSel(browser, s, PRICING);
+    const there = await until(browser, s, "location.pathname === '/pricing'", 8000);
+    result('look-press: a link pressed while the theme changes is followed', Boolean(opened && there), { opened, there });
 
     // Two presses on the theme button, the second while the first still opens: both count, and the second change opens
     // too instead of being cut short when the first one lets go.

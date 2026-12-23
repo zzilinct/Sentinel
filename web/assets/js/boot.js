@@ -235,33 +235,48 @@ document.documentElement.classList.add('js');
 
 /*
  * A new look opening over the page: the theme buttons and coins (look-site.js, look-app.js: look-vt) and the home page's
- * colours (accent.js: vt-pick, vt-gold). An element in a view transition takes no press until it is over, so the page
- * itself stays out of it: it changes at once and lies live underneath, and the picture of the old look is drawn off it,
- * for a circle as a hole that grows from `at` ({ x, y, r }: the middle, and how far it opens). Not there in a browser
- * without view transitions: the caller then simply draws. One at a time: a change started while another opens finishes that
- * one at once, and only the last clears up. Returns the browser's ViewTransition.
+ * colours (accent.js: vt-pick, vt-gold), each drawn by its class in the stylesheets. Not there in a browser without view
+ * transitions: the caller then simply draws. Returns the browser's ViewTransition. A change started while another opens
+ * finishes that one at once, and only the last clears up.
+ *
+ * While the page is in a view transition the browser gives every press to <html>, whatever lies under the pointer and
+ * whatever the pictures' pointer-events, so a press in that time was lost. (Leaving the page out of it, as an arriving page
+ * is, does not do here: Chrome 159 then leaves out what is fixed, the bar and the stars, on a page scrolled far down.) So a
+ * press finishes the change at once, and its click is handed to what was pressed.
  */
 (function () {
   if (!document.startViewTransition) return;
-  var root = document.documentElement, last = 0;
-  var clear = function () { root.classList.remove('look-live', 'look-vt', 'vt-pick', 'vt-gold', 'vt-arrive'); };
-  // Everything but a circle: two half turns, so any two radii have the same commands and the browser opens one into the other.
-  var hole = function (at, r) {
-    return 'path(evenodd, "M-9 -9H19999V19999H-9ZM' + (at.x - r) + ' ' + at.y + 'a' + r + ' ' + r + ' 0 1 0 ' + 2 * r + ' 0a' + r + ' ' + r + ' 0 1 0 ' + -2 * r + ' 0Z")';
-  };
-  window.SentinelOpen = function (kind, draw, at) {
-    var mine = ++last;
-    clear();   // the page is in the picture taken now, whatever was running
-    if (at) {
-      root.style.setProperty('--open-from', hole(at, 0));
-      root.style.setProperty('--open-to', hole(at, at.r));
-    }
+  var root = document.documentElement, now = null, down = null;
+  window.SentinelOpen = function (kind, draw) {
+    root.classList.remove('look-vt', 'vt-pick', 'vt-gold');
     root.classList.add(kind);
-    var vt = document.startViewTransition(function () { if (mine === last) root.classList.add('look-live'); draw(); });
-    var over = function () { if (mine === last) clear(); };
+    var vt = now = document.startViewTransition(draw);
+    var over = function () { if (now === vt) { now = null; root.classList.remove(kind); } };
     vt.finished.then(over, over);
     return vt;
   };
+  var under = function (e) { return document.elementFromPoint(e.clientX, e.clientY); };
+  addEventListener('pointerdown', function (e) {
+    down = null;
+    if (!now || e.target !== root || e.button) return;
+    now.skipTransition();
+    down = under(e);
+  }, true);
+  addEventListener('click', function (e) {
+    var on = down;
+    down = null;
+    if (!e.isTrusted || e.target !== root || !(on || now)) return;
+    if (now) now.skipTransition();
+    // As the browser does it: the click belongs to the nearest element that holds both where it went down and where it came up.
+    var up = under(e);
+    for (on = on || up; on && !on.contains(up);) on = on.parentElement;
+    if (!on || on === root) return;
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    var field = on.closest('a[href], button, input, select, textarea, [tabindex]');
+    if (field) field.focus({ preventScroll: true });
+    on.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window, detail: e.detail, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey }));
+  }, true);
 })();
 
 /*

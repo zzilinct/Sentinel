@@ -44,8 +44,8 @@
   var current = stored();
   L.paint(html, current);
   keep(current);   // a device that had the accent before boot.js drew it gets its colours kept now
-  // While the browser takes its picture for a change, the pointer is over <html>, not over the coin under it: the coin
-  // loses :hover though the pointer has not moved. So the coin the pointer was over is drawn as hovered (data-hot),
+  // While a change opens, the browser's pictures cover the page and the pointer is over <html>, not over the coin under it:
+  // the coin loses :hover though the pointer has not moved. So the coin the pointer was over is drawn as hovered (data-hot),
   // followed by where the pointer goes, until the change has finished.
   var hot = null;
   function heat(c) { if (hot === c) return; if (hot) hot.removeAttribute('data-hot'); hot = c || null; if (c) c.setAttribute('data-hot', ''); }
@@ -61,18 +61,20 @@
     var was = current;
     current = look;
     var draw = function () { L.paint(html, look); listeners.slice().forEach(function (fn) { fn(look, was); }); };
-    // A press is answered with the new look opening out from where it was pressed (boot.js SentinelOpen). A change
+    // A press is answered with the new look opening out from where it was pressed (sentinel.css .look-vt). A change
     // from elsewhere, or with Motion off, is simply drawn.
     // Motion Off (boot.js data-motion, which the system asking for less motion also sets): simply drawn.
     var still = html.dataset.motion === 'off';
     if (!from || still || !root.SentinelOpen || document.visibilityState !== 'visible') { draw(); return; }
+    html.style.setProperty('--look-x', from.x + 'px');
+    html.style.setProperty('--look-y', from.y + 'px');
     // A second press before the first has opened takes over: only the last one lets the coin go.
     var mine = ++show.n;
     spots = [].map.call(document.querySelectorAll('.look__coin'), function (c) { var r = c.getBoundingClientRect(); return { c: c, left: r.left, right: r.right, top: r.top, bottom: r.bottom }; });
     heat(document.querySelector('.look__coin:hover'));
     document.addEventListener('pointermove', follow, { passive: true });
     var done = function () { if (mine === show.n) { document.removeEventListener('pointermove', follow); heat(null); spots = []; } };
-    root.SentinelOpen('look-vt', draw, { x: from.x, y: from.y, r: 1.5 * Math.max(root.innerWidth, root.innerHeight) }).finished.then(done, done);
+    root.SentinelOpen('look-vt', draw).finished.then(done, done);
   }
   show.n = 0;
   /** A record from elsewhere (the Windows app, the account, another tab): kept, and drawn if it changes anything. */

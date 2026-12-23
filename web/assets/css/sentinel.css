@@ -267,12 +267,13 @@ html.framed :is(.nav, .lux-island) { margin-top: var(--frame-h); }
 :root[data-motion="off"] .look__coin i { translate: none; transition: none; }
 /* A new look opens out of the coin (or theme button) that was pressed, over the old one: one paint, on the
    compositor. Only for a press; a page that loads draws its stored look straight away. */
-/* The new look is the page itself, live underneath and out of the transition, and the old look's picture opens off it as a
-   hole (boot.js SentinelOpen says why, and sets the hole and look-live, which has its rules with vt-arrive below). So a
-   press while it opens reaches the page, and the coin under the pointer keeps its hover. */
-/* Out fast and settling (it was an ease-in-out, which showed nothing for the first tenth of a second and read as a lag). */
-html.look-vt::view-transition-old(root) { animation: look-in .6s cubic-bezier(.22, 1, .36, 1) both; }
-@keyframes look-in { from { clip-path: var(--open-from); } to { clip-path: var(--open-to); } }
+html.look-vt::view-transition-old(root) { animation: none; }
+/* Out fast and settling (it was an ease-in-out, which showed nothing for the first tenth of a second and read as a lag),
+   and the pictures never take the pointer, so the coin under it keeps its hover through the change. */
+html.look-vt::view-transition, html.look-vt::view-transition-group(*), html.look-vt::view-transition-image-pair(*),
+html.look-vt::view-transition-old(*), html.look-vt::view-transition-new(*) { pointer-events: none; }
+html.look-vt::view-transition-new(root) { animation: look-in .6s cubic-bezier(.22, 1, .36, 1) both; }
+@keyframes look-in { from { clip-path: circle(0 at var(--look-x, 50%) var(--look-y, 50%)); } to { clip-path: circle(150vmax at var(--look-x, 50%) var(--look-y, 50%)); } }
 
 /* Light, dark or automatic (see look.js). */
 .theme-toggle { margin-left: auto; display: inline-flex; align-items: center; gap: 7px; height: 34px; padding: 0 11px; border: 0; border-radius: var(--r);
@@ -1049,9 +1050,8 @@ path[fill="currentColor"][fill-rule="evenodd"] {
    transition takes no press until it is over, whatever its pointer-events, and the page itself is one: every press in
    that 0.7 s was lost. So the new page stays out of it (boot.js sets vt-arrive) and lies live underneath, and the old
    page's picture is drawn off it along the same edge. */
-html:is(.vt-arrive, .look-live) { view-transition-name: none;
-  &::view-transition, &::view-transition-group(*), &::view-transition-image-pair(*), &::view-transition-old(*) { pointer-events: none; }
-}
+html.vt-arrive { view-transition-name: none; }
+html.vt-arrive::view-transition, html.vt-arrive::view-transition-group(*), html.vt-arrive::view-transition-image-pair(*), html.vt-arrive::view-transition-old(*) { pointer-events: none; }
 html.vt-arrive::view-transition-old(root) { animation: vt-off .7s cubic-bezier(.7, 0, .2, 1) both; }
 @keyframes vt-off { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 100% 0); } }
 
@@ -1075,7 +1075,7 @@ html.vt-arrive::view-transition-old(root) { animation: vt-off .7s cubic-bezier(.
   &, *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; }
   [data-reveal], [data-reveal="doors"] > *, [data-stagger] > *, .word { opacity: 1 !important; transform: none !important; filter: none !important; clip-path: none !important; }
   .wipe { display: none !important; }
-  &::view-transition-old(root), &::view-transition-new(root) { animation: none; }
+  &::view-transition-new(root) { animation: none; }
 }
 /* Calm: what answers you still moves (a panel opening, a verdict arriving, a hover); what moves by itself stands still:
    drifting light, floating masks, pulsing dots, marquees and orbits. Spinners and reading lines stay, they mean "working". */
