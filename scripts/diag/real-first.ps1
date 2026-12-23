@@ -9,7 +9,6 @@ if ($Mode -ne 'none') {
   [IO.File]::WriteAllText("$data\settings.json", '{"liveScanning":' + $(if ($Mode -eq 'on') { 'true' } else { 'false' }) + ',"autoScan":true,"openAtLogin":false}')
   if ($Mode -ne 'installed') { Start-Process "$env:LOCALAPPDATA\Programs\Sentinel\Sentinel.exe" -ArgumentList '--hidden' }
 }
-Start-Sleep 60
 Add-Type -TypeDefinition @'
 using System; using System.Text; using System.Collections.Generic; using System.Diagnostics; using System.Runtime.InteropServices;
 public class K {
@@ -64,7 +63,7 @@ public class Probe {
 $logPath = Get-ChildItem $data -Recurse -Filter watch.log -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
 $pd = "$env:TEMP\probe"; New-Item -ItemType Directory -Force $pd | Out-Null
 [Probe]::Start($pd, "$logPath")
-Start-Sleep 5
+Start-Sleep 45
 "PROBES from $([DateTime]::UtcNow.ToString('HH:mm:ss'))"
 Start-Process msedge -ArgumentList '--no-first-run', '--start-maximized', '"https://duckduckgo.com/?q=paypal+login+help&ia=web"'
 Start-Sleep 12
@@ -88,7 +87,8 @@ New-Item $go -ItemType File | Out-Null
 [K]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero); [K]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero)
 $t0 = [Diagnostics.Stopwatch]::StartNew()
 "TAP $([DateTime]::UtcNow.ToString('HH:mm:ss.fff')), readers $($readers -join ' ')"
-Start-Sleep 24
+Start-Sleep 90
+Get-ChildItem $data -Recurse -Filter *.log -ErrorAction SilentlyContinue | Select-String "feeds     refreshed" | ForEach-Object { "LISTS $($_.Line)" }
 Receive-Job $other
 & $log | ForEach-Object { "WATCH $_" }
 "PROBES to $([DateTime]::UtcNow.ToString('HH:mm:ss'))"

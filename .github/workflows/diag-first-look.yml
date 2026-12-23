@@ -4,20 +4,46 @@ on:
     branches: ['wip/r1230-firstread']
 permissions:
   contents: read
+  actions: read
+env:
+  SENTINEL_NO_UPDATE: '1'
 jobs:
-  import:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - working-directory: desktop
+        run: |
+          npm ci
+          npm run dist:win
+      - run: Get-ChildItem desktop\dist | Select-Object Name, Length
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setup
+          path: desktop/dist/*.exe
+          retention-days: 1
+  look:
+    needs: build
     runs-on: windows-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        variant: ['now', 'cache', 'off', 'off-cache']
-        copy: [1, 2, 3, 4]
+        app: ['old', 'new']
+        copy: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@v4
+      - uses: actions/download-artifact@v4
         with:
-          node-version: 24
-      - run: npm install --omit=dev --ignore-scripts --no-package-lock
+          name: setup
+          path: dist
+          run-id: ${{ matrix.app == 'old' && '51431022900' || github.run_id }}
+          github-token: ${{ github.token }}
       - shell: powershell
-        run: ./scripts/diag/import.ps1 -Variant ${{ matrix.variant }}
+        run: ./scripts/diag/real-first.ps1 -Mode on
