@@ -973,7 +973,7 @@ test('pixels that move with no wheel, touchpad or button behind them do not carr
   assert.ok(aside.every(Boolean), 'they stepped aside until the reader spoke');
   const s = read('desktop/src/watch.js');
   assert.match(s, /if \(caused\) Poke\(400\); else \{ lone = true; Watch\(400\); \}/, 'a run with nothing behind it is lone');
-  assert.match(s, /public static void Real\(\) \{ lone = false; Poke\(450\); \}/, 'the browser\'s own positions end it');
+  assert.match(s, /\[Glide\]::Real\(\$readP \+ \$dy\)/, 'the browser\'s own positions end it, when they are about that run (tests/live-glue.test.js)');
   const { repaint } = require('../scripts/marks-at-rest.js');
   assert.equal(repaint('K 911 203 x\n# inbox repaint one row up\nP 1000 50 -40\nF 4 -31.6 -40.0\nF 5 -40.0 -40.0\nS 1880 930 0 settle\n').followed, 40, 'live-e2e sees marks that rode the pixels');
 });

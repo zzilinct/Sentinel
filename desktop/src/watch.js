@@ -234,7 +234,7 @@ public class Glide {
   static int total;
   public static int Total { get { return System.Threading.Thread.VolatileRead(ref total); } }
   public static volatile int LastMove = Environment.TickCount - 1000;
-  public static void Right(int p) { System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; }
+  public static void Right(int p) { System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; split = false; }
   // Nobody has touched the mouse or keyboard for a while and the page has not moved (the reader decides): nothing can
   // scroll it, so the band is looked at once a second. A wheel turning (Poke) wakes the look at once.
   public static volatile bool Quiet;
@@ -245,13 +245,21 @@ public class Glide {
   // reader has looked (Right): the marks step aside instead of riding the pixels onto other rows (scam masks on honest
   // emails, until 1.21.1). A wheel turned afterwards does not make an unexplained movement a true one.
   static volatile bool lone;
+  // That run came to a stop and something moved after it: the browser may be speaking of the second movement, while the
+  // count still holds the first. Until 1.23.2 its word ended the doubt all the same, and the marks came back a row off.
+  static volatile bool split;
   // The page moved further than the band can line up: the count is short by an unknown distance until an older copy
   // lines up after all, or the reader puts it right.
   static volatile bool lost;
   public static bool Unsure { get { return lone || lost; } }
   static volatile int cause = Environment.TickCount;   // until when a movement has something behind it (TickCount)
   public static void Poke(int ms) { cause = Environment.TickCount + ms; Watch(ms); }
-  public static void Real() { lone = false; Poke(450); }
+  // The browser says its links are at this place on the count now. That explains a run it agrees with, or one still going on
+  // (its positions trail the pixels then); not one that stopped, when it says something else.
+  public static void Real(int at) {
+    if (Math.Abs(at - Total) <= 2 || !split && Environment.TickCount - LastMove <= 90) lone = false;
+    Poke(450);
+  }
   static void Watch(int ms) { int u = Environment.TickCount + ms; if (u - Until > 0) Until = u; wake.Set(); }
   public static void Region(int x, int y, int w, int h) { lock (gate) { rx = x; ry = y; rw = Math.Max(0, w); rh = Math.Max(0, h); } }
   // Where the page shows from: the lower edge of the bar that stays at its top, as a row of the screen; -1 when nothing has
@@ -388,6 +396,7 @@ public class Glide {
       if (found) lost = false;
       prev = cur; unsureAt = 0;
       if (s != 0) {
+        if (!lone) split = false; else if (now - LastMove > 90) split = true;
         // Content moved up by s rows: the page's links moved by -s, as the anchor reports them.
         Sent++; System.Threading.Interlocked.Add(ref total, -s); LastMove = now;
         // Still moving on its own after what set it going (a touchpad's glide), or with nothing behind it: watch every
@@ -794,7 +803,7 @@ while ($true) {
             $stillAt = [Environment]::TickCount + 350; $lastMoveAt = [Environment]::TickCount
             # Moving by something the follower was not woken for (a touchpad it cannot hear, the keyboard): it is real, and
             # followed now.
-            try { [Glide]::Real() } catch { }
+            try { [Glide]::Real($readP + $dy) } catch { }
             Shifted $(if (-not [Glide]::Unsure -and [Math]::Abs($readP + $dy - [Glide]::Total) -le 2) { 'sure' })
             # Never more than 5 s between full reads, even on a page that keeps moving by itself.
             if ($until -lt $stillAt -and $stillAt - $loopStart -lt 5000) { $until = $stillAt }

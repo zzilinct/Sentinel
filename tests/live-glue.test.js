@@ -127,8 +127,17 @@ test('the pixels keep one count: a moved band is no scroll, a look that fails lo
     $r = New-Object Random 7
     $page = [int[]](1..900 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
     [Glide]::Look([int[]]$page[0..599], 10, 80); [Glide]::Look([int[]]$page[40..639], 10, 80)
-    [Glide]::Poke(500); [Glide]::Look([int[]]$page[60..659], 10, 80); [Glide]::Real(); [Glide]::Look([int[]]$page[80..679], 10, 80)`).map((l) => JSON.parse(l).px);
-  assert.deepEqual(alone.map((p) => [p.p, p.lone]), [[-40, 1], [-60, 1], [-80, undefined]], 'a wheel afterwards explains nothing; the browser\'s own word does');
+    [Glide]::Poke(500); [Glide]::Look([int[]]$page[60..659], 10, 80); [Glide]::Real(-14); [Glide]::Look([int[]]$page[80..679], 10, 80)`).map((l) => JSON.parse(l).px);
+  assert.deepEqual(alone.map((p) => [p.p, p.lone]), [[-40, 1], [-60, 1], [-80, undefined]], 'a wheel afterwards explains nothing; the browser\'s own word, while the same run goes on, does');
+  // Rows repainted in place (40 px by the pixels, none by the browser), and a scroll 200 ms later: the browser's word is
+  // about the scroll. Only a place it agrees with ends the doubt.
+  const twice = reader(`
+    $r = New-Object Random 7
+    $page = [int[]](1..900 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
+    [Glide]::Look([int[]]$page[0..599], 10, 80); [Glide]::Look([int[]]$page[40..639], 10, 80); Start-Sleep -Milliseconds 200
+    [Glide]::Poke(5000); [Glide]::Real(-10); [Glide]::Look([int[]]$page[60..659], 10, 80); [Glide]::Real(-20); [Glide]::Look([int[]]$page[80..679], 10, 80)
+    [Glide]::Real(-80); [Glide]::Look([int[]]$page[90..689], 10, 80)`).map((l) => JSON.parse(l).px);
+  assert.deepEqual(twice.map((p) => [p.p, p.lone]), [[-40, 1], [-60, 1], [-80, 1], [-90, undefined]], 'until 1.23.2 the marks came back 40 px off here');
 });
 
 test('a wheel turned at the end of an inbox moves no mark, and one short of it stops there', () => {
