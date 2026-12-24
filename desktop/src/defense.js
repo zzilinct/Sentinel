@@ -32,6 +32,7 @@ const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
 const { assess, fileKey, unchanged, lookUp, summarize } = require('./downloads');
 const arrival = require('./arrival');
+const startupentry = require('./startupentry');
 
 const { PROGRAM } = arrival;   // the files that can run or start something: one list, here and for what is unpacked
 const DOCUMENT = /\.(zip|pdf|doc[xm]?|xls[xm]?|ppt[xm]?|rtf|iso|7z|rar|apk|html?)$/i;
@@ -547,7 +548,7 @@ New-Item -ItemType Directory -Force -Path $q | Out-Null
 $dir = ${psq(startup ? startup.dir : '')}
 if ($chosen -and $dir -and (Test-Path $dir)) {
   $ws = New-Object -ComObject WScript.Shell
-  Get-ChildItem -Path $dir -Filter *.lnk | ForEach-Object { if ($ws.CreateShortcut($_.FullName).TargetPath -eq $target) {
+  Get-ChildItem -Path $dir -Filter *.lnk | ForEach-Object { $s = $ws.CreateShortcut($_.FullName); if ($s.TargetPath -eq $target -or ([string]$s.Arguments).ToLower().Contains($target.ToLower())) {
     $bak = Join-Path $q ('lnk-' + [DateTime]::Now.Ticks + '-' + $_.Name)
     Copy-Item -LiteralPath $_.FullName -Destination $bak -Force
     Remove-Item -LiteralPath $_.FullName -Force
@@ -695,7 +696,7 @@ async function removeRunKeys(target) {
       const out = await run('reg', ['query', `${hive}\\${key}`]);
       for (const line of out.split(/\r?\n/)) {
         const m = /^\s+(\S.*?)\s+REG_(?:EXPAND_)?SZ\s+(.+)$/.exec(line);
-        if (m && m[2].toLowerCase().includes(lower)) {
+        if (m && startupentry.expand(m[2], process.env).toLowerCase().includes(lower)) {
           const ok = /success/i.test(await run('reg', ['delete', `${hive}\\${key}`, '/v', m[1], '/f']));
           const action = { did: ok ? 'removed startup entry' : `could not remove startup entry${hive === 'HKLM' ? ' (needs administrator)' : ''}`, detail: `${hive}\\...\\${key.split('\\').pop()}\\${m[1]}` };
           // Everything needed to put it back exactly as it was.
@@ -730,6 +731,7 @@ async function removePersistence(target) {
 
 const knownEntries = new Map();   // Run value or Startup file -> { version (path, size, dates, day), until }
 const PARTLY_AGAIN_MS = 6 * 60 * 60 * 1000;   // a partly checked entry that did not change: looked at again after this
+let entries = null;            // startupentry's reader, once the machine's own folders are known
 let persistPrimed = false;     // the first read only learns what is there; later ones log what is new
 
 // Startup programs that were read and found clean, remembered across restarts by path, size and date. Without this
@@ -776,12 +778,13 @@ function readRunKeys(keys) {
   });
 }
 
-/** Scan the program behind every new startup entry. */
+/** Scan the files behind every new startup entry: its program, a shortcut's target, what a script host is told to open. */
 async function checkPersistence() {
   if (!state.active) return;
   const launches = [];
   const hives = ['HKCU', 'HKLM'];
-  const outputs = await (opts.readRunKeys || readRunKeys)(hives.map((hive) => `${hive}\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`));
+  const outputs = await (opts.readRunKeys || readRunKeys)([...hives.map((hive) => `${hive}\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`), ...(entries ? [] : startupentry.ROOT_KEYS)]);
+  if (!entries) entries = startupentry.reader({ roots: startupentry.rootsFrom(outputs.slice(hives.length)), readShortcut: opts.readShortcut });
   for (let h = 0; h < hives.length; h++) {
     const hive = hives[h];
     const out = outputs[h] || '';
@@ -793,33 +796,29 @@ async function checkPersistence() {
   const startup = folders().find((f) => f.label === 'Startup');
   let names = [];
   try { names = await fs.promises.readdir(startup.dir); } catch { /* no Startup folder */ }
-  for (const name of names) launches.push({ where: `Startup\\${name}`, cmd: path.join(startup.dir, name) });
+  for (const name of names) launches.push({ where: `Startup\\${name}`, cmd: `"${path.join(startup.dir, name)}"` });
 
   const primed = persistPrimed;
   persistPrimed = true;
   for (const l of launches) {
-    const key = `${l.where}|${l.cmd}`;
-    const exe = firstPath(l.cmd);
-    if (!exe || !PROGRAM.test(exe) || /\\windows\\|\\program files/i.test(exe)) continue;
-    const version = vettedKey(exe);
-    const known = knownEntries.get(key);
-    if (!version || (known && known.version === version && Date.now() < known.until) || isVetted(exe)) continue;
-    if (primed) log(`startup entry ${l.where}, looked at`);
-    const item = await inspect(exe, `startup entry ${l.where}`).catch(() => null);
-    // Looked at, fully or in part: not again until this entry or its file changes (version), or, if only part of it
-    // could be checked, after a back-off. Since Run key changes are heard (PR #10), every change used to re-check
-    // every partly checked entry.
-    if (item && version === vettedKey(exe)) {
-      knownEntries.set(key, { version, until: item.looked === 'all' ? Infinity : Date.now() + PARTLY_AGAIN_MS });
-      if (item.looked === 'all' && !item.badge) rememberVetted(exe);
-    }
+    for (const file of await entries.files(l.cmd).catch(() => [])) await checkEntry(l, file, primed);
   }
 }
 
-function firstPath(cmd) {
-  const m = /^"([^"]+)"|^(\S+\.(?:exe|bat|cmd|vbs|js|ps1|scr|lnk))/i.exec(String(cmd).trim());
-  const p = m ? (m[1] || m[2]) : null;
-  return p ? p.replace(/%([^%]+)%/g, (x, n) => process.env[n] || x) : null;
+async function checkEntry(l, exe, primed) {
+  const key = `${l.where}|${l.cmd}|${exe}`;
+  const version = vettedKey(exe);
+  const known = knownEntries.get(key);
+  if (!version || (known && known.version === version && Date.now() < known.until) || isVetted(exe)) return;
+  if (primed) log(`startup entry ${l.where}, looked at`);
+  const item = await inspect(exe, `startup entry ${l.where}`).catch(() => null);
+  // Looked at, fully or in part: not again until this entry or its file changes (version), or, if only part of it
+  // could be checked, after a back-off. Since Run key changes are heard (PR #10), every change used to re-check
+  // every partly checked entry.
+  if (item && version === vettedKey(exe)) {
+    knownEntries.set(key, { version, until: item.looked === 'all' ? Infinity : Date.now() + PARTLY_AGAIN_MS });
+    if (item.looked === 'all' && !item.badge) rememberVetted(exe);
+  }
 }
 
 /** Move a file, also across drives: a rename cannot leave its drive (EXDEV), so the file is copied and then removed. */
@@ -917,5 +916,5 @@ module.exports = {
       try { await checkPersistence(); } finally { state.active = was; }
     },
     loadLedger,
-    removeRunKeys, signedBy, configure: (options) => { opts = options; ledger = []; knownEntries.clear(); persistPrimed = false; vetted = null; }, setSigner: (fn) => { signer = fn || ((full) => signedBy(full)); } }
+    removeRunKeys, signedBy, configure: (options) => { opts = options; ledger = []; knownEntries.clear(); entries = null; persistPrimed = false; vetted = null; }, setSigner: (fn) => { signer = fn || ((full) => signedBy(full)); } }
 };

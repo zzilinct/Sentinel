@@ -2127,6 +2127,7 @@ async function boot() {
     log: appLog,
     // Run key changes, heard as they happen by the running-browsers helper instead of reg.exe every minute.
     runKeys: (handler) => browsers.runKeysListen(handler),
+    readShortcut: (file) => shell.readShortcutLink(file),
     onChange: () => { refreshTray(); push('sentinel:defense', defense.status()); },
     onChecked: (item) => {
       fileChecked(item);

@@ -30,7 +30,7 @@ function odd(file, env = process.env) {
 const told = new Set();
 /** `item`: what Defense just checked. `signedBy(file)`: its publisher or null. Answers what to tell, or null. */
 async function look(item, { signedBy, now = Date.now(), env = process.env }) {
-  if (!item || item.badge || item.signedBy || !/^startup entry/.test(item.how || '') || !/\.(exe|scr|com|bat|cmd|vbs|js|ps1)$/i.test(item.path)) return null;
+  if (!item || item.badge || item.signedBy || !/^startup entry/.test(item.how || '') || !/\.(exe|scr|com|bat|cmd|vbs|vbe|js|jse|wsf|hta|ps1|dll|jar)$/i.test(item.path)) return null;
   const why = odd(item.path, env);
   if (!why || told.has(item.path.toLowerCase())) return null;
   let born;
