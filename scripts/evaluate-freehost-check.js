@@ -10,14 +10,15 @@
  */
 const urls = require('./evaluate-freehost.json');
 
+const said = {};   // what each address answered, so a dead one can be explained
 async function alive(u) {
   for (let i = 0; i < 4; i++) {
     if (i) await new Promise((r) => setTimeout(r, 5000 * i));   // a host that is busy for a moment is not dead
     try {
       const r = await fetch(u, { redirect: 'follow', signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Sentinel-evaluation-check' } });
       if (r.status >= 200 && r.status < 300) return true;
-      if (r.status === 404 || r.status === 410) return false;
-    } catch { /* asked again */ }
+      (said[u] ||= []).push(r.status);
+    } catch (e) { (said[u] ||= []).push((e.cause && e.cause.code) || e.name); }
   }
   return false;
 }
@@ -26,6 +27,6 @@ async function alive(u) {
   const ok = await Promise.all(urls.map(alive));
   const dead = urls.filter((u, i) => !ok[i]);
   console.log(`FREE-HOST HONEST SET: ${urls.length - dead.length}/${urls.length} resolve`);
-  for (const u of dead) console.log(`  dead: ${u}`);
+  for (const u of dead) console.log(`  dead: ${u} (${said[u].join(', ')})`);
   process.exitCode = dead.length ? 1 : 0;
 })();
