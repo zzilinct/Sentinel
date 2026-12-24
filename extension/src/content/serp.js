@@ -205,7 +205,7 @@
       ok.className = 'sentinel-mask sentinel-mask--clear';
       ok.setAttribute('role', 'button');
       ok.setAttribute('tabindex', '0');
-      const label = verdict.device ? 'checked on this device only, not on a threat list' : verdict.knowledge && verdict.knowledge.trusted ? 'a verified site' : 'no warning signs found';
+      const label = verdict.device ? 'checked on this device only, not on a threat list' : verdict.knowledge && verdict.knowledge.trusted ? 'a verified site' : verdict.overall && verdict.overall.level === 'caution' ? 'nothing conclusive' : 'no warning signs found';
       ok.setAttribute('aria-label', `Sentinel: ${label}`);
       ok.innerHTML = Masks.tick();
       tips.set(ok, [verdict, null]);

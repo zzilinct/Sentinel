@@ -747,6 +747,6 @@ const CLAIM_WORDS = new Set(['log', 'in', 'login', 'logon', 'sign', 'signin', 'o
   'center', 'centre', 'customer', 'service', 'online', 'now', 'continue', 'with', 'www', 'com']);
 
 module.exports = {
-  analyze, typedUrl, urlKey, deskin, levenshtein, entropy, hostWords, nameTokens, brandInfo, isUserContent, isRealWords, isWellKnown,
+  analyze, typedUrl, urlKey, deskin, levenshtein, entropy, hostWords, nameTokens, brandInfo, isUserContent, isRealWords, ordinaryWords, isWellKnown,
   decodeLabel, shownHost, skeleton, scriptsOf, popularSites, unwrapLink, shownVersusReal
 };

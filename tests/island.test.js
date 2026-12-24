@@ -113,7 +113,7 @@ test('a results page shows its links: seen on this page, each once, worst first'
   o.send('overlay:marks', { epoch: 2, marks: [{ x: 0, y: 0, w: 1, h: 1, k: 'k9', badge: 'orange', kind: 'scam', label: 'Phishing' }] });
   assert.equal(o.words(), '1 flagged');
   o.send('overlay:open');
-  assert.deepEqual(o.links(), ['1 Warning', '2 Nothing found']);
+  assert.deepEqual(o.links(), ['1 Warning', '2 No warning']);
   // A new page starts from nothing.
   o.key('Escape');
   on(o, { host: 'example.com' });
@@ -129,7 +129,7 @@ test('marks beside links: fewer marks, the same count, and a change shows at onc
   assert.equal(o.els.marks.kids.length, 1, 'serious only: the warning mark alone');
   assert.equal(o.words(), '2 flagged', 'the island still counts every link');
   o.send('overlay:open');
-  assert.deepEqual(o.links(), ['1 Warning', '1 Caution', '1 Nothing found', '1 Being checked']);
+  assert.deepEqual(o.links(), ['1 Warning', '1 Caution', '1 No warning', '1 Being checked']);
   o.key('Escape');
   // A hidden safe link explains nothing under the pointer.
   o.pointer(118, 10);

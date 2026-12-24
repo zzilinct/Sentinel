@@ -154,7 +154,7 @@
   var panelApp = document.getElementById('panelOpen');
   var panelOpen = false;
   var byKeyboard = false;
-  var LINK_ROWS = [['red', null], ['orange', null], ['yellow', null], ['clear', 'Nothing found'], ['pending', 'Being checked']];
+  var LINK_ROWS = [['red', null], ['orange', null], ['yellow', null], ['clear', 'No warning'], ['pending', 'Being checked']];
   /** What to do about it, in one short sentence. Nothing to do: nothing said. */
   var ADVICE = { red: 'Leave this page. Do not enter anything on it.', orange: 'Do not enter anything on this page.', yellow: 'Take care on this page.' };
   function fillPanel() {
@@ -165,7 +165,7 @@
     document.getElementById('panelSite').textContent = s.host || (s.private ? 'Private window' : 'This browser');
     document.getElementById('panelVerdict').textContent = s.badge ? (M.SEVERITY[s.badge] || 'Caution') + ': ' + s.label
       : s.search && bad ? bad + (bad === 1 ? ' result needs care' : ' results need care')
-      : s.search && c.clear && !c.pending ? 'No warning signs found'
+      : s.search && c.clear && !c.pending ? 'No warnings'
       : s.paused ? 'Paused here' : s.checking ? 'Checking this site' : s.unchecked ? 'Could not check this site' : s.label || 'Watching this browser';
     var why = document.getElementById('panelWhy');
     // A private window's reason can name the site: the panel stays with the verdict.
@@ -433,7 +433,7 @@
       n.innerHTML = m.badge ? M.tile(m.kind, m.badge) : M.tick();
       n.dataset.word = m.badge ? M.SEVERITY[m.badge] || '' : '';
       n.setAttribute('role', 'img');
-      n.setAttribute('aria-label', 'Sentinel: ' + (m.badge ? (M.SEVERITY[m.badge] || 'Caution') + ', ' + m.label : m.row ? 'no warning signs in this preview' : 'nothing found'));
+      n.setAttribute('aria-label', 'Sentinel: ' + (m.badge ? (M.SEVERITY[m.badge] || 'Caution') + ', ' + m.label : m.reason ? m.label.toLowerCase() : m.row ? 'no warning signs in this preview' : 'nothing found'));
       if (shown.has(key)) { n.classList.add('is-on'); return; }
       if (shown.size > 2000) shown.clear();
       shown.add(key);
@@ -479,9 +479,10 @@
     if (!hit) { tip.classList.remove('is-on'); return; }
     var color = hit.badge ? M.COLORS[hit.badge] : M.COLORS.clear;
     tip.style.setProperty('--c', color);
-    // The severity in words first, so the tip never relies on its colour either.
-    tip.querySelector('b').textContent = hit.badge ? (M.SEVERITY[hit.badge] || 'Caution') + ': ' + hit.label : 'Nothing found';
-    tip.querySelector('span').textContent = hit.badge ? (hit.reason || 'Open it with care.') : hit.row
+    // The severity in words first, so the tip never relies on its colour either. No badge but a reason: a note, which
+    // says what stood out and never "nothing found".
+    tip.querySelector('b').textContent = hit.badge ? (M.SEVERITY[hit.badge] || 'Caution') + ': ' + hit.label : hit.reason ? hit.label : 'Nothing found';
+    tip.querySelector('span').textContent = hit.badge || hit.reason ? (hit.reason || 'Open it with care.') : hit.row
       ? 'No warning signs in the visible preview. Links and attachments may need a separate check.'
       : 'Sentinel checked this address and found no warning signs.';
     // What to do, after what is wrong. A caution without a reason of its own already says "Open it with care."

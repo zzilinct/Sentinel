@@ -32,6 +32,9 @@
         : how.paused ? 'Live scanning is paused, so Sentinel has not looked at this page.' : 'Sentinel has not looked at this page.', reason: '', action: { kind: 'check', text: 'Check this page' } };
     }
     if (!badge) {
+      if (v.overall.level === 'caution' && reasonOf(v)) {
+        return { tone: 'clear', mask: 'onyx', title: 'Nothing conclusive', line: 'Something stood out, but it does not prove a problem.', reason: reasonOf(v), action: { kind: 'check', text: 'Check again' } };
+      }
       return { tone: 'clear', mask: 'onyx', title: 'No warning signs', line: 'Live scanning found no warning signs on this page.', reason: '', action: { kind: 'check', text: 'Check again' } };
     }
     const threat = worst(v);

@@ -158,8 +158,8 @@ test('hover reasons: one plain sentence why a site is flagged, the same in the o
 
   // The engine sends the plain sentence beside the detail.
   assert.match(read('server/lib/scan/engine.js'), /plain: plainFor\(\{ id: r\.id, detail: r\.text \}\) \|\| r\.text/);
-  // The overlay's marks carry it, only when flagged.
-  assert.equal((read('desktop/src/watch.js').match(/reason: badge \? reasonLine\(v\.reasons, kind\) : ''/g) || []).length, 2);
+  // The overlay's marks carry it when flagged, and for a note ("Nothing conclusive"), which must not read "Nothing found".
+  assert.equal((read('desktop/src/watch.js').match(/reason: badge \|\| \(v\.overall && v\.overall\.level === 'caution'\) \? reasonLine\(v\.reasons, kind\) : ''/g) || []).length, 2);
   // The companion's search marks: no native title (it carried no reason, waited a second and never showed for the
   // keyboard), the reason in their name, and the shared tip on hover and focus.
   const serp = read('extension/src/content/serp.js');
