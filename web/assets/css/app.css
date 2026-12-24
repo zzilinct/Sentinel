@@ -136,12 +136,13 @@ body.app::before { opacity: .6; animation: none; will-change: auto; }
 .scanbox input { flex: 1; min-width: 0; height: 44px; background: none; border: 0; outline: none; color: var(--text); font: var(--t-text) var(--mono); }
 .scanbox input::placeholder { color: var(--faint); font-family: var(--sans); }
 .scanbox .btn { --h: 44px; }
-/* A phone: the field has the whole row, so its hint reads whole, and Check is a full-width button under it. */
+/* A phone: Check stands beside the field while the field's hint still reads whole (its 9 em); at a larger text size, or
+   on a narrower phone, Check is a full-width button under it. */
 @media (max-width: 480px) {
   .scanbox { flex-wrap: wrap; row-gap: 6px; padding: 8px; }
   .scanbox > svg { margin-left: 8px; }
-  .scanbox input { flex: 1 1 calc(100% - 40px); }
-  .scanbox .btn { flex: 1 1 100%; }
+  .scanbox input { flex: 99 1 9em; }
+  .scanbox .btn { flex: 1 0 auto; }
 }
 .scan-meta { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 12px; font-size: var(--t-note); color: var(--muted); }
 
@@ -172,7 +173,13 @@ html.framed .guard[data-guard="web"] > * { visibility: hidden; }
 .quick svg { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--gold-300); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 @media (max-width: 700px) {
   .quick { gap: 8px; }
-  .quick a { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 12px 8px; text-align: center; }
+  .quick a { flex-direction: column; justify-content: flex-start; gap: 6px; padding: 12px 6px; text-align: center; }
+}
+/* A phone's first screen holds the whole Overview down to these: the bar at the foot cut them in half. */
+@media (max-width: 480px) {
+  .main { padding-top: 20px; }
+  .topbar-mobile, .guard { margin-bottom: 12px; }
+  [data-tab="home"] > .view > .page-title { margin-bottom: 20px; }
 }
 .week-card .panel__head { margin-bottom: 0; }
 /* Nothing to print or clear until something is ticked. */

@@ -112,8 +112,24 @@ test('DuckDuckGo: site-name link, title and a grid of sitelinks are one result; 
   // Scrolled: the first title is gone, its sitelinks are still on screen. They went with it; no marks of their own.
   const later = links.slice(4).map((l) => ({ ...l, y: l.y - 420 }));
   assert.deepEqual(watch._test.resultLinks(later, 'https://duckduckgo.com/?q=x', seen).map((l) => l.u), ['https://www.shop.example/verify']);
+  // A page that is a sitelink of the first result and a result of its own further down: its sitelink left on screen has
+  // no mark, its own title has one (12-ddg-settled of the 1.23.0 run: three results in a row had none).
+  const both = [...later, r('www.shop.example/signin', 85, 382, 298, 19), r('www.shop.example/signin', 45, 412, 628, 27)];
+  assert.deepEqual(watch._test.resultLinks(both, 'https://duckduckgo.com/?q=x', seen).map((l) => [l.u, l.x]), [['https://www.shop.example/verify', 45], ['https://www.shop.example/signin', 45]]);
+  assert.deepEqual(watch._test.resultLinks([r('www.shop.example/signin', 360, 82, 255, 63)], 'https://duckduckgo.com/?q=x', seen), []);
   // A page never seen with its title still gets its mark.
   assert.equal(watch._test.resultLinks(later, 'https://duckduckgo.com/?q=x').length, 2);
+});
+
+test('Google results whose shortened addresses come down to one page each keep a mark of their own', () => {
+  // The settled long scroll of the first 1.23.1 run: four results, and two of them had no mark.
+  const at = (y, id, tail) => ({ u: `https://www.google.com/goto?url=${id}`, n: `Log in to your PayPal account PayPal https://www.paypal.com \u203a signin${tail}`, x: 88, y, w: 335, h: 70 });
+  const out = watch._test.resultLinks([at(155, 'A', ' \u203a i-have-a-problem-wi...'), at(301, 'B', ' \u203a help_wallet_personal'), at(448, 'C', ' \u203a i-have-a-problem-wi...')], 'https://www.google.com/search?q=x');
+  assert.equal(out.length, 3);
+  assert.equal(out[0].u, out[2].u, 'one page, one check');
+  assert.equal(new Set(out.map((l) => l.u + l.instance)).size, 3, 'three marks');
+  // The same result keeps its mark wherever it scrolls, and whatever left the screen above it.
+  assert.equal(watch._test.resultLinks([at(48, 'C', ' \u203a i-have-a-problem-wi...')], 'https://www.google.com/search?q=x')[0].instance, out[2].instance);
 });
 
 test('Google results behind its opaque /goto redirect are checked by the address Google shows under the title', () => {
@@ -1025,6 +1041,48 @@ test('the reader\'s C# helper compiles (a compile error would stop live scanning
       `Add-Type -TypeDefinition ([IO.File]::ReadAllText('${file.replace(/'/g, "''")}')) -ReferencedAssemblies System.Windows.Forms, System.Drawing; [Wheel]::Start(); [Glide]::Start(); [SW]::Above([IntPtr]::Zero, [IntPtr]::Zero)`], { encoding: 'utf8', timeout: 60000 });
     assert.equal(r.status, 0, r.stderr || r.stdout);
     assert.match(r.stdout, /False/);
+  } finally { fs.rmSync(file, { force: true }); }
+});
+
+test('how far a title reaches: the end of its own line, asked of the browser once per title and once more when the page has settled', { skip: process.platform !== 'win32' }, () => {
+  const s = watch._test.SCRIPT.replace(/\r\n/g, '\n');
+  const part = s.slice(s.indexOf('$textCond ='), s.indexOf('# A read found every link where the last one did:'));
+  const ps = `
+    Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes
+    $A = [System.Windows.Automation.AutomationElement]
+    ${part}
+    # A stand-in for a Google result: its site, its address, and its title in two pieces on the lowest line.
+    $asked = 0
+    $boxesOf = @((New-Object System.Windows.Rect 128, 280, 42, 16), (New-Object System.Windows.Rect 128, 300, 290, 14), (New-Object System.Windows.Rect 88, 322, 200, 26), (New-Object System.Windows.Rect 290, 323, 70.4, 25))
+    $el = New-Object psobject
+    $el | Add-Member ScriptMethod FindAll { $script:asked++; foreach ($r in $boxesOf) { $o = New-Object psobject -Property @{ r = $r }; $o | Add-Member ScriptMethod GetCachedPropertyValue { $this.r }; $o } }
+    $b = New-Object System.Windows.Rect 88, 278, 330, 71
+    $name = 'Login & Security | PayPal US PayPal https://www.paypal.com'
+    $out = @()
+    $pageAt = 0; $tick = 100; $reachLeft = 120
+    $out += TitleReach $el $b $name; $out += TitleReach $el $b $name; $out += $asked
+    $tick = 5000
+    $reachLeft = 0; $out += TitleReach $el $b $name; $out += $asked; $out += [int]$staleRead
+    $reachLeft = 120; $out += TitleReach $el $b $name; $out += TitleReach $el $b $name; $out += $asked
+    $out += TitleReach $el (New-Object System.Windows.Rect 88, 278, 60, 18) 'Images'; $out += $asked
+    $boxesOf = @(); $out += TitleReach $el (New-Object System.Windows.Rect 45, 283, 628, 27) 'No boxes'
+    $out -join ','`;
+  const file = path.join(os.tmpdir(), `sentinel-reach-check-${process.pid}.ps1`);
+  fs.writeFileSync(file, ps, 'utf8');
+  try {
+    const r = require('child_process').spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file], { encoding: 'utf8', timeout: 60000, windowsHide: true });
+    // 273: from 88 to 360.4. Asked once, not again until the page has settled, never beyond a read's allowance.
+    assert.equal(r.stdout.trim(), '273,273,1,273,1,1,273,273,2,0,2,0', r.stderr);
+  } finally { fs.rmSync(file, { force: true }); }
+});
+
+test('the reader is PowerShell without a mistake in it', { skip: process.platform !== 'win32' }, () => {
+  const file = path.join(os.tmpdir(), `sentinel-reader-parse-${process.pid}.txt`);
+  fs.writeFileSync(file, watch._test.SCRIPT, 'utf8');
+  try {
+    const r = require('child_process').spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      `$e = $null; [void][System.Management.Automation.Language.Parser]::ParseFile('${file.replace(/'/g, "''")}', [ref]$null, [ref]$e); "$($e.Count) errors"; $e | ForEach-Object { $_.Message }`], { encoding: 'utf8', timeout: 60000, windowsHide: true });
+    assert.match(r.stdout, /^0 errors/, r.stdout + r.stderr);
   } finally { fs.rmSync(file, { force: true }); }
 });
 

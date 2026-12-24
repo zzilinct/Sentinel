@@ -151,7 +151,7 @@ test('a hovered link does not unsay the page\'s verdict', () => {
 test('the pointer: it stays out of the way, and only a resting pointer opens it', () => {
   const o = island();
   on(o, { host: 'example.com' });
-  const overIsland = [950, 665];   // 1000x700 page: the pill ends 18 px in
+  const overIsland = [950, 595];   // 1000x700 page: the pill ends 18 px in and 88 px up
   o.pointer(500, 300);
   assert.equal(o.els.corner.classList.contains('is-shy'), false);
   o.pointer(...overIsland);
@@ -191,7 +191,7 @@ test('at rest it folds into its mask and leaves the corner to the page; a flagge
   assert.equal(size(o), '28x28');
   // The words are kept for the pointer and the panel, and where the pill was, the pointer opens nothing now.
   assert.equal(o.words(), '2 links checked');
-  o.pointer(900, 665);
+  o.pointer(900, 595);
   o.tick(500);
   assert.equal(o.isOpen(), false);
   o.send('overlay:marks', marks('clear', 'clear', 'clear'));
@@ -215,11 +215,11 @@ test('hidden for full-screen video, unless the page is dangerous', () => {
   const o = island();
   on(o, { host: 'video.example' });
   o.send('overlay:watching', { fullscreen: true });
-  o.pointer(950, 665);
+  o.pointer(950, 595);
   o.tick(500);
   assert.equal(o.isOpen(), false, 'a hidden island does not open under a game or a film');
   o.send('overlay:verdict', { badge: 'red', kind: 'scam', label: 'Phishing' });
-  o.pointer(951, 665);
+  o.pointer(951, 595);
   o.tick(500);
   assert.equal(o.isOpen(), true);
 });

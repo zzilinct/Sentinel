@@ -40,7 +40,7 @@
      and nothing inside is scaled, so the words stay crisp at any display scale. A clip transition starts from wherever
      the last one had got to, so opening and closing can interrupt each other. Nothing loops; at rest nothing runs. */
   :root { --spring: linear(0, 0.063, 0.207, 0.382, 0.555, 0.706, 0.828, 0.918, 0.98, 1.018, 1.038, 1.046, 1.045, 1.039, 1.031, 1.023, 1.016, 1.009, 1); }
-  .corner { position: absolute; right: 18px; bottom: 18px; width: 360px; height: 280px; --w: 34; --h: 34; --r: 17;
+  .corner { position: absolute; right: 18px; bottom: clamp(18px, 100vh - 298px, 88px); width: 360px; height: 280px; --w: 34; --h: 34; --r: 17;
     filter: drop-shadow(0 6px 14px rgba(0, 0, 0, .34));
     opacity: 0; transform: translateY(8px); transition: opacity .35s ease, transform .35s ease; pointer-events: none; }
   /* The rim is the fill's own shape one pixel wider: a border would be cut off by the clip. Its own dark tone keeps the

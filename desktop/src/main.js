@@ -519,7 +519,7 @@ function islandCorner() {
   const p = watch.status().window;
   if (p) {
     const d = screen.screenToDipRect(null, { x: p.x, y: p.y, width: p.w, height: p.h });
-    return { x: d.x + d.width - 18, y: d.y + d.height - 18 };
+    return { x: d.x + d.width - 18, y: d.y + d.height - Math.max(18, Math.min(88, d.height - 298)) };
   }
   const a = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   return { x: a.x + a.width - 18, y: a.y + a.height - 18 };

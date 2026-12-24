@@ -73,13 +73,14 @@ body.app::after {
 
 /* The onyx mask watches over the overview. In 3D (mask3d.js) its eyes follow the pointer; it never moves by itself. */
 /* The room is held by an empty one in the server's first view (appshell.js), which the mask replaces as it arrives. */
-.lux-mask, .lux-mask-room { width: clamp(84px, 10vw, 128px); height: calc(clamp(84px, 10vw, 128px) * 896 / 788); margin-left: auto; align-self: center; pointer-events: none; }
+.lux-mask, .lux-mask-room { width: clamp(84px, 10vw, 128px); height: calc(clamp(84px, 10vw, 128px) * 896 / 788); flex: none; margin-left: auto; align-self: center; pointer-events: none; }
 .lux-mask { filter: drop-shadow(0 18px 30px rgb(0 0 0 / .45)); }
 .lux-mask img { display: block; width: 100%; height: auto; }
 @media (max-width: 720px) { .lux-mask, .lux-mask-room { display: none; } }
 /* Its room is held from the first paint (the mask's own width and its picture's 788 by 896), so the greeting never
-   drops when the mask arrives after it. */
-@media (min-width: 721px) { [data-tab="home"] > .view > .page-title { min-height: calc(clamp(84px, 10vw, 128px) * 896 / 788); } }
+   drops when the mask arrives after it. It stands beside the greeting at every one of these widths: in a narrow
+   window the sentence takes a second line, and the mask never drops below it. */
+@media (min-width: 721px) { [data-tab="home"] > .view > .page-title { flex-wrap: nowrap; min-height: calc(clamp(84px, 10vw, 128px) * 896 / 788); } }
 
 /* The greeting's words are the hour's, picked by boot.js before the first paint. */
 .greet > span { display: none; }
