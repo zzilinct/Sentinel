@@ -72,6 +72,37 @@ const INITIALS_BAIT = new Set([...CREDENTIAL_WORDS, ...TRUST_WORDS, ...MONEY_WOR
 const initialsOnly = (brand, p) => brand.initials && !L.RISKY_TLDS[p.suffix.split('.').pop()] && !p.hosting
   && ![...hostWords(p.host)].some((w) => INITIALS_BAIT.has(w));
 
+const LURE_PARTS = new Set(['login', 'logon', 'signin', 'verify', 'verification', 'validate', 'secure', 'account', 'password', 'unlock', 'recover', 'billing', 'confirm']);
+/**
+ * A name from brands.js COPIED_NAMES or SHARED_NAMES used as a whole label where its owner is not:
+ *   front  before an unrelated domain ("seur.example.com")
+ *   page   the whole name of a free page, digits aside ("nubank01.netlify.app")
+ *   lure   joined only to sign-in words ("uber-login.com")
+ * Returns { name, site, where, strong } or null. Dictionary look-ups only: no list is walked.
+ */
+function borrowedName(p, brand, knowledge) {
+  if (p.isIp || brand.owner || /(^|\.)(edu|gov|mil|ac\.uk|gov\.uk|edu\.au|gov\.au)$/.test(p.suffix)) return null;
+  // A company's space on a business platform, or a page a large site keeps about it.
+  if (L.TENANT_PLATFORMS.includes(p.registrable) || L.TENANT_PLATFORMS.includes(p.hosting) || (knowledge.wellKnown && !knowledge.userContent)) return null;
+  const known = (name, where) => {
+    const site = Object.hasOwn(L.COPIED_NAMES, name) ? L.COPIED_NAMES[name] : Object.hasOwn(L.SHARED_NAMES, name) ? L.SHARED_NAMES[name] : null;
+    return site ? { name, site, where, strong: Object.hasOwn(L.COPIED_NAMES, name) } : null;
+  };
+  const bare = (label) => label.toLowerCase().replace(/\d{1,4}$/, '');
+  const own = p.sld.toLowerCase();
+  for (const label of p.subdomains) {
+    const hit = known(bare(label), 'front');
+    // Not where the site itself carries the name ("bbva.bbva-seguros.example").
+    if (hit && !own.includes(hit.name)) return hit;
+  }
+  // The name on GitHub or GitLab is the account's own, and companies publish there under theirs ("uber.github.io").
+  if (p.hosting) return ['github.io', 'gitlab.io'].includes(p.hosting) && !/\d/.test(own) ? null : known(bare(own), 'page');
+  const parts = own.split('-');
+  if (parts.length < 2) return null;
+  const rest = parts.filter((w) => !LURE_PARTS.has(w));
+  return rest.length === 1 ? known(rest[0], 'lure') : null;
+}
+
 /** A domain that is one plain name: no hyphens, no digits, nothing in front of it. */
 // A number standing as its own word before or after ordinary words (1password, 23andme, hotel24): a name, not a
 // letter swapped for a digit (paypa1, micros0ft).
@@ -107,8 +138,8 @@ function copiedFrom(p, scamHost) {
 const randomish = (s) => s.length >= 16 && (s.match(/\d/g) || []).length >= 3 && (s.match(/[a-z]/g) || []).length >= 6 && entropy(s.replace(/[-_]/g, '')) > 3.5;
 const generatedName = (p) => randomish(p.host.split('.')[0]) || randomish((p.path.split('/').pop() || '').toLowerCase().replace(/\.html?$/, ''));
 
-// Default host names of rented servers (Contabo, AWS EC2, Hetzner, Linode, OVH, Hostinger).
-const VPS_NAME = /^(vmi\d+\.contaboserver\.net|ec2-\d+-\d+-\d+-\d+\.([a-z0-9-]+\.)?compute(-1)?\.amazonaws\.com|static\.\d+\.\d+\.\d+\.\d+\.clients\.your-server\.de|li\d+-\d+\.members\.linode\.com|\d+-\d+-\d+-\d+\.ip\.linodeusercontent\.com|vps-[0-9a-f]{6,}\.vps\.ovh\.net|srv\d+\.hstgr\.cloud)$/;
+// Default host names of rented servers (Contabo, AWS EC2, Hetzner, Linode, OVH, Hostinger, GoDaddy, Vultr).
+const VPS_NAME = /^(vmi\d+\.contaboserver\.net|ec2-\d+-\d+-\d+-\d+\.([a-z0-9-]+\.)?compute(-1)?\.amazonaws\.com|static\.\d+\.\d+\.\d+\.\d+\.clients\.your-server\.de|li\d+-\d+\.members\.linode\.com|\d+-\d+-\d+-\d+\.ip\.linodeusercontent\.com|vps-[0-9a-f]{6,}\.vps\.ovh\.net|srv\d+\.hstgr\.cloud|\d+\.\d+\.\d+\.\d+\.host\.secureserver\.net|\d+\.\d+\.\d+\.\d+\.vultrusercontent\.com)$/;
 
 const page = (ctx) => ctx.research && ctx.research.http && ctx.research.http.page;
 const needsResearch = (ctx) => (ctx.research ? null : skip(ctx.researchSkipReason || 'Research is not part of this scan'));
@@ -311,8 +342,13 @@ const URL_CHECKS = [
     } },
 
   { id: 'U22', group: 'Impersonation', threat: 'scam', title: 'Does not borrow a brand name it does not own',
-    run: ({ brand, p }) => {
-      if (!brand.inDomain) return pass('No borrowed brand in the domain');
+    run: ({ brand, p, knowledge }) => {
+      if (!brand.inDomain) {
+        const b = borrowedName(p, brand, knowledge);
+        // Students name practice copies after a service ("airbnb.vercel.app"): on its own only a note.
+        if (b && b.where !== 'front') return (b.strong || b.where === 'lure' ? fail : warn)(b.where === 'lure' ? 30 : b.strong ? 26 : 16, `Uses "${b.name}" but is not ${b.site}`);
+        return pass('No borrowed brand in the domain');
+      }
       // Only schools and governments can register these, so a shared name (norton.edu) is theirs, not borrowed.
       if (/(^|\.)(edu|gov|mil|ac\.uk|gov\.uk|edu\.au|gov\.au)$/.test(p.suffix)) return pass(`.${p.suffix} names are only given to institutions`);
       const token = brand.inDomain.token;
@@ -320,6 +356,8 @@ const URL_CHECKS = [
       // country far more often than not, and its domain list can never name them all. Not on the endings handed
       // out free or in bulk (.tk, .ml, .cc and the rest of RISKY_TLDS), where nobody checks who registers a name.
       const cc = p.suffix.split('.').pop();
+      // A company's own Microsoft 365: "netflix.sharepoint.com" for its sites, "netflix-my" for its people's files.
+      if (p.hosting === 'sharepoint.com' && [token, `${token}-my`].includes(p.sld.toLowerCase())) return pass("The company's own space on SharePoint");
       if (p.sld.toLowerCase() === token && /^[a-z]{2}$/.test(cc) && !L.RISKY_TLDS[cc]) return pass('A matching name on a country ending alone does not establish impersonation');
       if (initialsOnly(brand.inDomain, p)) return pass(`"${token}" is also other organisations' initials, and nothing here leans on the brand`);
       // A brand joined to one ordinary word that asks nothing of you ("zoominfo", "chasecenter", the arena) is a name
@@ -338,7 +376,12 @@ const URL_CHECKS = [
     } },
 
   { id: 'U23', group: 'Impersonation', threat: 'scam', title: 'No brand name planted in a subdomain',
-    run: ({ brand, p }) => {
+    run: ({ brand, p, knowledge }) => {
+      if (!brand.inSubdomain && !brand.inDomain) {
+        const b = borrowedName(p, brand, knowledge);
+        // An airline app or a cleaning firm may name a page after the service it works with: a note on its own.
+        if (b && b.where === 'front') return (b.strong ? fail : warn)(b.strong ? 42 : 28, `Puts "${b.name}" in front of an unrelated domain`);
+      }
       if (!brand.inSubdomain || brand.inDomain) return pass('No planted brand');
       // Only a government makes the names under its own domain, so a department's initials there ("dpd.wa.gov") are
       // its own, not a brand's.
@@ -521,6 +564,8 @@ const KNOWLEDGE_CHECKS = [
     run: ({ p, brand }) => {
       if (brand.official) return pass('Official site');
       const lower = p.path.toLowerCase();
+      // WordPress keeps no web pages of its own in its admin folder, only programs (.php): a page there was put there.
+      if (/\/wp-admin\/(?:[^?]*\/)?[^/]+\.html?$/.test(lower)) return fail(26, 'A web page inside WordPress\'s admin folder, where WordPress keeps none');
       const folder = /\/(wp-content|wp-includes|cgi-bin|\.well-known|includes|tmp|temp|old|backup|css|js|img|images|fonts|assets|uploads|files)\//.test(lower);
       const kitFile = /(^|\/)(login|signin|sign-in|verify|validate|validation|confirm|update|secure|auth|session|account|identity|password)[\w-]*\.(php|html?|aspx?)(\?|$)/.test(lower) && !/wp-login\.php/.test(lower);
       const loginWords = CREDENTIAL_WORDS.some((w) => lower.includes(w));
@@ -546,6 +591,9 @@ const KNOWLEDGE_CHECKS = [
       if (/^[a-z]+-[a-z]+-[0-9a-f]{6}\.netlify\.app$/.test(p.host)) return fail(18, 'A name Netlify made up for a site its owner never named');
       // Framer does the same ("orange-aside-126380.framer.app").
       if (/^[a-z]+-[a-z]+-\d{6}\.framer\.app$/.test(p.host)) return fail(18, 'A name Framer made up for a site its owner never named');
+      // Cloudflare too, for a program its owner never named ("misty-scene-aa99.<account>.workers.dev"). Fewer points:
+      // developers do leave small tools under these names.
+      if (/^[a-z]+-[a-z]+-[0-9a-f]{4}\.[a-z0-9-]+\.workers\.dev$/.test(p.host)) return fail(12, 'A name Cloudflare made up for a page its owner never named');
       // GoDaddy's temporary address for a WordPress site ("1301614.eu9.myftpupload.com"), before it has a name of its own.
       if (/^\d+\.[a-z]+\d*\.myftpupload\.com$/.test(p.host)) return fail(24, 'A hosting company\'s temporary address, not a site\'s own name');
       // Folder and page names nobody would type ("aynqxts/wsdqmoc/dpgqmbx"): phishing kits unpack into generated
@@ -612,6 +660,8 @@ const KNOWLEDGE_CHECKS = [
   { id: 'U45', group: 'Address', threat: 'scam', title: 'Name is more than a long number',
     run: ({ p, brand }) => {
       if (brand.owner || p.isIp) return pass('Not applicable');
+      // An account on GitHub or GitLab, not a domain anyone registered: students go by their number ("s1234567.github.io").
+      if (['github.io', 'gitlab.io'].includes(p.hosting)) return pass('An account name, not a registered domain');
       // Short numeric names are ordinary in some countries (163.com, 12306.cn). Seven digits and up is a serial number.
       if (/^\d{7,}$/.test(p.sld)) return fail(24, 'The name is only a long number, the mark of domains registered in bulk');
       // The same with a letter or two in front ("id84359388.shop"): a serial number with a prefix is still a serial number.

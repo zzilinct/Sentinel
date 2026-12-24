@@ -5,6 +5,7 @@
 const L = require('./lists');
 const { analyze, brandInfo, isUserContent, isWellKnown, popularSites } = require('./url');
 const fail = (points, detail) => ({ status: 'fail', points, detail });
+const warn = (points, detail) => ({ status: 'warn', points, detail });
 const pass = (detail) => ({ status: 'pass', points: 0, detail });
 
 // Never follow a supplied destination. Decode at most two layers and inspect only
@@ -45,6 +46,25 @@ const aboutPage = (p) => /\/(reviews?|news|articles?|story|blog|wiki|compare|com
   // An article's slug: four words or more joined by hyphens ("how-to-delete-your-paypal-account"). Not an address
   // spelled out with hyphens ("roblox-com-users-...-profile"), which is a costume.
   || p.path.split('/').some((s) => { const w = s.toLowerCase().split('-'); return !w.some((x) => /^(www|com|net|org)$/.test(x)) && w.filter((x) => /^[a-z]+$/.test(x)).length >= 4; });
+
+// Who a link was made for, when all that follows its "#" is an email address: { hidden, domain } or null. The part
+// after "#" never reaches the site's server; a sign-in copy reads it to fill in the victim's address. "hidden": the
+// address is written in base64, which only keeps a person or a mail filter from seeing it.
+const RECIPIENT = /^(?:(?:email|login|user|account)=)?[a-z0-9._%+-]{1,64}@([a-z0-9.-]{1,190}\.[a-z]{2,24})$/i;
+function recipient(p) {
+  const at = p.url.indexOf('#');
+  if (at < 0 || p.url.length - at > 400) return null;
+  const text = decoded(p.url.slice(at + 1)).replace(/^[/?!]+/, '');
+  let m = RECIPIENT.exec(text);
+  if (m) return { hidden: false, domain: m[1].toLowerCase() };
+  if (!/^[a-z0-9+/_-]{8,}={0,2}$/i.test(text)) return null;
+  try { m = RECIPIENT.exec(atob(text.replace(/-/g, '+').replace(/_/g, '/'))); } catch { return null; }
+  return m ? { hidden: true, domain: m[1].toLowerCase() } : null;
+}
+const SIGN_IN = /(?:^|[./_-])(?:sign-?in|log-?in|verify|unlock|reauth|oauth|password|webmail|re-?activate)(?:[./_-]|$)/i;
+// A folder nobody chose ("qyjb88m5"): letters and digits changing places twice or more. Not "chapter10" or "2024".
+const randomFolder = (path) => path.split('/').some((s) => s.length >= 8 && /^[a-z0-9]+$/i.test(s) && (s.match(/[a-z](?=\d)|\d(?=[a-z])/gi) || []).length >= 2);
+
 const LINK_CHECKS = [
   { id: 'U59', group: 'Impersonation', threat: 'scam', title: 'Account and invite links use the service’s own address',
     run: ({ p, brand }) => {
@@ -113,14 +133,23 @@ const LINK_CHECKS = [
       return pass('No disguised download name');
     } },
 
-  { id: 'U64', group: 'Wording', threat: 'scam', title: 'A shared sign-in page does not carry a hidden recipient',
+  { id: 'U64', group: 'Wording', threat: 'scam', title: 'A sign-in page does not carry a hidden recipient',
     run: ({ p, knowledge }) => {
-      if (!knowledge.userContent || !p.url.includes('#') || aboutPage(p)
-        || !/(?:^|[./_-])(?:sign-?in|log-?in|verify|unlock|reauth|password|webmail|re-?activate)(?:[./_-]|$)/i.test(decoded(p.path))) return pass('No targeted sign-in on a shared page');
-      const fragment = decoded(p.url.slice(p.url.indexOf('#') + 1));
-      return /^(?:(?:email|login|user|account)=)?[a-z0-9._%+-]{1,64}@[a-z0-9.-]{1,190}\.[a-z]{2,24}$/i.test(fragment)
-        ? fail(40, 'A sign-in page on shared hosting has a recipient address tucked into the end of its link')
-        : pass('No recipient in the sign-in link');
+      const none = pass('No recipient in the sign-in link');
+      if (!p.url.includes('#') || aboutPage(p) || (knowledge.wellKnown && !knowledge.userContent)) return none;
+      const to = recipient(p);
+      // A school's or a company's own webmail opening its own member's mailbox.
+      if (!to || to.domain === p.registrable || to.domain.endsWith(`.${p.registrable}`)) return none;
+      const path = decoded(p.path);
+      const shared = knowledge.userContent;
+      const signIn = SIGN_IN.test(path) || (!shared && SIGN_IN.test(p.host));
+      if (shared && signIn) return fail(40, 'A sign-in page on shared hosting has a recipient address tucked into the end of its link');
+      // Newsletters put the reader's address in the links that end a subscription.
+      const random = randomFolder(path) && !/unsub|opt-?out|preferences|subscri/i.test(path);
+      if (!signIn && !random) return none;
+      if (to.hidden || (signIn && random)) return fail(40, `${signIn ? 'A sign-in page' : 'A page under a random name'} has ${to.hidden ? 'a disguised' : 'a'} recipient address tucked into the end of its link`);
+      // A sign-in page that fills in the reader's address is also how some honest apps work: a note.
+      return warn(28, 'The link ends in a recipient address, so the page is already filled in for one person');
     } }
 ];
 

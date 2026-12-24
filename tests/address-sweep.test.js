@@ -2,6 +2,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { scanAddress, _test: { checksOf } } = require('../server/lib/scan/offline');
+const { linkSignal } = require('../server/lib/scan/link-checks');
 
 // The fast check on the address alone, as the app runs it on any address its lists know nothing about. Every
 // address below is made up for this test in the shape of a group of misses from the "Evaluate detection" run
@@ -61,7 +62,26 @@ const CAUGHT = [
   ['https://1234567.eu9.myftpupload.com/abcCss/abc/k.html', 'U56'],
   // "gov" glued to the words of Brazil's tax-number debt messages.
   ['https://www.govpendenciaqainel.org/', 'U33'],
-  ['https://govregularizaqainel.org/', 'U33']
+  ['https://govregularizaqainel.org/', 'U33'],
+  // 1.23.1: a courier's, bank's or payment service's exact name in front of an unrelated domain, or as a free page's
+  // whole name; a service's name joined to a sign-in word, or in front with something else wrong too.
+  ['https://couriersplease.qwzrtel.example/', 'U23'],
+  ['https://seur.qwzrtel.example/', 'U23'],
+  ['https://bbva.clientes.qwzrtel.example/inicio', 'U23'],
+  ['http://airbnb.qwzrtel77.workers.dev/help/topic/9', 'U23'],
+  ['https://nubank77.netlify.app/', 'U22'],
+  ['https://uber-login.example/', 'U22'],
+  ['https://verify-bitget.example/', 'U22'],
+  // An email address after the "#", in code or not, on a sign-in address or under a random folder.
+  ['https://webmail-oauth.qwzrtel.example/yuin/auth10000001/abc#cmVhZGVyQG1haWwuZXhhbXBsZQ==', 'U64'],
+  ['https://garden.example/x7k2m9qa/#cmVhZGVyQG1haWwuZXhhbXBsZQ', 'U64'],
+  ['https://garden.example/login/x7k2m9qa/#reader@mail.example', 'U64'],
+  ['https://garden.website/s/x7k2m9qa/#reader@mail.example', 'U64'],
+  // A page in WordPress's admin folder with the reader's address on it; a program under Cloudflare's made-up name; a
+  // rented server's factory name.
+  ['https://garden.example/wp-admin/shared-index.html?ref=reader@mail.example', 'U41'],
+  ['http://calm-river-ab12.77qz.workers.dev/manage/', 'U56'],
+  ['https://4.3.2.1.host.secureserver.net/pages/', 'U56']
 ];
 
 // Honest neighbours of each rule: the same platforms, words and shapes used the ordinary way.
@@ -99,6 +119,27 @@ test('address shapes the evaluation missed are caught, by the rule written for e
   }
 });
 
+test('one weak sign is a note, not a warning', () => {
+  const noted = (url, id) => {
+    assert.ok(fired(url).includes(id), `${url} should note ${id} (${fired(url).join(', ')})`);
+    assert.equal(flagged(url), false, url);
+  };
+  noted('https://airbnb.turnover-cleaning.example/', 'U23');
+  noted('https://airbnb.vercel.app/', 'U22');
+  noted('https://calendar.example/sign-in#friend@campus.example', 'U64');
+  noted('https://garden.example/wp-admin/shared-index.html', 'U41');
+  noted('https://bold-frost-1a2b.acme-tools.workers.dev/', 'U56');
+});
+
+test('the reason for a hidden recipient never shows the address, and the browser companion warns by the same rule', () => {
+  const hidden = 'https://webmail-oauth.qwzrtel.example/a/b#cmVhZGVyQG1haWwuZXhhbXBsZQ==';
+  const c = checksOf(hidden).find((x) => x.id === 'U64');
+  assert.doesNotMatch(c.detail, /reader|mail\.example|cmVh/);
+  assert.equal(linkSignal(hidden).id, 'U64');
+  assert.equal(linkSignal('https://calendar.example/sign-in#friend@campus.example'), null, 'a note is not a warning there either');
+  for (const broken of ['https://a.example/login#%%%', 'https://a.example/login#====', 'https://a.example/login#AAAAAAAAA', `https://a.example/login#${'A'.repeat(3000)}`]) assert.equal(linkSignal(broken), null, broken.slice(0, 40));
+});
+
 test('the honest neighbours of those rules are left alone', () => {
   for (const url of HONEST) assert.equal(scanAddress(url).overall.badge, null, `${url} (${fired(url).join(', ')})`);
 });
@@ -107,6 +148,7 @@ test('the honest sites the evaluation measures are still left alone', () => {
   const urls = [
     ...require('../scripts/evaluate-sites.json').map((h) => `https://${h}/`),
     ...require('../scripts/evaluate-pages.json'),
+    ...require('../scripts/evaluate-freehost-shapes.json'),
     ...require('../scripts/evaluate-lookalikes.json').map((x) => x.url)
   ];
   for (const url of urls) assert.equal(scanAddress(url).overall.badge, null, `${url} (${fired(url).join(', ')})`);

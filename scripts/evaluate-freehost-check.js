@@ -4,7 +4,7 @@
  * person's computer. These are honest sites: an address counts when a plain request for its front page is answered with
  * a page (2xx after redirects). A free host answers an unknown name with 404 or a "not found" page, so a name from
  * memory that was never a real project drops out. scripts/evaluate-freehost-shapes.json is not checked: it holds made-up
- * names in the platforms' own preview shapes, kept to score, never claimed to exist.
+ * names in shapes honest links have, kept to score, never claimed to exist.
  *
  *   node scripts/evaluate-freehost-check.js     prints survivors and the dead; exits 1 when any address is dead
  */

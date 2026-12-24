@@ -23,7 +23,8 @@ function honestSets() {
     pages: read('evaluate-pages.json'),
     lookalikes: read('evaluate-lookalikes.json').map((x) => x.url),
     freehost: read('evaluate-freehost.json'),
-    // Made-up names in the platforms' own preview shapes (not claimed to exist; see evaluate-freehost-check.js).
+    // Made-up names in shapes honest links have (not claimed to exist; see evaluate-freehost-check.js): the platforms' own
+    // previews, companies' spaces on business platforms, practice projects, student numbers, addresses after the "#".
     shapes: read('evaluate-freehost-shapes.json')
   };
 }

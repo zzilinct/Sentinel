@@ -38,7 +38,7 @@ const KIT_FILES = {
 };
 
 // Brands most often impersonated, with every domain they really own.
-const PROTECTED_BRANDS = require('./brands').BRANDS;
+const { BRANDS: PROTECTED_BRANDS, COPIED_NAMES, SHARED_NAMES } = require('./brands');
 
 // Words that carry real signal inside a hostname (in a path they are far more common).
 const HOST_KEYWORDS = {
@@ -205,7 +205,9 @@ const FREE_HOSTING = [
   'eu.cc', 'us.cc', 'iceiy.com', 'zya.me', 'hstn.me', 'free.nf', 'xo.je', 'fwh.is', 'campaign-archive.com', 'list-manage.com',
   'rs6.net', 'sendgrid.net', 'awstrack.me', 'app.link', 'mockplus.com',
   // GoDaddy's temporary addresses for WordPress sites that have no name of their own yet.
-  'myftpupload.com'
+  'myftpupload.com',
+  // Pages on IPFS, one free name each.
+  '4everland.app'
 ];
 
 // Web archives. Their paths are other sites' addresses, and they hold copies of pages that are on the lists.
@@ -268,7 +270,10 @@ const TENANT_PLATFORMS = [
   'slack.com', 'zoom.us', 'webex.com', 'box.com', 'sharepoint.com', 'workday.com', 'myworkdayjobs.com',
   'greenhouse.io', 'lever.co', 'bamboohr.com', 'status.io', 'statuspage.io', 'helpscoutdocs.com', 'intercom.help',
   'gitbook.io', 'readme.io', 'docebosaas.com', 'thinkific.com', 'teachable.com', 'kajabi.com', 'ukg.net',
-  'successfactors.com', 'sapsf.com', 'oraclecloud.com', 'custhelp.com', 'desk.com', 'hubspotpagebuilder.com'
+  'successfactors.com', 'sapsf.com', 'oraclecloud.com', 'custhelp.com', 'desk.com', 'hubspotpagebuilder.com',
+  // Surveys, hiring, training and parcel tracking bought by companies ("netflix.eightfold.ai", "dhl.aftership.com").
+  'qualtrics.com', 'medallia.com', 'avature.net', 'taleo.net', 'icims.com', 'smartrecruiters.com', 'eightfold.ai', 'csod.com',
+  'egnyte.com', 'pagerduty.com', 'uservoice.com', 'staffbase.com', 'cventevents.com', 'aftership.com'
 ];
 
 const DEFAULT_ALLOWLIST = [
@@ -337,7 +342,7 @@ const SCAM_KITS = [
 const OFFICIAL_ON_PLATFORMS = { 'googleblog.blogspot.com': 'google' };
 
 module.exports = {
-  OFFICIAL_ON_PLATFORMS, MULTI_SUFFIXES, RISKY_TLDS, KIT_FILES, ARCHIVES, PROTECTED_BRANDS, HOST_KEYWORDS, PATH_KEYWORDS, NOT_LOOKALIKES, FOREIGN_WORDS,
+  OFFICIAL_ON_PLATFORMS, MULTI_SUFFIXES, RISKY_TLDS, KIT_FILES, ARCHIVES, PROTECTED_BRANDS, COPIED_NAMES, SHARED_NAMES, HOST_KEYWORDS, PATH_KEYWORDS, NOT_LOOKALIKES, FOREIGN_WORDS,
   TECH_SUPPORT_WORDS, DELIVERY_WORDS, GOV_WORDS, URL_SHORTENERS, CLICK_TRACKERS, FREE_HOSTING, DYNAMIC_DNS, OBJECT_STORAGE,
   CRYPTOMINER_HOSTS, EXECUTABLE_EXT, MACRO_DOC_EXT, ARCHIVE_EXT, DOC_EXT, FREE_MAIL_PROVIDERS,
   DEFAULT_ALLOWLIST, SEED_BLOCKLIST, SCAM_KITS, PATH_HOSTING, TENANT_PLATFORMS

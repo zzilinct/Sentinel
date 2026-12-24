@@ -222,6 +222,28 @@ const BRANDS = [
 
 ];
 
+/*
+ * More names scammers borrow, each with the company's own site. Matched only as the exact, whole label ("seur" in
+ * "seur.example.com"; checklist.js, borrowedName): never by near spelling, inside another word, in a path or in an
+ * email. So a name with many domains of its own, or with an honest trade around it, can be guarded here without a
+ * complete domain list. Coined names only: no label an ordinary site would pick (booking, orange, target).
+ *   COPIED_NAMES   couriers, banks, payment and second-hand sites: nobody else has a reason to put the name in front
+ *   SHARED_NAMES   services other companies and students also name pages after: a note, unless something else is wrong too
+ */
+const COPIED_NAMES = {
+  couriersplease: 'couriersplease.com.au', seur: 'seur.com', chronopost: 'chronopost.fr', colissimo: 'laposte.fr',
+  mondialrelay: 'mondialrelay.fr', postnord: 'postnord.com', inpost: 'inpost.pl', singpost: 'singpost.com', anpost: 'anpost.com',
+  allegrolokalnie: 'allegrolokalnie.pl', leboncoin: 'leboncoin.fr', vinted: 'vinted.com', wallapop: 'wallapop.com',
+  nubank: 'nubank.com.br', bbva: 'bbva.com', caixabank: 'caixabank.es', bradesco: 'bradesco.com.br', bancolombia: 'bancolombia.com',
+  bnpparibas: 'bnpparibas.com', intesasanpaolo: 'intesasanpaolo.com', rabobank: 'rabobank.com', abnamro: 'abnamro.nl',
+  postfinance: 'postfinance.ch', klarna: 'klarna.com', payoneer: 'payoneer.com', skrill: 'skrill.com',
+  paysafecard: 'paysafecard.com', midasbuy: 'midasbuy.com'
+};
+const SHARED_NAMES = {
+  airbnb: 'airbnb.com', uber: 'uber.com', ubereats: 'ubereats.com', vodafone: 'vodafone.com', swisscom: 'swisscom.ch',
+  upwork: 'upwork.com', uniswap: 'uniswap.org', pancakeswap: 'pancakeswap.finance', bitget: 'bitget.com'
+};
+
 // Banks, payment services and exchanges among the brands above, and big banks with no entry of their own (a brand
 // entry also drives lookalike detection, so these are only named here). One list for every place that needs to know
 // "this is where money moves": the tech-support scam shield's bank warning in the Windows app.
@@ -234,4 +256,4 @@ const MONEY_DOMAINS = [...new Set([
   'rbcroyalbank.com', 'bmo.com', 'cibc.com', 'nationwide.co.uk', 'halifax.co.uk', 'starlingbank.com', 'anz.com.au', 'nab.com.au'
 ])];
 
-module.exports = { BRANDS, MONEY_DOMAINS };
+module.exports = { BRANDS, COPIED_NAMES, SHARED_NAMES, MONEY_DOMAINS };
