@@ -246,7 +246,11 @@ public class Glide {
   // The rows of the screen the page's search box stands in, and the same in the band: they are left out of every copy, so
   // nothing typed there is ever looked at. Known whenever the page is read at rest; none while the box is out of view.
   static int boxTop, boxEnd; static int hole0, hole1;
-  public static void Without(int top, int end) { lock (gate) { boxTop = top; boxEnd = end; } }
+  // whole: the page has drawn its box anew and it is not found yet, so the bar it stands in is left out whole. The pixels
+  // cannot tell where such a bar ends, or that it went: it counts as standing until the page is read again (Learn).
+  static bool boxBar; static volatile bool holeBar;
+  public static void Without(int top, int end) { Without(top, end, false); }
+  public static void Without(int top, int end, bool whole) { lock (gate) { boxTop = top; boxEnd = end; boxBar = whole; } }
   [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
   [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
   [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int fx, int fy, uint how);
@@ -321,6 +325,7 @@ public class Glide {
   // up: the page is on its way up, which is when a bar comes back. On the way down the first look at a bar is only the first
   // look: Google's header is 139 px at the page's top and a bar of 73 px from the first notch on.
   public static void Learn(int rows, bool jumped, bool up) {
+    if (holeBar && rows < hole1) rows = hole1;
     if (rows < 0 || rows < bar && jumped) return;
     bool coming = up && rows >= was + 6;
     was = rows;
@@ -507,7 +512,7 @@ public class Glide {
       try {
         int x, y, w, h;
         int top, end;
-        lock (gate) { x = rx; y = ry; w = rw; h = rh; top = Math.Max(0, boxTop - ry); end = Math.Min(rh, boxEnd - ry); }
+        lock (gate) { x = rx; y = ry; w = rw; h = rh; top = Math.Max(0, boxTop - ry); end = Math.Min(rh, boxEnd - ry); holeBar = boxBar && end > top; }
         if (end <= top) top = end = 0;
         if (!Enabled || w < 16 || h < 120) {
           if (fast) { timeEndPeriod(1); fast = false; }
@@ -770,11 +775,20 @@ function Column($links) {
 $boxCond = New-Object System.Windows.Automation.OrCondition(
   (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)),
   (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ComboBox)))
-$barEl = $null; $boxEl = $null; $barTries = 0
+$barEl = $null; $boxEl = $null; $barTries = 0; $barAsked = 0; $barLow = 0
+# Where one of the two is now; nothing when the page has let go of it.
+function Stands($el) {
+  try { if ($el) { $b = $el.Current.BoundingRectangle; if (-not [double]::IsInfinity($b.Height) -and $b.Width -ge 1 -and $b.Height -ge 1) { return $b } } } catch { }
+  return $null
+}
 function BarBottom {
   $low = [int]$r.Top; $third = $r.Top + $r.Height * 0.3
-  if (-not $script:barEl -and $script:barTries -lt 3) {
-    $script:barTries++
+  $box = Stands $script:boxEl
+  if ($script:boxEl -and -not $box) { $script:boxEl = $null; $script:barTries = 0 }
+  if ($script:barEl -and -not (Stands $script:barEl)) { $script:barEl = $null; $script:barTries = 0 }
+  # Looked for at three reads, and every 10 s from then on: a page may draw it late, or draw it again.
+  if (-not ($script:boxEl -and $script:barEl) -and ($script:barTries -lt 3 -or [Environment]::TickCount - $script:barAsked -ge 10000)) {
+    $script:barTries++; $script:barAsked = [Environment]::TickCount
     try {
       $bs = $docCache.Activate()
       try { $boxes = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $boxCond) } finally { $bs.Dispose() }
@@ -792,9 +806,16 @@ function BarBottom {
         $first = $walker.GetParent($first)
       }
     } catch { }
+    $box = Stands $script:boxEl
   }
-  try { $er = if ($script:boxEl) { $script:boxEl.Current.BoundingRectangle }; if ($er -and -not [double]::IsInfinity($er.Height) -and $er.Bottom -gt $r.Top -and $er.Top -lt $r.Bottom) { [Glide]::Without([int][Math]::Floor($er.Top), [int][Math]::Ceiling($er.Bottom)) } else { [Glide]::Without(0, 0) } } catch { $script:boxEl = $null; [Glide]::Without(0, 0) }
-  if ($script:barEl) { try { $er = $script:barEl.Current.BoundingRectangle; if (-not [double]::IsInfinity($er.Height) -and $er.Bottom -gt $r.Top -and $er.Bottom -le $third) { $low = [int]$er.Bottom; [Glide]::Whole($low) } } catch { $script:barEl = $null } }
+  $bar = Stands $script:barEl
+  if ($bar -and $bar.Bottom -le $third) { $script:barLow = [int]$bar.Bottom }
+  # The bar and the box in it both gone, and three looks found no other: this page has none now.
+  elseif (-not $bar -and -not $box -and $script:barTries -ge 3) { $script:barLow = 0 }
+  if ($box) {
+    if ($box.Bottom -gt $r.Top -and $box.Top -lt $r.Bottom) { [Glide]::Without([int][Math]::Floor($box.Top), [int][Math]::Ceiling($box.Bottom)) } else { [Glide]::Without(0, 0) }
+  } elseif ($script:barLow -gt $r.Top) { $low = $script:barLow; [Glide]::Without([int]$r.Top, $low, $true) } else { [Glide]::Without(0, 0) }
+  if ($bar -and $bar.Bottom -gt $r.Top -and $bar.Bottom -le $third) { $low = [int]$bar.Bottom; [Glide]::Whole($low) }
   return [Math]::Max($low, [Glide]::Top)
 }
 # What scrolls the message list: the nearest part of the page around a row that can scroll up and down.
@@ -1112,7 +1133,7 @@ while ($true) {
   }
   $winKey = "$h|$([int]$r.X)|$([int]$r.Y)|$([int]$r.Width)|$([int]$r.Height)|$isPrivate"
   if ($winKey -ne $lastWin) {
-    $lastWin = $winKey; $forceRead = $true; $banded = $false; $known = @{}; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; [Glide]::NewPage($url -match $search); $changedAt = $tick
+    $lastWin = $winKey; $forceRead = $true; $banded = $false; $known = @{}; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); $changedAt = $tick
     Write-Output (@{ win = @{ browser = $fname; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; private = [bool]$isPrivate } } | ConvertTo-Json -Compress)
   }
 
@@ -1122,7 +1143,7 @@ while ($true) {
   $payKind = if ($title -match $payCrypto) { 'crypto' } elseif ($title -match $payGift -and $title -notmatch $payNotGift) { 'gift' } else { '' }
   $key = $fname + '|' + $url + '|' + $pay + '|' + $payKind
   if ($key -ne $last) {
-    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; [Glide]::NewPage($url -match $search); $hidden = @{}; $known = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
+    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); $hidden = @{}; $known = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
     Write-Output (@{ browser = $fname; url = $url; private = [bool]$isPrivate; search = [bool]($url -match $search); pay = $pay; paykind = $payKind } | ConvertTo-Json -Compress)
   }
 
