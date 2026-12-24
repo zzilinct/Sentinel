@@ -24,7 +24,7 @@
  * scatter(name) (the change of colour in which it falls to pieces and rises again), busy() and points(n).
  */
 import {
-  WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, MeshPhysicalMaterial, Color, Group, Mesh, PlaneGeometry,
+  WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, MeshPhysicalMaterial, Color, Group, Mesh,
   MeshBasicMaterial, AdditiveBlending, CanvasTexture, SpriteMaterial, Sprite, SRGBColorSpace, AgXToneMapping, DoubleSide, Box3,
   Points, BufferGeometry, BufferAttribute, DynamicDrawUsage, ShaderMaterial, Matrix4, Matrix3, Vector3, NeutralToneMapping,
   OrthographicCamera, WebGLRenderTarget, BoxGeometry, BackSide, HalfFloatType
@@ -194,20 +194,26 @@ function glowTexture() {
 /*
  * The masks are open shells, and through the eyes and the mouth one saw the page: on the light theme, paper. Each opening
  * has a dark sheet, buried in the wall around it (scripts/mask3d/lining.js), so the mask is dark inside from every side.
- * Drawn after the metal and leaving no depth, so what glows inside the hero (drawn after it) still shows through the eyes.
+ * In the hero the eyes' own two sheets are lit instead (glow): light that fills the eyes from every side, and only them.
  * fades: a mask of particles, whose sheets go while its grains fall.
  */
 const DARK = 0x0a0806;
 const sheets = new Map();
-function lining(geom, fades) {
+function lining(geom, fades, glow) {
   const name = LINING[geom] ? geom : 'scam';
   if (!sheets.has(name)) {
     const g = new BufferGeometry();
     g.setAttribute('position', new BufferAttribute(new Float32Array(LINING[name].p.map((v) => v / 1000)), 3));
-    g.setIndex(LINING[name].i);
+    // The eyes first (every opening above the middle), so that they can be drawn with their own material.
+    const { p, i } = LINING[name], eye = [], rest = [];
+    for (let k = 0; k < i.length; k += 3) (p[i[k] * 3 + 1] > 0 ? eye : rest).push(i[k], i[k + 1], i[k + 2]);
+    g.setIndex(eye.concat(rest));
+    g.addGroup(0, eye.length, 0);
+    g.addGroup(eye.length, rest.length, 1);
     sheets.set(name, g);
   }
-  const mesh = new Mesh(sheets.get(name), new MeshBasicMaterial({ color: DARK, side: DoubleSide, toneMapped: false, depthWrite: false, transparent: fades }));
+  const dark = new MeshBasicMaterial({ color: DARK, side: DoubleSide, toneMapped: false, depthWrite: false, transparent: fades });
+  const mesh = new Mesh(sheets.get(name), glow ? [glow, dark] : dark);
   mesh.renderOrder = 1;
   return mesh;
 }
@@ -676,7 +682,9 @@ async function build(el) {
       if (baked && baked.aoMap && !material.aoMap) material.aoMap = baked.aoMap;
       o.material = material;
     });
-    const dark = lining(geom, points);
+    // Light inside the hero, seen through its eyes and always lit, brighter as it watches.
+    const glowMat = el.hasAttribute('data-eyes') ? new MeshBasicMaterial({ color: 0xffc83a, side: DoubleSide, toneMapped: false, depthWrite: false }) : null;
+    const dark = lining(geom, points, glowMat);
     if (!points) m.add(dark);
     holder.add(m);
     B.load = since(B.t0);
@@ -689,19 +697,13 @@ async function build(el) {
       m.position.sub(box.getCenter(new Vector3()));
       fallSize = Math.max(...box.getSize(new Vector3()).toArray().slice(0, 2));
     }
-    if (el.hasAttribute('data-eyes')) {
-      // Light inside the mask, seen through its eyes; and a glow over each eye, always lit and brighter as it watches.
-      // The light is drawn last and over the metal's inside, so the eyes read clearly against a bright finish.
-      const glowMat = new MeshBasicMaterial({ color: 0xffc83a, side: DoubleSide, toneMapped: false });
-      const inner = new Mesh(new PlaneGeometry(1.25, 0.34), glowMat);
-      inner.position.set(0, 0.2, 0.2);
-      inner.renderOrder = 2;   // over the dark inside
-      holder.add(inner);
+    if (glowMat) {
+      // And a glow over each eye.
       const tex = glowTexture();
       const halos = [-0.36, 0.36].map((x) => {
         const s = new Sprite(new SpriteMaterial({ map: tex, blending: AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, toneMapped: false }));
         // Drawn over the metal: the eyes glow from any angle, not only when the mask faces the camera.
-        s.renderOrder = 3;
+        s.renderOrder = 2;
         s.position.set(x, 0.2, 0.64);
         s.scale.set(0.7, 0.46, 1);
         holder.add(s);
