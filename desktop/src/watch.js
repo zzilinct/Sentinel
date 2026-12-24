@@ -723,6 +723,13 @@ function Near($b, $like, $box) {
   if ([Math]::Abs($b.X - $like.X) -gt 2 -or [Math]::Abs($b.Width - $like.Width) -gt 2 -or $b.Height -lt 16 -or $b.Height -gt 220) { return $false }
   return ($b.Bottom -le $box.Top + 2 -and $b.Bottom -gt $box.Top - $box.Height) -or ($b.Top -ge $box.Bottom - 2 -and $b.Top -lt $box.Bottom + $box.Height)
 }
+# A read that found everything where the last one did. A page that drew its rows again in place has let go of the link it was
+# followed by: the same one of this read takes over, at the same place (until 1.23.2 nothing did: the next scroll was not
+# followed, and every pass read the whole page).
+function SameAgain {
+  if (-not $script:anchor -and $firstEl) { $script:anchor = $firstEl; $script:anchorX = $fx; $script:anchorY = $fy; $script:anchorName = $fn; $script:lastDx = 0; $script:lastDy = 0 }
+  if ($rest -and ($glideOff -or $moved -or $wasOwed)) { $script:lastDy = 0; [Glide]::Right($readP); Shifted 'settle' }
+}
 function Resting { $n = [Environment]::TickCount; return ($n - [Glide]::LastMove) -ge 700 -and ($n - [Wheel]::LastWheel) -ge 300 }
 function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Glide]::Enabled = $false } catch { }; $script:owed = $false; $script:hoverEl = $null; $script:hoverTried = ''; $script:hoverAsks = 0; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
 while ($true) {
@@ -1127,7 +1134,7 @@ while ($true) {
         $bx = [int][Math]::Max($r.Left, $column[0].x); $by = [int]$r.Top
         try { [Glide]::Region($bx, $by, [int][Math]::Min(160, $r.Right - $bx), [int]($r.Bottom - $by)) } catch { }
       }
-    } elseif ($rest -and ($glideOff -or $moved -or $wasOwed)) { $lastDy = 0; [Glide]::Right($readP); Shifted 'settle' }
+    } else { SameAgain }
     # A heavy page must not make the reader spin: rest at least twice as long as the read took.
     if ($sw.ElapsedMilliseconds * 2 -gt $pause) { $pause = [int][Math]::Min(3000, $sw.ElapsedMilliseconds * 2) }
     # A light page is read more often, so marks arrive sooner and keep up with scrolling.
@@ -1214,7 +1221,7 @@ while ($true) {
       # The pixels follow the message list itself (its senders' column). Left to the last results page's band, they
       # watched the wrong part of the screen.
       if ($list.Count -and ($rest -or -not $banded)) { $banded = $true; try { [Glide]::Region([int]$list[0].x, [int]$clipTop, 160, [int]($clipBottom - $clipTop)) } catch { } }
-    } elseif ($rest -and ($glideOff -or $moved -or $wasOwed)) { $lastDy = 0; [Glide]::Right($readP); Shifted 'settle' }
+    } else { SameAgain }
     if ($sw.ElapsedMilliseconds * 2 -gt $pause) { $pause = [int][Math]::Min(3000, $sw.ElapsedMilliseconds * 2) }
   }
 }

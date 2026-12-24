@@ -304,6 +304,20 @@ test('a read is still placed when the row that was followed now holds another em
   assert.match(script, /-and \[string\]\$anchor\.Current\.Name -cne \$anchorName\) \{/, 'and its new place is never said as the page\'s');
 });
 
+test('rows drawn again in place are followed on: the read that finds nothing new still takes a new row to follow', WINDOWS, () => {
+  const out = reader(`
+    ${fn('Shifted')}
+    ${fn('SameAgain')}
+    $anchor = $null; $firstEl = 'the new row'; $fx = 12; $fy = 340; $fn = 'its words'; $anchorX = 12; $anchorY = 340; $anchorName = 'its words'; $lastDx = 3; $lastDy = -40; $readP = 5000
+    $rest = $true; $glideOff = $false; $moved = $false; $wasOwed = $true
+    SameAgain; "$anchor $anchorY $lastDx $lastDy $([Glide]::Total)"
+    $firstEl = 'another'; $wasOwed = $false; SameAgain; "$anchor"
+    $anchor = $null; $rest = $false; $lastDy = -40; SameAgain; "$anchor $lastDy"`);
+  assert.match(out[0], /"p":5000,.*"settle":1/);
+  assert.deepEqual(out.slice(1), ['the new row 340 0 0 5000', 'the new row', 'another 0'], 'one that is still there is kept');
+  assert.equal(script.match(/\} else \{ SameAgain \}/g).length, 2, 'results and messages alike');
+});
+
 test('a result that has just left the view keeps its mark for the way back, unless the page around it changed', () => {
   const { stillNear } = require('../desktop/src/watch.js')._test;
   const clip = { top: 100, bottom: 600 };

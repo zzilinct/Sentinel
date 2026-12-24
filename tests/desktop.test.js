@@ -884,7 +884,8 @@ test('marks move with the wheel the moment it turns, and only while there are ma
 test('a movement only the pixels saw is undone: once the page is still, the marks are where its links are', () => {
   const s = watch._test.SCRIPT;
   assert.ok(s.includes('$needRead = $forceRead -or $moved -or $glideOff'), 'pixels the links never followed: read again at once');
-  assert.equal((s.match(/\} elseif \(\$rest -and \(\$glideOff -or \$moved -or \$wasOwed\)\) \{ \$lastDy = 0; \[Glide\]::Right\(\$readP\); Shifted 'settle' \}/g) || []).length, 2, 'results pages and inboxes both say where the links really are');
+  assert.match(s, /if \(\$rest -and \(\$glideOff -or \$moved -or \$wasOwed\)\) \{ \$script:lastDy = 0; \[Glide\]::Right\(\$readP\); Shifted 'settle' \}/);
+  assert.equal((s.match(/\} else \{ SameAgain \}/g) || []).length, 2, 'results pages and inboxes both say where the links really are');
   assert.match(s, /if \(\$list\.Count -and \(\$rest -or -not \$banded\)\) \{ \$banded = \$true; try \{ \[Glide\]::Region\(\[int\]\$list\[0\]\.x/, 'an inbox is followed by its own message list');
   // The trace records where the marks came to rest: the last F line says one place twice.
   const still = overlaySandbox({ trace: true });
