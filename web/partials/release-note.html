@@ -1,23 +1,65 @@
-<!-- Generated from changelog/1.22.10.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.22.10">
+<!-- Generated from changelog/1.23.0.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.23.0">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.22.10 Argus</h2>
-    <p class="relnote__lead">Presses that land, and an installer that waits.</p>
+    <h2 id="relnote-title">New in Sentinel 1.23.0 Argus</h2>
+    <p class="relnote__lead">Stops a virus that is already running, and a much calmer look.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
       <div class="relnote__groups">
         <section>
-          <h3>Website and app</h3>
+          <h3>Windows app, viruses</h3>
           <ul>
-            <li>A press made while the page change animation played was lost. It now reaches the new page. The look is unchanged.</li>
+            <li>New programs are checked as they start. A known virus is closed and moved to quarantine, and a suspicious program waits while Sentinel asks you.</li>
+            <li>Ransomware guard: a program that starts scrambling your files is paused, and you are asked what to do. In our tests it caught 30 of 30, and none of 15 ordinary programs set it off.</li>
+            <li>The first files are always lost: usually 6 to 10, and up to 103 of 400 with the fastest test program.</li>
+            <li>Up to three small hidden decoy files sit in Documents, Pictures and Desktop. They go when you switch the guard off or uninstall.</li>
+            <li>If a dangerous program had already finished before it was recognised, Sentinel says so and gives the steps to take.</li>
+            <li>Known viruses are recognised however many files arrive in an hour. Before, checks stopped after 300 an hour.</li>
           </ul>
         </section>
         <section>
-          <h3>Windows installer</h3>
+          <h3>What the new guards cannot do</h3>
           <ul>
-            <li>The installer now waits, up to 2 minutes, until Sentinel's program file is free before replacing it. Before, a leftover process could be missed and going back to the last good version did not take.</li>
-            <li>In a silent update, if the file never becomes free, the installer changes nothing.</li>
+            <li>A program running as administrator is named, not paused.</li>
+            <li>A very short program can finish before it is noticed: 7 of 20 in one test, 13 of 20 in another. The check when a file arrives still comes first.</li>
+            <li>Very slow damage, and damage to files made in the last two minutes, can be missed.</li>
+            <li>The first start of a program Sentinel has not seen takes a little longer: usually about 0.05 seconds, 1.4 seconds at worst in our tests.</li>
+            <li>They are not tested on Windows 10 or with games that use anti-cheat. Keep Windows Security on.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Threat lists</h3>
+          <ul>
+            <li>Our largest list of known scam sites moved to a new address on 21 or 22 December, and Sentinel could no longer load it. It is back, with about 393,000 sites.</li>
+            <li>A new install no longer holds up the whole computer while the lists load. Before, files froze for up to 25 seconds at a time on our slowest test machines.</li>
+            <li>Loading the lists takes less memory.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Live scanning</h3>
+          <ul>
+            <li>Dangerous results now say Danger or Warning next to the title, each with its own shape, so colour is not the only sign.</li>
+            <li>The corner mask folds into a small dot when there is nothing to tell you.</li>
+            <li>Warning cards start with what to do.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Website</h3>
+          <ul>
+            <li>The first screen says what Sentinel does and lets you try it. Nothing covers the mask any more.</li>
+            <li>Most animations are gone. The ones that stay move on curves, faster in the middle and slower at the ends.</li>
+            <li>The section where you pushed masks around is replaced by one ordinary message whose mask you take off.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>App</h3>
+          <ul>
+            <li>The Overview starts with whether you are protected, then one box to paste anything into.</li>
+            <li>On the Free plan, it says exactly what is and is not covered.</li>
+            <li>Answers and the first thing to do come into view by themselves.</li>
+            <li>Presses made while the colour or theme changes are no longer lost, and the side bar no longer moves while a page loads.</li>
+            <li>Browser checkup reads the newest version of an add-on when it has versions such as 1.9 and 1.10.</li>
           </ul>
         </section>
       </div>

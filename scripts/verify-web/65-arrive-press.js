@@ -137,7 +137,8 @@ module.exports = async function checkArrivePress() {
       const now = await photo('after');
       const at = await ev('scrollY');
       let gone = 0;
-      for (let y = 15; y < 78; y++) for (let x = 95; x < 1330; x++) if (Math.abs(rest.px[(y * rest.w + x) * rest.bpp + 1] - now.px[(y * now.w + x) * now.bpp + 1]) > 24) gone++;
+      // From its links on: a chapter's large mask passes behind the left end of the bar and shows through it (run 51477746014).
+      for (let y = 15; y < 78; y++) for (let x = 480; x < 1330; x++) if (Math.abs(rest.px[(y * rest.w + x) * rest.bpp + 1] - now.px[(y * now.w + x) * now.bpp + 1]) > 24) gone++;
       const presses = [];
       for (let n = 0; n < 8 && !presses.some((p) => p.vt === 'running'); n++) {
         await leave(false);
