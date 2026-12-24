@@ -335,6 +335,38 @@ test('marks that stepped aside are not left away by a wheel turned just before t
   assert.ok(told.every((v) => !v), 'back, and in place');
 });
 
+test('Page Down with animations off: one jump, the browser\'s word for a page step and a page that stands bring the marks back (2.2 s in run 51667690883)', WINDOWS, () => {
+  const out = reader(`
+    ${fn('Jumped')}
+    $r = New-Object Random 7
+    $page = [int[]](1..4000 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
+    function At($y) { return [int[]]$page[$y..($y + 635)] }
+    function Look($y) { [Glide]::Look((At $y), 10, 80) }
+    # A press: looked at every 20 ms from the jump on; when is the browser's word taken?
+    function Press($places, [int]$dy) {
+      [Glide]::Poke(60000)
+      foreach ($y in $places) { Look $y; if (Jumped $dy) { return 'too soon' }; Start-Sleep -Milliseconds 20 }
+      for ($i = 0; $i -lt 14; $i++) { if (Jumped $dy) { return 'taken' }; Look $places[-1]; Start-Sleep -Milliseconds 20 }
+      return 'not taken'
+    }
+    $pageStep = 556; $farEnds = @(0, 1900); $readP = 0
+    function Again { [Glide]::Right(0); [Glide]::Look((At 100), 11, 80); Look 100; Look 100 }
+    Again; "a step down: $(Press @(656) -556)"
+    [Glide]::Right(-556); Look 656; Look 656; "and it is followed on: $([Glide]::Unsure) $([Glide]::Total)"; Look 696; "$([Glide]::Total)"
+    Again; "a word 40 px short of a step: $(Press @(656) -516)"
+    Again; "the page's end: $(Press @(2000) -1900)"
+    Again; "rows swapped, no link moved: $(Press @(2300) 0)"
+    Again; "rows swapped, then swapped back: $(Press @(2300, 1500) 0)"
+    Again; "a key held down: $(Press @(656, 1212) -556)"
+    Again; "a smooth scroll too fast to follow: $(Press @(900, 1500, 2100, 656) -556)"
+    $pageStep = 0; $farEnds = $null; Again; "nothing known of the page: $(Press @(656) -556)"`).filter((l) => !l.startsWith('{'));
+  assert.deepEqual(out, ['a step down: taken', 'and it is followed on: False -556', '-596', 'a word 40 px short of a step: not taken', 'the page\'s end: taken',
+    'rows swapped, no link moved: not taken', 'rows swapped, then swapped back: not taken', 'a key held down: not taken', 'a smooth scroll too fast to follow: not taken', 'nothing known of the page: not taken']);
+  // A held key repeats about every 33 ms. Only a key alone loses the page at once, which cannot be made here: by its text.
+  assert.match(script, /jumps == 1 && Environment\.TickCount - jumpAt >= 60/);
+  assert.match(script, /if \(Jumped \$dy\) \{ \[Glide\]::Right\(\$readP \+ \$dy\); Shifted 'sure' \}/, 'and the overlay shows them on that word (follow)');
+});
+
 test('a result that has just left the view keeps its mark for the way back, unless the page around it changed', () => {
   const { stillNear } = require('../desktop/src/watch.js')._test;
   const clip = { top: 100, bottom: 600 };
