@@ -272,6 +272,9 @@ test('the one who hears and decides never opens a changed file itself: an open c
   assert.match(src, /static void Looker\(\) \{[\s\S]{0,900}j\.r = Look\(j\.path, out j\.young\)/);
   // An answer that comes late says nothing about who goes on after a pause.
   assert.match(src, /if \(evAt < triedAt\) return;/);
+  // With nothing holding it up it would otherwise ask who holds a file for every file of a restore.
+  assert.match(src, /askNext = Now \+ 4 \* j\.took/);
+  assert.equal(src.match(/MayAsk\(\)/g).length, 3);
   // The timing for the bench is compiled out of the app.
   assert.equal((src.match(/\[Conditional\("BENCH"\)\]/g) || []).length, 2);
   assert.doesNotMatch(src, /#define/);

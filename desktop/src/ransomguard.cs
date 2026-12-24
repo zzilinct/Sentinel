@@ -59,7 +59,7 @@ public static class Ransom {
   static readonly HashSet<string> Sync = new HashSet<string>(("onedrive onedrive.sync.service dropbox googledrivefs icloudservices iclouddrive icloudphotos megasync box nextcloud syncthing").Split(' '));
 
   class Ev { public char kind; public string path, old; public long at, tick; }
-  class Job { public string path, key; public int tries, r; public long at; public bool who, young; public int[] by; }   // key null: for Pair
+  class Job { public string path, key; public int tries, r; public long at, took; public bool who, young; public int[] by; }   // key null: for Pair
   class Again { public string path, key; public long at, seen; public int tries; }
   class Nest { public List<string> young = new List<string>(), gone = new List<string>(); public long at; }
   class Prog { public int pid; public IntPtr h; public string path, name; public ulong first, last; public long made; public int hits, credit; public bool sync, canPause, host; }
@@ -72,6 +72,7 @@ public static class Ransom {
   const int MaxLookers = 16;
   static readonly Queue<Job> jobs = new Queue<Job>(), answers = new Queue<Job>(); static int lookers, idle;   // answers: under lock (q)
   static readonly Dictionary<string, bool> open = new Dictionary<string, bool>(); static readonly HashSet<string> openNew = new HashSet<string>();   // being looked at; true: changed meanwhile
+  static bool asking; static long askNext;   // who holds a file is a dear question: one at a time, and four times as long without one after it
   static readonly HashSet<string> waiting = new HashSet<string>();
   static readonly Dictionary<string, long> judged = new Dictionary<string, long>();
   static readonly Dictionary<int, long> made = new Dictionary<int, long>();   // files that just arrived (as numbers), and when: not someone's old document yet
@@ -209,7 +210,7 @@ public static class Ransom {
         if (answers.Count > 0) j = answers.Dequeue(); else if (q.Count > 0) e = q.Dequeue();
       }
       try {
-        if (j != null) { evAt = j.at; if (j.key == null) Paired(j); else Judged(j); }
+        if (j != null) { evAt = j.at; if (j.who) { asking = false; askNext = Now + 4 * j.took; } if (j.key == null) Paired(j); else Judged(j); }
         if (e != null) { long s = Stopwatch.GetTimestamp(); evAt = e.at; Handle(e); T("heard", s, e.tick + "|" + e.kind + "|" + q.Count + "|" + e.path); }
         Due(soon); Due(again);
         Tidy();
@@ -234,11 +235,12 @@ public static class Ransom {
         j = jobs.Dequeue();
       }
       long s = Stopwatch.GetTimestamp();
-      try { j.r = Look(j.path, out j.young); if (j.r == 3 && j.who) j.by = Holders(j.path); } catch { j.r = 0; }
+      try { j.r = Look(j.path, out j.young); if (j.r == 3 && j.who) { long a = Now; j.by = Holders(j.path); j.took = Now - a; } } catch { j.r = 0; }
       T("look", s, j.r + "|" + j.tries + "|" + j.path);
       lock (q) { answers.Enqueue(j); Monitor.Pulse(q); }
     }
   }
+  static bool MayAsk() { if (asking || Now < askNext || Behind()) return false; asking = true; return true; }
   static bool Behind() { lock (q) return q.Count > 0; }
 
   static void Tidy() {
@@ -299,7 +301,7 @@ public static class Ransom {
 
   static void Judge(string path, string key, int tries) {
     judged[path] = Now; open[path] = false;
-    Post(new Job { path = path, key = key, tries = tries, at = evAt, who = tries == 0 ? !Behind() : !Soon(path, tries) });
+    Post(new Job { path = path, key = key, tries = tries, at = evAt, who = tries == 0 ? MayAsk() : !Soon(path, tries) });
   }
 
   static void Judged(Job j) {
@@ -318,7 +320,7 @@ public static class Ransom {
   }
 
   /// New files nothing can read, beside documents that vanished: one for one.
-  static void Pair(Nest n) { for (int i = n.young.Count - 1; i >= 0; i--) if (openNew.Add(n.young[i])) Post(new Job { path = n.young[i], at = evAt, who = !Behind() }); }
+  static void Pair(Nest n) { for (int i = n.young.Count - 1; i >= 0; i--) if (openNew.Add(n.young[i])) Post(new Job { path = n.young[i], at = evAt, who = MayAsk() }); }
   static void Paired(Job j) {
     openNew.Remove(j.path);
     if (j.r == 3 && evAt >= baseAt) Hits(j.by);
