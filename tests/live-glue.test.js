@@ -244,6 +244,40 @@ test('the rows an inbox holds ready are read one screen each way at most, and on
   assert.doesNotMatch(script, /ScrollIntoView|\.SetScrollPercent|\.ScrollVertical|\.Scroll\(|\.Realize\(|\.Invoke\(|\.Select\(/, 'nothing is scrolled, loaded or opened');
 });
 
+test('only the rows to check are asked for their words: on screen, or one screen of the list away; never the rest of the page', WINDOWS, () => {
+  const from = script.indexOf('    $list = New-Object System.Collections.ArrayList; $off =');
+  const loops = script.slice(from, script.indexOf('    $sw.Stop(); $readMs', from));
+  const out = reader(`
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+    $A = [System.Windows.Automation.AutomationElement]
+    $asked = New-Object System.Collections.ArrayList; $moveBy = 0
+    $wordCache = 'words'
+    ${fn('Words')}
+    ${fn('Near')}
+    function Scroller { 'the list' | Add-Member -PassThru NoteProperty Current (New-Object PSObject -Property @{ BoundingRectangle = (New-Object System.Windows.Rect 184, 144, 820, 560) }) }
+    function Room { @(0, 5000) }
+    $walker = New-Object PSObject | Add-Member -PassThru ScriptMethod GetParent { 'parent' }
+    function Row($i, $x, $y, $hidden) {
+      $o = New-Object PSObject -Property @{ i = $i; hidden = $hidden; at = (New-Object System.Windows.Rect $x, $y, 800, 40) }
+      $o | Add-Member ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::IsOffscreenProperty) { $this.hidden } elseif ($p -eq $A::BoundingRectangleProperty) { $this.at } else { throw 'its words came unasked' } }
+      $o | Add-Member -PassThru ScriptMethod GetUpdatedCache { param($c)
+        [void]$asked.Add($this.i)
+        $w = New-Object PSObject -Property @{ i = $this.i; at = (New-Object System.Windows.Rect $this.at.X, ($this.at.Y + $moveBy), 800, 40) }
+        $w | Add-Member -PassThru ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::BoundingRectangleProperty) { $this.at } else { "Sender $($this.i), a subject and a preview" } } }
+    }
+    $r = New-Object System.Windows.Rect 0, 80, 1024, 640; $scrollEl = $null; $lastDy = 0
+    # 200 rows of one list, 14 of them in view, and another list (a folder's) hidden beside it.
+    $rows = @(0..199 | ForEach-Object { $y = 144 + ($_ - 60) * 40; Row $_ 184 $y ($y -lt 144 -or $y -ge 704) }) + @(0..9 | ForEach-Object { Row (900 + $_) 10 (704 + $_ * 40) $true })
+    ${loops}
+    "$($list.Count) $($ahead.Count) $(($asked | Measure-Object -Minimum).Minimum)-$(($asked | Measure-Object -Maximum).Maximum) $($asked.Count) $torn"
+    $asked.Clear(); $moveBy = 100
+    ${loops}
+    "$($asked.Count) $torn"`);
+  assert.deepEqual(out, ['14 28 46-87 42 False', '1 True'], '14 in view and 14 each way of 210; a row that has moved since its place was asked ends the read');
+  assert.doesNotMatch(script, /\$rowCache\.Add\(\$A::NameProperty\)/);
+  assert.match(script, /if \(\$torn\) \{ \$at = \$null \}\n/, 'and such a read is not used');
+});
+
 test('rows waiting outside the list are checked after those on screen, and count only once they scroll in', async () => {
   const file = path.join(__dirname, '../desktop/src/watch.js');
   const m = new (require('module'))(file, module);

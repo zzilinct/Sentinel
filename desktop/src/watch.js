@@ -495,8 +495,22 @@ $rowCond = New-Object System.Windows.Automation.OrCondition(
   (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::DataItem)),
   (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ListItem)))
 $rowCache = New-Object System.Windows.Automation.CacheRequest
-$rowCache.Add($A::BoundingRectangleProperty); $rowCache.Add($A::IsOffscreenProperty); $rowCache.Add($A::NameProperty)
+$rowCache.Add($A::BoundingRectangleProperty); $rowCache.Add($A::IsOffscreenProperty)
 $rowCache.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::Full
+# A message row's words, asked for row by row and only once its place says it is one to check: on screen, or just outside
+# the list (Near). Until 1.23.2 the words of every row in the page came with their places, those far away as well, and
+# were thrown away. Asked together with its place: a row that is somewhere else by now belongs to another moment.
+$wordCache = New-Object System.Windows.Automation.CacheRequest
+$wordCache.Add($A::NameProperty); $wordCache.Add($A::BoundingRectangleProperty)
+$wordCache.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::None
+$torn = $false
+function Words($row, $b) {
+  try {
+    $c = $row.GetUpdatedCache($wordCache); $n = $c.GetCachedPropertyValue($A::BoundingRectangleProperty)
+    if ([Math]::Abs($n.X - $b.X) -gt 1 -or [Math]::Abs($n.Y - $b.Y) -gt 1) { $script:torn = $true; return '' }
+    return [string]$c.GetCachedPropertyValue($A::NameProperty)
+  } catch { $script:torn = $true; return '' }
+}
 $mail = '^https://(mail\.google\.com/mail/|outlook\.live\.com/mail/|outlook\.office(365)?\.com/mail/)'
 $mailDigest = [Security.Cryptography.SHA256]::Create()
 $cache = New-Object System.Windows.Automation.CacheRequest
@@ -1175,16 +1189,16 @@ while ($true) {
     $scope = $rowCache.Activate()
     try { $rows = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $rowCond) } catch { $rows = $null } finally { $scope.Dispose() }
     $list = New-Object System.Collections.ArrayList; $off = New-Object System.Collections.ArrayList
-    $firstEl = $null; $midY = $r.Top + $r.Height / 2
+    $firstEl = $null; $midY = $r.Top + $r.Height / 2; $torn = $false
     if ($rows) {
       foreach ($row in $rows) {
-        if ($list.Count -ge 40) { break }
+        if ($list.Count -ge 40 -or $torn) { break }
         if ($row.GetCachedPropertyValue($A::IsOffscreenProperty)) { [void]$off.Add($row); continue }
-        $t = [string]$row.GetCachedPropertyValue($A::NameProperty)
-        if ($t.Length -lt 20) { continue }
         $b = $row.GetCachedPropertyValue($A::BoundingRectangleProperty)
         if ([double]::IsInfinity($b.Width) -or $b.Width -lt 300 -or $b.Height -lt 16 -or $b.Height -gt 220) { continue }
         if ($b.Bottom -lt $r.Top -or $b.Top -gt $r.Bottom) { continue }
+        $t = Words $row $b
+        if ($t.Length -lt 20) { continue }
         # A middle row stays on screen through more of a scroll in either direction.
         if (-not $firstEl -or [Math]::Abs($b.Y - $midY) -lt [Math]::Abs($fy - $midY)) { $firstEl = $row; $fb = $b; $fx = [int]$b.X; $fy = [int]$b.Y; $fn = $t }
         [void]$list.Add(@{ t = $t.Substring(0, [Math]::Min(600, $t.Length)); x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height })
@@ -1201,10 +1215,10 @@ while ($true) {
     $ahead = New-Object System.Collections.ArrayList
     if ($box -and -not [double]::IsInfinity($box.Height) -and $box.Height -ge 120) {
       foreach ($row in $off) {
-        if ($ahead.Count -ge 80) { break }
+        if ($ahead.Count -ge 80 -or $torn) { break }
         $b = $row.GetCachedPropertyValue($A::BoundingRectangleProperty)
         if ([double]::IsInfinity($b.Width) -or -not (Near $b $fb $box)) { continue }
-        $t = [string]$row.GetCachedPropertyValue($A::NameProperty)
+        $t = Words $row $b
         if ($t.Length -ge 20) {
           # While the list scrolls, the row followed is the last one still to pass: it is reused latest.
           if ($lastDy -and ($b.Y - $fy) * $lastDy -lt 0) { $firstEl = $row; $fx = [int]$b.X; $fy = [int]$b.Y; $fn = $t }
@@ -1222,6 +1236,7 @@ while ($true) {
     }) -join ';'
     $at = PageAt $before (AnchorDy)
     if ($null -eq $at) { $at = Matched (@($list) + @($ahead)) }
+    if ($torn) { $at = $null }
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
     if ($null -eq $at) { $forceRead = $true }
