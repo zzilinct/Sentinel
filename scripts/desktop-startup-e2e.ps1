@@ -65,6 +65,12 @@ Shortcut "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\Every t
 Shortcut "$startup\Notes.lnk" "$env:SystemRoot\System32\wscript.exe" "`"$notes2`" //B"
 Register-ScheduledTask -TaskName 'Discord Update Check' -Action (New-ScheduledTaskAction -Execute "$env:LOCALAPPDATA\Discord\Update.exe" -Argument '--checkForUpdate') -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Force | Out-Null
 
+# A task of its own for a program nothing else starts: Defense reads what tasks run.
+$tasked = "$env:LOCALAPPDATA\Tasked\updater.exe"
+New-Item -ItemType Directory -Force (Split-Path $tasked) | Out-Null
+Copy-Item $signed $tasked -Force
+Register-ScheduledTask -TaskName 'Tasked Update' -Action (New-ScheduledTaskAction -Execute $tasked -Argument '--check') -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Force | Out-Null
+
 # What everything is before Sentinel: compared at the end.
 function Snapshot {
   $s = [ordered]@{}
@@ -109,7 +115,7 @@ $heard = Until 120 { (Get-Content $log -Raw -ErrorAction SilentlyContinue) -matc
 Start-Sleep 20
 
 $vetted = Get-Content "$data\defense-vetted.json" -Raw -ErrorAction SilentlyContinue
-$all = @(@($apps + $late) | ForEach-Object { $_.Exe }) + $lnkExe + $notes + $notes2 + $every + $every2
+$all = @(@($apps + $late) | ForEach-Object { $_.Exe }) + $lnkExe + $notes + $notes2 + $every + $every2 + $tasked
 $looked = @($all | Where-Object { $vetted -and $vetted.ToLower().Contains($_.ToLower().Replace('\', '\\')) })
 Check 'looked-at' ($looked.Count -eq $all.Count) "files Defense read and found clean, two scripts and a shortcut's target among them: $($looked.Count) of $($all.Count) ($($looked -join ', '))"
 Check 'heard-new-entry' $heard 'the Slack entry added while Sentinel ran was noticed'

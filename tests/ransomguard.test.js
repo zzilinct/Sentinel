@@ -265,3 +265,24 @@ test('at full speed it is decided sooner only when one program alone fits, over 
   assert.match(src, /mix >= 0\.87 \* Math\.Log/);
   assert.match(src, /p\.hits >= 2 \|\| \(\(long\)wrote >= Math\.Max\(steps - 2, Math\.Min\(4, when\.Count - 2\)\) && p\.credit >= 2\)/);
 });
+
+test('slow damage: kept for a day, asked about at six files, once a day, and nothing is paused', async (t) => {
+  const { g, seen, data } = make(t);
+  const hours = (h) => Date.now() - h * 3600000;
+  await g._hear('few|2'); await g._hear('few|3');
+  assert.deepEqual(seen.asked, [], 'five is not enough');
+  await g._hear('few|1');
+  assert.deepEqual(seen.asked, [{ state: 'slow', files: 6 }]);
+  assert.deepEqual([seen.told, seen.ended, seen.quarantined], [[], [], []], 'no program was touched or named');
+  await g._hear('few|5'); await g._hear('few|5');
+  assert.equal(seen.asked.length, 1, 'once a day');
+  // Yesterday's do not count, nor those a pause has already told of.
+  Object.assign(data, { ransomSlowAsked: hours(30), ransomSlow: [30, 29, 28, 27, 26].map(hours) });
+  await g._hear('few|1');
+  assert.equal(seen.asked.length, 1);
+  data.ransomSlow = [5, 4, 3, 2, 1].map(hours);
+  await g._hear(paused('C:\\Users\\a\\x\\a.exe'));
+  await g._hear('few|1');
+  assert.deepEqual(seen.asked.map((a) => a.state), ['slow', 'paused']);
+  assert.ok(!/\\/.test(JSON.stringify(data.ransomSlow)), 'times only');
+});

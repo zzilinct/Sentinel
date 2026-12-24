@@ -254,3 +254,80 @@ test('all six Run keys and both Startup folders are read, heard and searched for
   assert.match(heard, /string\[\] subs = new string\[\] \{ run, run, run32, run \+ "Once", run \+ "Once", run32 \+ "Once" \}/);
   assert.match(heard, /hives = new UIntPtr\[\] \{ me, all, all, me, all, all \}/);
 });
+
+// Harmless commands, put together here so that no file holds a line that looks like an attack. None of them is ever run.
+const packed = (code) => Buffer.from(code, 'utf16le').toString('base64');
+const PS = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+const hush = ['-Window', 'Style Hidden'].join('');
+const scrambled = (code) => [PS, '-NoProfile', ['-Encoded', 'Command'].join(''), packed(code)].join(' ');
+const FETCH = 'Invoke-WebRequest https://notes.example/list.txt';
+
+test('a command that hides its code and fetches from an address is a doubt; ordinary commands that do one of them are not', () => {
+  const { hiddenCode } = require('../desktop/src/startupentry.js');
+  assert.equal(hiddenCode(scrambled(FETCH)), 'notes.example');
+  assert.equal(hiddenCode(`"${PS}" ${hush} -Command "${FETCH}"`), 'notes.example');
+  assert.equal(hiddenCode(`cmd /c start /min ${scrambled(FETCH)}`), 'notes.example');
+  const ordinary = [
+    `"${PS}" ${hush} -ExecutionPolicy Bypass -File "C:\\Tools\\mount drives.ps1"`,           // a quiet script of one's own
+    `${PS} ${hush} -Command "Start-Process 'https://intranet.example/start'"`,               // opens the company's start page
+    scrambled('Write-Output "a text with \\"quotes\\" in it, packed by a management tool"'),
+    `${PS} -Command "${FETCH}"`,                                                             // nothing hidden
+    'cmd /c curl -s https://ip.example/now -o "%TEMP%\\ip.txt"',
+    'cmd.exe /c start "" "C:\\Users\\sam\\AppData\\Local\\Discord\\Update.exe" --processStart Discord.exe',
+    '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --no-startup-window --app=https://calendar.example/ -w 1',
+    '"C:\\Users\\sam\\AppData\\Local\\Programs\\curl tray\\tray.exe" -e aGVsbG8gdGhlcmUgZnJpZW5k https://notes.example',
+    'C:\\Windows\\System32\\rundll32.exe C:\\Windows\\System32\\shell32.dll,Control_RunDLL desk.cpl',
+    'C:\\Windows\\System32\\wscript.exe //B "C:\\Users\\sam\\AppData\\Roaming\\My notes\\start.vbs"',
+    '"C:\\Users\\sam\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /background',
+    'C:\\Windows\\System32\\cmd.exe /c "C:\\Program Files\\Vendor\\certutil helper\\run.cmd"'
+  ];
+  for (const c of ordinary) assert.equal(hiddenCode(c), null, c);
+});
+
+const TASKS = (list) => `<Tasks>\r\n${list.map(([name, program, args = '', off = false]) => `<!-- ${name} -->\r\n<Task version="1.2"><Settings>${off ? '<Enabled>false</Enabled>' : ''}<Hidden>false</Hidden></Settings><Triggers><LogonTrigger><Enabled>true</Enabled></LogonTrigger></Triggers><Actions><Exec><Command>${program}</Command><Arguments>${args}</Arguments></Exec></Actions></Task>`).join('\r\n')}</Tasks>`;
+test('scheduled tasks: what each runs, read from Windows\' own description', () => {
+  const { tasksFrom } = require('../desktop/src/startupentry.js');
+  assert.deepEqual(tasksFrom(TASKS([['\\Vendor\\Update', '"C:\\A b\\u.exe"', '--a &quot;x &amp; y&quot;'], ['\\Off', 'C:\\x.exe', '', true], ['\\Plain', '%windir%\\system32\\sc.exe', 'start x']])),
+    [{ name: '\\Vendor\\Update', cmd: '"C:\\A b\\u.exe" --a "x & y"' }, { name: '\\Plain', cmd: '"%windir%\\system32\\sc.exe" start x' }]);
+  assert.deepEqual(tasksFrom(''), []);
+  assert.deepEqual(tasksFrom(undefined), []);
+});
+
+test('Defense: a proven threat behind a scheduled task is told, a doubt only written down, ordinary ones are silent', windows, async (t) => {
+  const bad = Buffer.from('MZ a harmless stand-in for a program on the list');
+  const sha = require('crypto').createHash('sha256').update(bad).digest('hex');
+  const box = await look(t, () => [], () => null, (body) => JSON.stringify(body).includes(sha));
+  const p = (n) => path.join(box.dir, 'my tools', n);
+  fs.writeFileSync(p('listed.exe'), bad);
+  fs.writeFileSync(p('odd.exe'), Buffer.concat([fakeStealerExe(), Buffer.from('task')]));
+  fs.writeFileSync(p('updater.exe'), 'MZ an ordinary updater');
+  let asked = 0;
+  const readKeys = box.options.readRunKeys;
+  const code = `${['-Encoded', 'Command'].join('')} ${packed(FETCH)}`;
+  const options = { ...box.options, readRunKeys: async (keys) => {
+    const out = await readKeys(keys);
+    const at = keys.indexOf('tasks');
+    if (at >= 0) { asked++; out[at] = TASKS([['\\Listed', p('listed.exe')], ['\\Odd', p('odd.exe')], ['\\Vendor\\Update', p('updater.exe'), '/ua'], ['\\Code', PS, code], ['\\Microsoft\\Windows\\Defrag', '%windir%\\system32\\defrag.exe', '-c']]); }
+    return out;
+  } };
+  defense._test.configure(options);
+  for (let i = 0; i < 3; i++) await box.go();
+  assert.equal(asked, 1, 'read now and then, not at every look');
+  assert.deepEqual(box.threats.map((x) => [x.name, x.how, x.suspect]), [['listed.exe', 'startup entry Task \\Listed', true]]);
+  assert.deepEqual(box.doubts, [], 'no message about a doubt');
+  const lines = defense.ledger().filter((e) => e.kind !== 'clean').map((e) => [e.kind, e.name]).sort();
+  assert.deepEqual(lines, [['noted', 'Code'], ['suspect', 'listed.exe'], ['suspect', 'odd.exe']]);
+  assert.ok(fs.existsSync(p('listed.exe')), 'nothing was touched');
+});
+
+test('Defense: a startup command with hidden code is told once, with nothing to quarantine, also after a restart', windows, async (t) => {
+  const box = await look(t, () => [['Notes sync', scrambled(FETCH)], ['Quiet', `"${PS}" ${hush} -File "C:\\none\\a.ps1"`]]);
+  for (let i = 0; i < 2; i++) await box.go();
+  assert.deepEqual(box.doubts, [['Notes sync']]);
+  const line = defense.ledger().find((e) => e.name === 'Notes sync');
+  assert.deepEqual([line.kind, line.path], ['noted', ''], 'PowerShell itself can never be put in quarantine for it');
+  assert.match(line.reason, /notes\.example/);
+  defense._test.configure(box.options);
+  await box.go();
+  assert.equal(box.doubts.length, 1);
+});

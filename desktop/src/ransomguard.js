@@ -19,8 +19,11 @@
  *
  * Nothing leaves the computer. The log has counts and the program's name, never the name of a file or folder.
  *
- * What gets past it: a program run as administrator (it can be named, not paused), damage slower than six files in ten
- * minutes, damage that keeps the first 512 bytes of each file, files overwritten with nothing but zeros, files less than
+ * Slow damage: fewer than six files in ten minutes pauses nothing, but the times are kept for a day, and at six the
+ * person is asked, once a day at most. Which program it was cannot be told by then, and is not guessed at.
+ *
+ * What gets past it: a program run as administrator (it can be named, not paused), fewer than six damaged files
+ * in a day, damage that keeps the first 512 bytes of each file, files overwritten with nothing but zeros, files less than
  * two minutes old, and the first few files in every case.
  */
 const fs = require('fs');
@@ -77,6 +80,8 @@ const certain = (p, publisher) => Boolean(p.decoy && p.files >= 2 && !publisher 
 // Settings says it is still being tested; the privacy page has to say the same (tests/ransomguard.test.js).
 const ON_BY_DEFAULT = true;
 
+const SLOW = 6; const DAY = 24 * 60 * 60 * 1000;
+
 const fileKey = (file) => { try { const s = fs.statSync(file); return `${s.size}|${Math.round(s.mtimeMs)}`; } catch { return null; } };
 
 /**
@@ -131,6 +136,16 @@ function create(deps) {
     if (m.what === 'gone') { held = held.filter((h) => h.who !== m.value); return keep(); }
     if (m.what === 'total') return deps.log(`ransomware guard: ${m.value} file(s) damaged before the pause took hold`);
     if (m.what === 'wrong') { held = held.filter((h) => !h.pids.includes(Number(m.value))); keep(); return set({}); }
+    if (m.what === 'few') {
+      const now = Date.now();
+      const times = [...(deps.store.get('ransomSlow', []) || []).filter((at) => now - at < DAY && at <= now), ...Array(Math.min(Number(m.value) || 0, SLOW)).fill(now)];
+      const ask = times.length >= SLOW && !(now - deps.store.get('ransomSlowAsked', 0) < DAY);
+      deps.store.set('ransomSlow', ask ? [] : times.slice(-SLOW));
+      deps.log(`ransomware guard: ${m.value} file(s) damaged, too few to pause anything; ${times.length} in a day`);
+      if (ask) { deps.store.set('ransomSlowAsked', now); deps.ask('ransom', { state: 'slow', files: times.length }); }
+      return undefined;
+    }
+    if (['paused', 'over', 'sync', 'cannot', 'unknown'].includes(m.what)) deps.store.set('ransomSlow', []);   // told about now
     if (m.what === 'unknown') {
       const before = foundAt;
       // Gone already? Then the run guard may be stopping it this very moment, and will know which one it was.
