@@ -45,6 +45,8 @@ module.exports = function overlaySandbox(opts = {}) {
   return {
     log,
     clip: () => vars['--clip'],
+    /** What the island says at rest. */
+    words: () => { const k = els.cornerLabel.kids; return k.length ? k[k.length - 1].innerHTML : ''; },
     send: (name, p) => handlers[name](JSON.parse(JSON.stringify(p === undefined ? null : p))),
     stepAside: () => els.marks.classList.contains('is-moving'),
     /** Where every mark is drawn now: its top on the screen, and what it says. Leaving ones are left out. */

@@ -220,3 +220,63 @@ test('a mark slides under the page\'s bar: cut at its edge, digits too, and no t
   const page = fs.readFileSync(path.join(__dirname, '../desktop/src/pages/overlay-page.js'), 'utf8');
   assert.match(page, /if \(shows\(m\._cy \+ shiftY\) && Math\.abs\(ev\.clientX/);
 });
+
+test('the rows an inbox holds ready are read one screen each way at most, and only from the list on screen', WINDOWS, () => {
+  const out = reader(`
+    ${fn('Near')}
+    function B($x, $y, $w, $h) { New-Object System.Windows.Rect $x, $y, $w, $h }
+    Add-Type -AssemblyName WindowsBase
+    $box = B 184 144 820 560; $like = B 184 304 800 40
+    "$(Near (B 184 704 800 40) $like $box) $(Near (B 184 1240 800 40) $like $box) $(Near (B 184 104 800 40) $like $box)"
+    "$(Near (B 184 1264 800 40) $like $box) $(Near (B 184 -460 800 40) $like $box)"
+    "$(Near (B 10 704 800 40) $like $box) $(Near (B 184 704 500 40) $like $box) $(Near (B 184 704 800 5) $like $box) $(Near (B 184 400 800 40) $like $box)"`);
+  assert.deepEqual(out, ['True True True', 'False False', 'False False False False'], 'just outside; past one screen; another list, another width, no height, hidden within the list');
+  assert.match(script, /if \(\$box -and -not \[double\]::IsInfinity\(\$box\.Height\) -and \$box\.Height -ge 120\) \{\n\s*foreach \(\$row in \$off\)/, 'none without the list\'s own box');
+  assert.doesNotMatch(script, /ScrollIntoView|\.SetScrollPercent|\.ScrollVertical|\.Scroll\(|\.Realize\(|\.Invoke\(|\.Select\(/, 'nothing is scrolled, loaded or opened');
+});
+
+test('rows waiting outside the list are checked after those on screen, and count only once they scroll in', async () => {
+  const file = path.join(__dirname, '../desktop/src/watch.js');
+  const m = new (require('module'))(file, module);
+  m.filename = file; m.paths = module.paths;
+  m._compile(`${fs.readFileSync(file, 'utf8')}\nmodule.exports = { onMail, use: (o) => { opts = o; }, counts: () => state.counts };`, file);
+  const asked = [], said = [];
+  m.exports.use({ log() {}, onMarks: (p) => said.push(p), api: async (_url, body) => {
+    asked.push(body.emails.map((e) => e.subject));
+    return { results: body.emails.map((e) => ({ key: e.key, verdict: { overall: { badge: /prize/.test(e.subject) ? 'red' : null, label: 'x' }, threats: {}, reasons: [] } })) };
+  } });
+  const row = (i, y, a) => ({ t: `Sender ${i}, ${i === 2 ? 'prize' : 'note'} ${i}, the preview of it`, x: 0, y, w: 800, h: 40, ...(a ? { a: 1 } : {}) });
+  const read = (at, p) => ({ for: 'https://mail.google.com/mail/u/0/', p, rest: 1, clip: { top: 100, bottom: 180 }, mail: [0, 1, 2, 3].map((i) => row(i, 100 + i * 40 + at, i * 40 + at >= 80 || i * 40 + at < 0)) });
+  await m.exports.onMail(read(0, 0));
+  assert.equal(asked.length, 2);
+  assert.equal(asked[0].length, 2, 'those on screen first');
+  assert.equal(asked[1].length, 2);
+  assert.deepEqual(m.exports.counts(), { checked: 2, flagged: 0 });
+  const last = said[said.length - 1].marks;
+  assert.equal(last.length, 4, 'and all four have their marks ready');
+  assert.equal(last.filter((x) => x.pending).length, 0);
+  assert.equal(said[0].checking, 2);
+  await m.exports.onMail(read(-80, -80));
+  assert.equal(asked.length, 2, 'nothing asked twice');
+  assert.deepEqual(m.exports.counts(), { checked: 4, flagged: 1 });
+  // The page reuses a waiting row for another email: its old mark is gone with the next read, before it can scroll in.
+  const recycled = read(0, 0);
+  recycled.mail[2].t = 'Sender 9, note 9, another message now';
+  await m.exports.onMail(recycled);
+  const marks = said[said.length - 1].marks;
+  assert.equal(marks.find((x) => x.y === 180).badge, null);
+  assert.equal(marks.filter((x) => x.badge).length, 0);
+});
+
+test('a mark made ready outside the list stays under its edge, uncounted and without a tip, until its row scrolls in', () => {
+  const o = overlaySandbox();
+  const rows = Array.from({ length: 24 }, (_, i) => ({ k: `m${i}`, row: true, x: 0, y: 100 + i * ROW, w: 800, h: ROW, badge: SCAM.has(i) ? 'red' : null, kind: 'scam', label: '', reason: '' }));
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: rows, clip: { top: 100, bottom: 300 } });
+  assert.equal(o.marks().length, 24);
+  assert.equal(o.clip(), 'inset(100px 0 400px 0)');
+  assert.equal(o.words(), '<b>2 flagged</b>', 'rows 1 and 4 of the five in view');
+  o.send('overlay:px', { dy: -120, p: -120 });
+  o.send('overlay:marks', { epoch: 2, p: -120, rest: true, marks: rows.map((r) => ({ ...r, y: r.y - 120 })), clip: { top: 100, bottom: 300 } });
+  o.run(900);
+  assert.equal(o.words(), '<b>3 flagged</b>', 'and row 7 when it comes');
+});

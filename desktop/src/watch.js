@@ -13,10 +13,16 @@
  *                                       exactly over it
  *   - on a search results page, which links are on screen and where
  *                                    -> each one is checked and gets its mark
+ *   - in a Gmail or Outlook inbox, the message rows as the inbox shows them
+ *     (sender, subject, preview) and where: those on screen, and those the page
+ *     has already loaded in the same list up to one screen above and below, so
+ *     a row has its mark when it scrolls in
+ *                                    -> each one is checked and gets its mark
  *
  * What this can and cannot do:
- *   - It reads addresses: of the page, and of the links on a results page. It
- *     never reads page text, form fields or anything typed.
+ *   - It reads addresses, the titles of results and the message rows above. It
+ *     never reads other page text, form fields or anything typed, never opens
+ *     a message, and never scrolls a list or makes it load more.
  *   - It only works on the window in front. A browser that is minimised, behind
  *     another program, or left alone for two minutes is not "in use": nothing is
  *     read, nothing is checked, and no live time is spent.
@@ -657,6 +663,12 @@ function Room($el) {
   } catch { }
   return $null
 }
+# Whether a message row the list hides is one that scrolls in next: one of the same list (as wide, at the same left edge as
+# a row on screen), wholly above or below the part that shows, by one screen of the list at most.
+function Near($b, $like, $box) {
+  if ([Math]::Abs($b.X - $like.X) -gt 2 -or [Math]::Abs($b.Width - $like.Width) -gt 2 -or $b.Height -lt 16 -or $b.Height -gt 220) { return $false }
+  return ($b.Bottom -le $box.Top + 2 -and $b.Bottom -gt $box.Top - $box.Height) -or ($b.Top -ge $box.Bottom - 2 -and $b.Top -lt $box.Bottom + $box.Height)
+}
 function Resting { $n = [Environment]::TickCount; return ($n - [Glide]::LastMove) -ge 700 -and ($n - [Wheel]::LastWheel) -ge 300 }
 function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Glide]::Enabled = $false } catch { }; $script:owed = $false; $script:hoverEl = $null; $script:hoverTried = ''; $script:hoverAsks = 0; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
 while ($true) {
@@ -1064,26 +1076,27 @@ while ($true) {
   }
 
   # In a webmail inbox: the message rows on screen, as the inbox shows them (sender, subject, preview) and where
-  # they are. The words are what the inbox already displays; nothing is opened, clicked or marked as read.
+  # they are, and the ones the page already holds just above and below them (Near). The words are what the inbox
+  # displays in its list; nothing is opened, clicked, scrolled, loaded or marked as read.
   if ($needRead -and $url -match $mail) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $before = AnchorDy
     $rows = $null
     $scope = $rowCache.Activate()
     try { $rows = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $rowCond) } catch { $rows = $null } finally { $scope.Dispose() }
-    $list = New-Object System.Collections.ArrayList
+    $list = New-Object System.Collections.ArrayList; $off = New-Object System.Collections.ArrayList
     $firstEl = $null; $midY = $r.Top + $r.Height / 2
     if ($rows) {
       foreach ($row in $rows) {
         if ($list.Count -ge 40) { break }
-        if ($row.GetCachedPropertyValue($A::IsOffscreenProperty)) { continue }
+        if ($row.GetCachedPropertyValue($A::IsOffscreenProperty)) { [void]$off.Add($row); continue }
         $t = [string]$row.GetCachedPropertyValue($A::NameProperty)
         if ($t.Length -lt 20) { continue }
         $b = $row.GetCachedPropertyValue($A::BoundingRectangleProperty)
         if ([double]::IsInfinity($b.Width) -or $b.Width -lt 300 -or $b.Height -lt 16 -or $b.Height -gt 220) { continue }
         if ($b.Bottom -lt $r.Top -or $b.Top -gt $r.Bottom) { continue }
         # A middle row stays on screen through more of a scroll in either direction.
-        if (-not $firstEl -or [Math]::Abs($b.Y - $midY) -lt [Math]::Abs($fy - $midY)) { $firstEl = $row; $fx = [int]$b.X; $fy = [int]$b.Y; $fn = $t }
+        if (-not $firstEl -or [Math]::Abs($b.Y - $midY) -lt [Math]::Abs($fy - $midY)) { $firstEl = $row; $fb = $b; $fx = [int]$b.X; $fy = [int]$b.Y; $fn = $t }
         [void]$list.Add(@{ t = $t.Substring(0, [Math]::Min(600, $t.Length)); x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height })
       }
     }
@@ -1094,11 +1107,22 @@ while ($true) {
       if (-not $scrollEl) { $scrollEl = Scroller $walker.GetParent($firstEl) }
       if ($scrollEl) { try { $box = $scrollEl.Current.BoundingRectangle; $room = Room $scrollEl } catch { $scrollEl = $null; $box = $null } }
     }
+    # Rows just outside the list's box, only where the list has one: without it nothing says what is the same list.
+    $ahead = New-Object System.Collections.ArrayList
+    if ($box -and -not [double]::IsInfinity($box.Height) -and $box.Height -ge 120) {
+      foreach ($row in $off) {
+        if ($ahead.Count -ge 80) { break }
+        $b = $row.GetCachedPropertyValue($A::BoundingRectangleProperty)
+        if ([double]::IsInfinity($b.Width) -or -not (Near $b $fb $box)) { continue }
+        $t = [string]$row.GetCachedPropertyValue($A::NameProperty)
+        if ($t.Length -ge 20) { [void]$ahead.Add(@{ t = $t.Substring(0, [Math]::Min(600, $t.Length)); x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height; a = 1 }) }
+      }
+    }
     $sw.Stop(); $readMs = $sw.ElapsedMilliseconds
     $lastCount = $list.Count
     # Equal-length previews are common when Gmail recycles a row. The digest
     # is only for comparison here and is never written to a file or the pipe.
-    $sig = ($list | ForEach-Object {
+    $sig = (@($list) + @($ahead) | ForEach-Object {
       $tag = [Convert]::ToBase64String($mailDigest.ComputeHash([Text.Encoding]::UTF8.GetBytes($_.t)))
       "$tag|$($_.x)|$($_.y)|$($_.w)|$($_.h)"
     }) -join ';'
@@ -1117,7 +1141,7 @@ while ($true) {
       # Not a scroller as tall as the page: a toolbar can lie over that one.
       if ($box -and $list.Count -and -not [double]::IsInfinity($box.Height) -and $box.Height -ge 120 -and $box.Height -lt $r.Height - 20) { $clipTop = [int][Math]::Max($r.Top, $box.Top); $clipBottom = [int][Math]::Min($r.Bottom, $box.Bottom) }
       $clip = if ($list.Count) { @{ top = $clipTop; bottom = $clipBottom } } else { $null }
-      Write-Output (@{ mail = @($list); p = $at; rest = [int]$rest; clip = $clip; room = $room; for = $url; ms = [int]$sw.ElapsedMilliseconds } | ConvertTo-Json -Compress -Depth 4)
+      Write-Output (@{ mail = @($list) + @($ahead); p = $at; rest = [int]$rest; clip = $clip; room = $room; for = $url; ms = [int]$sw.ElapsedMilliseconds } | ConvertTo-Json -Compress -Depth 4)
       $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at
       # The pixels follow the message list itself (its senders' column). Left to the last results page's band, they
       # watched the wrong part of the screen.
@@ -1724,7 +1748,7 @@ function publishMarks() {
     clip: latestLinks.clip || null,
     ends: latestLinks.ends || '',
     room: latestLinks.room || null,
-    checking: latestLinks.links.filter((l) => !markFor(verdictKey(l))).length,
+    checking: latestLinks.links.filter((l) => !l.ahead && !markFor(verdictKey(l))).length,
     // `k` keeps each mark on its own element in the overlay while results scroll in and out. A hash, so no address
     // reaches the overlay window.
     // `title` stops in overlay.js, which only takes from it how wide the title is drawn when the browser did not say (tw).
@@ -1925,10 +1949,10 @@ function distinctRows(rows) {
 // needed per distinct preview, and no message text stays in latestLinks.
 function mailPositions(rows) {
   const counts = new Map();
-  return rows.map(({ u, x, y, w, h }) => {
+  return rows.map(({ u, x, y, w, h, ahead }) => {
     const n = counts.get(u) || 0;
     counts.set(u, n + 1);
-    return { u, x, y, w, h, instance: n ? ':' + n : '' };
+    return { u, x, y, w, h, ahead, instance: n ? ':' + n : '' };
   });
 }
 
@@ -1937,18 +1961,26 @@ async function onMail(msg) {
   const run = generation;
   const forUrl = msg.for;
   const isPrivate = Boolean(state.window && state.window.private);
-  const rows = distinctRows((Array.isArray(msg.mail) ? msg.mail : []).map((r) => ({ u: rowKey(r.t), x: r.x, y: r.y, w: r.w, h: r.h, text: r.t })));
+  const rows = distinctRows((Array.isArray(msg.mail) ? msg.mail : []).map((r) => ({ u: rowKey(r.t), x: r.x, y: r.y, w: r.w, h: r.h, text: r.t, ahead: r.a === 1 })));
+
   // The end-to-end run's dump only: each read's rows as the reader compared them (name length and box), so a read that
   // differed from the last can be told apart from one that did not.
   if (process.env.SENTINEL_LINK_DUMP && !isPrivate) {
-    try { fs.appendFileSync(process.env.SENTINEL_LINK_DUMP, JSON.stringify({ for: msg.for, mailRead: (msg.mail || []).map((r) => [String(r.t || '').length, r.x, r.y, r.w, r.h]) }) + '\n'); } catch { /* best effort */ }
+    try { fs.appendFileSync(process.env.SENTINEL_LINK_DUMP, JSON.stringify({ for: msg.for, mailRead: (msg.mail || []).map((r) => [String(r.t || '').length, r.x, r.y, r.w, r.h, r.a || 0]), ms: msg.ms }) + '\n'); } catch { /* best effort */ }
   }
   const fresh = !latestLinks || latestLinks.for !== msg.for;
   const clip = clipOf(msg);
   const failures = fresh ? 0 : latestLinks.failures || 0;
   latestLinks = { for: msg.for, links: mailPositions(rows), p: msg.p, rest: msg.rest === 1, clip, room: roomOf(msg), epoch: ++linkEpoch, failures };
-  if (fresh && !isPrivate) log(`inbox: ${rows.length} messages on screen, read in ${msg.ms} ms`);
+  if (fresh && !isPrivate) log(`inbox: ${rows.filter((r) => !r.ahead).length} messages on screen and ${rows.filter((r) => r.ahead).length} just outside, read in ${msg.ms} ms`);
   publishMarks();
+  // A message counts as checked, or flagged, once it is in view: not while it waits just outside the list.
+  const tally = () => latestLinks.links.forEach((l) => {
+    const hit = l.ahead ? null : verdicts.get(l.u);
+    if (hit && !hit.counted) { hit.counted = true; count(isPrivate, hit.mark.badge); }
+  });
+  tally();
+  const inView = new Set(rows.filter((r) => !r.ahead).map((r) => r.u));
   const unique = new Map(rows.map((r) => [r.u, r]));
   const missing = [...unique.values()].filter((r) => !markFor(r.u) && !pending.has(r.u));
   if (!missing.length) return;
@@ -1957,17 +1989,24 @@ async function onMail(msg) {
   let locked = false;
   const scanned = new Map();   // the end-to-end run's dump only: each message's reasons as the scan returned them
   try {
-    const { results } = await opts.api('/api/v1/live/email', { preview: true, emails: missing.map((r) => ({ key: r.u, ...mailFromRow(r.text) })) });
-    if (generation !== run || sitePaused()) return;
-    for (const item of results || []) {
-      const v = item.verdict;
-      if (!v || !v.overall || !requested.delete(item.key)) continue;
-      const badge = (v.overall && v.overall.badge) || null;
-      const kind = worstKind(v);
-      verdicts.set(item.key, { at: Date.now(), mark: { badge, kind, label: v.overall ? v.overall.label : 'Checked', reason: badge ? reasonLine(v.reasons, kind) : '' } });
-      if (process.env.SENTINEL_LINK_DUMP) scanned.set(item.key, { kind, reasons: v.reasons || [] });
-      if (verdicts.size > 2000) { for (const k of [...verdicts.keys()].slice(0, 1000)) verdicts.delete(k); }
-      count(isPrivate, badge);
+    // Those in view first and shown at once; then the ones just outside. The scanner takes 50 at a time.
+    const ahead = missing.filter((r) => !inView.has(r.u));
+    for (const batch of [missing.filter((r) => inView.has(r.u)), ahead.slice(0, 50), ahead.slice(50)]) {
+      if (!batch.length) continue;
+      const { results } = await opts.api('/api/v1/live/email', { preview: true, emails: batch.map((r) => ({ key: r.u, ...mailFromRow(r.text) })) });
+      if (generation !== run || sitePaused()) return;
+      for (const item of results || []) {
+        const v = item.verdict;
+        if (!v || !v.overall || !requested.delete(item.key)) continue;
+        const badge = (v.overall && v.overall.badge) || null;
+        const kind = worstKind(v);
+        verdicts.set(item.key, { at: Date.now(), mark: { badge, kind, label: v.overall ? v.overall.label : 'Checked', reason: badge ? reasonLine(v.reasons, kind) : '' } });
+        if (process.env.SENTINEL_LINK_DUMP) scanned.set(item.key, { kind, reasons: v.reasons || [] });
+        if (verdicts.size > 2000) { for (const k of [...verdicts.keys()].slice(0, 1000)) verdicts.delete(k); }
+      }
+      if (!latestLinks || latestLinks.for !== forUrl) return;
+      tally();
+      publishMarks();
     }
   } catch (err) {
     // Email checks are part of Pro and up: on another plan the inbox is simply left unmarked.

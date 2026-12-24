@@ -126,7 +126,7 @@
     if (flaggedLinks) {
       return { html: '<b>' + flaggedLinks + ' flagged</b>', color: tone(worstLink(c)) };
     }
-    if (current.some(function (m) { return m.row; })) {
+    if (current.some(function (m) { return m.row && inView(m); })) {
       if (c.pending) return { html: 'Checking previews' };
       if (c.clear) return { html: c.clear + (c.clear === 1 ? ' preview checked' : ' previews checked') };
     }
@@ -302,7 +302,7 @@
       return { x: m.x + shiftX, y: m.y + shiftY, w: m.w, h: m.h, color: !told ? null : m.badge ? DIG_COLOR[m.badge] : 'green' };
     });
   }
-  function allChecked() { return current.length && !current.some(function (m) { return m.pending; }); }
+  function allChecked() { return current.length && !current.some(function (m) { return m.pending && inView(m); }); }
   function startDig() {
     if (!window.SentinelBinary || digging || allChecked()) return;
     digging = window.SentinelBinary.dig(null, { links: digLinks });
@@ -378,6 +378,17 @@
     n._x = x; n._y = y;
   }
 
+  // The island counts every result this page has shown, by its hashed key, not only those on screen now. A message
+  // marked ahead, still outside the list, is not counted and says nothing until it has scrolled in.
+  function tally() {
+    current.forEach(function (m) {
+      if (!m.k || !inView(m)) return;
+      if (!m.pending) seenLinks.set(m.k, m.badge || 'clear');
+      else if (!seenLinks.has(m.k)) seenLinks.set(m.k, 'pending');
+    });
+    if (current.length) refresh();
+  }
+
   // Every mark stands at its result's own place on the page (screen place less P, see below), so a new read that finds
   // the result where it was moves nothing. A correction of a pixel or two is left alone, a small one glides, and a
   // result that is really somewhere else has its mark put there at once: never a slide across the rows between.
@@ -385,13 +396,7 @@
     current = list;
     tip.classList.remove('is-on');
     setTimeout(digCheck, 0);
-    // The island counts every result this page has shown, by its hashed key, not only those on screen now.
-    list.forEach(function (m) {
-      if (!m.k) return;
-      if (!m.pending) seenLinks.set(m.k, m.badge || 'clear');
-      else if (!seenLinks.has(m.k)) seenLinks.set(m.k, 'pending');
-    });
-    if (list.length) refresh();
+    tally();
     var seen = {};
     var popped = 0;
     var W = window.innerWidth;
@@ -729,13 +734,13 @@
     if (tracing) console.log('F ' + ts.toFixed(1) + ' ' + (shiftY - base).toFixed(1) + ' ' + (model.scroll() ? 'wheel' : (model.goal() - base).toFixed(1)));
     raf = 0;
     // At rest, that line is the last: the end-to-end run (scripts/marks-at-rest.js) checks it against the browser's word.
-    if (still) traceFlagged(); else raf = requestAnimationFrame(frame);
+    if (still) { tally(); traceFlagged(); } else raf = requestAnimationFrame(frame);
   }
   // Where the first flagged mark is on the screen, once placed and again whenever the marks come to rest, so the
   // end-to-end run rests the pointer where it is now, not where a read in the middle of a scroll put it.
   function traceFlagged() {
     if (!tracing) return;
-    var fl = current.filter(function (m) { return m.badge && m._cx != null; })[0];
+    var fl = current.filter(function (m) { return m.badge && m._cx != null && inView(m); })[0];
     if (fl) console.log('K ' + Math.round(window.screenX + fl._cx + shiftX) + ' ' + Math.round(window.screenY + fl._cy + shiftY) + ' ' + fl.reason);
   }
   // Marks on a page that had none: they start where the page is, with nothing left of another page's movement.
@@ -749,6 +754,7 @@
     document.documentElement.style.setProperty('--clip', c ? 'inset(' + Math.max(0, snap(c.top)) + 'px 0 ' + Math.max(0, snap(window.innerHeight - c.bottom)) + 'px 0)' : 'none');
   }
   function shows(y) { return !clip || (y >= clip.top && y <= clip.bottom); }
+  function inView(m) { return !m.row || shows(m.y + m.h / 2 + shiftY); }
   // Marks beside links changed in Settings: the marks on screen now follow it at once, without waiting for a read.
   api.on('overlay:level', function (p) { marksLevel = (p && p.marks) || 'all'; place(current, true); });
   api.on('overlay:marks', function (p) {

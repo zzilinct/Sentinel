@@ -27,6 +27,13 @@ Two set-ups matter:
 | The messages you type to an assistant, with your own key | OpenAI, Anthropic, Google or DeepSeek | The optional AI assistants | Only when you connect a key and send a message | Do not connect one, or disconnect it |
 | Everything the app's own server would see | A Sentinel server you name in the app | Use a hosted Sentinel instead of the one on your computer | Only if you set a server address | Leave it unset |
 
+Read on the computer and never sent from it: with live scanning on (Pro and up), in the Gmail or Outlook inbox in front,
+each message row as the list shows it (sender, subject, preview). That is the rows on screen and those the page has
+already loaded in the same list up to one screen above and below, so their marks are ready when the list scrolls (rows
+further away, other folders and other tabs are not read, no message is opened, and the list is never scrolled or made to
+load more). The rows go to the app's own server on `127.0.0.1` (`/api/v1/live/email`), are checked and discarded
+(`onMail` and `Near` in `desktop/src/watch.js`). If you set a server address of your own, they go to that server.
+
 Never sent from the Windows app: page contents, what you type, chat messages, texts, emails, screenshots, file
 contents, clipboard text, your history, the addresses you visit (outside delicate scanning's site name), crash
 reports or analytics. There are none of the last two. The app never opens a suspicious page from your computer

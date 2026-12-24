@@ -105,8 +105,9 @@ add-on involved:
   not the first tab in the window. Between full reads the reader follows one
   result's position about 60 times a second and the overlay moves every mark
   with it in the same frame, so marks travel with the page while it scrolls. In
-  Gmail and Outlook on the web (Pro and up) the message rows on screen, as the
-  inbox shows them, are checked and marked before they are opened; nothing is
+  Gmail and Outlook on the web (Pro and up) the message rows on screen, and those
+  the page already holds up to one screen above and below, as the inbox shows
+  them, are checked and marked before they are opened; nothing is
   opened, clicked or kept.
 - **What you see.** `desktop/src/overlay.js` is one transparent window laid
   exactly over the page area of the browser in front. It draws the gold line and
