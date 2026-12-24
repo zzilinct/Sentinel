@@ -8,6 +8,9 @@ on:
       version:
         description: 'Released version to test instead of building this commit (empty: build this commit)'
         required: false
+      mode:
+        description: 'Only one part. glue: whether marks stay glued to their links while scrolling (scripts/live-glue.ps1). motion: whether everything Sentinel draws can still be seen when animation effects are switched while it runs (scripts/live-motion.ps1)'
+        required: false
   push:
     branches: ['work/e2e**']
 
@@ -39,7 +42,7 @@ jobs:
       - shell: powershell
         run: |
           $installer = if ("${{ github.event.inputs.version }}") { '' } else { (Get-ChildItem desktop/dist/Sentinel-Setup-*.exe | Select-Object -First 1).FullName }
-          ./scripts/live-e2e.ps1 -Version "${{ github.event.inputs.version }}" -Installer $installer -Out e2e
+          ./scripts/live-e2e.ps1 -Version "${{ github.event.inputs.version }}" -Installer $installer -Out e2e -Mode "${{ github.event.inputs.mode }}"
       # Sentinel's own logs, whatever happened: a start that failed still leaves app.log.
       - name: Sentinel's logs
         if: always()

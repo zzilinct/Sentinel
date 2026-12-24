@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>library opening hours - Search</title>
+<!-- A stand-in results page for scripts/live-glue.ps1. The test desktop calls itself www.google.test (its hosts file), an
+     address the reader takes for a search engine's by its own rule (watch.js $search); .test never leaves the computer.
+     ?bar=sticky: as Google at this width: a header that scrolls away down to a 73 px bar, a fixed left rail with nothing
+     in it to follow, results whose link holds the site, the address and the title. ?bar=hide: a 64 px bar that goes on
+     scrolling down and comes back on scrolling up, one-line title links.
+     Columns (scripts/glue-check.js PAGES): links to 414, the marks' lane 418-512 kept empty, blocks 520-544, and at
+     552-560 a cyan stripe as tall as the bar and a magenta foot at the page area's bottom edge. -->
+<style>
+  body { margin: 0; font: 14px/22px Arial, sans-serif; color: #4d5156; background: #fff; }
+  a { text-decoration: none; }
+  #rail { position: fixed; z-index: 3; left: 0; top: 0; bottom: 0; width: 64px; background: #eef1f6; display: none; }
+  #rail a { position: absolute; left: 6px; top: 23px; width: 53px; height: 56px; background: #dfe3ea; border-radius: 12px; }
+  #bar { z-index: 2; background: #fff; box-shadow: inset 0 -1px #dadce0; }
+  #box { position: absolute; left: 84px; width: 300px; height: 44px; border: 1px solid #dadce0; border-radius: 22px; line-height: 44px; padding-left: 20px; font-size: 16px; color: #202124; }
+  #tabs { position: absolute; left: 88px; top: 0; display: none; }
+  #tabs a { display: inline-block; width: 64px; height: 48px; line-height: 48px; color: #5f6368; }
+  .stripe { position: absolute; left: 552px; width: 8px; top: 0; bottom: 0; background: #00ffff; }
+  #foot { position: fixed; z-index: 4; left: 552px; width: 8px; bottom: 0; height: 4px; background: #ff00ff; }
+  .sticky #rail, .sticky #tabs { display: block; }
+  .sticky #bar { position: sticky; top: -66px; height: 139px; }
+  .sticky #box { top: 80px; }
+  .hide #bar { position: fixed; top: 0; left: 0; right: 0; height: 64px; transition: transform .2s ease; }
+  .hide #bar.is-up { transform: translateY(-64px); }
+  .hide #box { top: 9px; }
+  .hide #list { padding-top: 64px; }
+  #list { position: relative; padding-bottom: 300px; }
+  .r { position: relative; }
+  .r > a { position: absolute; left: 84px; top: 0; width: 330px; color: #1a0dab; }
+  .r h3 { margin: 0; font: 20px/26px Arial, sans-serif; white-space: nowrap; text-align: justify; text-align-last: justify; }
+  .r h3, .r a small { display: block; height: 26px; }
+  .sticky .r > a { height: 70px; display: flex; flex-direction: column-reverse; }
+  .sticky .r a small { height: 22px; font-size: 13px; color: #4d5156; }
+  .hide .r > a { height: 26px; }
+  .r p { position: absolute; left: 84px; width: 322px; margin: 0; overflow: hidden; }
+  .glue-block { position: absolute; left: 520px; width: 24px; height: 22px; }
+</style>
+<script src="/glue.js"></script>
+</head>
+<body>
+<div id="rail"><a href="/search/?home" aria-label="Search home, start page"></a></div>
+<header id="bar"><div id="tabs"><a href="/search/?t=1">Images</a><a href="/search/?t=2">News</a><a href="/search/?t=3">Videos</a></div><div id="box">library opening hours</div><i class="stripe"></i></header>
+<div id="list"></div>
+<i id="foot"></i>
+<script>
+  var kind = /[?&]bar=hide\b/.test(location.search) ? 'hide' : 'sticky';
+  document.body.className = kind;
+  // Everyday sites, each its own result, and three made-up lookalikes (.example is reserved and opens nowhere).
+  var SITES = ['www.wikipedia.org', 'www.python.org', 'nodejs.org', 'paypal-account-help.example', 'www.mozilla.org', 'www.nasa.gov', 'www.bbc.co.uk', 'www.w3.org', 'www.debian.org',
+    'www.nytimes.com', 'www.usps.com', 'netflix-billing-update.example', 'www.loc.gov', 'www.weather.gov', 'www.mit.edu', 'www.ibm.com', 'www.apache.org', 'www.gnu.org', 'www.kernel.org',
+    'www.imdb.com', 'www.nps.gov', 'www.npr.org', 'www.target.com', 'www.ikea.com', 'www.lego.com', 'amazon-refund-desk.example', 'www.etsy.com', 'www.nature.com', 'www.who.int', 'www.unicef.org',
+    'www.rust-lang.org', 'go.dev', 'www.postgresql.org', 'www.sqlite.org', 'www.blender.org', 'www.vlc.de', 'www.gimp.org', 'www.inkscape.org', 'www.eff.org', 'archive.org'];
+  var WORDS = ['Opening hours and visits', 'Plan your visit today', 'Hours, location and map', 'Contact and opening times', 'Holiday hours this year'];
+  var TEXT = 'The building is open on weekdays and on Saturday mornings. Check the notice board for changes, and ask at the desk about study rooms, printing and the reading group on Thursday evenings.';
+  var list = document.getElementById('list');
+  SITES.forEach(function (host, i) {
+    // Results of unlike heights, as on a real page: a mark on the wrong result can then never look right.
+    var head = kind === 'sticky' ? 70 : 26, lines = [2, 3, 1, 4, 2, 1, 3][i % 7];
+    var r = document.createElement('div');
+    r.className = 'r';
+    r.style.height = head + 4 + lines * 22 + 24 + (i * 5) % 17 + 'px';
+    var a = document.createElement('a');
+    a.href = 'https://' + host + '/visit';
+    a.innerHTML = '<h3></h3>' + (kind === 'sticky' ? '<small></small><small></small>' : '');
+    a.children[0].textContent = WORDS[i % 5];
+    if (kind === 'sticky') { a.children[1].textContent = ' https://' + host + ' › visit'; a.children[2].textContent = ' ' + host.replace(/^www\.|\..*$/g, ''); }
+    // The name in reading order for Windows: title, site, address.
+    if (kind === 'sticky') a.setAttribute('aria-label', WORDS[i % 5] + ' ' + a.children[2].textContent.trim() + ' https://' + host + ' › visit');
+    a.addEventListener('click', function (ev) { ev.preventDefault(); });
+    var p = document.createElement('p');
+    p.style.top = head + 4 + 'px'; p.style.height = lines * 22 + 'px';
+    p.textContent = host + ' ' + (i + 1) + ': ' + TEXT;
+    var b = glueBlock(i);
+    b.style.top = (kind === 'sticky' ? 46 : 2) + 'px';   // its middle is the title line's middle, where a mark belongs
+    r.append(a, p, b);
+    list.append(r);
+  });
+  if (kind === 'hide') {
+    var bar = document.getElementById('bar'), was = 0;
+    addEventListener('scroll', function () {
+      if (Math.abs(scrollY - was) < 3) return;
+      bar.classList.toggle('is-up', scrollY > was && scrollY > 64);
+      was = scrollY;
+    }, { passive: true });
+  }
+  glueWatch(document);
+</script>
+</body>
+</html>

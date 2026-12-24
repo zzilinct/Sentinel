@@ -347,6 +347,9 @@ if (!primary) {
 }
 
 app.setAppUserModelId('com.usesentinel.desktop');
+// Chromium's own fade of transparent windows runs only while Windows' animation effects are on: switched off while the
+// overlay was hidden, it was left at opacity 0 and no mark or warning in it could be seen again.
+app.commandLine.appendSwitch('wm-window-animations-disabled');
 
 /* ------------------------------------------------------------- window */
 
