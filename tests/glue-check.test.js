@@ -25,7 +25,7 @@ function picture(at, draw = (n, y) => y, { clip = true } = {}) {
     if (y === null) continue;
     if (scam(n)) box(531, y - 11, 22, 22, [19, 22, 26], clip ? BAR : 0); else box(534, y - 8, 16, 16, [47, 143, 99], clip ? BAR : 0);
   }
-  box(0, 0, 8, BAR, [0, 255, 255]); box(0, H - 4, 8, 4, [255, 0, 255]);
+  box(48, 0, 8, BAR, [0, 255, 255]); box(48, H - 4, 8, 4, [255, 0, 255]);
   return px;
 }
 /** A 600 px scroll in 40 steps, then rest; draw(n, y, i, at) says where a mark is drawn in picture i. */

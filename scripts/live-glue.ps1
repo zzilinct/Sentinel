@@ -11,17 +11,85 @@ public static class Rec {
   [DllImport("msvcrt.dll", CallingConvention = CallingConvention.Cdecl)] static extern int memcmp(byte[] a, byte[] b, UIntPtr n);
   static List<byte[]> pics; static StringBuilder seen; static Thread thread; static volatile bool stop; static int W, H;
   public static int Copies; public static double CopyMs;
+  // Desktop Duplication: every picture Windows puts on the screen, once, with the moment it was shown. Copying the screen
+  // the old way (below, the fallback) waited 25-33 ms a copy on GitHub's desktop and saw one picture in four.
+  [DllImport("dxgi.dll")] static extern int CreateDXGIFactory1(ref Guid id, out IntPtr factory);
+  [DllImport("d3d11.dll")] static extern int D3D11CreateDevice(IntPtr adapter, int type, IntPtr sw, uint flags, IntPtr levels, uint n, uint sdk, out IntPtr device, out int level, out IntPtr context);
+  delegate int Enum_(IntPtr me, uint i, out IntPtr got);
+  delegate int Dup_(IntPtr me, IntPtr device, out IntPtr dup);
+  delegate int Tex_(IntPtr me, uint[] desc, IntPtr data, out IntPtr tex);
+  delegate int Next_(IntPtr me, uint ms, IntPtr info, out IntPtr res);
+  delegate int Free_(IntPtr me);
+  delegate void Part_(IntPtr me, IntPtr to, uint sub, uint x, uint y, uint z, IntPtr from, uint sub2, uint[] box);
+  delegate int Map_(IntPtr me, IntPtr tex, uint sub, uint how, uint flags, IntPtr mapped);
+  delegate void Unmap_(IntPtr me, IntPtr tex, uint sub);
+  static T F<T>(IntPtr o, int slot) { return (T)(object)Marshal.GetDelegateForFunctionPointer(Marshal.ReadIntPtr(Marshal.ReadIntPtr(o), slot * IntPtr.Size), typeof(T)); }
+  static void Ok(int hr, string what) { if (hr < 0) throw new Exception(what + " 0x" + hr.ToString("x8")); }
+  static IntPtr As(IntPtr o, string id) { Guid g = new Guid(id); IntPtr r; Ok(Marshal.QueryInterface(o, ref g, out r), id); return r; }
+  static IntPtr device, context, dup, stage; static int sw_, sh_;
+  public static string How = "";
+  static bool Open(int w, int h) {
+    try {
+      if (dup == IntPtr.Zero) {
+        Guid g = new Guid("770aae78-f26f-4dba-a829-253c83d1b387"); IntPtr factory; Ok(CreateDXGIFactory1(ref g, out factory), "factory");
+        string why = "no screen on any adapter"; IntPtr adapter, output; int level;
+        for (uint a = 0; dup == IntPtr.Zero && F<Enum_>(factory, 7)(factory, a, out adapter) >= 0; a++) {
+          if (F<Enum_>(adapter, 7)(adapter, 0, out output) < 0) continue;
+          int hr = D3D11CreateDevice(adapter, 0, IntPtr.Zero, 0x20, IntPtr.Zero, 0, 7, out device, out level, out context);
+          if (hr < 0) { why = "device 0x" + hr.ToString("x8"); continue; }
+          IntPtr one = As(output, "00cddea8-939b-4b83-a340-a685226666cc");
+          hr = F<Dup_>(one, 22)(one, device, out dup);
+          if (hr < 0) { why = "duplication 0x" + hr.ToString("x8"); dup = IntPtr.Zero; }
+        }
+        if (dup == IntPtr.Zero) throw new Exception(why);
+      }
+      if (stage == IntPtr.Zero || sw_ != w || sh_ != h) { Ok(F<Tex_>(device, 5)(device, new uint[] { (uint)w, (uint)h, 1, 1, 87, 1, 0, 3, 0, 0x20000, 0 }, IntPtr.Zero, out stage), "texture"); sw_ = w; sh_ = h; }
+      How = "every picture shown"; return true;
+    } catch (Exception e) { How = "copies (" + e.Message + ")"; return false; }
+  }
+  // Every picture shown until stopped. seen's times are when Windows showed it.
+  static void Follow(int x, int y, int w, int h) {
+    long start = Stopwatch.GetTimestamp(); double per = Stopwatch.Frequency / 1000.0;
+    var next = F<Next_>(dup, 8); var free = F<Free_>(dup, 14); var part = F<Part_>(context, 46); var map = F<Map_>(context, 14); var unmap = F<Unmap_>(context, 15);
+    IntPtr info = Marshal.AllocHGlobal(64), mapped = Marshal.AllocHGlobal(16);
+    byte[] now = new byte[w * h * 4], last = null;
+    while (!stop && pics.Count < 700) {
+      IntPtr res; int hr = next(dup, 50, info, out res);
+      if (hr == unchecked((int)0x887A0027)) continue;   // nothing new on the screen
+      if (hr < 0) { How = "stopped early 0x" + hr.ToString("x8"); Marshal.Release(dup); dup = IntPtr.Zero; break; }
+      long shown = Marshal.ReadInt64(info, 0); int waiting = Marshal.ReadInt32(info, 16);
+      long t0 = Stopwatch.GetTimestamp();
+      bool image = last == null || shown != 0;   // 0: only the pointer moved
+      if (image) { IntPtr tex = As(res, "6f15aaf2-d208-4e89-9ab4-489535d34f9c"); part(context, stage, 0, 0, 0, 0, tex, 0, new uint[] { (uint)x, (uint)y, 0, (uint)(x + w), (uint)(y + h), 1 }); Marshal.Release(tex); }
+      Marshal.Release(res); free(dup);
+      if (!image) continue;
+      Ok(map(context, stage, 0, 1, 0, mapped), "map");
+      IntPtr bits = Marshal.ReadIntPtr(mapped); int pitch = Marshal.ReadInt32(mapped, IntPtr.Size);
+      for (int r = 0; r < h; r++) Marshal.Copy(bits + r * pitch, now, r * w * 4, w * 4);
+      unmap(context, stage, 0);
+      if (waiting > 1 && last != null) Skipped += waiting - 1;
+      if (last == null || memcmp(now, last, (UIntPtr)now.Length) != 0) { pics.Add(now); last = now; now = new byte[w * h * 4]; }
+      Copies++; CopyMs += (Stopwatch.GetTimestamp() - t0) / per;
+      Note(Math.Max(0, shown == 0 ? 0 : (shown - start) / per));
+    }
+    if (pics.Count > 0) Note((Stopwatch.GetTimestamp() - start) / per);
+    Marshal.FreeHGlobal(info); Marshal.FreeHGlobal(mapped);
+  }
+  public static int Skipped;
+  static void Note(double t) { if (seen.Length > 0) seen.Append(','); seen.Append('[').Append(t.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(',').Append(pics.Count - 1).Append(']'); }
   static void Copy(Bitmap bmp, Graphics g, int x, int y, byte[] into) {
     g.CopyFromScreen(x, y, 0, 0, bmp.Size, CopyPixelOperation.SourceCopy);
     var d = bmp.LockBits(new Rectangle(0, 0, bmp.Width, bmp.Height), ImageLockMode.ReadOnly, PixelFormat.Format32bppRgb);
     try { Marshal.Copy(d.Scan0, into, 0, into.Length); } finally { bmp.UnlockBits(d); }
   }
-  // One copy of the strip about every 8 ms (a screen draws at most every 16), kept only when it differs from the last.
+  // Pictures are kept only when they differ from the last.
   public static void Start(int x, int y, int w, int h) {
-    pics = new List<byte[]>(); seen = new StringBuilder(); stop = false; W = w; H = h; Copies = 0; CopyMs = 0;
+    pics = new List<byte[]>(); seen = new StringBuilder(); stop = false; W = w; H = h; Skipped = 0; Copies = 0; CopyMs = 0;
     GC.Collect();
     timeBeginPeriod(1);
+    bool all = Open(w, h);
     thread = new Thread(() => {
+      if (all) { try { Follow(x, y, w, h); } catch (Exception e) { How = "stopped early: " + e.Message; } return; }
       using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppRgb)) using (var g = Graphics.FromImage(bmp)) {
         var clock = Stopwatch.StartNew();
         byte[] now = new byte[w * h * 4], last = null;
@@ -31,8 +99,7 @@ public static class Rec {
           double took = clock.Elapsed.TotalMilliseconds - t;
           if (last == null || memcmp(now, last, (UIntPtr)now.Length) != 0) { pics.Add(now); last = now; now = new byte[w * h * 4]; }
           Copies++; CopyMs += took;
-          if (seen.Length > 0) seen.Append(',');
-          seen.Append('[').Append(t.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append(',').Append(pics.Count - 1).Append(']');
+          Note(t);
           Thread.Sleep(Math.Max(1, 8 - (int)took));
         }
       }
@@ -43,7 +110,7 @@ public static class Rec {
     stop = true; thread.Join();
     using (var z = new GZipStream(File.Create(Path.Combine(dir, file + ".bgra.gz")), CompressionLevel.Fastest)) foreach (var p in pics) z.Write(p, 0, p.Length);
     File.WriteAllText(Path.Combine(dir, file + ".json"), "{\"page\":\"" + page + "\",\"name\":\"" + name + "\",\"w\":" + W + ",\"h\":" + H + ",\"seen\":[" + seen + "]}");
-    string s = pics.Count + " pictures of " + Copies + " copies, " + (CopyMs / Math.Max(1, Copies)).ToString("0.0") + " ms a copy";
+    string s = How + ": " + pics.Count + " pictures of " + Copies + " copies (" + Skipped + " missed), " + (CopyMs / Math.Max(1, Copies)).ToString("0.0") + " ms a copy";
     pics = null; GC.Collect();
     return s;
   }
@@ -106,7 +173,7 @@ function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
   $at = [Rec]::Find()
   if (-not $at) { Say "FAILED ${page}: the page was not found on the screen" | Out-Null; $script:glueFailed = $true; return }
   $inbox = $page -like 'inbox*'
-  $x = $at[0]; if (-not $inbox) { $x -= 552 }
+  $x = $at[0]; $x -= $(if ($inbox) { 48 } else { 552 })
   $y = $at[1]; $h = $at[2] - $y
   Say "${page}: the page's corner is at $x,$y, $h px tall" | Out-Null
   # A click on an empty spot gives the scrolling part the keyboard; then the pointer waits where no mark comes.
@@ -122,6 +189,7 @@ function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
     if ($m.rest) { Start-Sleep $m.rest }
     [Rec]::Start($x, $y, 560, $h)
     Start-Sleep -Milliseconds 400
+    if (Test-Path "$Out\frames.txt") { Add-Content "$Out\frames.txt" "# $page, $name" }
     . $m.go
     Start-Sleep -Milliseconds 2500
     $script:n++
@@ -129,7 +197,7 @@ function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
     Say "${page}, ${name}: $took; $(PageFrames)" | Out-Null
   }
   # The same burst with nothing recording: what copying the screen costs the page.
-  if ($control) { [K]::Tap(0x24); Start-Sleep 3; Notches 12 30; Start-Sleep 2; Say "${page}, fast burst with the recorder off: $(PageFrames)" | Out-Null }
+  if ($control) { [K]::Tap(0x24); Start-Sleep 3; Add-Content "$Out\frames.txt" "# $page, recorder off"; Notches 12 30; Start-Sleep 2; Say "${page}, fast burst with the recorder off: $(PageFrames)" | Out-Null }
 }
 $usual = 'fast burst', 'one notch', 'slow notches', 'slow notches up', 'turn mid scroll', 'scrollbar drag', 'Page Down', 'touchpad steps', 'after a rest'
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
@@ -137,17 +205,18 @@ GluePage 'results, sticky bar' 'http://www.google.test/search/?q=library&bar=sti
 GluePage 'results, hiding bar' 'http://www.google.test/search/?q=library&bar=hide' $usual
 GluePage 'inbox' 'http://127.0.0.1:47900/mail/glue.html' ($usual + 'long scroll')
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
-# Firefox scrolls by a curve of its own.
+# Some people switch Windows' animation effects off: the browser then jumps a whole notch at once.
+[K]::SetAnimations($false); Say "Windows' animation effects: $([K]::Animations())" | Out-Null
+GluePage 'results, animations off' 'http://www.google.test/search/?q=library&bar=sticky' @('fast burst', 'one notch', 'Page Down')
+Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+[K]::SetAnimations($true)
+# Firefox scrolls by a curve of its own. Last: its first start leaves a Windows notification on the screen.
 $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Force $ffGlue | Out-Null
 @('user_pref("browser.aboutwelcome.enabled", false);', 'user_pref("trailhead.firstrun.didSeeAboutWelcome", true);', 'user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);',
   'user_pref("browser.startup.homepage_override.mstone", "ignore");', 'user_pref("browser.shell.checkDefaultBrowser", false);', 'user_pref("browser.termsofuse.prompt.enabled", false);',
   'user_pref("termsofuse.acceptedDate", "1735689600000");', 'user_pref("termsofuse.acceptedVersion", 999);', 'user_pref("dom.security.https_first", false);') | Set-Content -Path (Join-Path $ffGlue 'user.js') -Encoding ascii
 GluePage 'results, Firefox' 'http://www.google.test/search/?q=library&bar=sticky' @('fast burst', 'one notch', 'slow notches') 'firefox'
-Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
-# Some people switch Windows' animation effects off: the browser then jumps a whole notch at once.
-[K]::SetAnimations($false); Say "Windows' animation effects: $([K]::Animations())" | Out-Null
-GluePage 'results, animations off' 'http://www.google.test/search/?q=library&bar=sticky' @('fast burst', 'one notch', 'Page Down')
-Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 foreach ($s in $web, $inboxServer) { if ($s) { Stop-Process -Id $s.Id -Force -ErrorAction SilentlyContinue } }
 
 node (Join-Path $PSScriptRoot 'glue-check.js') $raw $Out | ForEach-Object { Say $_ }

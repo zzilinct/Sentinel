@@ -61,8 +61,7 @@ Say "installed $tag -> $built"
 $data = "$env:APPDATA\Sentinel"; New-Item -ItemType Directory -Force $data | Out-Null
 [IO.File]::WriteAllText("$data\settings.json", '{"liveScanning":true,"autoScan":true,"openAtLogin":false}')
 $env:SENTINEL_LINK_DUMP = "$Out\links.jsonl"   # what the reader saw on each results page, for review
-# Every frame of the marks moving, to measure smoothness. Not where the screen itself is measured: writing it costs time.
-if ($Mode -ne 'glue') { $env:SENTINEL_OVERLAY_TRACE = "$Out\frames.txt" }
+$env:SENTINEL_OVERLAY_TRACE = "$Out\frames.txt" # every frame of the marks moving, to measure smoothness
 # A stand-in webmail inbox served on this desktop (it cannot sign in to real webmail): scripts/e2e-inbox/mail/.
 $env:SENTINEL_TEST_INBOX = '47900'
 # Where Sentinel's main process writes a CPU profile of the idle minute, once the trigger file appears (see main.js).

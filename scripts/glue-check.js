@@ -14,7 +14,7 @@ const LIMITS = { median: 1, p95: 4, worst: 12, missingMs: 50, arrivalMs: 250 };
 // The stand-in pages' columns, from the recording's left edge (scripts/e2e-inbox/search/index.html, mail/glue.html).
 const PAGES = {
   results: { stripe: 555, blocks: 520, lane: [418, 512] },
-  inbox: { stripe: 3, blocks: 20, lane: [526, 558] }
+  inbox: { stripe: 51, blocks: 20, lane: [526, 558] }
 };
 const BLOCK_H = 22;
 const CELLS = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [0, 255, 255], [255, 0, 255], [255, 255, 0]];
