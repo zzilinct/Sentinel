@@ -82,3 +82,21 @@ test('a note is never shown as "nothing found": the companion and the overlay sa
   assert.match(read('extension/src/content/serp.js'), /level === 'caution' \? 'nothing conclusive' : 'no warning signs found'/);
   assert.match(read('desktop/src/pages/overlay-page.js'), /: hit\.reason \? hit\.label : 'Nothing found'/);
 });
+
+test('a payment or bank name glued to a word for moving money or signing in is Suspicious, and no more than that', () => {
+  for (const a of ['stripepayouts.com', 'chasepaymentdesk.com', 'wisetransfers.com', 'paypalpayments.com', 'payoutpaypal.com', 'zellepaymentdesk.com', 'cashappcashout.com',
+    'capitalonehotline.com', 'hsbcsignon.com', 'mystripepayouts.com', 'getwisepaymentdesk.com', 'revolutwithdrawal.com', 'chasecenterpayments.com']) {
+    assert.equal(scanAddress(url(a)).overall.badge, 'yellow', a);
+  }
+});
+
+test('the same words with no payment brand in them, or beside a guide, a fan or a lender, stay unflagged', () => {
+  for (const a of [
+    'purchasepayments.com', 'chaserpayments.com', 'pinstripepayouts.com', 'pinstripepayments.com', 'interactpayments.com', 'interactivepayments.com', 'stripedpayments.com', // part of a longer word
+    'purchase.com', 'pinstripe.com', 'stripes.com', 'clockwisetransfer.com', 'likewisepayments.com', 'steeplechasetransfers.com',
+    'paymentwise.com', 'moneywise.com', 'paymentchase.com', 'ewisepayments.com',                       // the everyday word behind
+    'wiseloan.com', 'wisemoney.com', 'stripedeveloper.com', 'learnstripe.com', 'chasecenter.com', 'wellsfargosettlement.com',
+    'stripe.com', 'chase.com', 'zellepay.com', 'transferwise.com', 'squareup.com', 'cash.app'           // the brands' own
+  ]) assert.equal(scanAddress(url(a)).overall.badge, null, a);
+  alarm('interactivecoinbase.com');                                                                   // a second brand in it
+});

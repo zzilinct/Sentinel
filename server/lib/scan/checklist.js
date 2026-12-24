@@ -90,6 +90,17 @@ const LEANS_ON_BRAND = [...CREDENTIAL_WORDS, ...TRUST_WORDS, ...MONEY_WORDS, ...
 // Inside a longer run of letters only the longer ones count ("hr" is in "chrome"), and "pay" and "app" at either end
 // of it; as a word of their own, all do.
 const leans = (text) => String(text).toLowerCase().split(/[^a-z]+/).some((w) => w && (/^(pay|app)|(pay|app)s?$/.test(w) || LEANS_ON_BRAND.some((b) => w === b || (b.length >= 4 && w.includes(b)))));
+// Companies that hold or move people's money.
+const MONEY_BRANDS = new Set(['paypal', 'venmo', 'zelle', 'cashapp', 'stripe', 'wise', 'revolut', 'chase', 'wellsfargo', 'bankofamerica', 'citibank',
+  'capitalone', 'americanexpress', 'amex', 'usaa', 'truist', 'absa', 'santander', 'hsbc', 'barclays', 'natwest', 'lloyds', 'mastercard', 'interac',
+  'mercadopago', 'navyfederal', 'monzo', 'desjardins', 'scotiabank', 'tdbank', 'commbank', 'westpac', 'schwab', 'etrade', 'axisbank']);
+// Joined to one of those names, the words for money on its way to or from you, or for getting in and calling: what only
+// the company itself does. Not words for a subject or a product ("money", "credit", "loan", "finance", "settlement"):
+// guides, lenders and law firms are named that way.
+const MOVES_MONEY = ['payment', 'payout', 'transfer', 'deposit', 'withdraw', 'cashout', 'checkout', 'remittance', 'signon', 'passcode', 'hotline'];
+// An everyday word counts only in front ("wisepayouts"): behind, it is the word ("paymentwise", as in "moneywise").
+const movesMoney = (token, before, after) => MONEY_BRANDS.has(token)
+  && MOVES_MONEY.some((w) => after.includes(w) || (before.includes(w) && !EVERYDAY_BRANDS.has(token)));
 // In front of a brand and too short to belong to another word: one letter, which is how copies are made ("splaystation"),
 // or two that are read as a word, a country or a prefix ("atonedrive" is "at OneDrive", "defacebook").
 const SHORT_FRONT = /^([a-z]|ad|an|at|be|by|ca|co|de|do|eu|go|hi|id|in|is|it|me|my|no|of|on|or|re|so|to|tv|uk|un|up|us|we)$/;
@@ -108,6 +119,26 @@ function madeByJoin(flat, at, token) {
     for (let i = 0; i < at && !left; i++) left = cut - i >= 4 && words.has(flat.slice(i, cut)) && rest(flat.slice(0, i));
     if (!left) continue;
     for (let j = Math.max(end, cut + 4); j <= flat.length; j++) if (words.has(flat.slice(cut, j)) && rest(flat.slice(j))) return true;
+  }
+  return false;
+}
+
+/**
+ * Is the brand only a part of one longer ordinary word ("purchase", "pinstripe", "interactive"), with nothing but words
+ * around it? The plural is not such a word: "stripes" is how a copy is written too. Never with a second brand in the
+ * name: only one brand is judged, and the other may be the borrowed one.
+ */
+function insideWord(flat, token) {
+  const words = ordinaryWords();
+  const at = flat.indexOf(token);
+  if (at < 0 || flat.indexOf(token, at + 1) >= 0) return false;
+  if (L.PROTECTED_BRANDS.some((b) => b.token !== token && b.token.length >= 4 && flat.includes(b.token))) return false;
+  const rest = (s) => !s || isRealWords(s);
+  for (let i = 0; i <= at; i++) {
+    for (let j = at + token.length; j <= flat.length; j++) {
+      const w = flat.slice(i, j);
+      if (w !== token && w !== `${token}s` && words.has(w) && rest(flat.slice(0, i)) && rest(flat.slice(j))) return true;
+    }
   }
   return false;
 }
@@ -403,13 +434,15 @@ const URL_CHECKS = [
       const rest = sld.startsWith(token) ? sld.slice(token.length) : sld.endsWith(token) ? sld.slice(0, -token.length) : '';
       const bait = new Set([...CREDENTIAL_WORDS, ...TRUST_WORDS, ...MONEY_WORDS, ...CRYPTO_WORDS, ...SHOP_WORDS, 'help', 'care', 'team', 'app', 'apps', 'pay', 'card', 'cards', 'wallet', 'mail', 'alert', 'alerts', 'official', 'store', 'shop', 'id', 'web', 'net', 'my', 'get', 'go', 'resolution', 'dispute', 'disputes', 'case', 'claim', 'claims', 'limited', 'restore', 'unlock', 'review']);
       // Bait anywhere in what is joined on ("centersupport", "centerverify"), not only as the whole of it.
-      const baited = [...bait].some((w) => w.length >= 4 && rest.includes(w));
+      if (/^[a-z]+$/.test(sld) && insideWord(sld, token)) return warn(12, `"${token}" is only a part of a longer word in ${sld}: a different name unless other signs say otherwise`);
+      const moves = movesMoney(token, sld.startsWith(token) ? '' : rest, sld.startsWith(token) ? rest : '');
+      const baited = moves || [...bait].some((w) => w.length >= 4 && rest.includes(w));
       if (rest.length >= 4 && !/[-\d]/.test(sld) && isRealWords(rest) && !baited && !bait.has(rest) && !bait.has(rest.replace(/s$/, ''))) return warn(12, `${sld} is "${token}" joined to the ordinary word "${rest}": a different name unless other signs say otherwise`);
       // A place named for its sponsor ("wellsfargocenterphilly", the arena): the brand, a venue word, maybe a city.
       const venue = /^(center|centre|arena|field|stadium|park|amphitheater|amphitheatre|theater|theatre|pavilion|dome|garden|gardens)/.exec(rest);
       if (venue && !/[-\d]/.test(sld) && !baited) return warn(12, `${sld} is a place named for ${token} (the ${venue[1]}): a different name unless other signs say otherwise`);
       const borrowed = fail(38, `Uses "${token}" but is not ${brand.inDomain.domains[0]}`);
-      const other = otherReading(brand.inDomain, p);
+      const other = moves ? null : otherReading(brand.inDomain, p);
       // 20 points: enough to read "Nothing conclusive", never "No scam signs", and below the line of a warning mark.
       return other ? { ...borrowed, alone: warn(20, other) } : borrowed;
     } },
@@ -779,6 +812,9 @@ const KNOWLEDGE_CHECKS = [
       const LURE = ['support', 'soporte', 'suporte', 'suport', 'service', 'servicio', 'secure', 'security', 'seguro', 'login', 'signin', 'verify', 'verif', 'account',
         'cuenta', 'conta', 'cloud', 'mapa', 'maps', 'map', 'find', 'fmi', 'locate', 'wallet', 'pay', 'bank', 'update', 'help', 'ayuda', 'center', 'centre',
         'online', 'id', 'app', 'care', 'team', 'alert', 'billing', 'recover', 'unlock'];
+      // Behind a payment or bank name, the money words too ("mystripepayouts"). Not after a single letter, which with
+      // an everyday word is a name of its own ("ewise").
+      const MONEY_LURE = [...LURE, ...MOVES_MONEY.flatMap((w) => [w, `${w}s`]), 'desk', 'portal'];
       const FILLER = ['www', 'ww', 'my', 'the', 'get', 'go', 'e', 'i'];
       const madeOf = (text, words) => {
         if (!text) return true;
@@ -793,7 +829,7 @@ const KNOWLEDGE_CHECKS = [
           const before = part.slice(0, at);
           const after = part.slice(at + t.length);
           if (!before && !after) continue;
-          if (madeOf(before, FILLER) && after && madeOf(after, LURE)) return fail(38, `"${t}" glued to "${after}": the name is borrowed; the real site is ${b.domains[0]}`);
+          if (madeOf(before, FILLER) && after && madeOf(after, before.length !== 1 && movesMoney(t, '', after) ? MONEY_LURE : LURE)) return fail(38, `"${t}" glued to "${after}": the name is borrowed; the real site is ${b.domains[0]}`);
           if (before && madeOf(before, LURE) && !after) return fail(38, `"${t}" glued to "${before}": the name is borrowed; the real site is ${b.domains[0]}`);
         }
       }
