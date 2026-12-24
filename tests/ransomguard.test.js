@@ -252,8 +252,8 @@ test('at full speed it is decided sooner only when one program alone fits, over 
   fs.writeFileSync(path.join(out, 'ask.cs'), `static class A { static void Main() {
     foreach (int[] x in new int[][] { new int[]{4,1,6}, new int[]{3,1,6}, new int[]{4,2,6}, new int[]{9,2,11}, new int[]{9,0,11}, new int[]{9,2,12}, new int[]{0,0,12} })
       System.Console.Write(SB.Ransom.Enough(x[0], x[1], x[2]) ? "1" : "0");
-    // One stray file two seconds before the rest; three quick ones a minute before; every three seconds; at once; the first.
-    foreach (int[] x in new int[][] { new int[]{1,2100,0}, new int[]{3,60000,40}, new int[]{4,3000,9000}, new int[]{5,20,80}, new int[]{0,90000,0} })
+    // One stray file half a second before the rest; three quick ones a minute before; every three seconds; at once; the first.
+    foreach (int[] x in new int[][] { new int[]{1,500,0}, new int[]{3,60000,40}, new int[]{4,3000,9000}, new int[]{5,20,80}, new int[]{0,90000,0} })
       System.Console.Write(SB.Ransom.Rested(x[0], x[1], x[2]) ? "R" : "-"); } }`);
   const run = require('child_process').spawnSync;
   const exe = path.join(out, 'ask.exe');

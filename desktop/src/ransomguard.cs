@@ -452,7 +452,7 @@ public static class Ransom {
     while (when.Count > 0 && t - when.Peek() > WindowMs) { when.Dequeue(); weight--; }
     if (when.Count == 0) { weight = 0; decoyHit = false; firstAt = t; }
     // Windows gives the number of a program that ended to the next one: after a pause, who is who is asked again.
-    bool anew = when.Count == 0 && t - baseAt > 2000, rested = Rested(when.Count, t - lastAt, lastAt - firstAt);
+    bool anew = when.Count == 0 && t - baseAt > 2000, rested = Rested(when.Count, evAt - hurtAt, lastAt - firstAt);   // by when it happened: a slow look is no pause
     if (anew || t - lastAt > 2000) notThese.Clear();
     when.Enqueue(t); weight++; lastAt = t;
     if (decoy && !decoyHit) { decoyHit = true; weight += Decoy - 1; }
@@ -463,10 +463,10 @@ public static class Ransom {
     // Only what happened after the writes were first read can be compared with them. Reading them for every program takes
     // a moment, longer on a busy computer, and files changed meanwhile were counted: the culprit then seemed to have
     // written too little for as long as it went on.
-    if (evAt >= baseAt && !rested) steps++;
-    // What was written while nothing was damaged is no sign: a program that writes all day had written more in that time
-    // than the culprit ever will, and was taken for it when one stray file came first and the rest much later.
-    foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io) && io.writeOps > p.last) { if (rested) p.first += io.writeOps - p.last; else p.credit++; p.last = io.writeOps; } }
+    if (evAt >= baseAt) steps++;
+    // What was written while nothing was damaged counts as one write at most: a program that writes all day had written
+    // more in that time than the culprit ever will, and was taken for it when one stray file came first and the rest later.
+    foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io) && io.writeOps > p.last) { if (rested) p.first += io.writeOps - p.last - 1; p.credit++; p.last = io.writeOps; } }
     T("count", s1, when.Count + "|" + steps);
     // Asking Windows who has a file open takes it a long time (22 ms, measured on a PC with 400 programs running;
     // everything else here takes 2), and a program that is done with a file in a millisecond never has it open by then:
@@ -481,8 +481,10 @@ public static class Ransom {
     else settleAt = Now + 50;                // no more after this one: decided then, with the question asked
   }
 
-  /// Did the damage stop for a while before this file? `span`: how long the `files` before it took. Public for the tests.
-  public static bool Rested(int files, long gap, long span) { return files > 0 && gap > 2000 && gap * Math.Max(1, files - 1) > 5 * span; }
+  /// Did the damage stop for a while before this file? `span`: how long the `files` before it took.
+  /// A fifth of a second: a busy program writes some 11 times in it (measured, 54 a second), about as much as three times
+  /// what the culprit writes until it is caught, and that is where Could() stops believing the culprit. Public for the tests.
+  public static bool Rested(int files, long gap, long span) { return files > 0 && gap > 200 && gap * Math.Max(1, files - 1) > 5 * span; }
   /// May it be decided without asking who has the files open? Only when one program alone fits, over as many damaged files
   /// as ever. Otherwise on to twice as many, and then the question is asked all the same. Public for the tests.
   public static bool Enough(int steps, int could, int files) { return files >= 2 * Need || (could == 1 && steps >= Need - 2); }
