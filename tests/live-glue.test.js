@@ -121,7 +121,8 @@ test('the pixels keep one count: a moved band is no scroll, a look that fails lo
   const px = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px);
   assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['band moved up a row: 0', 'half drawn: -36 False', 'lined up again: -136', 'a video: -136 False', 'too far: True', 'put right: -1000 False']);
   assert.deepEqual(px.map((p) => [p.dy, p.p, p.lone]), [[-36, -36, undefined], [-100, -136, undefined], [0, -136, 1]]);
-  assert.ok(px.every((p) => p.t > 0 && !Number.isInteger(p.t * 1000 / 16)), 'timed by the performance counter');
+  const clock = Number(process.hrtime.bigint()) / 1e6;
+  assert.ok(px.every((p) => p.t <= clock && p.t > clock - 90000), 'timed by the performance counter, the same clock the app has');
   const alone = reader(`
     $r = New-Object Random 7
     $page = [int[]](1..900 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
