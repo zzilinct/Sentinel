@@ -1,61 +1,30 @@
 {
-  "version": "1.23.0",
+  "version": "1.23.1",
   "model": "Argus",
-  "summary": "Stops a virus that is already running, and a much calmer look",
+  "summary": "The ransomware guard names the right program",
   "groups": [
     {
       "title": "Windows app, viruses",
       "items": [
-        "New programs are checked as they start. A known virus is closed and moved to quarantine, and a suspicious program waits while Sentinel asks you.",
-        "Ransomware guard: a program that starts scrambling your files is paused, and you are asked what to do. In our tests it caught 30 of 30, and none of 15 ordinary programs set it off.",
-        "The first files are always lost: usually 6 to 10, and up to 103 of 400 with the fastest test program on our test machine. A computer with many programs open can lose more.",
-        "Up to three small hidden decoy files sit in Documents, Pictures and Desktop. They go when you switch the guard off or uninstall.",
-        "If a dangerous program had already finished before it was recognised, Sentinel says so and gives the steps to take.",
-        "Known viruses are recognised however many files arrive in an hour. Before, checks stopped after 300 an hour."
-      ]
-    },
-    {
-      "title": "What the new guards cannot do",
-      "items": [
-        "A program running as administrator is named, not paused.",
-        "A very short program can finish before it is noticed: 7 of 20 in one test, 13 of 20 in another. The check when a file arrives still comes first.",
-        "Very slow damage, and damage to files made in the last two minutes, can be missed.",
-        "The first start of a program Sentinel has not seen takes a little longer: usually about 0.05 seconds, 1.4 seconds at worst in our tests.",
-        "They are not tested on Windows 10 or with games that use anti-cheat. Keep Windows Security on."
-      ]
-    },
-    {
-      "title": "Threat lists",
-      "items": [
-        "Our largest list of known scam sites moved to a new address on 21 or 22 December, and Sentinel could no longer load it. It is back, with about 393,000 sites.",
-        "A new install no longer holds up the whole computer while the lists load. Before, files froze for up to 25 seconds at a time on our slowest test machines.",
-        "Loading the lists takes less memory."
+        "Sentinel could pause the wrong program when ransomware ran beside another program that had the folder open. Now it names the right one, and loses fewer files.",
+        "Defense looks at more places where programs start with Windows, including the Startup folder for all users.",
+        "It reads what a startup entry really runs. A folder is no longer skipped just because it has the name of a system folder.",
+        "A startup entry that was there before is never called new. Sentinel does not change what starts with Windows on its own."
       ]
     },
     {
       "title": "Live scanning",
       "items": [
-        "Dangerous results now say Danger or Warning next to the title, each with its own shape, so colour is not the only sign.",
-        "The corner mask folds into a small dot when there is nothing to tell you.",
-        "Warning cards start with what to do."
-      ]
-    },
-    {
-      "title": "Website",
-      "items": [
-        "The first screen says what Sentinel does and lets you try it. Nothing covers the mask any more.",
-        "Most animations are gone. The ones that stay move on curves, faster in the middle and slower at the ends.",
-        "The section where you pushed masks around is replaced by one ordinary message whose mask you take off."
+        "Google results that share a shortened address each keep a mark of their own.",
+        "Marks stand the same small distance from every title.",
+        "The corner mask rests above the buttons that pages keep in their corners.",
+        "The mark in an email row no longer touches the date."
       ]
     },
     {
       "title": "App",
       "items": [
-        "The Overview starts with whether you are protected, then one box to paste anything into.",
-        "On the Free plan, it says exactly what is and is not covered.",
-        "Answers and the first thing to do come into view by themselves.",
-        "Presses made while the colour or theme changes are no longer lost, and the side bar no longer moves while a page loads.",
-        "Browser checkup reads the newest version of an add-on when it has versions such as 1.9 and 1.10."
+        "The top of the Overview holds together at every window width."
       ]
     }
   ]
