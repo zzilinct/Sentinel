@@ -7,13 +7,25 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'Run only these jobs (comma separated: e2e, reader-cost, qa, core-install, core-use, core-update, startup, fuses, ransom, runguard); empty runs all'
+        description: 'Run only these jobs (comma separated: e2e, reader-cost, qa, core-install, core-use, core-update, startup, fuses, ransom, runguard, quit-loop); empty runs all but quit-loop'
         required: false
         default: ''
       repeat:
         description: 'core-use: rounds of the honest sites in Edge; qa: rounds of the signed-in right-click files; e2e: rounds of the wallet swap'
         required: false
         default: '1'
+      quit_refs:
+        description: 'quit-loop: what to test, a JSON list of tags, branches or commits (an empty name is this commit)'
+        required: false
+        default: '[""]'
+      quit_shards:
+        description: 'quit-loop: runners per ref, a JSON list'
+        required: false
+        default: '[1, 2, 3, 4]'
+      quit_minutes:
+        description: 'quit-loop: how long each runner goes on'
+        required: false
+        default: '40'
   push:
     branches: ['work/e2e**']
 
@@ -373,4 +385,69 @@ jobs:
         with:
           name: ransom
           path: e2e-ransom/
+          retention-days: 7
+
+  # Does Sentinel always end when it quits? (scripts/desktop-quit-loop.ps1): this commit, or others beside it to compare
+  # with, started and quit many times at different moments. Long, so only when asked for by name.
+  quit-build:
+    if: ${{ contains(inputs.only, 'quit-loop') }}
+    runs-on: windows-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ${{ fromJSON(inputs.quit_refs || '[""]') }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ matrix.ref || github.sha }}
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - working-directory: desktop
+        run: |
+          npm ci
+          npm run dist:win
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: quit-build-${{ strategy.job-index }}
+          path: desktop/dist/Sentinel-Setup-*.exe
+          retention-days: 1
+          if-no-files-found: error
+
+  quit-loop:
+    needs: quit-build
+    runs-on: windows-latest
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: ${{ fromJSON(inputs.quit_refs || '[""]') }}
+        shard: ${{ fromJSON(inputs.quit_shards || '[1]') }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - id: which
+        shell: bash
+        env:
+          REFS: ${{ inputs.quit_refs }}
+          REF: ${{ matrix.ref }}
+        run: node -e "console.log('i=' + JSON.parse(process.env.REFS).indexOf(process.env.REF))" >> "$GITHUB_OUTPUT"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: quit-build-${{ steps.which.outputs.i }}
+          path: build
+      - shell: powershell
+        env:
+          MINUTES: ${{ inputs.quit_minutes }}
+        run: ./scripts/desktop-quit-loop.ps1 -Installer (Get-ChildItem build/Sentinel-Setup-*.exe | Select-Object -First 1).FullName -Out quit-loop -Minutes ([int]$env:MINUTES) -Shard ${{ matrix.shard }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: quit-loop-${{ steps.which.outputs.i }}-${{ matrix.shard }}
+          path: quit-loop/
           retention-days: 7
