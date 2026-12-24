@@ -228,8 +228,8 @@ test('1.21.5: Page Down on a quiet page: a page jump the follower cannot line up
   const trace = [`# quiet page-down ${k}`, `P ${k + 90} 5 0 lone`, `# quiet page-down ${k + 20000}`, `P ${k + 20000 + 700} 5 0 lone`, `# quiet page-down ${k + 40000}`, 'P 99.9 0 lone'].join('\n');
   assert.deepStrictEqual(wake(trace, 'quiet page-down').map((x) => x.ms), [90, 700, null]);
   assert.ok(90 <= JUMP_MS && 700 > JUMP_MS);
-  // The reader: a changed band that no shift lines up, with a key or the mouse used within half a second, is reported (lone, dy 0).
+  // The reader: a changed band that no shift lines up, with only a key behind it, is said in the same look (lone, dy 0).
   const s = read('desktop/src/watch.js');
-  assert.match(s, /else if \(!sure && Changed\(prev, cur\) && SW\.IdleMs\(\) < 500\) \{\s*lone = true; Watch\(400\);\s*Console\.Out\.WriteLine\("\{\\"px\\":\{\\"dy\\":0,/);
+  assert.match(s, /if \(!lost && \(!caused \|\| now - unsureAt > 150\)\) \{ lost = true; Say\(0\); \}/);
   assert.match(s, /static bool Changed\(int\[\] a, int\[\] b\) \{[\s\S]*?< 40\) return false;[\s\S]*?return hi - lo >= 600;/, 'the same two tests Shift starts with: it changed, and the band has detail');
 });

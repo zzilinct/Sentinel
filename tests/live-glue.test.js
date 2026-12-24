@@ -1,0 +1,131 @@
+'use strict';
+/**
+ * Live scanning like glue (1.23.1): the marks stay on their results and messages while the page scrolls. What the
+ * reader says about the page's position (watch.js) and what the overlay makes of it (pages/overlay-page.js).
+ */
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const overlaySandbox = require('./overlay-sandbox');
+const { SCRIPT } = require('../desktop/src/watch.js')._test;
+
+const WINDOWS = { skip: process.platform !== 'win32' };
+const script = SCRIPT.replace(/\r\n/g, '\n');
+
+/** Runs PowerShell with the reader's compiled helper loaded; returns what it printed, a line at a time. */
+function reader(body) {
+  const file = path.join(os.tmpdir(), `sentinel-glue-${process.pid}-${Math.random().toString(36).slice(2, 8)}`);
+  fs.writeFileSync(`${file}.cs`, /\$src = @"([\s\S]*?)"@/.exec(script)[1], 'utf8');
+  fs.writeFileSync(`${file}.ps1`, `Add-Type -TypeDefinition ([IO.File]::ReadAllText('${file}.cs')) -ReferencedAssemblies System.Windows.Forms, System.Drawing\n${body}`, 'utf8');
+  try {
+    const r = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', `${file}.ps1`], { encoding: 'utf8', timeout: 90000, windowsHide: true });
+    assert.equal(r.status, 0, r.stderr || r.stdout);
+    assert.equal(r.stderr, '');
+    return r.stdout.trim().split(/\r?\n/);
+  } finally { for (const x of ['.cs', '.ps1']) fs.rmSync(file + x, { force: true }); }
+}
+/** One of the reader's own functions: on one line, or up to its closing brace. */
+const fn = (name) => {
+  const from = script.slice(script.indexOf(`\nfunction ${name}`) + 1);
+  const line = from.slice(0, from.indexOf('\n') + 1);
+  return line.endsWith('}\n') ? line : from.slice(0, from.indexOf('\n}\n') + 3);
+};
+
+// A page of rows, some scams, as the reader reports what is on screen: each mark's y is its row's.
+const ROW = 40;
+const SCAM = new Set([1, 4, 7, 11, 15, 20]);
+const inbox = (at) => Array.from({ length: 24 }, (_, i) => ({ k: `m${i}`, row: true, x: 0, y: i * ROW + at, w: 800, h: ROW, badge: SCAM.has(i) ? 'red' : null, kind: 'scam', label: '', reason: '' }))
+  .filter((m) => m.y > -ROW && m.y < 560);
+/** Scam marks that stand beside a row that is honest, with the page really at `at`. */
+const wrong = (o, at) => (o.stepAside() ? [] : o.marks().filter((m) => m.state !== 'clear' && !SCAM.has(Math.round((m.y - at - 9) / ROW))));
+
+test('a read in the middle of a scroll never puts a scam mark beside an honest email (run 51490622530, the first touch after a rest)', () => {
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0) });
+  // As recorded: two notches of 100 px seen by the pixels, then a read whose rows were where they had been one notch
+  // earlier, two notches more, and the read at the end.
+  let page = 0;
+  const bad = [];
+  o.run(1200, (t) => {
+    const px = (dy) => { page += dy; o.send('overlay:px', { dy, p: page }); };
+    if (t === 32 || t === 160 || t === 304 || t === 464) px(-100);
+    if (t === 240) o.send('overlay:marks', { epoch: 2, p: -100, rest: false, marks: inbox(-100) });
+    if (t === 1040) o.send('overlay:marks', { epoch: 3, p: -400, rest: true, marks: inbox(-400) });
+  }, (t) => { if (t > 60) for (const m of wrong(o, page)) if (![32, 160, 304, 464].some((n) => t >= n && t < n + 64)) bad.push(`${t} ms: ${m.y}`); });
+  assert.deepEqual(bad, []);
+  assert.equal(o.stepAside(), false);
+  assert.equal(o.marks().filter((m) => m.state !== 'clear').length, inbox(-400).filter((m) => m.badge).length, 'and every scam in view has its mark');
+});
+
+test('a new read moves nothing by itself: the marks go on from where they are drawn, and none is cleared', () => {
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 5000, rest: true, marks: inbox(0) });
+  const ys = [];
+  o.run(400, (t) => {
+    if (t === 16) o.send('overlay:px', { dy: -60, p: 4940 });
+    if (t === 160) o.send('overlay:marks', { epoch: 2, p: 4940, rest: true, marks: inbox(-60) });
+  }, () => ys.push(o.marks().find((m) => m.state !== 'clear').y));
+  const settled = ys.slice(9);
+  assert.ok(settled.length > 10 && settled.every((y) => y === settled[0]), settled.join(' '));
+});
+
+test('marks that stepped aside come back only on a word that can be trusted, at once and in place', () => {
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0) });
+  o.send('overlay:px', { dy: -40, p: -40, lone: true });
+  assert.equal(o.stepAside(), true);
+  o.send('overlay:wheel', { delta: -120 });
+  o.run(200);
+  assert.equal(o.stepAside(), true, 'a wheel turned meanwhile does not say where the page is');
+  // Run 51490622530, a Firefox page: a report that nothing had moved kept the marks hidden for another 700 ms.
+  o.send('overlay:shift', { dx: 0, p: -140, sure: true });
+  o.run(216);
+  assert.equal(o.stepAside(), false);
+  assert.equal(o.marks()[4].y, inbox(-140).find((m) => m.k === 'm4').y + 9, 'drawn where the page is, not sliding there');
+  assert.match(script, /\[Math\]::Abs\(\$readP \+ \$dy - \[Glide\]::Total\) -le 2\) \{ 'sure' \}/, 'sure: the browser and the pixels agree');
+});
+
+test('a read is stamped with where the page was when its positions were true, and a torn one is thrown away', WINDOWS, () => {
+  const out = reader(`
+    ${fn('AnchorDy')}${fn('PageAt')}${fn('Resting')}
+    $anchorName = 'Netflix'; $anchorY = 300; $readP = -900
+    $anchor = New-Object psobject -Property @{ Current = (New-Object psobject -Property @{ Name = 'Netflix'; BoundingRectangle = (New-Object psobject -Property @{ X = 0.0; Y = 200.0; Width = 800.0; Height = 40.0 }) }) }
+    $d = AnchorDy; "$d"
+    "$(PageAt $d $d)"
+    "[$(PageAt $d ($d - 100))]"
+    $anchor.Current.Name = 'Venmo'; "[$(AnchorDy)]"
+    [Glide]::LastMove = [Environment]::TickCount; "[$(PageAt $null $null)]"
+    [Glide]::LastMove = [Environment]::TickCount - 800; "$(PageAt $null $null)"`);
+  assert.deepEqual(out, ['-100', '-1000', '[]', '[]', '[]', '0'], 'placed; torn; its row holds another message; page moving; page at rest: the pixels\' count');
+});
+
+test('the pixels keep one count: a moved band is no scroll, a look that fails loses nothing, and what nothing explains is said to be so', WINDOWS, () => {
+  const out = reader(`
+    $r = New-Object Random 7
+    $page = [int[]](1..2400 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
+    function At($y) { return [int[]]$page[$y..($y + 599)] }
+    $noise = [int[]](1..600 | ForEach-Object { $r.Next(0, 70000) })
+    [Glide]::Poke(60000)
+    [Glide]::Look((At 100), 10, 80)
+    [Glide]::Look((At 101), 10, 79); 'band moved up a row: ' + [Glide]::Total
+    [Glide]::Look((At 137), 10, 79)
+    [Glide]::Look($noise, 10, 79); 'half drawn: ' + [Glide]::Total + ' ' + [Glide]::Unsure
+    [Glide]::Look((At 237), 10, 79); 'lined up again: ' + [Glide]::Total
+    $half = At 237; for ($i = 0; $i -lt 300; $i++) { $half[$i] = $noise[$i] }
+    [Glide]::Look($half, 10, 79); [Glide]::Look((At 237), 10, 79); 'a video: ' + [Glide]::Total + ' ' + [Glide]::Unsure
+    [Glide]::Look((At 1100), 10, 79); Start-Sleep -Milliseconds 200; [Glide]::Look((At 1100), 10, 79); 'too far: ' + [Glide]::Unsure
+    [Glide]::Right(-1000); 'put right: ' + [Glide]::Total + ' ' + [Glide]::Unsure`);
+  const px = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px);
+  assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['band moved up a row: 0', 'half drawn: -36 False', 'lined up again: -136', 'a video: -136 False', 'too far: True', 'put right: -1000 False']);
+  assert.deepEqual(px.map((p) => [p.dy, p.p, p.lone]), [[-36, -36, undefined], [-100, -136, undefined], [0, -136, 1]]);
+  assert.ok(px.every((p) => p.t > 0 && !Number.isInteger(p.t * 1000 / 16)), 'timed by the performance counter');
+  const alone = reader(`
+    $r = New-Object Random 7
+    $page = [int[]](1..900 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
+    [Glide]::Look([int[]]$page[0..599], 10, 80); [Glide]::Look([int[]]$page[40..639], 10, 80)
+    [Glide]::Poke(500); [Glide]::Look([int[]]$page[60..659], 10, 80); [Glide]::Real(); [Glide]::Look([int[]]$page[80..679], 10, 80)`).map((l) => JSON.parse(l).px);
+  assert.deepEqual(alone.map((p) => [p.p, p.lone]), [[-40, 1], [-60, 1], [-80, undefined]], 'a wheel afterwards explains nothing; the browser\'s own word does');
+});

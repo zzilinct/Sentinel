@@ -359,7 +359,7 @@ async function overlay(browser) {
     await frames(3);
     const deltas = [];
     for (let i = 0; i < 40; i++) {
-      handlers['overlay:px']({ epoch: 15, dy: -3.5, t: i * 16 });
+      handlers['overlay:px']({ dy: -3.5, p: -3.5 * (i + 1), t: i * 16 });
       await frames(1);
       const y = new DOMMatrix(getComputedStyle(document.getElementById('marks')).transform).m42;
       deltas.push(y);

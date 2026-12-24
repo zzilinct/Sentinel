@@ -26,6 +26,7 @@ const path = require('path');
 const watch = require('../desktop/src/watch.js');
 const defense = require('../desktop/src/defense.js');
 const { fakeStealerExe } = require('./fixtures');
+const overlaySandbox = require('./overlay-sandbox');
 
 const ROOT = path.join(__dirname, '..');
 // Line endings differ between checkouts (a Windows runner gets CRLF); the rules checked here do not.
@@ -727,7 +728,7 @@ test('marks ease along with the page every frame instead of jumping at each repo
   const handler = /api\.on\('overlay:shift', function \(p\) \{([\s\S]*?)\n\s*\}\);/.exec(html)[1];
   assert.match(handler, /follow\(p\)/);
   assert.doesNotMatch(handler, /setShift\(p\.dx/, 'never a jump straight to a report, not even with Windows animations off');
-  assert.ok(watch._test.SCRIPT.includes(`',"t":' + [Environment]::TickCount`), 'each report says when it was measured');
+  assert.ok(watch._test.SCRIPT.includes(`',"t":' + [SW]::Now()`), 'each report says when it was measured');
 });
 
 test('download analysis runs on a worker thread and reports what an in-place scan would', async () => {
@@ -865,33 +866,28 @@ test('marks move with the wheel the moment it turns, and only while there are ma
   assert.ok(s.includes('d[0].UsagePage = 1; d[0].Usage = 2;'), 'the mouse only, never the keyboard');
   assert.doesNotMatch(s, /SetWindowsHookEx|WH_KEYBOARD|Usage = 6/, 'no hooks and no keyboard');
   assert.ok(s.includes('if (m.Msg == 0x00FF && Enabled)'), 'nothing is sent unless enabled');
-  assert.ok(s.includes('try { [Wheel]::Enabled = [bool]$anchor; [Glide]::Enabled = [bool]$anchor } catch { }'), 'enabled only while a results page with marks is in front');
+  assert.ok(s.includes('try { [Wheel]::Enabled = [bool]$anchor -or $owed; [Glide]::Enabled = [bool]$anchor -or $owed } catch { }'), 'enabled only while a results page with marks is in front');
   assert.match(s, /function Off\(\$why\) \{ \$script:anchor = \$null; try \{ \[Wheel\]::Enabled = \$false; \[Glide\]::Enabled = \$false \}/, 'and off the moment it is not (a game in front)');
   // The page follower: only a band of the page, only while something scrolls, and nothing kept.
   assert.ok(s.includes('d[1].UsagePage = 0x0D; d[1].Usage = 0x05;'), 'a touchpad only says fingers are on it');
   assert.ok(s.includes('if (!Enabled || w < 16 || h < 120)'), 'the follower copies nothing unless a results page with marks is in front');
   assert.ok(s.includes('int rest = (woken ? 16 : Quiet ? 1000 : 120)'), 'a few times a second between scrolls (once a second on a quiet page), every frame only while something scrolls');
   // A full read waits for the browser's positions to catch up with the movement the pixels saw.
-  assert.ok(s.includes('if ([Glide]::Total -ne 0 -and [Math]::Abs($lastDy - [Glide]::Total) -gt 20'));
+  assert.ok(s.includes('if (($owed -or [Glide]::Unsure -or [Math]::Abs($readP + $lastDy - [Glide]::Total) -gt 2) -and'));
   assert.ok(s.includes('p[i] = s;'), 'each row of the band is reduced to one brightness number');
-  assert.match((read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js')), /api\.on\('overlay:px', function \(p\) \{ if \(p && p\.epoch === epoch\) onPixels\(p\); \}\);/);
+  assert.match((read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js')), /api\.on\('overlay:px', function \(p\) \{ if \(current\.length && p && typeof p\.p === 'number'\) onPixels\(p\); \}\);/);
   const html = (read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js'));
-  assert.match(html, /api\.on\('overlay:wheel', function \(p\) \{ if \(p && p\.epoch === epoch\) onWheel\(p\); \}\);/);
+  assert.match(html, /api\.on\('overlay:wheel', function \(p\) \{ if \(current\.length && p\) onWheel\(p\); \}\);/);
   assert.match(html, /perNotch = perNotch \* 0\.5 \+ measured \* 0\.5/, 'how far a notch moves this browser is learned from its reports');
   assert.match(html, /if \(!gesture\.moved && now - gesture\.began > SETTLE_MS && roomFor\(gesture\) !== '1'\)/, 'a page that did not move lets go at once, even once its original step has retired');
-  // New positions read mid-scroll already include what the browser had reported: only the rest carries over, and the
-  // scroll goes on instead of starting again (starting again applied the next report twice, off the page).
-  assert.match(html, /var carryX = shiftX - report\.x, carryY = shiftY - report\.y;/);
-  assert.match(html, /if \(gesture\) \{ gesture\.base -= report\.y; gesture\.start -= report\.y; gesture\.origin -= report\.y; \}/);
 });
 
 test('a movement only the pixels saw is undone: once the page is still, the marks are where its links are', () => {
   const s = watch._test.SCRIPT;
   assert.ok(s.includes('$needRead = $forceRead -or $moved -or $glideOff'), 'pixels the links never followed: read again at once');
-  assert.equal((s.match(/\} elseif \(\$glideOff\) \{ Settle \}/g) || []).length, 2, 'results pages and inboxes both say where the links really are');
-  assert.match(s, /function Settle \{ Write-Output \('\{"shift":\{"dx":' \+ \$script:lastDx/);
-  assert.match(s, /\[Glide\]::Total = 0 \} catch \{ \}\s+if \(\$list\.Count\) \{ try \{ \[Glide\]::Region\(\[int\]\$list\[0\]\.x/, 'an inbox is followed by its own message list, counted from its own read');
-  assert.ok((read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js')).includes("if (tracing) console.log('F ' + ts.toFixed(1) + ' ' + goal.y.toFixed(1) + ' ' + goal.y.toFixed(1));"), 'the trace records where the marks came to rest');
+  assert.equal((s.match(/\} elseif \(\$rest -and \(\$glideOff -or \$moved -or \$wasOwed\)\) \{ \$lastDy = 0; \[Glide\]::Right\(\$readP\); Shifted 'settle' \}/g) || []).length, 2, 'results pages and inboxes both say where the links really are');
+  assert.match(s, /if \(\$list\.Count -and \(\$rest -or -not \$banded\)\) \{ \$banded = \$true; try \{ \[Glide\]::Region\(\[int\]\$list\[0\]\.x/, 'an inbox is followed by its own message list');
+  assert.ok((read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js')).includes("if (tracing) console.log('F ' + ts.toFixed(1) + ' ' + (goal.y - base).toFixed(1) + ' ' + (goal.y - base).toFixed(1));"), 'the trace records where the marks came to rest');
   // live-e2e 43527738258, first attempt: a theme change was read as an 80 px scroll the browser never confirmed.
   const { atRest } = require('../scripts/marks-at-rest.js');
   assert.equal(atRest('M 1 marks 14 fresh ends -\nR 2 1 0.0\nF 3 40.0 80.0\nF 4 79.6 80.0\n').off, 80);
@@ -899,7 +895,7 @@ test('a movement only the pixels saw is undone: once the page is still, the mark
   assert.equal(atRest('M 1 marks 3 fresh ends 01\nR 2 1 1403.0\nF 3 1402.4 1403.0\nM 4 marks 3 fresh ends 01\n').off, 0, 'new positions start from zero');
   // A new tab over the page: the hidden page's links "moved" 80 px and the marks slid with them for 400 ms. Now the
   // marks go at once, before any of that movement is said.
-  assert.match(s, /if \(\(\$dx -ne \$lastDx -or \$dy -ne \$lastDy\) -and \(\$anchor\.Current\.IsOffscreen -or \(\$doc -and \$r -and \[Math\]::Abs\(\$doc\.Current\.BoundingRectangle\.Y - \$r\.Y\) -gt 2\)\)\) \{\n(\s+#[^\n]*\n)+\s+\$anchor = \$null; \$lastLinks = ''; \$forceRead = \$true\n\s+Write-Output \(@\{ links = @\(\);/);
+  assert.match(s, /if \(\(\$dx -ne \$lastDx -or \$dy -ne \$lastDy\) -and \$doc -and \(\$doc\.Current\.IsOffscreen -or \(\$r -and \[Math\]::Abs\(\$doc\.Current\.BoundingRectangle\.Y - \$r\.Y\) -gt 2\)\)\) \{\n(\s+#[^\n]*\n)+\s+\$anchor = \$null; \$owed = \$false; \$lastLinks = ''; \$forceRead = \$true\n\s+Write-Output \(@\{ links = @\(\);/);
   const { tabSwitch } = require('../scripts/marks-at-rest.js');
   assert.equal(tabSwitch('M 1 marks 3 ends 11\n# bing opens\nS 9 9 -80\nR 2 9 -80.0\nF 3 -18.4 -80.0\nM 4 marks 0 fresh ends -\n').slid, 80);
   assert.equal(tabSwitch('M 1 marks 3 ends 11\n# bing opens\nM 4 marks 0 fresh ends -\nR 5 9 -100.0\n').slid, 0);
@@ -928,15 +924,15 @@ test('the reader waits for the browser to confirm a scroll only as long as a bro
 
 test('a movement only the pixels saw is put back in view, never by stepping aside', () => {
   const o = overlaySandbox();
-  o.send('overlay:marks', { epoch: 1, marks: [] });
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }] });
   // A real scroll of 300 px, which the pixels follow and the browser confirms. Then a theme change repaints the rows:
   // the pixels say 80 px more, the links never moved, and the reader says so (settle) once it has read them again.
   let aside = false;
   const ys = o.run(2000, (t) => {
-    if (t >= 10 && t < 26) o.send('overlay:px', { epoch: 1, dy: -300 });
-    if (t >= 100 && t < 116) o.send('overlay:shift', { epoch: 1, dx: 0, dy: -300, t });
-    if (t >= 600 && t < 616) o.send('overlay:px', { epoch: 1, dy: -80 });
-    if (t >= 1400 && t < 1416) o.send('overlay:shift', { epoch: 1, dx: 0, dy: -300, t, settle: true });
+    if (t >= 10 && t < 26) o.send('overlay:px', { dy: -300, p: -300 });
+    if (t >= 100 && t < 116) o.send('overlay:shift', { dx: 0, p: -300, t });
+    if (t >= 600 && t < 616) o.send('overlay:px', { dy: -80, p: -380 });
+    if (t >= 1400 && t < 1416) o.send('overlay:shift', { dx: 0, p: -300, t, settle: true });
     if (t >= 1400) aside = aside || o.stepAside();
   });
   assert.ok(Math.min(...ys) < -370, 'the marks followed the pixels first');
@@ -950,10 +946,10 @@ test('a settle that comes while the pixels are still being followed puts the mar
   // Run 44409921454: the reader's read happened to fall 45 ms after a paint-only repaint, found every row in place and
   // said so. The overlay took the pixels as the truth for 300 ms more and kept the marks a row low for good.
   const o = overlaySandbox();
-  o.send('overlay:marks', { epoch: 1, marks: [] });
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }] });
   const ys = o.run(1500, (t) => {
-    if (t >= 100 && t < 116) o.send('overlay:px', { epoch: 1, dy: -40 });
-    if (t >= 148 && t < 164) o.send('overlay:shift', { epoch: 1, dx: 0, dy: 0, t, settle: true });
+    if (t >= 100 && t < 116) o.send('overlay:px', { dy: -40, p: -40 });
+    if (t >= 148 && t < 164) o.send('overlay:shift', { dx: 0, p: 0, t, settle: true });
   });
   assert.ok(Math.min(...ys) < -20, 'the marks followed the pixels first');
   assert.ok(Math.abs(ys[ys.length - 1]) < 1, `left at ${ys[ys.length - 1]}, not back on the rows at 0`);
@@ -963,18 +959,18 @@ test('pixels that move with no wheel, touchpad or button behind them do not carr
   // Run 44834424724: an inbox repainting its rows (no scroll) moved the pixels 40 px, and for 880 ms the scam masks
   // sat on the honest emails beside the scams. Such a run ("lone", watch.js Glide) only makes the marks step aside.
   const o = overlaySandbox();
-  o.send('overlay:marks', { epoch: 1, marks: [] });
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }] });
   const aside = [];
   const ys = o.run(1200, (t) => {
-    if (t >= 100 && t < 116) o.send('overlay:px', { epoch: 1, dy: -40, lone: true });
-    if (t >= 980 && t < 996) o.send('overlay:shift', { epoch: 1, dx: 0, dy: 0, t, settle: true });
+    if (t >= 100 && t < 116) o.send('overlay:px', { dy: -40, p: -40, lone: true });
+    if (t >= 980 && t < 996) o.send('overlay:shift', { dx: 0, p: 0, t, settle: true });
     if (t >= 120 && t < 900) aside.push(o.stepAside());
   });
   assert.ok(Math.max(...ys.map(Math.abs)) < 1, `the marks moved to ${Math.min(...ys)} px with pixels nothing confirmed`);
   assert.ok(aside.every(Boolean), 'they stepped aside until the reader spoke');
   const s = read('desktop/src/watch.js');
-  assert.match(s, /if \(!woken\) \{ lone = true; Watch\(400\); \}/, 'a run nothing woke the follower for is lone');
-  assert.match(s, /public static void Poke\(int ms\) \{ lone = false; Watch\(ms\); \}/, 'the wheel, the touchpad, a held button or the browser\'s own positions end it');
+  assert.match(s, /if \(caused\) Poke\(400\); else \{ lone = true; Watch\(400\); \}/, 'a run with nothing behind it is lone');
+  assert.match(s, /public static void Real\(\) \{ lone = false; Poke\(450\); \}/, 'the browser\'s own positions end it');
   const { repaint } = require('../scripts/marks-at-rest.js');
   assert.equal(repaint('K 911 203 x\n# inbox repaint one row up\nP 1000 50 -40\nF 4 -31.6 -40.0\nF 5 -40.0 -40.0\nS 1880 930 0 settle\n').followed, 40, 'live-e2e sees marks that rode the pixels');
 });
@@ -1027,9 +1023,17 @@ test('live-e2e makes a repaint that only looks like a scroll, and fails unless t
 test('while the page really moves the marks step aside, and come back in place when it stops (never stuck hidden)', () => {
   const html = (read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js'));
   assert.match(html, /#marks\.is-moving \{ opacity: 0;/);
-  assert.ok(html.includes('if (!followed && (moving || Math.abs(p.dx - shiftX) + Math.abs(p.dy - shiftY) > MOVING_PX)) setMoving(true)'));
-  assert.match(html, /backTimer = setTimeout\(function \(\) \{ setMoving\(false\); \}, BACK_MS\)/, 'back even if no new positions ever come');
-  assert.match(html, /place\(\(p && p\.marks\) \|\| \[\], null, true\);\s+setMoving\(false\);/, 'fresh positions: straight there, then shown');
+  assert.ok(html.includes('if (Math.abs(p.dx - shiftX) + Math.abs(p.p - shiftY) > MOVING_PX) setMoving(true)'));
+  // No timer brings them back: that showed them on whatever rows were there by then. The reader's word does, and it
+  // always comes once the page rests.
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }] });
+  o.run(3000, (t) => { if (t === 0) o.send('overlay:px', { dy: 0, p: 0, lone: true }); });
+  assert.equal(o.stepAside(), true);
+  o.send('overlay:marks', { epoch: 2, p: -600, rest: false, marks: [{ k: 'a', x: 0, y: -600, w: 400, h: 28 }] });
+  assert.equal(o.stepAside(), true, 'a read while the page still moves does not say where it is');
+  o.send('overlay:shift', { dx: 0, p: -600, settle: true });
+  assert.deepEqual([o.stepAside(), o.run(3016)[0]], [false, -600], 'back at once, and in place');
 });
 
 test('the reader\'s C# helper compiles (a compile error would stop live scanning entirely)', { skip: process.platform !== 'win32' }, () => {
@@ -1046,7 +1050,7 @@ test('the reader\'s C# helper compiles (a compile error would stop live scanning
 
 test('how far a title reaches: the end of its own line, asked of the browser once per title and once more when the page has settled', { skip: process.platform !== 'win32' }, () => {
   const s = watch._test.SCRIPT.replace(/\r\n/g, '\n');
-  const part = s.slice(s.indexOf('$textCond ='), s.indexOf('# A read found every link where the last one did:'));
+  const part = s.slice(s.indexOf('$textCond ='), s.indexOf('# Where the browser says the page is.'));
   const ps = `
     Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes
     $A = [System.Windows.Automation.AutomationElement]
@@ -1246,14 +1250,14 @@ test('a page left still with nobody at the mouse or keyboard is looked at far le
   assert.match(SCRIPT, /\$quiet = \$lastWin -ne '' -and \[SW\]::IdleMs\(\) -gt 10000 -and \(\$now - \$lastMoveAt\) -gt 10000 -and \(\$now - \$changedAt\) -gt 10000/);
   assert.match(SCRIPT, /if \(\$quiet -and \$pause -ge 180 -and \$pause -lt 1000\) \{ \$pause = 1000 \}/);
   assert.match(SCRIPT, /\} while \(\$quiet -and \[SW\]::IdleMs\(\) -gt 10000 -and \[Environment\]::TickCount -lt \$until\)/);
-  assert.match(SCRIPT, /if \(\$quiet -and \[SW\]::IdleMs\(\) -lt 10000\) \{ \$quiet = \$false;[^\n]*break \}/);
+  assert.match(SCRIPT, /if \(\$quiet -and \[SW\]::IdleMs\(\) -lt 10000\) \{ \$quiet = \$false;[^\n]*\$until = \[Math\]::Min\(\$until, \$readAt \+ 300\);[^\n]*continue \}/);
   assert.equal((SCRIPT.match(/\$changedAt = \$tick/g) || []).length, 4, 'a new page, a moved window and new links (results and inbox) each restart the quiet clock');
   // The pixel follower: once a second while quiet, woken at once by the wheel, and asleep while there is nothing to follow.
   assert.match(SCRIPT, /if \(\$quiet -and \[Environment\]::TickCount - \$anchorAt -lt 1000\) \{ continue \}/, 'the anchor is asked once a second while quiet');
   assert.ok(SCRIPT.includes('int rest = (woken ? 16 : Quiet ? 1000 : 120)'));
   // 1.21.3: the rest ends the moment anyone touches the mouse or keyboard (Windows' last-input time, every 40 ms), not up to a second later.
   assert.ok(SCRIPT.includes('if (!woken && Quiet) Rest(Math.Max(1, rest)); else wake.WaitOne(Math.Max(1, rest));'));
-  assert.match(SCRIPT, /static void Rest\(int ms\) \{[\s\S]*?wake\.WaitOne\(Math\.Min\(40, left\)\)[\s\S]*?if \(SW\.IdleMs\(\) < 10000\) \{ lone = true; Watch\(500\);[\s\S]*?return; \}/);
+  assert.match(SCRIPT, /static void Rest\(int ms\) \{[\s\S]*?wake\.WaitOne\(Math\.Min\(40, left\)\)[\s\S]*?if \(SW\.IdleMs\(\) < 10000\) \{ Watch\(500\);[\s\S]*?return; \}/);
   assert.ok(SCRIPT.includes('static void Watch(int ms) { int u = Environment.TickCount + ms; if (u - Until > 0) Until = u; wake.Set(); }'));
   assert.ok(SCRIPT.includes('wake.WaitOne(enabled ? 40 : System.Threading.Timeout.Infinite);'));
   assert.doesNotMatch(SCRIPT, /Thread\.Sleep\(40\)/);
@@ -1265,7 +1269,7 @@ test('the reader reads links only when something can have changed, and reuses th
   assert.match(SCRIPT, /if \(\$needRead -and \$url -match \$search\)/);
   assert.match(SCRIPT, /\$reuse = \$cachedDoc -and \$h -eq \$cachedFor -and \$title -eq \$cachedTitle/);
   // A lost anchor is let go, never followed to an empty rectangle.
-  assert.match(SCRIPT, /\$ar\.Width -lt 1 -or \$ar\.Height -lt 1\) \{ \$anchor = \$null \}/);
+  assert.match(SCRIPT, /\$ar\.Width -lt 1 -or \$ar\.Height -lt 1\) \{ \$anchor = \$null; \$owed = \$true \}/);
 });
 
 test('Sentinel stays out of the way: below-normal priority, no Temp folder scanning, one startup entry owner', () => {
@@ -1396,58 +1400,12 @@ test('two separate results from one site each keep their mark; only a result\'s 
   assert.deepEqual(resultLinks(links, 'https://duckduckgo.com/?q=paypal').map((l) => l.y), [130, 560, 720]);
 });
 
-/**
- * The overlay's own script, run in a sandbox with a stand-in page: time, frames and the browser's reports are driven
- * by the test. Returns the layer's vertical shift after each frame.
- */
-function overlaySandbox() {
-  const vm = require('vm');
-  const html = (read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js'));
-  const code = read('desktop/src/pages/overlay-page.js');
-  const classes = () => { const c = new Set(); return { add: (k) => c.add(k), remove: (k) => c.delete(k), toggle: (k, on) => (on ? c.add(k) : c.delete(k)), contains: (k) => c.has(k) }; };
-  const el = () => ({ style: { setProperty() {}, transform: '' }, classList: classes(),
-    dataset: {}, appendChild() {}, remove() {}, querySelector: () => el(), querySelectorAll: () => [], getBoundingClientRect: () => ({ left: 0, top: 0 }), offsetWidth: 0, innerHTML: '' });
-  const els = {};
-  const handlers = {};
-  let now = 0;
-  let queued = [];
-  const ctx = {
-    performance: { now: () => now },
-    requestAnimationFrame: (f) => { queued.push(f); return queued.length; },
-    cancelAnimationFrame: () => { queued = []; },
-    setTimeout: () => 0, clearTimeout: () => {},
-    localStorage: { getItem: () => null, setItem() {} },
-    location: { search: '' },
-    Map, Math, Number, String, Boolean, console,
-    document: { getElementById: (id) => (els[id] = els[id] || el()), createElement: el, body: el(), documentElement: { dataset: {} } },
-  };
-  ctx.window = Object.assign(ctx, { innerWidth: 1000, innerHeight: 700, addEventListener() {},
-    SentinelMasks: { COLORS: {}, svg: () => '', setMetal() {} }, SentinelLook: require('../web/assets/js/look.js'), sentinelOverlay: { on: (n, f) => { handlers[n] = f; } } });
-  vm.runInNewContext(code, ctx);
-  const shift = () => Number(/,(-?[\d.]+)px,0\)/.exec(els.marks.style.transform || 'translate3d(0px,0px,0)')[1]);
-  return {
-    send: (name, p) => handlers[name](p),
-    stepAside: () => els.marks.classList.contains('is-moving'),
-    // Runs 16 ms frames up to `until`, calling at(t) before each for the events due then.
-    run(until, at) {
-      const seen = [];
-      for (; now <= until; now += 16) {
-        if (at) at(now);
-        const due = queued; queued = [];
-        due.forEach((f) => f(now));
-        seen.push(shift());
-      }
-      return seen;
-    },
-  };
-}
-
 test('a reversal at the top moves immediately in the available direction', () => {
   const o = overlaySandbox();
-  o.send('overlay:marks', { epoch: 1, marks: [], ends: '01' });
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }], ends: '01' });
   const ys = o.run(300, (t) => {
-    if (t === 0) o.send('overlay:wheel', { epoch: 1, delta: 120 });
-    if (t === 64) o.send('overlay:wheel', { epoch: 1, delta: -120 });
+    if (t === 0) o.send('overlay:wheel', { delta: 120 });
+    if (t === 64) o.send('overlay:wheel', { delta: -120 });
   });
   assert.equal(ys[3], 0);
   assert.equal(ys.at(-1), -100);
@@ -1456,15 +1414,14 @@ test('a reversal at the top moves immediately in the available direction', () =>
 
 test('long, fractional wheel runs retire old steps and small corrections stay visible', () => {
   const o = overlaySandbox();
-  o.send('overlay:marks', { epoch: 6, marks: [], ends: '11' });
+  o.send('overlay:marks', { epoch: 6, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }], ends: '11' });
   let total = 0;
   const ys = o.run(12000, (t) => {
     if (t < 11000) {
-      for (let i = 0; i < 4; i++) o.send('overlay:wheel', { epoch: 6, delta: -1.5 });
+      for (let i = 0; i < 4; i++) o.send('overlay:wheel', { delta: -1.5 });
       total -= 5;
     }
-    if (t === 11968) o.send('overlay:shift', { epoch: 6, dx: 0, dy: total - 1 });
-    if (t === 11984) o.send('overlay:px', { epoch: 5, dy: 80 });
+    if (t === 11968) o.send('overlay:shift', { dx: 0, p: total - 1 });
   });
   assert.ok(ys.every((y, i) => !i || y <= ys[i - 1] + 1e-8));
   assert.ok(Math.abs(ys.at(-1) - total) <= 1);
@@ -1473,28 +1430,28 @@ test('long, fractional wheel runs retire old steps and small corrections stay vi
 
 test('a wheel turned where the page cannot move (its end, an inner list) keeps the marks in place', () => {
   const o = overlaySandbox();
-  o.send('overlay:marks', { epoch: 1, marks: [] });
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }] });
   // As the live-e2e inbox recorded it: twelve notches 46 ms apart, and the browser saying the list moved by 1 px.
   const wheels = Array.from({ length: 12 }, (_, i) => 10 + i * 46);
   const ys = o.run(1600, (t) => {
-    for (const w of wheels) if (t >= w && t < w + 16) o.send('overlay:wheel', { epoch: 1, delta: -120 });
-    if (t >= 90 && t < 106) o.send('overlay:shift', { epoch: 1, dx: 0, dy: -1, t });
+    for (const w of wheels) if (t >= w && t < w + 16) o.send('overlay:wheel', { delta: -120 });
+    if (t >= 90 && t < 106) o.send('overlay:shift', { dx: 0, p: -1, t });
   });
   assert.ok(Math.min(...ys) >= -201, `ran ${Math.min(...ys).toFixed(0)} px ahead of a page that never moved`);
   // Having found the end, more notches that way do not move the marks at all.
-  const again = o.run(2400, (t) => { if (t >= 1700 && t < 1716) o.send('overlay:wheel', { epoch: 1, delta: -120 }); });
+  const again = o.run(2400, (t) => { if (t >= 1700 && t < 1716) o.send('overlay:wheel', { delta: -120 }); });
   assert.ok(Math.min(...again) >= -2, `moved ${Math.min(...again).toFixed(0)} px past the end`);
 });
 
 test('once the browser confirms the page is moving, the marks catch up with the wheel smoothly', () => {
   const o = overlaySandbox();
-  o.send('overlay:marks', { epoch: 1, marks: [] });
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }] });
   // Four quick notches; the browser's reports trail the real scroll (100 px a notch) by about 200 ms.
   const wheels = [10, 60, 110, 160];
   const reports = [[210, -100], [360, -300], [520, -400]];
   const ys = o.run(1400, (t) => {
-    for (const w of wheels) if (t >= w && t < w + 16) o.send('overlay:wheel', { epoch: 1, delta: -120 });
-    for (const [at, dy] of reports) if (t >= at && t < at + 16) o.send('overlay:shift', { epoch: 1, dx: 0, dy, t });
+    for (const w of wheels) if (t >= w && t < w + 16) o.send('overlay:wheel', { delta: -120 });
+    for (const [at, dy] of reports) if (t >= at && t < at + 16) o.send('overlay:shift', { dx: 0, p: dy, t });
   });
   const steps = ys.slice(1).map((y, i) => Math.abs(y - ys[i]));
   assert.ok(Math.max(...steps) <= 45, `a ${Math.max(...steps).toFixed(0)} px jump in one frame`);
@@ -1504,8 +1461,8 @@ test('once the browser confirms the page is moving, the marks catch up with the 
 test('a page that says it has room is followed at full speed, and one at its end not at all', () => {
   const flick = (ends) => {
     const o = overlaySandbox();
-    o.send('overlay:marks', { epoch: 1, marks: [], ends });
-    return o.run(400, (t) => { for (const w of [10, 60, 110, 160]) if (t >= w && t < w + 16) o.send('overlay:wheel', { epoch: 1, delta: -120 }); });
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }], ends });
+    return o.run(400, (t) => { for (const w of [10, 60, 110, 160]) if (t >= w && t < w + 16) o.send('overlay:wheel', { delta: -120 }); });
   };
   const room = flick('11');
   assert.ok(room[13] < -300, `only at ${room[13].toFixed(0)} px 210 ms into a four-notch flick`);
@@ -1517,10 +1474,10 @@ test('a page that says it has room is followed at full speed, and one at its end
 
 test('a browser slow to report during a long scroll does not throw the marks back to the top', () => {
   const o = overlaySandbox();
-  o.send('overlay:marks', { epoch: 1, marks: [], ends: '01' });
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }], ends: '01' });
   // Fourteen notches 46 ms apart and no word from the browser for almost three seconds (seen on DuckDuckGo).
   const wheels = Array.from({ length: 14 }, (_, i) => 10 + i * 46);
-  const ys = o.run(1500, (t) => { for (const w of wheels) if (t >= w && t < w + 16) o.send('overlay:wheel', { epoch: 1, delta: -120 }); });
+  const ys = o.run(1500, (t) => { for (const w of wheels) if (t >= w && t < w + 16) o.send('overlay:wheel', { delta: -120 }); });
   const lowest = Math.min(...ys);
   assert.ok(lowest < -1300, `followed only to ${lowest.toFixed(0)} px`);
   assert.ok(ys[ys.length - 1] < -1300, `went back to ${ys[ys.length - 1].toFixed(0)} px while the page stayed down`);
@@ -1567,11 +1524,11 @@ test('defense never acts on a guess: unreadable files need Defender to say so, a
 
 test('a wheel turned over something that does not scroll: the reader\'s confirmation puts the marks back', () => {
   const o = overlaySandbox();
-  o.send('overlay:marks', { epoch: 1, marks: [], ends: '11' });
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }], ends: '11' });
   const ys = o.run(1600, (t) => {
-    for (const w of [10, 60, 110]) if (t >= w && t < w + 16) o.send('overlay:wheel', { epoch: 1, delta: -120 });
+    for (const w of [10, 60, 110]) if (t >= w && t < w + 16) o.send('overlay:wheel', { delta: -120 });
     // Half a second after the last notch the reader says where the page is: it never moved.
-    if (t >= 640 && t < 656) o.send('overlay:shift', { epoch: 1, dx: 0, dy: 0, t });
+    if (t >= 640 && t < 656) o.send('overlay:shift', { dx: 0, p: 0, t });
   });
   assert.ok(Math.min(...ys) < -200, 'the wheel was followed at once');
   assert.ok(Math.abs(ys[ys.length - 1]) < 1, `left at ${ys[ys.length - 1].toFixed(0)} px instead of on the results`);
