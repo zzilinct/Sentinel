@@ -85,3 +85,18 @@ test('every change to the brand list runs the proof on GitHub', () => {
   assert.match(wf, /paths: \['server\/lib\/scan\/brands\.js'/);
   assert.match(wf, /node scripts\/brand-proof\.js --base/);
 });
+
+test('a brand\'s own proven domains are not read as borrowing its name; a copy of the same shape still is', () => {
+  const { scanAddress } = require('../server/lib/scan/offline');
+  const badge = (host) => scanAddress(`https://${host}/`).overall.badge;
+  for (const own of ['amazon-adsystem.com', 'googleadservices.com', 'yahooinc.com', 'ebayinc.com', 'paypal-corp.com', 'santanderx.com', 'correoargentino.com.ar', 'autoscout24.eu']) assert.equal(badge(own), null, own);
+  for (const copy of ['amazon-adsystems-pay.com', 'paypal-corp-login.com', 'correoargentino-pagos.com', 'santander-x-clientes.com']) assert.ok(badge(copy), copy);
+});
+
+test('domains that let others put pages up, or that no proof ties to the brand, are not listed as the brand\'s', () => {
+  const listed = new Set(require('../server/lib/scan/brands').BRANDS.flatMap((b) => b.domains));
+  // Customers' portals and career sites, sellers' shops, merchants' previews.
+  for (const d of ['microsoftcrmportals.com', 'myworkdaysite.com', 'ebaystores.co.uk', 'mercari-shops.com', 'shopifypreview.com']) assert.ok(!listed.has(d), d);
+  // Once the brand's, or thought to be: by 2026-12-24 nothing tied them to it.
+  for (const d of ['microsoft-careers.com', 'google-plus.com', 'binance.info']) assert.ok(!listed.has(d), d);
+});
