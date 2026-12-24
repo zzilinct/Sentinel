@@ -18,6 +18,7 @@ module.exports = function overlaySandbox(opts = {}) {
     return me;
   };
   const els = {};
+  const vars = {};
   const handlers = {};
   const log = [];
   let now = 0;
@@ -31,7 +32,7 @@ module.exports = function overlaySandbox(opts = {}) {
     matchMedia: () => ({ matches: Boolean(opts.jumps), addEventListener() {} }),
     location: { search: opts.trace ? '?trace=1' : '' },
     Map, Set, Math, Number, String, Boolean, console: { log: (line) => log.push(line) },
-    document: { getElementById: (id) => (els[id] = els[id] || el()), createElement: el, createTextNode: () => el(), body: el(), documentElement: { dataset: {}, style: { setProperty() {} } } }
+    document: { getElementById: (id) => (els[id] = els[id] || el()), createElement: el, createTextNode: () => el(), body: el(), documentElement: { dataset: {}, style: { setProperty(k, v) { vars[k] = v; } } } }
   };
   ctx.window = Object.assign(ctx, { innerWidth: 1000, innerHeight: 700, addEventListener() {}, screenX: 0, screenY: 0, devicePixelRatio: 1,
     SentinelMasks: { COLORS: {}, SEVERITY: {}, svg: () => '', tile: () => '', tick: () => '', setMetal() {}, shows: () => true },
@@ -43,7 +44,7 @@ module.exports = function overlaySandbox(opts = {}) {
   const shift = () => at(els.marks.style.transform);
   return {
     log,
-    clip: () => (els.clip ? els.clip.style : {}),
+    clip: () => vars['--clip'],
     send: (name, p) => handlers[name](JSON.parse(JSON.stringify(p === undefined ? null : p))),
     stepAside: () => els.marks.classList.contains('is-moving'),
     /** Where every mark is drawn now: its top on the screen, and what it says. Leaving ones are left out. */

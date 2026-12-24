@@ -235,6 +235,16 @@ public class Glide {
   public static void Real() { lone = false; Poke(450); }
   static void Watch(int ms) { int u = Environment.TickCount + ms; if (u - Until > 0) Until = u; wake.Set(); }
   public static void Region(int x, int y, int w, int h) { lock (gate) { rx = x; ry = y; rw = Math.Max(0, w); rh = Math.Max(0, h); } }
+  // Where the page shows from: the lower edge of the bar that stays at its top, as a row of the screen; -1 when nothing has
+  // moved yet to tell it by, or when it is not to be learned (a message list has its own box). A bar that comes or grows
+  // counts at once; one that goes, when two copies in a row say so: a mark a frame late is better than one over the bar.
+  static volatile int bar = -1; static int less; static volatile bool learn;
+  public static int Top { get { int b = bar; return learn && b >= 0 ? atY + b : -1; } }
+  public static void NewPage(bool learnBar) { bar = -1; less = 0; learn = learnBar; }
+  static void Learn(int rows, bool jumped) {
+    if (rows < 0 || rows < bar && jumped) return;
+    if (rows >= bar || ++less >= 2) { bar = rows; less = 0; }
+  }
   public static void Start() {
     if (started) return;
     started = true;
@@ -279,11 +289,12 @@ public class Glide {
     // A band without detail (blank page edge) cannot be lined up.
     long lo = long.MaxValue, hi = 0; for (int i = 0; i < n; i += 4) { lo = Math.Min(lo, a[i]); hi = Math.Max(hi, a[i]); }
     if (hi - lo < 600) return 0;
-    double best = double.MaxValue; int at = 0;
+    // Judged below the top third: a bar that stays there, comes or goes says nothing about how the page moved.
+    double best = double.MaxValue; int at = 0, third = n * 3 / 10;
     for (int s = -max; s <= max; s++) {
       if (s == 0) continue;
-      int from = Math.Max(0, -s), to = Math.Min(n, n - s);
-      if (to - from < n / 2) continue;
+      int from = Math.Max(third, -s), to = Math.Min(n, n - s);
+      if (to - from < n / 5) continue;
       long sum = 0;
       for (int i = from; i < to; i++) { sum += Math.Abs(b[i] - a[i + s]); if (sum > best * (to - from)) break; }
       double v = (double)sum / (to - from);
@@ -291,15 +302,41 @@ public class Glide {
     }
     // Clearly the page moving, not something on it changing (a video, an image loading in): the shifted copy must line
     // up far better than the unmoved one, over the same rows.
-    if (best >= Diff(a, b, Math.Max(0, -at), Math.Min(n, n - at)) * 0.35) return 0;
+    int start = Math.Max(third, -at), end = Math.Min(n, n - at);
+    if (at == 0 || best >= Diff(a, b, start, end) * 0.35) return 0;
     // And not other lines of text or other emails that only keep the same spacing (a jump of a whole page looks like a
     // small step that way): of the rows that changed, most must be found again, the same, where the shift puts them. A
     // bar that stays put has no changed rows and does not count. In run 51490622530 every true scroll found 91% or more,
     // and the one false one (Google, Page Down) 63%.
     long near = 60 + (hi - lo) / 50; int changed = 0, again = 0;
-    for (int i = Math.Max(0, -at), to = Math.Min(n, n - at); i < to; i++) if (Math.Abs(b[i] - a[i]) > near) { changed++; if (Math.Abs(b[i] - a[i + at]) <= near) again++; }
+    for (int i = start; i < end; i++) if (Math.Abs(b[i] - a[i]) > near) { changed++; if (Math.Abs(b[i] - a[i + at]) <= near) again++; }
     if (again < changed * 0.8) return 0;
     sure = true; return at;
+  }
+  // How many rows at the top of the band belong to a bar that stays there while the page scrolls under it: 0 for none,
+  // -1 when these two copies cannot say. moved: how far the page went between them (Shift), 0 when it jumped too far to
+  // tell. A row of the page is found again where the movement puts it; a bar's is not. After a jump, a bar is the rows
+  // that stayed as they were above the first that changed. Never more than a third of the band.
+  public static int Bar(int[] a, int[] b, int moved) {
+    int n = Math.Min(a.Length, b.Length), third = n * 3 / 10, edge = 0;
+    long lo = long.MaxValue, hi = 0; for (int i = 0; i < n; i += 4) { lo = Math.Min(lo, b[i]); hi = Math.Max(hi, b[i]); }
+    long near = 60 + (hi - lo) / 50;
+    if (moved != 0) {
+      if (Math.Abs(moved) > n / 4) return -1;
+      // Scrolling up, the rows just under the bar come out from behind it and are not found again either: as many as the
+      // page moved, and they are not the bar's.
+      int up = Math.Max(0, -moved);
+      for (int i = up, last = up; i < third + up; i++) {
+        if (Math.Abs(b[i] - a[i + moved]) <= near) continue;
+        if (i - last > 40) break;   // far below the last: something on the page, not the bar
+        last = i; edge = i + 1 - up;
+      }
+      return edge;
+    }
+    int first = 0; while (first < n && Math.Abs(b[first] - a[first]) <= near) first++;
+    if (first >= third) return -1;
+    for (int i = 1; i < first; i++) if (Math.Abs(b[i] - b[i - 1]) > near) edge = i + 1;
+    return edge;
   }
   // One look at the band: how far the page moved since the last copy it could be lined up with. A copy taken at another
   // place on the screen is no comparison (a band moved by a row once read as a scroll the page never made). A look that
@@ -307,12 +344,13 @@ public class Glide {
   static int[] prev; static int atX, atY; static int unsureAt; static bool rolled;
   static string copied;   // when the copy looked at was made: a movement is said with the time it was on the screen
   public static void Look(int[] cur, int x, int y) {
-    if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { prev = cur; atX = x; atY = y; unsureAt = 0; return; }
+    if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; atX = x; atY = y; unsureAt = 0; return; }
     int now = Environment.TickCount;
     bool caused = cause - now > 0;
     bool sure;
     int s = Shift(prev, cur, Math.Min(400, cur.Length / 2), out sure);
     if (sure) {
+      if (s != 0) Learn(Bar(prev, cur, s), false);
       bool found = lost && unsureAt != 0;
       if (found) lost = false;
       prev = cur; unsureAt = 0;
@@ -329,6 +367,7 @@ public class Glide {
     } else if (!Changed(prev, cur)) prev = cur;
     else {
       if (unsureAt == 0) unsureAt = now | 1;
+      Learn(Bar(prev, cur, 0), true);
       // The page jumped further than the band can follow (Edge moves a whole page at once on Page Down), or a frame was
       // caught half drawn. With nothing but a key behind it, or when it does not clear up within a few frames, how far
       // the page went is not known: the marks step aside until it is.
@@ -340,7 +379,7 @@ public class Glide {
     }
   }
   static void Say(int dy) {
-    Console.Out.WriteLine("{\"px\":{\"dy\":" + dy + ",\"p\":" + Total + ",\"t\":" + (copied ?? SW.Now()) + (Unsure ? ",\"lone\":1" : "") + "}}"); Console.Out.Flush();
+    Console.Out.WriteLine("{\"px\":{\"dy\":" + dy + ",\"p\":" + Total + ",\"t\":" + (copied ?? SW.Now()) + (Unsure ? ",\"lone\":1" : "") + (Top >= 0 ? ",\"top\":" + Top : "") + "}}"); Console.Out.Flush();
   }
   // The quiet pace is one look a second, but the rest ends the moment anyone touches the mouse or keyboard: the page
   // can start scrolling that instant (Page Down moves it further in 200 ms than the band can follow if the first frames
@@ -571,6 +610,38 @@ function PageAt($before, $after) {
 function Column($links) {
   $g = $links | Group-Object { $_.x } | Sort-Object { ($_.Group | ForEach-Object { $_.w } | Measure-Object -Sum).Sum } | Select-Object -Last 1
   if ($g) { return $g.Group }
+}
+# The lower edge of the bar at the top of a results page, as a row of the screen. The pixels know it from the moment the
+# page has moved; until then, and where the bar came while they could not tell, the page's own search box says it, by the
+# widest thing around it that is no taller than a quarter of the page. The lower of the two. No result is ever above it.
+$boxCond = New-Object System.Windows.Automation.OrCondition(
+  (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)),
+  (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ComboBox)))
+$barEl = $null; $barTries = 0
+function BarBottom {
+  $low = [int]$r.Top; $third = $r.Top + $r.Height * 0.3
+  if (-not $script:barEl -and $script:barTries -lt 3) {
+    $script:barTries++
+    try {
+      $bs = $docCache.Activate()
+      try { $boxes = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $boxCond) } finally { $bs.Dispose() }
+      $first = $null; $fr = $null
+      foreach ($e in $boxes) {
+        $er = $e.GetCachedPropertyValue($A::BoundingRectangleProperty)
+        if ([double]::IsInfinity($er.Width) -or $er.Width -lt 100 -or $er.Height -lt 10 -or $er.Top -lt $r.Top - 2 -or $er.Bottom -gt $third) { continue }
+        if (-not $first -or $er.Top -lt $fr.Top) { $first = $e; $fr = $er }
+      }
+      $wide = 0
+      for ($i = 0; $first -and $i -lt 15; $i++) {
+        $er = $first.Current.BoundingRectangle
+        if ([double]::IsInfinity($er.Height) -or $er.Height -gt $r.Height / 4 -or $er.Bottom -gt $third) { break }
+        if ($er.Width -gt $wide) { $wide = $er.Width; $script:barEl = $first }
+        $first = $walker.GetParent($first)
+      }
+    } catch { }
+  }
+  if ($script:barEl) { try { $er = $script:barEl.Current.BoundingRectangle; if (-not [double]::IsInfinity($er.Height) -and $er.Top -ge $r.Top - 2 -and $er.Bottom -le $third) { $low = [int]$er.Bottom } } catch { $script:barEl = $null } }
+  return [Math]::Max($low, [Glide]::Top)
 }
 # What scrolls the message list: the nearest part of the page around a row that can scroll up and down.
 function Scroller($el) {
@@ -826,7 +897,7 @@ while ($true) {
   }
   $winKey = "$h|$([int]$r.X)|$([int]$r.Y)|$([int]$r.Width)|$([int]$r.Height)|$isPrivate"
   if ($winKey -ne $lastWin) {
-    $lastWin = $winKey; $forceRead = $true; $banded = $false; $scrollEl = $null; $changedAt = $tick
+    $lastWin = $winKey; $forceRead = $true; $banded = $false; $scrollEl = $null; $barEl = $null; $barTries = 0; [Glide]::NewPage($url -match $search); $changedAt = $tick
     Write-Output (@{ win = @{ browser = $fname; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; private = [bool]$isPrivate } } | ConvertTo-Json -Compress)
   }
 
@@ -836,7 +907,7 @@ while ($true) {
   $payKind = if ($title -match $payCrypto) { 'crypto' } elseif ($title -match $payGift -and $title -notmatch $payNotGift) { 'gift' } else { '' }
   $key = $fname + '|' + $url + '|' + $pay + '|' + $payKind
   if ($key -ne $last) {
-    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $scrollEl = $null; $hidden = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
+    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $scrollEl = $null; $barEl = $null; $barTries = 0; [Glide]::NewPage($url -match $search); $hidden = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
     Write-Output (@{ browser = $fname; url = $url; private = [bool]$isPrivate; search = [bool]($url -match $search); pay = $pay; paykind = $payKind } | ConvertTo-Json -Compress)
   }
 
@@ -921,6 +992,8 @@ while ($true) {
     $still = Resting; $seenOver = @{}
     $firstEl = $null; $covered = 0; $staleRead = $false; $hitBudget = $sw.ElapsedMilliseconds + 150; $reachLeft = $(if ($still) { 120 } else { 30 }); $midY = $r.Top + $r.Height / 2
     $cand = New-Object System.Collections.ArrayList
+    # Where the results show from. While the page moves, only the pixels are asked; they cost nothing.
+    $top = if ($still) { BarBottom } else { [Math]::Max([int]$r.Top, [Glide]::Top) }
     if ($found) {
       foreach ($l in $found) {
         if ($list.Count -ge 60) { break }
@@ -933,7 +1006,8 @@ while ($true) {
         $item = @{ u = $u; x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height }
         # A covered link still says which result its neighbours belong to; the app leaves that result without a mark.
         if (-not $still) { if ($hidden[$u]) { $covered++; $item.c = 1; $item.by = $hidden[$u] } }
-        elseif ($sw.ElapsedMilliseconds -lt $hitBudget -and (Covered $l $b)) { $covered++; $item.c = 1; $item.by = $coverHit; $seenOver[$u] = $coverHit }
+        # Under the bar it is not covered by a menu: it slides out again, and its mark with it.
+        elseif ($b.Bottom - 12 -gt $top -and $sw.ElapsedMilliseconds -lt $hitBudget -and (Covered $l $b)) { $covered++; $item.c = 1; $item.by = $coverHit; $seenOver[$u] = $coverHit }
         if (-not $item.c) { [void]$cand.Add(@{ el = $l; x = $item.x; y = $item.y; w = $item.w }) }
         # Google's own redirect (/goto?url=...) hides where a result leads. The address it shows under the result's
         # title is part of the link's name, so the name goes along for those links only.
@@ -959,7 +1033,7 @@ while ($true) {
     $ends = ''
     try { $sp = $doc.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).Current; if ($sp.VerticallyScrollable) { $ends = "$([int]($sp.VerticalScrollPercent -gt 0.5))$([int]($sp.VerticalScrollPercent -lt 99.5))" } } catch { $ends = '' }
     $room = Room $doc
-    $sig = (($list | ForEach-Object { "$($_.u)|$($_.x)|$($_.y)|$($_.c)|$($_.tw)" }) -join ';') + "|$ends"
+    $sig = (($list | ForEach-Object { "$($_.u)|$($_.x)|$($_.y)|$($_.c)|$($_.tw)" }) -join ';') + "|$ends|$top"
     $at = PageAt $before (AnchorDy)
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
@@ -967,7 +1041,7 @@ while ($true) {
     elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
       if ($rest) { [Glide]::Right($at) }
-      Write-Output (@{ links = @($list); p = $at; rest = [int]$rest; covered = $covered; for = $url; ends = $ends; room = $room; ms = [int]$sw.ElapsedMilliseconds; wheel = "$([Wheel]::Registered)/$([Wheel]::Seen)/$([Wheel]::Enabled)/$([Wheel]::Msgs)" } | ConvertTo-Json -Compress -Depth 4)
+      Write-Output (@{ links = @($list); p = $at; rest = [int]$rest; covered = $covered; for = $url; ends = $ends; room = $room; clip = @{ top = $top; bottom = [int]$r.Bottom }; ms = [int]$sw.ElapsedMilliseconds; wheel = "$([Wheel]::Registered)/$([Wheel]::Seen)/$([Wheel]::Enabled)/$([Wheel]::Msgs)" } | ConvertTo-Json -Compress -Depth 4)
       # New positions: the anchor starts again from here. The page's own count goes on.
       $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at
       # The band the page is followed by: the left edge of the results' own text (the marks sit to the right of the
@@ -976,10 +1050,8 @@ while ($true) {
       # compare with, and the movement of that moment was lost.
       if ($column.Count -and ($rest -or -not $banded)) {
         $banded = $true
-        # From a little above the first of them, but never less than two thirds of the page: a short band has too few lines
-        # to follow a scroll by.
-        $bandTop = ($column | ForEach-Object { $_.y } | Measure-Object -Minimum).Minimum
-        $bx = [int][Math]::Max($r.Left, $column[0].x); $by = [int][Math]::Max($r.Top, [Math]::Min($bandTop - 20, $r.Top + $r.Height / 3))
+        # From the top of the page: the rows that do not move with it are the bar.
+        $bx = [int][Math]::Max($r.Left, $column[0].x); $by = [int]$r.Top
         try { [Glide]::Region($bx, $by, [int][Math]::Min(160, $r.Right - $bx), [int]($r.Bottom - $by)) } catch { }
       }
     } elseif ($rest -and ($glideOff -or $moved -or $wasOwed)) { $lastDy = 0; [Glide]::Right($readP); Shifted 'settle' }
@@ -1326,7 +1398,7 @@ function onLine(line) {
   if (typeof msg.wheel === 'number') { if (opts.onWheel && latestLinks) opts.onWheel({ delta: msg.wheel, t: msg.t }); return; }
   if (msg.glideError) { log(`page following by pixels could not start: ${String(msg.glideError).slice(0, 200)}`); return; }
   // The page's own pixels moved by dy since the last frame (Glide): the surest word on a scroll, a frame late.
-  if (msg.px) { if (opts.onPixels && latestLinks) opts.onPixels({ dy: msg.px.dy, p: msg.px.p, t: msg.px.t, lone: msg.px.lone === 1 }); return; }
+  if (msg.px) { if (opts.onPixels && latestLinks) opts.onPixels({ dy: msg.px.dy, p: msg.px.p, t: msg.px.t, lone: msg.px.lone === 1, top: msg.px.top }); return; }
   if (msg.shift) { if (opts.onShift && latestLinks) opts.onShift({ dx: msg.shift.dx, dy: msg.shift.dy, p: msg.shift.p, t: msg.shift.t, settle: msg.shift.settle === 1, sure: msg.shift.sure === 1 }); return; }
   if ('hover' in msg) return onHover(msg.hover);
   if (msg.links) return onLinks(msg);
@@ -1663,6 +1735,9 @@ function publishMarks() {
 // How far the page (or message list) can still go up and down from here, in pixels, or null when the browser did not say.
 const roomOf = (msg) => (Array.isArray(msg.room) && msg.room.length === 2 && msg.room.every((n) => Number.isFinite(n) && n >= -2) ? { up: Math.max(0, msg.room[0]), down: Math.max(0, msg.room[1]) } : null);
 
+// The part of the page where its results or messages show, in screen rows: marks outside it are cut off.
+const clipOf = (msg) => (msg.clip && Number.isFinite(msg.clip.top) && Number.isFinite(msg.clip.bottom) ? { top: msg.clip.top, bottom: msg.clip.bottom } : null);
+
 async function onLinks(msg) {
   if (sitePaused()) return;
   const page = state.window ? { private: Boolean(state.window.private) } : { private: false };
@@ -1676,7 +1751,7 @@ async function onLinks(msg) {
   // A page read while it was still loading has no results yet: say so again when they arrive, or the log reads
   // "0 results" for a page that is fully marked.
   const arrived = !fresh && latestLinks.links.length === 0 && links.length > 0;
-  latestLinks = { for: msg.for, links, p: msg.p, rest: msg.rest === 1, epoch: ++linkEpoch, ends: /^[01]{2}$/.test(msg.ends) ? msg.ends : '', room: roomOf(msg) };
+  latestLinks = { for: msg.for, links, p: msg.p, rest: msg.rest === 1, epoch: ++linkEpoch, ends: /^[01]{2}$/.test(msg.ends) ? msg.ends : '', room: roomOf(msg), clip: clipOf(msg) };
   if ((fresh || arrived) && !page.private) {
     log(`results page: ${links.length} results on screen, read in ${msg.ms} ms${msg.wheel ? ` (wheel ${msg.wheel})` : ''}`);
     state.lastResults = { count: links.length, ms: msg.ms, at: Date.now() };
@@ -1869,7 +1944,7 @@ async function onMail(msg) {
     try { fs.appendFileSync(process.env.SENTINEL_LINK_DUMP, JSON.stringify({ for: msg.for, mailRead: (msg.mail || []).map((r) => [String(r.t || '').length, r.x, r.y, r.w, r.h]) }) + '\n'); } catch { /* best effort */ }
   }
   const fresh = !latestLinks || latestLinks.for !== msg.for;
-  const clip = msg.clip && Number.isFinite(msg.clip.top) && Number.isFinite(msg.clip.bottom) ? { top: msg.clip.top, bottom: msg.clip.bottom } : null;
+  const clip = clipOf(msg);
   const failures = fresh ? 0 : latestLinks.failures || 0;
   latestLinks = { for: msg.for, links: mailPositions(rows), p: msg.p, rest: msg.rest === 1, clip, room: roomOf(msg), epoch: ++linkEpoch, failures };
   if (fresh && !isPrivate) log(`inbox: ${rows.length} messages on screen, read in ${msg.ms} ms`);

@@ -475,7 +475,7 @@
     for (var i = 0; i < current.length; i++) {
       var m = current[i];
       if (m.pending || m._cx == null) continue;
-      if (Math.abs(ev.clientX - (m._cx + shiftX)) <= Math.max(15, m._hw + 4) && Math.abs(ev.clientY - (m._cy + shiftY)) <= 15) { hit = m; break; }
+      if (shows(m._cy + shiftY) && Math.abs(ev.clientX - (m._cx + shiftX)) <= Math.max(15, m._hw + 4) && Math.abs(ev.clientY - (m._cy + shiftY)) <= 15) { hit = m; break; }
     }
     if (!hit) { tip.classList.remove('is-on'); return; }
     var color = hit.badge ? M.COLORS[hit.badge] : M.COLORS.clear;
@@ -649,6 +649,7 @@
   function kick() { if (!raf) { frameAt = performance.now() - 8; raf = requestAnimationFrame(frame); } }
   function onPixels(p) {
     var now = performance.now(), t = here(p.t);
+    if (clip && typeof p.top === 'number') setClip({ top: p.top, bottom: clip.bottom });   // the bar came, went or grew
     // Pixels that moved with nothing behind them yet (a page repainting in place looks like a scroll; so does the
     // keyboard), or further than they can say: the marks step aside, and come back on the browser's word or the
     // reader's settle.
@@ -739,11 +740,15 @@
   }
   // Marks on a page that had none: they start where the page is, with nothing left of another page's movement.
   function startAt(y) { if (raf) cancelAnimationFrame(raf); raf = 0; pxAt = -1e9; stuckDir = 0; turned = null; held = []; model.jump(y); setShift(0, y); }
-  var clipEl = document.getElementById('clip');
+  // Where results and messages show: from under the page's bar to its foot. It stays where the screen is while the marks
+  // move with the page, so a mark slides under the bar as its result does. The digits are cut by the same edge.
+  var clip = null;
   function setClip(c) {
-    // A little room above and below, so a mark on the first or last row is not cut in half.
-    clipEl.style.clipPath = c ? 'inset(' + Math.max(0, Math.round(c.top - 6)) + 'px 0 ' + Math.max(0, Math.round(window.innerHeight - c.bottom - 6)) + 'px 0)' : '';
+    if (c ? clip && c.top === clip.top && c.bottom === clip.bottom : !clip) return;
+    clip = c || null;
+    document.documentElement.style.setProperty('--clip', c ? 'inset(' + Math.max(0, snap(c.top)) + 'px 0 ' + Math.max(0, snap(window.innerHeight - c.bottom)) + 'px 0)' : 'none');
   }
+  function shows(y) { return !clip || (y >= clip.top && y <= clip.bottom); }
   // Marks beside links changed in Settings: the marks on screen now follow it at once, without waiting for a read.
   api.on('overlay:level', function (p) { marksLevel = (p && p.marks) || 'all'; place(current, true); });
   api.on('overlay:marks', function (p) {

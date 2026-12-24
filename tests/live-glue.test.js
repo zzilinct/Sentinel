@@ -162,3 +162,61 @@ test('the page is followed by the results\' own column, never by the rail beside
     "$(Room $list) [$(Room $table)]"`);
   assert.deepEqual(out, ['3 at 88', '150 0', 'list', '600 900 []']);
 });
+
+test('the bar at the top of a results page is found from the rows that do not move with the page (pictures of run 51490622530)', WINDOWS, () => {
+  // tests/live-bars.json: the brightness of each row of the results' column, from the run's pictures of Google, Bing and
+  // DuckDuckGo (numbers only). The page starts at row 80 of the screen.
+  const file = path.join(__dirname, 'live-bars.json');
+  const out = reader(`
+    $p = [IO.File]::ReadAllText('${file}') | ConvertFrom-Json
+    function Bar($a, $b, $moved) { $x = [int[]]($p.$a | ForEach-Object { $_ * 10 }); $y = [int[]]($p.$b | ForEach-Object { $_ * 10 }); return 80 + [Glide]::Bar($x, $y, $moved) }
+    Bar 'google-wheel2' 'google-wheel3' 100
+    Bar 'google-wheel3' 'google-wheel4' 100
+    Bar 'google-wheel4' 'google-wheel3' -100
+    Bar 'google-page1' 'google-page2' 0
+    Bar 'bing-page2' 'bing-page3' 0
+    Bar 'bing-results' 'bing-wheel1' 100
+    Bar 'bing-wheel1' 'bing-results' -100
+    Bar 'ddg-page1' 'ddg-page2' 0
+    Bar 'google-page1' 'google-page1' 0`).map(Number);
+  assert.deepEqual(out.slice(0, 3), [153, 153, 153], 'Google\'s bar ends at row 153, down and back up');
+  assert.ok(Math.abs(out[3] - 153) <= 1 && out[4] >= 143 && out[4] <= 147, `after a page's jump: ${out.slice(3, 5)}`);
+  assert.deepEqual(out.slice(5, 8), [80, 80, 80], 'no bar, no edge');
+  assert.equal(out[8], 79, 'two copies alike say nothing');
+});
+
+test('a bar that comes counts at once, one that goes when two copies say so, and each movement carries the edge', WINDOWS, () => {
+  const out = reader(`
+    $r = New-Object Random 7
+    $page = [int[]](1..2400 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
+    $bar = [int[]](1..70 | ForEach-Object { if (($_ % 9) -lt 5) { 30000 + $r.Next(0, 9000) } else { 60000 } })
+    function At($y, $on) { $a = [int[]]$page[$y..($y + 599)]; if ($on) { for ($i = 0; $i -lt 70; $i++) { $a[$i] = $bar[$i] } }; return $a }
+    [Glide]::NewPage($true); [Glide]::Poke(60000)
+    [Glide]::Look((At 100 $false), 10, 80); [Glide]::Top
+    [Glide]::Look((At 140 $true), 10, 80); [Glide]::Look((At 180 $true), 10, 80); [Glide]::Top
+    [Glide]::Look((At 150 $false), 10, 80); 'one: ' + [Glide]::Top
+    [Glide]::Look((At 120 $false), 10, 80); [Glide]::Look((At 100 $false), 10, 80); 'two: ' + [Glide]::Top
+    [Glide]::NewPage($false); [Glide]::Look((At 140 $true), 10, 80); [Glide]::Top`);
+  const px = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px.top);
+  const said = out.filter((l) => !l.startsWith('{'));
+  assert.equal(said[0], '-1');
+  assert.ok(Math.abs(said[1] - 150) <= 2, said[1]);
+  // The synthetic bar's last rows can look like the page's by chance: a few rows either way.
+  assert.ok(Math.abs(Number(said[2].slice(5)) - 150) <= 4, said[2]);
+  assert.equal(said[3], 'two: 80');
+  assert.equal(said[4], '-1', 'a message list has its own box');
+  assert.equal(String(px[1]), said[1]);
+  assert.equal(px[px.length - 1], undefined);
+});
+
+test('a mark slides under the page\'s bar: cut at its edge, digits too, and no tip opens for one that is under it', () => {
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0), clip: { top: 0, bottom: 560 } });
+  assert.equal(o.clip(), 'inset(0px 0 140px 0)');
+  o.send('overlay:px', { dy: -10, p: -10, top: 73 });
+  assert.equal(o.clip(), 'inset(73px 0 140px 0)', 'in the same message as the movement, to the pixel');
+  const html = fs.readFileSync(path.join(__dirname, '../desktop/src/pages/overlay.html'), 'utf8');
+  assert.match(html, /#clip, \.binary-veil \{ clip-path: var\(--clip, none\); \}/);
+  const page = fs.readFileSync(path.join(__dirname, '../desktop/src/pages/overlay-page.js'), 'utf8');
+  assert.match(page, /if \(shows\(m\._cy \+ shiftY\) && Math\.abs\(ev\.clientX/);
+});
