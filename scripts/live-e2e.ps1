@@ -2,7 +2,7 @@
 # install Sentinel (-Installer: a build of this commit; otherwise the released -Version, or the latest release),
 # switch live scanning on, search in Edge, scroll and photograph the whole screen along the way. Screenshots and
 # Sentinel's logs go to $Out for review.
-param([string]$Version = '', [string]$Installer = '', [string]$Out = 'e2e')
+param([string]$Version = '', [string]$Installer = '', [string]$Out = 'e2e', [string]$Mode = '')
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
@@ -76,6 +76,8 @@ $up = $false
 for ($i = 0; $i -lt 90 -and -not $up; $i++) { Start-Sleep 2; try { $up = (Invoke-WebRequest 'http://127.0.0.1:47821/api/v1/auth/config' -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch {} }
 Say "scanner up again: $up"
 Start-Sleep 15
+# -Mode motion: only what happens when Windows' animation effects are switched while Sentinel runs.
+if ($Mode -eq 'motion') { . (Join-Path $PSScriptRoot 'live-motion.ps1'); exit $motionExit }
 # What Sentinel costs the computer: every process it runs, its memory and the processor time it has used so far.
 function SentinelProcesses {
   # Sentinel's own processes, and the PowerShell helpers it started (the live scanning reader), not this script's.
