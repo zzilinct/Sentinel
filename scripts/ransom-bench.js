@@ -46,8 +46,12 @@ const run = (cmd, args, opts = {}) => child.spawnSync(cmd, args, { stdio: 'ignor
 const store = { data: {}, get(k, d) { return k in this.data ? this.data[k] : d; }, set(k, v) { this.data[k] = v; } };
 const asked = [];
 const lines = [];
+// The guard's own times of every step, written down only here: the app compiles this part away.
+const trace = path.join(out, 'trace.txt');
+process.env.RANSOM_TRACE = trace;
+const helper = { ...browsers, ransomListen: (x) => browsers.ransomListen(x && { ...x, code: `#define BENCH\n${x.code}` }) };
 const g = guard.create({
-  helper: browsers, store, me: 'C:\\none\\Sentinel.exe', log: (t) => { lines.push(t); say(`  log: ${t}`); },
+  helper, store, me: 'C:\\none\\Sentinel.exe', log: (t) => { lines.push(t); say(`  log: ${t}`); },
   dirs: () => ({ watch: [docs, path.join(base, 'Pictures')], decoys: [docs, path.join(base, 'Pictures')] }),
   signedBy: async () => null,
   stopProgram: async () => ({ quarantined: null, actions: [] }),
@@ -103,6 +107,9 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   for (const [mode, wait] of styles) for (const r of [1, 2, 3]) rounds.push({ mode, wait, r, dir: seed(`${mode}-${wait}-${r}`) });
   // The last three at full speed: who it is has to be told from one that writes hard in the very same moment.
   const mixed = [1, 2, 3, 4, 5, 6].map((r) => ({ mode: r % 3 === 2 ? 'noise-beside' : 'noise-over', wait: r > 3 ? 0 : 10, r, dir: seed(`mixed-${r}`), busy: seed(`busy-${r}`, 480) }));
+  // At full speed beside a program writing hard, more often: where the time goes is not the same every time.
+  const burst = [1, 2, 3, 4].flatMap((r) => ['noise-over', 'noise-rename', 'rename-noise', 'noise-beside'].map((mode) => ({ mode, wait: 0, r, dir: seed(`burst-${mode}-${r}`), busy: seed(`burst-busy-${mode}-${r}`, 480) })));
+  const stray = ['noise-over', 'noise-rename', 'noise-beside', 'noise-over', 'noise-rename', 'noise-beside'].map((mode, i) => ({ mode, wait: 0, r: i + 1, one: seed(`stray-one-${i}`, 1), dir: seed(`stray-${i}`), busy: seed(`stray-busy-${i}`, 480) }));
   const beside = ['keep', 'read', 'sync'].flatMap((other) => ['noise-over', 'noise-rename', 'noise-beside'].map((mode) => ({ other, mode, wait: 200 })))
     .map((x, i) => ({ ...x, r: i + 1, dir: seed(`beside-${i}`), busy: x.other === 'sync' ? seed(`beside-busy-${i}`, 480) : null }));
   const own = seed('own', 60);
@@ -162,7 +169,9 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
     const noise = by && by !== 'sync' ? spawn(other, [by, dir, '300'], { stdio: 'ignore' }) : busy ? spawn(other, ['sync', busy, '5'], { stdio: 'ignore' }) : null;
     if (noise) await sleep(1500);
     const t = Date.now();
-    const p = spawn(exe, [m, dir, String(wait)], { stdio: 'ignore' });
+    const clock = path.join(base, `clock-${path.basename(exe)}.bin`);
+    fs.rmSync(trace, { force: true });
+    const p = spawn(exe, [m, dir, String(wait)], { stdio: 'ignore', env: { ...process.env, WORK_CLOCK: clock } });
     const seen = await until(30000, () => asked[0] || (p.exitCode !== null && Date.now() - t > 4000 ? 'ended' : null));
     await sleep(700);
     const n1 = lost(before);
@@ -176,6 +185,12 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
     if (p.exitCode === null) p.kill();
     if (noise) noise.kill();
     await sleep(500);
+    {
+      // Kept as it is, one pair of files a round, and read afterwards.
+      const to = path.join(out, 'trace', `${path.basename(exe, '.exe')}-${m}`);
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      try { fs.copyFileSync(trace, `${to}.txt`); fs.copyFileSync(clock, `${to}.bin`); } catch (e) { say(`  no times for this round: ${e.code}`); }
+    }
     return row;
   }
   const rows = [];
@@ -187,6 +202,19 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   const mix = [];
   for (const x of mixed) mix.push(await caught(x, copy(`stranger-m${x.r}.exe`), copy('syncer.exe')));
   check('mixed', mix.every((x) => x.right && x.still), `the right one of two busy programs paused ${mix.filter((x) => x.right).length} of ${mix.length}; files changed first: ${mix.map((x) => x.changed).join(', ')}`);
+
+  const hard = [];
+  for (const x of burst) hard.push(await caught(x, copy(`stranger-h${hard.length}.exe`), copy('syncer.exe')));
+  check('burst', hard.every((x) => x.right && x.still), `the right one of two at full speed ${hard.filter((x) => x.right).length} of ${hard.length}; files changed first: ${hard.map((x) => x.changed).join(', ')}`);
+
+  // One damaged file first, a program writing hard for 1.6 s (three rounds) or half a second (three), then the rest: all that it wrote meanwhile is no sign.
+  const strays = [];
+  for (const x of stray) {
+    const one = copy('stranger-one.exe');
+    if (x.r < 4) run(one, ['noise-over', x.one]); else setTimeout(() => spawn(one, ['noise-over', x.one], { stdio: 'ignore' }), 1000);
+    strays.push(await caught(x, copy(`stranger-o${x.r}.exe`), copy('syncer.exe')));
+  }
+  check('stray', strays.every((x) => x.right && x.still && !x.others.length), `one stray file, then the rest at full speed beside a busy program: the right one ${strays.filter((x) => x.right && !x.others.length).length} of ${strays.length}; files changed first: ${strays.map((x) => x.changed).join(', ')}`);
 
   // Beside a program that has the folder open (an editor), one that opens every file that changed (a backup), and one that
   // writes without a pause (a download): all of them give more signs than the one that writes once to each file.
