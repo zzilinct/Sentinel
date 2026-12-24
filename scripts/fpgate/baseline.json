@@ -157,13 +157,6 @@
    "U22 Uses \"google\" but is not google.com"
   ]
  },
- "aarpmedicareplans.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"medicare\" but is not medicare.gov"
-  ]
- },
  "absolute-playstation.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -344,13 +337,6 @@
    "U22 Uses \"apple\" but is not apple.com"
   ]
  },
- "apple.pro": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"apple\" but is not apple.com"
-  ]
- },
  "apple110.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -414,13 +400,6 @@
    "U22 Uses \"apple\" but is not apple.com"
   ]
  },
- "applenet.co.jp": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"apple\" but is not apple.com"
-  ]
- },
  "appleseeds.org": {
   "badge": "yellow",
   "threat": "scam",
@@ -433,13 +412,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"apple\" but is not apple.com"
-  ]
- },
- "argoblockchain.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
   ]
  },
  "arthromedix.online": {
@@ -532,22 +504,6 @@
   ],
   "reason": "1.21.2: still not proven the brand own (Brand domains proven: binance.org ends on bnbchain.org with no Binance name on its certificate or RDAP; adobe.design has a one-name certificate, its own name servers and a redacted registrant), so kept out of brands.js; a yellow note until proven"
  },
- "bitcoinchaser.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"chase\" but is not chase.com",
-   "U27 Address uses: bitcoin"
-  ]
- },
- "bitcoinrevolution.org": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"revolut\" but is not revolut.com",
-   "U27 Address uses: bitcoin"
-  ]
- },
  "bitly.onl": {
   "badge": "yellow",
   "threat": "scam",
@@ -604,49 +560,7 @@
    "U22 Uses \"blockchain\" but is not blockchain.com"
   ]
  },
- "blockchain.capital": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
- "blockchain.news": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
- "blockchainafrica.co": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
  "blockchainappsdeveloper.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
- "blockchaindev.my": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
- "blockchainedu.org": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
- "blockchainfrance.net": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -661,20 +575,6 @@
    "U24 Near-identical spelling of blockchain.com"
   ]
  },
- "blockchainhub.net": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
- "blockchainrio.com.br": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
  "blockchaintechnology-news.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -687,13 +587,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
- "buildingtalk.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"dingtalk\" but is not dingtalk.com"
   ]
  },
  "buy-tiktok-ad-account.org": {
@@ -871,13 +764,6 @@
    "U22 Uses \"telegram\" but is not telegram.org"
   ]
  },
- "complexedesjardins.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"desjardins\" but is not desjardins.com"
-  ]
- },
  "costco97.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -905,15 +791,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"facebook\" but is not facebook.com"
-  ]
- },
- "designinginteractions.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"interac\" but is not interac.ca",
-   "U25 Address uses: signin",
-   "U37 \"interac\" combined with \"signin\": a classic combosquatting pattern"
   ]
  },
  "dischord.com": {
@@ -1086,13 +963,6 @@
    "U22 Uses \"ebay\" but is not ebay.com"
   ]
  },
- "ehealthmedicare.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"medicare\" but is not medicare.gov"
-  ]
- },
  "einteractivemedia.net": {
   "badge": "orange",
   "threat": "scam",
@@ -1112,13 +982,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"facebook\" but is not facebook.com"
-  ]
- },
- "escenariosantander.es": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"santander\" but is not santander.com"
   ]
  },
  "etinyurl.com": {
@@ -1208,32 +1071,11 @@
    "U26 Address uses: free"
   ]
  },
- "fusionzonedrive.it": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"onedrive\" but is not onedrive.com"
-  ]
- },
- "futureblockchainsummit.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
  "gctelegram.com": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
    "U22 Uses \"telegram\" but is not telegram.org"
-  ]
- },
- "globalblockchainshow.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
   ]
  },
  "gmail-backup.com": {
@@ -1438,15 +1280,6 @@
    "U37 \"intuit\" combined with \"payroll\": a classic combosquatting pattern"
   ]
  },
- "intuitiveaccountant.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"intuit\" but is not intuit.com",
-   "U25 Address uses: account",
-   "U37 \"intuit\" combined with \"account\": a classic combosquatting pattern"
-  ]
- },
  "investinblockchain.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -1461,13 +1294,6 @@
    "U22 Uses \"microsoft\" but is not microsoft.com"
   ]
  },
- "istanbulblockchainweek.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
  "it-zoom.de": {
   "badge": "yellow",
   "threat": "scam",
@@ -1480,13 +1306,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"nintendo\" but is not nintendo.com"
-  ]
- },
- "koreablockchainweek.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
   ]
  },
  "kraken-11at.net": {
@@ -1677,13 +1496,6 @@
    "U22 Uses \"exodus\" but is not exodus.com"
   ]
  },
- "maltablockchainsummit.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
  "manga-online-free.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -1747,13 +1559,6 @@
    "U07 Digits mixed into the name (e.g. \"0\" for \"o\")",
    "U22 Uses \"medicare\" but is not medicare.gov",
    "U33 Uses government wording (medicare) on a non-government domain"
-  ]
- },
- "medicarefaq.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"medicare\" but is not medicare.gov"
   ]
  },
  "medicareinteractive.org": {
@@ -2165,21 +1970,7 @@
    "U22 Uses \"nintendo\" but is not nintendo.com"
   ]
  },
- "nortedesantander.gov.co": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"santander\" but is not santander.com"
-  ]
- },
  "norton-review.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"norton\" but is not norton.com"
-  ]
- },
- "norton.org": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -2191,13 +1982,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"norton\" but is not norton.com"
-  ]
- },
- "novazonedrive.nl": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"onedrive\" but is not onedrive.com"
   ]
  },
  "oakley-sunglasses.net.co": {
@@ -2214,13 +1998,6 @@
    "U05 28-character name",
    "U22 Uses \"oakley\" but is not oakley.com",
    "U28 Address uses: outlet, cheap"
-  ]
- },
- "observatorioblockchain.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
   ]
  },
  "occhiali-oakley.it": {
@@ -2243,13 +2020,6 @@
   "rules": [
    "U05 27-character name",
    "U22 Uses \"playstation\" but is not playstation.com"
-  ]
- },
- "oiseauxdesjardins.fr": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"desjardins\" but is not desjardins.com"
   ]
  },
  "online-casino-paypal-de.com": {
@@ -2297,20 +2067,6 @@
   "rules": [
    "U22 Uses \"nintendo\" but is not nintendo.com",
    "U24 Near-identical spelling of nintendo.com"
-  ]
- },
- "parisblockchainweek.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
- "partisiablockchain.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
   ]
  },
  "pc-dingtalk.com.cn": {
@@ -2468,13 +2224,6 @@
    "U22 Uses \"rakuten\" but is not rakuten.co.jp"
   ]
  },
- "raportblockchain.pl": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
  "rayban--occhiali.it": {
   "badge": "yellow",
   "threat": "scam",
@@ -2514,13 +2263,6 @@
    "U22 Uses \"apple\" but is not apple.com"
   ]
  },
- "robinhoodtax.org": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"robinhood\" but is not robinhood.com"
-  ]
- },
  "roblox-apk.download": {
   "badge": "yellow",
   "threat": "scam",
@@ -2530,20 +2272,6 @@
   ]
  },
  "santander-arena.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"santander\" but is not santander.com"
-  ]
- },
- "santandercreativa.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"santander\" but is not santander.com"
-  ]
- },
- "santanderinnoventures.com": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -2725,13 +2453,6 @@
    "U22 Uses \"steam\" but is not s.team"
   ]
  },
- "steam.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"steam\" but is not s.team"
-  ]
- },
  "steam250.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -2771,22 +2492,7 @@
    "U37 \"steam\" combined with \"unlock\": a classic combosquatting pattern"
   ]
  },
- "stonedrive.it": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"onedrive\" but is not onedrive.com",
-   "U24 \"stonedrive\" is spelled like onedrive.com, but is an ordinary word"
-  ]
- },
  "stonedrivecenter.it": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"onedrive\" but is not onedrive.com"
-  ]
- },
- "stonedriveview.it": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -3026,28 +2732,7 @@
    "U37 \"tesla\" combined with \"update\": a classic combosquatting pattern"
   ]
  },
- "texasblockchaincouncil.org": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
  "theblockchain-group.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
- "theblockchaincouncil.io": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
- "theblockchaininsider.co.uk": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -3075,13 +2760,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"steam\" but is not s.team"
-  ]
- },
- "thestripe.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"stripe\" but is not stripe.com"
   ]
  },
  "thetelegram.com": {
@@ -3239,13 +2917,6 @@
    "U24 Near-identical spelling of whatsapp.com"
   ]
  },
- "webwise.ie": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"wise\" but is not wise.com"
-  ]
- },
  "whatsappzhapps.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -3329,20 +3000,6 @@
   ]
  },
  "wisemusicstore.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"wise\" but is not wise.com"
-  ]
- },
- "wisepagereview.nl": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"wise\" but is not wise.com"
-  ]
- },
- "wisereview.us": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -3571,13 +3228,6 @@
   "rules": [
    "U22 Uses \"zoom\" but is not zoom.us",
    "U26 Address uses: win"
-  ]
- },
- "zoom.earth": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"zoom\" but is not zoom.us"
   ]
  },
  "zoom24.it": {
