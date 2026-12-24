@@ -184,7 +184,7 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
     if (p.exitCode === null) p.kill();
     if (noise) noise.kill();
     await sleep(500);
-    if (wait === 0) {
+    {
       // Kept as it is, one pair of files a round, and read afterwards.
       const to = path.join(out, 'trace', `${path.basename(exe, '.exe')}-${m}`);
       fs.mkdirSync(path.dirname(to), { recursive: true });

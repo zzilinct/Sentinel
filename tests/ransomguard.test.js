@@ -265,3 +265,14 @@ test('at full speed it is decided sooner only when one program alone fits, over 
   assert.match(src, /mix >= 0\.87 \* Math\.Log/);
   assert.match(src, /p\.hits >= 2 \|\| \(\(long\)wrote >= Math\.Max\(steps - 2, Math\.Min\(4, when\.Count - 2\)\) && p\.credit >= 2\)/);
 });
+
+test('the one who hears and decides never opens a changed file itself: an open can take half a second', () => {
+  const src = read('desktop/src/ransomguard.cs');
+  assert.equal(src.match(/\bLook\(/g).length, 2, 'written once, called once');
+  assert.match(src, /static void Looker\(\) \{[\s\S]{0,900}j\.r = Look\(j\.path, out j\.young\)/);
+  // An answer that comes late says nothing about who goes on after a pause.
+  assert.match(src, /if \(evAt < triedAt\) return;/);
+  // The timing for the bench is compiled out of the app.
+  assert.equal((src.match(/\[Conditional\("BENCH"\)\]/g) || []).length, 2);
+  assert.doesNotMatch(src, /#define/);
+});
