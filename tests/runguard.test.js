@@ -171,3 +171,15 @@ test('run guard: no way to load a fingerprint list for tests exists in the app, 
   assert.doesNotMatch(read('runguard.cs'), /NtSuspendProcess|SuspendThread|DebugActiveProcess/);
   assert.match(read('main.js'), /store\.get\('runGuard', true\)/, 'on by default');
 });
+
+// The helper compiles both guards on the person's own computer. An error in either only shows there, as a guard that never starts.
+test('both guards compile with the compiler every Windows has', windows, () => {
+  const csc = path.join(process.env.windir, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-csc-'));
+  try {
+    for (const f of ['runguard.cs', 'ransomguard.cs']) {
+      const r = require('child_process').spawnSync(csc, ['/nologo', '/t:library', `/out:${path.join(out, `${f}.dll`)}`, path.join(__dirname, '..', 'desktop', 'src', f)], { encoding: 'utf8', windowsHide: true });
+      assert.equal(r.status, 0, `${f}: ${r.stdout}${r.error || ''}`);
+    }
+  } finally { fs.rmSync(out, { recursive: true, force: true }); }
+});

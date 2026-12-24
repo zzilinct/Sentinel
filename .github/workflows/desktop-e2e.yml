@@ -360,6 +360,7 @@ jobs:
           npm ci
           npm run dist:win
       - shell: powershell
+        timeout-minutes: 38   # under the job's own limit, which would take the log and the pictures with it
         run: |
           $i = Get-ChildItem desktop/dist/Sentinel-Setup-*.exe -ErrorAction SilentlyContinue | Select-Object -First 1
           ./scripts/desktop-ransom-e2e.ps1 -Installer "$($i.FullName)" -Out e2e-ransom -Part $(if ($i) { 'all' } else { 'bench' })

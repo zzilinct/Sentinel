@@ -17,7 +17,10 @@ if (!process.env.GITHUB_ACTIONS) { console.error('Only on a GitHub machine: it w
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { execFileSync, spawn, spawnSync } = require('child_process');
+const child = require('child_process');
+const { spawn } = child;
+// Nothing is waited for without end: a tool that never comes back is named in the log instead of taking the whole run along.
+const execFileSync = (cmd, args) => child.execFileSync(cmd, args, { timeout: 180000 });
 const browsers = require('../desktop/src/browsers.js');
 const guard = require('../desktop/src/ransomguard.js');
 
@@ -37,7 +40,7 @@ const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e
 const sum = (f) => crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex');
 const snapshot = (d) => new Map(walk(d).map((f) => [f, sum(f)]));
 const lost = (before) => [...before].filter(([f, h]) => { try { return sum(f) !== h; } catch (e) { return e.code === 'ENOENT'; } }).length;
-const run = (cmd, args, opts = {}) => spawnSync(cmd, args, { stdio: 'ignore', windowsHide: true, ...opts });
+const run = (cmd, args, opts = {}) => child.spawnSync(cmd, args, { stdio: 'ignore', windowsHide: true, timeout: 300000, ...opts });
 
 const store = { data: {}, get(k, d) { return k in this.data ? this.data[k] : d; }, set(k, v) { this.data[k] = v; } };
 const asked = [];
@@ -66,7 +69,7 @@ fs.writeFileSync(path.join(base, 'watch.ps1'), `
 Add-Type -Namespace W -Name P -MemberDefinition '[DllImport("ntdll.dll")] public static extern int NtResumeProcess(IntPtr h);'
 while (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) {
   foreach ($p in Get-Process) {
-    if ($p.Id -eq $PID -or -not $p.Path -or $p.Path -like '${base}\\*' -or $p.Path -like "$env:windir\\*" -or $p.Path -like '*\\WindowsApps\\*' -or $p.Path -like '*\\SystemApps\\*') { continue }
+    if ($p.Id -eq $PID -or -not $p.Path -or $p.Path -like '${base}\\*' -or ($p.Path -like "$env:windir\\*" -and $p.ProcessName -notin 'powershell', 'cmd', 'wscript', 'cscript') -or $p.Path -like '*\\WindowsApps\\*' -or $p.Path -like '*\\SystemApps\\*') { continue }
     $t = @($p.Threads); if (-not $t.Count) { continue }
     if (@($t | Where-Object { $_.ThreadState -eq 'Wait' -and $_.WaitReason -eq 'Suspended' }).Count -eq $t.Count) { Add-Content -LiteralPath '${innocent}' $p.Path; [void][W.P]::NtResumeProcess($p.Handle) }
   }
