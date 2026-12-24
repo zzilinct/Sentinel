@@ -1459,6 +1459,9 @@ function resultLinks(links, pageUrl, seen = new Map()) {
     const { n: name, by: _by, ...box } = l;   // by is for review only
     // The result's title, as the search engine shows it: what the page says it is (see the scanner's X01 and U24).
     const link = { ...box, u: u.href, ...(name ? { title: String(name).slice(0, 200) } : {}) };
+    // Google shortens a long address ("signin > i-have-a-problem-wi..."), so several results can come down to one page.
+    // Each keeps a mark of its own, told apart by Google's own link to it: one mark per page left the others bare.
+    if (/^https?:\/\/[^/]+\/goto\?/.test(l.u)) link.instance = ':' + markKey(l.u).slice(0, 8);
     const page = host + u.pathname.replace(/\/+$/, '') + u.search;
     if ((l.w || 0) < 100 && (l.h || 0) < 24) { chips.push({ key, link }); continue; }
     // A second link to the same page (or a part of it) is the same result. A sitelink sits just under its result,

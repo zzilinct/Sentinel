@@ -121,6 +121,17 @@ test('DuckDuckGo: site-name link, title and a grid of sitelinks are one result; 
   assert.equal(watch._test.resultLinks(later, 'https://duckduckgo.com/?q=x').length, 2);
 });
 
+test('Google results whose shortened addresses come down to one page each keep a mark of their own', () => {
+  // The settled long scroll of the first 1.23.1 run: four results, and two of them had no mark.
+  const at = (y, id, tail) => ({ u: `https://www.google.com/goto?url=${id}`, n: `Log in to your PayPal account PayPal https://www.paypal.com \u203a signin${tail}`, x: 88, y, w: 335, h: 70 });
+  const out = watch._test.resultLinks([at(155, 'A', ' \u203a i-have-a-problem-wi...'), at(301, 'B', ' \u203a help_wallet_personal'), at(448, 'C', ' \u203a i-have-a-problem-wi...')], 'https://www.google.com/search?q=x');
+  assert.equal(out.length, 3);
+  assert.equal(out[0].u, out[2].u, 'one page, one check');
+  assert.equal(new Set(out.map((l) => l.u + l.instance)).size, 3, 'three marks');
+  // The same result keeps its mark wherever it scrolls, and whatever left the screen above it.
+  assert.equal(watch._test.resultLinks([at(48, 'C', ' \u203a i-have-a-problem-wi...')], 'https://www.google.com/search?q=x')[0].instance, out[2].instance);
+});
+
 test('Google results behind its opaque /goto redirect are checked by the address Google shows under the title', () => {
   const { unwrapResult, resultLinks } = watch._test;
   const g = (n) => unwrapResult(new URL('https://www.google.com/goto?url=CAESYwHrOzAV'), n);
