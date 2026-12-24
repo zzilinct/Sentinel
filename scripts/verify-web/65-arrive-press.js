@@ -7,7 +7,7 @@
  *               51190221865), and a press then always lands: so each moment is tried until the animation did run under
  *               the press, and a page where it never ran fails, saying so.
  */
-const { sleep, result, launch, evalIn, openPage, goto, startServer, clickSel, readPng } = require('./_shared');
+const { sleep, result, launch, evalIn, openPage, goto, startServer, clickSel, readPng, shot } = require('./_shared');
 
 // Reported out of the page at once, so a press is seen whatever the page does next. Once __hold is set, a press is
 // noted and goes no further: the page stays, and only where the press landed is measured.
@@ -122,7 +122,7 @@ module.exports = async function checkArrivePress() {
         // Calm: the bar is compared with itself, so nothing on the page may move by itself.
         await ev(`localStorage.setItem('sentinel:motion', 'calm'); ${still ? "sessionStorage.setItem('still', '1')" : "sessionStorage.removeItem('still')"}; scrollTo({ top: 9000, behavior: 'instant' }); true`);
         await sleep(1200);
-        const rest = still && await photo();
+        const rest = still && await photo('before');
         await clickSel(browser, s, PRICING);
         await waitFor('/pricing', () => ev("location.pathname === '/pricing' && document.readyState === 'complete'").catch(() => false));
         await sleep(1200);
@@ -131,10 +131,10 @@ module.exports = async function checkArrivePress() {
         await waitFor('the home page again', () => seen.some((e) => e.ev === (still ? 'still' : 'reveal')));
         return rest;
       };
-      const photo = async () => readPng(Buffer.from((await browser.send('Page.captureScreenshot', { format: 'png' }, s)).data, 'base64'));
+      const photo = async (name) => { await shot(browser, s, `arrive-back-${name}`); return readPng(Buffer.from((await browser.send('Page.captureScreenshot', { format: 'png' }, s)).data, 'base64')); };
       const rest = await leave(true);
       await sleep(600);
-      const now = await photo();
+      const now = await photo('after');
       const at = await ev('scrollY');
       let gone = 0;
       for (let y = 15; y < 78; y++) for (let x = 95; x < 1330; x++) if (Math.abs(rest.px[(y * rest.w + x) * rest.bpp + 1] - now.px[(y * now.w + x) * now.bpp + 1]) > 24) gone++;
