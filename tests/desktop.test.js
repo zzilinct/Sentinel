@@ -878,8 +878,7 @@ test('marks move with the wheel the moment it turns, and only while there are ma
   assert.match((read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js')), /api\.on\('overlay:px', function \(p\) \{ if \(current\.length && p && typeof p\.p === 'number'\) onPixels\(p\); \}\);/);
   const html = (read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js'));
   assert.match(html, /api\.on\('overlay:wheel', function \(p\) \{ if \(current\.length && p\) onWheel\(p\); \}\);/);
-  assert.match(html, /perNotch = perNotch \* 0\.5 \+ measured \* 0\.5/, 'how far a notch moves this browser is learned from its reports');
-  assert.match(html, /if \(!gesture\.moved && now - gesture\.began > SETTLE_MS && roomFor\(gesture\) !== '1'\)/, 'a page that did not move lets go at once, even once its original step has retired');
+  assert.match(html, /perNotch = perNotch \* 0\.5 \+ each \* 0\.5/, 'how far a notch moves this browser is learned from its scrolls');
 });
 
 test('a movement only the pixels saw is undone: once the page is still, the marks are where its links are', () => {
@@ -887,7 +886,11 @@ test('a movement only the pixels saw is undone: once the page is still, the mark
   assert.ok(s.includes('$needRead = $forceRead -or $moved -or $glideOff'), 'pixels the links never followed: read again at once');
   assert.equal((s.match(/\} elseif \(\$rest -and \(\$glideOff -or \$moved -or \$wasOwed\)\) \{ \$lastDy = 0; \[Glide\]::Right\(\$readP\); Shifted 'settle' \}/g) || []).length, 2, 'results pages and inboxes both say where the links really are');
   assert.match(s, /if \(\$list\.Count -and \(\$rest -or -not \$banded\)\) \{ \$banded = \$true; try \{ \[Glide\]::Region\(\[int\]\$list\[0\]\.x/, 'an inbox is followed by its own message list');
-  assert.ok((read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js')).includes("if (tracing) console.log('F ' + ts.toFixed(1) + ' ' + (goal.y - base).toFixed(1) + ' ' + (goal.y - base).toFixed(1));"), 'the trace records where the marks came to rest');
+  // The trace records where the marks came to rest: the last F line says one place twice.
+  const still = overlaySandbox({ trace: true });
+  still.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }] });
+  still.run(900, (t) => { if (t === 16) still.send('overlay:px', { dy: -40, p: -40, t: 10 }); });
+  assert.match(still.log.filter((l) => l.startsWith('F ')).pop(), / -40\.0 -40\.0$/);
   // live-e2e 43527738258, first attempt: a theme change was read as an 80 px scroll the browser never confirmed.
   const { atRest } = require('../scripts/marks-at-rest.js');
   assert.equal(atRest('M 1 marks 14 fresh ends -\nR 2 1 0.0\nF 3 40.0 80.0\nF 4 79.6 80.0\n').off, 80);
@@ -1443,19 +1446,20 @@ test('a wheel turned where the page cannot move (its end, an inner list) keeps t
   assert.ok(Math.min(...again) >= -2, `moved ${Math.min(...again).toFixed(0)} px past the end`);
 });
 
-test('once the browser confirms the page is moving, the marks catch up with the wheel smoothly', () => {
+test('nobody said the page can scroll: the marks wait for it to move, and then go with it', () => {
   const o = overlaySandbox();
   o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }] });
-  // Four quick notches; the browser's reports trail the real scroll (100 px a notch) by about 200 ms.
-  const wheels = [10, 60, 110, 160];
-  const reports = [[210, -100], [360, -300], [520, -400]];
+  // Four quick notches of a page that shows each 30 ms later, seen by the pixels a frame after that.
+  let p = 0;
+  const page = overlaySandbox.chromium([16, 64, 112, 160], -100, 30);
   const ys = o.run(1400, (t) => {
-    for (const w of wheels) if (t >= w && t < w + 16) o.send('overlay:wheel', { delta: -120 });
-    for (const [at, dy] of reports) if (t >= at && t < at + 16) o.send('overlay:shift', { dx: 0, p: dy, t });
+    if ([16, 64, 112, 160].includes(t)) o.send('overlay:wheel', { delta: -120, t });
+    if (page(t - 16) !== p) { const dy = page(t - 16) - p; p += dy; o.send('overlay:px', { dy, p, t: t - 16 }); }
   });
-  const steps = ys.slice(1).map((y, i) => Math.abs(y - ys[i]));
-  assert.ok(Math.max(...steps) <= 45, `a ${Math.max(...steps).toFixed(0)} px jump in one frame`);
-  assert.ok(Math.abs(ys[ys.length - 1] + 400) < 2, `settled at ${ys[ys.length - 1]}, not with the page at -400`);
+  assert.equal(ys[3], 0, 'nothing is guessed');
+  assert.ok(ys.every((y, i) => !i || y <= ys[i - 1]), 'and nothing turns back');
+  assert.ok(ys.every((y, i) => i < 6 || Math.abs(y - page(i * 16 + 25)) <= 4), 'on the page all the way');
+  assert.equal(ys[ys.length - 1], -400);
 });
 
 test('a page that says it has room is followed at full speed, and one at its end not at all', () => {
@@ -1465,11 +1469,13 @@ test('a page that says it has room is followed at full speed, and one at its end
     return o.run(400, (t) => { for (const w of [10, 60, 110, 160]) if (t >= w && t < w + 16) o.send('overlay:wheel', { delta: -120 }); });
   };
   const room = flick('11');
-  assert.ok(room[13] < -300, `only at ${room[13].toFixed(0)} px 210 ms into a four-notch flick`);
+  // Chromium's own curve has such a page at -233 px then (tests/scroll-model.test.js); the old guess ran ahead of it.
+  assert.ok(Math.abs(room[13] + 233) < 20, `at ${room[13].toFixed(0)} px 210 ms into a four-notch flick`);
+  assert.equal(room[room.length - 1], -400);
   const end = flick('10');
   assert.ok(Math.min(...end) >= -1, 'at its end, the marks stay on their results');
   const top = flick('01');
-  assert.ok(top[13] < -300, 'at the top, scrolling down is followed at full speed');
+  assert.equal(top[13], room[13], 'at the top, scrolling down is followed at full speed');
 });
 
 test('a browser slow to report during a long scroll does not throw the marks back to the top', () => {

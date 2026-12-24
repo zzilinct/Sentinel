@@ -439,7 +439,7 @@
       if (shown.size > 2000) shown.clear();
       shown.add(key);
       // A batch arriving together ripples in; a single newcomer during a scroll appears at once.
-      if (moving || gesture || pxActive(performance.now())) { n.classList.add('is-on'); return; }
+      if (rolling()) { n.classList.add('is-on'); return; }
       n.style.setProperty('--d', Math.min(popped++, 9) * 32 + 'ms');
       n.classList.add('is-in');
     });
@@ -586,13 +586,11 @@
   }
 
   /*
-   * Moving with the page. Three things say where the page is, from fastest to surest:
-   *   the wheel    (overlay:wheel) the moment a notch turns. The marks start moving at once, along the same kind of
-   *                curve as the browser's own smooth scroll, by what one notch moves this browser (learned as it
-   *                goes). Waiting for the browser's word is what looked choppy: see below.
-   *   reports      (overlay:shift) where the browser says its links went. Measured on a real desktop
-   *                (scripts/live-e2e.ps1, frames.txt), a browser says so only every 150-300 ms while it scrolls,
-   *                in steps of hundreds of pixels. They confirm the wheel afterwards, and teach it the notch size.
+   * Moving with the page. Where it is comes from the page's own pixels (overlay:px), a frame or two after the screen shows
+   * them; the wheel (overlay:wheel) says a moment before that a scroll begins, and the browser's scroll curve is known. The
+   * two are put together in scroll-model.js, which says where to draw the marks for the frame about to be shown.
+   *   reports      (overlay:shift) where the browser says its links went: only every 150-300 ms while it scrolls, in steps
+   *                of hundreds of pixels (scripts/live-e2e.ps1, frames.txt). They settle a page at rest, nothing else.
    *   a full read  (overlay:marks) every mark exactly on its result; made at rest, it also says where the page is.
    * The marks step aside only when the page moved and nobody knows how far: pixels nothing explains (p.lone), or
    * a browser's report the pixels never saw. They are back, in place, with the first word that can be trusted. The
@@ -600,10 +598,9 @@
    */
   var MOVING_PX = 24;      // unpredicted movement further than this: the marks step aside
   var PX_TRUST_MS = 1500;  // this long after the pixels followed a scroll, a browser's report is only catching up with them
-  var SCROLL_MS = 140;     // one notch's smooth scroll in a Chromium browser: at 190 ms the marks trailed their results mid-scroll (live-e2e screenshots)
-  var SETTLE_MS = 450;     // after the last notch, the scroll has run its course and the reports have caught up
-  var EASE_MS = 60;        // a correction onto the reported position eases in over about this long
-  var RELEASE_MS = 260;    // the wheel's lead held back until the browser confirmed the scroll catches up over this long
+  var VETO_MS = 110;       // the page should have shown a turned wheel this long ago, and did not: it is not scrolling
+  var UNSEEN_MS = 450;     // the same where the pixels have not been heard yet, and only the browser's reports can tell
+  var model = window.SentinelScroll({ jumps: document.documentElement.dataset.windowsMotion === 'off' });
   var moving = false;
   function setMoving(on) {
     if (on === moving) return;
@@ -611,17 +608,22 @@
     marksEl.classList.toggle('is-moving', on);
     if (on) tip.classList.remove('is-on');
   }
-  // The page is known to be at y: marks that stepped aside are put there out of sight, then shown.
-  function show(y) { if (moving) setShift(goal.x, y); setMoving(false); }
-  var perNotch = 100;      // overlay pixels one wheel notch moves the page in this browser (learned in settleGesture)
+  // The page stands at y: marks that stepped aside are put there out of sight, then shown.
+  function settle(y) {
+    if (moving) { model.jump(y); setShift(shiftX, y); setMoving(false); } else model.rest(y);
+    turned = null; held = [];
+  }
+  function rolling() { return moving || !model.still(performance.now()); }
+  var perNotch = 100;      // overlay pixels one wheel notch moves the page in this browser (learned in learn)
   try { var saved = Number(localStorage.getItem('sentinel.perNotch')); if (saved >= 30 && saved <= 400) perNotch = saved; } catch (e) { /* not stored */ }
-  var gesture = null;      // one direction of travel, only unfinished steps stay in the animation queue
-  var report = { y: 0, at: 0 };   // the browser's latest word (time on this page's clock)
-  var goal = { x: 0, y: 0 };      // where the layer is going: P, and any sideways scroll since the last read
   var frameAt = 0;
   var raf = 0;
+  var pxAt = -1e9;         // when the pixels last moved; -1e9: never on this page
+  var pxHeard = false;     // the pixels have been heard since the overlay opened, so their silence means something
+  var turned = null;       // this scroll by wheel: { notches, mixed, confirmed }
+  var held = [];           // notches turned while nobody could say whether the page can scroll: used once it does
   // The page did not move for the wheel last time in this direction (its end, or the pointer over something that
-  // does not scroll): until the browser says otherwise, notches that way are not predicted at all.
+  // does not scroll): until something says otherwise, notches that way are not predicted at all.
   var stuckDir = 0;
   var ends = '';           // from the last read: can the page scroll up, and down ('1'/'0' each; '' unknown)
   // The lowest and highest P the page (or message list) can be at, when the browser said how far it can go. Nothing drawn
@@ -629,149 +631,104 @@
   var limits = null;
   function within(y) { return limits ? Math.min(limits.high, Math.max(limits.low, y)) : y; }
   function heard(y) { if (limits && Math.abs(within(y) - y) > 2) limits = null; }
-  function ease(u) { u = Math.min(1, Math.max(0, u)); return 1 - Math.pow(1 - u, 3); }
-  // The page said at its last read whether it can scroll this gesture's way ('1'), or not ('0'), or nothing ('').
-  function roomFor(g) {
-    if (limits) return (g.dir < 0 ? g.base - limits.low : limits.high - g.base) > 2 ? '1' : '0';
-    return ends.charAt(g.dir < 0 ? 1 : 0);
+  // Can the page scroll this way (dir -1: down)? '1', '0', or '' when nobody said.
+  function roomFor(dir) {
+    if (limits) return (dir < 0 ? model.goal() - limits.low : limits.high - model.goal()) > 2 ? '1' : '0';
+    var said = ends.charAt(dir < 0 ? 1 : 0);
+    return said === '0' && Math.abs(model.goal() - base) > 2 ? '' : said;
   }
-  function gestureY(now) {
-    var steps = gesture.steps;
-    var i = 0;
-    while (i < steps.length && now - steps[i].at >= SCROLL_MS) gesture.completed += steps[i++].px;
-    if (i) steps.splice(0, i);
-    var y = gesture.completed;
-    for (i = 0; i < steps.length; i++) y += steps[i].px * ease((now - steps[i].at) / SCROLL_MS);
-    var room = roomFor(gesture);
-    if (!gesture.moved && (room !== '1' || gesture.dir === stuckDir)) {
-      // Until the browser confirms the page is moving, the marks run at most about two notches ahead of it, leveling
-      // off gently (a flat stop and a lurch on confirmation is what looked choppy). Without this, a wheel turned at
-      // the end of a page carried them hundreds of pixels away and back.
-      var cap = room === '0' || gesture.dir === stuckDir ? 0 : 2 * perNotch;
-      var held = cap ? cap * Math.tanh(y / cap) : 0;
-      gesture.held = y - held;
-      return within(gesture.base + held);
-    }
-    // Confirmed (or the page says there is room): what was held back is let out smoothly, never in one jump.
-    if (!gesture.freedAt) gesture.freedAt = now;
-    var u = Math.min(1, (now - gesture.freedAt) / RELEASE_MS);
-    return within(gesture.base + y - gesture.held * (1 - u * u * (3 - 2 * u)));
+  // The reader's times are Windows' performance counter; this page's clock runs beside it. The quickest message shows by
+  // how much they differ.
+  var skew = Infinity;
+  function here(t) {
+    var now = performance.now();
+    if (typeof t !== 'number') return now;
+    skew = Math.min(skew, now - t);
+    return t + skew;
   }
   function kick() { if (!raf) { frameAt = performance.now() - 8; raf = requestAnimationFrame(frame); } }
-  // The page's own pixels (overlay:px), a frame after each movement, from whatever moved it. While they come they are
-  // the truth: no prediction, no stepping aside, and the browser's slower word only confirms them afterwards.
-  var PX_MS = 300;         // pixels this recent mean the follower is watching this scroll
-  var PX_EASE_MS = 10;     // the marks close on the measured place within a frame
-  var pxAt = -1e9;        // never
-  function pxActive(now) { return now - pxAt < PX_MS; }
   function onPixels(p) {
-    var now = performance.now();
+    var now = performance.now(), t = here(p.t);
     // Pixels that moved with nothing behind them yet (a page repainting in place looks like a scroll; so does the
     // keyboard), or further than they can say: the marks step aside, and come back on the browser's word or the
     // reader's settle.
     if (p.lone) { setMoving(true); if (tracing) console.log('P ' + now.toFixed(1) + ' ' + p.dy + ' lone'); return; }
-    pxAt = now;
+    pxHeard = true;
     heard(p.p);
-    gesture = null;
-    goal.y = p.p;
-    show(p.p);
-    if (tracing) console.log('P ' + now.toFixed(1) + ' ' + p.dy + ' ' + (p.p - base).toFixed(1));
+    if (p.dy) {
+      pxAt = now; stuckDir = 0;
+      held.splice(0).forEach(function (w) { turn(w.t, w.notches); });
+    }
+    if (moving) settle(p.p); else model.sample(t, p.p);
+    if (tracing && p.dy) console.log('P ' + now.toFixed(1) + ' ' + p.dy + ' ' + (p.p - base).toFixed(1));
     kick();
   }
+  function turn(t, notches) {
+    if (!turned) turned = { notches: 0, mixed: false, confirmed: false };
+    if (turned.notches * notches < 0) turned.mixed = true;
+    turned.notches += notches;
+    model.wheel(t, notches * perNotch, within);
+  }
   function onWheel(p) {
-    var now = performance.now();
-    if (pxActive(now)) return;   // the pixels are already following this scroll
-
+    var now = performance.now(), t = here(p.t);
     var notches = p.delta / 120;
     if (!Number.isFinite(notches) || !notches) return;
     var dir = Math.sign(notches);
-    if (!gesture || dir !== gesture.dir) {
-      // A reversal cancels pending acceleration. Use the displayed position
-      // and the new direction's boundary. Don't learn notch size from a turn.
-      var prior = gesture;
-      if (dir !== stuckDir) stuckDir = 0;
-      gesture = { base: shiftY, reversed: Boolean(prior),
-        steps: [], completed: 0, began: now, start: report.y, notches: 0, lastWheel: now,
-        moved: false, dir: dir, held: 0, freedAt: 0 };
-      if (prior && (prior.moved || Math.abs(shiftY - prior.base) > 2)) ends = '';
-    }
-    var last = gesture.steps[gesture.steps.length - 1];
-    if (last && now - last.at < 4) last.px += notches * perNotch;
-    else gesture.steps.push({ at: now, px: notches * perNotch });
-    gesture.notches += notches;
-    gesture.lastWheel = now;
     if (tracing) console.log('W ' + now.toFixed(1) + ' ' + p.delta + ' ' + perNotch.toFixed(0));
+    if (dir !== stuckDir) stuckDir = 0;
+    var s = model.scroll(), room = roomFor(dir);
+    if (stuckDir || (room === '0' && !(s && s.px * dir < 0))) return;
+    // Nobody can say whether the page scrolls: the first movement tells, and then these notches count from their own time.
+    if (!room && !(s && s.moved) && now - pxAt > PX_TRUST_MS) { held = held.filter(function (w) { return t - w.t < 400; }); held.push({ t: t, notches: notches }); return; }
+    turn(t, notches);
     kick();
   }
   function follow(p) {
-    var now = performance.now();
-    if (Math.abs(p.p - report.y) > 2) stuckDir = 0;
-    report = { y: p.p, at: now };
+    var now = performance.now(), t = here(p.t), s = model.scroll();
     heard(p.p);
     // settle: a read made after the pixels moved found every link where it was, so they saw a repaint, not a scroll. That
     // outranks the pixels, however recent (run 44409921454: one 45 ms after them left the marks a row low). sure: the
-    // browser and the pixels say the same.
-    if (p.settle || (p.sure && moving)) settle(p.p);
-    else if (gesture) { if (!gesture.moved && Math.abs(p.p - gesture.start) > 2) gesture.moved = true; }
+    // browser and the pixels say the same. Neither knows of a wheel turned since.
+    if (p.settle || (p.sure && moving)) { if (!s || t > s.t) settle(p.p); }
+    else if (s) { if (turned && Math.abs(p.p - (model.goal() - s.by)) > 2) { turned.confirmed = true; turned.at = p.p; } }
     else if (now - pxAt < PX_TRUST_MS) {
       // The pixels are ahead of this word: it only confirms them, later.
     } else {
-      goal = { x: p.dx, y: p.p };
       if (Math.abs(p.dx - shiftX) + Math.abs(p.p - shiftY) > MOVING_PX) setMoving(true);
+      setShift(p.dx, shiftY);
+      if (Math.abs(p.p - model.goal()) > 2) stuckDir = 0;
+      model.rest(p.p);
     }
     if (tracing) console.log('R ' + now.toFixed(1) + ' ' + p.t + ' ' + (p.p - base).toFixed(1));
     kick();
   }
-  // The reader has looked at the page at rest: it is at y, whatever was measured or guessed before.
-  function settle(y) { pxAt = -1e9; gesture = null; goal.y = y; show(y); }
-  // The scroll has run its course: the browser's own account decides. It also says how far a notch really moved.
-  function settleGesture() {
-    var g = gesture;
-    gesture = null;
-    var fresh = report.at > g.lastWheel + SCROLL_MS;   // a report from after the scroll, not one still catching up
-    var actual = report.y - g.start;
-    if (fresh && !g.reversed && g.moved && Math.abs(g.notches) >= 1 && actual * g.notches > 0 && Math.abs(actual) > 20) {
-      var measured = Math.abs(actual / g.notches);
-      if (measured >= 30 && measured <= 400) {
-        perNotch = perNotch * 0.5 + measured * 0.5;
-        try { localStorage.setItem('sentinel.perNotch', String(Math.round(perNotch))); } catch (e) { /* not stored */ }
-      }
-    }
-    // Onto where the browser says the page is; or, with no fresh word yet, stay put until the full read places them.
-    goal.y = fresh ? report.y : shiftY;
+  // A scroll by wheel is over: how far did a notch really move this page? s: the model's account of it.
+  function learn(s) {
+    var w = turned, each = w && Math.abs(s.by / w.notches);
+    turned = null;
+    // Never seen by the pixels: the browser's last word is all there is.
+    if (w && !s.moved && w.confirmed) model.rest(w.at);
+    if (!w || w.mixed || s.cut || !s.moved || Math.abs(w.notches) < 1 || s.by * w.notches < 0 || !(each >= 30 && each <= 400)) return;
+    perNotch = perNotch * 0.5 + each * 0.5;
+    try { localStorage.setItem('sentinel.perNotch', String(Math.round(perNotch))); } catch (e) { /* not stored */ }
   }
   function frame(ts) {
-    var now = performance.now();
-    var step = Math.min(Math.max(ts - frameAt, 0), 50); frameAt = ts;
-    if (gesture) {
-      if (!gesture.moved && now - gesture.began > SETTLE_MS && roomFor(gesture) !== '1') {
-        // The page did not move at all (its end, or the wheel was over something else): let go at once. Not when the
-        // page said it has room: then silence only means the browser is slow to say where its links went (seen for
-        // almost 3 s on a runner), and the wheel is trusted until the scroll is over.
-        stuckDir = gesture.dir;
-        gesture = null; goal.y = report.y;
-      } else if (now - gesture.lastWheel > SETTLE_MS) {
-        settleGesture();
-      } else {
-        setShift(shiftX, gestureY(now));
-        if (tracing) console.log('F ' + ts.toFixed(1) + ' ' + (shiftY - base).toFixed(1) + ' wheel');
-        raf = requestAnimationFrame(frame);
-        return;
-      }
+    var now = performance.now(), s = model.scroll();
+    if (s && !s.moved && turned && !turned.confirmed && (pxHeard || roomFor(Math.sign(s.px)) !== '1') && now - s.t > (pxHeard ? model.state().delay + VETO_MS : UNSEEN_MS)) {
+      // The page did not move at all (the wheel was over something else): let go at once. Where the pixels have not been
+      // heard and the page said it has room, silence only means the browser is slow to say where its links went (seen for
+      // almost 3 s on a runner), and the wheel is trusted.
+      stuckDir = Math.sign(s.px); turned = null; model.veto();
     }
-    var k = 1 - Math.exp(-step / (pxActive(now) ? PX_EASE_MS : EASE_MS));
-    var nx = shiftX + (goal.x - shiftX) * k;
-    var ny = shiftY + (goal.y - shiftY) * k;
-    if (Math.abs(goal.x - nx) < 0.4 && Math.abs(goal.y - ny) < 0.4) {
-      setShift(goal.x, goal.y); raf = 0;
-      // At rest: the end-to-end run (scripts/marks-at-rest.js) checks this place against the browser's last word.
-      if (tracing) console.log('F ' + ts.toFixed(1) + ' ' + (goal.y - base).toFixed(1) + ' ' + (goal.y - base).toFixed(1));
-      traceFlagged();
-      return;
-    }
-    setShift(nx, ny);
-    if (tracing) console.log('F ' + ts.toFixed(1) + ' ' + (ny - base).toFixed(1) + ' ' + (goal.y - base).toFixed(1));
-    raf = requestAnimationFrame(frame);
+    var y = within(model.at(ts));
+    if (s && !model.scroll()) learn(s);
+    // Whole screen pixels, as the page itself is drawn.
+    var still = model.still(ts);
+    setShift(shiftX, still ? y : snap(y));
+    if (tracing) console.log('F ' + ts.toFixed(1) + ' ' + (shiftY - base).toFixed(1) + ' ' + (model.scroll() ? 'wheel' : (model.goal() - base).toFixed(1)));
+    raf = 0;
+    // At rest, that line is the last: the end-to-end run (scripts/marks-at-rest.js) checks it against the browser's word.
+    if (still) traceFlagged(); else raf = requestAnimationFrame(frame);
   }
   // Where the first flagged mark is on the screen, once placed and again whenever the marks come to rest, so the
   // end-to-end run rests the pointer where it is now, not where a read in the middle of a scroll put it.
@@ -781,7 +738,7 @@
     if (fl) console.log('K ' + Math.round(window.screenX + fl._cx + shiftX) + ' ' + Math.round(window.screenY + fl._cy + shiftY) + ' ' + fl.reason);
   }
   // Marks on a page that had none: they start where the page is, with nothing left of another page's movement.
-  function startAt(y) { if (raf) cancelAnimationFrame(raf); raf = 0; gesture = null; pxAt = -1e9; stuckDir = 0; goal = { x: 0, y: y }; report = { y: y, at: 0 }; setShift(0, y); }
+  function startAt(y) { if (raf) cancelAnimationFrame(raf); raf = 0; pxAt = -1e9; stuckDir = 0; turned = null; held = []; model.jump(y); setShift(0, y); }
   var clipEl = document.getElementById('clip');
   function setClip(c) {
     // A little room above and below, so a mark on the first or last row is not cut in half.
@@ -799,17 +756,17 @@
     if (fresh) {
       epoch = p ? p.epoch : 0;
       base = known ? p.p : shiftY;
-      if (!current.length || !list.length) startAt(known && pxActive(performance.now()) ? goal.y : base);
-      goal.x = 0;
+      if (!current.length || !list.length) startAt(base);
       setShift(0, shiftY);
-      if (known) report.y = base;
       limits = known && p.room ? { low: base - p.room.down, high: base + p.room.up } : null;
     }
     list.forEach(function (m) { m.y -= base; });   // from the screen to the page
     place(list, moving);
     // Read while the page moved, the marks have their places and the movement goes on; read at rest, it also says where
     // the page is.
-    if (fresh && (p && p.rest || !known)) { settle(known ? base : shiftY); kick(); }
+    // (Not when the wheel has turned since: the read does not know of that.)
+    var s = model.scroll();
+    if (fresh && (p && p.rest || !known) && !(s && performance.now() - s.t < 250)) { settle(known ? base : shiftY); kick(); }
     if (tracing) console.log('M ' + performance.now().toFixed(1) + ' marks ' + list.length + (fresh ? ' fresh' : '') + ' ends ' + (ends || '-'));
     // Where the first flagged mark is on the screen, so the end-to-end run can rest the pointer on it.
     traceFlagged();

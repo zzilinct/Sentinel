@@ -60,6 +60,7 @@ function island() {
     addEventListener: (n, f) => { listeners[n] = f; },
     SentinelMasks: { COLORS, SEVERITY, svg: () => '', mark: () => '', tile: () => '', tick: () => '', setMetal() {}, shows: REAL.shows },
     SentinelLook: require('../web/assets/js/look.js'),
+    SentinelScroll: require('../desktop/src/pages/scroll-model.js'),
     sentinelOverlay: { on: (n, f) => { handlers[n] = f; }, interact: (on) => calls.push(['interact', on]), act: (a) => calls.push(['act', a]) }
   });
   vm.runInNewContext(code, ctx);

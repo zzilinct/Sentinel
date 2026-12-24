@@ -11,6 +11,7 @@
   var reduce = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : null;
   var chosen = { motion: 'full', scanEffect: true };
   function apply() {
+    root.dataset.windowsMotion = reduce && reduce.matches ? 'off' : 'on';   // browsers scroll without animation then (overlay-page.js)
     root.dataset.motion = reduce && reduce.matches ? 'off' : chosen.motion === 'calm' || chosen.motion === 'off' ? chosen.motion : 'full';
     root.dataset.scanEffect = chosen.scanEffect === false ? 'off' : 'on';
   }

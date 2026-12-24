@@ -304,7 +304,8 @@ public class Glide {
   // One look at the band: how far the page moved since the last copy it could be lined up with. A copy taken at another
   // place on the screen is no comparison (a band moved by a row once read as a scroll the page never made). A look that
   // cannot be lined up keeps the older copy, so the next one still counts the whole distance.
-  static int[] prev; static int atX, atY; static int unsureAt;
+  static int[] prev; static int atX, atY; static int unsureAt; static bool rolled;
+  static string copied;   // when the copy looked at was made: a movement is said with the time it was on the screen
   public static void Look(int[] cur, int x, int y) {
     if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { prev = cur; atX = x; atY = y; unsureAt = 0; return; }
     int now = Environment.TickCount;
@@ -322,7 +323,9 @@ public class Glide {
         // frame for a moment more.
         if (caused) Poke(400); else { lone = true; Watch(400); }
       }
-      if (s != 0 || found) Say(-s);
+      // And once when it has stopped, so the marks are not carried on.
+      if (s != 0 || found || rolled) Say(-s);
+      rolled = s != 0;
     } else if (!Changed(prev, cur)) prev = cur;
     else {
       if (unsureAt == 0) unsureAt = now | 1;
@@ -337,7 +340,7 @@ public class Glide {
     }
   }
   static void Say(int dy) {
-    Console.Out.WriteLine("{\"px\":{\"dy\":" + dy + ",\"p\":" + Total + ",\"t\":" + SW.Now() + (Unsure ? ",\"lone\":1" : "") + "}}"); Console.Out.Flush();
+    Console.Out.WriteLine("{\"px\":{\"dy\":" + dy + ",\"p\":" + Total + ",\"t\":" + (copied ?? SW.Now()) + (Unsure ? ",\"lone\":1" : "") + "}}"); Console.Out.Flush();
   }
   // The quiet pace is one look a second, but the rest ends the moment anyone touches the mouse or keyboard: the page
   // can start scrolling that instant (Page Down moves it further in 200 ms than the band can follow if the first frames
@@ -375,6 +378,7 @@ public class Glide {
           if (g != null) g.Dispose(); if (bmp != null) bmp.Dispose();
           bmp = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppRgb); g = System.Drawing.Graphics.FromImage(bmp); bw = w; bh = h; prev = null;
         }
+        copied = SW.Now();
         Look(Profile(bmp, g, x, y, w, h), x, y);
         int rest = (woken ? 16 : Quiet ? 1000 : 120) - (int)(clock.ElapsedMilliseconds - t0);
         if (!woken && Quiet) Rest(Math.Max(1, rest)); else wake.WaitOne(Math.Max(1, rest));

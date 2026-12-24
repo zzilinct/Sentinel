@@ -37,6 +37,7 @@ module.exports = function overlaySandbox(opts = {}) {
     SentinelMasks: { COLORS: {}, SEVERITY: {}, svg: () => '', tile: () => '', tick: () => '', setMetal() {}, shows: () => true },
     SentinelLook: require('../web/assets/js/look.js'), sentinelOverlay: { on: (n, f) => { handlers[n] = f; } } });
   vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(pages, 'scroll-model.js'), 'utf8'), Object.assign(ctx, { module: undefined }));
   vm.runInContext(code, ctx);
   const at = (t) => { const m = /,\s*(-?[\d.]+(?:e-?\d+)?)px,\s*0\)/.exec(t || ''); return m ? Number(m[1]) : 0; };
   const shift = () => at(els.marks.style.transform);
@@ -64,3 +65,26 @@ module.exports = function overlaySandbox(opts = {}) {
     draw: () => { const due = queued; queued = []; due.forEach((f) => f(now)); return shift(); }
   };
 };
+
+const FRAME = 1000 / 60;
+// How Chromium scrolls a page by wheel, `late` ms after each notch. Written out apart from the model's own, as cubic polynomials solved by stepping, so a slip in one is not in both.
+function chromium(notches, px, late) {
+  const at = (s, t) => {
+    if (t >= s.t + s.d) return s.to;
+    let u = 0; const x = (t - s.t) / s.d;
+    while (u < 1 && 1.26 * u * (1 - u) * (1 - u) + 1.74 * u * u * (1 - u) + u * u * u < x) u += 0.0005;
+    return s.from + (s.to - s.from) * (3 * s.y1 * u * (1 - u) * (1 - u) + 3 * u * u * (1 - u) + u * u * u);
+  };
+  const legs = [];
+  for (const n of notches) {
+    const t = n + late, was = legs[legs.length - 1];
+    if (!was || t >= was.t + was.d) { const from = was ? was.to : 0; legs.push({ t, from, to: from + px, d: 200, y1: 0 }); continue; }
+    const from = at(was, t), v = at(was, t) - at(was, t - 1), to = was.to + px;
+    let d = Math.min(200, Math.max(100, (14 - Math.abs(to - from) / 60) * FRAME));
+    if (v) d = Math.min(d, Math.abs((to - from) / v) * 2.5);
+    legs.push({ t, from, to, d, y1: 0.42 * v * d / (to - from) });
+  }
+  return (t) => { const s = legs.filter((l) => l.t <= t).pop(); return s ? Math.round(at(s, t)) : 0; };
+}
+module.exports.chromium = chromium;
+module.exports.FRAME = FRAME;

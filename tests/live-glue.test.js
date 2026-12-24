@@ -139,7 +139,7 @@ test('a wheel turned at the end of an inbox moves no mark, and one short of it s
   };
   assert.equal(turn({ up: 900, down: 0 }), 0, 'the list is at its end');
   assert.equal(turn({ up: 900, down: 70 }), -70, 'seventy pixels are left');
-  assert.ok(turn(null) < -70, 'without the browser\'s word there is a guess, as before');
+  assert.equal(turn(null), 0, 'without the browser\'s word nothing is guessed: the first movement of the pixels tells');
 });
 
 test('the page is followed by the results\' own column, never by the rail beside them; a list by its own scroller', WINDOWS, () => {
