@@ -474,6 +474,94 @@ test('a look that cannot be lined up does not cancel the wait before the next on
   assert.deepEqual(out, ['False True', 'True'], 'watched for longer, and still paced; anyone else wakes it');
 });
 
+test('on a screen at 150% every place the reader says reaches the marks in the overlay\'s own pixels', () => {
+  const Module = require('module'), load = Module._load, sent = {};
+  class Window {
+    constructor() {
+      this.webContents = { on() {}, once: (n, f) => f(), setWindowOpenHandler() {}, send: (channel, p) => { sent[channel] = p; } };
+      for (const k of ['setIgnoreMouseEvents', 'setSkipTaskbar', 'setMenu', 'on', 'loadFile', 'showInactive', 'destroy']) this[k] = () => {};
+      this.isDestroyed = () => false; this.isVisible = () => true;
+      this.setBounds = (b) => { this.b = b; }; this.getBounds = () => this.b;
+    }
+  }
+  const electron = { BrowserWindow: Window, ipcMain: { on() {}, handle() {} }, screen: {
+    screenToDipRect: (w, r) => ({ x: r.x / 1.5, y: r.y / 1.5, width: r.width / 1.5, height: r.height / 1.5 }),
+    getDisplayMatching: () => ({ bounds: { x: 0, y: 0, width: 5000, height: 5000 } }) } };
+  const file = require.resolve('../desktop/src/overlay.js');
+  let overlay;
+  delete require.cache[file];
+  Module._load = (req, ...rest) => (req === 'electron' ? electron : load(req, ...rest));
+  try { overlay = require(file); } finally { Module._load = load; delete require.cache[file]; }
+  overlay.setWindow({ x: 300, y: 150, w: 1500, h: 900, browser: 'chrome', private: false });
+  overlay.setMarks({ marks: [{ x: 450, y: 300, w: 900, h: 60, row: true, badge: 'red' }], epoch: 1, p: -600, rest: true, clip: { top: 240, bottom: 1050 }, ends: '11', room: { up: 600, down: 3000 } });
+  const m = sent['overlay:marks'];
+  assert.deepEqual([m.marks[0].x, m.marks[0].y, m.marks[0].w, m.marks[0].h], [100, 100, 600, 40]);
+  assert.deepEqual([m.p, m.room, m.clip], [-400, { up: 400, down: 2000 }, { top: 60, bottom: 600 }]);
+  overlay.pixels({ dy: -30, p: -630, t: 5, took: 1, top: 255 });
+  assert.deepEqual([sent['overlay:px'].dy, sent['overlay:px'].p, sent['overlay:px'].top], [-20, -420, 70], 'and the bar\'s edge counts from the overlay\'s top');
+  overlay.shift({ dx: 0, dy: -30, p: -660, t: 6 });
+  assert.equal(sent['overlay:shift'].p, -440);
+  overlay.grab({ x: 1500, y: 600, t: 7 });
+  assert.deepEqual([sent['overlay:grab'].x, sent['overlay:grab'].y], [1000, 400]);
+});
+
+test('a read at rest puts the count right, one in mid scroll does not, and nothing of a page or window place stays for the next', WINDOWS, () => {
+  // The reader's own lines, from the count of a read to its anchor, for results and for messages.
+  const part = (from, to, after = 0) => { const a = script.indexOf(from, after), b = script.indexOf(to, a); assert.ok(a > 0 && b > a, from); return script.slice(a, b + to.length); };
+  const results = part('    $at = PageAt $before (AnchorDy)', '\n    } else { SameAgain }', script.indexOf('$url -match $search) {\n    $sw'));
+  const mail = part('    $at = PageAt $before (AnchorDy)', '\n    } else { SameAgain }', script.indexOf('$url -match $mail) {\n    $sw'));
+  assert.notEqual(results, mail);
+  const run = (block) => `
+    foreach ($standing in $true, $false) {
+      [Glide]::Right(0); $lastLinks = ''; $sig = 'new'
+      [void]$(${'\n'}${block}${'\n'})
+      "$([Glide]::Total)"
+    }`;
+  const out = reader(`
+    $sw = [Diagnostics.Stopwatch]::StartNew(); $r = New-Object PSObject -Property @{ X = 0; Y = 80; Left = 0; Right = 1000; Top = 80; Bottom = 680; Width = 1000; Height = 600 }
+    $list = New-Object System.Collections.ArrayList; $ahead = @(); $column = @(); $top = 80; $box = $null; $fb = $null; $torn = $false; $url = 'x'; $room = $null
+    function PageAt { -300 }; function AnchorDy { 0 }; function Resting { $standing }; function SameAgain { }
+    ${run(results)}
+    ${run(mail)}
+    function Reset {
+      foreach ($n in 'known', 'hidden') { Set-Variable $n @{ old = 1 } -Scope Script }
+      foreach ($n in 'scrollEl', 'barEl', 'boxEl') { Set-Variable $n 'the old one' -Scope Script }
+      $script:barTries = 3; $script:banded = $true; [Glide]::Whole(500); [Wheel]::Over(1, 1, 1, 1)
+    }
+    function State { "$($known.Count) $($hidden.Count) [$scrollEl$barEl$boxEl] $barTries $banded $([Wheel]::Turns(900, 900))" }
+    $search = 'x'; $tick = 1
+    $winKey = 'moved'; $lastWin = 'before'; Reset
+    [void]$(${'\n'}${part('  if ($winKey -ne $lastWin) {', '\n  }\n')}${'\n'}); State
+    $key = 'new'; $last = 'old'; Reset
+    [void]$(${'\n'}${part('  if ($key -ne $last) {', '\n  }\n')}${'\n'}); State`);
+  assert.deepEqual(out, ['-300', '0', '-300', '0', '0 1 [] 0 False True', '0 0 [] 0 False True'], 'covered results are kept when only the window moved');
+});
+
+test('a wheel turned after a read at rest was made is not undone by it, and one from the page before moves nothing', () => {
+  for (const late of ['read', 'word']) {
+    const o = overlaySandbox();
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0), room: { up: 0, down: 2000 } });
+    const seen = o.run(1200, (t) => {
+      if (t === 608) o.send('overlay:wheel', { delta: -120, t: 608 });
+      if (t === 720 && late === 'word') o.send('overlay:shift', { dx: 0, p: 0, t: 600, settle: true });
+      if (t === 720 && late === 'read') o.send('overlay:marks', { epoch: 2, p: 0, rest: true, marks: inbox(0), room: { up: 0, down: 2000 } });
+    });
+    const before = seen[43], after = seen[47];   // 704 and 768 ms
+    assert.ok(before < -5 && after < before, `${late}: the marks go on, ${before} then ${after}`);
+  }
+  // Turned while nobody could say whether the page scrolls: kept until something moves, but not for another page.
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0) });
+  let next = [];
+  o.run(900, (t) => {
+    if (t === 304) o.send('overlay:wheel', { delta: -360, t: 304 });
+    if (t === 320) { o.send('overlay:clear'); o.send('overlay:marks', { epoch: 3, p: 0, rest: false, marks: inbox(0) }); }
+    if (t === 336) o.send('overlay:px', { dy: -4, p: -4, t: 336 });
+    if (t === 368) o.send('overlay:px', { dy: 0, p: -4, t: 368 });
+  }, () => next.push(o.marks()[0].y));
+  assert.ok(Math.max(...next) - Math.min(...next) < 12, `three notches of the last page: ${Math.max(...next) - Math.min(...next)} px`);
+});
+
 test('a wheel turned beside the message list or the page is not taken for a scroll of it', WINDOWS, () => {
   const at = (x, y) => `[Wheel]::Turns(${x}, ${y})`;
   const out = reader(`
