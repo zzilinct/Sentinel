@@ -1,7 +1,9 @@
 # Live scanning, end to end, on a real Windows desktop (a GitHub-hosted runner, never a person's computer):
 # install Sentinel (-Installer: a build of this commit; otherwise the released -Version, or the latest release),
 # switch live scanning on, search in Edge, scroll and photograph the whole screen along the way. Screenshots and
-# Sentinel's logs go to $Out for review.
+# Sentinel's logs go to $Out for review. -Mode glue: only whether the marks stay glued to their links while a page
+# scrolls, measured on stand-in pages (scripts/live-glue.ps1). -Mode motion: only whether everything Sentinel draws can
+# still be seen when Windows' animation effects are switched while it runs (scripts/live-motion.ps1).
 param([string]$Version = '', [string]$Installer = '', [string]$Out = 'e2e', [string]$Mode = '')
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -21,6 +23,11 @@ public static class K {
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, int dx, int dy, int data, UIntPtr extra);
   // One notch of the mouse wheel: what a person scrolling a results page does, smooth-scrolled by the browser.
   public static void Wheel(int notches) { mouse_event(0x0800, 0, 0, -120 * notches, UIntPtr.Zero); }
+  // Windows' "Animation effects": off, a browser jumps a whole wheel notch at once instead of scrolling smoothly.
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SpiGet(uint what, uint p, out int on, uint how);
+  [DllImport("user32.dll", EntryPoint = "SystemParametersInfoW")] static extern bool SpiSet(uint what, uint p, IntPtr on, uint how);
+  public static string Animations() { int on; return SpiGet(0x1042, 0, out on, 0) ? (on != 0 ? "on" : "off") : "unknown"; }
+  public static void SetAnimations(bool on) { SpiSet(0x1043, 0, (IntPtr)(on ? 1 : 0), 3); }
   public static void Combo(byte mod, byte vk) { keybd_event(mod, 0, 0, UIntPtr.Zero); Tap(vk); keybd_event(mod, 0, 2, UIntPtr.Zero); }
   public static void Click(int x, int y) { SetCursorPos(x, y); mouse_event(0x2, 0, 0, 0, UIntPtr.Zero); mouse_event(0x4, 0, 0, 0, UIntPtr.Zero); }
   public static void Tap(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
@@ -36,7 +43,9 @@ function Shot($name) {
   $g.Dispose(); $bmp.Dispose()
 }
 
-Say "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds)"
+Say "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds); Windows' animation effects: $([K]::Animations())"
+# As on most people's computers, before Sentinel or a browser starts.
+if ($Mode -eq 'glue') { [K]::SetAnimations($true); Say "Windows' animation effects now: $([K]::Animations())" }
 # 1. The installer: built from this commit, or a released one exactly as people get it.
 if ($Installer) { $setup = $Installer; $tag = 'this commit' }
 else {
@@ -76,7 +85,11 @@ $up = $false
 for ($i = 0; $i -lt 90 -and -not $up; $i++) { Start-Sleep 2; try { $up = (Invoke-WebRequest 'http://127.0.0.1:47821/api/v1/auth/config' -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch {} }
 Say "scanner up again: $up"
 Start-Sleep 15
-# -Mode motion: only what happens when Windows' animation effects are switched while Sentinel runs.
+if ($Mode -eq 'glue') {
+  . (Join-Path $PSScriptRoot 'live-glue.ps1')
+  if ($glueFailed) { Say 'FAILED: the marks are not glued to their links (see the FAIL lines)'; exit 1 }
+  exit 0
+}
 if ($Mode -eq 'motion') { . (Join-Path $PSScriptRoot 'live-motion.ps1'); exit $motionExit }
 # What Sentinel costs the computer: every process it runs, its memory and the processor time it has used so far.
 function SentinelProcesses {
@@ -393,6 +406,11 @@ Copy-Item "$data\logs\*.log" $Out -ErrorAction SilentlyContinue
 Say '--- watch.log'; Get-Content "$data\logs\watch.log" -ErrorAction SilentlyContinue | Select-Object -Last 40 | ForEach-Object { Say "  $_" }
 Say '--- app.log'; Get-Content "$data\logs\app.log" -ErrorAction SilentlyContinue | Select-Object -Last 30 | ForEach-Object { Say "  $_" }
 
+# Marks over the real Google's and Bing's own bars, in the pictures above.
+$overBars = node (Join-Path $PSScriptRoot 'glue-check.js') --pictures $Out
+$barsFailed = [bool]($overBars -match '^FAIL')
+$overBars | ForEach-Object { Say $_ }
+
 # The build installed above is still the one running: a release published meanwhile is not installed over it
 # (SENTINEL_NO_UPDATE, set by live-e2e.yml; run 44172547176 updated itself to 1.20.2 part way through).
 $now = (Get-Item $exe).VersionInfo.ProductVersion
@@ -404,4 +422,5 @@ if ($hoverFailed) { Say 'FAILED: resting on a flagged mark did not show its reas
 if ($idleFailed) { Say "FAILED: Sentinel at rest, the import over, costs more than the idle limit: $($idle.text)"; exit 1 }
 if ($wakeFailed) { Say "FAILED: $wake"; exit 1 }
 if ($jumpFailed) { Say "FAILED: $jump"; exit 1 }
+if ($barsFailed) { Say 'FAILED: marks are drawn over a search page''s own bar'; exit 1 }
 if ($stillFailed) { Say "FAILED: live scanning on a results page left still costs more than the idle limit: $scan% ($($still.text))"; exit 1 }
