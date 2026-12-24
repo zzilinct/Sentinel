@@ -8,8 +8,8 @@
  * there. The folders come from the machine's part of the registry, because a person's own environment variables can be
  * changed by any program they run. A folder in there that an ordinary user can write to is not left out.
  *
- * Nothing is run or changed. Not looked at: a command that is itself the code or opens an address (there is no file), and
- * files on another computer (asking for one can take many seconds).
+ * Nothing is run or changed. A command that is itself the code has no file to look at: hiddenCode() below. Not looked at:
+ * a command that only opens an address, and files on another computer (asking for one can take many seconds).
  */
 const fs = require('fs');
 const path = require('path').win32;
@@ -150,4 +150,42 @@ function reader({ roots, readShortcut = () => null, env = process.env, isFile = 
   };
 }
 
-module.exports = { reader, rootsFrom, expand, ROOT_KEYS, disk };
+/** What the scheduled tasks run, from `schtasks /query /xml ONE`: [{ name, cmd }]. Switched off ones are left out. */
+function tasksFrom(xml) {
+  const text = (s) => s.replace(/&(lt|gt|quot|apos|#\d+|#x[0-9a-f]+|amp);/gi, (x, n) => ({ lt: '<', gt: '>', quot: '"', apos: "'", amp: '&' }[n.toLowerCase()] || String.fromCodePoint(/^#x/i.test(n) ? parseInt(n.slice(2), 16) : Number(n.slice(1)))));
+  const part = (s, tag) => { const m = new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`).exec(s); return m ? text(m[1]).trim() : ''; };
+  const out = [];
+  for (const [, name, task] of String(xml || '').matchAll(/<!--\s*(\\[^\r\n]*?)\s*-->\s*(<Task[\s>][\s\S]*?<\/Task>)/g)) {
+    if (/<Settings>(?:(?!<\/Settings>)[\s\S])*<Enabled>false<\/Enabled>/.test(task)) continue;
+    for (const [, run] of task.matchAll(/<Exec[^>]*>([\s\S]*?)<\/Exec>/g)) {
+      const program = part(run, 'Command').replace(/^"(.*)"$/, '$1');
+      if (program) out.push({ name, cmd: `"${program}" ${part(run, 'Arguments')}`.trim() });
+    }
+  }
+  return out;
+}
+
+const RUNS_CODE = /^(powershell|pwsh|cmd|mshta|wscript|cscript|rundll32|conhost)(\.exe)?$/i;
+const FETCHES = /\b(irm|iwr|invoke-restmethod|invoke-webrequest|webclient|httpclient|xmlhttp|downloadstring|downloadfile|downloaddata|start-bitstransfer|bitsadmin|certutil|curl|wget)\b/i;
+/**
+ * A command that keeps its own code out of sight (scrambled, or in a hidden window) and also fetches something from an
+ * address: the address's host, or null. Both are needed. A hidden window alone is how ordinary programs start a script
+ * quietly, and scrambled code alone is how some companies' tools pass text with quotes in it.
+ */
+function hiddenCode(cmd) {
+  const program = /^\s*(?:"([^"]+)"|(\S+))/.exec(cmd);
+  if (!program || !RUNS_CODE.test(path.basename(program[1] || program[2]))) return null;
+  let text = String(cmd).slice(0, 32768);
+  const readable = (b) => [b.toString('utf16le'), b.toString('utf8')].join('\n');
+  let hides = /\s[-/](w|wi|win|window|windowstyle)\s+(h|hi|hid|hidden|1)\b|--headless\b|frombase64string|(\[char\]\s*\(?\d+\)?[\s+,]*){4}/i.test(text);
+  for (const [, code] of text.matchAll(/\s[-/]e(?:c|n[a-z]*)?\s+["']?([a-z0-9+/=]{16,})/gi)) {
+    // Only what reads as text: a long path after another program's -e or -E is no code.
+    const read = readable(Buffer.from(code, 'base64'));
+    if (/[ -~\s]{8}/.test(read)) { hides = true; text += `\n${read}`; }
+  }
+  for (const [, code] of text.matchAll(/frombase64string\(\s*["']([a-z0-9+/=]{16,})/gi)) text += `\n${readable(Buffer.from(code, 'base64'))}`;
+  const at = /\bhttps?:\/\/([a-z0-9.-]+)/i.exec(text);
+  return hides && at && FETCHES.test(text) ? at[1].toLowerCase() : null;
+}
+
+module.exports = { reader, rootsFrom, tasksFrom, hiddenCode, expand, ROOT_KEYS, disk };

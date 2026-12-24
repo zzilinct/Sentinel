@@ -9,7 +9,7 @@
  *               Startup are watched. Newly arrived programs and selected
  *               document and archive formats are scanned once stable.
  *   persistence Run keys (HKCU and HKLM) and the Startup folder are checked
- *               as they change. The program an entry launches is scanned. An
+ *               as they change, scheduled tasks every half hour. The program an entry launches is scanned. An
  *               entry is never changed by Sentinel on its own, whatever was
  *               found: the person is told and chooses (STARTUP_IS_THEIRS).
  *   running     A program that starts is checked by the run guard (runguard.js),
@@ -206,11 +206,13 @@ function runKeysHeard(word) {
 }
 
 let persisting = false;
+let lookAgain = false;           // an entry changed during a look, after its key was read: without this it waited half an hour
 function persistNow() {
-  if (!state.active || persisting || Date.now() < firstPersistAt) return;
+  if (!state.active || Date.now() < firstPersistAt) return;
+  if (persisting) { lookAgain = true; return; }
   persisting = true;
   lastPersist = Date.now();
-  checkPersistence().catch(() => {}).finally(() => { persisting = false; });
+  checkPersistence().catch(() => {}).finally(() => { persisting = false; if (lookAgain) { lookAgain = false; persistNow(); } });
 }
 
 /** Belt and braces: look for program files that appeared recently, in case a watch event was missed. */
@@ -351,10 +353,11 @@ async function inspectFile(full, how, run, about) {
     return null;
   };
   if (changed || run !== generation) return stale();
-  if (worst.looked === 'all') {
+  // Not for a task: the same file as a new startup entry a minute later is still news (`quiet`).
+  if (worst.looked === 'all' && !about.quiet) {
     if (seen.size >= 3000) seen.delete(seen.keys().next().value);
     seen.set(full, { key, until: Date.now() + SAFETY_EVERY_MS });
-  } else sweptAt.delete(full);
+  } else if (!about.quiet) sweptAt.delete(full);
   const item = { path: full, name, size: stat.size, sha256, how, at: Date.now(), badge: worst.badge, label: worst.label, threat: worst.threat, reason: worst.reason, plain: worst.plain, looked: worst.looked, ...(about.already ? { already: true } : {}) };
   if (!worst.badge) { if (worst.looked === 'all') cleanCount++; return item; }
 
@@ -395,10 +398,11 @@ async function inspectFile(full, how, run, about) {
   const evidence = worst.badge === 'red';
   if (startupEntry || (!PROGRAM.test(name) && !evidence)) {
     const actions = [LEFT_ALONE];
+    // A doubt about what a scheduled task runs is only written down (`quiet`): updaters and hardware tools live there.
     // An entry that was already there before Sentinel looked is no news: a doubt about it goes in the log, and all such
     // doubts of one look are told together, once (checkPersistence). Proof is told at once, whenever it is found.
     if (item.already && !evidence) {
-      item.untold = !ledger.some((e) => e.kind === 'suspect' && e.sha256 === sha256 && e.path === full);
+      item.untold = !about.quiet && !ledger.some((e) => e.kind === 'suspect' && e.sha256 === sha256 && e.path === full);
       record({ kind: 'suspect', ...item, actions });
       return item;
     }
@@ -778,7 +782,7 @@ function readRunKeys(keys) {
       const { Worker } = require('worker_threads');
       w = new Worker(path.join(__dirname, 'regread-worker.js'), { workerData: { keys }, resourceLimits: { maxOldGenerationSizeMb: 32 } });
     } catch {
-      return Promise.all(keys.map((k) => run('reg', ['query', k]))).then(resolve);
+      return Promise.all(keys.map((k) => (k === 'tasks' ? run('schtasks', ['/query', '/xml', 'ONE']) : run('reg', ['query', k])))).then(resolve);
     }
     let done = false;
     const finish = (outputs) => { if (!done) { done = true; resolve(outputs); } };
@@ -792,7 +796,11 @@ function readRunKeys(keys) {
 async function checkPersistence() {
   if (!state.active) return;
   const launches = [];
-  const outputs = await (opts.readRunKeys || readRunKeys)([...RUN_KEYS.map((k) => `${k.hive}\\${k.key}`), ...(entries ? [] : startupentry.ROOT_KEYS)]);
+  // Windows does not say when a scheduled task is added, so they are read now and then, never at every change of a Run key.
+  const tasks = Date.now() - tasksAt >= SAFETY_EVERY_MS;
+  if (tasks) tasksAt = Date.now();
+  const keys = [...RUN_KEYS.map((k) => `${k.hive}\\${k.key}`), ...(entries ? [] : startupentry.ROOT_KEYS), ...(tasks ? ['tasks'] : [])];
+  const outputs = await (opts.readRunKeys || readRunKeys)(keys);
   if (!entries) entries = startupentry.reader({ roots: startupentry.rootsFrom(outputs.slice(RUN_KEYS.length)), readShortcut: opts.readShortcut });
   for (let h = 0; h < RUN_KEYS.length; h++) {
     const out = outputs[h] || '';
@@ -804,8 +812,14 @@ async function checkPersistence() {
   for (const f of folders().filter((x) => x.startup)) {
     let names = [];
     try { names = await fs.promises.readdir(f.dir); } catch { /* no such folder */ }
-    for (const name of names) launches.push({ where: `${f.label}\\${name}`, cmd: `"${path.join(f.dir, name)}"` });
+    for (const name of names) {
+      const l = { where: `${f.label}\\${name}`, cmd: `"${path.join(f.dir, name)}"` };
+      // What a shortcut runs can be code too.
+      if (/\.lnk$/i.test(name) && opts.readShortcut) { try { const s = opts.readShortcut(path.join(f.dir, name)); l.code = `"${s.target}" ${s.args || ''}`; } catch { /* damaged */ } }
+      launches.push(l);
+    }
   }
+  if (tasks) for (const t of startupentry.tasksFrom(outputs[keys.indexOf('tasks')])) launches.push({ where: `Task ${t.name}`, cmd: t.cmd, task: true });
 
   const primed = persistPrimed;
   persistPrimed = true;
@@ -820,6 +834,17 @@ async function checkPersistence() {
       const item = await checkEntry(l, file, primed, !before || before.has(id));
       if (item && item.untold) doubts.push(item);
     }
+    const host = startupentry.hiddenCode(startupentry.expand(l.code || l.cmd, process.env));
+    if (!host) continue;
+    // No file to look at and nothing to quarantine: a line in the log, once, and a word about it unless it is a task's.
+    // By entry and site, not by the whole command: one that changes a number in it every day is not told every day.
+    const id = crypto.createHash('sha256').update(`${l.where}|${host}`.toLowerCase()).digest('hex').slice(0, 16);
+    now.add(id);
+    if ((before && before.has(id)) || saidCode.has(id)) continue;
+    saidCode.add(id);
+    const doubt = { name: l.where.split('\\').pop(), path: '', sha256: id, how: `startup entry ${l.where}`, badge: 'orange', label: 'Hidden command', threat: 'startup', reason: `It runs a command out of sight that can fetch from the internet, and that names ${host}.${l.task ? ' If you do not know it, look it up in Windows\' Task Scheduler.' : / RunOnce\\/.test(l.where) ? '' : ' If you do not know it, switch it off in Task Manager, under Startup apps.'}`, already: !before };
+    record({ kind: 'noted', ...doubt, actions: [LEFT_ALONE] });
+    if (!l.task) doubts.push(doubt);
   }
   if (run !== generation) return;   // stopped halfway: the next look starts from what was known
   // Kept for good, not only while it is there: a look at which Windows did not answer must not make every entry new at
@@ -833,6 +858,8 @@ async function checkPersistence() {
 // Which entries were there at the last look, as scrambled codes: how one that was already there is told from a new one,
 // also after a restart. Null before the first look ever, or the first after the update that brought this: nothing can
 // be called new then.
+const saidCode = new Set();   // for a computer where that file cannot be written
+let tasksAt = -Infinity;
 const entriesPath = () => path.join(opts.dataDir, 'defense-entries.json');
 function entriesBefore() {
   try { const list = JSON.parse(fs.readFileSync(entriesPath(), 'utf8')); return Array.isArray(list) ? new Set(list) : null; } catch { return null; }
@@ -844,7 +871,7 @@ async function checkEntry(l, exe, primed, already) {
   const known = knownEntries.get(key);
   if (!version || (known && known.version === version && Date.now() < known.until) || isVetted(exe)) return null;
   if (primed) log(`startup entry ${l.where}, looked at`);
-  const item = await inspect(exe, `startup entry ${l.where}`, { already }).catch(() => null);
+  const item = await inspect(exe, `startup entry ${l.where}`, l.task ? { already: true, quiet: true } : { already }).catch(() => null);
   // Looked at, fully or in part: not again until this entry or its file changes (version), or, if only part of it
   // could be checked, after a back-off. Since Run key changes are heard (PR #10), every change used to re-check
   // every partly checked entry.
@@ -950,5 +977,5 @@ module.exports = {
       try { await checkPersistence(); } finally { state.active = was; }
     },
     loadLedger,
-    removeRunKeys, signedBy, configure: (options) => { opts = options; ledger = []; knownEntries.clear(); entries = null; persistPrimed = false; vetted = null; }, setSigner: (fn) => { signer = fn || ((full) => signedBy(full)); } }
+    removeRunKeys, signedBy, configure: (options) => { opts = options; ledger = []; knownEntries.clear(); entries = null; tasksAt = -Infinity; saidCode.clear(); persistPrimed = false; vetted = null; }, setSigner: (fn) => { signer = fn || ((full) => signedBy(full)); } }
 };

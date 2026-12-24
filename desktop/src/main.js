@@ -2133,9 +2133,10 @@ async function boot() {
       fileChecked(item);
       oddstartup.look(item, { signedBy: (file) => defense.signedBy(file) }).then((odd) => { if (odd) defense.suspectStartup(odd); }).catch(() => {});
     },
-    // Doubts about startup programs that were already there: one message for all of them.
-    onOldDoubts: (items) => notify(items.length === 1 ? 'Sentinel: a program that starts with Windows is worth a look' : `Sentinel: ${items.length} programs that start with Windows are worth a look`,
-      `${items.slice(0, 3).map((i) => i.name).join(', ')}${items.length > 3 ? ' and others' : ''}\nNot new, and only warning signs. Nothing was changed. Open Sentinel to see why.`, () => showWindow('/app/protection')),
+    // Doubts about what starts with Windows that need no answer now (it was there before, or it is a command and no
+    // file): one message for all of them.
+    onOldDoubts: (items) => notify(items.length === 1 ? 'Sentinel: something that starts with Windows is worth a look' : `Sentinel: ${items.length} things that start with Windows are worth a look`,
+      `${items.slice(0, 3).map((i) => i.name).join(', ')}${items.length > 3 ? ' and others' : ''}\n${items.every((i) => i.already) ? 'Not new, and only warning signs' : 'Only warning signs, no proof'}. Nothing was changed. Open Sentinel to see why.`, () => showWindow('/app/protection')),
     // A program that is running is ended through the run guard, in milliseconds.
     endRunning: runguard.end,
     handling: runguard.handling,
@@ -2148,7 +2149,7 @@ async function boot() {
         lastStop = { path: item.path, name: item.name, at: Date.now() };
         if (!ransom || !ransom.ended(item)) tellStopped(item);
       }
-      else if (item.suspect) notify(item.badge === 'red' ? 'Sentinel: a startup program is dangerous' :'Sentinel: a startup program looks suspicious', `${item.name}\nNothing was changed. Open Sentinel to quarantine it if you do not recognise it.`, () => showWindow('/app/protection'));
+      else if (item.suspect) notify(item.badge === 'red' ? `Sentinel: a ${/^startup entry Task /.test(item.how) ? 'program in a scheduled task' : 'startup program'} is dangerous` : 'Sentinel: a startup program looks suspicious', `${item.name}\nNothing was changed. Open Sentinel to quarantine it if you do not recognise it.`, () => showWindow('/app/protection'));
       else notifyAboutFile(item.path, `Sentinel stopped ${item.label}`, `${item.name}\n${did || 'Flagged'}`, () => showWindow('/app/protection'));
       push('sentinel:defense-threat', item);
     }
