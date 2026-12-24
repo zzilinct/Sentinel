@@ -68,7 +68,8 @@ async function checkFirstChoices() {
     await api('/auth/login', { email, password });
     const media = (theme) => browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'prefers-reduced-motion', value: 'reduce' }] }, s);
     const size = ([width, height, mobile]) => browser.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile }, s);
-    const homeReady = "document.querySelector('[data-quick]') && document.querySelector('[data-recent] .skeleton') === null";
+    // The box to paste into is in the server's own first view; the recent scans, and the step with them, are the app's.
+    const homeReady = "document.querySelector('[data-recent]') && document.querySelector('[data-recent] .skeleton') === null";
     const wide = [];
 
     /* ------------------------------------------------ the step, as a new account first sees it */

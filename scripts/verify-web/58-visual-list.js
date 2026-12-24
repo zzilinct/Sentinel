@@ -76,7 +76,7 @@ const SIDE = [
   ['page words', '#view .page-title p', { text: true }], ['stars', 'canvas.cosmos', { canvas: true, bg: true, dark: true, op: 0.2 }]
 ];
 const APP = [
-  ['/app', 'app-home', "document.querySelector('[data-quick]') && !document.querySelector('[data-recent] .skeleton')", [
+  ['/app', 'app-home', "document.querySelector('[data-recent]') && !document.querySelector('[data-recent] .skeleton')", [
     ...SIDE, ['check box', '[data-quick] input', {}], ['check button', '[data-quick] .btn', { text: true }],
     ['ways in under the check box', '.quick', { text: true, clear: true }], ['corner mask', '.lux-mask .mask3d--ready .mask3d__canvas', { only: 'desktop', canvas: true }],
     ['protection card', '.guard', { text: true }]
