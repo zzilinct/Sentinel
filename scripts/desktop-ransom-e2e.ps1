@@ -10,7 +10,7 @@ New-Item -ItemType Directory -Force $Out | Out-Null
 $Out = (Resolve-Path $Out).Path
 . (Join-Path $PSScriptRoot 'desktop-e2e-lib.ps1')
 $tool = "$env:RUNNER_TEMP\worktool.exe"
-Add-Type -Path (Join-Path $PSScriptRoot 'ransom-bench.cs') -OutputAssembly $tool -OutputType ConsoleApplication -ReferencedAssemblies System.Drawing, System.IO.Compression, System.IO.Compression.FileSystem
+Add-Type -Path (Join-Path $PSScriptRoot 'ransom-bench.cs') -OutputAssembly $tool -OutputType ConsoleApplication -ReferencedAssemblies System.Core, System.Drawing, System.IO.Compression, System.IO.Compression.FileSystem
 if (-not (Test-Path $tool)) { Say 'the test program did not build'; exit 1 }
 
 # The source the helper compiles, compiled here first: an error in it is said in full.

@@ -58,7 +58,7 @@ public static class Ransom {
   // They carry changes made on another computer: pausing one would not stop the damage, and would not say where it is.
   static readonly HashSet<string> Sync = new HashSet<string>(("onedrive onedrive.sync.service dropbox googledrivefs icloudservices iclouddrive icloudphotos megasync box nextcloud syncthing").Split(' '));
 
-  class Ev { public char kind; public string path, old; public long at; }
+  class Ev { public char kind; public string path, old; public long at, tick; }
   class Again { public string path, key; public long at, seen; public int tries; }
   class Nest { public List<string> young = new List<string>(), gone = new List<string>(); public long at; }
   class Prog { public int pid; public IntPtr h; public string path, name; public ulong first, last; public long made; public int hits, credit; public bool sync, canPause, host; }
@@ -87,6 +87,12 @@ public static class Ransom {
   static readonly string windir = Environment.GetFolderPath(Environment.SpecialFolder.Windows).ToLowerInvariant() + "\\";
   static readonly int self = Process.GetCurrentProcess().Id;
   static long Now { get { return clock.ElapsedMilliseconds; } }
+
+  // Only in the bench (scripts/ransom-bench.js compiles this file with BENCH): when each thing happened, for a file on the
+  // test machine. In the app these calls are left out by the compiler.
+  static readonly List<string> trace = new List<string>();
+  [Conditional("BENCH")] static void T(string what, long at, string more) { lock (trace) if (trace.Count < 200000) trace.Add(what + "|" + at + "|" + Stopwatch.GetTimestamp() + "|" + more); }
+  [Conditional("BENCH")] static void Dump() { lock (trace) { try { File.AppendAllLines(Environment.GetEnvironmentVariable("RANSOM_TRACE"), trace.ToArray()); } catch { } trace.Clear(); } }
 
   static void Say(string s) { Console.Out.WriteLine("ransom:" + s); Console.Out.Flush(); }
   static string B64(string s) { return Convert.ToBase64String(Encoding.UTF8.GetBytes(s)); }
@@ -177,7 +183,7 @@ public static class Ransom {
     lock (q) {
       // Only so much is remembered: a tree of tens of thousands of files is a build or a restore, and the next ones tell as much.
       if (q.Count > 20000) return;
-      q.Enqueue(new Ev { kind = kind, path = path, old = old, at = Now });
+      q.Enqueue(new Ev { kind = kind, path = path, old = old, at = Now, tick = Stopwatch.GetTimestamp() });
       if (q.Count == 1) Monitor.Pulse(q);
     }
   }
@@ -197,7 +203,7 @@ public static class Ransom {
         if (q.Count > 0) e = q.Dequeue();
       }
       try {
-        if (e != null) { evAt = e.at; Handle(e); }
+        if (e != null) { long s = Stopwatch.GetTimestamp(); evAt = e.at; Handle(e); T("heard", s, e.tick + "|" + e.kind + "|" + q.Count + "|" + e.path); }
         Due(soon); Due(again);
         Tidy();
       } catch { }
@@ -212,7 +218,7 @@ public static class Ransom {
     if (settleAt > 0 && t >= settleAt && trial == null) { settleAt = 0; if (when.Count > 0) { Ask(lastPath); Respond(Could(true)); } }
     if (askedAt > 0 && t - askedAt > 2000) { askedAt = 0; if (t - unknownSaid > WindowMs) { unknownSaid = t; Say("unknown|" + when.Count + "|" + Nearest()); } Forget(); }
     if (trial != null && t >= trialAt) Next();
-    if (totalAt > 0 && t > totalAt) { totalAt = 0; Say("total|" + total); }
+    if (totalAt > 0 && t > totalAt) { totalAt = 0; Say("total|" + total); Dump(); }
     if (progs != null && t - progsAt > 15000 && askedAt == 0 && trial == null && (when.Count == 0 || t - lastAt > WindowMs)) { foreach (Prog p in progs.Values) CloseHandle(p.h); progs = null; }
     if (made.Count > 20000) made.Clear();       // the date a file was made still tells old from new
     if (judged.Count > 5000) judged.Clear();
@@ -264,8 +270,9 @@ public static class Ransom {
 
   static void Judge(string path, string key, int tries) {
     judged[path] = Now;
-    bool young;
+    bool young; long s = Stopwatch.GetTimestamp();
     int r = Look(path, out young);
+    T("look", s, r + "|" + tries + "|" + path);
     if (r == 3) { if (tries == 0 ? !Behind() : !Soon(path, tries)) Who(path); if (tries < 8) Later(path, key, tries + 1); return; }
     if (r != 2) return;
     if (young && !decoys.Contains(key.ToLowerInvariant())) return;
@@ -400,7 +407,7 @@ public static class Ransom {
     if (trial != null) {
       total++;
       if (trying == null) { if (t - pausedAt > 200) late++; return; }
-      NtSuspendProcess(trying.h); foreach (Prog p in trial) NtResumeProcess(p.h);
+      NtSuspendProcess(trying.h); foreach (Prog p in trial) { NtResumeProcess(p.h); T("resume", 0, p.name); }
       Prog it = trying; trial = null; trying = null; Convict(it); return;
     }
     if (t - pausedAt < 400 || totalAt > 0) total++;
@@ -413,6 +420,7 @@ public static class Ransom {
     if (anew || t - lastAt > 2000) notThese.Clear();
     when.Enqueue(t); weight++; lastAt = t;
     if (decoy && !decoyHit) { decoyHit = true; weight += Decoy - 1; }
+    long s1 = Stopwatch.GetTimestamp();
     Ready();
     Fill(false);                             // it may have started a moment ago
     if (anew && baseAt < t) Afresh();
@@ -421,6 +429,7 @@ public static class Ransom {
     // written too little for as long as it went on.
     if (evAt >= baseAt) steps++;
     foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io) && io.writeOps > p.last) { p.last = io.writeOps; p.credit++; } }
+    T("count", s1, when.Count + "|" + steps);
     // Asking Windows who has a file open takes it a long time (22 ms, measured on a PC with 400 programs running;
     // everything else here takes 2), and a program that is done with a file in a millisecond never has it open by then:
     // in 30 of 30 catches it found nobody. So it is not asked while files are lost quicker than it can answer.
@@ -437,7 +446,7 @@ public static class Ransom {
   /// May it be decided without asking who has the files open? Only when one program alone fits, over as many damaged files
   /// as ever. Otherwise on to twice as many, and then the question is asked all the same. Public for the tests.
   public static bool Enough(int steps, int could, int files) { return files >= 2 * Need || (could == 1 && steps >= Need - 2); }
-  static void Ask(string path) { long s = Now; Who(path); askMs = Math.Min(60, Now - s); }
+  static void Ask(string path) { long s = Now, s2 = Stopwatch.GetTimestamp(); Who(path); askMs = Math.Min(60, Now - s); T("ask", s2, ""); }
 
   /// For the log when nobody was found: the counts of the program that came nearest, never its name.
   static string Nearest() { Prog b = null; if (progs != null) foreach (Prog p in progs.Values) if (b == null || p.credit > b.credit) b = p; return (b == null ? "" : b.hits + "," + b.credit + "," + (b.last - b.first) + ",") + steps; }
@@ -479,6 +488,7 @@ public static class Ransom {
     free.RemoveAll(p => NtSuspendProcess(p.h) != 0);
     if (free.Count == 0) { if (askedAt == 0) askedAt = Now; return; }
     pausedAt = Now; total = when.Count;
+    foreach (Prog p in free) T("pause", 0, p.name + "|" + p.hits + "," + p.credit + "," + (p.last - p.first) + "," + steps);
     if (free.Count == 1 && aside == null) { Convict(free[0]); return; }
     // More than one it could be: all of them are paused, so no more is lost, and they are let go on one by one, the least
     // likely first. The one that damages another file is the one. An innocent program stands still for a second or two.
@@ -497,12 +507,12 @@ public static class Ransom {
   static void Next() {
     if (trying == null && late >= 2) {
       // All paused and the damage went on: it is none of them.
-      foreach (Prog p in trial) NtResumeProcess(p.h);
+      foreach (Prog p in trial) { NtResumeProcess(p.h); T("resume", 0, p.name); }
       trial = null; Aside(); return;
     }
     if (trial.Count == 1) { Prog last = trial[0]; trial = null; trying = null; Convict(last); return; }
     trying = trial[trial.Count - 1]; trial.RemoveAt(trial.Count - 1);
-    NtResumeProcess(trying.h); trialAt = Now + trialMs;
+    T("resume", 0, trying.name); NtResumeProcess(trying.h); trialAt = Now + trialMs;
   }
 
   /// Paused already: written down, its other processes paused as well, and said.
@@ -513,7 +523,7 @@ public static class Ransom {
     string who = top.pid + ":" + top.made;
     if (!top.host) foreach (Prog p in progs.Values) if (p != top && p.canPause && p.path == top.path && NtSuspendProcess(p.h) == 0) { Hold(p); who += "," + p.pid + ":" + p.made; }
     string about = About(top);
-    pausedAt = Now; totalAt = Now + 1500;
+    pausedAt = Now; totalAt = Now + 1500; T("guilty", 0, top.name);
     Forget();
     Say("paused|" + who + "|" + about);
   }

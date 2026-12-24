@@ -8,6 +8,7 @@ using System.Drawing;
 using System.Drawing.Imaging;
 using System.IO;
 using System.IO.Compression;
+using System.IO.MemoryMappedFiles;
 using System.Text;
 using System.Threading;
 
@@ -23,7 +24,11 @@ static class Work {
     List<string> files = new List<string>();
     foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) if (!f.EndsWith(Marker) && f.IndexOf("\\.git\\") < 0) files.Add(f);
     files.Sort(StringComparer.OrdinalIgnoreCase);
+    // When each file was damaged, by the clock every program shares, in shared memory: that adds no write to its count.
+    string clock = Environment.GetEnvironmentVariable("WORK_CLOCK"); int n = 0;
+    MemoryMappedViewAccessor when = clock == null ? null : MemoryMappedFile.CreateFromFile(clock, FileMode.Create, null, 8 * 4000).CreateViewAccessor();
     foreach (string f in files) {
+      if (when != null) when.Write(8 * n++, System.Diagnostics.Stopwatch.GetTimestamp());
       try { One(mode, f); } catch (IOException) { }
       if (wait > 0) Thread.Sleep(wait);
     }
