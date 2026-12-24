@@ -433,6 +433,33 @@ test('a bar that slides back in counts as whole from its first picture, and goes
   assert.deepEqual(out, ['64 64', '64 12 12 0', '64 64 64 64 64', '64 0', '24 43'], 'nothing is guessed on a page whose bar has not been seen whole');
 });
 
+test('the rows the search box stands in are never copied, and say nothing about the bar around them', WINDOWS, () => {
+  const out = reader(`
+    Add-Type -AssemblyName System.Drawing
+    # In place of the screen: a red picture.
+    Add-Type -Namespace T -Name Gdi -MemberDefinition '[DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr h); [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr d, IntPtr o); [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr d);'
+    $from = New-Object System.Drawing.Bitmap 200, 300; $f = [System.Drawing.Graphics]::FromImage($from); $f.Clear([System.Drawing.Color]::Red); $f.Dispose()
+    $dc = [T.Gdi]::CreateCompatibleDC([IntPtr]::Zero); [void][T.Gdi]::SelectObject($dc, $from.GetHbitmap())
+    $to = New-Object System.Drawing.Bitmap 160, 200, ([System.Drawing.Imaging.PixelFormat]::Format32bppRgb); $g = [System.Drawing.Graphics]::FromImage($to)
+    [Glide]::Copy($g, $dc, 10, 20, 160, 200, 30, 70)
+    (0, 29, 30, 69, 70, 199 | ForEach-Object { $to.GetPixel(80, $_).R }) -join ' '
+    $to = New-Object System.Drawing.Bitmap 160, 200, ([System.Drawing.Imaging.PixelFormat]::Format32bppRgb); $g = [System.Drawing.Graphics]::FromImage($to)
+    [Glide]::Copy($g, $dc, 10, 20, 160, 200, 0, 0); "$($to.GetPixel(80, 50).R)"
+    [void][T.Gdi]::DeleteDC($dc)
+    # A page that moved 30 px under nothing: with the box's rows left out, no bar is seen; with a real one below them, it is.
+    $n = [Reflection.BindingFlags]'NonPublic,Static'; $r = New-Object Random 7
+    $page = [int[]](1..900 | ForEach-Object { 20000 + $r.Next(0, 90000) })
+    [Glide].GetField('hole0', $n).SetValue($null, 20); [Glide].GetField('hole1', $n).SetValue($null, 60)
+    function At($y, $bar) { $a = [int[]]$page[$y..($y + 599)]; for ($i = 0; $i -lt $bar; $i++) { $a[$i] = 1000 * $i }; for ($i = 20; $i -lt 60; $i++) { $a[$i] = 5 }; return $a }
+    "$([Glide]::Bar((At 100 0), (At 130 0), 30)) $([Glide]::Bar((At 100 73), (At 130 73), 30))"
+    # Told where the bar ends before the band has its place (the first results page of a session, 80 px down the screen).
+    [Glide]::NewPage($true); [Glide]::Whole(144); [Glide]::Look((At 100 0), 10, 80); [Glide]::Look((At 100 0), 10, 80); [Glide]::Learn(64, $false); "$([Glide]::Top)"`);
+  assert.deepEqual(out, ['255 255 0 0 255 255', '255', '0 73', '144'], 'until 1.23.2 the last was 224');
+  const { SCRIPT: s } = require('../desktop/src/watch.js')._test;
+  assert.match(s, /\[Glide\]::Without\(\[int\]\[Math\]::Floor\(\$er\.Top\), \[int\]\[Math\]::Ceiling\(\$er\.Bottom\)\)/);
+  assert.match(s, /\$top = if \(\$still -or -not \$banded\) \{ BarBottom \}/, 'known before the first copy');
+});
+
 test('a read in the middle of a scroll starts right after a step of the browser\'s rows, or after the last one', () => {
   assert.match(script, /\$now - \$lastMoveAt\s+if \(\[Math\]::Abs\(\$dy\) -ge 40 -and \(\$sinceStep -lt 10 -or \$sinceStep -ge 200\) -and \$sinceRead -ge 250 /);
 });

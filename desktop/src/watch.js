@@ -224,6 +224,22 @@ public class Glide {
   public static bool Enabled { get { return enabled; } set { bool was = enabled; enabled = value; if (value && !was) wake.Set(); } }
   public static volatile int Until = Environment.TickCount;
   static int rx, ry, rw, rh;
+  // The rows of the screen the page's search box stands in, and the same in the band: they are left out of every copy, so
+  // nothing typed there is ever looked at. Known whenever the page is read at rest; none while the box is out of view.
+  static int boxTop, boxEnd; static int hole0, hole1;
+  public static void Without(int top, int end) { lock (gate) { boxTop = top; boxEnd = end; } }
+  [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+  [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+  [DllImport("gdi32.dll")] static extern bool BitBlt(IntPtr to, int x, int y, int w, int h, IntPtr from, int fx, int fy, uint how);
+  [DllImport("gdi32.dll")] static extern int ExcludeClipRect(IntPtr dc, int left, int top, int right, int bottom);
+  // One copy, not one above the box and one below: each waits for the next picture of the screen.
+  public static void Copy(System.Drawing.Graphics to, IntPtr from, int x, int y, int w, int h, int without, int end) {
+    IntPtr dc = to.GetHdc();
+    try {
+      if (end > without) ExcludeClipRect(dc, 0, without, w, end);
+      if (!BitBlt(dc, 0, 0, w, h, from, x, y, 0x00CC0020)) throw new System.ComponentModel.Win32Exception();
+    } finally { to.ReleaseHdc(dc); }
+  }
   static readonly object gate = new object();
   static bool started;
   public static int Sent;   // movements reported (for the log)
@@ -273,16 +289,19 @@ public class Glide {
   public static int Top { get { int b = bar; return learn && b >= 0 ? atY + b : -1; } }
   // A bar that comes back slides in over several pictures. It counts as whole from the first of them: taken only as far as
   // it had come, a mark lay on it all the way in (9 pictures of a scroll up in runs 51665663974 and 51665674131).
-  static volatile int whole = 0; static int was = 0;
-  public static void Whole(int bottom) { if (bottom - atY > whole) whole = bottom - atY; }
-  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = 0; was = 0; learn = learnBar; }
+  // Kept as a row of the screen: it is told before the band has its place, and counted from the band's top it came out as
+  // tall as everything above the page on a session's first results page (until 1.23.2).
+  static volatile int whole = -1; static int was = 0;
+  public static void Whole(int bottom) { if (bottom > whole) whole = bottom; }
+  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; learn = learnBar; Without(0, 0); }
   public static void Learn(int rows, bool jumped) {
     if (rows < 0 || rows < bar && jumped) return;
     bool coming = rows >= was + 6;
     was = rows;
-    if (rows < whole && (coming || rows >= whole - 8)) rows = whole;
+    int full = whole - atY;
+    if (rows < full && (coming || rows >= full - 8)) rows = full;
     if (rows >= bar || ++less >= 2) { bar = rows; less = 0; }
-    if (bar > whole) whole = bar;
+    if (bar > 0 && bar > full) whole = atY + bar;
   }
   public static void Start() {
     if (started) return;
@@ -297,7 +316,8 @@ public class Glide {
   // (13 to 70 px in run 51660024408).
   static int[] Profile(System.Drawing.Bitmap bmp, System.Drawing.Graphics g, int x, int y, int w, int h) {
     long before = System.Diagnostics.Stopwatch.GetTimestamp();
-    g.CopyFromScreen(x, y, 0, 0, new System.Drawing.Size(w, h), System.Drawing.CopyPixelOperation.SourceCopy);
+    IntPtr screen = GetDC(IntPtr.Zero);
+    try { Copy(g, screen, x, y, w, h, hole0, hole1); } finally { ReleaseDC(IntPtr.Zero, screen); }
     copied = SW.Now(); took = (int)((System.Diagnostics.Stopwatch.GetTimestamp() - before) * 1000 / System.Diagnostics.Stopwatch.Frequency);
     var data = bmp.LockBits(new System.Drawing.Rectangle(0, 0, w, h), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
     var p = new int[h];
@@ -310,6 +330,8 @@ public class Glide {
         p[i] = s;
       }
     } finally { bmp.UnlockBits(data); }
+    // The rows left out are no black bar: as bright as the row beside them.
+    for (int i = hole0; i < hole1; i++) p[i] = p[hole0 > 0 ? hole0 - 1 : Math.Min(hole1, h - 1)];
     return p;
   }
   static double Diff(int[] a, int[] b, int from, int to) { long d = 0; for (int i = from; i < to; i++) d += Math.Abs(a[i] - b[i]); return (double)d / (to - from); }
@@ -353,7 +375,7 @@ public class Glide {
     // bar that stays put has no changed rows and does not count. In run 51490622530 every true scroll found 91% or more,
     // and the one false one (Google, Page Down) 63%.
     long near = 60 + (hi - lo) / 50; int changed = 0, again = 0;
-    for (int i = start; i < end; i++) if (Math.Abs(b[i] - a[i]) > near) { changed++; if (Math.Abs(b[i] - a[i + at]) <= near) again++; }
+    for (int i = start; i < end; i++) if ((i + at < hole0 || i + at >= hole1) && Math.Abs(b[i] - a[i]) > near) { changed++; if (Math.Abs(b[i] - a[i + at]) <= near) again++; }
     if (again < changed * 0.8) return 0;
     sure = true; return at;
   }
@@ -371,6 +393,7 @@ public class Glide {
       // page moved, and they are not the bar's.
       int up = Math.Max(0, -moved);
       for (int i = up, last = up; i < third + up; i++) {
+        if (i >= hole0 && i < hole1 || i + moved >= hole0 && i + moved < hole1) { last = i; continue; }   // not looked at: says nothing
         if (Math.Abs(b[i] - a[i + moved]) <= near) continue;
         if (i - last > 40) break;   // far below the last: something on the page, not the bar
         last = i; edge = i + 1 - up;
@@ -449,7 +472,9 @@ public class Glide {
     while (true) {
       try {
         int x, y, w, h;
-        lock (gate) { x = rx; y = ry; w = rw; h = rh; }
+        int top, end;
+        lock (gate) { x = rx; y = ry; w = rw; h = rh; top = Math.Max(0, boxTop - ry); end = Math.Min(rh, boxEnd - ry); }
+        if (end <= top) top = end = 0;
         if (!Enabled || w < 16 || h < 120) {
           if (fast) { timeEndPeriod(1); fast = false; }
           prev = null;
@@ -463,7 +488,9 @@ public class Glide {
         if (woken && !fast) { timeBeginPeriod(1); fast = true; }
         if (!woken && fast) { timeEndPeriod(1); fast = false; }
         long t0 = clock.ElapsedMilliseconds;
-        if (bmp == null || bw != w || bh != h) {
+        // Another place for the box: a new bitmap, which has nothing in it, and a new start.
+        if (bmp == null || bw != w || bh != h || top != hole0 || end != hole1) {
+          hole0 = top; hole1 = end;
           if (g != null) g.Dispose(); if (bmp != null) bmp.Dispose();
           bmp = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppRgb); g = System.Drawing.Graphics.FromImage(bmp); bw = w; bh = h; prev = null;
         }
@@ -699,7 +726,7 @@ function Column($links) {
 $boxCond = New-Object System.Windows.Automation.OrCondition(
   (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)),
   (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ComboBox)))
-$barEl = $null; $barTries = 0
+$barEl = $null; $boxEl = $null; $barTries = 0
 function BarBottom {
   $low = [int]$r.Top; $third = $r.Top + $r.Height * 0.3
   if (-not $script:barEl -and $script:barTries -lt 3) {
@@ -713,7 +740,7 @@ function BarBottom {
         if ([double]::IsInfinity($er.Width) -or $er.Width -lt 100 -or $er.Height -lt 10 -or $er.Top -lt $r.Top - 2 -or $er.Bottom -gt $third) { continue }
         if (-not $first -or $er.Top -lt $fr.Top) { $first = $e; $fr = $er }
       }
-      $wide = 0
+      $wide = 0; $script:boxEl = $first
       for ($i = 0; $first -and $i -lt 15; $i++) {
         $er = $first.Current.BoundingRectangle
         if ([double]::IsInfinity($er.Height) -or $er.Height -gt $r.Height / 4 -or $er.Bottom -gt $third) { break }
@@ -722,6 +749,7 @@ function BarBottom {
       }
     } catch { }
   }
+  try { $er = if ($script:boxEl) { $script:boxEl.Current.BoundingRectangle }; if ($er -and -not [double]::IsInfinity($er.Height) -and $er.Bottom -gt $r.Top -and $er.Top -lt $r.Bottom) { [Glide]::Without([int][Math]::Floor($er.Top), [int][Math]::Ceiling($er.Bottom)) } else { [Glide]::Without(0, 0) } } catch { $script:boxEl = $null; [Glide]::Without(0, 0) }
   if ($script:barEl) { try { $er = $script:barEl.Current.BoundingRectangle; if (-not [double]::IsInfinity($er.Height) -and $er.Top -ge $r.Top - 2 -and $er.Bottom -le $third) { $low = [int]$er.Bottom; [Glide]::Whole($low) } } catch { $script:barEl = $null } }
   return [Math]::Max($low, [Glide]::Top)
 }
@@ -1013,7 +1041,7 @@ while ($true) {
   }
   $winKey = "$h|$([int]$r.X)|$([int]$r.Y)|$([int]$r.Width)|$([int]$r.Height)|$isPrivate"
   if ($winKey -ne $lastWin) {
-    $lastWin = $winKey; $forceRead = $true; $banded = $false; $known = @{}; $scrollEl = $null; $barEl = $null; $barTries = 0; [Glide]::NewPage($url -match $search); $changedAt = $tick
+    $lastWin = $winKey; $forceRead = $true; $banded = $false; $known = @{}; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; [Glide]::NewPage($url -match $search); $changedAt = $tick
     Write-Output (@{ win = @{ browser = $fname; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; private = [bool]$isPrivate } } | ConvertTo-Json -Compress)
   }
 
@@ -1023,7 +1051,7 @@ while ($true) {
   $payKind = if ($title -match $payCrypto) { 'crypto' } elseif ($title -match $payGift -and $title -notmatch $payNotGift) { 'gift' } else { '' }
   $key = $fname + '|' + $url + '|' + $pay + '|' + $payKind
   if ($key -ne $last) {
-    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $scrollEl = $null; $barEl = $null; $barTries = 0; [Glide]::NewPage($url -match $search); $hidden = @{}; $known = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
+    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; [Glide]::NewPage($url -match $search); $hidden = @{}; $known = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
     Write-Output (@{ browser = $fname; url = $url; private = [bool]$isPrivate; search = [bool]($url -match $search); pay = $pay; paykind = $payKind } | ConvertTo-Json -Compress)
   }
 
@@ -1109,7 +1137,7 @@ while ($true) {
     $firstEl = $null; $covered = 0; $staleRead = $false; $hitBudget = $sw.ElapsedMilliseconds + 150; $reachLeft = $(if ($still) { 120 } else { 30 }); $midY = $r.Top + $r.Height / 2
     $cand = New-Object System.Collections.ArrayList
     # Where the results show from. While the page moves, only the pixels are asked; they cost nothing.
-    $top = if ($still) { BarBottom } else { [Math]::Max([int]$r.Top, [Glide]::Top) }
+    $top = if ($still -or -not $banded) { BarBottom } else { [Math]::Max([int]$r.Top, [Glide]::Top) }
     if ($found) {
       foreach ($l in $found) {
         if ($list.Count -ge 60) { break }

@@ -44,9 +44,10 @@ test('the reader only works on a browser that is in front and in use, and reads 
   // What it asks Windows for: the address (Value), rectangles, and whether a link is on screen. Never text.
   // The one screen copy: the page follower's band, reduced at once to a brightness number per row (privacy policy).
   const outside = s.replace(/public class Glide \{[\s\S]*?\n\}\n/, '');
-  assert.ok(!/TextPattern|HelpText|LegacyIAccessible|Clipboard|CopyFromScreen|Screenshot/i.test(outside), 'no page text, no clipboard, no screenshots');
-  assert.equal((s.match(/CopyFromScreen/g) || []).length, 1, 'the follower copies the band in one place only');
-  assert.ok(/CopyFromScreen[\s\S]{0,800}p\[i\] = s;[\s\S]{0,200}return p;/.test(s), 'and keeps only the row numbers');
+  assert.ok(!/TextPattern|HelpText|LegacyIAccessible|Clipboard|CopyFromScreen|BitBlt|GetDC|Screenshot/i.test(outside), 'no page text, no clipboard, no screenshots');
+  assert.doesNotMatch(s, /CopyFromScreen/, 'which cannot leave the search box out');
+  assert.equal((s.match(/ = GetDC\(/g) || []).length, 1, 'the follower copies the band in one place only');
+  assert.ok(/ = GetDC\([\s\S]{0,1100}p\[i\] = s;[\s\S]{0,400}return p;/.test(s), 'and keeps only the row numbers');
   // Names are read in two places only: the message rows of a webmail inbox, which the inbox itself displays, and the
   // links of a search results page (the titles the search engine shows), inside the results-page block.
   const mailBlock = s.indexOf('if ($needRead -and $url -match $mail)');
