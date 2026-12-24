@@ -1,0 +1,246 @@
+'use strict';
+// The ransomware guard's decisions (desktop/src/ransomguard.js) and the odd startup check (oddstartup.js). What it does
+// to real programs and real files is measured on a GitHub Windows machine: scripts/desktop-ransom-e2e.ps1.
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const guard = require('../desktop/src/ransomguard.js');
+const oddstartup = require('../desktop/src/oddstartup.js');
+const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
+const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
+const settle = () => new Promise((r) => setTimeout(r, 20));
+
+function make(t, over = {}) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ransom-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const seen = { asked: [], told: [], ended: [], quarantined: [], log: [], listening: null };
+  const data = { ...(over.data || {}) };
+  const g = guard.create({
+    helper: { ransomListen: (x) => { seen.listening = x; }, ransomTell: (l) => seen.told.push(l) },
+    store: { get: (k, d) => (k in data ? data[k] : d), set: (k, v) => { data[k] = v; } },
+    me: 'C:\\S\\Sentinel.exe', dirs: () => ({ watch: ['C:\\Users\\a\\Documents'], decoys: [dir] }),
+    signedBy: async () => over.publisher || null, byDefault: over.byDefault,
+    stopProgram: async (file) => { seen.quarantined.push(file); return { quarantined: 'q', actions: [] }; },
+    alive: () => !over.gone, stoppedNow: () => over.stopped || null, graceMs: 0,
+    endTree: async (pid) => { seen.ended.push(pid); return over.ends !== false; },
+    ask: (mode, d) => seen.asked.push(d), onChange: () => {}, log: (l) => seen.log.push(l)
+  });
+  return { g, seen, data, dir };
+}
+const paused = (exe, { files = 7, decoy = 0, who = '40:9,41:8' } = {}) => `paused|${who}|${files}|${decoy}|120|0,5,9|${b64(exe)}`;
+
+test('a paused program is asked about, and nothing is ended before the answer', async (t) => {
+  const { g, seen, data } = make(t);
+  await g._hear(paused('C:\\Users\\a\\AppData\\Local\\x\\straße.exe'));
+  assert.deepEqual(seen.asked, [{ state: 'paused', files: 7, name: 'straße.exe', pid: 40 }]);
+  assert.deepEqual(seen.ended, []);
+  assert.equal(data.ransomHeld.length, 1, 'kept, so it is asked again after a restart');
+  assert.deepEqual(await g.stop(40), { ok: true, quarantined: true });
+  assert.deepEqual(seen.ended, [40, 41], 'every process of it');
+  assert.equal(data.ransomHeld.length, 0);
+});
+
+test('one program, two guards: the run guard stopping it answers the question here, and there is one window', async (t) => {
+  const exe = 'C:\\x\\a.exe';
+  const { g, seen, data } = make(t);
+  await g._hear(paused(exe));
+  assert.equal(g.ended({ path: 'C:\\x\\other.exe', stopped: { failed: [] } }), false, 'another program is not this guard\'s to tell about');
+  assert.equal(g.ended({ path: exe.toUpperCase(), stopped: { failed: [] } }), true);
+  assert.deepEqual(seen.asked.map((a) => a.state), ['paused', 'ended']);
+  assert.equal(data.ransomHeld.length, 0);
+  assert.deepEqual(seen.quarantined, [], 'and it is not stopped a second time');
+  assert.equal(g.ended({ path: exe, stopped: { failed: [] } }), false);
+  // Stopped there first: what is heard here afterwards is told as ended, not asked about.
+  const late = make(t, { stopped: { path: exe, name: 'a.exe' } });
+  await late.g._hear(paused(exe).replace('paused', 'over'));
+  await late.g._hear('unknown|7');
+  assert.deepEqual(late.seen.asked.map((a) => [a.state, a.name]), [['ended', 'a.exe'], ['ended', 'a.exe']]);
+  const nobody = make(t);
+  await nobody.g._hear('unknown|7');
+  assert.equal(nobody.seen.asked[0].state, 'unknown');
+  // Found while the other question was being held back: only the program that was found is asked about.
+  const found = make(t);
+  const slow = found.g._hear('unknown|88');
+  await found.g._hear(paused(exe));
+  await slow;
+  assert.deepEqual(found.seen.asked.map((a) => a.state), ['paused']);
+  // Already ended by the shared response: nothing is left for this guard to end.
+  const gone = make(t, { gone: true });
+  await gone.g._hear(paused(exe));
+  assert.deepEqual(await gone.g.stop(40), { ok: true, quarantined: true });
+  assert.deepEqual(gone.seen.ended, []);
+});
+
+test('ended without asking only when nobody signed it and it scrambled the decoy too', async (t) => {
+  const one = make(t);
+  await one.g._hear(paused('C:\\x\\a.exe', { files: 3, decoy: 1 }));
+  assert.equal(one.seen.asked[0].state, 'ended');
+  assert.deepEqual(one.seen.quarantined, ['C:\\x\\a.exe']);
+  const signed = make(t, { publisher: 'Somebody Ltd' });
+  await signed.g._hear(paused('C:\\x\\a.exe', { files: 3, decoy: 1 }));
+  assert.equal(signed.seen.asked[0].state, 'paused');
+  assert.equal(signed.seen.asked[0].publisher, 'Somebody Ltd');
+  assert.deepEqual(signed.seen.ended, []);
+  const script = make(t);
+  await script.g._hear(paused('C:\\py\\python.exe', { files: 30, decoy: 1 }));
+  assert.equal(script.seen.asked[0].state, 'paused', 'a program that runs scripts is not the culprit itself');
+  await script.g.stop(40);
+  assert.deepEqual(script.seen.quarantined, [], 'and is never quarantined');
+});
+
+test('a signed program that is stopped is ended, not quarantined; one that will not end stays in the list', async (t) => {
+  const { g, seen } = make(t, { publisher: 'Somebody Ltd', ends: false });
+  await g._hear(paused('C:\\Program Files\\Tool\\tool.exe'));
+  assert.deepEqual(await g.stop(40), { ok: false, quarantined: false });
+  assert.deepEqual(seen.quarantined, []);
+  assert.equal(g.status().held.length, 1);
+});
+
+test('"let it go on" is remembered for that very program, and for a script runner not at all', async (t) => {
+  const { g, seen, data, dir } = make(t);
+  const exe = path.join(dir, 'mytool.exe');
+  fs.writeFileSync(exe, 'one');
+  await g._hear(paused(exe));
+  assert.deepEqual(g.allow(40), { ok: true });
+  assert.deepEqual(seen.told, ['let 40']);
+  assert.equal(data.ransomAllowed.length, 1);
+  await g.start();
+  const lines = () => Buffer.from(seen.listening.start().slice(6), 'base64').toString('utf8').split('\n');
+  assert.ok(lines().includes(`allow ${exe}`));
+  fs.writeFileSync(exe, 'another program');
+  assert.ok(!lines().includes(`allow ${exe}`), 'replaced since: asked about again');
+  await g._hear(paused('C:\\Windows\\System32\\wscript.exe', { who: '50:1' }));
+  g.allow(50);
+  assert.equal(data.ransomAllowed.length, 1);
+});
+
+test('off: paused programs go on, nothing is watched, and only our own decoy is removed', async (t) => {
+  const { g, seen, dir } = make(t);
+  await g._hear(paused('C:\\x\\a.exe'));
+  const decoy = path.join(dir, guard.DECOY);
+  fs.writeFileSync(decoy, guard.DECOY_TEXT);
+  await g.off();
+  assert.deepEqual(seen.told, ['resume 40']);
+  assert.equal(seen.listening, null);
+  assert.ok(!fs.existsSync(decoy));
+  fs.writeFileSync(decoy, 'my own words');
+  await g.off();
+  assert.ok(fs.existsSync(decoy), 'a file of that name that says something else is somebody\'s');
+});
+
+test('the program is found later, was innocent, or cannot be paused: each is said once in its own way', async (t) => {
+  const { g, seen } = make(t);
+  await g._hear('unknown|9');
+  await g._hear(`sync|7:1|9|0|50|0,1,2|${b64('C:\\x\\OneDrive.exe')}`);
+  await g._hear(`cannot|7:1|9|0|50|0,1,2|${b64('C:\\x\\boss.exe')}`);
+  assert.deepEqual(seen.asked.map((a) => a.state), ['unknown', 'sync', 'cannot']);
+  await g._hear(paused('C:\\x\\a.exe', { who: '40:9' }));
+  await g._hear('wrong|40');
+  assert.equal(g.status().held.length, 0);
+  await g._hear(paused('C:\\x\\b.exe', { who: '60:9' }));
+  await g._hear('gone|60:9');
+  assert.equal(g.status().held.length, 0);
+});
+
+test('one that closed itself before it could be paused is named, and can still be quarantined', async (t) => {
+  const { g, seen, data } = make(t, { gone: true });
+  await g._hear(`over|7:1|30|0|50|0,1,2|${b64('C:\\x\\quick.exe')}`);
+  assert.equal(seen.asked[0].state, 'over');
+  assert.equal(data.ransomHeld.length, 0, 'nothing is waiting: it is not running');
+  assert.deepEqual(await g.stop(7), { ok: true, quarantined: true });
+});
+
+test('folders: each once, none inside another, no drive and no other computer; decoys never where files sync', () => {
+  assert.deepEqual(guard.roots(['C:\\U\\Documents', 'C:\\U\\documents\\', 'C:\\U\\Documents\\Pictures', 'D:\\', '\\\\nas\\x', null, 'E:\\Photos']), ['C:\\U\\Documents', 'E:\\Photos']);
+  for (const d of ['C:\\Users\\a\\OneDrive\\Documents', 'C:\\Users\\a\\OneDrive - School\\Pictures', 'D:\\Dropbox', 'C:\\Users\\a\\iCloudDrive\\x']) assert.ok(guard.synced(d, {}), d);
+  assert.ok(guard.synced('E:\\Cloud\\Documents', { OneDrive: 'E:\\Cloud' }));
+  assert.ok(!guard.synced('C:\\Users\\a\\Documents', { OneDrive: 'C:\\Users\\a\\OneDrive' }));
+});
+
+test('the decoy says what it is, and the uninstaller removes the same file from the same three places', () => {
+  assert.match(guard.DECOY_TEXT, /^\{\\rtf1.*decoy from Sentinel.*You can delete it.*\}$/);
+  assert.ok(!guard.DECOY_TEXT.includes('\n') && guard.DECOY_TEXT.length < 512);
+  const nsh = read('desktop/build/installer.nsh');
+  for (const d of ['$DOCUMENTS', '$PICTURES', '$DESKTOP']) assert.ok(nsh.includes(`Delete "${d}\\${guard.DECOY}"`), d);
+});
+
+test('the log never has a file or folder name in it', async (t) => {
+  const { g, seen } = make(t);
+  await g._hear(paused('C:\\Users\\Sam\\AppData\\x\\a.exe'));
+  await g.stop(40);
+  assert.ok(!seen.log.join('\n').includes('Sam'));
+  // The helper says counts and the program's own path, nothing about a file.
+  const said = read('desktop/src/ransomguard.cs').split('\n').filter((l) => /Say\(/.test(l) && !/static void Say/.test(l)).join('\n');
+  assert.ok(!/e\.path|key|Damage/.test(said));
+});
+
+test('the helper still fits on a Windows command line, and says when the guard could not be compiled', () => {
+  const script = require('../desktop/src/browsers.js')._test.WATCH_SCRIPT;
+  assert.ok(Buffer.from(script, 'utf16le').toString('base64').length < 31500);
+  assert.match(script, /ransom:off\|compile/);
+});
+
+test('odd startup: new, unsigned and out of place, all three', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'odd-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const exe = path.join(dir, 'tool.exe');
+  fs.writeFileSync(exe, 'x');
+  const env = { APPDATA: dir };
+  const item = { path: exe, name: 'tool.exe', how: 'startup entry HKCU Run\\Tool', badge: null };
+  const none = { signedBy: async () => null, env };
+  assert.equal(await oddstartup.look(item, { ...none, signedBy: async () => 'Somebody Ltd' }), null, 'signed');
+  assert.equal(await oddstartup.look(item, { ...none, env: { APPDATA: path.dirname(dir) } }), null, 'a folder of its own');
+  assert.equal(await oddstartup.look({ ...item, how: 'arrived' }, none), null, 'not a startup entry');
+  assert.equal(await oddstartup.look(item, { ...none, now: Date.now() + 2 * 60 * 60 * 1000 }), null, 'not new');
+  const odd = await oddstartup.look(item, none);
+  assert.equal(odd.badge, 'orange');
+  assert.match(odd.reason, /Nobody has signed it, and it sits loose/);
+  assert.equal(await oddstartup.look(item, none), null, 'said once');
+  assert.match(oddstartup.odd('C:\\Users\\a\\AppData\\Local\\x\\svchost.exe', {}), /name of a part of Windows/);
+  assert.equal(oddstartup.odd('C:\\Users\\a\\AppData\\Local\\Discord\\Update.exe', { LOCALAPPDATA: 'C:\\Users\\a\\AppData\\Local' }), null);
+});
+
+test('off by default is one word: then nothing starts, no decoy is made, and the helper is given nothing to do', async (t) => {
+  const off = make(t, { byDefault: false });
+  await off.g.begin();
+  assert.equal(off.seen.listening, null, 'the helper never gets the guard\'s code');
+  assert.deepEqual(off.seen.told, []);
+  assert.deepEqual(fs.readdirSync(off.dir), [], 'no decoy');
+  assert.deepEqual([off.g.status().enabled, off.g.status().testing, off.g.status().active, off.g.status().decoys], [false, true, false, 0]);
+  // The person's own choice counts for more than the default, either way.
+  const chosen = make(t, { byDefault: false, data: { ransomGuard: true } });
+  await chosen.g.begin();
+  assert.ok(chosen.seen.listening);
+  const refused = make(t, { byDefault: true, data: { ransomGuard: false } });
+  await refused.g.begin();
+  assert.equal(refused.seen.listening, null);
+  const on = make(t, { byDefault: true });
+  await on.g.begin();
+  assert.ok(on.seen.listening);
+  assert.equal(on.g.status().testing, false);
+});
+
+test('Settings says it is being tested while it is off by default, and the privacy page tells the same default', () => {
+  const row = read('web/assets/js/app/settings.js').split('\n').find((l) => l.includes('Still being tested'));
+  const say = new Function('i', /state: \(i\) => \{(.*)\},$/.exec(row.trim())[1]);
+  const r = { reason: null, folders: 6, decoys: 3 };
+  assert.equal(say({ ransomGuard: { ...r, testing: true, enabled: false, active: false } }), 'Still being tested, so it is off until you switch it on. While it is off it watches nothing and there are no decoy files.');
+  assert.equal(say({ ransomGuard: { ...r, testing: true, enabled: true, active: true } }), 'Watching 6 folders, with 3 hidden decoys. Still being tested.');
+  assert.equal(say({ ransomGuard: { ...r, testing: false, enabled: false, active: false } }), '');
+  assert.equal(say({ ransomGuard: { ...r, testing: false, enabled: true, active: true } }), 'Watching 6 folders, with 3 hidden decoys.');
+  const words = guard.ON_BY_DEFAULT ? 'On unless you turn it off.' : 'Off unless you turn it on.';
+  assert.ok(read('web/privacy.html').includes(`<b>Ransomware guard in the Windows app.</b> ${words}`), `the privacy page has to say: ${words}`);
+});
+
+test('wired: one default, behind the parent lock, one switch, and plain words', () => {
+  const main = read('desktop/src/main.js');
+  assert.match(main, /ransom\.begin\(\)/);
+  assert.doesNotMatch(main, /store\.get\('ransomGuard'/, 'the default is decided in ransomguard.js only');
+  assert.match(main, /lock\.guard\('the ransomware guard off', !enabled\)/);
+  assert.match(main, /lock\.guard\('a paused program on', true/);
+  const page = read('desktop/src/pages/guard-page.js');
+  assert.match(page, /mode === 'ransom'\) ransom\(\)/);
+  for (const f of ['desktop/src/ransomguard.js', 'desktop/src/ransomguard.cs', 'desktop/src/oddstartup.js', 'desktop/src/pages/guard-page.js']) assert.ok(!read(f).includes('\u2014'), f);
+});

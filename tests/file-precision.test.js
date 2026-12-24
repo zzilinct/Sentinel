@@ -271,6 +271,55 @@ test('live and pasted mail routes retain the attachment limit and any upstream o
   assert.equal(manual.data.verdict.coverage.attachmentsTruncated, true);
 });
 
+test('a known threat that is running is recognised signed out, on Free and before new terms are accepted; downloads stay paid', async (t) => {
+  const plans = require('../server/lib/plans');
+  const A = require('../server/lib/auth');
+  const config = require('../server/config');
+  const c = client(app.base);
+  const file = sample('Running.exe', knownBadSample());
+  const as = (token) => async (url, body) => {
+    const r = await c.post(url, body, { headers: { Authorization: 'Bearer ' + token, 'X-Sentinel-Client': 'desktop' } });
+    if (r.status !== 200) throw Object.assign(new Error(String(r.status)), { status: r.status });
+    return r.data;
+  };
+  // Nobody signed in: the app asks as this computer. It must hold on Free too, which that account becomes with billing.
+  const device = (await c.post('/api/v1/auth/device', {})).data;
+  plans.setPlan(device.user.id, 'free');
+  // A person on Free who has not accepted the current terms.
+  const free = await A.createUser({ email: 'free-runner@example.com', password: null, firstName: 'Free', lastName: null });
+  assert.equal(plans.planFor(A.uq.byId.get(free.id)).id, 'free');
+  const person = A.createSession(free.id, null, { kind: 'desktop' });
+  try {
+    for (const [who, token] of [['signed out', device.token], ['on Free', person.token]]) {
+      setup(t, as(token), { embedded: true });
+      const item = await defense.checkRunning(file);
+      assert.deepEqual([item.badge, item.evidence, item.offline], ['red', true, undefined], who);
+      const clean = await defense.checkRunning(sample('Fine.exe', 'MZ fine ' + who));
+      assert.deepEqual([clean.badge, clean.offline], [null, undefined], `${who}: the list answered, so it is not asked about again`);
+      await assert.rejects(as(token)('/api/v1/live/file-hash', { sha256: sha256(knownBadSample()) }), { status: 403 }, `${who}: checking downloads is not opened`);
+    }
+    assert.equal((await c.post('/api/v1/live/running-hash', { sha256: sha256(knownBadSample()) })).status, 401);
+    config.deviceAccounts = false;
+    await assert.rejects(as(person.token)('/api/v1/live/running-hash', { sha256: sha256(knownBadSample()) }), { status: 404 }, 'not on the hosted service');
+  } finally { config.deviceAccounts = true; plans.setPlan(device.user.id, 'pro'); }
+});
+
+test('file lookups have no hourly limit on a person\'s own computer, and keep it on the hosted service', async () => {
+  const config = require('../server/config');
+  const security = require('../server/lib/security');
+  const c = client(app.base);
+  const { token, user } = (await c.post('/api/v1/auth/device', {})).data;
+  const headers = { Authorization: 'Bearer ' + token, 'X-Sentinel-Client': 'desktop' };
+  const file = () => c.post('/api/v1/live/file-hash', { sha256: sha256('x') }, { headers });
+  const members = () => c.post('/api/v1/live/archive-hashes', { members: [sha256('x')] }, { headers });
+  // Both counters are used up, as after 300 lookups.
+  for (const key of ['file-hash', 'archive-hashes']) for (let i = 0; i < 300; i++) security.rateLimit(`${key}:${user.id}`, 300, 60 * 60 * 1000);
+  assert.deepEqual([(await file()).status, (await members()).status], [200, 200]);
+  config.deviceAccounts = false;
+  try { assert.deepEqual([(await file()).status, (await members()).status], [429, 404], 'hosted: limited, and archive members are not looked up there at all'); }
+  finally { config.deviceAccounts = true; }
+});
+
 test('member evidence is local only, the result contains no member hashes, and the lookup is bounded', async (t) => {
   const c = client(app.base);
   const session = await c.post('/api/v1/auth/device', {});

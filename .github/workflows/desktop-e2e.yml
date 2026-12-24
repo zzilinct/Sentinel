@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'Run only these jobs (comma separated: e2e, reader-cost, qa, core-install, core-use, core-update, startup, fuses); empty runs all'
+        description: 'Run only these jobs (comma separated: e2e, reader-cost, qa, core-install, core-use, core-update, startup, fuses, ransom, runguard); empty runs all'
         required: false
         default: ''
       repeat:
@@ -245,6 +245,37 @@ jobs:
           path: e2e-startup/
           retention-days: 7
 
+  # The run guard (scripts/desktop-runguard-e2e.ps1): harmless programs called known bad, started from everywhere people
+  # start things, and ordinary ones that must run untouched. Its own runner, in parallel.
+  runguard:
+    if: ${{ !inputs.only || contains(inputs.only, 'runguard') }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Build the Windows installer from this commit
+        working-directory: desktop
+        run: |
+          npm ci
+          npm run dist:win
+      - shell: powershell
+        run: ./scripts/desktop-runguard-e2e.ps1 -Installer (Get-ChildItem desktop/dist/Sentinel-Setup-*.exe | Select-Object -First 1).FullName -Out e2e-runguard
+      - name: Sentinel's logs
+        if: always()
+        shell: powershell
+        run: New-Item -ItemType Directory -Force e2e-runguard/logs | Out-Null; Copy-Item "$env:APPDATA\Sentinel\logs\*" e2e-runguard/logs -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: runguard
+          path: e2e-runguard/
+          retention-days: 7
+
   # The release build's fuses (desktop/electron-builder.release.js, scripts/desktop-fuses-e2e.ps1): no program can run
   # code as Sentinel through ELECTRON_RUN_AS_NODE, NODE_OPTIONS or --inspect, and the app still starts. The same checks
   # on a copy with its fuses put back must each find the door open, so none of them passes by not looking.
@@ -306,4 +337,40 @@ jobs:
         with:
           name: look
           path: e2e-look/
+          retention-days: 7
+
+  # The ransomware guard (scripts/desktop-ransom-e2e.ps1): ordinary heavy work that must not set it off, how many files
+  # change before a program that scrambles them is paused, what it costs, then the same in the installed app. Its own
+  # runner, in parallel. "ransom-bench" runs the measurements alone, without building the app.
+  ransom:
+    if: ${{ !inputs.only || contains(inputs.only, 'ransom') }}
+    runs-on: windows-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: Build the Windows installer from this commit
+        if: ${{ inputs.only != 'ransom-bench' }}
+        working-directory: desktop
+        run: |
+          npm ci
+          npm run dist:win
+      - shell: powershell
+        timeout-minutes: 38   # under the job's own limit, which would take the log and the pictures with it
+        run: |
+          $i = Get-ChildItem desktop/dist/Sentinel-Setup-*.exe -ErrorAction SilentlyContinue | Select-Object -First 1
+          ./scripts/desktop-ransom-e2e.ps1 -Installer "$($i.FullName)" -Out e2e-ransom -Part $(if ($i) { 'all' } else { 'bench' })
+      - name: Sentinel's logs
+        if: always()
+        shell: powershell
+        run: New-Item -ItemType Directory -Force e2e-ransom/logs | Out-Null; Copy-Item "$env:APPDATA\Sentinel\logs\*" e2e-ransom/logs -ErrorAction SilentlyContinue
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: ransom
+          path: e2e-ransom/
           retention-days: 7

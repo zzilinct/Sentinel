@@ -296,7 +296,7 @@ test('defense: an unsigned program with strong evidence is still stopped, and "p
     // The same response code must never run for a yellow verdict.
     const src = read('desktop/src/defense.js');
     const yellow = src.indexOf("if (worst.badge === 'yellow')");
-    assert.ok(yellow > 0 && yellow < src.indexOf('const entryId = record({ kind: \'threat\''), 'yellow returns before any response');
+    assert.ok(yellow > 0 && yellow < src.indexOf('return stopAndQuarantine(item, stat)'), 'yellow returns before any response');
     assert.match(src.slice(yellow, yellow + 260), /kind: 'noted'[\s\S]*return item;/);
   } finally {
     defense._test.setSigner(null);
@@ -656,7 +656,7 @@ test('a window whose page process ends comes back; a run that did not quit is lo
   assert.match(main, /contents\.on\('render-process-gone'[\s\S]*if \(w === win\) \{ contents\.reload\(\); return; \}[\s\S]*if \(overlay\.revive\(\)\) watch\.keepAbove\(overlay\.handle\(\)\)/);
   assert.match(main, /the last run did not quit normally/);
   assert.match(main, /app\.on\('before-quit'[^\n]*unlinkSync\(runningFile\(\)\)/);
-  assert.equal((main.match(/push\('sentinel:settings'/g) || []).length, 2, 'Start with my computer and Auto scanning');
+  assert.equal((main.match(/push\('sentinel:settings'/g) || []).length, 3, 'Start with my computer, Auto scanning, and a program the ransomware guard paused');
   assert.match(read('desktop/src/preload.js'), /onSettings: \(callback\) => on\('sentinel:settings', callback\)/);
   assert.match(require('./fixtures').appScript(), /'onDownloadThreat', 'onSettings'\]/);
   const host = read('desktop/src/server-host.js');
@@ -1598,4 +1598,51 @@ test('1.21.3: the wallet look-alike note is photographed in the notification cen
   assert.match(e2e, /Shot "wallet-lookalike-notification-\$\(\$round\[2\]\)"/);
   assert.match(e2e, /\[K\]::keybd_event\(0x5B, 0, 0, \[UIntPtr\]::Zero\); \[K\]::Tap\(0x4E\)/, 'Win+N');
   assert.match(e2e, /Check 'wallet-lookalike-notification' \(\$listed\.Count -eq 2\)/);
+});
+
+test('a list the plan does not include is not called out of reach, and one that is out of reach still is', async (t) => {
+  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'plan-')), 'notes.txt');
+  t.after(() => fs.rmSync(path.dirname(file), { recursive: true, force: true }));
+  fs.writeFileSync(file, 'harmless words');
+  const sha256 = require('crypto').createHash('sha256').update('harmless words').digest('hex');
+  const say = async (err, system) => {
+    const r = await require('../desktop/src/downloads.js').assess(file, fs.lstatSync(file), sha256, { api: async () => { throw err; }, systemScan: async () => system });
+    assert.equal(r.summary.looked, 'part', 'neither counts as fully checked');
+    assert.equal(r.asked, false);
+    return r.summary.reason;
+  };
+  const refused = Object.assign(new Error('not in this plan'), { status: 403, code: 'plan_required' });
+  assert.equal(await say(refused, 'clear'), 'Sentinel\'s own checks and Windows\' antivirus ran and found nothing. Comparing new files with the list of known threats is not in the Free plan.');
+  assert.doesNotMatch(await say(refused, 'off'), /antivirus ran|could not reach/, 'Windows\' antivirus is only said to have run when it did');
+  for (const err of [new Error('offline'), Object.assign(new Error('no'), { status: 403, code: 'forbidden' })]) {
+    const reason = await say(err, 'clear');
+    assert.match(reason, /could not reach its list of known threats/);
+    assert.doesNotMatch(reason, /plan/);
+  }
+});
+
+test('run guard windows: every finding that can open one is said in one everyday sentence, and the log keeps the exact words', () => {
+  const { summarize } = require('../desktop/src/downloads.js');
+  const { scanFile } = require('../server/lib/scan/filescan');
+  const ids = [...new Set([...read('server/lib/scan/filescan.js').matchAll(/add\('(F\d+)'/g)].map((m) => m[1]))];
+  assert.ok(ids.length >= 14, `found only ${ids.length}`);
+  for (const id of ids) {
+    const s = summarize({ checks: [{ id, threat: 'malware', status: 'fail', points: 70, detail: 'engine wording' }], evidence: { virus: null, malware: null }, size: 9 }, null);
+    assert.equal(s.badge, 'orange');
+    assert.equal(s.reason, 'engine wording', id);
+    assert.ok(s.plain && s.plain !== s.reason && /^[A-Z].*\.$/.test(s.plain), `${id} has no plain sentence: ${s.plain}`);
+  }
+  const other = summarize({ checks: [{ id: 'F99', threat: 'malware', status: 'fail', points: 70, detail: 'engine wording' }], evidence: { virus: null, malware: null }, size: 9 }, null);
+  assert.equal(other.plain, 'engine wording', 'a finding without a sentence keeps the engine\'s own words');
+  for (const source of ['sentinel', 'windows', 'archive']) for (const threat of ['virus', 'malware']) {
+    const s = summarize(null, { threat, name: 'Some.Name', source });
+    assert.equal(s.reason, 'Some.Name');
+    assert.ok(s.plain.endsWith('.') && !s.plain.includes('Some.Name'), `${source}: ${s.plain}`);
+  }
+  // The real thing: a program that mentions where passwords are kept is said to mention them, not to steal them.
+  const s = summarize(scanFile(fakeStealerExe(), 'a.exe'), null);
+  assert.match(s.reason, /credential stores/);
+  assert.equal(s.plain, 'This program refers to several places where passwords or wallet data are stored.');
+  const main = read('desktop/src/main.js');
+  assert.equal((main.match(/why: String\(item\.plain \|\| item\.reason/g) || []).length, 2, 'both windows use it');
 });

@@ -18,6 +18,8 @@
     { id: 'code', label: 'I gave someone a sign-in code from a text or email' },
     { id: 'remote', label: 'I let someone connect to my computer' },
     { id: 'file', label: 'I opened a file or installed something they sent' },
+    { id: 'virus', label: 'A virus ran on my computer' },
+    { id: 'locked', label: 'My files were locked or renamed, or will not open' },
     { id: 'identity', label: 'I gave my ID number (Social Security, National Insurance, SIN, TFN or passport)' }
   ];
 
@@ -26,8 +28,12 @@
 
   // when: 0 right now, 1 today, 2 this week. A step with no `for` is for everyone.
   const STEPS = [
-    { id: 'stop', when: 0, text: 'Stop all contact. Do not reply, call back or pay anything more, whatever they say will happen.' },
-    { id: 'offline', when: 0, for: ['remote', 'file'], text: T.offline },
+    { id: 'stop', when: 0, for: ['card', 'bank', 'giftcard', 'crypto', 'password', 'code', 'remote', 'file', 'identity'], text: 'Stop all contact. Do not reply, call back or pay anything more, whatever they say will happen.' },
+    { id: 'offline', when: 0, for: ['remote', 'file', 'virus', 'locked'], text: T.offline },
+    { id: 'locked-copies', when: 0, for: ['locked'], text: 'Unplug backup drives and USB sticks, and pause cloud syncing, so the damage does not reach your copies.' },
+    { id: 'locked-pay', when: 0, for: ['locked'], text: 'Do not pay. Nobody can promise that you get your files back, and they may ask again.' },
+    { id: 'locked-keep', when: 0, for: ['locked'], text: 'Do not delete the locked files, or any note that came with them. Some can be unlocked later.' },
+    { id: 'virus-stay', when: 0, for: ['virus'], text: 'If Sentinel or Windows put it in quarantine, leave it there. Do not open it again to see what it was.' },
     { id: 'remote-off', when: 0, for: ['remote'], text: T['remote-off'] },
     { id: 'card', when: 0, for: ['card'], text: 'Call the number on the back of your card. Say the details were stolen, ask them to block the card and send a new one, and ask about any payments you did not make.' },
     { id: 'bank', when: 0, for: ['bank'], text: 'Call your bank or payment app, using the number on your card or in the real app. Say you were scammed and ask them to stop or recall the payment. Call now: a payment is easier to stop before it settles.' },
@@ -37,11 +43,15 @@
     { id: 'password', when: 0, for: ['password', 'code'], text: T.password },
     { id: 'sessions', when: 1, for: ['password', 'code', 'remote'], text: 'In that account\'s security settings, sign out every other device, and remove any recovery email, phone number or mail forwarding you do not recognise.' },
     { id: 'twostep', when: 1, for: ['password', 'code'], text: T.twostep },
-    { id: 'scan', when: 1, for: ['remote', 'file'], text: `${T.scan} Sentinel can check the file they sent too.` },
-    { id: 'other-device', when: 1, for: ['remote', 'file'], text: T['other-device'] },
+    { id: 'scan', when: 1, for: ['remote', 'file', 'virus', 'locked'], text: `${T.scan} Sentinel can check the file they sent too.` },
+    { id: 'other-device', when: 1, for: ['remote', 'file', 'virus', 'locked'], text: T['other-device'] },
+    { id: 'virus-signins', when: 1, for: ['virus', 'locked'], text: 'In those accounts, sign out every other device too. A virus can copy the sign-ins your browser keeps, and those work without a password.' },
+    { id: 'locked-back', when: 1, for: ['locked'], text: 'Once the scan is clean, bring your files back from a backup. OneDrive, Google Drive and Dropbox keep older versions of a file: look for version history on their websites.' },
+    { id: 'locked-free', when: 1, for: ['locked'], text: 'No backup? Look on nomoreransom.org. It is free, from the European police and security companies, and has tools that unlock some files.' },
     { id: 'identity', when: 1, for: ['identity'], text: 'Ask for a fraud alert or a credit freeze, so nobody can open accounts or borrow in your name. Where to do that is in the reporting list below.' },
-    { id: 'statements', when: 1, for: ['card', 'bank', 'identity'], text: 'Read your statements for the last few weeks and the next few months, and report anything you do not recognise.' },
+    { id: 'statements', when: 1, for: ['card', 'bank', 'identity', 'virus'], text: 'Read your statements for the last few weeks and the next few months, and report anything you do not recognise.' },
     { id: 'notes', when: 1, text: 'Write down what happened while you remember it: dates, amounts, names, phone numbers, website addresses and how you paid. Keep screenshots, emails and receipts.' },
+    { id: 'virus-reset', when: 2, for: ['virus', 'locked'], text: 'Still seeing odd things? Save your own files, then start Windows fresh: Settings, System, Recovery, Reset this PC. It is the surest way to be rid of a virus.' },
     { id: 'report', when: 2, text: 'Report it. It helps stop the same people reaching someone else, and your bank may ask for the report.' },
     { id: 'recovery-scam', when: 2, text: 'Watch for a second scam: anyone who offers to get your money back for a fee, or claims to be from the police or a bank and asks for more, is a scammer too.' },
     { id: 'talk', when: 2, text: 'Tell someone you trust. This is not your fault: scammers do this all day, and they are good at it.' }
@@ -177,6 +187,9 @@
       draw();
     });
     draw();
+    // Sent here by the app after an infection: the steps are already known, so the page opens on them. After the
+    // app's router has put the new page at its top.
+    if (asked.includes('virus') || asked.includes('locked')) setTimeout(() => { out.style.scrollMarginTop = '110px'; out.scrollIntoView(); }, 60);
   }
 
   window.SentinelRecover = { mount };

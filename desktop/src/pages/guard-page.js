@@ -2,6 +2,8 @@
     const mode = q.get('mode');
     // Names come from Sentinel's own lists; anything that could be markup is dropped all the same (the leads are HTML).
     const plain = (s) => String(s || '').replace(/[<>&"']/g, '').slice(0, 60);
+    // A reason, as a sentence without its full stop.
+    const plain2 = (s) => String(s || 'warning signs').replace(/'/g, '\u2019').replace(/[<>&"]/g, '').slice(0, 160).replace(/[.\s]+$/, '');
     const tool = q.get('tool') || '';
     const toolName = plain(q.get('toolName')) || 'This program';
     const browser = plain(q.get('browser')) || 'the browser';
@@ -202,7 +204,134 @@
       });
     }
 
+    // Ransomware guard (ransomguard.js): a program scrambled the person's files and was paused, or could not be.
+    function ransom() {
+      const pid = q.get('pid') || '';
+      const name = plain(q.get('name')) || 'A program';
+      const n = Number(q.get('files')) || 0;
+      const files = `at least ${n} of your files`;
+      const publisher = plain(q.get('publisher'));
+      const state = q.get('state');
+      const finish = (title, lead) => show({ title, sub: name, lead, color: 'calm', steps: ['Do not delete the damaged files: some can be repaired later.', 'Keep backup drives unplugged until a full scan has come back clean.'], buttons: [
+        { label: 'Got it', cancel: true, run: () => act('dismiss') },
+        { label: 'What to do now', primary: true, run: () => act('recover', 'locked') }
+      ] });
+      const off = 'Turn the computer off now: hold the power button until the screen goes dark.';
+      if (state === 'ended') { finish('Sentinel stopped a program that was scrambling your files', `<b>${name} is closed and in quarantine.</b> It had scrambled ${files}${q.get('decoy') === '1' ? ' and a hidden decoy' : ''}. The rest were not touched.`); return; }
+      if (state === 'over') {
+        // It was quick, and had closed itself before it could be paused.
+        const unsigned = !publisher && q.get('host') !== '1';
+        show({ title: 'A program scrambled your files', sub: name, lead: `<b>${name} changed ${files} into something that cannot be opened, then closed itself.</b> ${unsigned ? 'Nobody has signed it. Quarantine it so that it cannot start again.' : 'Do not open it again.'}`, color: 'red',
+          buttons: [
+            { label: unsigned ? 'Not now' : 'Dismiss', cancel: true, run: () => act('dismiss') },
+            unsigned
+              ? { label: 'Quarantine it', primary: true, run: async () => { const r = await act('ransom-stop', pid); finish(r && r.quarantined ? `${name} is in quarantine` : `${name} could not be moved`, r && r.quarantined ? '<b>It cannot start again.</b> You can put it back from the Defense log.' : `<b>Do not open ${name} again.</b> Run a full scan in Windows Security.`); } }
+              : { label: 'What to do now', primary: true, run: () => act('recover', 'locked') }
+          ] });
+        return;
+      }
+      if (state !== 'paused') {
+        show({
+          title: state === 'sync' ? 'Scrambled files are arriving' : 'Something is scrambling your files',
+          sub: state === 'unknown' ? 'Sentinel could not tell which program it is' : name,
+          lead: state === 'sync'
+            ? `<b>${name} is bringing in files that can no longer be opened, ${n} so far.</b> The damage is probably being done on another computer that shares them. Pause syncing here, then turn that computer off.`
+            : state === 'cannot'
+              ? `<b>${name} has scrambled ${files}, and Sentinel is not allowed to pause it.</b> It runs with administrator rights. ${off}`
+              : `<b>It has changed ${files} into something that cannot be opened.</b> Sentinel could not pause it. ${off}`,
+          color: 'red',
+          buttons: [
+            { label: 'Dismiss', cancel: true, run: () => act('dismiss') },
+            { label: 'What to do now', primary: true, run: () => act('recover', 'locked') }
+          ]
+        });
+        return;
+      }
+      const stop = { label: 'Stop it', primary: true, run: async () => {
+        const r = await act('ransom-stop', pid);
+        if (r && r.ok) { finish(`${name} is stopped`, `<b>${name} is closed${r.quarantined ? ' and in quarantine' : ''}.</b> It had scrambled ${files}. The rest were not touched.`); return; }
+        show({ title: `${name} could not be closed`, sub: name, lead: `<b>It is still paused, so it does no more harm for now.</b> ${off}`, color: 'red', buttons: [{ label: 'What to do now', primary: true, run: () => act('recover', 'locked') }] });
+      } };
+      show({
+        title: 'A program is scrambling your files',
+        sub: name,
+        lead: `<b>Sentinel paused ${name}.</b> It changed ${files} into something that cannot be opened. That is what ransomware does.`,
+        note: `${q.get('host') === '1' ? `${name} runs scripts for other programs. ` : publisher ? `Signed by ${publisher}. ` : 'Nobody has signed this program. '}While it is paused it does nothing. It stays paused until you choose, here or in Settings.`,
+        color: 'red',
+        buttons: [
+          { label: 'I am doing this myself', quiet: true, run: () => show({
+            title: `Did you start ${name} to lock your own files?`,
+            sub: name,
+            lead: '<b>Only if you are encrypting your own files on purpose right now.</b> It goes on where it was, and Sentinel does not pause it again.',
+            color: 'orange',
+            buttons: [
+              { label: 'Yes, let it go on', run: async () => {
+                const r = await act('ransom-allow', pid);
+                if (r && r.locked) { show({ title: 'Parent lock is on', sub: name, lead: `<b>${name} stays paused.</b> To let it go on, a parent enters the PIN in Sentinel first.`, color: 'orange', buttons: [{ label: 'Back', primary: true, cancel: true, run: ransom }] }); return; }
+                act('dismiss');
+              } },
+              { label: 'Back', primary: true, cancel: true, run: ransom }
+            ]
+          }) },
+          { label: 'Decide later', cancel: true, run: () => act('dismiss') },
+          stop
+        ]
+      });
+    }
+
+    // A program Sentinel stopped while it was running (runguard.js). What it was, what was done, what to do now.
+    function ran() {
+      const name = plain(q.get('name')) || 'A program';
+      const n = Number(q.get('stopped')) || 0;
+      const failed = q.get('failed') === '1';
+      const away = q.get('away') === '1';
+      const ms = Number(q.get('ran')) || 0;
+      const finished = q.get('finished') === '1';   // it ran to its own end first: never told as stopped in time
+      const long = ms > 3000 || finished;
+      const more = n > 1 ? ` and ${n - 1} other program${n > 2 ? 's' : ''} it had started` : '';
+      const time = ms < 1000 ? 'less than a second' : ms < 90000 ? `about ${Math.round(ms / 1000)} second${Math.round(ms / 1000) === 1 ? '' : 's'}` : `about ${Math.round(ms / 60000)} minutes`;
+      const left = plain(q.get('left'));
+      show({
+        title: failed ? 'A dangerous program is still running' : finished ? (q.get('asked') === '1' ? 'The program had already finished' : 'A dangerous program ran on this computer') : q.get('asked') === '1' ? 'The program is stopped' : 'Sentinel stopped a dangerous program',
+        sub: name,
+        lead: failed
+          ? `<b>Windows did not let Sentinel close ${name}.</b> It runs as an administrator. ${away ? 'Its file is in quarantine, so it cannot start again.' : ''} Restart the computer now.`
+          : finished
+          ? `<b>${name} had already finished when Sentinel recognised it.</b> ${away ? 'Its file is in quarantine and cannot run again.' : 'Its file could not be moved, so do not open it again.'}${n ? ` Sentinel closed ${n === 1 ? 'a program' : `${n} programs`} it had started.` : ''}`
+          : `<b>${name}${more} ${n > 1 ? 'are' : 'is'} closed.</b> ${away ? 'Its file is in quarantine and cannot run.' : 'Its file could not be moved, so do not open it again.'} It ran for ${time}.`,
+        steps: long || failed
+          ? [window.SentinelSteps.text.scan, window.SentinelSteps.text['other-device']]
+          : ['There is nothing you need to do. If it asked you for a password before it closed, change that password.'],
+        note: `Why: ${plain2(q.get('why'))}.${left ? ` Left open: ${left}.` : ''} Every step is in the Defense log, where you can put the file back.`,
+        color: failed ? 'red' : 'calm',
+        buttons: [
+          ...(long || failed ? [{ label: 'What to do now', run: () => act('recover', 'virus') }] : []),
+          { label: 'Got it', primary: true, cancel: true, run: () => act('dismiss') }
+        ]
+      });
+    }
+
+    // Warning signs and no proof: the person decides. Escape, closing it or no answer let the program run.
+    function ranAsk() {
+      const name = plain(q.get('name')) || 'This program';
+      const by = plain(q.get('by'));
+      show({
+        title: 'Do you know this program?',
+        sub: name,
+        lead: `<b>${name} was just opened${q.get('folder') ? ` from the folder ${plain(q.get('folder'))}` : ''}, and it has warning signs.</b> ${by ? `It is signed by ${by}, but a list of dangerous files names it.` : 'That is not proof: small tools and game mods can look like this too.'}`,
+        note: `What Sentinel saw: ${plain2(q.get('why'))}.${q.get('held') === '1' ? ' It is paused while you decide. With no answer it goes on.' : ' It is running while you decide.'}`,
+        color: 'orange',
+        buttons: [
+          { label: 'Let it run', cancel: true, run: () => act('dismiss') },
+          { label: 'Stop it', primary: true, run: () => act('ran-stop') }
+        ]
+      });
+    }
+
     if (mode === 'escape') escape();
+    else if (mode === 'ransom') ransom();
+    else if (mode === 'ran') ran();
+    else if (mode === 'ran-ask') ranAsk();
     else if (mode === 'pause') pause();
     else if (mode === 'typed') typed();
     else if (mode === 'remote') remote();

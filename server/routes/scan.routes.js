@@ -480,7 +480,23 @@ function register(router) {
     const user = A.requireAgreedUser(req);
     const plan = plans.planFor(user);
     if (!plan.features.liveScanning) throw new HttpError(403, 'plan_required', 'Download protection is part of Sentinel Pro, Max and Ultimate.', { needs: 'pro' });
-    security.rateLimit(`file-hash:${user.id}`, 300, 60 * 60 * 1000);
+    // Not on a person's own computer: a folder of 300 files unpacked there would leave every program after it unchecked.
+    if (!config.deviceAccounts) security.rateLimit(`file-hash:${user.id}`, 300, 60 * 60 * 1000);
+    const { sha256 } = await readJson(req);
+    if (!/^[a-f0-9]{64}$/i.test(String(sha256 || ''))) throw new HttpError(400, 'bad_hash', 'Provide a SHA-256 hex digest');
+    const row = q.fileHash.get(String(sha256).toLowerCase());
+    sendJson(res, 200, { known: Boolean(row), threat: row ? row.threat : null, name: row ? row.name : null });
+  });
+
+  /**
+   * The run guard: is a program that is running right now a known threat? On every plan, and with no account of one's
+   * own (the app asks as this computer): stopping a virus that already runs is not a paid extra, and does not wait for
+   * new terms to be accepted. Only the app's own server on this computer answers, with yes or no and the name; checking
+   * downloads (file-hash) stays as it is.
+   */
+  router.post('/api/v1/live/running-hash', async (req, res) => {
+    if (!config.deviceAccounts || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) throw new HttpError(404, 'not_found', 'Not found');
+    A.requireUser(req);
     const { sha256 } = await readJson(req);
     if (!/^[a-f0-9]{64}$/i.test(String(sha256 || ''))) throw new HttpError(400, 'bad_hash', 'Provide a SHA-256 hex digest');
     const row = q.fileHash.get(String(sha256).toLowerCase());
@@ -495,7 +511,6 @@ function register(router) {
     }
     const user = A.requireAgreedUser(req);
     if (!plans.planFor(user).features.liveScanning) throw new HttpError(403, 'plan_required', 'Download protection is unavailable on this plan');
-    security.rateLimit(`archive-hashes:${user.id}`, 300, 60 * 60 * 1000);
     const { members } = await readJson(req, 12 * 1024);
     if (!Array.isArray(members) || !members.length || members.length > archiveLimits.members
       || members.some((hash) => typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash))) {

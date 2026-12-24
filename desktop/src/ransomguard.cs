@@ -1,0 +1,508 @@
+// "Stop file damage" (ransomguard.js), the part that has to be quick: it hears every change in the person's own
+// folders, sees whether a file stopped being what it was, finds the program doing it and pauses it, in one process and
+// without asking anyone. Compiled by the running-browsers helper (browsers.js) when the guard is switched on, so it
+// costs no process of its own. C# 5: the compiler every Windows has.
+//
+// Why ordinary heavy work does not set it off. It does not count changes, it counts damage. A file that existed before
+// is looked at after it was rewritten or renamed: its first 512 bytes only. A photo saved again is still a photo, an
+// archive is still an archive, a renamed document still opens. Damage is a file of a known kind whose beginning is now
+// none of the known kinds, is not text, and is as mixed as random numbers. An export, a sync, a checkout or an unzip
+// makes none of that however many thousands of files it touches; scrambling a file to hold it to ransom always does.
+//
+// Which program: Windows does not tell an ordinary program who wrote a file. Two honest signs are put together: which
+// programs have the file or its folder open at that moment (NtQueryInformationFile, class 47, what Restart Manager
+// itself asks), and whose count of writes went up each time another file was damaged (GetProcessIoCounters). Neither
+// needs administrator rights.
+//
+// What is read is thrown away at once. No file name is ever said: only counts, and the program's own path.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+
+namespace SB {
+public static class Ransom {
+  [StructLayout(LayoutKind.Sequential)] struct IO { public ulong readOps, writeOps, otherOps, readBytes, writeBytes, otherBytes; }
+  [DllImport("kernel32.dll")] static extern IntPtr OpenProcess(int access, bool inherit, int pid);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  [DllImport("kernel32.dll")] static extern bool GetProcessIoCounters(IntPtr h, out IO c);
+  [DllImport("kernel32.dll")] static extern bool GetProcessTimes(IntPtr h, out long made, out long ended, out long kernel, out long user);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool QueryFullProcessImageNameW(IntPtr h, int flags, StringBuilder s, ref int n);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern uint GetFileAttributesW(string p);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern IntPtr CreateFileW(string p, uint access, uint share, IntPtr sec, uint how, uint flags, IntPtr t);
+  [DllImport("kernel32.dll")] static extern bool ReadFile(IntPtr h, byte[] b, int n, out int got, IntPtr o);
+  [DllImport("kernel32.dll")] static extern bool GetFileTime(IntPtr h, out long made, out long read, out long written);
+  [DllImport("psapi.dll")] static extern bool EnumProcesses(int[] pids, int size, out int needed);
+  [DllImport("ntdll.dll")] static extern int NtQueryInformationFile(IntPtr f, IntPtr[] io, IntPtr buf, int len, int cls);
+  [DllImport("ntdll.dll")] static extern int NtSuspendProcess(IntPtr h);
+  [DllImport("ntdll.dll")] static extern int NtResumeProcess(IntPtr h);
+  static readonly IntPtr None = new IntPtr(-1);
+
+  // How much damage is enough. A decoy nobody has a reason to touch counts for four files.
+  const int Need = 6, Decoy = 4;
+  const long WindowMs = 10 * 60 * 1000;    // damage further apart than this is not one event
+  const long AgainMs = 100;                // a file still being written, or changed again: looked at once more after this
+  const long PairMs = 10 * 1000;           // a new unreadable file and a vanished document this close together belong together
+  const long YoungFile = 2L * 60 * 10000000;   // the same two minutes as `made`, by the file's own date
+
+  // The kinds of file people keep and that begin in a way that can be recognised.
+  static readonly HashSet<string> Personal = new HashSet<string>(("jpg jpeg png gif bmp tif tiff webp heic heif psd dng cr2 cr3 nef arw pdf doc docx docm xls xlsx xlsm ppt pptx pptm " +
+    "odt ods odp rtf txt csv md mp4 m4v mov avi mkv wmv zip rar 7z").Split(' '));
+  // Programs in the Windows folder are never paused (a paused Explorer is a frozen desktop), except the ones that run
+  // whatever they are given.
+  static readonly HashSet<string> Hosts = new HashSet<string>(("powershell pwsh cmd wscript cscript mshta rundll32 regsvr32 msbuild installutil python pythonw py node java javaw").Split(' '));
+  // They carry changes made on another computer: pausing one would not stop the damage, and would not say where it is.
+  static readonly HashSet<string> Sync = new HashSet<string>(("onedrive onedrive.sync.service dropbox googledrivefs icloudservices iclouddrive icloudphotos megasync box nextcloud syncthing").Split(' '));
+
+  class Ev { public char kind; public string path, old; public long at; }
+  class Again { public string path, key; public long at, seen; public int tries; }
+  class Nest { public List<string> young = new List<string>(), gone = new List<string>(); public long at; }
+  class Prog { public int pid; public IntPtr h; public string path, name; public ulong first, last; public long made; public int hits, credit; public bool sync, canPause, host; }
+  class Held { public int pid; public string path; public long made, at; public int hits; }
+
+  static readonly Queue<Ev> q = new Queue<Ev>();
+  static readonly Queue<Again> again = new Queue<Again>();
+  static readonly HashSet<string> waiting = new HashSet<string>();
+  static readonly Dictionary<string, long> judged = new Dictionary<string, long>();
+  static readonly Dictionary<int, long> made = new Dictionary<int, long>();   // files that just arrived (as numbers), and when: not someone's old document yet
+  static readonly Dictionary<string, Nest> nests = new Dictionary<string, Nest>();
+  static readonly HashSet<string> damaged = new HashSet<string>();     // counted already
+  static readonly Queue<long> when = new Queue<long>();
+  static Dictionary<int, Prog> progs; static long progsAt, baseAt, evAt;   // evAt: when Windows told of the change being looked at
+  static readonly List<Held> held = new List<Held>();
+  static readonly HashSet<string> allowed = new HashSet<string>(); static readonly HashSet<string> allowedPids = new HashSet<string>();   // under lock (held)
+  static volatile HashSet<string> decoys = new HashSet<string>();
+  static readonly Dictionary<string, string> moved = new Dictionary<string, string>();   // a document given a new name, and the name it had
+  static List<FileSystemWatcher> watchers = new List<FileSystemWatcher>();
+  static Thread worker; static string me = ""; static volatile bool on;
+  static int weight; static bool decoyHit; static long firstAt, lastAt, pausedAt = -100000, askedAt, unknownSaid = -WindowMs, totalAt; static int total, steps;
+  static List<Prog> trial; static Prog trying, aside; static long trialAt, trialMs; static int late;   // which of several it is, see Respond
+  static readonly HashSet<int> notThese = new HashSet<int>();   // Windows' own and other people's, looked at once
+  static readonly Stopwatch clock = Stopwatch.StartNew();
+  static readonly string windir = Environment.GetFolderPath(Environment.SpecialFolder.Windows).ToLowerInvariant() + "\\";
+  static readonly int self = Process.GetCurrentProcess().Id;
+  static long Now { get { return clock.ElapsedMilliseconds; } }
+
+  static void Say(string s) { Console.Out.WriteLine("ransom:" + s); Console.Out.Flush(); }
+  static string B64(string s) { return Convert.ToBase64String(Encoding.UTF8.GetBytes(s)); }
+
+  /* ------------------------------------------------ what the app asks for */
+
+  /// One line from the app: "start <base64 list>", "stop", "resume <pid>", "let <pid>" (resume, and never again).
+  public static void Tell(string line) {
+    try {
+      string[] w = line.Split(new char[] { ' ' }, 2);
+      if (w[0] == "start") Start(Encoding.UTF8.GetString(Convert.FromBase64String(w[1])).Split('\n'));
+      else if (w[0] == "stop") Stop();
+      else if (w[0] == "resume" || w[0] == "let") Resume(int.Parse(w[1]), w[0] == "let");
+    } catch (Exception e) { Say("off|" + e.GetType().Name); }
+  }
+
+  static void Start(string[] lines) {
+    Stop();
+    List<string> roots = new List<string>(); string text = null; List<string> wanted = new List<string>(), before = new List<string>();
+    lock (held) {
+      allowed.Clear();
+      foreach (string l in lines) {
+        int i = l.IndexOf(' '); if (i < 0) continue;
+        string k = l.Substring(0, i), v = l.Substring(i + 1);
+        if (k == "root") roots.Add(v);
+        else if (k == "me") me = v.ToLowerInvariant();
+        else if (k == "allow") allowed.Add(v.ToLowerInvariant());
+        else if (k == "text") text = v;
+        else if (k == "decoy") wanted.Add(v);
+        else if (k == "held") before.Add(v);
+      }
+    }
+    HashSet<string> placed = new HashSet<string>();
+    foreach (string d in wanted) if (Place(d, text)) placed.Add(d.ToLowerInvariant());
+    decoys = placed;
+    on = true;
+    if (worker == null) { worker = new Thread(Work); worker.IsBackground = true; worker.Priority = ThreadPriority.AboveNormal; worker.Start(); }
+    foreach (string r in roots) { FileSystemWatcher f = Watch(r); if (f != null) watchers.Add(f); }
+    Say(watchers.Count > 0 ? "on|" + watchers.Count + "|" + placed.Count : "off|nothing to watch");
+    foreach (string b in before) Ask(b.Split('|'));
+  }
+
+  /// Paused before Sentinel was closed and never answered: still paused, so the question is asked again.
+  static void Ask(string[] f) {
+    string path = Encoding.UTF8.GetString(Convert.FromBase64String(f[3])); int found = 0;
+    foreach (string one in f[0].Split(',')) {
+      string[] w = one.Split(':'); int pid = int.Parse(w[0]); long made = long.Parse(w[1]), m, a, b, c;
+      IntPtr h = OpenProcess(0x1000, false, pid); if (h == IntPtr.Zero) continue;
+      if (GetProcessTimes(h, out m, out a, out b, out c) && m == made && a == 0) { lock (held) if (!held.Exists(x => x.pid == pid)) held.Add(new Held { pid = pid, path = path, made = made, at = -100000, hits = 1 }); found++; }
+      CloseHandle(h);
+    }
+    if (found > 0) Say("paused|" + f[0] + "|" + f[1] + "|" + f[2] + "|0|again|" + f[3]); else Say("gone|" + f[0]);
+  }
+
+  static void Stop() {
+    on = false;
+    foreach (FileSystemWatcher f in watchers) { try { f.Dispose(); } catch { } }
+    watchers = new List<FileSystemWatcher>();
+  }
+
+  /// The decoy, hidden, written once. A file of that name that says something else is somebody else's: left alone.
+  static bool Place(string path, string text) {
+    try {
+      if (File.Exists(path)) return File.ReadAllText(path) == text;
+      if (!Directory.Exists(Path.GetDirectoryName(path))) return false;
+      File.WriteAllText(path, text, new UTF8Encoding(false));
+      File.SetAttributes(path, FileAttributes.Hidden);
+      return true;
+    } catch { return false; }
+  }
+
+  static FileSystemWatcher Watch(string root) {
+    try {
+      FileSystemWatcher f = new FileSystemWatcher(root);
+      f.IncludeSubdirectories = true; f.InternalBufferSize = 65536;
+      f.NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite;
+      f.Changed += (s, e) => Add('c', e.FullPath, null);
+      f.Created += (s, e) => Add('n', e.FullPath, null);
+      f.Deleted += (s, e) => Add('d', e.FullPath, null);
+      f.Renamed += (s, e) => Add('r', e.FullPath, e.OldFullPath);
+      f.EnableRaisingEvents = true;
+      return f;
+    } catch { return null; }
+  }
+
+  static void Add(char kind, string path, string old) {
+    if (!on || path == null) return;
+    lock (q) {
+      // Only so much is remembered: a tree of tens of thousands of files is a build or a restore, and the next ones tell as much.
+      if (q.Count > 20000) return;
+      q.Enqueue(new Ev { kind = kind, path = path, old = old, at = Now });
+      if (q.Count == 1) Monitor.Pulse(q);
+    }
+  }
+
+  /* ------------------------------------------------------ one at a time */
+
+  static void Work() {
+    while (true) {
+      Ev e = null;
+      lock (q) {
+        if (q.Count == 0) {
+          // Nothing going on: asleep until Windows says a file changed.
+          int wait = trial != null ? (int)Math.Max(1, trialAt - Now) : again.Count > 0 ? (int)Math.Max(1, again.Peek().at - Now) : askedAt > 0 || totalAt > 0 ? 200 : progs != null ? 5000 : Timeout.Infinite;
+          Monitor.Wait(q, wait);
+        }
+        if (q.Count > 0) e = q.Dequeue();
+      }
+      try {
+        if (e != null) { evAt = e.at; Handle(e); }
+        while (again.Count > 0 && again.Peek().at <= Now) { Again a = again.Dequeue(); waiting.Remove(a.path); evAt = a.seen; Judge(a.path, a.key, a.tries); }
+        Tidy();
+      } catch { }
+    }
+  }
+
+  static void Tidy() {
+    long t = Now;
+    if (askedAt > 0 && t - askedAt > 2000) { askedAt = 0; if (t - unknownSaid > WindowMs) { unknownSaid = t; Say("unknown|" + when.Count + "|" + Nearest()); } Forget(); }
+    if (trial != null && t >= trialAt) Next();
+    if (totalAt > 0 && t > totalAt) { totalAt = 0; Say("total|" + total); }
+    if (progs != null && t - progsAt > 15000 && askedAt == 0 && trial == null && (when.Count == 0 || t - lastAt > WindowMs)) { foreach (Prog p in progs.Values) CloseHandle(p.h); progs = null; }
+    if (made.Count > 20000) made.Clear();       // the date a file was made still tells old from new
+    if (judged.Count > 5000) judged.Clear();
+    if (nests.Count > 500) nests.Clear();
+    if (moved.Count > 5000) moved.Clear();
+    if (damaged.Count > 20000) damaged.Clear();
+  }
+
+  static string Ext(string p) { int d = p.LastIndexOf('.'); return d < 0 || p.IndexOf('\\', d) >= 0 ? "" : p.Substring(d + 1).ToLowerInvariant(); }
+  static bool Mine(string p) { return Personal.Contains(Ext(p)); }
+  static int Num(string p) { return p.ToLowerInvariant().GetHashCode(); }
+  static bool New(string p, bool forget) { int k = Num(p); long at; if (!made.TryGetValue(k, out at)) return false; if (forget) made.Remove(k); return Now - at < 120000; }
+  static string Dir(string p) { int i = p.LastIndexOf('\\'); return i < 0 ? "" : p.Substring(0, i); }
+
+  static void Handle(Ev e) {
+    if (e.kind == 'c') {
+      string key;
+      if (!moved.TryGetValue(e.path, out key)) { if (!Mine(e.path) || New(e.path, false)) return; key = e.path; }
+      Ready();
+      Check(e.path, key);
+    } else if (e.kind == 'n') {
+      made[Num(e.path)] = Now;
+      Nest n = Near(e.path);
+      if (n.young.Count >= 50) n.young.RemoveAt(0);
+      n.young.Add(e.path);
+      if (n.gone.Count > 0) Pair(n);
+    } else if (e.kind == 'd') {
+      // A document that went away: on its own that is tidying up. Beside a new file nothing can read, it was swapped.
+      if (!Mine(e.path) || New(e.path, true)) return;
+      Nest n = Near(e.path);
+      if (n.gone.Count >= 50) n.gone.RemoveAt(0);
+      n.gone.Add(e.path);
+      if (n.young.Count > 0) { Ready(); Pair(n); }
+    } else if (e.kind == 'r') {
+      bool fresh = New(e.old, true);
+      if (fresh) made[Num(e.path)] = Now;
+      if (Mine(e.old) && !fresh) { Ready(); if (!Mine(e.path)) moved[e.path] = e.old; Check(e.path, e.old); }
+      else if (Mine(e.path)) Check(e.path, e.path);      // saved beside, then put in its place: counted only if it is an old file
+    }
+  }
+
+  static void Check(string path, string key) {
+    if (waiting.Contains(path)) return;
+    long at;
+    if (judged.TryGetValue(path, out at) && Now - at < AgainMs) Later(path, key, 0); else Judge(path, key, 0);
+  }
+  static void Later(string path, string key, int tries) { waiting.Add(path); again.Enqueue(new Again { path = path, key = key, at = Now + AgainMs, seen = evAt, tries = tries }); }
+
+  static void Judge(string path, string key, int tries) {
+    judged[path] = Now;
+    bool young;
+    int r = Look(path, out young);
+    if (r == 3) { Who(path); if (tries < 8) Later(path, key, tries + 1); return; }
+    if (r != 2) return;
+    if (young && !decoys.Contains(key.ToLowerInvariant())) return;
+    Damage(path, key);
+  }
+
+  static Nest Near(string path) {
+    string d = Dir(path); Nest n;
+    if (!nests.TryGetValue(d, out n)) { n = new Nest(); nests[d] = n; }
+    if (Now - n.at > PairMs) { n.young.Clear(); n.gone.Clear(); }
+    n.at = Now;
+    return n;
+  }
+
+  /// New files nothing can read, beside documents that vanished: one for one.
+  static void Pair(Nest n) {
+    for (int i = n.young.Count - 1; i >= 0 && n.gone.Count > 0; i--) {
+      string y = n.young[i]; bool young; int r = Look(y, out young);
+      if (r == 3) { Who(y); continue; }
+      if (r == 0) continue;                  // empty so far: asked again at the next change here
+      n.young.RemoveAt(i);
+      if (r != 2) continue;
+      string stem = y.ToLowerInvariant();
+      int g = n.gone.FindIndex(x => stem.StartsWith(x.ToLowerInvariant())); if (g < 0) g = n.gone.Count - 1;
+      string was = n.gone[g]; n.gone.RemoveAt(g);
+      Damage(y, was);
+    }
+  }
+
+  /* --------------------------------------------- is it still what it was */
+
+  /// 0 nothing to say yet, 1 fine, 2 not readable as anything any more, 3 held by a program just now.
+  static int Look(string path, out bool young) {
+    young = false;
+    string p = path.StartsWith("\\\\") ? path : "\\\\?\\" + path;
+    uint a = GetFileAttributesW(p);
+    if (a == 0xFFFFFFFF || (a & 0x10) != 0) return 0;
+    // Kept in the cloud and not on this computer: opening it would download it.
+    if ((a & (0x1000 | 0x40000 | 0x400000)) != 0) return 1;
+    IntPtr h = CreateFileW(p, 0x80000000, 7, IntPtr.Zero, 3, 0x00200000, IntPtr.Zero);
+    if (h == None) return Marshal.GetLastWin32Error() == 32 ? 3 : 0;
+    byte[] b = new byte[512]; int n = 0;
+    try {
+      long m, r, w; if (GetFileTime(h, out m, out r, out w)) young = DateTime.UtcNow.ToFileTimeUtc() - m < YoungFile;
+      if (!ReadFile(h, b, 512, out n, IntPtr.Zero)) return 0;
+    } finally { CloseHandle(h); }
+    return Judge(b, n);
+  }
+
+  /// The verdict on the first bytes of a file. Public for the tests.
+  public static int Judge(byte[] b, int n) {
+    if (n < 64) return 0;
+    if (Known(b, n)) return 1;
+    int[] c = new int[256]; int odd = 0;
+    for (int i = 0; i < n; i++) { c[b[i]]++; if ((b[i] < 32 && b[i] != 0 && b[i] != 9 && b[i] != 10 && b[i] != 12 && b[i] != 13 && b[i] != 27) || b[i] == 127) odd++; }
+    if (c[0] == n) return 0;                 // room made for a file that is still coming
+    if (odd * 50 < n) return 1;              // text, in any alphabet
+    double mix = 0;
+    for (int i = 0; i < 256; i++) if (c[i] > 0) { double f = (double)c[i] / n; mix -= f * Math.Log(f, 2); }
+    return mix >= 0.87 * Math.Log(Math.Min(n, 256), 2) ? 2 : 1;
+  }
+
+  static bool At(byte[] b, int n, int at, string s) {
+    if (n < at + s.Length) return false;
+    for (int i = 0; i < s.Length; i++) if (b[at + i] != (byte)s[i]) return false;
+    return true;
+  }
+  static readonly string[] Starts = {
+    "\u00FF\u00D8\u00FF", "\u0089PNG", "GIF8", "BM", "II*\0", "MM\0*", "IIU\0", "RIFF", "8BPS", "PK\u0003\u0004", "PK\u0005\u0006", "\u00D0\u00CF\u0011\u00E0", "{\\rtf",
+    "\u001A\u0045\u00DF\u00A3", "\u0030\u0026\u00B2\u0075", "Rar!", "7z\u00BC\u00AF\u0027\u001C", "\u001F\u008B", "\u0028\u00B5\u002F\u00FD", "\u00FD7zXZ", "BZh", "ID3", "OggS", "fLaC", "wOFF", "wOF2",
+    "MZ", "\u007FELF", "SQLite", "\0\0\u0001\0", "\0asm", "\u00CA\u00FE\u00BA\u00BE", "\u0000\u0000\u0001\u00BA", "\u0000\u0000\u0001\u00B3", "FLV", "%!PS", "AC10", "\0\0\0\u000CjP  "
+  };
+  static readonly string[] Boxes = { "ftyp", "moov", "mdat", "wide", "free", "skip", "pnot" };
+  static bool Known(byte[] b, int n) {
+    foreach (string s in Starts) if (At(b, n, 0, s)) return true;
+    foreach (string s in Boxes) if (At(b, n, 4, s)) return true;
+    for (int i = 0; i < n - 5; i++) if (b[i] == '%' && At(b, n, i, "%PDF-")) return true;   // a PDF may begin a little late
+    return false;
+  }
+
+  /* ----------------------------------------------------- who is doing it */
+
+  static string PathOf(IntPtr h) { StringBuilder s = new StringBuilder(1024); int n = 1024; return QueryFullProcessImageNameW(h, 0, s, ref n) ? s.ToString() : ""; }
+
+  /// Every program of this person that could be the one, with its count of writes as it is now.
+  static void Ready() { if (progs == null) { progs = new Dictionary<int, Prog>(); notThese.Clear(); Fill(true); baseAt = Now; steps = 0; } progsAt = Now; }   // a new list starts a new count: what the last catch counted is not this program's to answer for
+  /// Counts from here. Without it an hour of ordinary work before the damage would count against every program that wrote anything.
+  static void Afresh() { foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io)) p.first = p.last = io.writeOps; p.hits = p.credit = 0; } baseAt = Now; steps = 0; }
+  static void Fill(bool first) {
+    int[] ids = new int[4096]; int size;
+    if (!EnumProcesses(ids, ids.Length * 4, out size)) return;
+    for (int i = 0; i < size / 4; i++) {
+      int pid = ids[i];
+      if (pid <= 4 || pid == self || progs.ContainsKey(pid) || notThese.Contains(pid)) continue;
+      bool can = true;
+      IntPtr h = OpenProcess(0x1000 | 0x800, false, pid);
+      if (h == IntPtr.Zero) { can = false; h = OpenProcess(0x1000, false, pid); }
+      if (h == IntPtr.Zero) { notThese.Add(pid); continue; }
+      Prog p = new Prog { pid = pid, h = h, canPause = can, path = PathOf(h) };
+      string low = p.path.ToLowerInvariant();
+      p.name = Path.GetFileNameWithoutExtension(low);
+      p.host = Hosts.Contains(p.name); p.sync = Sync.Contains(p.name);
+      if (low == "" || low == me || (low.StartsWith(windir) && !p.host)) { CloseHandle(h); notThese.Add(pid); continue; }
+      long a, b, c; GetProcessTimes(h, out p.made, out a, out b, out c);
+      IO io; if (first && GetProcessIoCounters(h, out io)) p.first = p.last = io.writeOps;
+      progs[pid] = p;
+    }
+  }
+
+  /// The programs that have this file or folder open now.
+  static void Who(string path) {
+    if (progs == null) return;
+    IntPtr h = CreateFileW(path.StartsWith("\\\\") ? path : "\\\\?\\" + path, 0x80, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero);
+    if (h == None) return;
+    IntPtr buf = Marshal.AllocHGlobal(1032);
+    try {
+      if (NtQueryInformationFile(h, new IntPtr[2], buf, 1032, 47) != 0) return;
+      int n = Math.Min(Marshal.ReadInt32(buf), 1024 / IntPtr.Size);
+      for (int i = 0; i < n; i++) {
+        int pid = (int)Marshal.ReadIntPtr(buf, IntPtr.Size + i * IntPtr.Size).ToInt64(); Prog p;
+        if (!progs.TryGetValue(pid, out p)) { if (pid == self) continue; Fill(false); if (!progs.TryGetValue(pid, out p)) continue; }
+        p.hits++;
+      }
+    } finally { Marshal.FreeHGlobal(buf); CloseHandle(h); }
+  }
+
+  static void Damage(string path, string key) {
+    key = key.ToLowerInvariant();
+    if (!damaged.Add(key)) return;
+    long t = Now;
+    if (trial != null) {
+      total++;
+      if (trying == null) { if (t - pausedAt > 200) late++; return; }
+      NtSuspendProcess(trying.h); foreach (Prog p in trial) NtResumeProcess(p.h);
+      Prog it = trying; trial = null; trying = null; Convict(it); return;
+    }
+    if (t - pausedAt < 400 || totalAt > 0) total++;
+    if (t - pausedAt < 400) return;          // done before the pause, heard after it
+    bool decoy = decoys.Contains(key);
+    while (when.Count > 0 && t - when.Peek() > WindowMs) { when.Dequeue(); weight--; }
+    if (when.Count == 0) { weight = 0; decoyHit = false; firstAt = t; }
+    // Windows gives the number of a program that ended to the next one: after a pause, who is who is asked again.
+    if (t - lastAt > 2000) notThese.Clear();
+    when.Enqueue(t); weight++; lastAt = t;
+    if (decoy && !decoyHit) { decoyHit = true; weight += Decoy - 1; }
+    Ready();
+    Fill(false);                             // it may have started a moment ago
+    if (when.Count == 1 && t - baseAt > 2000) { Afresh(); notThese.Clear(); }
+    // Only what happened after the writes were first read can be compared with them. Reading them for every program takes
+    // a moment, longer on a busy computer, and files changed meanwhile were counted: the culprit then seemed to have
+    // written too little for as long as it went on.
+    if (evAt >= baseAt) steps++;
+    foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io) && io.writeOps > p.last) { p.last = io.writeOps; p.credit++; } }
+    Who(path); Who(Dir(path));
+    if (weight >= Need) Respond();
+  }
+
+  /// For the log when nobody was found: the counts of the program that came nearest, never its name.
+  static string Nearest() { Prog b = null; if (progs != null) foreach (Prog p in progs.Values) if (b == null || p.credit > b.credit) b = p; return (b == null ? "" : b.hits + "," + b.credit + "," + (b.last - b.first) + ",") + steps; }
+
+  static bool Over(Prog p) { long m, e, k, u; return !GetProcessTimes(p.h, out m, out e, out k, out u) || e != 0; }
+  static bool Allowed(Prog p) { lock (held) return (!p.host && allowed.Contains(p.path.ToLowerInvariant())) || allowedPids.Contains(p.pid + "|" + p.made); }
+  static string told = ""; static long toldAt = -WindowMs;      // the same thing about the same program: once in ten minutes
+  static string About(Prog p) { return when.Count + "|" + (decoyHit ? 1 : 0) + "|" + (Now - firstAt) + "|" + p.hits + "," + p.credit + "," + (p.last - p.first) + "|" + B64(p.path); }
+  static void Told(string what, Prog p) { string about = About(p); Forget(); if (Now - toldAt > WindowMs || told != what + p.path) { toldAt = Now; told = what + p.path; Say(what + "|" + p.pid + ":" + p.made + "|" + about); } }
+
+  static void Respond() {
+    List<Prog> could = new List<Prog>(); ulong most = 0;
+    foreach (Prog p in progs.Values) {
+      IO io; if (!GetProcessIoCounters(p.h, out io)) continue;
+      p.last = io.writeOps;
+      ulong wrote = p.last - p.first;
+      if (held.Exists(x => x.pid == p.pid && x.made == p.made)) continue;
+      // Seen with the files open, or as many writes as there were damaged files and more of them each time: having
+      // written something in the meantime is no sign at all, every program does.
+      if (wrote == 0 || !(p.hits >= 2 || ((long)wrote >= Math.Max(steps - 2, Math.Min(4, when.Count - 2)) && p.credit >= 2))) continue;
+      could.Add(p); if (wrote > most) most = wrote;
+    }
+    long file = DateTime.UtcNow.ToFileTimeUtc();
+    could.Sort((a, b) => { int d = Score(b, file) - Score(a, file); return d != 0 ? d : (b.last - b.first).CompareTo(a.last - a.first); });
+    // Only those that come near the likeliest one.
+    if (could.Count > 0) { int best = Score(could[0], file); could.RemoveAll(p => Score(p, file) * 2 < best || (p.hits < 2 && (p.last - p.first) * 3 < most)); }
+    if (could.Count == 0) { if (askedAt == 0) { askedAt = Now; notThese.Clear(); } return; }
+    askedAt = 0;
+    List<Prog> free = could.FindAll(p => p.canPause && !p.sync && !Allowed(p) && !Over(p)); aside = could.Find(p => !free.Contains(p));
+    if (free.Count == 0) { Aside(); return; }
+    if (free.Count > 4) free.RemoveRange(4, free.Count - 4);
+    free.RemoveAll(p => NtSuspendProcess(p.h) != 0);
+    if (free.Count == 0) { if (askedAt == 0) askedAt = Now; return; }
+    pausedAt = Now; total = when.Count;
+    if (free.Count == 1 && aside == null) { Convict(free[0]); return; }
+    // More than one it could be: all of them are paused, so no more is lost, and they are let go on one by one, the least
+    // likely first. The one that damages another file is the one. An innocent program stands still for a second or two.
+    trial = free; trying = null; late = 0; trialAt = Now + 400;
+    trialMs = Math.Min(3000, Math.Max(400, 4 * (Now - firstAt) / Math.Max(1, when.Count)));
+  }
+
+  /// The likeliest one is not to be paused (a sync program, one the person allowed) or cannot be.
+  static void Aside() {
+    if (aside == null) { Forget(); return; }
+    if (Allowed(aside)) Forget();
+    else if (Over(aside)) { Hold(aside); Told("over", aside); }
+    else Told(aside.sync ? "sync" : "cannot", aside);
+  }
+
+  static void Next() {
+    if (trying == null && late >= 2) {
+      // All paused and the damage went on: it is none of them.
+      foreach (Prog p in trial) NtResumeProcess(p.h);
+      trial = null; Aside(); return;
+    }
+    if (trial.Count == 1) { Prog last = trial[0]; trial = null; trying = null; Convict(last); return; }
+    trying = trial[trial.Count - 1]; trial.RemoveAt(trial.Count - 1);
+    NtResumeProcess(trying.h); trialAt = Now + trialMs;
+  }
+
+  /// Paused already: written down, its other processes paused as well, and said.
+  static void Convict(Prog top) {
+    // It was somebody else, if the damage went on: the one paused before, only for its count of writes, goes on.
+    foreach (Held x in held.ToArray()) if (x.hits == 0 && Now - x.at < 10000 && x.path != top.path) { Resume(x.pid, false); Say("wrong|" + x.pid); }
+    Hold(top);
+    string who = top.pid + ":" + top.made;
+    if (!top.host) foreach (Prog p in progs.Values) if (p != top && p.canPause && p.path == top.path && NtSuspendProcess(p.h) == 0) { Hold(p); who += "," + p.pid + ":" + p.made; }
+    string about = About(top);
+    pausedAt = Now; totalAt = Now + 1500;
+    Forget();
+    Say("paused|" + who + "|" + about);
+  }
+  static int Score(Prog p, long now) { return p.hits * 3 + p.credit + (now - p.made < 10L * 60 * 10000000 ? 2 : 0); }
+  static void Forget() { baseAt = -100000; when.Clear(); weight = 0; decoyHit = false; }
+  static void Hold(Prog p) { lock (held) held.Add(new Held { pid = p.pid, path = p.path, made = p.made, at = Now, hits = p.hits }); }
+
+  /// Lets a paused program go on, and every other paused one of the same program. `never`: not paused again while it runs.
+  static void Resume(int pid, bool never) {
+    lock (held) {
+      Held one = held.Find(x => x.pid == pid); if (one == null) return;
+      foreach (Held x in held.ToArray()) {
+        if (x.path != one.path) continue;
+        IntPtr h = OpenProcess(0x1000 | 0x800, false, x.pid); held.Remove(x);
+        if (h == IntPtr.Zero) continue;
+        long m, a, b, c;
+        if (GetProcessTimes(h, out m, out a, out b, out c) && m == x.made) { if (never) { allowedPids.Add(x.pid + "|" + x.made); if (!Hosts.Contains(Path.GetFileNameWithoutExtension(x.path).ToLowerInvariant())) allowed.Add(x.path.ToLowerInvariant()); } NtResumeProcess(h); }
+        CloseHandle(h);
+      }
+    }
+  }
+}
+}
