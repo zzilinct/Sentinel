@@ -46,7 +46,7 @@ test('the reader only works on a browser that is in front and in use, and reads 
   const outside = s.replace(/public class Glide \{[\s\S]*?\n\}\n/, '');
   assert.ok(!/TextPattern|HelpText|LegacyIAccessible|Clipboard|CopyFromScreen|Screenshot/i.test(outside), 'no page text, no clipboard, no screenshots');
   assert.equal((s.match(/CopyFromScreen/g) || []).length, 1, 'the follower copies the band in one place only');
-  assert.ok(/CopyFromScreen[\s\S]{0,600}p\[i\] = s;[\s\S]{0,200}return p;/.test(s), 'and keeps only the row numbers');
+  assert.ok(/CopyFromScreen[\s\S]{0,800}p\[i\] = s;[\s\S]{0,200}return p;/.test(s), 'and keeps only the row numbers');
   // Names are read in two places only: the message rows of a webmail inbox, which the inbox itself displays, and the
   // links of a search results page (the titles the search engine shows), inside the results-page block.
   const mailBlock = s.indexOf('if ($needRead -and $url -match $mail)');
@@ -871,7 +871,7 @@ test('marks move with the wheel the moment it turns, and only while there are ma
   // The page follower: only a band of the page, only while something scrolls, and nothing kept.
   assert.ok(s.includes('d[1].UsagePage = 0x0D; d[1].Usage = 0x05;'), 'a touchpad only says fingers are on it');
   assert.ok(s.includes('if (!Enabled || w < 16 || h < 120)'), 'the follower copies nothing unless a results page with marks is in front');
-  assert.ok(s.includes('int rest = (woken ? 16 : Quiet ? 1000 : 120)'), 'a few times a second between scrolls (once a second on a quiet page), every frame only while something scrolls');
+  assert.ok(s.includes('int rest = (woken ? 10 : Quiet ? 1000 : 120)'), 'a few times a second between scrolls (once a second on a quiet page), every picture only while something scrolls');
   // A full read waits for the browser's positions to catch up with the movement the pixels saw.
   assert.ok(s.includes('if (($owed -or [Glide]::Unsure -or [Math]::Abs($readP + $lastDy - [Glide]::Total) -gt 2) -and'));
   assert.ok(s.includes('p[i] = s;'), 'each row of the band is reduced to one brightness number');
@@ -1257,9 +1257,9 @@ test('a page left still with nobody at the mouse or keyboard is looked at far le
   assert.equal((SCRIPT.match(/\$changedAt = \$tick/g) || []).length, 4, 'a new page, a moved window and new links (results and inbox) each restart the quiet clock');
   // The pixel follower: once a second while quiet, woken at once by the wheel, and asleep while there is nothing to follow.
   assert.match(SCRIPT, /if \(\$quiet -and \[Environment\]::TickCount - \$anchorAt -lt 1000\) \{ continue \}/, 'the anchor is asked once a second while quiet');
-  assert.ok(SCRIPT.includes('int rest = (woken ? 16 : Quiet ? 1000 : 120)'));
+  assert.ok(SCRIPT.includes('int rest = (woken ? 10 : Quiet ? 1000 : 120)'));
   // 1.21.3: the rest ends the moment anyone touches the mouse or keyboard (Windows' last-input time, every 40 ms), not up to a second later.
-  assert.ok(SCRIPT.includes('if (!woken && Quiet) Rest(Math.Max(1, rest)); else wake.WaitOne(Math.Max(1, rest));'));
+  assert.ok(SCRIPT.includes('if (!woken && Quiet) Rest(Math.Max(1, rest)); else if (rest > 0) wake.WaitOne(rest);'));
   assert.match(SCRIPT, /static void Rest\(int ms\) \{[\s\S]*?wake\.WaitOne\(Math\.Min\(40, left\)\)[\s\S]*?if \(SW\.IdleMs\(\) < 10000\) \{ Watch\(500\);[\s\S]*?return; \}/);
   assert.ok(SCRIPT.includes('static void Watch(int ms) { int u = Environment.TickCount + ms; if (u - Until > 0) Until = u; wake.Set(); }'));
   assert.ok(SCRIPT.includes('wake.WaitOne(enabled ? 40 : System.Threading.Timeout.Infinite);'));

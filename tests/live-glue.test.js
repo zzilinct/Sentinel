@@ -280,3 +280,17 @@ test('a mark made ready outside the list stays under its edge, uncounted and wit
   o.run(900);
   assert.equal(o.words(), '<b>3 flagged</b>', 'and row 7 when it comes');
 });
+
+test('a read is still placed when the row that was followed now holds another email (run 51660024408: no marks for 3.2 s)', WINDOWS, () => {
+  const out = reader(`
+    ${fn('Matched')}
+    function Row($t, $y) { @{ t = $t; y = $y } }
+    $known = @{}
+    foreach ($r in (Row 'a mail' 100), (Row 'b mail' 140), (Row 'c mail' 180)) { $known[$r.t.GetHashCode()] = $r.y - 5000 }
+    $known['twice'.GetHashCode()] = [double]::NaN
+    "$(Matched @((Row 'new' 60), (Row 'b mail' 20), (Row 'c mail' 60), (Row 'twice' 300)))"
+    "[$(Matched @((Row 'b mail' 20), (Row 'c mail' 100)))]"
+    "[$(Matched @((Row 'c mail' 60), (Row 'twice' 300)))] [$(Matched @())]"`);
+  assert.deepEqual(out, ['4880', '[]', '[] []'], 'by the rows both reads hold; not when they disagree, nor by one alone');
+  assert.match(script, /-and \[string\]\$anchor\.Current\.Name -cne \$anchorName\) \{/, 'and its new place is never said as the page\'s');
+});

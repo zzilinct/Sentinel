@@ -275,10 +275,10 @@ function shift({ dx, dy, p, t, settle, sure }) {
 }
 
 /** The page's pixels moved by dy screen pixels in the last frame and the page is now at p (watch.js Glide). */
-function pixels({ dy, p, t, lone, top }) {
+function pixels({ dy, p, t, took, lone, top }) {
   if (!area || dryRun) return;
   // dy 0 (the page has stopped) is for the marks alone, not for the trace of its movements.
-  if (process.env.SENTINEL_OVERLAY_TRACE && (dy || lone)) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `P ${Date.now()} ${t} ${dy}${lone ? ' lone' : ''}\n`); } catch { /* best effort */ } }
+  if (process.env.SENTINEL_OVERLAY_TRACE && (dy || lone)) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `P ${Date.now()} ${t} ${dy}${lone ? ' lone' : ''} c${took}\n`); } catch { /* best effort */ } }
   if (win && !win.isDestroyed() && ready) win.webContents.send('overlay:px', { dy: dy / scale, p: place(p), t: typeof t === 'number' ? t : null, lone: Boolean(lone), top: Number.isFinite(top) ? (top - area.y) / scale : null });
 }
 

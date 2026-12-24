@@ -31,9 +31,11 @@
   var REACH = 45;         // movement without a wheel is drawn on at its present speed for at most this long
   var REACH_PX = 16;      // and never further than this: a page can stop dead, and the marks would have to come back
   var FRESH = 70;         // no copy that shows movement for this long: the page has stopped
+  var SEEN_BY = 120;      // the copies show where a curve ended at most this long after it did
   var FRAME = 16;
   var FIX_MS = 25;        // a correction of the curve eases in over about this long
   var EASE_MS = 60;       // the last pixels onto a page at rest
+  var EASE_PX = 12;       // further off than this at rest, a mark is put right at once: sliding, it would pass other rows
 
   /** @param {{ jumps?: boolean, lead?: number }} [opts] jumps: the browser scrolls without animation */
   function ScrollModel(opts) {
@@ -53,6 +55,11 @@
     }
     function rolling(t) { var l = legs[legs.length - 1]; return Boolean(l) && t < l.t + l.ms; }
     function drop() { legs = []; fix = fixTo = 0; first = null; }
+    // Has the page been seen to finish the wheel's last curve? (Two copies alike, made after its end.)
+    function finished() {
+      var l = legs[legs.length - 1], n = seen.length;
+      return n > 1 && !heading && seen[n - 1][0] - delay > l.t + l.ms;
+    }
     // The speed in the last copies, px a millisecond; slowing down is carried on, speeding up is not.
     function speed(t) {
       var n = seen.length, b = seen[n - 1];
@@ -66,7 +73,9 @@
 
     var me = {
       wheel: function (t, px, within) {
-        var now = curve(t), v = 0, l = legs[legs.length - 1], going = l && rolling(t);
+        // The copies are behind the page: until they show it standing, it goes on from where the last notch sends it, not
+        // from the last copy (a notch back the other way ends in a few frames, and the next came up 65 px short).
+        var now = curve(t), v = 0, l = legs[legs.length - 1], going = l && (rolling(t) || !finished() && t < l.t + l.ms + SEEN_BY);
         if (!going) { drop(); now = goal; first = { t: t, y: goal, px: 0, delay: delay }; } else v = curve(t) - curve(t - 1);
         // The browser stops at the end of the page, so its curve ends there too.
         var aim = (going ? l.to : now) + px, to = within ? within(aim) : aim;
@@ -121,7 +130,7 @@
           if ((want - l.to) * way > 0) want = l.to;   // no further than the wheel sent it
           if ((goal - want) * way > 0) want = goal;   // unless the page has been seen further on already
           // Over, and the copies have caught up: the last of them says where the page stands.
-          if (t - delay > l.t + l.ms + 120) { if (first.px && goal === first.y) goal = drawn; drop(); way = 0; }
+          if (t - delay > l.t + l.ms + (finished() ? 0 : SEEN_BY)) { if (first.px && goal === first.y) goal = drawn; drop(); way = 0; }
         } else {
           // Where the last copy had the page, at once, and a little further at the speed it has.
           var ago = seen.length ? t - seen[seen.length - 1][0] : Infinity, on = speed(ts) * Math.min(REACH, ago);
@@ -129,7 +138,7 @@
           want = goal + Math.max(-REACH_PX, Math.min(REACH_PX, on));
         }
         if (way) { if ((want - drawn) * way > 0) drawn = want; }
-        else { drawn += (goal - drawn) * (1 - Math.exp(-step / EASE_MS)); if (Math.abs(goal - drawn) < 0.4) drawn = goal; }
+        else { drawn += (goal - drawn) * (1 - Math.exp(-step / EASE_MS)); if (Math.abs(goal - drawn) < 0.4 || Math.abs(goal - drawn) > EASE_PX) drawn = goal; }
         return drawn;
       },
       still: function (ts) { return !legs.length && drawn === goal && !(seen.length && heading && ts - seen[seen.length - 1][0] < FRESH); },

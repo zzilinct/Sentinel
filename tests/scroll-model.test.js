@@ -89,3 +89,20 @@ test('the marks stop where the page ends, on the browser\'s own way there', () =
   assert.ok(Math.abs(Math.min(...rows.map((r) => r.drawn)) + 70) < 1);
   assert.equal(rows[rows.length - 1].drawn, -70);
 });
+
+test('down, then back up before the page has stopped: the marks end where the page does (run 51660024408: 65 px off, and a slide back)', () => {
+  const m = new ScrollModel({});
+  const down = [0, 45, 94, 141, 190, 238], up = [286, 336, 384, 431, 481];
+  const wheel = [...down.map((t) => [t, -100]), ...up.map((t) => [t, 100])];
+  // The page as recorded: 500 px down, then 400 up; each copy of it says where it was 30 ms before.
+  const page = (t) => (t < 40 ? 0 : t < 400 ? -500 * Math.min(1, (t - 40) / 330) : -500 + 400 * Math.min(1, (t - 400) / 270));
+  let drawn = 0;
+  const late = [];
+  for (let t = 0; t < 1100; t += 4) {
+    for (const [at, px] of wheel) if (at >= t && at < t + 4) m.wheel(at, px);
+    if (t % 32 === 0) m.sample(t, page(t));
+    if (t % 16 === 0) { drawn = m.at(t); if (t > 760) late.push(Math.round(drawn + 100)); }
+  }
+  assert.ok(late.every((e) => Math.abs(e) <= 12), late.join(' '));
+  assert.equal(late[late.length - 1], 0);
+});

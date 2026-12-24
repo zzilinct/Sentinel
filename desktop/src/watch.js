@@ -259,8 +259,13 @@ public class Glide {
     t.Priority = System.Threading.ThreadPriority.AboveNormal;
     t.Start();
   }
+  // Windows makes a copy of the screen wait for the next picture: what it holds was shown when it returns, not when it was
+  // asked for. Timed before the copy, every place was newer than said, and the marks ran that far ahead of a fast page
+  // (13 to 70 px in run 51660024408).
   static int[] Profile(System.Drawing.Bitmap bmp, System.Drawing.Graphics g, int x, int y, int w, int h) {
+    long before = System.Diagnostics.Stopwatch.GetTimestamp();
     g.CopyFromScreen(x, y, 0, 0, new System.Drawing.Size(w, h), System.Drawing.CopyPixelOperation.SourceCopy);
+    copied = SW.Now(); took = (int)((System.Diagnostics.Stopwatch.GetTimestamp() - before) * 1000 / System.Diagnostics.Stopwatch.Frequency);
     var data = bmp.LockBits(new System.Drawing.Rectangle(0, 0, w, h), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
     var p = new int[h];
     try {
@@ -349,6 +354,7 @@ public class Glide {
   // cannot be lined up keeps the older copy, so the next one still counts the whole distance.
   static int[] prev; static int atX, atY; static int unsureAt; static bool rolled;
   static string copied;   // when the copy looked at was made: a movement is said with the time it was on the screen
+  static int took;        // and how long making it took (for the trace)
   public static void Look(int[] cur, int x, int y) {
     if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; atX = x; atY = y; unsureAt = 0; return; }
     int now = Environment.TickCount;
@@ -385,7 +391,7 @@ public class Glide {
     }
   }
   static void Say(int dy) {
-    Console.Out.WriteLine("{\"px\":{\"dy\":" + dy + ",\"p\":" + Total + ",\"t\":" + (copied ?? SW.Now()) + (Unsure ? ",\"lone\":1" : "") + (Top >= 0 ? ",\"top\":" + Top : "") + "}}"); Console.Out.Flush();
+    Console.Out.WriteLine("{\"px\":{\"dy\":" + dy + ",\"p\":" + Total + ",\"t\":" + (copied ?? SW.Now()) + ",\"c\":" + took + (Unsure ? ",\"lone\":1" : "") + (Top >= 0 ? ",\"top\":" + Top : "") + "}}"); Console.Out.Flush();
   }
   // The quiet pace is one look a second, but the rest ends the moment anyone touches the mouse or keyboard: the page
   // can start scrolling that instant (Page Down moves it further in 200 ms than the band can follow if the first frames
@@ -423,10 +429,11 @@ public class Glide {
           if (g != null) g.Dispose(); if (bmp != null) bmp.Dispose();
           bmp = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppRgb); g = System.Drawing.Graphics.FromImage(bmp); bw = w; bh = h; prev = null;
         }
-        copied = SW.Now();
         Look(Profile(bmp, g, x, y, w, h), x, y);
-        int rest = (woken ? 16 : Quiet ? 1000 : 120) - (int)(clock.ElapsedMilliseconds - t0);
-        if (!woken && Quiet) Rest(Math.Max(1, rest)); else wake.WaitOne(Math.Max(1, rest));
+        // Paced by the screen itself while something scrolls: the copy has waited for a picture, and any wait on top of it
+        // misses the next one, so only every second was seen. Where a copy does not wait, 10 ms.
+        int rest = (woken ? 10 : Quiet ? 1000 : 120) - (int)(clock.ElapsedMilliseconds - t0);
+        if (!woken && Quiet) Rest(Math.Max(1, rest)); else if (rest > 0) wake.WaitOne(rest);
       } catch { prev = null; System.Threading.Thread.Sleep(50); }
     }
   }
@@ -467,6 +474,8 @@ $anchor = $null; $anchorX = 0; $anchorY = 0; $anchorName = ''; $lastDx = 0; $las
 $owed = $false; $banded = $false
 # What the last read took, the list's own scroller (mail), and the results something lay over at the last read at rest.
 $readMs = 0; $scrollEl = $null; $hidden = @{}
+# Where each message of the last read stands on the page (Matched).
+$known = @{}
 $appCheckFor = [IntPtr]::Zero; $isApp = $false
 $browsers = @('chrome', 'msedge', 'brave', 'opera', 'vivaldi', 'duckduckgo', 'firefox', 'librewolf')
 # A private window, by the words each browser puts in its title, in the languages most people use (English, German,
@@ -609,6 +618,21 @@ function PageAt($before, $after) {
   if (Resting) { return [Glide]::Total }
   return $null
 }
+# The same, told by the messages themselves: where rows of the last read are now, each known by its words (a number made
+# of them; no text is kept). For when the row that was followed holds another message by now, which a long scroll through
+# webmail does every second: until 1.23.1 no read could be placed from then on, and the marks were gone until the page
+# rested (3.2 s in run 51660024408). Rows that disagree were not read at one moment.
+function Matched($rows) {
+  $p = $null; $n = 0
+  foreach ($it in $rows) {
+    $was = $script:known[$it.t.GetHashCode()]
+    if ($null -eq $was -or [double]::IsNaN($was)) { continue }
+    if ($null -eq $p) { $p = $it.y - $was } elseif ([Math]::Abs($it.y - $was - $p) -gt 1) { return $null }
+    $n++
+  }
+  if ($n -ge 2) { return [int]$p }
+  return $null
+}
 # The page is still and the browser has had time to say where everything is (at most 516 ms after the last movement in
 # eleven live-e2e runs): from here on its word outranks the pixels' count.
 # The column of links the page is followed by: the one with the widest links at one left edge, which is the results' own.
@@ -739,6 +763,11 @@ while ($true) {
             Write-Output (@{ links = @(); covered = 0; for = $url; ends = ''; ms = 0 } | ConvertTo-Json -Compress)
             break
           }
+          if (($dx -ne $lastDx -or $dy -ne $lastDy) -and [string]$anchor.Current.Name -cne $anchorName) {
+            # The row holds another message now, at the other end of the list: its place says nothing about the page's.
+            $anchor = $null; $owed = $true; $moved = $true; $lastMoveAt = [Environment]::TickCount
+            break
+          }
           if ($dx -ne $lastDx -or $dy -ne $lastDy) {
             $lastDx = $dx; $lastDy = $dy; $moved = $true
             $stillAt = [Environment]::TickCount + 350; $lastMoveAt = [Environment]::TickCount
@@ -751,7 +780,7 @@ while ($true) {
             # Still scrolling, and new rows have come in: read them now, so they get their marks on the way. The marks on
             # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most.
             $sinceRead = [Environment]::TickCount - $readAt
-            if ([Math]::Abs($dy) -ge 40 -and $sinceRead -ge 450 -and $sinceRead -ge 5 * $readMs) { $forceRead = $true; break }
+            if ([Math]::Abs($dy) -ge 40 -and $sinceRead -ge 250 -and $sinceRead -ge 5 * $readMs) { $forceRead = $true; break }
           } else {
             # Half a second after the wheel last turned, the page's place is said again even if it did not move: a
             # wheel turned over something that does not scroll otherwise leaves the marks where the wheel sent them.
@@ -909,7 +938,7 @@ while ($true) {
   }
   $winKey = "$h|$([int]$r.X)|$([int]$r.Y)|$([int]$r.Width)|$([int]$r.Height)|$isPrivate"
   if ($winKey -ne $lastWin) {
-    $lastWin = $winKey; $forceRead = $true; $banded = $false; $scrollEl = $null; $barEl = $null; $barTries = 0; [Glide]::NewPage($url -match $search); $changedAt = $tick
+    $lastWin = $winKey; $forceRead = $true; $banded = $false; $known = @{}; $scrollEl = $null; $barEl = $null; $barTries = 0; [Glide]::NewPage($url -match $search); $changedAt = $tick
     Write-Output (@{ win = @{ browser = $fname; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; private = [bool]$isPrivate } } | ConvertTo-Json -Compress)
   }
 
@@ -919,7 +948,7 @@ while ($true) {
   $payKind = if ($title -match $payCrypto) { 'crypto' } elseif ($title -match $payGift -and $title -notmatch $payNotGift) { 'gift' } else { '' }
   $key = $fname + '|' + $url + '|' + $pay + '|' + $payKind
   if ($key -ne $last) {
-    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $scrollEl = $null; $barEl = $null; $barTries = 0; [Glide]::NewPage($url -match $search); $hidden = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
+    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $scrollEl = $null; $barEl = $null; $barTries = 0; [Glide]::NewPage($url -match $search); $hidden = @{}; $known = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
     Write-Output (@{ browser = $fname; url = $url; private = [bool]$isPrivate; search = [bool]($url -match $search); pay = $pay; paykind = $payKind } | ConvertTo-Json -Compress)
   }
 
@@ -1115,7 +1144,11 @@ while ($true) {
         $b = $row.GetCachedPropertyValue($A::BoundingRectangleProperty)
         if ([double]::IsInfinity($b.Width) -or -not (Near $b $fb $box)) { continue }
         $t = [string]$row.GetCachedPropertyValue($A::NameProperty)
-        if ($t.Length -ge 20) { [void]$ahead.Add(@{ t = $t.Substring(0, [Math]::Min(600, $t.Length)); x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height; a = 1 }) }
+        if ($t.Length -ge 20) {
+          # While the list scrolls, the row followed is the last one still to pass: it is reused latest.
+          if ($lastDy -and ($b.Y - $fy) * $lastDy -lt 0) { $firstEl = $row; $fx = [int]$b.X; $fy = [int]$b.Y; $fn = $t }
+          [void]$ahead.Add(@{ t = $t.Substring(0, [Math]::Min(600, $t.Length)); x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height; a = 1 })
+        }
       }
     }
     $sw.Stop(); $readMs = $sw.ElapsedMilliseconds
@@ -1127,12 +1160,15 @@ while ($true) {
       "$tag|$($_.x)|$($_.y)|$($_.w)|$($_.h)"
     }) -join ';'
     $at = PageAt $before (AnchorDy)
+    if ($null -eq $at) { $at = Matched (@($list) + @($ahead)) }
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
     if ($null -eq $at) { $forceRead = $true }
     elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
       if ($rest) { [Glide]::Right($at) }
+      $known = @{}
+      foreach ($it in @($list) + @($ahead)) { $k = $it.t.GetHashCode(); $known[$k] = if ($known.ContainsKey($k)) { [double]::NaN } else { $it.y - $at } }
       # The part of the page where the message list shows: rows scrolled out of it are hidden by the inbox (and
       # reported off screen), so the visible rows span it. Marks outside it are clipped by the overlay.
       $clipTop = [int]::MaxValue; $clipBottom = 0
@@ -1422,7 +1458,7 @@ function onLine(line) {
   if (typeof msg.wheel === 'number') { if (opts.onWheel && latestLinks) opts.onWheel({ delta: msg.wheel, t: msg.t }); return; }
   if (msg.glideError) { log(`page following by pixels could not start: ${String(msg.glideError).slice(0, 200)}`); return; }
   // The page's own pixels moved by dy since the last frame (Glide): the surest word on a scroll, a frame late.
-  if (msg.px) { if (opts.onPixels && latestLinks) opts.onPixels({ dy: msg.px.dy, p: msg.px.p, t: msg.px.t, lone: msg.px.lone === 1, top: msg.px.top }); return; }
+  if (msg.px) { if (opts.onPixels && latestLinks) opts.onPixels({ dy: msg.px.dy, p: msg.px.p, t: msg.px.t, took: msg.px.c, lone: msg.px.lone === 1, top: msg.px.top }); return; }
   if (msg.shift) { if (opts.onShift && latestLinks) opts.onShift({ dx: msg.shift.dx, dy: msg.shift.dy, p: msg.shift.p, t: msg.shift.t, settle: msg.shift.settle === 1, sure: msg.shift.sure === 1 }); return; }
   if ('hover' in msg) return onHover(msg.hover);
   if (msg.links) return onLinks(msg);
