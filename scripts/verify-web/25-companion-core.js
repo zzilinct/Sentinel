@@ -392,7 +392,7 @@ async function checkCompanionCore() {
       const read = () => evalIn(browser, t.sessionId, `(() => {
         const rows = [...document.querySelectorAll('tr.zA, [role=option]')].map((r) => ({ who: (r.querySelector('[email]') || r.querySelector('[title]') || {}).getAttribute ? (r.querySelector('[email]') ? r.querySelector('[email]').getAttribute('email') : r.querySelector('[title]').getAttribute('title')) : '', masks: [...r.querySelectorAll('.sentinel-mask')].map((m) => m.className.replace(/sentinel-mask ?/g, '')) }));
         const open = document.querySelector('.adn .sentinel-masks');
-        const named = [...document.querySelectorAll('.sentinel-masks--mail:not([aria-hidden])')].map((g) => g.getAttribute('aria-label') || [...g.querySelectorAll('[aria-label],[role=img]')].map((m) => m.getAttribute('aria-label')).join(' ') || '');
+        const named = [...document.querySelectorAll('.sentinel-masks--mail:not([aria-hidden])')].map((g) => g.getAttribute('aria-label') || g.getAttribute('aria-description') || [...g.querySelectorAll('[aria-label],[role=img]')].map((m) => m.getAttribute('aria-label')).join(' ') || '');
         return { rows, open: Boolean(open), named, focused: document.hasFocus() };
       })()`);
       let r = await read();

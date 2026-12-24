@@ -158,7 +158,12 @@
     const key = requestKey();
     return { key, row, mount: senderEl || row.firstElementChild, email: { key, preview: true, fromName: name, fromAddress: address, subject: label.slice(0, 200), body: label.slice(0, 600), links: [], attachments: [] } };
   }
-  const outlookRows = () => [...document.querySelectorAll(ROWS)].slice(0, 60).map(outlookRow).filter(Boolean);
+  /** The 60 messages nearest the middle of the window, so the end of a long list is read once it is scrolled to. */
+  function outlookRows() {
+    const far = (row) => { const b = row.getBoundingClientRect(); return Math.abs((b.top + b.bottom - innerHeight) / 2); };
+    return [...document.querySelectorAll(ROWS)].filter((row) => !row.parentElement.closest(ROWS)).map((row) => [far(row), row])
+      .sort((a, b) => a[0] - b[0]).slice(0, 60).map(([, row]) => outlookRow(row)).filter(Boolean);
+  }
 
   function outlookOpen() {
     const body = document.querySelector('[aria-label="Message body"], div[role="document"]');
@@ -378,8 +383,10 @@
     if (shortened) reasons.add(`Names longer than ${NAME_LIMIT} characters were shortened in the middle.`);
     if (unverified) reasons.add(`The scanner did not confirm checking more than ${coverage.attachmentsChecked ?? 30} attachment names.`);
     const why = [...reasons].filter(Boolean).join(' ');
-    group.setAttribute('role', 'img');
-    group.setAttribute('aria-label', 'Sentinel: ' + labels.join('. ') + '. ' + why);
+    // A row's own name is made of the names inside it, and the Windows app reads that name as the message. In a list the
+    // finding is therefore the mark's description, which a row's name leaves out.
+    group.setAttribute('role', row ? 'note' : 'img');
+    group.setAttribute(row ? 'aria-description' : 'aria-label', 'Sentinel: ' + labels.join('. ') + '. ' + why);
     group.tabIndex = 0;
     // One position in a narrow sender column, even if several checks fire.
     // The explanation and screen reader still include every threat.
@@ -562,4 +569,6 @@
   const looked = () => { if (inUse()) { retries = 0; schedule(100); } else hideTip(); };
   document.addEventListener('visibilitychange', looked);
   window.addEventListener('focus', looked);
+  // Scrolling alone changes which messages are nearest, and need not change the page.
+  if (!isGmail) document.addEventListener('scroll', () => schedule(), { capture: true, passive: true });
 })();

@@ -127,7 +127,7 @@ async function mail(browser, { mode = 'light', compact = false, width = 1000, co
       assert.equal(before.overflow, 0);
       assert.ok(before.longestKey < 100);
       const mark = page.locator('tr[data-n="3"] .sentinel-masks');
-      assert.match(await mark.getAttribute('aria-label'), /Danger.*Warning|Danger.*Caution/);
+      assert.match(await mark.getAttribute('aria-description'), /Danger.*Warning|Danger.*Caution/);
       if (compact) assert.equal(await mark.evaluate((el) => el.getAnimations({ subtree: true }).length), 0);
       await mark.focus();
       await advance(400);
@@ -177,7 +177,7 @@ async function mail(browser, { mode = 'light', compact = false, width = 1000, co
       assert.deepEqual(await page.evaluate(() => [lastScan[0].attachments.length, lastScan[0].attachmentsTruncated]), [256, true]);
       const limitedRow = page.locator('tr[data-n="0"] .sentinel-mail-row:not([data-level="clear"])');
       assert.equal(await limitedRow.getAttribute('data-level'), 'partial');
-      assert.match(await limitedRow.getAttribute('aria-label'), /256/);
+      assert.match(await limitedRow.getAttribute('aria-description'), /256/);
       assert.ok((await limitedRow.boundingBox()).width >= 19);
       assert.equal((await collect()).overflow, 0);
       assert.deepEqual((await collect()).heights, [before.initialHeight]);

@@ -28,7 +28,7 @@ const inbox = (gmail) => page('Inbox', `<style>
     table{width:100%;border-collapse:collapse;table-layout:fixed}tr{height:40px}td{padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
     .from{width:190px}.when{width:96px;text-align:right;font-size:12px;padding-right:8px}.tools{display:none}
     [role=option]{position:relative;height:64px;padding:8px 16px;border-bottom:1px solid #eee;white-space:nowrap}[role=option] div{overflow:hidden;text-overflow:ellipsis}[role=option] time{position:absolute;right:8px;top:32px;font-size:12px}[role=option] .s{margin-right:90px}
-  </style><header></header><div id="box">${gmail ? '<table><tbody id="list"></tbody></table>' : '<div role="listbox" id="list"></div>'}</div><script>
+  </style><header></header><div id="box">${gmail ? '<table role="grid"><tbody id="list"></tbody></table>' : '<div role="listbox" id="list"></div>'}</div><script>
     const MAIL = ${JSON.stringify(MAIL)}, gmail = ${gmail}, list = document.getElementById('list');
     window.mail = (i) => { const bad = i % 5 === 4, m = MAIL[bad ? 3 + (i % 2) : 0];
       return { bad, name: bad ? m[0] : 'Shop ' + i, address: bad ? m[1] : 'news@garden-shop.example', subject: (bad ? m[2] : 'Weekly deals') + ' ' + i, text: bad ? m[3] : 'New arrivals this week, and a line that goes on for longer than the row is wide so that it is cut off, as most first lines of a message are, at any width of window.', when: i % 3 ? '9:4' + i % 10 + ' AM' : 'Yesterday' }; };
@@ -37,7 +37,7 @@ const inbox = (gmail) => page('Inbox', `<style>
         row.querySelector('.bog').textContent = m.subject; row.querySelector('.y2').textContent = ' - ' + m.text; row.querySelector('.when span').textContent = when; }
       else { row.setAttribute('aria-label', m.name + ' ' + m.subject + ' ' + when + ' ' + m.text); const f = row.querySelector('[title]'); f.title = m.address; f.textContent = m.name; row.querySelector('.s').textContent = m.subject; row.querySelector('time').textContent = when; } };
     for (let i = 0; i < 120; i++) { const row = document.createElement(gmail ? 'tr' : 'div');
-      if (gmail) { row.className = 'zA'; row.innerHTML = '<td class="from"><div class="yW"><span email=""></span></div></td><td><span class="bog"></span><span class="y2"></span></td><td class="when"><span></span></td><td class="tools">Archive</td>'; }
+      if (gmail) { row.className = 'zA'; row.setAttribute('role', 'row'); row.tabIndex = -1; row.innerHTML = '<td class="from"><div class="yW"><span email=""></span></div></td><td><span class="bog"></span><span class="y2"></span></td><td class="when"><span></span></td><td class="tools">Archive</td>'; }
       else { row.setAttribute('role', 'option'); row.innerHTML = '<div><span title=""></span></div><div class="s"></div><time></time>'; }
       fill(row, i); list.append(row); }
     window.box = document.getElementById('box'); window.rows = [...list.children];
@@ -69,6 +69,19 @@ async function checkInbox({ browser, s, name, url, heard }) {
   if (first) app.drawn(first);
   result(`handover: ${name}: the companion tells the app, and the app stands back`, Boolean(first) && app.standingBack(), { first });
 
+  // The names a row is known by, which the Windows app reads as the message (watch.js). To show that a spoken label in a
+  // row does get into them, one is put in the first row by hand.
+  const names = async () => (await browser.send('Accessibility.getFullAXTree', {}, s)).nodes.filter((x) => x.role && /^(row|option)$/.test(x.role.value)).map((x) => String((x.name && x.name.value) || ''));
+  await evalIn(browser, s, "rows[0].firstElementChild.insertAdjacentHTML('beforeend', '<i id=probe role=img aria-label=\"Sentinel: by hand\"></i>'), true");
+  await sleep(300);
+  const withProbe = (await names()).filter((x) => x.includes('Sentinel: by hand')).length;
+  await evalIn(browser, s, "document.getElementById('probe').remove(), true");
+  await sleep(1000);
+  const read = await names();
+  const spoken = await evalIn(browser, s, "[...document.querySelectorAll('.sentinel-mail-row:not([aria-hidden])')].map((g) => g.getAttribute('aria-description'))");
+  result(`handover: ${name}: what a mark says is there for a screen reader and is not in the row's name, which the app reads${name === 'Gmail' ? ' (a label put there by hand is)' : ''}`,
+    read.length > 5 && read.some((x) => /Shop/.test(x)) && !read.some((x) => /Sentinel/.test(x)) && spoken.length > 0 && spoken.every((x) => /^Sentinel: /.test(x)) && (name !== 'Gmail' || withProbe === 1), { rows: read.length, withProbe, sample: read[4], spoken: spoken[0] });
+
   const scroll = await evalIn(browser, s, `(async () => {
     const off = new Set(); let two = 0, steps = 0;
     for (let y = 0; y < box.scrollHeight - box.clientHeight; y += 37) {
@@ -92,7 +105,7 @@ async function checkInbox({ browser, s, name, url, heard }) {
     }
     const end = performance.now() + 15000;
     while (performance.now() < end && !used.map(markOf).every(right)) { await new Promise((r) => requestAnimationFrame(r)); frames++; wrong += used.map(markOf).filter((m) => m.n && !right(m)).length; }
-    return { rows: used.length, times: 12, kept, frames, wrong, settled: used.map(markOf).every(right), still: still.querySelector('.sentinel-masks') === was && was.isConnected };
+    return { rows: used.length, times: 12, kept, frames, wrong, settled: used.map(markOf).every(right), still: still.querySelector('.sentinel-masks') === was && Boolean(was) };
   })()`);
   result(`handover: ${name}: a reused row has lost its old mark before its new message is painted, never shows another message's, and gets its own; a row left alone keeps its mark`,
     reused.rows > 4 && reused.kept === 0 && reused.wrong === 0 && reused.settled && reused.still, reused);
