@@ -9,8 +9,9 @@
  * the same address (compared as SHA-256, so no address is sent or kept). Switched off, crashed or gone, it falls silent
  * and the app's marks are back.
  *
- * ponytail: two profiles of one browser with the same address open side by side cannot be told apart; matching the
- * tab's window position would do it.
+ * Two profiles of one browser can show the same address, and only one may have the companion. A companion speaks only
+ * while its own window has the focus, and what was said is forgotten as soon as another window is in front (or this
+ * one moves): until the window in front speaks for itself, the app keeps its marks. Two marks for a moment, never none.
  */
 const crypto = require('crypto');
 
@@ -52,6 +53,8 @@ function create({ level, levels, onChange, now = () => performance.now() }) {
   return {
     /** The companion's word, already checked by the server. */
     drawn(msg) { claim = { ...msg, at: now() }; update(); },
+    /** Another browser window in front, or the same one moved (watch.js says both alike). */
+    window() { claim = null; update(); },
     /** Another page in front, or none. */
     page(p) { front = p && p.url ? { page: pageHash(p.url), browser: p.browser, private: Boolean(p.private) } : null; own = {}; update(); },
     /** The app's own marks on screen, as watch.js publishes them. */

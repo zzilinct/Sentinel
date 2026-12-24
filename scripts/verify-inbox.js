@@ -71,7 +71,7 @@ async function mail(browser, { mode = 'light', compact = false, width = 1000, co
     window.initialHeight = document.querySelector('tr').offsetHeight;
     document.querySelector('table').addEventListener('click', () => window.clicks++);
     new MutationObserver((recs) => {
-      for (const rec of recs) for (const n of rec.addedNodes) if (n.classList?.contains('sentinel-masks')) window.redraws++;
+      for (const rec of recs) for (const n of rec.addedNodes) if (n.classList?.contains('sentinel-masks') && n.dataset.level !== 'clear') window.redraws++;
     }).observe(document.body, { subtree: true, childList: true });
     window.chrome.runtime = { sendMessage: async ({ emails }) => {
       window.lastScan = emails;
@@ -88,6 +88,7 @@ async function mail(browser, { mode = 'light', compact = false, width = 1000, co
     } };
   }, quiet);
   await page.addScriptTag({ content: read('../lib/store.js') });
+  await page.addScriptTag({ content: read('handover.js') });
   await page.addScriptTag({ content: read('mail.js') });
   const advance = async (ms) => {
     for (let t = 0; t < ms; t += 250) {
@@ -103,11 +104,11 @@ async function mail(browser, { mode = 'light', compact = false, width = 1000, co
   await advance(4700);
   const collect = () => page.evaluate(() => ({
     batches: sent.map((b) => b.length), keys: new Set(sent.flat()).size, longestKey: Math.max(...sent.flat().map((s) => s.length)),
-    redraws, initialHeight, rows: [...document.querySelectorAll('tr.zA')].filter((r) => r.querySelector('.sentinel-masks')).map((r) => +r.dataset.n),
+    redraws, initialHeight, rows: [...document.querySelectorAll('tr.zA')].filter((r) => r.querySelector('.sentinel-masks:not([data-level="clear"])')).map((r) => +r.dataset.n),
     heights: [...new Set([...document.querySelectorAll('tr')].map((r) => r.offsetHeight))],
-    masks: document.querySelectorAll('.sentinel-mask').length,
+    masks: document.querySelectorAll('.sentinel-masks:not([data-level="clear"]) .sentinel-mask').length,
     overflow: [...document.querySelectorAll('tr .sentinel-masks')].filter((el) => {
-      const m = el.getBoundingClientRect(), row = el.closest('.sender').getBoundingClientRect();
+      const m = el.getBoundingClientRect(), row = el.closest('tr').getBoundingClientRect();
       return m.left < row.left || m.right > row.right || m.top < row.top || m.bottom > row.bottom;
     }).length
   }));
@@ -174,7 +175,7 @@ async function mail(browser, { mode = 'light', compact = false, width = 1000, co
       });
       await advance(1000);
       assert.deepEqual(await page.evaluate(() => [lastScan[0].attachments.length, lastScan[0].attachmentsTruncated]), [256, true]);
-      const limitedRow = page.locator('tr[data-n="0"] .sentinel-mail-row');
+      const limitedRow = page.locator('tr[data-n="0"] .sentinel-mail-row:not([data-level="clear"])');
       assert.equal(await limitedRow.getAttribute('data-level'), 'partial');
       assert.match(await limitedRow.getAttribute('aria-label'), /256/);
       assert.ok((await limitedRow.boundingBox()).width >= 19);

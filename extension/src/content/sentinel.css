@@ -22,8 +22,9 @@
 .sentinel-fit--lines > .sentinel-masks { top: auto; bottom: 0; height: var(--sentinel-line); }
 .sentinel-masks--mail, .sentinel-masks--chat { margin-left: 6px; cursor: help; }
 
-/* In a Gmail sender cell the warning comes before the part that can be
-   ellipsized. Keep the native density and the date and action columns intact. */
+/* A message's mark stands where the Windows app puts it, beside the date (mail.js layOut), and takes no room in the
+   row: the native density and columns stay. Only where the row's words run through that place does a warning stand
+   before the sender's name instead (.sentinel-mail-front), ahead of the part that can be ellipsized. */
 .sentinel-masks--mail {
   box-sizing: border-box !important;
   flex: none !important;
@@ -31,21 +32,25 @@
   vertical-align: middle !important;
   animation: sentinel-mail-in .15s ease-out both;
 }
-.sentinel-masks.sentinel-mail-row { margin: 0 !important; margin-inline-end: 6px !important; }
+.sentinel-masks.sentinel-mail-row { position: absolute !important; right: var(--mail-right, 0px); top: var(--mail-top, 0px); margin: 0 !important; width: var(--mail-size); height: var(--mail-size); }
+.sentinel-masks.sentinel-mail-row.sentinel-mail-front { position: static !important; margin-inline-end: 6px !important; }
+.sentinel-mail-row[data-level="clear"] { pointer-events: none; }
 .sentinel-mail-row[data-level="partial"]::before {
   content: "…";
   display: inline-grid;
   place-items: center;
-  width: 19px;
-  height: 19px;
+  width: 100%;
+  height: 100%;
   background: #303841;
   color: #f4f7fb;
   border-radius: 6px;
   font: 600 14px/1 system-ui, sans-serif;
 }
 .sentinel-mail-row[data-limited="true"] { border-bottom: 2px dotted currentColor; }
-.sentinel-mail-row > .sentinel-mask { width: 19px; height: 19px; border-radius: 6px; }
-.sentinel-mail-row > .sentinel-mask svg { width: 17px; height: 17px; }
+.sentinel-mail-row > .sentinel-mask { width: 100%; height: 100%; border-radius: 6px; }
+.sentinel-mail-row > .sentinel-mask svg { width: 95%; height: 95%; }
+.sentinel-mail-row > .sentinel-mask:not(.sentinel-mask--clear):not(.sentinel-mask--red) { background: #13161a !important; box-shadow: 0 1px 3px #0003; }
+.sentinel-mail-row > .sentinel-mask--red svg { width: 74%; height: 74%; }
 .sentinel-mail-open {
   margin-inline: 7px 0 !important;
   padding-inline-end: 8px;

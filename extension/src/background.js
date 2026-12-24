@@ -894,16 +894,19 @@ const handlers = {
     return liveBatch((urls || []).slice(0, 60), phase, Boolean(sender && sender.tab && sender.tab.incognito));
   },
   /**
-   * The marks on this results page are drawn (content/serp.js, every few seconds while it is looked at): the Windows
-   * app's own stand back. Only to the app on this computer, and only when it paired this companion. Which page it is
-   * comes from the browser, never from the message, and goes as a hash.
+   * The marks on this results page or inbox are drawn (content/handover.js, every few seconds while it is looked at):
+   * the Windows app's own stand back. Only from the window in front: two profiles of one browser can show one address,
+   * and the app cannot tell them apart, so a companion in a window behind says nothing. Only to the app on this
+   * computer, and only when it paired this companion. Which page it is comes from the browser, never from the message,
+   * and goes as a hash.
    */
   async 'marks-drawn'({ marks, level }, sender) {
-    fromScript(sender, 'serp.js');
+    fromScript(sender, 'serp.js', 'mail.js');
     const { apiBase, enabled } = await getSettings();
     if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(apiBase)) return { app: false };
     if (!enabled || !account.signedIn || sender.frameId !== 0 || !sender.tab.active) return {};
     try {
+      if (!(await ext.windows.get(sender.tab.windowId)).focused) return {};
       await apiFetch('/api/v1/live/drawn', { method: 'POST', timeout: 2000,
         body: { page: await pageHash(sender.tab.url), browser: browserName(), private: Boolean(sender.tab.incognito), marks, level } });
       return {};

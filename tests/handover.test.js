@@ -44,6 +44,17 @@ test('handover: another address, browser, private window or tab keeps the app\'s
   assert.deepEqual(s.seen, [true, false], 'left for another page, the marks are back at once');
 });
 
+test('handover: two profiles, one address: once another window is in front only that window\'s companion can speak', () => {
+  const s = setup();
+  s.h.page(front()); s.h.drawn(said());
+  s.h.window();   // the other profile's window, same browser and address: watch.js says the window, not a new page
+  assert.deepEqual(s.seen, [true, false], 'nobody knows what is drawn there, so the app keeps its marks');
+  s.h.drawn(said());
+  assert.deepEqual(s.seen, [true, false, true], 'its own companion spoke');
+  assert.match(read('desktop/src/main.js'), /onWindow: \(rect\) => \{\n\s+syncIslandKey\(Boolean\(rect\)\);\n\s+overlay\.setWindow\(rect\);\n\s+handover\.window\(\);/);
+  assert.match(read('extension/src/background.js'), /ext\.windows\.get\(sender\.tab\.windowId\)\)\.focused\) return \{\};/);
+});
+
 test('handover: a companion that falls silent gives the marks back within seconds, with nobody touching anything', (t) => {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const s = setup();
@@ -129,7 +140,7 @@ test('handover: the companion tells only the app on this computer, and takes the
   const bg = read('extension/src/background.js');
   const at = bg.indexOf("async 'marks-drawn'");
   const handler = bg.slice(at, bg.indexOf('\n  },\n', at));
-  assert.match(handler, /^async 'marks-drawn'\(\{ marks, level \}, sender\) \{\n {4}fromScript\(sender, 'serp\.js'\);/);
+  assert.match(handler, /^async 'marks-drawn'\(\{ marks, level \}, sender\) \{\n {4}fromScript\(sender, 'serp\.js', 'mail\.js'\);/);
   assert.match(handler, /pageHash\(sender\.tab\.url\)/);
   const own = new RegExp(/if \(!\/(.+)\/\.test\(apiBase\)\) return \{ app: false \}/.exec(handler)[1]);
   assert.ok(own.test('http://127.0.0.1:47821') && !own.test('https://www.usesentinel.technology') && !own.test('http://127.0.0.1:47821.evil.example'));

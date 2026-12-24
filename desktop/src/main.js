@@ -2233,6 +2233,7 @@ async function boot() {
     onWindow: (rect) => {
       syncIslandKey(Boolean(rect));
       overlay.setWindow(rect);
+      handover.window();
       if (rect) watch.keepAbove(overlay.handle());
       if (rect) offerEscape();
       // A warning about a dangerous page stays on top only while a browser is in front: switch to a game or any other

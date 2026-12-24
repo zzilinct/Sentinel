@@ -250,7 +250,7 @@ test('an inbox first opened in a background tab is checked once the person looks
   const on = {};
   const sent = [];
   let focused = false;
-  const el = (attrs = {}, kids = {}) => ({ getAttribute: (k) => (k in attrs ? attrs[k] : null), textContent: attrs.text || '', querySelector: (s) => kids[s] || null, querySelectorAll: () => [], isConnected: true });
+  const el = (attrs = {}, kids = {}) => ({ getAttribute: (k) => (k in attrs ? attrs[k] : null), textContent: attrs.text || '', querySelector: (s) => kids[s] || null, querySelectorAll: () => [], isConnected: true, parentElement: { closest: () => null }, getBoundingClientRect: () => ({ width: 0 }) });
   const row = el({}, { 'span[email]': el({ email: 'billing@netflix-billing-update.top', name: 'Netflix', text: 'Netflix' }), '.bog': el({ text: 'Payment declined' }), '.y2': el({ text: '- Update your card' }), '.yW': el() });
   const ctx = {
     window: { addEventListener: (t, f) => { on[`window:${t}`] = f; } },
@@ -264,6 +264,8 @@ test('an inbox first opened in a background tab is checked once the person looks
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
+  ctx.setInterval = () => 1;
+  vm.runInContext(fs.readFileSync(path.join(SRC, 'content', 'handover.js'), 'utf8'), ctx);
   vm.runInContext(src, ctx);
   const run = async () => { while (timers.length) { timers.shift()(); await new Promise((r) => setImmediate(r)); } };
   await new Promise((r) => setImmediate(r)); // The asynchronous opt-in check completes in the background.
