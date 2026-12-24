@@ -379,7 +379,7 @@ const URL_CHECKS = [
     run: ({ brand, p, knowledge }) => {
       if (!brand.inSubdomain && !brand.inDomain) {
         const b = borrowedName(p, brand, knowledge);
-        // An airline app or a cleaning firm may name a page after the service it works with: a note on its own.
+        // A travel tool or a cleaning firm may name a page after the service it works with: a note on its own.
         if (b && b.where === 'front') return (b.strong ? fail : warn)(b.strong ? 42 : 28, `Puts "${b.name}" in front of an unrelated domain`);
       }
       if (!brand.inSubdomain || brand.inDomain) return pass('No planted brand');
