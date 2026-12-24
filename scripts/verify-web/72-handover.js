@@ -9,7 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const { OUT, sleep, result, launch, evalIn, openPage, goto, shot, startServer } = require('./_shared');
-const { tlsServer, loadCompanion, pairedOptions, page, MAIL } = require('./_companion');
+const { tlsServer, loadCompanion, workerTarget, pairedOptions, page, MAIL } = require('./_companion');
 const { create, pageHash, TTL_MS } = require('../../desktop/src/handover');
 
 const HOST = 'www.google.com', GMAIL = 'mail.google.com', OUTLOOK = 'outlook.live.com';
@@ -45,6 +45,8 @@ const inbox = (gmail) => page('Inbox', `<style>
       return { n: g.length, tick: Boolean(g[0] && g[0].dataset.level === 'clear'), bad: r.dataset.bad === 'true', size: m && m.width, end: m && Math.round((q.right - m.left - m.width / 2) * 10) / 10, mid: m && Math.round((m.top + m.height / 2 - q.top - q.height / 2) * 10) / 10, onDate: m && t.top < m.bottom - 3 && t.bottom > m.top + 3 ? Math.round((m.right - t.left) * 10) / 10 : 0 }; };
     window.right = (m) => m.n === 1 && m.tick === !m.bad;
   </script>`);
+
+const right = (m) => m.n === 1 && m.tick === !m.bad;   // the page's own, here too
 
 /** Where the marks stand in a list, through a long scroll and rows reused for other messages, and what the app is told. */
 async function checkInbox({ browser, s, name, url, heard }) {
@@ -204,20 +206,22 @@ async function checkHandover() {
     await sleep(TTL_MS + 500);
     result('handover: switched off, the companion says nothing more', spoke && heard().length === n, { spoke, more: heard().length - n });
 
-    // Another window of the same browser in front, on the same address: the one behind says nothing (two profiles).
+    // Another window in front, on the same address: the one behind says nothing (two profiles). A Chrome without a
+    // screen calls every window focused (run 51660528811), so the companion's worker is given the answer a real one gives.
     await evalIn(browser, opt.sessionId, 'chrome.storage.sync.set({ enabled: true }).then(() => true)');
     await goto(browser, s, url);
     n = heard().length;
     for (let i = 0; i < 100 && heard().length === n; i++) await sleep(100);
     const inFront = heard().length > n;
-    const windows = `chrome.windows.getAll().then((all) => all.map((w) => w.focused))`;
-    const { targetId: other } = await browser.send('Target.createTarget', { url: 'about:blank', newWindow: true });
-    await sleep(1000);
-    const focus = await evalIn(browser, opt.sessionId, windows);
+    const { sessionId: worker } = await browser.send('Target.attachToTarget', { targetId: (await workerTarget(browser, id)).targetId, flatten: true });
+    await evalIn(browser, worker, 'self.realGet = chrome.windows.get, chrome.windows.get = async (...a) => ({ ...(await realGet.apply(chrome.windows, a)), focused: false }), true');
+    await sleep(500);
     n = heard().length;
     await sleep(TTL_MS);
-    result('handover: with another window of the browser in front, the companion in the one behind says nothing', inFront && heard().length === n, { inFront, focus, more: heard().length - n });
-    await browser.send('Target.closeTarget', { targetId: other });
+    const behind = heard().length - n;
+    await evalIn(browser, worker, 'chrome.windows.get = realGet, true');
+    await sleep(3500);
+    result('handover: a companion whose window is not the one in front says nothing, and speaks again once it is', inFront && behind === 0 && heard().length > n, { inFront, behind, again: heard().length - n });
 
     // Email: off until asked for.
     const mailUrl = `https://${GMAIL}/mail/u/0/`;
