@@ -416,6 +416,8 @@ $anchor = $null; $anchorX = 0; $anchorY = 0; $anchorName = ''; $lastDx = 0; $las
 # owed: the last read was made while the page moved (or could not be placed, or the anchor is gone), so one more is due
 # once it rests. Until then the marks go on with the pixels.
 $owed = $false; $banded = $false
+# What the last read took, the list's own scroller (mail), and the results something lay over at the last read at rest.
+$readMs = 0; $scrollEl = $null; $hidden = @{}
 $appCheckFor = [IntPtr]::Zero; $isApp = $false
 $browsers = @('chrome', 'msedge', 'brave', 'opera', 'vivaldi', 'duckduckgo', 'firefox', 'librewolf')
 # A private window, by the words each browser puts in its title, in the languages most people use (English, German,
@@ -560,6 +562,26 @@ function PageAt($before, $after) {
 }
 # The page is still and the browser has had time to say where everything is (at most 516 ms after the last movement in
 # eleven live-e2e runs): from here on its word outranks the pixels' count.
+# The column of links the page is followed by: the one with the widest links at one left edge, which is the results' own.
+# Never a rail of icons or a logo beside it: those stand still while the page scrolls (Google's, until 1.23.1).
+function Column($links) {
+  $g = $links | Group-Object { $_.x } | Sort-Object { ($_.Group | ForEach-Object { $_.w } | Measure-Object -Sum).Sum } | Select-Object -Last 1
+  if ($g) { return $g.Group }
+}
+# What scrolls the message list: the nearest part of the page around a row that can scroll up and down.
+function Scroller($el) {
+  try { for ($i = 0; $el -and $i -lt 15; $i++) { $sp = $null; if ($el.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$sp) -and $sp.Current.VerticallyScrollable) { return $el }; $el = $walker.GetParent($el) } } catch { }
+  return $null
+}
+# How far the page (or list) can still go, in pixels: up and down from here. The marks never go past either end, so a
+# wheel turned where nothing is left to scroll moves nothing. Nothing when the browser does not say.
+function Room($el) {
+  try {
+    $s = $el.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).Current; $h = $el.Current.BoundingRectangle.Height
+    if ($s.VerticallyScrollable -and $s.VerticalViewSize -gt 0) { $all = $h * (100 / $s.VerticalViewSize - 1); $up = $all * $s.VerticalScrollPercent / 100; return @([int]$up, [int]($all - $up)) }
+  } catch { }
+  return $null
+}
 function Resting { $n = [Environment]::TickCount; return ($n - [Glide]::LastMove) -ge 700 -and ($n - [Wheel]::LastWheel) -ge 300 }
 function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Glide]::Enabled = $false } catch { }; $script:owed = $false; $script:hoverEl = $null; $script:hoverTried = ''; $script:hoverAsks = 0; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
 while ($true) {
@@ -639,6 +661,10 @@ while ($true) {
             Shifted $(if (-not [Glide]::Unsure -and [Math]::Abs($readP + $dy - [Glide]::Total) -le 2) { 'sure' })
             # Never more than 5 s between full reads, even on a page that keeps moving by itself.
             if ($until -lt $stillAt -and $stillAt - $loopStart -lt 5000) { $until = $stillAt }
+            # Still scrolling, and new rows have come in: read them now, so they get their marks on the way. The marks on
+            # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most.
+            $sinceRead = [Environment]::TickCount - $readAt
+            if ([Math]::Abs($dy) -ge 40 -and $sinceRead -ge 450 -and $sinceRead -ge 5 * $readMs) { $forceRead = $true; break }
           } else {
             # Half a second after the wheel last turned, the page's place is said again even if it did not move: a
             # wheel turned over something that does not scroll otherwise leaves the marks where the wheel sent them.
@@ -796,7 +822,7 @@ while ($true) {
   }
   $winKey = "$h|$([int]$r.X)|$([int]$r.Y)|$([int]$r.Width)|$([int]$r.Height)|$isPrivate"
   if ($winKey -ne $lastWin) {
-    $lastWin = $winKey; $forceRead = $true; $banded = $false; $changedAt = $tick
+    $lastWin = $winKey; $forceRead = $true; $banded = $false; $scrollEl = $null; $changedAt = $tick
     Write-Output (@{ win = @{ browser = $fname; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; private = [bool]$isPrivate } } | ConvertTo-Json -Compress)
   }
 
@@ -806,7 +832,7 @@ while ($true) {
   $payKind = if ($title -match $payCrypto) { 'crypto' } elseif ($title -match $payGift -and $title -notmatch $payNotGift) { 'gift' } else { '' }
   $key = $fname + '|' + $url + '|' + $pay + '|' + $payKind
   if ($key -ne $last) {
-    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
+    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $scrollEl = $null; $hidden = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
     Write-Output (@{ browser = $fname; url = $url; private = [bool]$isPrivate; search = [bool]($url -match $search); pay = $pay; paykind = $payKind } | ConvertTo-Json -Compress)
   }
 
@@ -886,7 +912,11 @@ while ($true) {
     $scope = $cache.Activate()
     try { $found = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $linkCond) } catch { $found = $null } finally { $scope.Dispose() }
     $list = New-Object System.Collections.ArrayList
-    $firstEl = $null; $covered = 0; $staleRead = $false; $hitBudget = $sw.ElapsedMilliseconds + 150; $reachLeft = 120; $midY = $r.Top + $r.Height / 2
+    # While the page moves, what lies over a link cannot be asked (its answer is for another moment), and titles are
+    # measured only a little: the read has to be quick. A link covered at the last read at rest stays so.
+    $still = Resting; $seenOver = @{}
+    $firstEl = $null; $covered = 0; $staleRead = $false; $hitBudget = $sw.ElapsedMilliseconds + 150; $reachLeft = $(if ($still) { 120 } else { 30 }); $midY = $r.Top + $r.Height / 2
+    $cand = New-Object System.Collections.ArrayList
     if ($found) {
       foreach ($l in $found) {
         if ($list.Count -ge 60) { break }
@@ -898,11 +928,9 @@ while ($true) {
         if ($b.Bottom -lt $r.Top -or $b.Top -gt $r.Bottom) { continue }
         $item = @{ u = $u; x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height }
         # A covered link still says which result its neighbours belong to; the app leaves that result without a mark.
-        if ($sw.ElapsedMilliseconds -lt $hitBudget -and (Covered $l $b)) { $covered++; $item.c = 1; $item.by = $coverHit }
-        # The anchor the page's movement is measured by: the link nearest the middle of the page. The first one was
-        # often a header link (DuckDuckGo's logo) in a bar that hides and comes back while scrolling, so the anchor
-        # moved by itself and threw every mark off.
-        elseif (-not $firstEl -or [Math]::Abs($b.Y - $midY) -lt [Math]::Abs($fy - $midY)) { $firstEl = $l; $fx = [int]$b.X; $fy = [int]$b.Y; $fn = [string]$l.GetCachedPropertyValue($A::NameProperty) }
+        if (-not $still) { if ($hidden[$u]) { $covered++; $item.c = 1; $item.by = $hidden[$u] } }
+        elseif ($sw.ElapsedMilliseconds -lt $hitBudget -and (Covered $l $b)) { $covered++; $item.c = 1; $item.by = $coverHit; $seenOver[$u] = $coverHit }
+        if (-not $item.c) { [void]$cand.Add(@{ el = $l; x = $item.x; y = $item.y; w = $item.w }) }
         # Google's own redirect (/goto?url=...) hides where a result leads. The address it shows under the result's
         # title is part of the link's name, so the name goes along for those links only.
         # What the results page shows for the link (its title, and on Google the address under it): the page's own
@@ -913,12 +941,20 @@ while ($true) {
         [void]$list.Add($item)
       }
     }
-    $sw.Stop()
+    if ($still) { $hidden = $seenOver }
+    # The anchor the page's movement is measured by: the link nearest the middle of the page, of the results' own column.
+    # The first one was often a header link (DuckDuckGo's logo) in a bar that hides and comes back while scrolling, so the
+    # anchor moved by itself and threw every mark off.
+    $column = @(Column $cand)
+    $mid = $column | Sort-Object { [Math]::Abs($_.y - $midY) } | Select-Object -First 1
+    if ($mid) { $firstEl = $mid.el; $fx = $mid.x; $fy = $mid.y; $fn = [string]$firstEl.GetCachedPropertyValue($A::NameProperty) }
+    $sw.Stop(); $readMs = $sw.ElapsedMilliseconds
     $lastCount = $list.Count
     # Whether the page can still scroll up and down ("11"; "01" at its top, "10" at its end, "" when it does not say):
     # a wheel turned toward an end the page has reached moves nothing, and the marks must not move either.
     $ends = ''
     try { $sp = $doc.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).Current; if ($sp.VerticallyScrollable) { $ends = "$([int]($sp.VerticalScrollPercent -gt 0.5))$([int]($sp.VerticalScrollPercent -lt 99.5))" } } catch { $ends = '' }
+    $room = Room $doc
     $sig = (($list | ForEach-Object { "$($_.u)|$($_.x)|$($_.y)|$($_.c)|$($_.tw)" }) -join ';') + "|$ends"
     $at = PageAt $before (AnchorDy)
     $rest = Resting
@@ -927,18 +963,19 @@ while ($true) {
     elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
       if ($rest) { [Glide]::Right($at) }
-      Write-Output (@{ links = @($list); p = $at; rest = [int]$rest; covered = $covered; for = $url; ends = $ends; ms = [int]$sw.ElapsedMilliseconds; wheel = "$([Wheel]::Registered)/$([Wheel]::Seen)/$([Wheel]::Enabled)/$([Wheel]::Msgs)" } | ConvertTo-Json -Compress -Depth 4)
+      Write-Output (@{ links = @($list); p = $at; rest = [int]$rest; covered = $covered; for = $url; ends = $ends; room = $room; ms = [int]$sw.ElapsedMilliseconds; wheel = "$([Wheel]::Registered)/$([Wheel]::Seen)/$([Wheel]::Enabled)/$([Wheel]::Msgs)" } | ConvertTo-Json -Compress -Depth 4)
       # New positions: the anchor starts again from here. The page's own count goes on.
       $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at
       # The band the page is followed by: the left edge of the results' own text (the marks sit to the right of the
       # links, so they are not in it), from the first result down to the bottom of the page.
       # Only while the page rests (or for a page not followed yet): a band moved in the middle of a scroll has no copy to
       # compare with, and the movement of that moment was lost.
-      $bandX = ($list | Where-Object { -not $_.c } | ForEach-Object { $_.x } | Measure-Object -Minimum).Minimum
-      $bandTop = ($list | ForEach-Object { $_.y } | Measure-Object -Minimum).Minimum
-      if ($null -ne $bandX -and $null -ne $bandTop -and ($rest -or -not $banded)) {
+      if ($column.Count -and ($rest -or -not $banded)) {
         $banded = $true
-        $bx = [int][Math]::Max($r.Left, $bandX); $by = [int][Math]::Max($r.Top, $bandTop - 20)
+        # From a little above the first of them, but never less than two thirds of the page: a short band has too few lines
+        # to follow a scroll by.
+        $bandTop = ($column | ForEach-Object { $_.y } | Measure-Object -Minimum).Minimum
+        $bx = [int][Math]::Max($r.Left, $column[0].x); $by = [int][Math]::Max($r.Top, [Math]::Min($bandTop - 20, $r.Top + $r.Height / 3))
         try { [Glide]::Region($bx, $by, [int][Math]::Min(160, $r.Right - $bx), [int]($r.Bottom - $by)) } catch { }
       }
     } elseif ($rest -and ($glideOff -or $moved -or $wasOwed)) { $lastDy = 0; [Glide]::Right($readP); Shifted 'settle' }
@@ -974,7 +1011,14 @@ while ($true) {
         [void]$list.Add(@{ t = $t.Substring(0, [Math]::Min(600, $t.Length)); x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height })
       }
     }
-    $sw.Stop()
+    # The list's own scroller says where the list shows and how far it can go. Found once per page (a few steps up from a
+    # row); none, and the rows on screen have to do.
+    $room = $null; $box = $null
+    if ($firstEl) {
+      if (-not $scrollEl) { $scrollEl = Scroller $walker.GetParent($firstEl) }
+      if ($scrollEl) { try { $box = $scrollEl.Current.BoundingRectangle; $room = Room $scrollEl } catch { $scrollEl = $null; $box = $null } }
+    }
+    $sw.Stop(); $readMs = $sw.ElapsedMilliseconds
     $lastCount = $list.Count
     # Equal-length previews are common when Gmail recycles a row. The digest
     # is only for comparison here and is never written to a file or the pipe.
@@ -993,8 +1037,11 @@ while ($true) {
       # reported off screen), so the visible rows span it. Marks outside it are clipped by the overlay.
       $clipTop = [int]::MaxValue; $clipBottom = 0
       foreach ($it in $list) { if ($it.y -lt $clipTop) { $clipTop = $it.y }; if ($it.y + $it.h -gt $clipBottom) { $clipBottom = $it.y + $it.h } }
+      # A row half under the toolbar gives its whole box, so the rows alone reach too far; the scroller's box does not.
+      # Not a scroller as tall as the page: a toolbar can lie over that one.
+      if ($box -and $list.Count -and -not [double]::IsInfinity($box.Height) -and $box.Height -ge 120 -and $box.Height -lt $r.Height - 20) { $clipTop = [int][Math]::Max($r.Top, $box.Top); $clipBottom = [int][Math]::Min($r.Bottom, $box.Bottom) }
       $clip = if ($list.Count) { @{ top = $clipTop; bottom = $clipBottom } } else { $null }
-      Write-Output (@{ mail = @($list); p = $at; rest = [int]$rest; clip = $clip; for = $url; ms = [int]$sw.ElapsedMilliseconds } | ConvertTo-Json -Compress -Depth 4)
+      Write-Output (@{ mail = @($list); p = $at; rest = [int]$rest; clip = $clip; room = $room; for = $url; ms = [int]$sw.ElapsedMilliseconds } | ConvertTo-Json -Compress -Depth 4)
       $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at
       # The pixels follow the message list itself (its senders' column). Left to the last results page's band, they
       # watched the wrong part of the screen.
@@ -1600,6 +1647,7 @@ function publishMarks() {
     rest: latestLinks.rest,
     clip: latestLinks.clip || null,
     ends: latestLinks.ends || '',
+    room: latestLinks.room || null,
     checking: latestLinks.links.filter((l) => !markFor(verdictKey(l))).length,
     // `k` keeps each mark on its own element in the overlay while results scroll in and out. A hash, so no address
     // reaches the overlay window.
@@ -1607,6 +1655,9 @@ function publishMarks() {
     marks: latestLinks.links.map((l) => ({ x: l.x, y: l.y, w: l.w, h: l.h, tw: l.tw || 0, title: l.title || '', k: markKey(l.u) + (l.instance || ''), row: l.u.startsWith('mail:'), ...(markFor(verdictKey(l)) || { pending: true }) }))
   });
 }
+
+// How far the page (or message list) can still go up and down from here, in pixels, or null when the browser did not say.
+const roomOf = (msg) => (Array.isArray(msg.room) && msg.room.length === 2 && msg.room.every((n) => Number.isFinite(n) && n >= -2) ? { up: Math.max(0, msg.room[0]), down: Math.max(0, msg.room[1]) } : null);
 
 async function onLinks(msg) {
   if (sitePaused()) return;
@@ -1621,7 +1672,7 @@ async function onLinks(msg) {
   // A page read while it was still loading has no results yet: say so again when they arrive, or the log reads
   // "0 results" for a page that is fully marked.
   const arrived = !fresh && latestLinks.links.length === 0 && links.length > 0;
-  latestLinks = { for: msg.for, links, p: msg.p, rest: msg.rest === 1, epoch: ++linkEpoch, ends: /^[01]{2}$/.test(msg.ends) ? msg.ends : '' };
+  latestLinks = { for: msg.for, links, p: msg.p, rest: msg.rest === 1, epoch: ++linkEpoch, ends: /^[01]{2}$/.test(msg.ends) ? msg.ends : '', room: roomOf(msg) };
   if ((fresh || arrived) && !page.private) {
     log(`results page: ${links.length} results on screen, read in ${msg.ms} ms${msg.wheel ? ` (wheel ${msg.wheel})` : ''}`);
     state.lastResults = { count: links.length, ms: msg.ms, at: Date.now() };
@@ -1816,7 +1867,7 @@ async function onMail(msg) {
   const fresh = !latestLinks || latestLinks.for !== msg.for;
   const clip = msg.clip && Number.isFinite(msg.clip.top) && Number.isFinite(msg.clip.bottom) ? { top: msg.clip.top, bottom: msg.clip.bottom } : null;
   const failures = fresh ? 0 : latestLinks.failures || 0;
-  latestLinks = { for: msg.for, links: mailPositions(rows), p: msg.p, rest: msg.rest === 1, clip, epoch: ++linkEpoch, failures };
+  latestLinks = { for: msg.for, links: mailPositions(rows), p: msg.p, rest: msg.rest === 1, clip, room: roomOf(msg), epoch: ++linkEpoch, failures };
   if (fresh && !isPrivate) log(`inbox: ${rows.length} messages on screen, read in ${msg.ms} ms`);
   publishMarks();
   const unique = new Map(rows.map((r) => [r.u, r]));

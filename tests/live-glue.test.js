@@ -130,3 +130,35 @@ test('the pixels keep one count: a moved band is no scroll, a look that fails lo
     [Glide]::Poke(500); [Glide]::Look([int[]]$page[60..659], 10, 80); [Glide]::Real(); [Glide]::Look([int[]]$page[80..679], 10, 80)`).map((l) => JSON.parse(l).px);
   assert.deepEqual(alone.map((p) => [p.p, p.lone]), [[-40, 1], [-60, 1], [-80, undefined]], 'a wheel afterwards explains nothing; the browser\'s own word does');
 });
+
+test('a wheel turned at the end of an inbox moves no mark, and one short of it stops there', () => {
+  const turn = (room) => {
+    const o = overlaySandbox();
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0), room });
+    return Math.min(...o.run(400, (t) => { if (t === 32) o.send('overlay:wheel', { delta: -360 }); }));
+  };
+  assert.equal(turn({ up: 900, down: 0 }), 0, 'the list is at its end');
+  assert.equal(turn({ up: 900, down: 70 }), -70, 'seventy pixels are left');
+  assert.ok(turn(null) < -70, 'without the browser\'s word there is a guess, as before');
+});
+
+test('the page is followed by the results\' own column, never by the rail beside them; a list by its own scroller', WINDOWS, () => {
+  // Google in run 51490622530: a rail of icons at x 10, results at x 88; the tabs row each at its own x.
+  const out = reader(`
+    ${fn('Column')}${fn('Scroller')}${fn('Room')}
+    Add-Type -AssemblyName UIAutomationClient; Add-Type -AssemblyName UIAutomationTypes
+    $l = @(@{x=10;w=53}, @{x=10;w=53}, @{x=10;w=53}, @{x=10;w=53}, @{x=88;w=281}, @{x=88;w=233}, @{x=88;w=262}, @{x=150;w=60}, @{x=620;w=180})
+    "$(@(Column $l).Count) at $(@(Column $l)[0].x)"
+    "$(@(Column @($l[7]))[0].x) $(@(Column @()).Count)"
+    function El($name, $parent, $scrolls) {
+      $e = New-Object psobject -Property @{ Name = $name; Parent = $parent; Scrolls = $scrolls; Current = (New-Object psobject -Property @{ BoundingRectangle = (New-Object psobject -Property @{ Height = 500.0 }) }) }
+      $e | Add-Member ScriptMethod TryGetCurrentPattern { param($p, $o) $o.Value = $this.GetCurrentPattern($p); return $this.Scrolls -ne $null }
+      $e | Add-Member ScriptMethod GetCurrentPattern { param($p) New-Object psobject -Property @{ Current = (New-Object psobject -Property @{ VerticallyScrollable = [bool]$this.Scrolls; VerticalViewSize = 25.0; VerticalScrollPercent = 40.0 }) } }
+      return $e
+    }
+    $walker = New-Object psobject; $walker | Add-Member ScriptMethod GetParent { param($e) $e.Parent }
+    $page = El 'page' $null $true; $list = El 'list' $page $true; $table = El 'table' $list $false; $row = El 'row' $table $null
+    (Scroller $walker.GetParent($row)).Name
+    "$(Room $list) [$(Room $table)]"`);
+  assert.deepEqual(out, ['3 at 88', '150 0', 'list', '600 900 []']);
+});

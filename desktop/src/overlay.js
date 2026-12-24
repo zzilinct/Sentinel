@@ -234,7 +234,7 @@ function titleWidth(title, w, h, column = false) {
 }
 
 /** Marks beside results. Positions arrive in screen pixels and leave relative to the overlay. */
-function setMarks({ marks, checking, epoch, p, rest, clip, ends }) {
+function setMarks({ marks, checking, epoch, p, rest, clip, ends, room }) {
   if (!area) return;
   const local = marks.map((m) => ({
     x: (m.x - area.x) / scale,
@@ -255,7 +255,7 @@ function setMarks({ marks, checking, epoch, p, rest, clip, ends }) {
     dryRun(`marks: ${local.length} (${local.filter((m) => m.badge).length} flagged, ${local.filter((m) => m.pending).length} waiting), ${inside} inside the page area; first at ${Math.round(local[0].x)},${Math.round(local[0].y)}`);
   }
   const band = clip ? { top: (clip.top - area.y) / scale, bottom: (clip.bottom - area.y) / scale } : null;
-  send('overlay:marks', { marks: local, checking: checking || 0, epoch: epoch || 0, p: place(p), rest: Boolean(rest), clip: band, ends: /^[01]{2}$/.test(ends) ? ends : '', level: marksLevel });
+  send('overlay:marks', { marks: local, checking: checking || 0, epoch: epoch || 0, p: place(p), rest: Boolean(rest), clip: band, ends: /^[01]{2}$/.test(ends) ? ends : '', room: room ? { up: room.up / scale, down: room.down / scale } : null, level: marksLevel });
 }
 
 /** Marks beside links changed: the marks already on screen follow it at once. */

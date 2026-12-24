@@ -624,9 +624,17 @@
   // does not scroll): until the browser says otherwise, notches that way are not predicted at all.
   var stuckDir = 0;
   var ends = '';           // from the last read: can the page scroll up, and down ('1'/'0' each; '' unknown)
+  // The lowest and highest P the page (or message list) can be at, when the browser said how far it can go. Nothing drawn
+  // passes them; a page that does (more results came in) has them forgotten until the next read.
+  var limits = null;
+  function within(y) { return limits ? Math.min(limits.high, Math.max(limits.low, y)) : y; }
+  function heard(y) { if (limits && Math.abs(within(y) - y) > 2) limits = null; }
   function ease(u) { u = Math.min(1, Math.max(0, u)); return 1 - Math.pow(1 - u, 3); }
   // The page said at its last read whether it can scroll this gesture's way ('1'), or not ('0'), or nothing ('').
-  function roomFor(g) { return ends.charAt(g.dir < 0 ? 1 : 0); }
+  function roomFor(g) {
+    if (limits) return (g.dir < 0 ? g.base - limits.low : limits.high - g.base) > 2 ? '1' : '0';
+    return ends.charAt(g.dir < 0 ? 1 : 0);
+  }
   function gestureY(now) {
     var steps = gesture.steps;
     var i = 0;
@@ -642,12 +650,12 @@
       var cap = room === '0' || gesture.dir === stuckDir ? 0 : 2 * perNotch;
       var held = cap ? cap * Math.tanh(y / cap) : 0;
       gesture.held = y - held;
-      return gesture.base + held;
+      return within(gesture.base + held);
     }
     // Confirmed (or the page says there is room): what was held back is let out smoothly, never in one jump.
     if (!gesture.freedAt) gesture.freedAt = now;
     var u = Math.min(1, (now - gesture.freedAt) / RELEASE_MS);
-    return gesture.base + y - gesture.held * (1 - u * u * (3 - 2 * u));
+    return within(gesture.base + y - gesture.held * (1 - u * u * (3 - 2 * u)));
   }
   function kick() { if (!raf) { frameAt = performance.now() - 8; raf = requestAnimationFrame(frame); } }
   // The page's own pixels (overlay:px), a frame after each movement, from whatever moved it. While they come they are
@@ -663,6 +671,7 @@
     // reader's settle.
     if (p.lone) { setMoving(true); if (tracing) console.log('P ' + now.toFixed(1) + ' ' + p.dy + ' lone'); return; }
     pxAt = now;
+    heard(p.p);
     gesture = null;
     goal.y = p.p;
     show(p.p);
@@ -698,6 +707,7 @@
     var now = performance.now();
     if (Math.abs(p.p - report.y) > 2) stuckDir = 0;
     report = { y: p.p, at: now };
+    heard(p.p);
     // settle: a read made after the pixels moved found every link where it was, so they saw a repaint, not a scroll. That
     // outranks the pixels, however recent (run 44409921454: one 45 ms after them left the marks a row low). sure: the
     // browser and the pixels say the same.
@@ -793,6 +803,7 @@
       goal.x = 0;
       setShift(0, shiftY);
       if (known) report.y = base;
+      limits = known && p.room ? { low: base - p.room.down, high: base + p.room.up } : null;
     }
     list.forEach(function (m) { m.y -= base; });   // from the screen to the page
     place(list, moving);
