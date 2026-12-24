@@ -247,6 +247,7 @@ function setMarks({ marks, checking, epoch, p, rest, clip, ends, room }) {
     reason: m.reason || '',
     pending: Boolean(m.pending),
     row: Boolean(m.row),
+    ahead: Boolean(m.ahead),
     tw: m.row ? 0 : m.tw > 0 ? m.tw / scale : titleWidth(m.title, m.w / scale, m.h / scale, marks.some((o) => o !== m && o.x === m.x && o.w === m.w && o.title !== m.title)),
     k: String(m.k || '').slice(0, 24)
   }));
@@ -296,6 +297,13 @@ function wheel({ delta, t }) {
   if (win && !win.isDestroyed() && ready) win.webContents.send('overlay:wheel', { delta, t: typeof t === 'number' ? t : null });
 }
 
+/** The left button is held and the pointer is at x, y (screen pixels), or it was let go there (up): a scrollbar may be dragged. */
+function grab({ x, y, t, up }) {
+  if (!area || dryRun) return;
+  if (process.env.SENTINEL_OVERLAY_TRACE) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `G ${Date.now()} ${t} ${x} ${y}${up ? ' up' : ''}\n`); } catch { /* best effort */ } }
+  if (win && !win.isDestroyed() && ready) win.webContents.send('overlay:grab', { x: x / scale, y: y / scale, t: typeof t === 'number' ? t : null, up: Boolean(up) });
+}
+
 /** Made again over the page area it was last over (its page process ended). Resolves true when there was one. */
 function revive() {
   if (win && !win.isDestroyed()) win.destroy();
@@ -311,4 +319,4 @@ function destroy() {
   win = null;
 }
 
-module.exports = { titleWidth, init, handle, revive, setWindow, isFullscreen, sweep, setVerdict, setPage, setPaused, setPay, setLook, setMarks, setMarksLevel, shift, wheel, pixels, keyboard, destroy, setKeyHint: (words) => { keyHint = words; }, setDryRun: (logger) => { dryRun = logger || null; } };
+module.exports = { titleWidth, init, handle, revive, setWindow, isFullscreen, sweep, setVerdict, setPage, setPaused, setPay, setLook, setMarks, setMarksLevel, shift, wheel, pixels, grab, keyboard, destroy, setKeyHint: (words) => { keyHint = words; }, setDryRun: (logger) => { dryRun = logger || null; } };

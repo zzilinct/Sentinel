@@ -34,6 +34,23 @@ further away, other folders and other tabs are not read, no message is opened, a
 load more). The rows go to the app's own server on `127.0.0.1` (`/api/v1/live/email`), are checked and discarded
 (`onMail` and `Near` in `desktop/src/watch.js`). If you set a server address of your own, they go to that server.
 
+On a search results page the app reads each result's address, title and place: the ones on screen, and those the page has
+already loaded in the same column up to one screen above and below, so their marks are ready when the page scrolls
+(those on screen first; results further away are not read, nothing is opened, and the page is never scrolled or made to
+load more). The ones off screen get the quick check on `127.0.0.1` only: no registry is asked about them, and they are
+not counted or kept in the history until they come on screen (`Next` and `checkAhead` in `desktop/src/watch.js`). They
+use no live-scanning minute that a result on screen has not already used.
+
+Also read on the computer and never sent or kept: while a results page or an inbox with marks is in front, a strip of
+the page 160 pixels wide (the left edge of the results, from the top of the page; in an inbox, the senders' side of the
+list), copied about 8 times a second, once a second when nobody touches the mouse or keyboard, and up to about 100 times
+a second while the page scrolls or a mouse button is held. Each row of it becomes one brightness number at once, to tell
+how far the page moved. The rows the results page's search box stands in are left out of the copy; its place is asked
+when the page stands still, so a box that moves with the page can cross the strip during a scroll. Suggestions that open
+under the search box are not cut from the strip, and nothing is cut when the browser does not tell Sentinel where the
+box is; whatever the strip takes in then is, as above, only compared in memory and never kept or sent (`Glide` in
+`desktop/src/watch.js`).
+
 Never sent from the Windows app: page contents, what you type, chat messages, texts, emails, screenshots, file
 contents, clipboard text, your history, the addresses you visit (outside delicate scanning's site name), crash
 reports or analytics. There are none of the last two. The app never opens a suspicious page from your computer

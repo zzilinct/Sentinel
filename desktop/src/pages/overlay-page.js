@@ -690,6 +690,12 @@
     turn(t, notches);
     kick();
   }
+  function onGrab(p) {
+    var t = here(p.t);
+    model.grab(t, p.x, p.y);
+    if (p.up) model.release(t);
+    kick();
+  }
   function follow(p) {
     var now = performance.now(), t = here(p.t), s = model.scroll();
     heard(p.p);
@@ -755,7 +761,8 @@
     document.documentElement.style.setProperty('--clip', c ? 'inset(' + Math.max(0, snap(c.top)) + 'px 0 ' + Math.max(0, snap(window.innerHeight - c.bottom)) + 'px 0)' : 'none');
   }
   function shows(y) { return !clip || (y >= clip.top && y <= clip.bottom); }
-  function inView(m) { return !m.row || shows(m.y + m.h / 2 + shiftY); }
+  // A message counts once its row shows, and so does a result that was read before it was in view.
+  function inView(m) { return !(m.row || m.ahead) || shows(m.y + m.h / 2 + shiftY); }
   // Marks beside links changed in Settings: the marks on screen now follow it at once, without waiting for a read.
   api.on('overlay:level', function (p) { marksLevel = (p && p.marks) || 'all'; place(current, true); });
   api.on('overlay:marks', function (p) {
@@ -788,6 +795,7 @@
     // keeping marks on their results, not a decorative animation, and jumping is what looks broken.
     if (current.length && p && typeof p.p === 'number') follow(p);
   });
+  api.on('overlay:grab', function (p) { if (current.length && p) onGrab(p); });
   api.on('overlay:wheel', function (p) { if (current.length && p) onWheel(p); });
   api.on('overlay:px', function (p) { if (current.length && p && typeof p.p === 'number') onPixels(p); });
   // Before you pay: the words come from the scanner (plain text), or null when the page in front is not such a checkout.

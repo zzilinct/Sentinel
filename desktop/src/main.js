@@ -2301,6 +2301,7 @@ async function boot() {
     onMarks: (m) => { handover.marks(m.marks); overlay.setMarks(m); },
     onShift: (s) => overlay.shift(s),
     onWheel: (w) => overlay.wheel(w),
+    onGrab: (g) => overlay.grab(g),
     onPixels: (p) => overlay.pixels(p),
     onLog: (text) => appendLog('watch.log', `${new Date().toISOString()} # ${text}`),
     // A short on-disk trail of what live scanning checked, for the person to read. Private windows never reach here.

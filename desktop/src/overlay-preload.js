@@ -3,7 +3,7 @@
  * panel is under it, and one of the panel's few actions (overlay.js checks who is asking and which action). */
 const { contextBridge, ipcRenderer } = require('electron');
 
-const CHANNELS = ['overlay:watching', 'overlay:sweep', 'overlay:verdict', 'overlay:marks', 'overlay:shift', 'overlay:wheel', 'overlay:px', 'overlay:pay', 'overlay:clear',
+const CHANNELS = ['overlay:watching', 'overlay:sweep', 'overlay:verdict', 'overlay:marks', 'overlay:shift', 'overlay:wheel', 'overlay:grab', 'overlay:px', 'overlay:pay', 'overlay:clear',
   'overlay:page', 'overlay:paused', 'overlay:open', 'overlay:close', 'overlay:look', 'overlay:level'];
 
 contextBridge.exposeInMainWorld('sentinelOverlay', {

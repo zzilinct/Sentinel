@@ -44,9 +44,10 @@ test('the reader only works on a browser that is in front and in use, and reads 
   // What it asks Windows for: the address (Value), rectangles, and whether a link is on screen. Never text.
   // The one screen copy: the page follower's band, reduced at once to a brightness number per row (privacy policy).
   const outside = s.replace(/public class Glide \{[\s\S]*?\n\}\n/, '');
-  assert.ok(!/TextPattern|HelpText|LegacyIAccessible|Clipboard|CopyFromScreen|Screenshot/i.test(outside), 'no page text, no clipboard, no screenshots');
-  assert.equal((s.match(/CopyFromScreen/g) || []).length, 1, 'the follower copies the band in one place only');
-  assert.ok(/CopyFromScreen[\s\S]{0,800}p\[i\] = s;[\s\S]{0,200}return p;/.test(s), 'and keeps only the row numbers');
+  assert.ok(!/TextPattern|HelpText|LegacyIAccessible|Clipboard|CopyFromScreen|BitBlt|GetDC|Screenshot/i.test(outside), 'no page text, no clipboard, no screenshots');
+  assert.doesNotMatch(s, /CopyFromScreen/, 'which cannot leave the search box out');
+  assert.equal((s.match(/ = GetDC\(/g) || []).length, 1, 'the follower copies the band in one place only');
+  assert.ok(/ = GetDC\([\s\S]{0,1100}p\[i\] = s;[\s\S]{0,400}return p;/.test(s), 'and keeps only the row numbers');
   // Names are read in two places only: the message rows of a webmail inbox, which the inbox itself displays, and the
   // links of a search results page (the titles the search engine shows), inside the results-page block.
   const mailBlock = s.indexOf('if ($needRead -and $url -match $mail)');
@@ -56,7 +57,7 @@ test('the reader only works on a browser that is in front and in use, and reads 
   // And a box's own label on a page the app flagged ("Did you type anything?"): is it made for a card number.
   const flagBlock = s.indexOf('# The flagged page: another site');
   const flagEnd = s.indexOf('$isPrivate = $title -match $private');
-  const allowed = (i) => i > mailBlock || (i > searchBlock && i < mailBlock) || (i > flagBlock && i < flagEnd) || s.slice(Math.max(0, i - 60), i).includes('rowCache') || s.slice(Math.max(0, i - 80), i).includes('$cache.Add($VP::ValueProperty);') || s.slice(Math.max(0, i - 60), i).includes('$editCache.Add($A::IsPasswordProperty);');
+  const allowed = (i) => i > mailBlock || (i > searchBlock && i < mailBlock) || (i > flagBlock && i < flagEnd) || /\$wordCache\.Add\(\$A::$|\$c\.GetCachedPropertyValue\(\$A::$/.test(s.slice(Math.max(0, i - 60), i)) || s.slice(Math.max(0, i - 80), i).includes('$linkCache.Add($VP::ValueProperty);') || s.slice(Math.max(0, i - 60), i).includes('$editCache.Add($A::IsPasswordProperty);');
   assert.ok(flagBlock > 0 && flagEnd > flagBlock);
   assert.ok(names.every(allowed), 'names are read only for a webmail inbox, a results page\'s links and a flagged page\'s boxes');
   // Private windows are recognised by their title, in many languages. No \b: .NET's word boundary sits after an
@@ -884,7 +885,8 @@ test('marks move with the wheel the moment it turns, and only while there are ma
 test('a movement only the pixels saw is undone: once the page is still, the marks are where its links are', () => {
   const s = watch._test.SCRIPT;
   assert.ok(s.includes('$needRead = $forceRead -or $moved -or $glideOff'), 'pixels the links never followed: read again at once');
-  assert.equal((s.match(/\} elseif \(\$rest -and \(\$glideOff -or \$moved -or \$wasOwed\)\) \{ \$lastDy = 0; \[Glide\]::Right\(\$readP\); Shifted 'settle' \}/g) || []).length, 2, 'results pages and inboxes both say where the links really are');
+  assert.match(s, /if \(\$rest -and \(\$glideOff -or \$moved -or \$wasOwed\)\) \{ \$script:lastDy = 0; \[Glide\]::Right\(\$readP\); Shifted 'settle' \}/);
+  assert.equal((s.match(/\} else \{ SameAgain \}/g) || []).length, 2, 'results pages and inboxes both say where the links really are');
   assert.match(s, /if \(\$list\.Count -and \(\$rest -or -not \$banded\)\) \{ \$banded = \$true; try \{ \[Glide\]::Region\(\[int\]\$list\[0\]\.x/, 'an inbox is followed by its own message list');
   // The trace records where the marks came to rest: the last F line says one place twice.
   const still = overlaySandbox({ trace: true });
@@ -973,7 +975,7 @@ test('pixels that move with no wheel, touchpad or button behind them do not carr
   assert.ok(aside.every(Boolean), 'they stepped aside until the reader spoke');
   const s = read('desktop/src/watch.js');
   assert.match(s, /if \(caused\) Poke\(400\); else \{ lone = true; Watch\(400\); \}/, 'a run with nothing behind it is lone');
-  assert.match(s, /public static void Real\(\) \{ lone = false; Poke\(450\); \}/, 'the browser\'s own positions end it');
+  assert.match(s, /\[Glide\]::Real\(\$readP \+ \$dy\)/, 'the browser\'s own positions end it, when they are about that run (tests/live-glue.test.js)');
   const { repaint } = require('../scripts/marks-at-rest.js');
   assert.equal(repaint('K 911 203 x\n# inbox repaint one row up\nP 1000 50 -40\nF 4 -31.6 -40.0\nF 5 -40.0 -40.0\nS 1880 930 0 settle\n').followed, 40, 'live-e2e sees marks that rode the pixels');
 });
@@ -1261,7 +1263,7 @@ test('a page left still with nobody at the mouse or keyboard is looked at far le
   // 1.21.3: the rest ends the moment anyone touches the mouse or keyboard (Windows' last-input time, every 40 ms), not up to a second later.
   assert.ok(SCRIPT.includes('if (!woken && Quiet) Rest(Math.Max(1, rest)); else if (rest > 0) wake.WaitOne(rest);'));
   assert.match(SCRIPT, /static void Rest\(int ms\) \{[\s\S]*?wake\.WaitOne\(Math\.Min\(40, left\)\)[\s\S]*?if \(SW\.IdleMs\(\) < 10000\) \{ Watch\(500\);[\s\S]*?return; \}/);
-  assert.ok(SCRIPT.includes('static void Watch(int ms) { int u = Environment.TickCount + ms; if (u - Until > 0) Until = u; wake.Set(); }'));
+  assert.ok(SCRIPT.includes('static void Watch(int ms) { int u = Environment.TickCount + ms; if (u - Until > 0) Until = u; if (System.Threading.Thread.CurrentThread != self) wake.Set(); }'));
   assert.ok(SCRIPT.includes('wake.WaitOne(enabled ? 40 : System.Threading.Timeout.Infinite);'));
   assert.doesNotMatch(SCRIPT, /Thread\.Sleep\(40\)/);
 });

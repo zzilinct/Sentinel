@@ -79,8 +79,10 @@ add-on involved:
   add-on to install and nothing to pair. `desktop/src/watch.js` asks Windows,
   through the accessibility interface screen readers use, for the address of
   the page in front, where that page is on screen, and on a results page the
-  addresses of the links on screen and where they are. It reads addresses only:
-  never page text, form fields or anything typed, and it takes no screenshots.
+  addresses, titles and places of the links on screen and of those the page
+  already holds in the same column up to one screen above and below. It reads
+  no other page text, no form fields and nothing typed, and it takes no
+  screenshots.
 - **Two speeds.** *Fast* is the threat lists, the checklist and the comparison
   with known scams: about a millisecond an address, so marks appear about a
   second after a search (most of that second is the browser finishing the page).

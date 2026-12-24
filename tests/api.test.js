@@ -258,6 +258,11 @@ test('pro plan: research + virus & malware on link scans, 40/week, 4 h delicate 
   assert.equal(live.data.live.usedMinutes, 1);
 
   const kept = (await c.get('/api/v1/account/history')).data.items.length;
+  // A result just out of view: a quick answer, and nothing kept or counted for it.
+  const next = await c.post('/api/v1/live/batch', { urls: ['https://paypa1-unseen-login.com/'], mode: 'delicate', ahead: true });
+  assert.ok(next.data.byUrl['https://paypa1-unseen-login.com/'].threats.scam.badge);
+  assert.equal(next.data.researched, false, 'no registry is asked about a site nobody has looked at');
+  assert.equal((await c.get('/api/v1/account/history')).data.items.length, kept);
   const email = await c.post('/api/v1/live/email', { emails: [{ key: 'm1', from: 'PayPal <help@paypa1-secure-login.com>', subject: 'Verify now', body: 'Verify your account https://paypa1-secure-login.com/' }] });
   assert.equal(email.status, 200);
   assert.ok(['likely', 'confirmed'].includes(email.data.results[0].verdict.threats.scam.level));

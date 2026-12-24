@@ -155,6 +155,9 @@ $moves = [ordered]@{
   'turn mid scroll'  = @{ before = { Notches 3 60 }; go = { Notches 6 45; Notches 5 45 120 } }
   'scrollbar drag'   = @{ go = { [K]::SetCursorPos($s[0], $s[1]) | Out-Null; [K]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); for ($k = 1; $k -le 50; $k++) { [K]::SetCursorPos($s[0], $s[1] + 2 * $k) | Out-Null; [K]::mouse_event(1, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 16 }; [K]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) } }
   'Page Down'        = @{ go = { [K]::Tap(0x22); Start-Sleep -Milliseconds 900; [K]::Tap(0x22) } }
+  'Page Up'          = @{ before = { [K]::Tap(0x22); Start-Sleep 1; [K]::Tap(0x22); Start-Sleep 1; [K]::Tap(0x22) }; go = { [K]::Tap(0x21); Start-Sleep -Milliseconds 900; [K]::Tap(0x21) } }
+  'Space'            = @{ go = { [K]::Tap(0x20); Start-Sleep -Milliseconds 900; [K]::Tap(0x20) } }
+  'Page Down held'   = @{ go = { for ($k = 0; $k -lt 6; $k++) { [K]::Tap(0x22); Start-Sleep -Milliseconds 33 } } }
   'touchpad steps'   = @{ go = { Notches 80 12 -15 } }
   'after a rest'     = @{ rest = 13; go = { Notches 3 120 } }
   'long scroll'      = @{ go = { Notches 40 60 } }
@@ -218,7 +221,7 @@ Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAc
 [K]::SetAnimations($false); Say "Windows' animation effects: $([K]::Animations())" | Out-Null
 Stop-Process -Name Sentinel -Force -ErrorAction SilentlyContinue; Start-Sleep 3
 Start-Process $exe -ArgumentList '--hidden'; Start-Sleep 40
-GluePage 'results, animations off' 'http://www.google.test/search/?q=library&bar=sticky' @('fast burst', 'one notch', 'Page Down')
+GluePage 'results, animations off' 'http://www.google.test/search/?q=library&bar=sticky' @('fast burst', 'one notch', 'Page Down', 'Page Up', 'Space', 'Page Down held')
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 foreach ($s in $web, $inboxServer) { if ($s) { Stop-Process -Id $s.Id -Force -ErrorAction SilentlyContinue } }
 

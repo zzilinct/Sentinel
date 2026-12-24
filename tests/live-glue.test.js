@@ -127,8 +127,17 @@ test('the pixels keep one count: a moved band is no scroll, a look that fails lo
     $r = New-Object Random 7
     $page = [int[]](1..900 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
     [Glide]::Look([int[]]$page[0..599], 10, 80); [Glide]::Look([int[]]$page[40..639], 10, 80)
-    [Glide]::Poke(500); [Glide]::Look([int[]]$page[60..659], 10, 80); [Glide]::Real(); [Glide]::Look([int[]]$page[80..679], 10, 80)`).map((l) => JSON.parse(l).px);
-  assert.deepEqual(alone.map((p) => [p.p, p.lone]), [[-40, 1], [-60, 1], [-80, undefined]], 'a wheel afterwards explains nothing; the browser\'s own word does');
+    [Glide]::Poke(500); [Glide]::Look([int[]]$page[60..659], 10, 80); [Glide]::Real(-14); [Glide]::Look([int[]]$page[80..679], 10, 80)`).map((l) => JSON.parse(l).px);
+  assert.deepEqual(alone.map((p) => [p.p, p.lone]), [[-40, 1], [-60, 1], [-80, undefined]], 'a wheel afterwards explains nothing; the browser\'s own word, while the same run goes on, does');
+  // Rows repainted in place (40 px by the pixels, none by the browser), and a scroll 200 ms later: the browser's word is
+  // about the scroll. Only a place it agrees with ends the doubt.
+  const twice = reader(`
+    $r = New-Object Random 7
+    $page = [int[]](1..900 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
+    [Glide]::Look([int[]]$page[0..599], 10, 80); [Glide]::Look([int[]]$page[40..639], 10, 80); Start-Sleep -Milliseconds 200
+    [Glide]::Poke(5000); [Glide]::Real(-10); [Glide]::Look([int[]]$page[60..659], 10, 80); [Glide]::Real(-20); [Glide]::Look([int[]]$page[80..679], 10, 80)
+    [Glide]::Real(-80); [Glide]::Look([int[]]$page[90..689], 10, 80)`).map((l) => JSON.parse(l).px);
+  assert.deepEqual(twice.map((p) => [p.p, p.lone]), [[-40, 1], [-60, 1], [-80, 1], [-90, undefined]], 'until 1.23.2 the marks came back 40 px off here');
 });
 
 test('a wheel turned at the end of an inbox moves no mark, and one short of it stops there', () => {
@@ -235,6 +244,40 @@ test('the rows an inbox holds ready are read one screen each way at most, and on
   assert.doesNotMatch(script, /ScrollIntoView|\.SetScrollPercent|\.ScrollVertical|\.Scroll\(|\.Realize\(|\.Invoke\(|\.Select\(/, 'nothing is scrolled, loaded or opened');
 });
 
+test('only the rows to check are asked for their words: on screen, or one screen of the list away; never the rest of the page', WINDOWS, () => {
+  const from = script.indexOf('    $list = New-Object System.Collections.ArrayList; $off =');
+  const loops = script.slice(from, script.indexOf('    $sw.Stop(); $readMs', from));
+  const out = reader(`
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+    $A = [System.Windows.Automation.AutomationElement]
+    $asked = New-Object System.Collections.ArrayList; $moveBy = 0
+    $wordCache = 'words'
+    ${fn('Words')}
+    ${fn('Near')}
+    function Scroller { 'the list' | Add-Member -PassThru NoteProperty Current (New-Object PSObject -Property @{ BoundingRectangle = (New-Object System.Windows.Rect 184, 144, 820, 560) }) }
+    function Room { @(0, 5000) }
+    $walker = New-Object PSObject | Add-Member -PassThru ScriptMethod GetParent { 'parent' }
+    function Row($i, $x, $y, $hidden) {
+      $o = New-Object PSObject -Property @{ i = $i; hidden = $hidden; at = (New-Object System.Windows.Rect $x, $y, 800, 40) }
+      $o | Add-Member ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::IsOffscreenProperty) { $this.hidden } elseif ($p -eq $A::BoundingRectangleProperty) { $this.at } else { throw 'its words came unasked' } }
+      $o | Add-Member -PassThru ScriptMethod GetUpdatedCache { param($c)
+        [void]$asked.Add($this.i)
+        $w = New-Object PSObject -Property @{ i = $this.i; at = (New-Object System.Windows.Rect $this.at.X, ($this.at.Y + $moveBy), 800, 40) }
+        $w | Add-Member -PassThru ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::BoundingRectangleProperty) { $this.at } else { "Sender $($this.i), a subject and a preview" } } }
+    }
+    $r = New-Object System.Windows.Rect 0, 80, 1024, 640; $scrollEl = $null; $lastDy = 0
+    # 200 rows of one list, 14 of them in view, and another list (a folder's) hidden beside it.
+    $rows = @(0..199 | ForEach-Object { $y = 144 + ($_ - 60) * 40; Row $_ 184 $y ($y -lt 144 -or $y -ge 704) }) + @(0..9 | ForEach-Object { Row (900 + $_) 10 (704 + $_ * 40) $true })
+    ${loops}
+    "$($list.Count) $($ahead.Count) $(($asked | Measure-Object -Minimum).Minimum)-$(($asked | Measure-Object -Maximum).Maximum) $($asked.Count) $torn"
+    $asked.Clear(); $moveBy = 100
+    ${loops}
+    "$($asked.Count) $torn"`);
+  assert.deepEqual(out, ['14 28 46-87 42 False', '1 True'], '14 in view and 14 each way of 210; a row that has moved since its place was asked ends the read');
+  assert.doesNotMatch(script, /\$rowCache\.Add\(\$A::NameProperty\)/);
+  assert.match(script, /if \(\$torn\) \{ \$at = \$null \}\n/, 'and such a read is not used');
+});
+
 test('rows waiting outside the list are checked after those on screen, and count only once they scroll in', async () => {
   const file = path.join(__dirname, '../desktop/src/watch.js');
   const m = new (require('module'))(file, module);
@@ -268,6 +311,82 @@ test('rows waiting outside the list are checked after those on screen, and count
   assert.equal(marks.filter((x) => x.badge).length, 0);
 });
 
+test('a result read before it is in view is not counted in the corner until it scrolls in', () => {
+  const o = overlaySandbox();
+  const rows = [0, 1, 2, 3].map((i) => ({ k: `r${i}`, x: 88, y: 100 + i * 100, w: 300, h: 27, badge: i === 3 ? 'red' : null, kind: 'scam', label: '', reason: '', ahead: i > 1 }));
+  o.send('overlay:page', { host: 'duckduckgo.com', search: true });
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: rows, clip: { top: 80, bottom: 280 } });
+  o.run(200);
+  const before = o.words();
+  assert.doesNotMatch(before, /flagged/, before);
+  o.send('overlay:marks', { epoch: 2, p: -200, rest: true, marks: rows.map((r) => ({ ...r, y: r.y - 200 })), clip: { top: 80, bottom: 280 } });
+  o.run(600);
+  assert.match(o.words(), /1 flagged/);
+});
+
+test('results: only links in view, or in the results\' column up to one screen away, are asked for their address and words', WINDOWS, () => {
+  const from = script.indexOf('    $list = New-Object System.Collections.ArrayList\n    # While the page moves, what lies over');
+  const loops = script.slice(from, script.indexOf('    $sw.Stop(); $readMs', from));
+  assert.ok(from > 0);
+  const out = reader(`
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+    $A = [System.Windows.Automation.AutomationElement]; $VP = [System.Windows.Automation.ValuePattern]
+    $asked = New-Object System.Collections.ArrayList; $linkCache = 'address and words'; $hidden = @{}
+    ${fn('Column')}${fn('Next')}
+    function Resting { $true }; function BarBottom { 80 }; function Covered { $false }; function TitleReach { 200 }
+    function Link($i, $x, $y) {
+      $o = New-Object PSObject -Property @{ i = $i; hidden = ($y -lt 60 -or $y -ge 680); at = (New-Object System.Windows.Rect $x, $y, 300, 27) }
+      $o | Add-Member ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::IsOffscreenProperty) { $this.hidden } elseif ($p -eq $A::BoundingRectangleProperty) { $this.at } else { throw 'its address or words came unasked' } }
+      $o | Add-Member -PassThru ScriptMethod GetUpdatedCache { param($c)
+        [void]$asked.Add($this.i)
+        New-Object PSObject -Property @{ i = $this.i; at = $this.at } | Add-Member -PassThru ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::BoundingRectangleProperty) { $this.at } elseif ($p -eq $VP::ValueProperty) { "https://site$($this.i).example/" } else { "Title $($this.i)" } } }
+    }
+    $r = New-Object System.Windows.Rect 0, 80, 1024, 600; $sw = [Diagnostics.Stopwatch]::StartNew()
+    # A result every 100 px down a long page, 6 of them in view; a rail and a hidden menu at another left edge.
+    $found = @(0..59 | ForEach-Object { Link $_ 88 (100 + ($_ - 30) * 100) }) + @(0..4 | ForEach-Object { Link (900 + $_) 600 (700 + $_ * 30) })
+    ${loops}
+    "$(($list | ForEach-Object { $_.u -replace '\\D' }) -join ',') | $(($ahead | ForEach-Object { $_.u -replace '\\D' }) -join ',')"
+    "$($asked -join ',')"
+    "$($fn) $(@($ahead | Where-Object { $_.a -eq 1 -and $_.n -and $_.tw -eq 200 }).Count)"`);
+  assert.deepEqual(out, ['30,31,32,33,34,35 | 24,25,26,27,28,29,36,37,38,39,40,41', '30,31,32,33,34,35,24,25,26,27,28,29,36,37,38,39,40,41', 'Title 33 12'],
+    'those in view first, six above and six below of 65, and the page is followed by one in view');
+  assert.doesNotMatch(script, /\$cache\.Add\(\$(VP|A)::(Value|Name)Property\)/);
+});
+
+test('results just out of view get their marks ready after those in view, with no registry asked, nothing counted, and no minute of their own', async () => {
+  const file = path.join(__dirname, '../desktop/src/watch.js');
+  const m = new (require('module'))(file, module);
+  m.filename = file; m.paths = module.paths;
+  m._compile(`${fs.readFileSync(file, 'utf8')}\nmodule.exports = { onLinks, use: (o) => { opts = o; }, counts: () => state.counts };`, file);
+  const asked = [], said = [], now = Date.now;
+  let clock = 30 * 60000 + 5000;
+  Date.now = () => clock;
+  try {
+    m.exports.use({ log() {}, settings: () => ({}), onMarks: (p) => said.push(p), api: async (_url, body) => {
+      asked.push({ hosts: body.urls.map((u) => new URL(u).hostname).join(), ahead: body.ahead === true, quick: body.quick === true });
+      return { mode: 'fast', byUrl: Object.fromEntries(body.urls.map((u) => [u, { overall: { badge: /bad/.test(u) ? 'red' : null, label: 'x' }, threats: {}, reasons: [] }])) };
+    } });
+    const names = ['one', 'two', 'three', 'bad', 'five', 'six'];
+    // Two in view, the rest below; read again after a scroll of `at` px.
+    const read = (at, upTo = 6) => ({ for: 'https://duckduckgo.com/?q=x', p: at, rest: 1, clip: { top: 100, bottom: 300 }, room: [-at, 2000 + at], links: names.slice(0, upTo).map((n, i) => ({ u: `https://${n}.example/`, x: 88, y: 100 + i * 100 + at, w: 300, h: 27, n, ...(100 + i * 100 + at >= 300 || 100 + i * 100 + at < 100 ? { a: 1 } : {}) })) });
+    await m.exports.onLinks(read(0, 4));
+    assert.deepEqual(asked, [{ hosts: 'one.example,two.example', ahead: false, quick: false }, { hosts: 'three.example,bad.example', ahead: true, quick: true }]);
+    assert.deepEqual(m.exports.counts(), { checked: 2, flagged: 0 });
+    assert.equal(said[0].checking, 2);
+    assert.deepEqual(said.at(-1).marks.map((x) => [x.y, x.badge, x.ahead]), [[100, null, false], [200, null, false], [300, null, true], [400, 'red', true]]);
+    // A minute later, nothing new in view: those now just outside are not asked about, or they would use a minute of their own.
+    clock += 60000; asked.length = 0;
+    await m.exports.onLinks(read(0));
+    assert.deepEqual(asked, []);
+    // Scrolled in: shown at once, and checked and counted as any other, which is what uses the minute, now as before.
+    said.length = 0;
+    await m.exports.onLinks(read(-200));
+    assert.equal(said[0].marks.find((x) => x.y === 200).badge, 'red', 'the mark was ready');
+    assert.deepEqual(asked, [{ hosts: 'three.example,bad.example', ahead: false, quick: false }, { hosts: 'five.example,six.example', ahead: true, quick: true }]);
+    assert.deepEqual(m.exports.counts(), { checked: 4, flagged: 1 });
+  } finally { Date.now = now; }
+});
+
 test('a mark made ready outside the list stays under its edge, uncounted and without a tip, until its row scrolls in', () => {
   const o = overlaySandbox();
   const rows = Array.from({ length: 24 }, (_, i) => ({ k: `m${i}`, row: true, x: 0, y: 100 + i * ROW, w: 800, h: ROW, badge: SCAM.has(i) ? 'red' : null, kind: 'scam', label: '', reason: '' }));
@@ -295,6 +414,72 @@ test('a read is still placed when the row that was followed now holds another em
   assert.match(script, /-and \[string\]\$anchor\.Current\.Name -cne \$anchorName\) \{/, 'and its new place is never said as the page\'s');
 });
 
+test('rows drawn again in place are followed on: the read that finds nothing new still takes a new row to follow', WINDOWS, () => {
+  const out = reader(`
+    ${fn('Shifted')}
+    ${fn('SameAgain')}
+    $anchor = $null; $firstEl = 'the new row'; $fx = 12; $fy = 340; $fn = 'its words'; $anchorX = 12; $anchorY = 340; $anchorName = 'its words'; $lastDx = 3; $lastDy = -40; $readP = 5000
+    $rest = $true; $glideOff = $false; $moved = $false; $wasOwed = $true
+    SameAgain; "$anchor $anchorY $lastDx $lastDy $([Glide]::Total)"
+    $firstEl = 'another'; $wasOwed = $false; SameAgain; "$anchor"
+    $anchor = $null; $rest = $false; $lastDy = -40; SameAgain; "$anchor $lastDy"`);
+  assert.match(out[0], /"p":5000,.*"settle":1/);
+  assert.deepEqual(out.slice(1), ['the new row 340 0 0 5000', 'the new row', 'another 0'], 'one that is still there is kept');
+  assert.equal(script.match(/\} else \{ SameAgain \}/g).length, 2, 'results and messages alike');
+});
+
+test('marks that stepped aside are not left away by a wheel turned just before the reader\'s word reached them', () => {
+  // The reader's own line, run with a page at rest: what it says half a second after that wheel.
+  const line = /\n\s*(Shifted \$\(if \(\(Resting\)[^\n]*)\n/.exec(script);
+  assert.ok(line, 'said again after a wheel');
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0), room: { up: 0, down: 2000 } });
+  o.send('overlay:px', { dy: -40, p: -40, lone: true });
+  assert.equal(o.stepAside(), true);
+  const told = [];
+  o.run(1500, (t) => {
+    if (t === 704) o.send('overlay:wheel', { delta: -120, t: 704 });
+    if (t === 720) o.send('overlay:shift', { dx: 0, p: 0, t: 700, settle: true });
+    if (t === 1232) o.send('overlay:shift', { dx: 0, p: 0, t: 1230, settle: / 'settle' \}\)$/.test(line[1]) });
+  }, (t) => { if (t > 1260) told.push(o.stepAside(), wrong(o, 0).length); });
+  assert.ok(told.every((v) => !v), 'back, and in place');
+});
+
+test('Page Down with animations off: one jump, the browser\'s word for a page step and a page that stands bring the marks back (2.2 s in run 51667690883)', WINDOWS, () => {
+  const out = reader(`
+    ${fn('Jumped')}
+    $r = New-Object Random 7
+    $page = [int[]](1..4000 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
+    $box = -1
+    function At($y) { $a = [int[]]$page[$y..($y + 635)]; if ($box -ge 0) { for ($i = $box; $i -lt $box + 44; $i++) { $a[$i] = 60000 } }; return $a }
+    function Look($y) { [Glide]::Look((At $y), 10, 80) }
+    # A press: looked at every 20 ms from the jump on; when is the browser's word taken?
+    function Press($places, [int]$dy) {
+      [Glide]::Poke(60000)
+      foreach ($y in $places) { Look $y; if (Jumped $dy) { return 'too soon' }; Start-Sleep -Milliseconds 20 }
+      for ($i = 0; $i -lt 14; $i++) { if (Jumped $dy) { return 'taken' }; Look $places[-1]; Start-Sleep -Milliseconds 20 }
+      return 'not taken'
+    }
+    $pageStep = 556; $farEnds = @(0, 1900); $readP = 0
+    function Again { [Glide]::Right(0); [Glide]::Look((At 100), 11, 80); Look 100; Look 100 }
+    Again; "a step down: $(Press @(656) -556)"
+    [Glide]::Right(-556); Look 656; Look 656; "and it is followed on: $([Glide]::Unsure) $([Glide]::Total)"; Look 696; "$([Glide]::Total)"
+    Again; "a word 40 px short of a step: $(Press @(656) -516)"
+    Again; "the page's end: $(Press @(2000) -1900)"
+    $box = 80; Again; [Glide]::Poke(60000); Look 656; $box = 14; "the search box left out at another place from the next look on: $(Press @(656) -556)"; $box = -1
+    Again; "rows swapped, no link moved: $(Press @(2300) 0)"
+    Again; "rows swapped, then swapped back: $(Press @(2300, 1500) 0)"
+    Again; "a key held down: $(Press @(656, 1212) -556)"
+    Again; "a smooth scroll too fast to follow: $(Press @(900, 1500, 2100, 656) -556)"
+    $pageStep = 0; $farEnds = $null; Again; "nothing known of the page: $(Press @(656) -556)"`).filter((l) => !l.startsWith('{'));
+  assert.deepEqual(out, ['a step down: taken', 'and it is followed on: False -556', '-596', 'a word 40 px short of a step: not taken', 'the page\'s end: taken',
+    'the search box left out at another place from the next look on: taken', 'rows swapped, no link moved: not taken', 'rows swapped, then swapped back: not taken', 'a key held down: not taken', 'a smooth scroll too fast to follow: not taken', 'nothing known of the page: not taken']);
+  // A held key repeats about every 33 ms. Only a key alone loses the page at once, which cannot be made here: by its text.
+  assert.match(script, /if \(bw != w \|\| bh != h\) prev = null;/, 'a new place for the search box starts nothing over');
+  assert.match(script, /jumps == 1 && Environment\.TickCount - jumpAt >= 60/);
+  assert.match(script, /if \(Jumped \$dy\) \{ \[Glide\]::Right\(\$readP \+ \$dy\); Shifted 'sure' \}/, 'and the overlay shows them on that word (follow)');
+});
+
 test('a result that has just left the view keeps its mark for the way back, unless the page around it changed', () => {
   const { stillNear } = require('../desktop/src/watch.js')._test;
   const clip = { top: 100, bottom: 600 };
@@ -305,12 +490,19 @@ test('a result that has just left the view keeps its mark for the way back, unle
   assert.deepEqual(stillNear(was, [], { for: 'g', p: -40, clip }), [], 'in view and no longer read: gone from the page');
   assert.deepEqual(stillNear(was, [], { for: 'g', p: -1200, clip }), [], 'further than a screen away');
   assert.deepEqual(stillNear(was, now(300), { for: 'other', p: -250, clip }), []);
+  // Something opened below the last result in view: nothing both reads hold has moved, but the page is taller.
+  const page = { ...was, room: { up: 0, down: 2000 } };
+  const read = (room, rest) => stillNear(page, now(300), { for: 'g', p: -250, clip, rest, room }).length;
+  assert.equal(read([250, 1750], 1), 2, 'as tall as it was');
+  assert.equal(read([250, 2050], 1), 0, 'and 300 px taller: until 1.23.2 a scam mark could come in beside another result');
+  assert.equal(read(null, 1), 0, 'no height given and one result in common: no proof at rest');
+  assert.equal(read(null, 0), 2, 'while it scrolls, the next read at rest will tell');
 });
 
 test('a bar that slides back in counts as whole from its first picture, and goes as before', WINDOWS, () => {
   const out = reader(`
     [Glide]::NewPage($true)
-    function See($rows) { (@($rows) | ForEach-Object { [Glide]::Learn($_, $false); [Glide]::Top }) -join ' ' }
+    function See($rows) { (@($rows) | ForEach-Object { [Glide]::Learn($_, $false, $true); [Glide]::Top }) -join ' ' }
     See 64, 64
     See 40, 12, 0, 0
     See 24, 43, 54, 60, 58
@@ -320,6 +512,191 @@ test('a bar that slides back in counts as whole from its first picture, and goes
   assert.deepEqual(out, ['64 64', '64 12 12 0', '64 64 64 64 64', '64 0', '24 43'], 'nothing is guessed on a page whose bar has not been seen whole');
 });
 
+test('the rows the search box stands in are never copied, and say nothing about the bar around them', WINDOWS, () => {
+  const out = reader(`
+    Add-Type -AssemblyName System.Drawing
+    # In place of the screen: a red picture.
+    Add-Type -Namespace T -Name Gdi -MemberDefinition '[DllImport("gdi32.dll")] public static extern IntPtr CreateCompatibleDC(IntPtr h); [DllImport("gdi32.dll")] public static extern IntPtr SelectObject(IntPtr d, IntPtr o); [DllImport("gdi32.dll")] public static extern bool DeleteDC(IntPtr d);'
+    $from = New-Object System.Drawing.Bitmap 200, 300; $f = [System.Drawing.Graphics]::FromImage($from); $f.Clear([System.Drawing.Color]::Red); $f.Dispose()
+    $dc = [T.Gdi]::CreateCompatibleDC([IntPtr]::Zero); [void][T.Gdi]::SelectObject($dc, $from.GetHbitmap())
+    $to = New-Object System.Drawing.Bitmap 160, 200, ([System.Drawing.Imaging.PixelFormat]::Format32bppRgb); $g = [System.Drawing.Graphics]::FromImage($to)
+    [Glide]::Copy($g, $dc, 10, 20, 160, 200, 30, 70)
+    (0, 29, 30, 69, 70, 199 | ForEach-Object { $to.GetPixel(80, $_).R }) -join ' '
+    $to = New-Object System.Drawing.Bitmap 160, 200, ([System.Drawing.Imaging.PixelFormat]::Format32bppRgb); $g = [System.Drawing.Graphics]::FromImage($to)
+    [Glide]::Copy($g, $dc, 10, 20, 160, 200, 0, 0); "$($to.GetPixel(80, 50).R)"
+    [void][T.Gdi]::DeleteDC($dc)
+    # A page that moved 30 px under nothing: with the box's rows left out, no bar is seen; with a real one below them, it is.
+    $n = [Reflection.BindingFlags]'NonPublic,Static'; $r = New-Object Random 7
+    $page = [int[]](1..900 | ForEach-Object { 20000 + $r.Next(0, 90000) })
+    [Glide].GetField('hole0', $n).SetValue($null, 20); [Glide].GetField('hole1', $n).SetValue($null, 60)
+    function At($y, $bar) { $a = [int[]]$page[$y..($y + 599)]; for ($i = 0; $i -lt $bar; $i++) { $a[$i] = 1000 * $i }; for ($i = 20; $i -lt 60; $i++) { $a[$i] = 5 }; return $a }
+    "$([Glide]::Bar((At 100 0), (At 130 0), 30)) $([Glide]::Bar((At 100 73), (At 130 73), 30))"
+    # Told where the bar ends before the band has its place (the first results page of a session, 80 px down the screen).
+    [Glide]::NewPage($true); [Glide]::Whole(144); [Glide]::Look((At 100 0), 10, 80); [Glide]::Look((At 100 0), 10, 80); [Glide]::Learn(64, $false, $true); "$([Glide]::Top)"`);
+  assert.deepEqual(out, ['255 255 0 0 255 255', '255', '0 73', '144'], 'until 1.23.2 the last was 224');
+  const { SCRIPT: s } = require('../desktop/src/watch.js')._test;
+  assert.match(s, /\[Glide\]::Without\(\[int\]\[Math\]::Floor\(\$er\.Top\), \[int\]\[Math\]::Ceiling\(\$er\.Bottom\)\)/);
+  assert.match(s, /\$top = if \(\$still -or -not \$banded\) \{ BarBottom \}/, 'known before the first copy');
+});
+
+test('a header that shrinks to a bar is only as tall as it still is, and its edge is seen although the box was left out elsewhere', WINDOWS, () => {
+  // The stand-in results page at its top, then from the first notch: a header of 139 px whose lower 73 px stay, white, with
+  // the search box in it and a line at its foot. The box's rows are left out where it stood at the last read: 80 to 124.
+  const out = reader(`
+    $n = [Reflection.BindingFlags]'NonPublic,Static'; $r = New-Object Random 7
+    [Glide].GetField('hole0', $n).SetValue($null, 80); [Glide].GetField('hole1', $n).SetValue($null, 124)
+    $page = [int[]](1..1200 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 30000) } else { 90000 } })
+    function At($y) {
+      $a = [int[]]$page[$y..($y + 599)]
+      for ($i = 0; $i -lt 73; $i++) { $a[$i] = if ($i -eq 72) { 70000 } elseif ($i -ge 14 -and $i -lt 58) { 20000 + 1100 * $i } else { 90000 } }
+      for ($i = 80; $i -lt 124; $i++) { $a[$i] = $a[79] }
+      return $a
+    }
+    $edges = foreach ($d in 3, 8, 15, 26, 40, 60, -8, -26, -60) { [Glide]::Bar((At 200), (At (200 + $d)), $d) }
+    "$edges"
+    [Glide]::NewPage($true); [Glide]::Whole(219); [Glide]::Look((At 200), 10, 80); [Glide]::Learn(73, $false, $false); "$([Glide]::Top)"
+    [Glide]::Whole(153); [Glide]::Learn(0, $true, $false); [Glide]::Learn(0, $false, $true); [Glide]::Learn(0, $false, $true); [Glide]::Learn(20, $false, $true); "$([Glide]::Top)"`);
+  // Blank rows of the page just under it can pass for its own; its line can look like the page's text (one row too few).
+  assert.ok(out[0].split(' ').every((e) => e >= 72 && e <= 80), out[0]);
+  assert.deepEqual(out.slice(1), ['153', '153'], 'not 219, where it ended at the page\'s top');
+  assert.match(script, /-and \$er\.Bottom -gt \$r\.Top -and \$er\.Bottom -le \$third\) \{ \$low = \[int\]\$er\.Bottom; \[Glide\]::Whole\(\$low\) \}/, 'and it is asked again where its top has gone');
+});
+
+test('a look that cannot be lined up does not cancel the wait before the next one', WINDOWS, () => {
+  const out = reader(`
+    $n = [Reflection.BindingFlags]'NonPublic,Static'; $r = New-Object Random 3
+    $wake = [Glide].GetField('wake', $n).GetValue($null)
+    function Band { [int[]](1..600 | ForEach-Object { $r.Next(0, 90000) }) }
+    $self = [Glide].GetField('self', $n); if ($self) { $self.SetValue($null, [System.Threading.Thread]::CurrentThread) }
+    [Glide]::Poke(700); [void]$wake.WaitOne(0); $until = [Glide]::Until; Start-Sleep -Milliseconds 350
+    [Glide]::Look((Band), 0, 0); [Glide]::Look((Band), 0, 0)
+    "$($wake.WaitOne(0)) $([Glide]::Until -gt $until)"
+    if ($self) { $self.SetValue($null, $null) }
+    [Glide]::Poke(700); "$($wake.WaitOne(0))"`);
+  assert.deepEqual(out, ['False True', 'True'], 'watched for longer, and still paced; anyone else wakes it');
+});
+
+test('on a screen at 150% every place the reader says reaches the marks in the overlay\'s own pixels', () => {
+  const Module = require('module'), load = Module._load, sent = {};
+  class Window {
+    constructor() {
+      this.webContents = { on() {}, once: (n, f) => f(), setWindowOpenHandler() {}, send: (channel, p) => { sent[channel] = p; } };
+      for (const k of ['setIgnoreMouseEvents', 'setSkipTaskbar', 'setMenu', 'on', 'loadFile', 'showInactive', 'destroy']) this[k] = () => {};
+      this.isDestroyed = () => false; this.isVisible = () => true;
+      this.setBounds = (b) => { this.b = b; }; this.getBounds = () => this.b;
+    }
+  }
+  const electron = { BrowserWindow: Window, ipcMain: { on() {}, handle() {} }, screen: {
+    screenToDipRect: (w, r) => ({ x: r.x / 1.5, y: r.y / 1.5, width: r.width / 1.5, height: r.height / 1.5 }),
+    getDisplayMatching: () => ({ bounds: { x: 0, y: 0, width: 5000, height: 5000 } }) } };
+  const file = require.resolve('../desktop/src/overlay.js');
+  let overlay;
+  delete require.cache[file];
+  Module._load = (req, ...rest) => (req === 'electron' ? electron : load(req, ...rest));
+  try { overlay = require(file); } finally { Module._load = load; delete require.cache[file]; }
+  overlay.setWindow({ x: 300, y: 150, w: 1500, h: 900, browser: 'chrome', private: false });
+  overlay.setMarks({ marks: [{ x: 450, y: 300, w: 900, h: 60, row: true, badge: 'red' }, { x: 450, y: 1200, w: 900, h: 40, ahead: true, badge: 'red' }], epoch: 1, p: -600, rest: true, clip: { top: 240, bottom: 1050 }, ends: '11', room: { up: 600, down: 3000 } });
+  const m = sent['overlay:marks'];
+  assert.deepEqual(m.marks.map((x) => x.ahead), [false, true]);
+  assert.deepEqual([m.marks[0].x, m.marks[0].y, m.marks[0].w, m.marks[0].h], [100, 100, 600, 40]);
+  assert.deepEqual([m.p, m.room, m.clip], [-400, { up: 400, down: 2000 }, { top: 60, bottom: 600 }]);
+  overlay.pixels({ dy: -30, p: -630, t: 5, took: 1, top: 255 });
+  assert.deepEqual([sent['overlay:px'].dy, sent['overlay:px'].p, sent['overlay:px'].top], [-20, -420, 70], 'and the bar\'s edge counts from the overlay\'s top');
+  overlay.shift({ dx: 0, dy: -30, p: -660, t: 6 });
+  assert.equal(sent['overlay:shift'].p, -440);
+  overlay.grab({ x: 1500, y: 600, t: 7 });
+  assert.deepEqual([sent['overlay:grab'].x, sent['overlay:grab'].y], [1000, 400]);
+});
+
+test('a read at rest puts the count right, one in mid scroll does not, and nothing of a page or window place stays for the next', WINDOWS, () => {
+  // The reader's own lines, from the count of a read to its anchor, for results and for messages.
+  const part = (from, to, after = 0) => { const a = script.indexOf(from, after), b = script.indexOf(to, a); assert.ok(a > 0 && b > a, from); return script.slice(a, b + to.length); };
+  const results = part('    $at = PageAt $before (AnchorDy)', '\n    } else { SameAgain }', script.indexOf('$url -match $search) {\n    $sw'));
+  const mail = part('    $at = PageAt $before (AnchorDy)', '\n    } else { SameAgain }', script.indexOf('$url -match $mail) {\n    $sw'));
+  assert.notEqual(results, mail);
+  const run = (block) => `
+    foreach ($standing in $true, $false) {
+      [Glide]::Right(0); $lastLinks = ''; $sig = 'new'
+      [void]$(${'\n'}${block}${'\n'})
+      "$([Glide]::Total)"
+    }`;
+  const out = reader(`
+    $sw = [Diagnostics.Stopwatch]::StartNew(); $r = New-Object PSObject -Property @{ X = 0; Y = 80; Left = 0; Right = 1000; Top = 80; Bottom = 680; Width = 1000; Height = 600 }
+    $list = New-Object System.Collections.ArrayList; $ahead = @(); $column = @(); $top = 80; $box = $null; $fb = $null; $torn = $false; $url = 'x'; $room = $null
+    function PageAt { -300 }; function AnchorDy { 0 }; function Resting { $standing }; function SameAgain { }
+    ${run(results)}
+    ${run(mail)}
+    function Reset {
+      foreach ($n in 'known', 'hidden') { Set-Variable $n @{ old = 1 } -Scope Script }
+      foreach ($n in 'scrollEl', 'barEl', 'boxEl') { Set-Variable $n 'the old one' -Scope Script }
+      $script:barTries = 3; $script:banded = $true; [Glide]::Whole(500); [Wheel]::Over(1, 1, 1, 1)
+    }
+    function State { "$($known.Count) $($hidden.Count) [$scrollEl$barEl$boxEl] $barTries $banded $([Wheel]::Turns(900, 900))" }
+    $search = 'x'; $tick = 1
+    $winKey = 'moved'; $lastWin = 'before'; Reset
+    [void]$(${'\n'}${part('  if ($winKey -ne $lastWin) {', '\n  }\n')}${'\n'}); State
+    $key = 'new'; $last = 'old'; Reset
+    [void]$(${'\n'}${part('  if ($key -ne $last) {', '\n  }\n')}${'\n'}); State`);
+  assert.deepEqual(out, ['-300', '0', '-300', '0', '0 1 [] 0 False True', '0 0 [] 0 False True'], 'covered results are kept when only the window moved');
+});
+
+test('a wheel turned after a read at rest was made is not undone by it, and one from the page before moves nothing', () => {
+  for (const late of ['read', 'word']) {
+    const o = overlaySandbox();
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0), room: { up: 0, down: 2000 } });
+    const seen = o.run(1200, (t) => {
+      if (t === 608) o.send('overlay:wheel', { delta: -120, t: 608 });
+      if (t === 720 && late === 'word') o.send('overlay:shift', { dx: 0, p: 0, t: 600, settle: true });
+      if (t === 720 && late === 'read') o.send('overlay:marks', { epoch: 2, p: 0, rest: true, marks: inbox(0), room: { up: 0, down: 2000 } });
+    });
+    const before = seen[43], after = seen[47];   // 704 and 768 ms
+    assert.ok(before < -5 && after < before, `${late}: the marks go on, ${before} then ${after}`);
+  }
+  // Turned while nobody could say whether the page scrolls: kept until something moves, but not for another page.
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0) });
+  let next = [];
+  o.run(900, (t) => {
+    if (t === 304) o.send('overlay:wheel', { delta: -360, t: 304 });
+    if (t === 320) { o.send('overlay:clear'); o.send('overlay:marks', { epoch: 3, p: 0, rest: false, marks: inbox(0) }); }
+    if (t === 336) o.send('overlay:px', { dy: -4, p: -4, t: 336 });
+    if (t === 368) o.send('overlay:px', { dy: 0, p: -4, t: 368 });
+  }, () => next.push(o.marks()[0].y));
+  assert.ok(Math.max(...next) - Math.min(...next) < 12, `three notches of the last page: ${Math.max(...next) - Math.min(...next)} px`);
+});
+
+test('a wheel turned beside the message list or the page is not taken for a scroll of it', WINDOWS, () => {
+  const at = (x, y) => `[Wheel]::Turns(${x}, ${y})`;
+  const out = reader(`
+    "$(${at(5000, 5000)})"
+    [Wheel]::Over(184, 144, 300, 560)
+    "$(${at(300, 400)}) $(${at(496, 400)}) $(${at(700, 400)}) $(${at(300, 100)}) $(${at(300, 704)}) $(${at(20, 400)})"
+    [Glide]::NewPage($true); "$(${at(700, 400)})"`);
+  assert.deepEqual(out, ['True', 'True True False False False False', 'True'], 'no box yet; the list and its scrollbar, and not the reading pane; a new page');
+  assert.match(script, /if \(\(flags & 0x0400\) != 0 && Turns\(\)\) \{\s+short delta = [^\n]+\s+LastWheel = [^\n]+\s+Glide\.Poke\(700\);/, 'neither said nor counted as the cause of a movement');
+  assert.match(script, /\[Wheel\]::Over\(\[int\]\$r\.X, \[int\]\$r\.Y, \[int\]\$r\.Width, \[int\]\$r\.Height\)/);
+  assert.match(script, /\[Wheel\]::Over\(\[int\]\$wx\.X, \[int\]\$clipTop, \[int\]\$wx\.Width, \[int\]\(\$clipBottom - \$clipTop\)\)/);
+});
+
 test('a read in the middle of a scroll starts right after a step of the browser\'s rows, or after the last one', () => {
   assert.match(script, /\$now - \$lastMoveAt\s+if \(\[Math\]::Abs\(\$dy\) -ge 40 -and \(\$sinceStep -lt 10 -or \$sinceStep -ge 200\) -and \$sinceRead -ge 250 /);
+});
+
+test('a dragged scrollbar reaches the marks from the mouse, and the button is only heard while marks are on screen', () => {
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0) });
+  let page = 0;
+  const off = [];
+  // 3 px of pointer a frame, 30 px of page two frames later; every other frame is seen, as on the runner.
+  o.run(900, (t) => {
+    const k = Math.min(30, t / 16);
+    if (t <= 480) o.send('overlay:grab', { x: 990, y: 100 + 3 * k, t, up: t === 480 });
+    const now = -30 * Math.max(0, k - 2);
+    if (t % 32 === 0 && now !== page) { o.send('overlay:px', { dy: now - page, p: now, t }); page = now; }
+    if (t === 544) o.send('overlay:px', { dy: 0, p: page, t });
+  }, (t) => { if (t > 160 && t < 480) off.push(Math.abs(o.marks()[0] ? at0(o) + 30 * (t / 16 - 2 + 25 / 16) : 0)); });
+  function at0(s) { return s.marks()[0].y - 9; }
+  off.sort((a, b) => a - b);
+  assert.ok(off[off.length >> 1] <= 12, `${off[off.length >> 1]} px off in the middle case`);
+  assert.match(script, /if \(m\.Msg == 0x00FF && Enabled\)[\s\S]*if \(\(flags & 0x0001\) != 0 \|\| pulling\) Pull\(\(flags & 0x0002\) == 0\);/);
 });

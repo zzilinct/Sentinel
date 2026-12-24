@@ -121,3 +121,54 @@ test('turning back: a copy made on the way down does not throw the marks up (run
   }
   assert.ok(m.at(344) <= -480, `the page stands at -500, the marks at ${m.at(344)}`);
 });
+
+// A page 60 times a second that follows a pointer `late` ms after it, looked at every 31 ms; each copy is `old` ms behind
+// the screen, as measured in the drags of runs 51677008167 and 51677020618 (15 to 22 ms). pull(t): where the pointer is; page(y): where that puts the page.
+function pullAlong(m, pull, page, { end, held = end, late = 30, old = 16, x = () => 0 }) {
+  const events = [], rows = [], shown = (t) => Math.round(page(pull(Math.floor(t / FRAME) * FRAME - late), Math.floor(t / FRAME) * FRAME));
+  for (let t = 0; t <= held; t += 8) events.push([t + 1, () => m.grab(t, x(t), Math.round(pull(t)))]);
+  events.push([held + 2, () => m.release(held)]);
+  let last = 0, going = false;
+  for (let t = 5; t < end + 500; t += 31) { const y = shown(t - old); if (y !== last || going) events.push([t + 3, () => m.sample(t, y)]); going = y !== last; last = y; }
+  events.sort((a, b) => a[0] - b[0]);
+  for (let t = 0; t < end + 500; t += FRAME) { while (events.length && events[0][0] <= t) events.shift()[1](); rows.push({ t, drawn: m.at(t), page: shown(t + 25) }); }
+  return rows;
+}
+const hand = (t) => (t < 0 ? 0 : t > 1200 ? 120 : 60 * (1 - Math.cos(t / 1200 * Math.PI)));
+
+test('a dragged scrollbar: the marks follow the pointer once its first copies say how far it moves the page', () => {
+  const rows = pullAlong(ScrollModel(), hand, (y) => -15 * Math.round(y), { end: 1200 });
+  const going = rows.filter((r) => r.t > 350 && r.t < 1200).map((r) => Math.abs(r.drawn - r.page)).sort((a, b) => a - b);
+  assert.ok(middle(going) <= 10, `${middle(going)} px off in the middle case (44 px in runs 51667679367 and 51667690883)`);
+  assert.ok(rows.filter((r) => r.t > 1400).every((r) => r.drawn === -1800), 'and it ends where the page does');
+});
+
+test('a dragged scrollbar: a read in the middle, and a page that hangs for a moment, do not lose the pointer (runs 51671347713 and 51671358068)', () => {
+  // The marks were drawn 16 px past the last copy for the rest of the drag: the pointer no longer counted.
+  const off = (page, opts, read) => {
+    const m = ScrollModel(), sample = m.sample;
+    m.sample = (t, y) => { sample(t, y); if (read && t > read) { read = 0; m.rest(y); } };
+    const rows = pullAlong(m, hand, page, { end: 1200, ...opts });
+    return middle(rows.filter((r) => r.t > 500 && r.t < 1200).map((r) => Math.abs(r.drawn - r.page)).sort((a, b) => a - b));
+  };
+  const along = (y) => -15 * Math.round(y);
+  assert.ok(off(along, {}, 200) <= 12, `read at 200 ms: ${off(along, {}, 200)}`);
+  const hangs = (y, t) => along(t < 300 || t > 380 ? y : hand(270));
+  assert.ok(off(hangs, {}) <= 12, `hung at 300 ms: ${off(hangs, {})}`);
+  assert.ok(off(hangs, { late: 26 }) <= 12, `and where the ratio stopped fitting for a while: ${off(hangs, { late: 26 })}`);
+});
+
+test('a held button that is no scrollbar moves nothing: selected text, a pointer that strays, a page at its end', () => {
+  // Selecting text down to the edge of the page, which then scrolls at its own pace: drawn as without the pointer.
+  const alone = (page, pull, opts) => { const m = ScrollModel(); m.grab = m.release = () => {}; return pullAlong(m, pull, page, opts).map((r) => r.drawn); };
+  const select = (y, t) => (t < 600 ? 0 : -(t - 600) * 0.4);
+  const steady = (t) => Math.max(0, t) * 0.4;
+  assert.deepEqual(pullAlong(ScrollModel(), steady, select, { end: 1200 }).map((r) => r.drawn), alone(select, steady, { end: 1200 }));
+  // Too far to the side: Windows puts the page back where it was.
+  const back = (y, t) => (t < 632 ? -15 * Math.round(y) : 0);
+  assert.equal(pullAlong(ScrollModel(), hand, back, { end: 1200, x: (t) => (t > 600 ? 150 : 0) }).filter((r) => r.t > 720).every((r) => r.drawn === 0), true);
+  // The page is at its end and the pointer goes on.
+  const ends = pullAlong(ScrollModel(), hand, (y) => Math.max(-600, -15 * Math.round(y)), { end: 1200 });
+  assert.ok(ends.filter((r) => r.page === -600 && Math.abs(r.drawn + 600) > 20).length <= 6);
+  assert.ok(ends.filter((r) => r.t > 800).every((r) => r.drawn === -600));
+});

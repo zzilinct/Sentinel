@@ -342,7 +342,10 @@ function register(router) {
     const isPrivate = body.private === true;
     // `quick`: the first pass of a delicate scan. It is answered from the lists and the checklist alone (a few ms),
     // so marks appear at once; the researched pass follows and refines them. Both count as the same delicate minute.
-    const research = mode === 'delicate' && plan.features.liveResearch && !isPrivate && body.quick !== true;
+    const research = mode === 'delicate' && plan.features.liveResearch && !isPrivate && body.quick !== true && body.ahead !== true;
+    // `ahead`: results the page holds just out of view. Quick checks only, and kept out of the person's history and
+    // totals: nobody has seen them. In view, each is asked for again as any other.
+    const unseen = body.ahead === true;
     const started = Date.now();
     // What the results page showed for each address (its title, the search), and a hovered link's words: read, never
     // kept, never for a private window.
@@ -354,10 +357,10 @@ function register(router) {
       }
     }
     const verdicts = await engine.scanUrls(urls, {
-      userId: user.id, planId: plan.id, research, budgetMs: DELICATE_BUDGET_MS, threats: ALL, mode: 'live', detail: 'compact', recordFlagged: !isPrivate, hints
+      userId: user.id, planId: plan.id, research, budgetMs: DELICATE_BUDGET_MS, threats: ALL, mode: 'live', detail: 'compact', recordFlagged: !isPrivate && !unseen, hints
     });
     // Counted once per link: a delicate scan's quick first pass is followed by the researched one. Never a private window.
-    if (!isPrivate && body.quick !== true) countLive(user.id, verdicts);
+    if (!isPrivate && !unseen && body.quick !== true) countLive(user.id, verdicts);
     const byUrl = {};
     for (const v of verdicts) byUrl[v.requested] = v;
     sendJson(res, 200, { byUrl, mode, fellBack, researched: research, tookMs: Date.now() - started, live: liveUsage(user, plan), lookRev: lookRev(user) });
