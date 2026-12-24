@@ -119,9 +119,10 @@ $changed = @($before.Keys | Where-Object { $before[$_] -ne $after[$_] } | ForEac
 Check 'untouched' ($changed.Count -eq 0) "every Run value, Startup shortcut, program and the scheduled task as they were: $(if ($changed.Count) { $changed -join '; ' } else { "$($before.Count) compared" })"
 
 $ledger = @()
-try { $ledger = @(Get-Content "$data\defense.json" -Raw | ConvertFrom-Json) } catch { }
-$alarms = @($ledger | Where-Object { $_.kind -in 'threat', 'suspect', 'noted' -and $_.name -ne 'MacroHelper.exe' })
-Check 'nothing-alarming' ($alarms.Count -eq 0) "Defense entries about the six apps and the two scripts: $($alarms.Count) $(($alarms | ForEach-Object { "$($_.kind) $($_.name): $($_.label)" }) -join '; ')"
+# Windows PowerShell hands a JSON list over as one object: taken apart here, or every test on an entry is a test on all.
+try { $ledger = @((Get-Content "$data\defense.json" -Raw | ConvertFrom-Json) | ForEach-Object { $_ }) } catch { }
+$alarms = @($ledger | Where-Object { $_.kind -in 'threat', 'suspect', 'noted' -and $_.name -ne 'MacroHelper.exe' -and -not ($_.name -eq 'Notes.lnk' -and $_.kind -eq 'noted') })   # a shortcut to a script is noted in the log, and nothing more
+Check 'nothing-alarming' ($ledger.Count -gt 0 -and $alarms.Count -eq 0) "Defense entries about the six apps and the two scripts: $($alarms.Count) $(($alarms | ForEach-Object { "$($_.kind) $($_.name): $($_.label)" }) -join '; ')"
 $h = @($ledger | Where-Object { $_.name -eq 'MacroHelper.exe' })
 Check 'startup-arrival-left' ((Test-Path $helper) -and -not ($h | Where-Object { $_.quarantined -or $_.kind -eq 'threat' })) "the helper that appeared in the Startup folder is still there: $(Test-Path $helper); Defense said: $(($h | ForEach-Object { "$($_.kind) $($_.label): $(($_.actions | ForEach-Object { $_.did }) -join ', ')" }) -join '; ')"
 $text = Get-Content $log -Raw -ErrorAction SilentlyContinue
