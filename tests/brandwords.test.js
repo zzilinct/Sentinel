@@ -77,6 +77,7 @@ test('a note is never shown as "nothing found": the companion and the overlay sa
   assert.equal(said.title, 'Nothing conclusive');
   assert.ok(said.reason);
   assert.equal(Say.page({ overall: { level: 'safe', badge: null }, reasons: [] }).title, 'No warning signs');
+  assert.equal(Say.page({ overall: { level: 'caution', badge: null }, reasons: [{ text: 'Kit-style file name x', plain: 'In plain words.' }] }).reason, 'In plain words.');
   const read = (f) => require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
   assert.match(read('extension/src/content/hover.js'), /level === 'caution'[^\n]*head: verdict\.overall\.label, reason:/);
   assert.match(read('extension/src/content/serp.js'), /level === 'caution' \? 'nothing conclusive' : 'no warning signs found'/);

@@ -381,7 +381,7 @@ async function checkCompanionDoor() {
     await sleep(2500);
     const popClean = await popup('clean');
     result('companion-door: the popup answers first: stopped, flagged, and for an honest page what was really found, never a green it did not earn',
-      /stopped it before it opened/.test(popStopped) && /flagged this page/.test(popFlagged) && /^(No warning signs|Not checked yet)/.test(popClean) && !/left this week/.test(popClean), { popStopped, popFlagged, popClean });
+      /stopped it before it opened/.test(popStopped) && /flagged this page/.test(popFlagged) && /^(No warning signs|Not checked yet|Nothing conclusive)/.test(popClean) && !/Kit-style/.test(popClean) && !/left this week/.test(popClean), { popStopped, popFlagged, popClean });
 
     await browser.send('Emulation.clearDeviceMetricsOverride', {}, opt.sessionId);
     await size(opt.sessionId, 1366, 900);

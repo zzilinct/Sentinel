@@ -22,7 +22,7 @@
       .sort((a, b) => rank[threats[b].badge] - rank[threats[a].badge])[0] || null;
   }
 
-  const reasonOf = (v) => { const r = (v.reasons || [])[0]; return r && r.text ? String(r.text) : ''; };
+  const reasonOf = (v) => { const r = (v.reasons || [])[0]; return String((r && (r.plain || r.text)) || ''); };
   const hostLabel = (v) => (v.realSite && v.realSite.host ? String(v.realSite.host) : '');
 
   function page(v, how = {}) {
