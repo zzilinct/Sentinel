@@ -175,10 +175,6 @@ $after = Snapshot
 $changed = @($before.Keys | Where-Object { $before[$_] -ne $after[$_] } | ForEach-Object { "$_ was '$($before[$_])' now '$($after[$_])'" })
 Check 'untouched' ($changed.Count -eq 0) "every Run value, Startup shortcut, program and scheduled task as they were: $(if ($changed.Count) { $changed -join '; ' } else { "$($before.Count) compared" })"
 
-$ledger = @()
-try { $ledger = @(Get-Content "$data\defense.json" -Raw | ConvertFrom-Json) } catch { }
-$alarms = @($ledger | Where-Object { $_.kind -in 'threat', 'suspect', 'noted' -and $_.name -notin 'MacroHelper.exe', 'fantool.exe', 'listed.exe', 'Notes sync', 'Notes task' })
-Check 'nothing-alarming' ($alarms.Count -eq 0) "Defense entries about the apps, the scripts, the ordinary commands and tasks, and every task Windows came with: $($alarms.Count) $(($alarms | ForEach-Object { "$($_.kind) $($_.name): $($_.label)" }) -join '; ')"
 # What was told, in Windows' own list of the notifications it was given, and what was only written down.
 function NoteStore {
   $t = ''
@@ -187,6 +183,14 @@ function NoteStore {
   }
   return $t
 }
+$ledger = @()
+# Taken out of its variable, or Windows PowerShell gives the whole list as one thing and no check below sees a line of it.
+try { $read = Get-Content "$data\defense.json" -Raw | ConvertFrom-Json; $ledger = @($read | ForEach-Object { $_ }) } catch { }
+# Known, and only a line in the log: a shortcut that hands a script to Windows' script host has "a few warning signs".
+$known = @($ledger | Where-Object { $_.name -eq 'Notes.lnk' -and $_.kind -eq 'noted' -and $_.badge -eq 'yellow' })
+Say "log lines about the script shortcut: $($known.Count)"
+$alarms = @($ledger | Where-Object { $_.kind -in 'threat', 'suspect', 'noted' -and $_.name -notin 'Notes.lnk', 'MacroHelper.exe', 'fantool.exe', 'listed.exe', 'Notes sync', 'Notes task' })
+Check 'nothing-alarming' ($ledger.Count -gt 3 -and $alarms.Count -eq 0 -and -not (NoteStore).Contains('Notes.lnk')) "Defense entries about the apps, the scripts, the ordinary commands and tasks, and every task Windows came with: $($alarms.Count) $(($alarms | ForEach-Object { "$($_.kind) $($_.name): $($_.label)" }) -join '; ')"
 $notes3 = NoteStore
 function Lines($name) { return @($ledger | Where-Object { $_.name -eq $name }) }
 function Told($name) { return $notes3.Contains($name) }

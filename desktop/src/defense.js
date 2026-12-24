@@ -206,11 +206,13 @@ function runKeysHeard(word) {
 }
 
 let persisting = false;
+let lookAgain = false;           // an entry changed during a look, after its key was read: without this it waited half an hour
 function persistNow() {
-  if (!state.active || persisting || Date.now() < firstPersistAt) return;
+  if (!state.active || Date.now() < firstPersistAt) return;
+  if (persisting) { lookAgain = true; return; }
   persisting = true;
   lastPersist = Date.now();
-  checkPersistence().catch(() => {}).finally(() => { persisting = false; });
+  checkPersistence().catch(() => {}).finally(() => { persisting = false; if (lookAgain) { lookAgain = false; persistNow(); } });
 }
 
 /** Belt and braces: look for program files that appeared recently, in case a watch event was missed. */
