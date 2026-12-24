@@ -184,16 +184,16 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   for (const x of mixed) mix.push(await caught(x, copy(`stranger-m${x.r}.exe`), copy('syncer.exe')));
   check('mixed', mix.every((x) => x.right && x.still), `the right one of two busy programs paused ${mix.filter((x) => x.right).length} of ${mix.length}; files changed first: ${mix.map((x) => x.changed).join(', ')}`);
 
-  // After a rest the guard has let go of its list of programs, and with many running it takes a while to make a new one,
-  // while files are being changed already: the program is found all the same.
+  // After a rest the guard has let go of its list of programs and makes a new one: nothing counted for the last catch may
+  // stand in the way of this one (1 and 3), nor files changed while 200 more programs make the list slow (2).
   const rested = [];
   for (const x of again) {
-    const many = Array.from({ length: 200 }, () => spawn('ping', ['-n', '90', '127.0.0.1'], { stdio: 'ignore', windowsHide: true }));
+    const many = Array.from({ length: x.r === 2 ? 200 : 0 }, () => spawn('ping', ['-n', '90', '127.0.0.1'], { stdio: 'ignore', windowsHide: true }));
     await sleep(22000);
     rested.push(await caught(x, copy(`stranger-n${x.r}.exe`)));
     many.forEach((w) => w.kill());
   }
-  check('after-a-rest', rested.every((x) => x.right && x.still && x.changed < 20), `${rested.filter((x) => x.right).length} of ${rested.length} paused with 200 more programs running; files changed first: ${rested.map((x) => x.changed).join(', ')} of ${FILES}`);
+  check('after-a-rest', rested.every((x) => x.right && x.still && x.changed < 20), `${rested.filter((x) => x.right).length} of ${rested.length} paused 22 s after the last catch, the second with 200 more programs running; files changed first: ${rested.map((x) => x.changed).join(', ')} of ${FILES}`);
 
   // The hidden decoy comes first in the folder: scrambled with one more file, that is certain, and it is ended at once.
   asked.length = 0;

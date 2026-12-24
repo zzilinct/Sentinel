@@ -27,7 +27,7 @@ $docs = [Environment]::GetFolderPath('MyDocuments')
 $mine = "$docs\sentinel-test-files"
 & $tool seed $mine 400
 # Made before the guard starts: a file it saw being made in the last two minutes is not yet one of the person's.
-foreach ($w in '0', '20', 'ask') { & $tool seed "$docs\sentinel-both-$w" 400 }
+foreach ($w in '0', '20', 'ask', 'off') { & $tool seed "$docs\sentinel-both-$w" 400 }
 $decoy = '!Sentinel decoy, safe to ignore.rtf'
 $decoys = @('MyDocuments', 'MyPictures', 'DesktopDirectory') | ForEach-Object { Join-Path ([Environment]::GetFolderPath($_)) $decoy }
 $scrambled = { @(Get-ChildItem $mine -Recurse -Filter *.k3y9).Count }
@@ -169,6 +169,34 @@ $off = Until 20 { -not @($decoys | Where-Object { Test-Path -LiteralPath $_ }).C
 [void](Info 'setRansomGuard(true)')
 $on = Until 30 { @($decoys | Where-Object { Test-Path -LiteralPath $_ }).Count -eq $s.decoys }
 Check 'switch' ($off -and $on) "off removes the decoys: $off; on puts them back: $on"
+
+# The same app shipped with the guard off by default, for a person who never touched the switch: the one word that decides
+# it is changed in the installed copy, same length. Nothing may run, and Settings says why.
+StopSentinel
+$asar = Join-Path (Split-Path $exe) 'resources\app.asar'; $latin = [Text.Encoding]::GetEncoding(28591)
+$bytes = [IO.File]::ReadAllBytes($asar); $was = 'const ON_BY_DEFAULT = true;'; $at = $latin.GetString($bytes).IndexOf($was, [StringComparison]::Ordinal)
+if ($at -ge 0) { [Array]::Copy($latin.GetBytes('const ON_BY_DEFAULT =false;'), 0, $bytes, $at, $was.Length); [IO.File]::WriteAllBytes($asar, $bytes) }
+$set = Get-Content "$data\settings.json" -Raw | ConvertFrom-Json; $set.PSObject.Properties.Remove('ransomGuard')
+[IO.File]::WriteAllText("$data\settings.json", ($set | ConvertTo-Json -Depth 20 -Compress))
+$decoys | ForEach-Object { Remove-Item -LiteralPath $_ -Force -ErrorAction SilentlyContinue }
+$before = (AppLog).Length
+[void](StartSentinel); Start-Sleep 20
+$q = (Info 'info()').ransomGuard
+[void](Cdp '127.0.0.1:4782' "fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: 'ransom-e2e@example.com', password: 'Checkup-Sentinel-2026!' }) }).then((x) => x.status)")
+[void](Cdp '127.0.0.1:4782' "(location.href = '/app/settings#ransom-guard', 1)")
+[void](Until 30 { (Cdp '127.0.0.1:4782' "Boolean(document.querySelector('#ransom-guard details'))").value })
+[void](Cdp '127.0.0.1:4782' "(document.querySelector('#ransom-guard').scrollIntoView({ block: 'center' }), 1)"); Start-Sleep 1; Shot 'settings-off'
+$row = (Cdp '127.0.0.1:4782' "(document.querySelector('#ransom-guard') || {}).innerText || ''").value
+$idle = "$env:LOCALAPPDATA\stranger\left alone.exe"; Fresh $idle
+$p = Start-Process $idle -ArgumentList 'noise-beside', "`"$docs\sentinel-both-off`"", '20' -PassThru -WindowStyle Hidden
+$through = Until 60 { $p.Refresh(); $p.HasExited }; Start-Sleep 4
+$n = @(Get-ChildItem "$docs\sentinel-both-off" -Recurse -Filter *.k3y9).Count; $since = (AppLog).Substring($before)
+$left = @($decoys | Where-Object { Test-Path -LiteralPath $_ }).Count
+Check 'off-by-default' ($at -ge 0 -and $q.testing -and -not $q.enabled -and -not $q.active -and $q.decoys -eq 0 -and $left -eq 0 -and $through -and $n -ge 390 -and $since -notmatch 'ransomware guard' -and (Card) -notmatch 'mode=ransom') "status: $($q | ConvertTo-Json -Compress); decoys on disk: $left; a program changed $n of 400 files and nothing watched it: $through; the log mentions the guard: $($since -match 'ransomware guard')"
+Check 'off-row' ($row -match 'Still being tested, so it is off until you switch it on\. While it is off it watches nothing and there are no decoy files\.') "Settings says: $($row -replace '\s+', ' ')"
+[void](Info 'setRansomGuard(true)')
+$on = Until 30 { (Info 'info()').ransomGuard.active -and @($decoys | Where-Object { Test-Path -LiteralPath $_ }).Count -eq $s.decoys }
+Check 'off-then-on' $on "switched on by the person, it watches and has its decoys: $on"
 Say '--- app.log'; (AppLog) -split "`n" | Where-Object { $_ -match 'ransom|defense' } | Select-Object -Last 30 | ForEach-Object { Say "  $_" }
 StopSentinel
 Start-Process "$(Split-Path $exe)\Uninstall Sentinel.exe" -ArgumentList '/S' -Wait

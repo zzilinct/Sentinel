@@ -343,7 +343,7 @@ public static class Ransom {
   static string PathOf(IntPtr h) { StringBuilder s = new StringBuilder(1024); int n = 1024; return QueryFullProcessImageNameW(h, 0, s, ref n) ? s.ToString() : ""; }
 
   /// Every program of this person that could be the one, with its count of writes as it is now.
-  static void Ready() { if (progs == null) { progs = new Dictionary<int, Prog>(); notThese.Clear(); Fill(true); baseAt = Now; } progsAt = Now; }
+  static void Ready() { if (progs == null) { progs = new Dictionary<int, Prog>(); notThese.Clear(); Fill(true); baseAt = Now; steps = 0; } progsAt = Now; }   // a new list starts a new count: what the last catch counted is not this program's to answer for
   /// Counts from here. Without it an hour of ordinary work before the damage would count against every program that wrote anything.
   static void Afresh() { foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io)) p.first = p.last = io.writeOps; p.hits = p.credit = 0; } baseAt = Now; steps = 0; }
   static void Fill(bool first) {

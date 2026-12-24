@@ -51,6 +51,15 @@ if (-not (Test-Path "$Out\bench.txt")) { Check 'bench' $false 'nothing was measu
 $asUser = Join-Path $logs 'as-user.ps1'
 $refuses = Join-Path $work 'as-admin.exe'; Variant $refuses 'admin'
 $admin = Start-Process $refuses -ArgumentList "$refuses.log", 400 -PassThru
+# On this machine a program with ordinary rights may end an administrator's all the same, so this one is made to refuse:
+# nobody may end it, everything else stays allowed.
+Add-Type -Namespace RG -Name Deny -MemberDefinition @'
+[DllImport("advapi32.dll", CharSet = CharSet.Unicode, SetLastError = true)] public static extern bool ConvertStringSecurityDescriptorToSecurityDescriptorW(string s, int revision, out IntPtr sd, IntPtr size);
+[DllImport("advapi32.dll", SetLastError = true)] public static extern bool SetKernelObjectSecurity(IntPtr h, int what, IntPtr sd);
+'@
+$sd = [IntPtr]::Zero
+$made = [RG.Deny]::ConvertStringSecurityDescriptorToSecurityDescriptorW('D:(D;;0x1;;;WD)(A;;0x1fffff;;;WD)', 1, [ref]$sd, [IntPtr]::Zero) -and [RG.Deny]::SetKernelObjectSecurity($admin.Handle, 4, $sd)
+Say "a program nobody may end: $made"
 @"
 `$id = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
 "administrator: `$(`$id.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))"

@@ -74,7 +74,7 @@ async function cost(seconds) { const pid = helperPid(); const a = cpuOf(pid); co
   await sleep(12000);
   check('burst-noticed', noticed.length === 40, `${noticed.length} of 40 programs started together noticed`);
 
-  // A program Windows does not let this one end (it runs as an administrator) is reported as refused, not as closed.
+  // A program Windows does not let this one end (desktop-runguard-e2e.ps1 made it so) is reported as refused, not as closed.
   const refuses = (process.argv.find((a) => a.startsWith('--refuses=')) || '').slice(10);
   if (refuses) {
     const r = await runguard.end({ path: refuses });
