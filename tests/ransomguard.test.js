@@ -21,7 +21,7 @@ function make(t, over = {}) {
     helper: { ransomListen: (x) => { seen.listening = x; }, ransomTell: (l) => seen.told.push(l) },
     store: { get: (k, d) => (k in data ? data[k] : d), set: (k, v) => { data[k] = v; } },
     me: 'C:\\S\\Sentinel.exe', dirs: () => ({ watch: ['C:\\Users\\a\\Documents'], decoys: [dir] }),
-    signedBy: async () => over.publisher || null,
+    signedBy: async () => over.publisher || null, byDefault: over.byDefault,
     stopProgram: async (file) => { seen.quarantined.push(file); return { quarantined: 'q', actions: [] }; },
     alive: () => !over.gone, stoppedNow: () => over.stopped || null, graceMs: 0,
     endTree: async (pid) => { seen.ended.push(pid); return over.ends !== false; },
@@ -202,9 +202,42 @@ test('odd startup: new, unsigned and out of place, all three', async (t) => {
   assert.equal(oddstartup.odd('C:\\Users\\a\\AppData\\Local\\Discord\\Update.exe', { LOCALAPPDATA: 'C:\\Users\\a\\AppData\\Local' }), null);
 });
 
-test('wired: on by default, behind the parent lock, one switch, and plain words', () => {
+test('off by default is one word: then nothing starts, no decoy is made, and the helper is given nothing to do', async (t) => {
+  const off = make(t, { byDefault: false });
+  await off.g.begin();
+  assert.equal(off.seen.listening, null, 'the helper never gets the guard\'s code');
+  assert.deepEqual(off.seen.told, []);
+  assert.deepEqual(fs.readdirSync(off.dir), [], 'no decoy');
+  assert.deepEqual([off.g.status().enabled, off.g.status().testing, off.g.status().active, off.g.status().decoys], [false, true, false, 0]);
+  // The person's own choice counts for more than the default, either way.
+  const chosen = make(t, { byDefault: false, data: { ransomGuard: true } });
+  await chosen.g.begin();
+  assert.ok(chosen.seen.listening);
+  const refused = make(t, { byDefault: true, data: { ransomGuard: false } });
+  await refused.g.begin();
+  assert.equal(refused.seen.listening, null);
+  const on = make(t, { byDefault: true });
+  await on.g.begin();
+  assert.ok(on.seen.listening);
+  assert.equal(on.g.status().testing, false);
+});
+
+test('Settings says it is being tested while it is off by default, and the privacy page tells the same default', () => {
+  const row = read('web/assets/js/app/settings.js').split('\n').find((l) => l.includes('Still being tested'));
+  const say = new Function('i', /state: \(i\) => \{(.*)\},$/.exec(row.trim())[1]);
+  const r = { reason: null, folders: 6, decoys: 3 };
+  assert.equal(say({ ransomGuard: { ...r, testing: true, enabled: false, active: false } }), 'Still being tested, so it is off until you switch it on. While it is off it watches nothing and there are no decoy files.');
+  assert.equal(say({ ransomGuard: { ...r, testing: true, enabled: true, active: true } }), 'Watching 6 folders, with 3 hidden decoys. Still being tested.');
+  assert.equal(say({ ransomGuard: { ...r, testing: false, enabled: false, active: false } }), '');
+  assert.equal(say({ ransomGuard: { ...r, testing: false, enabled: true, active: true } }), 'Watching 6 folders, with 3 hidden decoys.');
+  const words = guard.ON_BY_DEFAULT ? 'On unless you turn it off.' : 'Off unless you turn it on.';
+  assert.ok(read('web/privacy.html').includes(`<b>Ransomware guard in the Windows app.</b> ${words}`), `the privacy page has to say: ${words}`);
+});
+
+test('wired: one default, behind the parent lock, one switch, and plain words', () => {
   const main = read('desktop/src/main.js');
-  assert.match(main, /store\.get\('ransomGuard', true\)/);
+  assert.match(main, /ransom\.begin\(\)/);
+  assert.doesNotMatch(main, /store\.get\('ransomGuard'/, 'the default is decided in ransomguard.js only');
   assert.match(main, /lock\.guard\('the ransomware guard off', !enabled\)/);
   assert.match(main, /lock\.guard\('a paused program on', true/);
   const page = read('desktop/src/pages/guard-page.js');

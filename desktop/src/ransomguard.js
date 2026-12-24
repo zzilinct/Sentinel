@@ -73,6 +73,10 @@ function read(line) {
 /** Enough to end it without asking: nobody signed it, and it opened and scrambled the decoy as well as other files. */
 const certain = (p, publisher) => Boolean(p.decoy && p.files >= 2 && !publisher && !HOSTS.test(p.name));
 
+// The one place that decides whether it is on for a person who never touched its switch. false: it ships switched off and
+// Settings says it is still being tested; the privacy page has to say the same (tests/ransomguard.test.js).
+const ON_BY_DEFAULT = true;
+
 const fileKey = (file) => { try { const s = fs.statSync(file); return `${s.size}|${Math.round(s.mtimeMs)}`; } catch { return null; } };
 
 /**
@@ -204,8 +208,12 @@ function create(deps) {
     return true;
   }
 
+  const byDefault = deps.byDefault ?? ON_BY_DEFAULT;
+  const enabled = () => deps.store.get('ransomGuard', byDefault);
   return {
     start, stop, allow, ended,
+    /** When Sentinel starts. Switched off, nothing at all happens: no decoys, and the helper is not even given the code. */
+    begin: async () => { if (enabled()) await start(); },
     /** Off: nothing is watched, paused programs go on, and the decoys are gone. */
     async off() {
       turn++;
@@ -217,9 +225,9 @@ function create(deps) {
       await removeDecoys(deps.dirs().decoys.filter(Boolean));
     },
     forget() { deps.store.set('ransomAllowed', []); if (state.active) start(); },
-    status: () => ({ ...state, windowsGuard: cfa, held: held.filter((h) => h.what === 'paused').map((h) => ({ pid: h.pids[0], name: h.name, files: h.files })), allowed: allowed().map((a) => path.win32.basename(a.path)) }),
+    status: () => ({ enabled: enabled(), testing: !byDefault, ...state, windowsGuard: cfa, held: held.filter((h) => h.what === 'paused').map((h) => ({ pid: h.pids[0], name: h.name, files: h.files })), allowed: allowed().map((a) => path.win32.basename(a.path)) }),
     _hear: (line) => hear(read(line))
   };
 }
 
-module.exports = { create, roots, synced, read, certain, controlledFolderAccess, DECOY, DECOY_TEXT, HOSTS };
+module.exports = { create, ON_BY_DEFAULT, roots, synced, read, certain, controlledFolderAccess, DECOY, DECOY_TEXT, HOSTS };

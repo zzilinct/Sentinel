@@ -864,9 +864,9 @@ function startRansomGuard() {
     ask: (mode, data, file) => { dropRan(file); showGuard(mode, data); },
     onChange: () => push('sentinel:settings')
   });
-  if (store.get('ransomGuard', true)) ransom.start().catch((err) => appLog(`ransomware guard: ${err.message}`));
+  ransom.begin().catch((err) => appLog(`ransomware guard: ${err.message}`));
 }
-function ransomStatus() { return { supported: process.platform === 'win32', enabled: store.get('ransomGuard', true), ...(ransom ? ransom.status() : {}) }; }
+function ransomStatus() { return { supported: process.platform === 'win32', enabled: false, ...(ransom ? ransom.status() : {}) }; }
 async function setRansomGuard(enabled) {
   store.set('ransomGuard', enabled);
   if (ransom) await (enabled ? ransom.start() : ransom.off());

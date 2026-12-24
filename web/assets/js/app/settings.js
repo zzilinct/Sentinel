@@ -572,7 +572,7 @@
       said: (on) => (on ? 'Programs are checked as they start.' : 'Programs are no longer checked as they start.') }),
     appSwitch({ id: 'ransom-guard', group: 'protection', label: 'Ransomware guard', hint: 'Ransomware scrambles your files and asks for money. When a program turns several of your documents or pictures into something that cannot be opened, Sentinel pauses it and asks you, whether or not anyone has heard of it before.',
       words: ['ransomware', 'encrypt', 'locked', 'files', 'documents', 'pictures', 'decoy', 'virus', 'scramble', 'controlled folder access'], method: 'setRansomGuard', hook: 'ransom-guard', on: (i) => i.ransomGuard && i.ransomGuard.enabled, off: (i) => onWindows(i.ransomGuard && i.ransomGuard.supported),
-      state: (i) => { const r = i.ransomGuard; return !r.enabled ? '' : !r.active ? `${r.reason || 'Starting'}.` : `Watching ${r.folders} folder${r.folders === 1 ? '' : 's'}${r.decoys ? `, with ${r.decoys} hidden decoy${r.decoys === 1 ? '' : 's'}` : ''}.`; },
+      state: (i) => { const r = i.ransomGuard; const now = !r.enabled ? '' : !r.active ? `${r.reason || 'Starting'}.` : `Watching ${r.folders} folder${r.folders === 1 ? '' : 's'}${r.decoys ? `, with ${r.decoys} hidden decoy${r.decoys === 1 ? '' : 's'}` : ''}.`; return !r.testing ? now : r.enabled ? `${now} Still being tested.` : 'Still being tested, so it is off until you switch it on. While it is off it watches nothing and there are no decoy files.'; },
       said: (on) => (on ? 'Ransomware guard is on.' : 'Ransomware guard is off. Its decoy files are removed.'),
       body: (i) => {
         const r = i.ransomGuard;
