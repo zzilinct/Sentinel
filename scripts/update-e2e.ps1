@@ -82,7 +82,7 @@ if ($local -and $Broken) {
   $fetches = { @(Get-Content $feedLog -ErrorAction SilentlyContinue | Where-Object { ($_ -split ' ')[0] -eq $leaf }).Count }
   $deadline = (Get-Date).AddMinutes($Minutes)
   # The exe says 1.21.6.0, the app says 1.21.6: both compared without the trailing .0
-  $from = $from -replace '(\.0)+$', ''; $want = $want -replace '(\.0)+$', ''
+  $from = $from -replace '^(\d+\.\d+\.\d+)\.0$', '$1'; $want = $want -replace '^(\d+\.\d+\.\d+)\.0$', '$1'
   $holder = Start-Job -ArgumentList "$data\logs\app.log", (Split-Path $exe), "$Out\held.txt" -ScriptBlock {
     param($log, $dir, $note)
     $n = 0
@@ -101,7 +101,7 @@ if ($local -and $Broken) {
   $v = ''; $up = $false; $back = $false; $starts = 0; $still = 0; $before = -1
   while ((Get-Date) -lt $deadline) {
     Start-Sleep 10
-    $v = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.ProductVersion -replace '(\.0)+$', ''
+    $v = (Get-Item $exe -ErrorAction SilentlyContinue).VersionInfo.ProductVersion -replace '^(\d+\.\d+\.\d+)\.0$', '$1'
     $procs = @(Get-Process Sentinel -ErrorAction SilentlyContinue)
     $up = $procs.Count -gt 0
     $inst = [bool](Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like 'Sentinel-Setup*' })
