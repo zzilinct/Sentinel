@@ -475,13 +475,16 @@ test('Page Down with animations off: one jump, the browser\'s word for a page st
     Again; "a word 40 px short of a step: $(Press @(656) -516)"
     Again; "the page's end: $(Press @(2000) -1900)"
     $box = 80; Again; [Glide]::Poke(60000); Look 656; $box = 14; "the search box left out at another place from the next look on: $(Press @(656) -556)"; $box = -1
+    # At the top of the page, 100 px by wheel that the browser has not told of yet, then a jump: its old word, then its new one.
+    Again; [void](Jumped 0); Look 200; Start-Sleep -Milliseconds 20; "the old word at the page's top: $(Press @(725) 0) $([Glide]::Total) $([Glide]::Unsure)"
+    $pageStep = 525; "its next one: $(Jumped -625)"; $pageStep = 556
     Again; "rows swapped, no link moved: $(Press @(2300) 0)"
     Again; "rows swapped, then swapped back: $(Press @(2300, 1500) 0)"
     Again; "a key held down: $(Press @(656, 1212) -556)"
     Again; "a smooth scroll too fast to follow: $(Press @(900, 1500, 2100, 656) -556)"
     $pageStep = 0; $farEnds = $null; Again; "nothing known of the page: $(Press @(656) -556)"`).filter((l) => !l.startsWith('{'));
   assert.deepEqual(out, ['a step down: taken', 'and it is followed on: False -556', '-596', 'a word 40 px short of a step: not taken', 'the page\'s end: taken',
-    'the search box left out at another place from the next look on: taken', 'rows swapped, no link moved: not taken', 'rows swapped, then swapped back: not taken', 'a key held down: not taken', 'a smooth scroll too fast to follow: not taken', 'nothing known of the page: not taken']);
+    'the search box left out at another place from the next look on: taken', 'the old word at the page\'s top: not taken -100 True', 'its next one: True', 'rows swapped, no link moved: not taken', 'rows swapped, then swapped back: not taken', 'a key held down: not taken', 'a smooth scroll too fast to follow: not taken', 'nothing known of the page: not taken']);
   // A held key repeats about every 33 ms. Only a key alone loses the page at once, which cannot be made here: by its text.
   assert.match(script, /if \(bw != w \|\| bh != h\) prev = null;/, 'a new place for the search box starts nothing over');
   assert.match(script, /jumps == 1 && Environment\.TickCount - jumpAt >= 60/);

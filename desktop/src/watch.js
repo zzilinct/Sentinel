@@ -269,7 +269,7 @@ public class Glide {
   static int total;
   public static int Total { get { return System.Threading.Thread.VolatileRead(ref total); } }
   public static volatile int LastMove = Environment.TickCount - 1000;
-  public static void Right(int p) { fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; jumps = 0; }
+  public static void Right(int p) { Word = p; fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; jumps = 0; }
   // Nobody has touched the mouse or keyboard for a while and the page has not moved (the reader decides): nothing can
   // scroll it, so the band is looked at once a second. A wheel turning (Poke) wakes the look at once.
   public static volatile bool Quiet;
@@ -286,6 +286,10 @@ public class Glide {
   public static bool Unsure { get { return lone || lost; } }
   // With Windows' animation effects off, Page Down moves the page a whole step between two pictures: too far to line up,
   // but the band changed once and then stood. How often it has changed since the page was lost, and when last.
+  // Where the browser last said the page is (the reader's Word), and what it said when the last picture from before the
+  // jump was looked at: only another word than that can be about the jump.
+  public static volatile int Word; static volatile int said;
+  public static bool News { get { return Math.Abs(Word - said) > 2; } }
   static int[] seen; static volatile int jumps; static volatile int jumpAt; static volatile bool fresh;
   public static bool OneJump { get { return lost && !lone && jumps == 1 && Environment.TickCount - jumpAt >= 60; } }
   static volatile int cause = Environment.TickCount;   // until when a movement has something behind it (TickCount)
@@ -444,7 +448,7 @@ public class Glide {
     // Put right after a jump: what is compared from now on is the page as it stood since, not as it was before.
     if (fresh) { fresh = false; if (seen != null) { prev = seen; unsureAt = 0; } }
     int[] before = seen; seen = cur;
-    if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; atX = x; atY = y; unsureAt = 0; jumps = 0; return; }
+    if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; atX = x; atY = y; unsureAt = 0; jumps = 0; said = Word; return; }
     int now = Environment.TickCount;
     bool caused = cause - now > 0;
     bool sure;
@@ -453,7 +457,7 @@ public class Glide {
       if (s != 0) Learn(Bar(prev, cur, s), false, s < 0);
       bool found = lost && unsureAt != 0;
       if (found) lost = false;
-      prev = cur; unsureAt = 0; jumps = 0;
+      prev = cur; unsureAt = 0; jumps = 0; said = Word;
       if (s != 0) {
         // Content moved up by s rows: the page's links moved by -s, as the anchor reports them.
         Sent++; System.Threading.Interlocked.Add(ref total, -s); LastMove = now;
@@ -464,7 +468,7 @@ public class Glide {
       // And once when it has stopped, so the marks are not carried on.
       if (s != 0 || found || rolled) Say(-s);
       rolled = s != 0;
-    } else if (!Changed(prev, cur)) prev = cur;
+    } else if (!Changed(prev, cur)) { prev = cur; if (jumps == 0) said = Word; }
     else {
       if (unsureAt == 0) unsureAt = now | 1;
       // Below the top third, as in Shift: the bar there, and the box left out in it, say nothing about the page.
@@ -829,8 +833,11 @@ function PlaceBar($el, $b, $room) {
 # The page went out of the pixels' reach in one jump and stands since (Glide OneJump). The browser's word counts then
 # without them, but only for a place such a jump leads to: one page step (Chromium: 0.875 of what scrolls, rounded down)
 # from where the page last stood, or the page's own end. Rows swapped or repainted in place move no link: no such place.
+# And only a word said since the jump: at the top of the page its old one is the page's end too, and the marks came back
+# where they had been, 625 px off.
 function Jumped($dy) {
-  if (-not [Glide]::OneJump) { return $false }
+  [Glide]::Word = $script:readP + $dy
+  if (-not [Glide]::OneJump -or -not [Glide]::News) { return $false }
   $went = $script:readP + $dy - [Glide]::Total
   if ([Math]::Abs($went) -le 2) { return $false }
   if ($script:pageStep -gt 0 -and [Math]::Abs([Math]::Abs($went) - $script:pageStep) -le 2) { return $true }
