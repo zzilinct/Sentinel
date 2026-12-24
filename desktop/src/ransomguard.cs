@@ -10,7 +10,7 @@
 // makes none of that however many thousands of files it touches; scrambling a file to hold it to ransom always does.
 //
 // Which program: Windows does not tell an ordinary program who wrote a file. Two honest signs are put together: which
-// programs have the file or its folder open at that moment (NtQueryInformationFile, class 47, what Restart Manager
+// programs have the file open at that moment (NtQueryInformationFile, class 47, what Restart Manager
 // itself asks), and whose count of writes went up each time another file was damaged (GetProcessIoCounters). Neither
 // needs administrator rights.
 //
@@ -375,7 +375,8 @@ public static class Ransom {
     }
   }
 
-  /// The programs that have this file or folder open now.
+  /// The programs that have this file open now. Never asked about its folder: an editor, a terminal or a backup program has
+  /// that open all day, and was taken for the culprit.
   static void Who(string path) {
     if (progs == null) return;
     IntPtr h = CreateFileW(path.StartsWith("\\\\") ? path : "\\\\?\\" + path, 0x80, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero);
@@ -420,7 +421,7 @@ public static class Ransom {
     // written too little for as long as it went on.
     if (evAt >= baseAt) steps++;
     foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io) && io.writeOps > p.last) { p.last = io.writeOps; p.credit++; } }
-    // Asking Windows who has a file open takes it a long time (22 ms each, measured on a PC with 400 programs running;
+    // Asking Windows who has a file open takes it a long time (22 ms, measured on a PC with 400 programs running;
     // everything else here takes 2), and a program that is done with a file in a millisecond never has it open by then:
     // in 30 of 30 catches it found nobody. So it is not asked while files are lost quicker than it can answer.
     bool quick = when.Count == 1 ? Behind() : evAt - hurtAt < askMs;
@@ -436,7 +437,7 @@ public static class Ransom {
   /// May it be decided without asking who has the files open? Only when one program alone fits, over as many damaged files
   /// as ever. Otherwise on to twice as many, and then the question is asked all the same. Public for the tests.
   public static bool Enough(int steps, int could, int files) { return files >= 2 * Need || (could == 1 && steps >= Need - 2); }
-  static void Ask(string path) { long s = Now; Who(path); Who(Dir(path)); askMs = Math.Min(60, Now - s); }
+  static void Ask(string path) { long s = Now; Who(path); askMs = Math.Min(60, Now - s); }
 
   /// For the log when nobody was found: the counts of the program that came nearest, never its name.
   static string Nearest() { Prog b = null; if (progs != null) foreach (Prog p in progs.Values) if (b == null || p.credit > b.credit) b = p; return (b == null ? "" : b.hits + "," + b.credit + "," + (b.last - b.first) + ",") + steps; }
@@ -461,8 +462,10 @@ public static class Ransom {
     }
     long file = DateTime.UtcNow.ToFileTimeUtc();
     could.Sort((a, b) => { int d = Score(b, file) - Score(a, file); return d != 0 ? d : (b.last - b.first).CompareTo(a.last - a.first); });
-    // Only those that come near the likeliest one.
-    if (could.Count > 0) { int best = Score(could[0], file); could.RemoveAll(p => Score(p, file) * 2 < best || (p.hits < 2 && (p.last - p.first) * 3 < most)); }
+    // Only those that come near the likeliest one, and always one that wrote at every damaged file: a program that reads
+    // what changed, or writes a lot all the time, gives more of both signs than one that writes once to each file. Two of
+    // them are told apart by what happens next (Respond), not by who has more.
+    if (could.Count > 0) { int best = Score(could[0], file); could.RemoveAll(p => !(p.credit >= 2 && p.credit >= steps - 1) && (Score(p, file) * 2 < best || (p.hits < 2 && (p.last - p.first) * 3 < most))); }
     return could;
   }
 

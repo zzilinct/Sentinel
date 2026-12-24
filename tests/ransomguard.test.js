@@ -257,6 +257,8 @@ test('at full speed it is decided sooner only when one program alone fits, over 
   const made = run(path.join(process.env.windir, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'), ['/nologo', `/out:${exe}`, path.join(out, 'ask.cs'), path.join(__dirname, '..', 'desktop', 'src', 'ransomguard.cs')], { encoding: 'utf8', windowsHide: true });
   assert.equal(made.status, 0, made.stdout);
   assert.equal(run(exe, { encoding: 'utf8', windowsHide: true }).stdout, '1000011');
+  assert.doesNotMatch(read('desktop/src/ransomguard.cs'), /Who\(Dir\(/, 'having the folder open is no sign');
+  assert.match(read('desktop/src/ransomguard.cs'), /RemoveAll\(p => !\(p\.credit >= 2 && p\.credit >= steps - 1\)/, 'one that wrote at every damaged file is never ruled out by a busier one');
   // What counts as damage and who can be paused for it are as they were.
   const src = read('desktop/src/ransomguard.cs');
   assert.match(src, /const int Need = 6, Decoy = 4;/);
