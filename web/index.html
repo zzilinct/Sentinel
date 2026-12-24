@@ -197,8 +197,8 @@
   </section>
 
   <!-- ===================================================== every scam wears a mask -->
-  <!-- Three everyday messages, one at a time. The button takes the mask off (momentum.js) and the signs lie where the
-       message was. Senders are made up and every address ends in a reserved name; tests/momentum.test.js runs Sentinel's
+  <!-- Three everyday messages, one at a time. The button takes the mask off (momentum.js), the signs lie where the
+       message was, and the same button leads to the next message. Senders are made up and every address ends in a reserved name; tests/momentum.test.js runs Sentinel's
        engine on these words, so what they say it finds is what it finds. -->
   <section class="section sec-momentum" id="masquerade" data-chapter="Every scam">
     <div class="wrap">
@@ -242,7 +242,7 @@
             </div>
           </div>
           <div class="mq__mask">
-            <div class="mq__front">
+            <div class="mq__front" aria-live="polite">
               <div class="mq__case mq__text" data-front="parcel">
                 <p class="mq__from"><i aria-hidden="true">N</i><span><b>Northway Courier</b>(202) 555-0142</span></p>
                 <p class="mq__bubble" data-message>Your parcel could not be delivered. Confirm your address and pay the $1.99 redelivery fee: <u>northway-courier.example/fee</u> Final notice.</p>
@@ -717,8 +717,11 @@
         <h2 data-split>See which links are dangerous <em>before you open them</em></h2>
         <p>Free to start. No card needed.</p>
         <div class="hero__cta">
-          <a class="btn btn--gold btn--lg" href="/download">Download Sentinel</a>
-          <a class="btn btn--lg" href="/signup">Create free account</a>
+          <a class="btn btn--gold btn--lg only-wide" href="/download">Download free for Windows</a>
+          <a class="btn btn--lg only-wide" href="/signup">Create free account</a>
+          <!-- As on the first screen: a phone cannot run the Windows app. -->
+          <a class="btn btn--gold btn--lg only-narrow" href="#try">Check a link now</a>
+          <a class="btn btn--lg only-narrow" href="/download">Get the app for your PC</a>
         </div>
       </div>
     </div>

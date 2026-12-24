@@ -1,7 +1,7 @@
 /*
  * Every scam wears a mask. A familiar message lies on the page; one button takes its mask off. The message lifts, swings
  * up and over in an arc, turns, and is set down at the corner: its other side is the scam mask. Where it lay are the
- * signs Sentinel found in it. The words are in index.html, and tests/momentum.test.js runs the engine on them.
+ * signs Sentinel found in it, and the button then leads to the next message. The words are in index.html, and tests/momentum.test.js runs the engine on them.
  *
  * One number, p, is how far off the mask is (0 on, 1 off). It follows its target through two critically damped springs,
  * one after the other: it starts gently, is fastest in the middle and settles, and because its speed carries over, a
@@ -49,6 +49,7 @@
   var host = document.querySelector('[data-unmask]');
   if (!host) return;
   var mask = host.querySelector('.mq__mask'), btn = host.querySelector('[data-unmask-toggle]');
+  var picks = Array.from(host.querySelectorAll('input[name="mq"]'));
   var wide = root.matchMedia('(min-width: 900px)');
   var s = Object.assign({}, REST), target = 0, raf = 0, last = 0;
 
@@ -66,20 +67,27 @@
     draw();
     raf = requestAnimationFrame(tick);
   }
+  function following() { return picks[(picks.findIndex(function (r) { return r.checked; }) + 1) % picks.length]; }
   function turn(to, still) {
     target = to;
-    btn.textContent = to ? 'Put the mask back on' : 'Take off its mask';
+    btn.textContent = to ? 'Next: ' + following().parentNode.textContent.trim() : 'Take off its mask';
     mask.setAttribute('aria-hidden', String(Boolean(to)));
     if (still || document.documentElement.dataset.motion !== 'full') { cancelAnimationFrame(raf); raf = 0; land(); } else if (!raf) raf = requestAnimationFrame(tick);
   }
-  function toggle() { turn(target ? 0 : 1); }
-
-  btn.addEventListener('click', toggle);
-  mask.addEventListener('click', toggle);   // people press the link in the message: that takes its mask off too
-  host.addEventListener('change', function (ev) {
-    host.dataset.unmask = ev.target.value;
+  function show(pick) {
+    pick.checked = true;
+    host.dataset.unmask = pick.value;
     turn(0, true);                          // another message always arrives with its mask on, at once
+    if (document.documentElement.dataset.motion === 'full') mask.animate({ opacity: [0, 1] }, { duration: 320, easing: 'cubic-bezier(.22, 1, .36, 1)' });
+  }
+
+  btn.addEventListener('click', function (ev) {
+    if (!target) turn(1);
+    else if (ev.detail < 2) show(following());   // the second half of a double press never skips the signs
   });
+  // The mask itself goes off and back on: people press the link in the message, and that takes its mask off too.
+  mask.addEventListener('click', function () { turn(target ? 0 : 1); });
+  host.addEventListener('change', function (ev) { show(ev.target); });
   new ResizeObserver(draw).observe(mask);
 
   root.SentinelUnmask = { state: function () { return { p: s.p, v: s.pv, target: target, moving: Boolean(raf) }; } };

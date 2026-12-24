@@ -50,7 +50,7 @@ jobs:
         run: |
           python -m pip install --quiet qrcode pillow
           python scripts/verify-web-qr.py qr-samples
-      - run: node scripts/verify-web.js --skip share,webchats,share-odd,webchats-odd,companion-a11y,companion-door,companion-device,page-shape,mask-rest,points,points-push,points-ready,serp-engines,honest-result,calm-dig,downloads,pricing,download-page,hero,auth-shell,settings,simple,states,first-choices,motion-level,app-checklist,visual-list,dig-colour,font-fit,flip,people --out verify-web
+      - run: node scripts/verify-web.js --skip share,webchats,share-odd,webchats-odd,companion-a11y,companion-door,companion-device,page-shape,mask-rest,points,points-push,points-ready,serp-engines,honest-result,calm-dig,downloads,pricing,download-page,hero,auth-shell,settings,simple,states,first-choices,motion-level,app-checklist,visual-list,dig-colour,font-fit,flip,people,top-bar,home-page --out verify-web
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
@@ -97,7 +97,7 @@ jobs:
       - run: node scripts/verify-web.js --only $env:CHECKS --out verify-web-features
         env:
           SENTINEL_CHROME: ${{ steps.chrome.outputs.chrome-path }}
-          CHECKS: ${{ inputs.checks || 'share,webchats,share-odd,webchats-odd,companion-a11y,companion-door,companion-device,page-shape,mask-rest,points,points-push,points-ready,serp-engines,honest-result,calm-dig,downloads,pricing,download-page,hero,auth-shell,settings,simple,states,first-choices,motion-level,app-checklist,visual-list,dig-colour,font-fit,flip,number,people' }}
+          CHECKS: ${{ inputs.checks || 'share,webchats,share-odd,webchats-odd,companion-a11y,companion-door,companion-device,page-shape,mask-rest,points,points-push,points-ready,serp-engines,honest-result,calm-dig,downloads,pricing,download-page,hero,auth-shell,settings,simple,states,first-choices,motion-level,app-checklist,visual-list,dig-colour,font-fit,flip,number,people,top-bar,home-page' }}
           CHECK_MINUTES: '25'
           REPEAT: ${{ inputs.repeat || '1' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

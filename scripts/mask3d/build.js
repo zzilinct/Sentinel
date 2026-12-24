@@ -15,6 +15,8 @@
  * The stills in web/assets/img/masks/ come from the same detailed mask: masks.py --mask scam --tint yellow --web.
  * The studio the live masks reflect, web/assets/models/studio-scam.hdr and studio-onyx.hdr, is the stills' own studio
  * photographed as a panorama: masks.py --mask scam --env --size 128 --samples 64 (and --mask onyx).
+ * The dark inside each opening is made from the models: node scripts/mask3d/lining.js after a model changes, and
+ * python scripts/mask3d/stills.py after the stills are rendered again.
  */
 const fs = require('fs');
 const os = require('os');

@@ -35,6 +35,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { CAMERA, POSES, halfView, drift, spin, spring, GLIDE, SWING, fallPose, fallDiameter } from './pose.js';
 import { sample, make, hit, release, step as stepParticles } from './particles.js';
 import { again } from './again.js';
+import LINING from './lining.json';
 
 const BASE = (document.currentScript && document.currentScript.src) ? new URL('../models/', document.currentScript.src).href : '/assets/models/';
 // Calm and Off (boot.js data-motion): a still render, posed, that neither drifts nor turns to the pointer. Asked each
@@ -188,6 +189,29 @@ function glowTexture() {
   return t;
 }
 
+/* -------------------------------------------------------- the dark inside */
+
+/*
+ * The masks are open shells, and through the eyes and the mouth one saw the page: on the light theme, paper. Each opening
+ * has a dark sheet, buried in the wall around it (scripts/mask3d/lining.js), so the mask is dark inside from every side.
+ * Drawn after the metal and leaving no depth, so what glows inside the hero (drawn after it) still shows through the eyes.
+ * fades: a mask of particles, whose sheets go while its grains fall.
+ */
+const DARK = 0x0a0806;
+const sheets = new Map();
+function lining(geom, fades) {
+  const name = LINING[geom] ? geom : 'scam';
+  if (!sheets.has(name)) {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(LINING[name].p.map((v) => v / 1000)), 3));
+    g.setIndex(LINING[name].i);
+    sheets.set(name, g);
+  }
+  const mesh = new Mesh(sheets.get(name), new MeshBasicMaterial({ color: DARK, side: DoubleSide, toneMapped: false, depthWrite: false, transparent: fades }));
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
 /* ============================================================================ particles */
 
 /*
@@ -315,7 +339,7 @@ function bake(m) {
 }
 
 // The particles of the mask m (its model), coloured as material (the mask's live colour); null if it cannot be made.
-function particles(m, material, camera, B) {
+function particles(m, material, camera, B, dark) {
   let t = performance.now();
   const baked = bake(m);
   if (!baked) return null;
@@ -340,8 +364,10 @@ function particles(m, material, camera, B) {
   const dots = new Points(geo, new ShaderMaterial({ uniforms, vertexShader: POINT_VERT, fragmentShader: POINT_FRAG }));
   dots.frustumCulled = false;
   m.add(dots);
+  // (On the grains, so that its shader is built with theirs.)
+  dots.add(dark);
   B.make = since(t);
-  // Nothing under the grains: the model's own surface is not drawn.
+  // Nothing under the grains: the model's own surface is not drawn, and the dark inside is in the openings only.
   baked.mesh.visible = false;
   let sw = false;
   let queued = null;
@@ -424,6 +450,9 @@ function particles(m, material, camera, B) {
         sw = false;
         toneA.needsUpdate = true;
       }
+      // The dark inside goes as the grains start to fall, and is back once they are home.
+      const shut = sw ? 0 : 1;
+      dark.material.opacity += (shut - dark.material.opacity) * (1 - Math.exp(-dt / 0.09));
       if (!sw && queued) { const q = queued; queued = null; api.scatter(q.name, q.change); }
       return Boolean(s.na) || s.sw;
     },
@@ -647,9 +676,11 @@ async function build(el) {
       if (baked && baked.aoMap && !material.aoMap) material.aoMap = baked.aoMap;
       o.material = material;
     });
+    const dark = lining(geom, points);
+    if (!points) m.add(dark);
     holder.add(m);
     B.load = since(B.t0);
-    if (points) { try { pts = particles(m, material, camera, B); } catch { pts = null; } }
+    if (points) { try { pts = particles(m, material, camera, B, dark); } catch { pts = null; } }
     // Without particles (a graphics card that cannot run them) a plate keeps its still picture rather than show a plain model.
     if (points && !pts) return null;
     if (fall) {
@@ -664,12 +695,13 @@ async function build(el) {
       const glowMat = new MeshBasicMaterial({ color: 0xffc83a, side: DoubleSide, toneMapped: false });
       const inner = new Mesh(new PlaneGeometry(1.25, 0.34), glowMat);
       inner.position.set(0, 0.2, 0.2);
+      inner.renderOrder = 2;   // over the dark inside
       holder.add(inner);
       const tex = glowTexture();
       const halos = [-0.36, 0.36].map((x) => {
         const s = new Sprite(new SpriteMaterial({ map: tex, blending: AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, toneMapped: false }));
         // Drawn over the metal: the eyes glow from any angle, not only when the mask faces the camera.
-        s.renderOrder = 2;
+        s.renderOrder = 3;
         s.position.set(x, 0.2, 0.64);
         s.scale.set(0.7, 0.46, 1);
         holder.add(s);
