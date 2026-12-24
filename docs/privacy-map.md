@@ -34,6 +34,14 @@ further away, other folders and other tabs are not read, no message is opened, a
 load more). The rows go to the app's own server on `127.0.0.1` (`/api/v1/live/email`), are checked and discarded
 (`onMail` and `Near` in `desktop/src/watch.js`). If you set a server address of your own, they go to that server.
 
+Also read on the computer and never sent or kept: while a results page or an inbox with marks is in front, a strip of
+the page 160 pixels wide (the left edge of the results, from the top of the page; in an inbox, the senders' side of the
+list), copied about 8 times a second, once a second when nobody touches the mouse or keyboard, and up to about 100 times
+a second while the page scrolls or a mouse button is held. Each row of it becomes one brightness number at once, to tell
+how far the page moved. The rows the results page's search box stands in are left out of the copy; its place is asked
+when the page stands still, so a box that moves with the page can cross the strip during a scroll (`Glide` in
+`desktop/src/watch.js`).
+
 Never sent from the Windows app: page contents, what you type, chat messages, texts, emails, screenshots, file
 contents, clipboard text, your history, the addresses you visit (outside delicate scanning's site name), crash
 reports or analytics. There are none of the last two. The app never opens a suspicious page from your computer
