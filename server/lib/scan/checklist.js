@@ -433,8 +433,8 @@ const URL_CHECKS = [
       const sld = p.sld.toLowerCase();
       const rest = sld.startsWith(token) ? sld.slice(token.length) : sld.endsWith(token) ? sld.slice(0, -token.length) : '';
       const bait = new Set([...CREDENTIAL_WORDS, ...TRUST_WORDS, ...MONEY_WORDS, ...CRYPTO_WORDS, ...SHOP_WORDS, 'help', 'care', 'team', 'app', 'apps', 'pay', 'card', 'cards', 'wallet', 'mail', 'alert', 'alerts', 'official', 'store', 'shop', 'id', 'web', 'net', 'my', 'get', 'go', 'resolution', 'dispute', 'disputes', 'case', 'claim', 'claims', 'limited', 'restore', 'unlock', 'review']);
-      // Bait anywhere in what is joined on ("centersupport", "centerverify"), not only as the whole of it.
       if (/^[a-z]+$/.test(sld) && insideWord(sld, token)) return warn(12, `"${token}" is only a part of a longer word in ${sld}: a different name unless other signs say otherwise`);
+      // Bait anywhere in what is joined on ("centersupport", "centerverify"), not only as the whole of it.
       const moves = movesMoney(token, sld.startsWith(token) ? '' : rest, sld.startsWith(token) ? rest : '');
       const baited = moves || [...bait].some((w) => w.length >= 4 && rest.includes(w));
       if (rest.length >= 4 && !/[-\d]/.test(sld) && isRealWords(rest) && !baited && !bait.has(rest) && !bait.has(rest.replace(/s$/, ''))) return warn(12, `${sld} is "${token}" joined to the ordinary word "${rest}": a different name unless other signs say otherwise`);
