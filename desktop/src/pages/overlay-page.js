@@ -340,9 +340,9 @@
     var h = m.pending ? 8 : m.badge ? 22 : 16;
     if (m.row) {
       h = Math.max(6, Math.min(m.h - 4, h));
-      // Leave room for the timestamp (the longest, "Yesterday", is 61 px from the row's end). The dot, tick and warning
+      // Leave room for the timestamp. The owner likes this place (2026-12-24): do not move it. The dot, tick and warning
       // share a centre. The sign alone: its word would lie over the end of the subject, and the tip says it.
-      return { x: snap(Math.max(4, Math.min(W, m.x + m.w) - 78 - h / 2)), y: snap(m.y + m.h / 2 - h / 2), w: h, h: h };
+      return { x: snap(Math.max(4, Math.min(W, m.x + m.w) - 67 - h / 2)), y: snap(m.y + m.h / 2 - h / 2), w: h, h: h };
     }
     // A picture card (Bing's products): in its own top corner, not between it and the next card.
     if (m.h > 90 && m.w <= 260) return { x: snap(m.x + m.w - h - 8), y: snap(m.y + 8), w: h, h: h };
