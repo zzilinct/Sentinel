@@ -267,7 +267,7 @@
       const x = Math.min(innerWidth, r.right) - FROM_END - size / 2, y = r.top + r.height / 2 - size / 2;
       at.move = [g.left - x, y - g.top];
       // A few pixels' touch is how the app has it with a long date; more is over the words.
-      at.free = x > r.left && !overWords(row, { left: x + 5, right: x + size - 5, top: y + 3, bottom: y + size - 3 });
+      at.free = x > r.left && !overWords(row, { left: x + 6, right: x + size - 6, top: y + 3, bottom: y + size - 3 });
     }
     for (const at of list) {
       const [, group, , state, mount] = at;

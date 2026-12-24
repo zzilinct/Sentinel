@@ -20,17 +20,18 @@ const HTML = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>
 
 /**
  * An inbox of 120 messages, every fifth a listed scam, in a list that scrolls inside the page. The date's cell and the
- * hidden cell of buttons after it are this page's guess at Gmail's; only a real Gmail shows the real ones.
+ * hidden cell of buttons after it are this page's guess at Gmail's; only a real Gmail shows the real ones. "Yesterday"
+ * reaches 61 px from the row's end, the longest date the app's place was made for (overlay-page.js spot).
  */
 const inbox = (gmail) => page('Inbox', `<style>
     *{box-sizing:border-box}header{height:64px;background:#dde}#box{position:fixed;top:64px;bottom:12px;left:180px;right:16px;overflow:auto;background:#fff}
     table{width:100%;border-collapse:collapse;table-layout:fixed}tr{height:40px}td{padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-    .from{width:190px}.when{width:96px;text-align:right;font-size:12px;padding-right:16px}.tools{display:none}
-    [role=option]{position:relative;height:64px;padding:8px 16px;border-bottom:1px solid #eee;white-space:nowrap}[role=option] div{overflow:hidden;text-overflow:ellipsis}[role=option] time{position:absolute;right:16px;top:32px;font-size:12px}[role=option] .s{margin-right:90px}
+    .from{width:190px}.when{width:96px;text-align:right;font-size:12px;padding-right:8px}.tools{display:none}
+    [role=option]{position:relative;height:64px;padding:8px 16px;border-bottom:1px solid #eee;white-space:nowrap}[role=option] div{overflow:hidden;text-overflow:ellipsis}[role=option] time{position:absolute;right:8px;top:32px;font-size:12px}[role=option] .s{margin-right:90px}
   </style><header></header><div id="box">${gmail ? '<table><tbody id="list"></tbody></table>' : '<div role="listbox" id="list"></div>'}</div><script>
     const MAIL = ${JSON.stringify(MAIL)}, gmail = ${gmail}, list = document.getElementById('list');
     window.mail = (i) => { const bad = i % 5 === 4, m = MAIL[bad ? 3 + (i % 2) : 0];
-      return { bad, name: bad ? m[0] : 'Shop ' + i, address: bad ? m[1] : 'news' + i + '@shop' + i + '.example', subject: (bad ? m[2] : 'Weekly deals') + ' ' + i, text: bad ? m[3] : 'New arrivals this week, and a line that goes on for longer than the row is wide so that it is cut off, as most first lines of a message are, at any width of window.', when: i % 3 ? '9:4' + i % 10 + ' AM' : 'Yesterday' }; };
+      return { bad, name: bad ? m[0] : 'Shop ' + i, address: bad ? m[1] : 'news@garden-shop.example', subject: (bad ? m[2] : 'Weekly deals') + ' ' + i, text: bad ? m[3] : 'New arrivals this week, and a line that goes on for longer than the row is wide so that it is cut off, as most first lines of a message are, at any width of window.', when: i % 3 ? '9:4' + i % 10 + ' AM' : 'Yesterday' }; };
     window.fill = (row, i, when) => { const m = mail(i); row.dataset.bad = m.bad; when = when || m.when;
       if (gmail) { const f = row.querySelector('[email]'); f.setAttribute('email', m.address); f.setAttribute('name', m.name); f.textContent = m.name;
         row.querySelector('.bog').textContent = m.subject; row.querySelector('.y2').textContent = ' - ' + m.text; row.querySelector('.when span').textContent = when; }
@@ -58,7 +59,7 @@ async function checkInbox({ browser, s, name, url, heard }) {
   // The app's sizes and place: overlay-page.js spot().
   result(`handover: ${name}: one mark a message, a tick for honest mail and a warning for a scam, its middle 67 px from the row's end and on the row's middle`,
     placed.length > 5 && placed.every((m) => right(m) && Math.abs(m.end - 67) <= 0.5 && Math.abs(m.mid) <= 0.6 && m.size === (m.tick ? 16 : 22)), { rows: placed.length, odd: placed.filter((m) => !right(m) || Math.abs(m.end - 67) > 0.5 || Math.abs(m.mid) > 0.6).slice(0, 3), sizes: [...new Set(placed.map((m) => m.size))] });
-  result(`handover: ${name}: no mark runs into its date by more than 5 px`, placed.every((m) => m.onDate <= 5), { most: Math.max(...placed.map((m) => m.onDate)) });
+  result(`handover: ${name}: no mark runs into its date by more than 6 px`, placed.every((m) => m.onDate <= 6), { most: Math.max(...placed.map((m) => m.onDate)) });
 
   const mine = () => heard().filter((m) => m.page === pageHash(url));
   for (let i = 0; i < 60 && !mine().length; i++) await sleep(100);
