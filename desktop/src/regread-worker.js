@@ -9,6 +9,6 @@ const { parentPort, workerData } = require('worker_threads');
 const { execFileSync } = require('child_process');
 
 const outputs = workerData.keys.map((key) => {
-  try { return execFileSync(...(key === 'tasks' ? ['schtasks', ['/query', '/xml', 'ONE']] : ['reg', ['query', key]]), { windowsHide: true, timeout: 15000, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch { return ''; }
+  try { return execFileSync(...(key === 'tasks' ? ['schtasks', ['/query', '/xml', 'ONE']] : ['reg', ['query', key]]), { windowsHide: true, timeout: 15000, maxBuffer: 8 * 1024 * 1024, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }); } catch (err) { return err.stdout || ''; }   // one damaged task makes schtasks fail after it listed others
 });
 parentPort.postMessage({ outputs });

@@ -9,7 +9,7 @@
  *               Startup are watched. Newly arrived programs and selected
  *               document and archive formats are scanned once stable.
  *   persistence Run keys (HKCU and HKLM) and the Startup folder are checked
- *               as they change. The program an entry launches is scanned. An
+ *               as they change, scheduled tasks every half hour. The program an entry launches is scanned. An
  *               entry is never changed by Sentinel on its own, whatever was
  *               found: the person is told and chooses (STARTUP_IS_THEIRS).
  *   running     A program that starts is checked by the run guard (runguard.js),
@@ -351,10 +351,11 @@ async function inspectFile(full, how, run, about) {
     return null;
   };
   if (changed || run !== generation) return stale();
-  if (worst.looked === 'all') {
+  // Not for a task: the same file as a new startup entry a minute later is still news (`quiet`).
+  if (worst.looked === 'all' && !about.quiet) {
     if (seen.size >= 3000) seen.delete(seen.keys().next().value);
     seen.set(full, { key, until: Date.now() + SAFETY_EVERY_MS });
-  } else sweptAt.delete(full);
+  } else if (!about.quiet) sweptAt.delete(full);
   const item = { path: full, name, size: stat.size, sha256, how, at: Date.now(), badge: worst.badge, label: worst.label, threat: worst.threat, reason: worst.reason, plain: worst.plain, looked: worst.looked, ...(about.already ? { already: true } : {}) };
   if (!worst.badge) { if (worst.looked === 'all') cleanCount++; return item; }
 
@@ -834,11 +835,12 @@ async function checkPersistence() {
     const host = startupentry.hiddenCode(startupentry.expand(l.code || l.cmd, process.env));
     if (!host) continue;
     // No file to look at and nothing to quarantine: a line in the log, once, and a word about it unless it is a task's.
-    const id = crypto.createHash('sha256').update(`${l.where}|${l.code || l.cmd}`.toLowerCase()).digest('hex').slice(0, 16);
+    // By entry and site, not by the whole command: one that changes a number in it every day is not told every day.
+    const id = crypto.createHash('sha256').update(`${l.where}|${host}`.toLowerCase()).digest('hex').slice(0, 16);
     now.add(id);
     if ((before && before.has(id)) || saidCode.has(id)) continue;
     saidCode.add(id);
-    const doubt = { name: l.where.split('\\').pop(), path: '', sha256: id, how: `startup entry ${l.where}`, badge: 'orange', label: 'Hidden command', threat: 'startup', reason: `It runs a command whose code is kept out of sight, and that fetches something from ${host}.`, already: !before };
+    const doubt = { name: l.where.split('\\').pop(), path: '', sha256: id, how: `startup entry ${l.where}`, badge: 'orange', label: 'Hidden command', threat: 'startup', reason: `It runs a command out of sight that can fetch from the internet, and that names ${host}.${l.task ? ' If you do not know it, look it up in Windows\' Task Scheduler.' : / RunOnce\\/.test(l.where) ? '' : ' If you do not know it, switch it off in Task Manager, under Startup apps.'}`, already: !before };
     record({ kind: 'noted', ...doubt, actions: [LEFT_ALONE] });
     if (!l.task) doubts.push(doubt);
   }

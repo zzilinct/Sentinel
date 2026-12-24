@@ -165,7 +165,7 @@ function tasksFrom(xml) {
   return out;
 }
 
-const RUNS_CODE = /^\s*"?(?:[a-z]:\\[^"|<>]*?\\|%[^%"]+%\\[^"|<>]*?)?(powershell|pwsh|cmd|mshta|wscript|cscript|rundll32|conhost)(\.exe)?"?(\s|$)/i;
+const RUNS_CODE = /^(powershell|pwsh|cmd|mshta|wscript|cscript|rundll32|conhost)(\.exe)?$/i;
 const FETCHES = /\b(irm|iwr|invoke-restmethod|invoke-webrequest|webclient|httpclient|xmlhttp|downloadstring|downloadfile|downloaddata|start-bitstransfer|bitsadmin|certutil|curl|wget)\b/i;
 /**
  * A command that keeps its own code out of sight (scrambled, or in a hidden window) and also fetches something from an
@@ -173,11 +173,16 @@ const FETCHES = /\b(irm|iwr|invoke-restmethod|invoke-webrequest|webclient|httpcl
  * quietly, and scrambled code alone is how some companies' tools pass text with quotes in it.
  */
 function hiddenCode(cmd) {
-  if (!RUNS_CODE.test(cmd)) return null;
+  const program = /^\s*(?:"([^"]+)"|(\S+))/.exec(cmd);
+  if (!program || !RUNS_CODE.test(path.basename(program[1] || program[2]))) return null;
   let text = String(cmd).slice(0, 32768);
   const readable = (b) => [b.toString('utf16le'), b.toString('utf8')].join('\n');
   let hides = /\s[-/](w|wi|win|window|windowstyle)\s+(h|hi|hid|hidden|1)\b|--headless\b|frombase64string|(\[char\]\s*\(?\d+\)?[\s+,]*){4}/i.test(text);
-  for (const [, code] of text.matchAll(/\s[-/]e(?:c|n[a-z]*)?\s+["']?([a-z0-9+/=]{16,})/gi)) { hides = true; text += `\n${readable(Buffer.from(code, 'base64'))}`; }
+  for (const [, code] of text.matchAll(/\s[-/]e(?:c|n[a-z]*)?\s+["']?([a-z0-9+/=]{16,})/gi)) {
+    // Only what reads as text: a long path after another program's -e or -E is no code.
+    const read = readable(Buffer.from(code, 'base64'));
+    if (/[ -~\s]{8}/.test(read)) { hides = true; text += `\n${read}`; }
+  }
   for (const [, code] of text.matchAll(/frombase64string\(\s*["']([a-z0-9+/=]{16,})/gi)) text += `\n${readable(Buffer.from(code, 'base64'))}`;
   const at = /\bhttps?:\/\/([a-z0-9.-]+)/i.exec(text);
   return hides && at && FETCHES.test(text) ? at[1].toLowerCase() : null;

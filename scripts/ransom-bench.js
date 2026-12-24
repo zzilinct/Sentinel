@@ -106,7 +106,6 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   const beside = ['keep', 'read', 'sync'].flatMap((other) => ['noise-over', 'noise-rename', 'noise-beside'].map((mode) => ({ other, mode, wait: 200 })))
     .map((x, i) => ({ ...x, r: i + 1, dir: seed(`beside-${i}`), busy: x.other === 'sync' ? seed(`beside-busy-${i}`, 480) : null }));
   const own = seed('own', 60);
-  const slowly = seed('slowly', 2);
   const again = [1, 2, 3].map((r) => ({ mode: 'noise-beside', wait: 20, r, dir: seed(`again-${r}`) }));
   const pictures = path.join(base, 'Pictures');
   execFileSync(tool, ['seed', pictures, '60']);
@@ -155,10 +154,6 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   await ordinary('clean-up', `${FILES} files deleted`, mode('delete', work.delete));
   await ordinary('compress-folder', 'Windows compresses the folder (compact)', () => ok(run('compact', ['/c', '/s:' + work.compact, '/i', '/q'])));
   await ordinary('npm-install', 'npm installs two large packages', () => { const d = path.join(docs, 'project'); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'package.json'), '{}'); return ok(run('cmd', ['/c', 'npm', 'install', '--no-audit', '--no-fund', 'typescript', 'date-fns'], { cwd: d })); });
-
-  // Not one damaged file was counted either: the day's count of slow damage must not grow by ordinary work.
-  await sleep(62000);
-  check('ordinary-day', !(store.data.ransomSlow || []).length && !asked.length, `files counted as damaged after all of it: ${(store.data.ransomSlow || []).length}`);
 
   async function caught({ mode: m, wait, r, dir, busy }, exe, other, by) {
     asked.length = 0;
@@ -217,13 +212,6 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   const first = await until(15000, () => asked[0]);
   await sleep(1000);
   check('decoy', Boolean(first) && first.state === 'ended' && first.name === 'stranger-d.exe' && (d.exitCode !== null || d.signalCode !== null), `${first ? `${first.state} ${first.name}` : 'nothing said'}; files changed first, the decoy among them: ${lost(pics0)} of ${pics0.size - 1}`);
-
-  // Slowly: two files now, four earlier today. Asked about, and nothing paused.
-  asked.length = 0;
-  store.data.ransomSlow = [5, 4, 3, 2].map((h) => Date.now() - h * 3600000);
-  const slow = spawn(copy('stranger-s.exe'), ['noise-over', slowly, '500'], { stdio: 'ignore' });
-  await until(90000, () => asked[0]);
-  check('slow', asked.length === 1 && asked[0].state === 'slow' && slow.exitCode === 0, `after two files now and four earlier: ${JSON.stringify(asked)}, the program ended by itself: ${slow.exitCode === 0}`);
 
   // The person's own tool that locks files because they asked it to: paused, let go on, and it finishes.
   asked.length = 0;

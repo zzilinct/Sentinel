@@ -45,7 +45,6 @@ public static class Ransom {
   const int Need = 6, Decoy = 4;
   const long WindowMs = 10 * 60 * 1000;    // damage further apart than this is not one event
   const long AgainMs = 100;                // a file still being written, or changed again: looked at once more after this
-  const long FewMs = 60 * 1000;            // quiet for so long after too few to act on: the app adds them to those of the day
   const long SoonMs = 5;                   // a document just given a strange name, and written to: that is one act, so no such wait
   const long PairMs = 10 * 1000;           // a new unreadable file and a vanished document this close together belong together
   const long YoungFile = 2L * 60 * 10000000;   // the same two minutes as `made`, by the file's own date
@@ -80,7 +79,7 @@ public static class Ransom {
   static readonly Dictionary<string, Ev> moved = new Dictionary<string, Ev>();   // a document given a new name, the name it had, and when
   static List<FileSystemWatcher> watchers = new List<FileSystemWatcher>();
   static Thread worker; static string me = ""; static volatile bool on;
-  static int weight; static bool decoyHit; static long firstAt, lastAt, pausedAt = -100000, askedAt, unknownSaid = -WindowMs, totalAt; static int total, steps, few;   // few: damaged since, and not told of yet, see Tidy
+  static int weight; static bool decoyHit; static long firstAt, lastAt, pausedAt = -100000, askedAt, unknownSaid = -WindowMs, totalAt; static int total, steps;
   static List<Prog> trial; static Prog trying, aside; static long trialAt, trialMs; static int late;   // which of several it is, see Respond
   static long hurtAt, askMs = 10, settleAt; static string lastPath;   // the last damage, what asking who costs here, and a decision put off: see Damage
   static readonly HashSet<int> notThese = new HashSet<int>();   // Windows' own and other people's, looked at once
@@ -192,7 +191,6 @@ public static class Ransom {
         if (q.Count == 0) {
           // Nothing going on: asleep until Windows says a file changed.
           long due = Math.Min(trial != null ? trialAt : settleAt > 0 ? settleAt : long.MaxValue, Math.Min(again.Count > 0 ? again.Peek().at : long.MaxValue, soon.Count > 0 ? soon.Peek().at : long.MaxValue));
-          if (few > 0) due = Math.Min(due, Math.Min(lastAt + FewMs, Now + 5000));
           int wait = due < long.MaxValue ? (int)Math.Max(1, due - Now) : askedAt > 0 || totalAt > 0 ? 200 : progs != null ? 5000 : Timeout.Infinite;
           Monitor.Wait(q, wait);
         }
@@ -214,7 +212,6 @@ public static class Ransom {
     if (settleAt > 0 && t >= settleAt && trial == null) { settleAt = 0; if (when.Count > 0) { Ask(lastPath); Respond(Could(true)); } }
     if (askedAt > 0 && t - askedAt > 2000) { askedAt = 0; if (t - unknownSaid > WindowMs) { unknownSaid = t; Say("unknown|" + when.Count + "|" + Nearest()); } Forget(); }
     if (trial != null && t >= trialAt) Next();
-    if (few > 0 && t - lastAt >= FewMs && askedAt == 0 && settleAt == 0 && trial == null) { Say("few|" + few); few = 0; }
     if (totalAt > 0 && t > totalAt) { totalAt = 0; Say("total|" + total); }
     if (progs != null && t - progsAt > 15000 && askedAt == 0 && trial == null && (when.Count == 0 || t - lastAt > WindowMs)) { foreach (Prog p in progs.Values) CloseHandle(p.h); progs = null; }
     if (made.Count > 20000) made.Clear();       // the date a file was made still tells old from new
@@ -414,7 +411,7 @@ public static class Ransom {
     // Windows gives the number of a program that ended to the next one: after a pause, who is who is asked again.
     bool anew = when.Count == 0 && t - baseAt > 2000;
     if (anew || t - lastAt > 2000) notThese.Clear();
-    when.Enqueue(t); weight++; few++; lastAt = t;
+    when.Enqueue(t); weight++; lastAt = t;
     if (decoy && !decoyHit) { decoyHit = true; weight += Decoy - 1; }
     Ready();
     Fill(false);                             // it may have started a moment ago
@@ -521,7 +518,7 @@ public static class Ransom {
     Say("paused|" + who + "|" + about);
   }
   static int Score(Prog p, long now) { return p.hits * 3 + p.credit + (now - p.made < 10L * 60 * 10000000 ? 2 : 0); }
-  static void Forget() { baseAt = -100000; settleAt = 0; few = 0; when.Clear(); weight = 0; decoyHit = false; }
+  static void Forget() { baseAt = -100000; settleAt = 0; when.Clear(); weight = 0; decoyHit = false; }
   static void Hold(Prog p) { lock (held) held.Add(new Held { pid = p.pid, path = p.path, made = p.made, at = Now, hits = p.hits }); }
 
   /// Lets a paused program go on, and every other paused one of the same program. `never`: not paused again while it runs.

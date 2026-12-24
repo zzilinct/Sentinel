@@ -146,15 +146,15 @@ add-on involved:
   documents and pictures into something that cannot be opened, pauses it and
   asks. It runs in the same helper process as the run guard and stops a program
   the same way, so one program gives one window and one line in the Defense log.
-  Damage too slow for that is counted for a day; at six files it asks, and
-  pauses nothing. It cannot pause a program running as administrator, and some files are lost
+  It cannot pause a program running as administrator, and some files are lost
   before it is sure.
 - **Defense.** `desktop/src/defense.js` watches Downloads, Desktop, Startup and
   the browsers' save folders, plus the Run keys and, every half hour, the
   scheduled tasks: the program an entry starts, a shortcut's target, and the
   file a script host is told to open (`desktop/src/startupentry.js`). For a
-  task only proof is told; a doubt goes in the log. A startup command that
-  hides its own code and fetches from an address is told as a doubt. A dangerous new program is quarantined
+  task only proof is told; a doubt goes in the log. A command that runs out of
+  sight and can fetch from the internet has no file to check: it is a doubt,
+  told once for a startup entry and only logged for a task. A dangerous new program is quarantined
   at once (a move, reversible) and any process running from it is ended. What
   starts with Windows is changed only when the person says so. No kernel driver: it runs beside
   the system antivirus. Malware-side tests run in the `sentinel-lab`

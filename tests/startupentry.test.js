@@ -272,6 +272,8 @@ test('a command that hides its code and fetches from an address is a doubt; ordi
     `${PS} ${hush} -Command "Start-Process 'https://intranet.example/start'"`,               // opens the company's start page
     scrambled('Write-Output "a text with \\"quotes\\" in it, packed by a management tool"'),
     `${PS} -Command "${FETCH}"`,                                                             // nothing hidden
+    'cmd /c curl -s -E /certificates/client/me https://ip.example/now -o "%TEMP%\\ip.txt"',    // a path that could pass for scrambled code
+    '"C:\\Users\\sam\\cmd tools\\tray.exe" --headless --with curl https://notes.example',
     'cmd /c curl -s https://ip.example/now -o "%TEMP%\\ip.txt"',
     'cmd.exe /c start "" "C:\\Users\\sam\\AppData\\Local\\Discord\\Update.exe" --processStart Discord.exe',
     '"C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" --no-startup-window --app=https://calendar.example/ -w 1',
@@ -296,7 +298,8 @@ test('scheduled tasks: what each runs, read from Windows\' own description', () 
 test('Defense: a proven threat behind a scheduled task is told, a doubt only written down, ordinary ones are silent', windows, async (t) => {
   const bad = Buffer.from('MZ a harmless stand-in for a program on the list');
   const sha = require('crypto').createHash('sha256').update(bad).digest('hex');
-  const box = await look(t, () => [], () => null, (body) => JSON.stringify(body).includes(sha));
+  let run = [];
+  const box = await look(t, () => run, () => null, (body) => JSON.stringify(body).includes(sha));
   const p = (n) => path.join(box.dir, 'my tools', n);
   fs.writeFileSync(p('listed.exe'), bad);
   fs.writeFileSync(p('odd.exe'), Buffer.concat([fakeStealerExe(), Buffer.from('task')]));
@@ -318,16 +321,25 @@ test('Defense: a proven threat behind a scheduled task is told, a doubt only wri
   const lines = defense.ledger().filter((e) => e.kind !== 'clean').map((e) => [e.kind, e.name]).sort();
   assert.deepEqual(lines, [['noted', 'Code'], ['suspect', 'listed.exe'], ['suspect', 'odd.exe']]);
   assert.ok(fs.existsSync(p('listed.exe')), 'nothing was touched');
+  // What a task runs also sets itself to start with Windows, right after: that is news, and told as ever.
+  run = [['Odd', `"${p('odd.exe')}"`]];
+  await box.go();
+  assert.deepEqual(box.threats.slice(1).map((x) => [x.name, x.how]), [['odd.exe', 'startup entry HKCU Run\\Odd']]);
 });
 
 test('Defense: a startup command with hidden code is told once, with nothing to quarantine, also after a restart', windows, async (t) => {
-  const box = await look(t, () => [['Notes sync', scrambled(FETCH)], ['Quiet', `"${PS}" ${hush} -File "C:\\none\\a.ps1"`]]);
+  let said = FETCH;
+  const box = await look(t, () => [['Notes sync', scrambled(said)], ['Quiet', `"${PS}" ${hush} -File "C:\\none\\a.ps1"`]]);
   for (let i = 0; i < 2; i++) await box.go();
   assert.deepEqual(box.doubts, [['Notes sync']]);
   const line = defense.ledger().find((e) => e.name === 'Notes sync');
   assert.deepEqual([line.kind, line.path], ['noted', ''], 'PowerShell itself can never be put in quarantine for it');
   assert.match(line.reason, /notes\.example/);
   defense._test.configure(box.options);
+  await box.go();
+  assert.equal(box.doubts.length, 1);
+  // The same entry with another number in its command is not told again.
+  said = FETCH + '?day=2';
   await box.go();
   assert.equal(box.doubts.length, 1);
 });

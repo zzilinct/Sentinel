@@ -230,15 +230,6 @@
           ] });
         return;
       }
-      if (state === 'slow') {
-        // A few at a time over a day. Which program did it cannot be told by then, and it may have been the person.
-        show({ title: 'Some of your files can no longer be opened', sub: 'Sentinel could not tell which program did it', lead: `<b>${n} files or more changed into something that cannot be opened, a few at a time, in the last day.</b> If you locked them yourself, nothing is wrong. If you did not, something may be damaging your files slowly.`, note: 'Nothing was paused or changed.', color: 'orange',
-          buttons: [
-            { label: 'I did this myself', cancel: true, run: () => act('dismiss') },
-            { label: 'What to do now', primary: true, run: () => act('recover', 'locked') }
-          ] });
-        return;
-      }
       if (state !== 'paused') {
         show({
           title: state === 'sync' ? 'Scrambled files are arriving' : 'Something is scrambling your files',
