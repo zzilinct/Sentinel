@@ -246,10 +246,18 @@ public class Glide {
   // counts at once; one that goes, when two copies in a row say so: a mark a frame late is better than one over the bar.
   static volatile int bar = -1; static int less; static volatile bool learn;
   public static int Top { get { int b = bar; return learn && b >= 0 ? atY + b : -1; } }
-  public static void NewPage(bool learnBar) { bar = -1; less = 0; learn = learnBar; }
-  static void Learn(int rows, bool jumped) {
+  // A bar that comes back slides in over several pictures. It counts as whole from the first of them: taken only as far as
+  // it had come, a mark lay on it all the way in (9 pictures of a scroll up in runs 51665663974 and 51665674131).
+  static volatile int whole = 0; static int was = 0;
+  public static void Whole(int bottom) { if (bottom - atY > whole) whole = bottom - atY; }
+  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = 0; was = 0; learn = learnBar; }
+  public static void Learn(int rows, bool jumped) {
     if (rows < 0 || rows < bar && jumped) return;
+    bool coming = rows >= was + 6;
+    was = rows;
+    if (rows < whole && (coming || rows >= whole - 8)) rows = whole;
     if (rows >= bar || ++less >= 2) { bar = rows; less = 0; }
+    if (bar > whole) whole = bar;
   }
   public static void Start() {
     if (started) return;
@@ -670,7 +678,7 @@ function BarBottom {
       }
     } catch { }
   }
-  if ($script:barEl) { try { $er = $script:barEl.Current.BoundingRectangle; if (-not [double]::IsInfinity($er.Height) -and $er.Top -ge $r.Top - 2 -and $er.Bottom -le $third) { $low = [int]$er.Bottom } } catch { $script:barEl = $null } }
+  if ($script:barEl) { try { $er = $script:barEl.Current.BoundingRectangle; if (-not [double]::IsInfinity($er.Height) -and $er.Top -ge $r.Top - 2 -and $er.Bottom -le $third) { $low = [int]$er.Bottom; [Glide]::Whole($low) } } catch { $script:barEl = $null } }
   return [Math]::Max($low, [Glide]::Top)
 }
 # What scrolls the message list: the nearest part of the page around a row that can scroll up and down.
@@ -788,8 +796,10 @@ while ($true) {
           }
           # The page has moved and new rows have come in: read them now, so they get their marks on the way. The marks on
           # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most.
-          $sinceRead = [Environment]::TickCount - $readAt
-          if ([Math]::Abs($dy) -ge 40 -and $sinceRead -ge 150 -and $sinceRead -ge 5 * $readMs) { $forceRead = $true; break }
+          # Only right after the browser moved its rows, or once it has stopped: it moves them in steps, and a read across one
+          # cannot be placed (runs 51665663974 and 51665674131: none was for 2.6 s of a long scroll).
+          $now = [Environment]::TickCount; $sinceRead = $now - $readAt; $sinceStep = $now - $lastMoveAt
+          if ([Math]::Abs($dy) -ge 40 -and ($sinceStep -lt 10 -or $sinceStep -ge 200) -and $sinceRead -ge 250 -and $sinceRead -ge 5 * $readMs) { $forceRead = $true; break }
         }
       } catch { $anchor = $null; $owed = $true }
     }

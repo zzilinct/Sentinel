@@ -306,3 +306,20 @@ test('a result that has just left the view keeps its mark for the way back, unle
   assert.deepEqual(stillNear(was, [], { for: 'g', p: -1200, clip }), [], 'further than a screen away');
   assert.deepEqual(stillNear(was, now(300), { for: 'other', p: -250, clip }), []);
 });
+
+test('a bar that slides back in counts as whole from its first picture, and goes as before', WINDOWS, () => {
+  const out = reader(`
+    [Glide]::NewPage($true)
+    function See($rows) { (@($rows) | ForEach-Object { [Glide]::Learn($_, $false); [Glide]::Top }) -join ' ' }
+    See 64, 64
+    See 40, 12, 0, 0
+    See 24, 43, 54, 60, 58
+    See 0, 0
+    [Glide]::NewPage($true)
+    See 24, 43`);
+  assert.deepEqual(out, ['64 64', '64 12 12 0', '64 64 64 64 64', '64 0', '24 43'], 'nothing is guessed on a page whose bar has not been seen whole');
+});
+
+test('a read in the middle of a scroll starts right after a step of the browser\'s rows, or after the last one', () => {
+  assert.match(script, /\$now - \$lastMoveAt\s+if \(\[Math\]::Abs\(\$dy\) -ge 40 -and \(\$sinceStep -lt 10 -or \$sinceStep -ge 200\) -and \$sinceRead -ge 250 /);
+});
