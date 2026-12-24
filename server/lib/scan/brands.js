@@ -3,6 +3,8 @@
  * Brands scammers impersonate, with every domain each brand really owns.
  * A brand name on any other domain is treated as impersonation, so the
  * official lists need to be complete - including country and short domains.
+ * Left out on purpose, though the brand owns them: domains where customers or sellers put up pages of their own
+ * (microsoftcrmportals.com, myworkdaysite.com, ebaystores.co.uk). Listing one would vouch for a stranger's page.
  */
 
 const AMAZON_CC = ['com', 'co.uk', 'de', 'fr', 'it', 'es', 'ca', 'co.jp', 'in', 'com.au', 'com.br', 'com.mx', 'nl', 'se', 'pl', 'sg', 'ae', 'sa', 'eg', 'com.tr', 'com.be', 'cn', 'co.za'];
@@ -13,53 +15,53 @@ const cc = (name, list) => list.map((suffix) => `${name}.${suffix}`);
 
 const BRANDS = [
   // Payments and banks
-  { token: 'paypal', domains: ['paypal.com', 'paypal.me', 'paypalobjects.com', 'paypal-community.com', 'paypalhere.com', ...cc('paypal', ['co.uk', 'de', 'fr', 'it', 'es', 'nl', 'ca', 'com.au'])] },
+  { token: 'paypal', domains: ['paypal.com', 'paypal.me', 'paypalobjects.com', 'paypal-community.com', 'paypalhere.com', ...cc('paypal', ['co.uk', 'de', 'fr', 'it', 'es', 'nl', 'ca', 'com.au']), 'paypal-corp.com', 'paypal-deutschland.de', 'paypal-engineering.com', 'paypal-status.com', 'paypal.biz'] },
   { token: 'venmo', domains: ['venmo.com'] },
   { token: 'zelle', domains: ['zellepay.com', 'zelle.com'] },
   { token: 'cashapp', domains: ['cash.app', 'square.com', 'squareup.com'] },
   // A brand's own name on a generic ending (stripe.dev, dropbox.tech, spotify.design) is its developer, design or
   // engineering site. Listed one by one, and only the ones proven the brand's own (scripts/brand-proof.js, run by
   // .github/workflows/brand-proof.yml on every change here): any other stays borrowed.
-  { token: 'stripe', domains: ['stripe.com', 'stripe.network', ...cc('stripe', ['dev', 'press'])] },
-  { token: 'wise', domains: ['wise.com', 'transferwise.com'] },
+  { token: 'stripe', domains: ['stripe.com', 'stripe.network', ...cc('stripe', ['dev', 'press']), 'stripe.global', 'stripe.partners'] },
+  { token: 'wise', domains: ['wise.com', 'transferwise.com', 'wise.jobs'] },
   { token: 'revolut', domains: ['revolut.com', 'revolut.me'] },
-  { token: 'chase', domains: ['chase.com', 'chase.co.uk', 'jpmorganchase.com', 'jpmorgan.com'] },
+  { token: 'chase', domains: ['chase.com', 'chase.co.uk', 'jpmorganchase.com', 'jpmorgan.com', 'chasepaymentech.com'] },
   { token: 'wellsfargo', domains: ['wellsfargo.com', 'wf.com'] },
   { token: 'bankofamerica', domains: ['bankofamerica.com', 'bofa.com', 'ml.com'] },
   { token: 'citibank', domains: ['citi.com', 'citibank.com', 'citibankonline.com'] },
-  { token: 'capitalone', domains: ['capitalone.com'] },
+  { token: 'capitalone', domains: ['capitalone.com', 'capitalonecareers.com', 'capitaloneshopping.com'] },
   { token: 'americanexpress', domains: ['americanexpress.com', 'amex.com', 'aexp.com'] },
-  { token: 'amex', domains: ['americanexpress.com', 'amex.com', 'aexp.com'] },
+  { token: 'amex', domains: ['americanexpress.com', 'amex.com', 'aexp.com', 'amexgiftcard.com', 'amexmail.com'] },
   { token: 'usaa', domains: ['usaa.com'] },
   { token: 'truist', domains: ['truist.com'] },
   // South Africa's Absa: its sign-in pages are copied onto unrelated domains as "absa.<something>.co.za".
   // Absa Bank Kenya is the group's own bank there (found by the false-alarm gate, scripts/fpgate).
   { token: 'absa', initials: true, domains: ['absa.co.za', 'absa.africa', 'absabank.co.ke'] },
-  { token: 'santander', domains: ['santander.com', 'santander.co.uk', 'santander.es', 'santanderbank.com'] },
-  { token: 'hsbc', domains: ['hsbc.com', 'hsbc.co.uk', 'hsbc.com.hk', 'hsbc.fr', 'us.hsbc.com'] },
-  { token: 'barclays', domains: ['barclays.co.uk', 'barclays.com', 'barclaycard.co.uk', 'barclaycardus.com'] },
+  { token: 'santander', domains: ['santander.com', 'santander.co.uk', 'santander.es', 'santanderbank.com', 'farolsantander.com.br', 'gruposantander.es', 'santanderconsumerusa.com', 'santanderrio.com.ar', 'santandersmusic.com', 'santanderuniversidades.com.br', 'santanderx.com'] },
+  { token: 'hsbc', domains: ['hsbc.com', 'hsbc.co.uk', 'hsbc.com.hk', 'hsbc.fr', 'us.hsbc.com', 'hsbcnet.com', 'hsbcprivatebank.com'] },
+  { token: 'barclays', domains: ['barclays.co.uk', 'barclays.com', 'barclaycard.co.uk', 'barclaycardus.com', 'barclaysus.com'] },
   { token: 'natwest', domains: ['natwest.com'] },
-  { token: 'lloyds', domains: ['lloydsbank.com', 'lloydsbank.co.uk', 'lloydsbankinggroup.com'] },
-  { token: 'mastercard', domains: ['mastercard.com', 'mastercard.us'] },
+  { token: 'lloyds', domains: ['lloydsbank.com', 'lloydsbank.co.uk', 'lloydsbankinggroup.com', 'lloydsbank.nl'] },
+  { token: 'mastercard', domains: ['mastercard.com', 'mastercard.us', 'mastercardservices.com'] },
   { token: 'interac', domains: ['interac.ca'] },
   { token: 'mercadopago', domains: ['mercadopago.com', 'mercadopago.com.br', 'mercadopago.com.mx', 'mercadopago.com.ar'] },
 
   // Big tech and accounts
-  { token: 'apple', domains: ['apple.com', 'apple.com.cn', 'apple.news', 'icloud.com', 'me.com', 'apple.co', 'mzstatic.com'] },
+  { token: 'apple', domains: ['apple.com', 'apple.com.cn', 'apple.news', 'icloud.com', 'me.com', 'apple.co', 'mzstatic.com', 'apple-expo.com', 'cdn-apple.com'] },
   { token: 'icloud', domains: ['icloud.com', 'apple.com'] },
-  { token: 'microsoft', domains: ['microsoft.com', 'microsoftonline.com', 'microsoft365.com', 'microsoftedge.com', 'live.com', 'outlook.com', 'office.com', 'windows.com', 'windows.net', 'azure.com', 'msn.com', 'bing.com', 'xbox.com', 'sharepoint.com', 'onedrive.com', 'skype.com', 'msauth.net', 'msftauth.net', 'windowsupdate.com', 'update.microsoft.com', 'microsoftedgeinsider.com'] },
+  { token: 'microsoft', domains: ['microsoft.com', 'microsoftonline.com', 'microsoft365.com', 'microsoftedge.com', 'live.com', 'outlook.com', 'office.com', 'windows.com', 'windows.net', 'azure.com', 'msn.com', 'bing.com', 'xbox.com', 'sharepoint.com', 'onedrive.com', 'skype.com', 'msauth.net', 'msftauth.net', 'windowsupdate.com', 'update.microsoft.com', 'microsoftedgeinsider.com', 'microsoftelearning.com', 'microsoftemail.com', 'microsoftpdc.com', 'microsoftrnd.co.il', 'microsoftstore.com', 's-microsoft.com', 'xbox360.com'] },
   { token: 'outlook', domains: ['outlook.com', 'live.com', 'office.com', 'microsoft.com', 'office365.com'] },
   { token: 'office365', domains: ['office.com', 'office365.com', 'microsoft.com'] },
   { token: 'onedrive', domains: ['onedrive.com', 'live.com', 'microsoft.com', 'sharepoint.com'] },
   { token: 'sharepoint', domains: ['sharepoint.com', 'microsoft.com'] },
-  { token: 'google', domains: [...cc('google', GOOGLE_CC), 'googleapis.com', 'gstatic.com', 'googleusercontent.com', 'googlevideo.com', 'withgoogle.com', 'googlemail.com', 'goo.gl', 'g.co', 'gmail.com', 'youtube.com', 'google', ...cc('google', ['dev', 'org'])] },
+  { token: 'google', domains: [...cc('google', GOOGLE_CC), 'googleapis.com', 'gstatic.com', 'googleusercontent.com', 'googlevideo.com', 'withgoogle.com', 'googlemail.com', 'goo.gl', 'g.co', 'gmail.com', 'youtube.com', 'google', ...cc('google', ['dev', 'org']), 'google-melange.com', 'google.cc', 'google.cf', 'google.ga', 'google.info', 'google.ml', 'google.tk', 'googleadservices.com', 'googleblog.com', 'googlestore.com'] },
   { token: 'gmail', domains: ['gmail.com', 'google.com'] },
   { token: 'youtube', domains: ['youtube.com', 'youtu.be', 'ytimg.com', 'youtube-nocookie.com'] },
-  { token: 'amazon', domains: [...cc('amazon', AMAZON_CC), 'amazonaws.com', 'amazon.dev', 'a2z.com', 'amzn.to', 'media-amazon.com', 'primevideo.com', 'aboutamazon.com', 'amazonpay.com', 'amazon.jobs', 'amazon.science'] },
+  { token: 'amazon', domains: [...cc('amazon', AMAZON_CC), 'amazonaws.com', 'amazon.dev', 'a2z.com', 'amzn.to', 'media-amazon.com', 'primevideo.com', 'aboutamazon.com', 'amazonpay.com', 'amazon.jobs', 'amazon.science', 'amazon-adsystem.com', 'amazonappstoredev.com', 'amazonaws-china.com', 'amazoncareerchoice.com', 'amazonsellerservices.com', 'amazonservices.com', 'amazonwebservices.com', 'assoc-amazon.com', 'images-amazon.com'] },
   { token: 'netflix', domains: ['netflix.com', 'nflxext.com', 'nflximg.net', 'netflix.net', 'netflix.shop'] },
   { token: 'spotify', domains: ['spotify.com', 'spotify.link', 'scdn.co', 'spoti.fi', 'spotify.design'] },
   { token: 'adobe', domains: ['adobe.com', 'adobe.io', 'adobelogin.com', 'typekit.net'] },
-  { token: 'dropbox', domains: ['dropbox.com', 'dropboxmail.com', 'dropboxusercontent.com', 'db.tt', ...cc('dropbox', ['tech', 'design'])] },
+  { token: 'dropbox', domains: ['dropbox.com', 'dropboxmail.com', 'dropboxusercontent.com', 'db.tt', ...cc('dropbox', ['tech', 'design']), 'dropbox.jobs'] },
   { token: 'docusign', domains: ['docusign.com', 'docusign.net'] },
   // Link shorteners: a page named for one pretends to be a short link you can trust to forward you.
   { token: 'tinyurl', domains: ['tinyurl.com'] },
@@ -69,8 +71,8 @@ const BRANDS = [
   // are games with big fan scenes (Minecraft, Fortnite, Twitch): minecraft.wiki and the like are not imitations.
   { token: 'navyfederal', domains: ['navyfederal.org'] },
   { token: 'monzo', domains: ['monzo.com'] },
-  { token: 'desjardins', domains: ['desjardins.com'] },
-  { token: 'scotiabank', domains: ['scotiabank.com', 'scotiabank.ca'] },
+  { token: 'desjardins', domains: ['desjardins.com', 'desjardinsassurancevie.com'] },
+  { token: 'scotiabank', domains: ['scotiabank.com', 'scotiabank.ca', 'scotiabankcolpatria.com'] },
   { token: 'tdbank', domains: ['td.com', 'tdbank.com', 'tdameritrade.com'] },
   { token: 'commbank', domains: ['commbank.com.au', 'netbank.com.au'] },
   { token: 'westpac', domains: ['westpac.com.au', 'westpac.co.nz'] },
@@ -78,9 +80,11 @@ const BRANDS = [
   { token: 'etrade', domains: ['etrade.com', 'morganstanley.com'] },
   { token: 'laposte', domains: ['laposte.fr', 'laposte.net', 'labanquepostale.fr'] },
   { token: 'correos', domains: ['correos.es', 'correos.com'] },
-  { token: 'postnl', domains: ['postnl.nl', 'postnl.com'] },
+  // Argentina's post, not Spain's Correos: its certificate names Correo Oficial de la Republica Argentina S.A.
+  { token: 'correoargentino', domains: ['correoargentino.com.ar'] },
+  { token: 'postnl', domains: ['postnl.nl', 'postnl.com', 'postnl.post'] },
   { token: 'aramex', domains: ['aramex.com'] },
-  { token: 'disney', domains: ['disney.com', 'disneyplus.com', 'go.com', 'disneystore.com', 'disney.co.uk', 'disneyplus.co.uk'] },
+  { token: 'disney', domains: ['disney.com', 'disneyplus.com', 'go.com', 'disneystore.com', 'disney.co.uk', 'disneyplus.co.uk', 'disney-studio.jp', 'disney100exhibit.com', 'disneycareers.com', 'disneygiftcard.com', 'disneylandparis-news.com', 'disneynow.com', 'disneystore.fr', 'shopdisney.com', 'shopdisney.fr'] },
   { token: 'disneyplus', domains: ['disneyplus.com', 'disney.com'] },
   { token: 'hulu', domains: ['hulu.com'] },
   { token: 'hbomax', domains: ['hbomax.com', 'max.com', 'hbo.com'] },
@@ -98,7 +102,7 @@ const BRANDS = [
   { token: 'dashlane', domains: ['dashlane.com'] },
   { token: 'nordpass', domains: ['nordpass.com'] },
   { token: 'tesla', domains: ['tesla.com', 'teslamotors.com'] },
-  { token: 'nike', domains: ['nike.com', 'nike.net', 'swoosh.com'] },
+  { token: 'nike', domains: ['nike.com', 'nike.net', 'swoosh.com', 'nikeinc.com'] },
   { token: 'rayban', domains: ['ray-ban.com', 'rayban.com', 'luxottica.com'] },
   { token: 'oakley', domains: ['oakley.com'] },
   { token: 'adidas', domains: ['adidas.com', 'adidas.co.uk', 'adidas.de'] },
@@ -112,31 +116,31 @@ const BRANDS = [
   { token: 'deepseek', domains: ['deepseek.com'] },
 
   // Social
-  { token: 'facebook', domains: ['facebook.com', 'fb.com', 'fb.me', 'fbcdn.net', 'messenger.com', 'meta.com', 'facebook.net', 'facebookmail.com', 'facebook.design'] },
-  { token: 'instagram', domains: ['instagram.com', 'cdninstagram.com', 'ig.me'] },
+  { token: 'facebook', domains: ['facebook.com', 'fb.com', 'fb.me', 'fbcdn.net', 'messenger.com', 'meta.com', 'facebook.net', 'facebookmail.com', 'facebook.design', 'facebooks.com'] },
+  { token: 'instagram', domains: ['instagram.com', 'cdninstagram.com', 'ig.me', 'instagram-engineering.com', 'instagram-press.com'] },
   { token: 'whatsapp', domains: ['whatsapp.com', 'whatsapp.net', 'wa.me'] },
   { token: 'linkedin', domains: ['linkedin.com', 'lnkd.in', 'licdn.com'] },
-  { token: 'tiktok', domains: ['tiktok.com', 'tiktokcdn.com', 'tiktokv.com'] },
+  { token: 'tiktok', domains: ['tiktok.com', 'tiktokcdn.com', 'tiktokv.com', 'tiktokglobalshop.com', 'tiktokshop.com'] },
   { token: 'discord', domains: ['discord.com', 'discord.gg', 'discordapp.com', 'discord.media', 'discordapp.net'] },
   // telegra.ph is Telegram's own publishing site; like t.me, its pages are written by users (see PATH_HOSTING).
   { token: 'telegram', domains: ['telegram.org', 't.me', 'telegram.me', 'telegra.ph'] },
   { token: 'snapchat', domains: ['snapchat.com', 'snap.com'] },
 
   // Shopping and delivery
-  { token: 'ebay', domains: cc('ebay', EBAY_CC).concat(['ebayimg.com', 'ebaystatic.com']) },
-  { token: 'walmart', domains: ['walmart.com', 'walmart.ca', 'walmartimages.com'] },
+  { token: 'ebay', domains: cc('ebay', EBAY_CC).concat(['ebayimg.com', 'ebaystatic.com', 'ebayinc.com']) },
+  { token: 'walmart', domains: ['walmart.com', 'walmart.ca', 'walmartimages.com', 'walmartmoneycard.com', 'walmartstores.com'] },
   { token: 'shopify', domains: ['shopify.com', 'myshopify.com', 'shopifycdn.com', 'shopify.engineering'] },
   { token: 'shopee', domains: ['shopee.com', 'shopee.co.id', 'shopee.com.my', 'shopee.sg', 'shopee.ph', 'shopee.vn', 'shopee.co.th', 'shopee.tw', 'shopee.com.br'] },
-  { token: 'aliexpress', domains: ['aliexpress.com', 'aliexpress.us', 'alicdn.com'] },
+  { token: 'aliexpress', domains: ['aliexpress.com', 'aliexpress.us', 'alicdn.com', 'aliexpress-media.com'] },
   { token: 'temu', domains: ['temu.com'] },
   { token: 'shein', domains: ['shein.com', 'shein.co.uk', 'sheingroup.com'] },
-  { token: 'bestbuy', domains: ['bestbuy.com', 'bestbuy.ca', 'geeksquad.com'] },
+  { token: 'bestbuy', domains: ['bestbuy.com', 'bestbuy.ca', 'geeksquad.com', 'bestbuy-jobs.com'] },
   { token: 'geeksquad', domains: ['geeksquad.com', 'bestbuy.com'] },
   { token: 'ticketmaster', domains: ['ticketmaster.com', 'ticketmaster.co.uk', 'ticketmaster.ca', 'ticketmaster.com.au', 'livenation.com'] },
   // Antivirus names: the "your subscription renewed, call for a refund" scam.
   { token: 'norton', domains: ['norton.com', 'nortonlifelock.com', 'gen.digital'] },
-  { token: 'mcafee', domains: ['mcafee.com'] },
-  { token: 'cloudflare', domains: ['cloudflare.com', 'cloudflare.net', 'cloudflareinsights.com', 'one.one.one.one'] },
+  { token: 'mcafee', domains: ['mcafee.com', 'mcafeehelp.com', 'mcafeesecure.com', 'mcafeesecurity.com'] },
+  { token: 'cloudflare', domains: ['cloudflare.com', 'cloudflare.net', 'cloudflareinsights.com', 'one.one.one.one', 'cloudflare-dns.com'] },
   { token: 'costco', domains: ['costco.com', 'costco.ca', 'costco.co.uk'] },
   // DPD's parcel-fee pages ("mydpd.<letters>.top/track-ch") are among the commonest delivery lures in Europe.
   { token: 'dpd', initials: true, domains: ['dpd.com', 'dpdgroup.com', 'dpd.co.uk', 'dpdlocal.co.uk', 'dpd.de', 'dpd.fr', 'dpd.nl', 'dpd.be', 'dpd.ch', 'dpd.at', 'dpd.ie', 'dpd.cz', 'dpd.sk', 'dpd.com.pl', 'dpd.pt', 'dpd.ro', 'dpd.hu', 'dpd.hr', 'dpd.si', 'dpd.lt', 'dpd.lv', 'dpd.ee'] },
@@ -153,7 +157,7 @@ const BRANDS = [
   { token: 'fastrak', domains: ['bayareafastrak.org', 'fastrak.org'] },
   { token: 'peachpass', domains: ['peachpass.com', 'peachpassgo.com'] },
   { token: 'ezpass', domains: ['e-zpassiag.com', 'e-zpassny.com', 'ezpassnj.com', 'ezpassva.com', 'ezpassmd.com', 'ezpassde.com', 'ezpassma.com', 'ezpassoh.com', 'ezpass.com'] },
-  { token: 'ups', domains: ['ups.com'] },
+  { token: 'ups', domains: ['ups.com', 'theupsstore.com'] },
   { token: 'royalmail', domains: ['royalmail.com', 'royalmailgroup.com'] },
   { token: 'evri', domains: ['evri.com'] },
   { token: 'canadapost', domains: ['canadapost-postescanada.ca', 'canadapost.ca'] },
@@ -193,7 +197,7 @@ const BRANDS = [
   { token: 'tokenim', domains: ['token.im'] },
   { token: 'epicgames', domains: ['epicgames.com', 'unrealengine.com'] },
   { token: 'playstation', domains: ['playstation.com', 'playstation.net', 'sonyentertainmentnetwork.com'] },
-  { token: 'nintendo', domains: ['nintendo.com', 'nintendo.net', 'nintendo.co.jp', 'nintendo.co.uk'] },
+  { token: 'nintendo', domains: ['nintendo.com', 'nintendo.net', 'nintendo.co.jp', 'nintendo.co.uk', 'nintendo-europe.com', 'nintendowifi.com'] },
 
   // Government and tax
   { token: 'irs', domains: ['irs.gov'] },
@@ -202,8 +206,8 @@ const BRANDS = [
 
   // Asia and enterprise sign-in: today's phishing feeds are full of them (naver.<something>.ltd, rakutenid.<...>)
   { token: 'naver', domains: ['naver.com', 'naver.net', 'navercorp.com'] },
-  { token: 'kakao', domains: ['kakao.com', 'kakaocorp.com', 'daum.net', 'kakaobank.com'] },
-  { token: 'rakuten', domains: ['rakuten.co.jp', 'rakuten.com', 'rakuten.ne.jp', 'rakuten-card.co.jp', 'rakuten-bank.co.jp', 'rakuten-sec.co.jp', 'rakuten.fr', 'rakuten.de', 'rakuten.tv', 'rakuten.today'] },
+  { token: 'kakao', domains: ['kakao.com', 'kakaocorp.com', 'daum.net', 'kakaobank.com', 'kakaopay.com'] },
+  { token: 'rakuten', domains: ['rakuten.co.jp', 'rakuten.com', 'rakuten.ne.jp', 'rakuten-card.co.jp', 'rakuten-bank.co.jp', 'rakuten-sec.co.jp', 'rakuten.fr', 'rakuten.de', 'rakuten.tv', 'rakuten.today', 'rakuten-bank.com.tw', 'rakuten-life.co.jp', 'rakuten-wallet.co.jp'] },
   // Web hosting and email accounts: "verify-networksolutions.<ending>/appsuite" copies its webmail sign-in.
   { token: 'networksolutions', domains: ['networksolutions.com'] },
   { token: 'okta', domains: ['okta.com', 'oktacdn.com', 'okta-emea.com', 'oktapreview.com', 'okta.dev'] },
@@ -214,10 +218,10 @@ const BRANDS = [
   { token: 'netease', domains: ['netease.com', '163.com', '126.com', 'yeah.net'] },
   { token: 'dingtalk', domains: ['dingtalk.com'] },
   { token: 'wechat', domains: ['wechat.com', 'qq.com', 'weixin.qq.com'] },
-  { token: 'yahoo', domains: ['yahoo.com', 'yahoo.co.jp', 'yahoo.net', 'yimg.com', 'yahoo.co.uk', 'ymail.com'] },
-  { token: 'docomo', domains: ['docomo.ne.jp', 'nttdocomo.co.jp', 'docomo.jp'] },
+  { token: 'yahoo', domains: ['yahoo.com', 'yahoo.co.jp', 'yahoo.net', 'yimg.com', 'yahoo.co.uk', 'ymail.com', 'yahoo.org', 'yahooinc.com', 'yahoomail.com'] },
+  { token: 'docomo', domains: ['docomo.ne.jp', 'nttdocomo.co.jp', 'docomo.jp', 'docomo-rugby.jp'] },
   { token: 'mercari', domains: ['mercari.com', 'mercari.jp', 'merpay.com'] },
-  { token: 'autoscout24', domains: cc('autoscout24', ['com', 'de', 'be', 'it', 'fr', 'nl', 'at', 'ch', 'es', 'lu', 'pl', 'se', 'ro', 'bg', 'hr', 'cz', 'hu', 'ru', 'com.tr', 'ua']) },
+  { token: 'autoscout24', domains: cc('autoscout24', ['com', 'de', 'be', 'it', 'fr', 'nl', 'at', 'ch', 'es', 'lu', 'pl', 'se', 'ro', 'bg', 'hr', 'cz', 'hu', 'ru', 'com.tr', 'ua', 'eu']) },
   { token: 'axisbank', domains: ['axisbank.com', 'axisbank.co.in', 'axis.bank.in'] }
 
 ];

@@ -245,13 +245,6 @@
    "U22 Uses \"alibaba\" but is not alibaba.com"
   ]
  },
- "aliexpress-media.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"aliexpress\" but is not aliexpress.com"
-  ]
- },
  "aliexpressofficial.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -273,13 +266,6 @@
    "U22 Uses \"facebook\" but is not facebook.com"
   ]
  },
- "amazon-adsystem.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"amazon\" but is not amazon.com"
-  ]
- },
  "amazon-press.jp": {
   "badge": "yellow",
   "threat": "scam",
@@ -294,42 +280,7 @@
    "U22 Uses \"amazon\" but is not amazon.com"
   ]
  },
- "amazonappstoredev.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"amazon\" but is not amazon.com"
-  ]
- },
- "amazonaws-china.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"amazon\" but is not amazon.com"
-  ]
- },
- "amazoncareerchoice.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"amazon\" but is not amazon.com"
-  ]
- },
  "amazonlistingservice.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"amazon\" but is not amazon.com"
-  ]
- },
- "amazonsellerservices.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"amazon\" but is not amazon.com"
-  ]
- },
- "amazonservices.com": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -350,28 +301,6 @@
    "U22 Uses \"amazon\" but is not amazon.com"
   ]
  },
- "amazonwebservices.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"amazon\" but is not amazon.com"
-  ]
- },
- "amexgiftcard.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"amex\" but is not americanexpress.com",
-   "U26 Address uses: giftcard"
-  ]
- },
- "amexmail.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"amex\" but is not americanexpress.com"
-  ]
- },
  "anthropics.com": {
   "badge": "orange",
   "threat": "scam",
@@ -385,13 +314,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"bitly\" but is not bitly.com"
-  ]
- },
- "apple-expo.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"apple\" but is not apple.com"
   ]
  },
  "apple-iphone.ru": {
@@ -545,13 +467,6 @@
    "U10 .cc has a very high share of scam registrations"
   ]
  },
- "assoc-amazon.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"amazon\" but is not amazon.com"
-  ]
- },
  "aussie-nintendo.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -564,13 +479,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"steam\" but is not s.team"
-  ]
- },
- "autoscout24.eu": {
-  "badge": "orange",
-  "threat": "scam",
-  "rules": [
-   "U24 Near-identical spelling of autoscout24.com"
   ]
  },
  "ayto-santander.es": {
@@ -600,20 +508,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"barclays\" but is not barclays.co.uk"
-  ]
- },
- "barclaysus.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"barclays\" but is not barclays.co.uk"
-  ]
- },
- "bestbuy-jobs.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"bestbuy\" but is not bestbuy.com"
   ]
  },
  "bestbuy001.com": {
@@ -847,20 +741,6 @@
    "U22 Uses \"apple\" but is not apple.com"
   ]
  },
- "capitalonecareers.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"capitalone\" but is not capitalone.com"
-  ]
- },
- "capitaloneshopping.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"capitalone\" but is not capitalone.com"
-  ]
- },
  "careerwise.nl": {
   "badge": "yellow",
   "threat": "scam",
@@ -868,25 +748,11 @@
    "U22 Uses \"wise\" but is not wise.com"
   ]
  },
- "cdn-apple.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"apple\" but is not apple.com"
-  ]
- },
  "cgsmedicare.com": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
    "U22 Uses \"medicare\" but is not medicare.gov"
-  ]
- },
- "chasepaymentech.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"chase\" but is not chase.com"
   ]
  },
  "chat-s-psikhologom-v-telegramme.ru": {
@@ -977,13 +843,6 @@
    "U24 Near-identical spelling of cloudflare.com"
   ]
  },
- "cloudflare-dns.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"cloudflare\" but is not cloudflare.com"
-  ]
- },
  "cloudflare.app": {
   "badge": "yellow",
   "threat": "scam",
@@ -1017,13 +876,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"desjardins\" but is not desjardins.com"
-  ]
- },
- "correoargentino.com.ar": {
-  "badge": "orange",
-  "threat": "scam",
-  "rules": [
-   "U24 Near-identical spelling of correos.es"
   ]
  },
  "costco97.com": {
@@ -1064,13 +916,6 @@
    "U37 \"interac\" combined with \"signin\": a classic combosquatting pattern"
   ]
  },
- "desjardinsassurancevie.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"desjardins\" but is not desjardins.com"
-  ]
- },
  "dischord.com": {
   "badge": "orange",
   "threat": "scam",
@@ -1099,50 +944,6 @@
    "U22 Uses \"discord\" but is not discord.com"
   ]
  },
- "disney-studio.jp": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"disney\" but is not disney.com"
-  ]
- },
- "disney100exhibit.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U07 Digits mixed into the name (e.g. \"0\" for \"o\")",
-   "U22 Uses \"disney\" but is not disney.com"
-  ]
- },
- "disneycareers.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"disney\" but is not disney.com"
-  ]
- },
- "disneygiftcard.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"disney\" but is not disney.com",
-   "U26 Address uses: giftcard"
-  ]
- },
- "disneylandparis-news.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"disney\" but is not disney.com"
-  ]
- },
- "disneynow.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"disney\" but is not disney.com"
-  ]
- },
  "disneystore.co.uk": {
   "badge": "yellow",
   "threat": "scam",
@@ -1164,13 +965,6 @@
    "U22 Uses \"disney\" but is not disney.com"
   ]
  },
- "disneystore.fr": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"disney\" but is not disney.com"
-  ]
- },
  "disneystore.it": {
   "badge": "yellow",
   "threat": "scam",
@@ -1184,13 +978,6 @@
   "rules": [
    "U11 Random-looking name typical of generated malware domains",
    "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
- "docomo-rugby.jp": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"docomo\" but is not docomo.ne.jp"
   ]
  },
  "douyin1-tuogu.cn": {
@@ -1270,13 +1057,6 @@
    "U10 .cc has a very high share of scam registrations"
   ]
  },
- "dropbox.jobs": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"dropbox\" but is not dropbox.com"
-  ]
- },
  "dutchblockchainweek.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -1286,13 +1066,6 @@
   ]
  },
  "ebay-forum.ru": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"ebay\" but is not ebay.com"
-  ]
- },
- "ebayinc.com": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -1384,14 +1157,6 @@
    "U22 Uses \"facebook\" but is not facebook.com"
   ]
  },
- "facebooks.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"facebook\" but is not facebook.com",
-   "U24 \"facebooks\" is spelled like facebook.com, but is an ordinary word"
-  ]
- },
  "fafner-exodus.jp": {
   "badge": "yellow",
   "threat": "scam",
@@ -1404,13 +1169,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"telegram\" but is not telegram.org"
-  ]
- },
- "farolsantander.com.br": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"santander\" but is not santander.com"
   ]
  },
  "fedexcares.com": {
@@ -1513,13 +1271,6 @@
    "U22 Uses \"google\" but is not google.com"
   ]
  },
- "google-melange.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"google\" but is not google.com"
-  ]
- },
  "google-plus.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -1535,60 +1286,6 @@
   ]
  },
  "google-watch.org": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"google\" but is not google.com"
-  ]
- },
- "google.cc": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U10 .cc has a very high share of scam registrations",
-   "U22 Uses \"google\" but is not google.com"
-  ]
- },
- "google.cf": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U10 .cf has a very high share of scam registrations",
-   "U22 Uses \"google\" but is not google.com"
-  ]
- },
- "google.ga": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U10 .ga has a very high share of scam registrations",
-   "U22 Uses \"google\" but is not google.com"
-  ]
- },
- "google.info": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"google\" but is not google.com"
-  ]
- },
- "google.ml": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U10 .ml has a very high share of scam registrations",
-   "U22 Uses \"google\" but is not google.com"
-  ]
- },
- "google.tk": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U10 .tk has a very high share of scam registrations",
-   "U22 Uses \"google\" but is not google.com"
-  ]
- },
- "googleadservices.com": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -1628,13 +1325,6 @@
    "U37 \"google\" combined with \"security\": a classic combosquatting pattern"
   ]
  },
- "googlestore.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"google\" but is not google.com"
-  ]
- },
  "googlesuccesonline.dk": {
   "badge": "yellow",
   "threat": "scam",
@@ -1657,13 +1347,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"naver\" but is not naver.com"
-  ]
- },
- "gruposantander.es": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"santander\" but is not santander.com"
   ]
  },
  "h2interactive.co.kr": {
@@ -1696,21 +1379,6 @@
    "U22 Uses \"microsoft\" but is not microsoft.com"
   ]
  },
- "hsbcnet.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"hsbc\" but is not hsbc.com"
-  ]
- },
- "hsbcprivatebank.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U11 Random-looking name typical of generated malware domains",
-   "U22 Uses \"hsbc\" but is not hsbc.com"
-  ]
- },
  "hulu888.vip": {
   "badge": "yellow",
   "threat": "scam",
@@ -1733,32 +1401,11 @@
    "U22 Uses \"apple\" but is not apple.com"
   ]
  },
- "images-amazon.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"amazon\" but is not amazon.com"
-  ]
- },
  "imobile.com.cn": {
   "badge": "orange",
   "threat": "scam",
   "rules": [
    "U24 Near-identical spelling of t-mobile.com"
-  ]
- },
- "instagram-engineering.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"instagram\" but is not instagram.com"
-  ]
- },
- "instagram-press.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"instagram\" but is not instagram.com"
   ]
  },
  "instagrammernews.com": {
@@ -1833,13 +1480,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"nintendo\" but is not nintendo.com"
-  ]
- },
- "kakaopay.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"kakao\" but is not kakao.com"
   ]
  },
  "koreablockchainweek.com": {
@@ -2006,15 +1646,6 @@
    "U22 Uses \"telegram\" but is not telegram.org"
   ]
  },
- "lloydsbank.nl": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"lloyds\" but is not lloydsbank.com",
-   "U25 Address uses: bank",
-   "U37 \"lloyds\" combined with \"bank\": a classic combosquatting pattern"
-  ]
- },
  "lloydsbankfoundation.org.uk": {
   "badge": "yellow",
   "threat": "scam",
@@ -2070,13 +1701,6 @@
    "U22 Uses \"mastercard\" but is not mastercard.com"
   ]
  },
- "mastercardservices.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"mastercard\" but is not mastercard.com"
-  ]
- },
  "mastercardwetten-de.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -2089,31 +1713,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"mcafee\" but is not mcafee.com"
-  ]
- },
- "mcafeehelp.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"mcafee\" but is not mcafee.com"
-  ]
- },
- "mcafeesecure.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"mcafee\" but is not mcafee.com",
-   "U25 Address uses: secure",
-   "U37 \"mcafee\" combined with \"secure\": a classic combosquatting pattern"
-  ]
- },
- "mcafeesecurity.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"mcafee\" but is not mcafee.com",
-   "U25 Address uses: security",
-   "U37 \"mcafee\" combined with \"security\": a classic combosquatting pattern"
   ]
  },
  "medicare-on-demand.de": {
@@ -2202,20 +1801,6 @@
    "U37 \"microsoft\" combined with \"portal\": a classic combosquatting pattern"
   ]
  },
- "microsoftelearning.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"microsoft\" but is not microsoft.com"
-  ]
- },
- "microsoftemail.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"microsoft\" but is not microsoft.com"
-  ]
- },
  "microsofters.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -2239,29 +1824,7 @@
    "U22 Uses \"microsoft\" but is not microsoft.com"
   ]
  },
- "microsoftpdc.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"microsoft\" but is not microsoft.com"
-  ]
- },
  "microsoftpressstore.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"microsoft\" but is not microsoft.com"
-  ]
- },
- "microsoftrnd.co.il": {
-  "badge": "orange",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"microsoft\" but is not microsoft.com",
-   "U24 Near-identical spelling of microsoft.com"
-  ]
- },
- "microsoftstore.com": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -2534,13 +2097,6 @@
    "U22 Uses \"nike\" but is not nike.com"
   ]
  },
- "nikeinc.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"nike\" but is not nike.com"
-  ]
- },
  "nikeshoestore.shop": {
   "badge": "yellow",
   "threat": "scam",
@@ -2557,13 +2113,6 @@
   ]
  },
  "nintendo-connect.de": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"nintendo\" but is not nintendo.com"
-  ]
- },
- "nintendo-europe.com": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -2603,13 +2152,6 @@
   ]
  },
  "nintendojo.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"nintendo\" but is not nintendo.com"
-  ]
- },
- "nintendowifi.com": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -2771,41 +2313,6 @@
    "U22 Uses \"blockchain\" but is not blockchain.com"
   ]
  },
- "paypal-corp.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"paypal\" but is not paypal.com"
-  ]
- },
- "paypal-deutschland.de": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"paypal\" but is not paypal.com"
-  ]
- },
- "paypal-engineering.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"paypal\" but is not paypal.com"
-  ]
- },
- "paypal-status.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"paypal\" but is not paypal.com"
-  ]
- },
- "paypal.biz": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"paypal\" but is not paypal.com"
-  ]
- },
  "pc-dingtalk.com.cn": {
   "badge": "yellow",
   "threat": "scam",
@@ -2875,13 +2382,6 @@
    "U22 Uses \"amazon\" but is not amazon.com",
    "U25 Address uses: portal",
    "U37 \"amazon\" combined with \"portal\": a classic combosquatting pattern"
-  ]
- },
- "postnl.post": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"postnl\" but is not postnl.nl"
   ]
  },
  "pres-outlook.org": {
@@ -2954,15 +2454,6 @@
    "U22 Uses \"facebook\" but is not facebook.com"
   ]
  },
- "rakuten-bank.com.tw": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"rakuten\" but is not rakuten.co.jp",
-   "U25 Address uses: bank",
-   "U37 \"rakuten\" combined with \"bank\": a classic combosquatting pattern"
-  ]
- },
  "rakuten-card.jp": {
   "badge": "yellow",
   "threat": "scam",
@@ -2975,21 +2466,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"rakuten\" but is not rakuten.co.jp"
-  ]
- },
- "rakuten-life.co.jp": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"rakuten\" but is not rakuten.co.jp"
-  ]
- },
- "rakuten-wallet.co.jp": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"rakuten\" but is not rakuten.co.jp",
-   "U27 Address uses: wallet"
   ]
  },
  "raportblockchain.pl": {
@@ -3053,22 +2529,7 @@
    "U22 Uses \"roblox\" but is not roblox.com"
   ]
  },
- "s-microsoft.com": {
-  "badge": "orange",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"microsoft\" but is not microsoft.com",
-   "U24 Near-identical spelling of microsoft.com"
-  ]
- },
  "santander-arena.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"santander\" but is not santander.com"
-  ]
- },
- "santanderconsumerusa.com": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -3089,35 +2550,6 @@
    "U22 Uses \"santander\" but is not santander.com"
   ]
  },
- "santanderrio.com.ar": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"santander\" but is not santander.com"
-  ]
- },
- "santandersmusic.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"santander\" but is not santander.com"
-  ]
- },
- "santanderuniversidades.com.br": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"santander\" but is not santander.com"
-  ]
- },
- "santanderx.com": {
-  "badge": "orange",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"santander\" but is not santander.com",
-   "U24 Near-identical spelling of santander.com"
-  ]
- },
  "scarpe-nike-store.it": {
   "badge": "yellow",
   "threat": "scam",
@@ -3133,13 +2565,6 @@
    "U22 Uses \"schwab\" but is not schwab.com",
    "U25 Address uses: online",
    "U37 \"schwab\" combined with \"online\": a classic combosquatting pattern"
-  ]
- },
- "scotiabankcolpatria.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"scotiabank\" but is not scotiabank.com"
   ]
  },
  "scotiabankgillerprize.ca": {
@@ -3171,20 +2596,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"adidas\" but is not adidas.com"
-  ]
- },
- "shopdisney.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"disney\" but is not disney.com"
-  ]
- },
- "shopdisney.fr": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"disney\" but is not disney.com"
   ]
  },
  "shope.ee": {
@@ -3390,20 +2801,6 @@
   ]
  },
  "stripe-club.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"stripe\" but is not stripe.com"
-  ]
- },
- "stripe.global": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"stripe\" but is not stripe.com"
-  ]
- },
- "stripe.partners": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -3694,13 +3091,6 @@
    "U22 Uses \"telegram\" but is not telegram.org"
   ]
  },
- "theupsstore.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"ups\" but is not ups.com"
-  ]
- },
  "thewhatsappdirectory.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -3750,20 +3140,6 @@
    "U22 tiktokdownload is \"tiktok\" joined to the ordinary word \"download\": a different name unless other signs say otherwise",
    "U25 Address uses: online",
    "U37 \"tiktok\" combined with \"online\": a classic combosquatting pattern"
-  ]
- },
- "tiktokglobalshop.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"tiktok\" but is not tiktok.com"
-  ]
- },
- "tiktokshop.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"tiktok\" but is not tiktok.com"
   ]
  },
  "toblockchain.nl": {
@@ -3832,20 +3208,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"blockchain\" but is not blockchain.com"
-  ]
- },
- "walmartmoneycard.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"walmart\" but is not walmart.com"
-  ]
- },
- "walmartstores.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"walmart\" but is not walmart.com"
   ]
  },
  "weareplaystation.fr": {
@@ -3943,13 +3305,6 @@
   ]
  },
  "wise-uranium.org": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"wise\" but is not wise.com"
-  ]
- },
- "wise.jobs": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -4075,13 +3430,6 @@
    "U22 Uses \"xbox\" but is not xbox.com"
   ]
  },
- "xbox360.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"xbox\" but is not xbox.com"
-  ]
- },
  "xbox360achievements.org": {
   "badge": "yellow",
   "threat": "scam",
@@ -4119,28 +3467,7 @@
    "U22 Uses \"yahoo\" but is not yahoo.com"
   ]
  },
- "yahoo.org": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"yahoo\" but is not yahoo.com"
-  ]
- },
  "yahooeu.ru": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"yahoo\" but is not yahoo.com"
-  ]
- },
- "yahooinc.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"yahoo\" but is not yahoo.com"
-  ]
- },
- "yahoomail.com": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -4177,13 +3504,6 @@
   "threat": "scam",
   "rules": [
    "U24 Near-identical spelling of t-mobile.com"
-  ]
- },
- "youtube-eng.googleblog.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U23 Puts \"youtube\" in front of an unrelated domain"
   ]
  },
  "youtube-mp3.org": {
