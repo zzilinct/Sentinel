@@ -173,14 +173,24 @@ public class Wheel : System.Windows.Forms.NativeWindow {
   public static void Over(int x, int y, int w, int h) { lock (over) { x0 = x; y0 = y; x1 = w > 0 ? x + w + 24 : x; y1 = y + h; } }
   public static bool Turns(int x, int y) { lock (over) { return x1 <= x0 || x >= x0 && x < x1 && y >= y0 && y < y1; } }
   static bool Turns() { SW.PT p; return !SW.GetPhysicalCursorPos(out p) || Turns(p.X, p.Y); }
+  // The scrollbar of that page or list. Only a press on it is followed: text selected past the lower edge scrolls the page
+  // the same way, and scam marks ran onto honest results with it (1.23.2, before it was released). Not placed: nothing is.
+  static int b0, c0, b1, c1;
+  public static void Bar(int x, int y, int w, int h) { lock (over) { b0 = x; c0 = y; b1 = x + w; c1 = y + h; } }
+  public static bool OnBar(int x, int y) { lock (over) { return x >= b0 && x < b1 && y >= c0 && y < c1; } }
+  [DllImport("user32.dll")] static extern int GetSystemMetricsForDpi(int index, uint dpi);
+  [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
+  // How wide Windows draws a scrollbar on that window's screen.
+  public static int BarWide(IntPtr h) { try { int w = GetSystemMetricsForDpi(2, GetDpiForWindow(h)); return w > 0 ? w : 17; } catch { return 17; } }
   static bool held;   // a mouse button is down: dragging the scrollbar or a selection moves the page too
   // Where the pointer is while the left button is held, for a dragged scrollbar: the page follows it by a fixed ratio, so
   // the marks know the page's place before any picture of it (scroll-model.js grab). Only while marks are on screen, only
   // within the app, and never kept. Asked of Windows: the mouse's own numbers are from before its acceleration.
   static bool pulling; static int pullX, pullY; static long pullAt;
-  static void Pull(bool down) {
+  static void Pull(bool down) { SW.PT p; if (SW.GetPhysicalCursorPos(out p)) Pull(down, p); }
+  static void Pull(bool down, SW.PT p) {
     long now = System.Diagnostics.Stopwatch.GetTimestamp();
-    SW.PT p; SW.GetPhysicalCursorPos(out p);
+    if (!pulling && (!down || !OnBar(p.X, p.Y))) return;
     // A fast mouse reports a thousand times a second: every 4 ms is plenty.
     if (pulling && down && (p.X == pullX && p.Y == pullY || now - pullAt < System.Diagnostics.Stopwatch.Frequency / 250)) return;
     pulling = down; pullX = p.X; pullY = p.Y; pullAt = now;
@@ -305,7 +315,7 @@ public class Glide {
   // Told at every read of a page at rest: a header that shrinks to a bar as the page leaves its top is no taller than that
   // when it is next asked.
   public static void Whole(int bottom) { whole = bottom; }
-  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); }
+  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
   // up: the page is on its way up, which is when a bar comes back. On the way down the first look at a bar is only the first
   // look: Google's header is 139 px at the page's top and a bar of 73 px from the first notch on.
   public static void Learn(int rows, bool jumped, bool up) {
@@ -801,6 +811,24 @@ function Room($el) {
   } catch { }
   return $null
 }
+# Where the scrollbar of what scrolls is ($b is its box): the last strip of the box, by its right edge. A Chromium page's
+# box and a list's hold their scrollbar (measured on live-e2e's Edge); a Firefox page's may end before it, and then the
+# box around the page says so. Told by neither, or nothing to scroll: no bar.
+function PlaceBar($el, $b, $room) {
+  $x = 0; $w = 0
+  try {
+    if ($room -and $b -and -not [double]::IsInfinity($b.Width)) {
+      $wide = [Wheel]::BarWide($browserH); $w = $wide; $x = $b.Right - $w
+      if ($fname -match '^(firefox|librewolf)$' -and $el.Current.ControlType -eq [System.Windows.Automation.ControlType]::Document) {
+        $pr = $walker.GetParent($el).Current.BoundingRectangle; $gap = $pr.Right - $b.Right
+        if ([Math]::Abs($pr.Left - $b.Left) -gt 2) { $w = 0 }
+        elseif ($gap -ge 6 -and $gap -le 1.5 * $wide) { $x = $b.Right; $w = $gap }
+        elseif ([Math]::Abs($gap) -gt 2) { $w = 0 }
+      }
+    }
+  } catch { $w = 0 }
+  if ($w) { [Wheel]::Bar([int]$x, [int]$b.Top, [int]$w, [int]$b.Height) } else { [Wheel]::Bar(0, 0, 0, 0) }
+}
 # The page went out of the pixels' reach in one jump and stands since (Glide OneJump). The browser's word counts then
 # without them, but only for a place such a jump leads to: one page step (Chromium: 0.875 of what scrolls, rounded down)
 # from where the page last stood, or the page's own end. Rows swapped or repainted in place move no link: no such place.
@@ -1234,6 +1262,7 @@ while ($true) {
     $ends = ''
     try { $sp = $doc.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).Current; if ($sp.VerticallyScrollable) { $ends = "$([int]($sp.VerticalScrollPercent -gt 0.5))$([int]($sp.VerticalScrollPercent -lt 99.5))" } } catch { $ends = '' }
     $room = Room $doc
+    PlaceBar $doc $r $room
     $sig = ((@($list) + @($ahead) | ForEach-Object { "$($_.u)|$($_.x)|$($_.y)|$($_.c)|$($_.tw)" }) -join ';') + "|$ends|$top"
     $at = PageAt $before (AnchorDy)
     $rest = Resting
@@ -1297,6 +1326,7 @@ while ($true) {
       if (-not $scrollEl) { $scrollEl = Scroller $walker.GetParent($firstEl) }
       if ($scrollEl) { try { $box = $scrollEl.Current.BoundingRectangle; $room = Room $scrollEl } catch { $scrollEl = $null; $box = $null } }
     }
+    PlaceBar $scrollEl $box $room
     # Rows just outside the list's box, only where the list has one: without it nothing says what is the same list.
     $ahead = New-Object System.Collections.ArrayList
     if ($box -and -not [double]::IsInfinity($box.Height) -and $box.Height -ge 120) {

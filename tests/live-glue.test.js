@@ -255,7 +255,7 @@ test('only the rows to check are asked for their words: on screen, or one screen
     ${fn('Words')}
     ${fn('Near')}
     function Scroller { 'the list' | Add-Member -PassThru NoteProperty Current (New-Object PSObject -Property @{ BoundingRectangle = (New-Object System.Windows.Rect 184, 144, 820, 560) }) }
-    function Room { @(0, 5000) }
+    function Room { @(0, 5000) }; function PlaceBar { }
     $walker = New-Object PSObject | Add-Member -PassThru ScriptMethod GetParent { 'parent' }
     function Row($i, $x, $y, $hidden) {
       $o = New-Object PSObject -Property @{ i = $i; hidden = $hidden; at = (New-Object System.Windows.Rect $x, $y, 800, 40) }
@@ -676,6 +676,37 @@ test('a wheel turned beside the message list or the page is not taken for a scro
   assert.match(script, /if \(\(flags & 0x0400\) != 0 && Turns\(\)\) \{\s+short delta = [^\n]+\s+LastWheel = [^\n]+\s+Glide\.Poke\(700\);/, 'neither said nor counted as the cause of a movement');
   assert.match(script, /\[Wheel\]::Over\(\[int\]\$r\.X, \[int\]\$r\.Y, \[int\]\$r\.Width, \[int\]\$r\.Height\)/);
   assert.match(script, /\[Wheel\]::Over\(\[int\]\$wx\.X, \[int\]\$clipTop, \[int\]\$wx\.Width, \[int\]\(\$clipBottom - \$clipTop\)\)/);
+});
+
+test('only a press on the scrollbar itself is followed: not one that selects text past the lower edge, nor where the bar is not known', WINDOWS, () => {
+  const out = reader(`
+    ${fn('PlaceBar')}
+    Add-Type -AssemblyName UIAutomationTypes, UIAutomationClient, WindowsBase
+    $pull = [Wheel].GetMethod('Pull', [Reflection.BindingFlags]'NonPublic,Static', $null, @([bool], [SW+PT]), $null)
+    function Press($what) { $was = [Console]::Out; $to = New-Object IO.StringWriter; [Console]::SetOut($to); foreach ($down in $true, $false) { [void]$pull.Invoke($null, @($down, $p)) }; [Console]::SetOut($was); "$what $(([regex]::Matches($to.ToString(), 'grab')).Count)" }
+    $p = New-Object SW+PT; $p.X = 700; $p.Y = 400
+    Press 'not known:'
+    [Wheel]::Bar($p.X - 5, $p.Y - 50, 15, 100); Press 'on the bar:'
+    [Wheel]::Bar($p.X + 1, $p.Y - 50, 15, 100); Press 'beside it:'
+    [Wheel]::Bar($p.X - 5, $p.Y - 100, 15, 100); Press 'past its end:'
+    [Wheel]::Bar($p.X - 5, $p.Y - 50, 15, 100); [Glide]::NewPage($true); Press 'a new page:'
+    # The page, a list in it, and Firefox's page, which ends before its bar.
+    $browserH = [IntPtr]::Zero; $wide = [Wheel]::BarWide($browserH)
+    function El($x, $w, $type) { $o = New-Object PSObject -Property @{ BoundingRectangle = (New-Object Windows.Rect $x, 80, $w, 600); ControlType = [Windows.Automation.ControlType]::$type }; New-Object PSObject -Property @{ Current = $o } }
+    function Bars($what, $el, $room = @(0, 900)) { PlaceBar $el $el.Current.BoundingRectangle $room; $in = @(0..1100 | Where-Object { [Wheel]::OnBar($_, 300) }); "$what $(if ($in) { "$($in[0] - 1000) $($in.Count - $wide) $([Wheel]::OnBar($in[0], 79)) $([Wheel]::OnBar($in[0], 680))" } else { 'none' })" }
+    $walker = New-Object PSObject; $walker | Add-Member ScriptMethod GetParent { $around }
+    $fname = 'msedge'; Bars 'a page:' (El 0 1000 'Document'); Bars 'a list:' (El 200 800 'Pane'); Bars 'nothing to scroll:' (El 0 1000 'Document') $null
+    $fname = 'firefox'; $around = El 0 (1000 + $wide) 'Pane'; Bars 'ends before it:' (El 0 1000 'Document'); Bars 'a list there:' (El 200 800 'Pane')
+    $around = El 0 1000 'Pane'; Bars 'holds it:' (El 0 1000 'Document')
+    $around = El 0 1300 'Pane'; Bars 'cannot be told:' (El 0 1000 'Document')
+    "$wide"`);
+  const wide = Number(out.pop());
+  assert.ok(wide >= 10 && wide <= 60, `${wide}`);
+  const inside = `${-wide} 0 False False`;
+  assert.deepEqual(out, ['not known: 0', 'on the bar: 2', 'beside it: 0', 'past its end: 0', 'a new page: 0',
+    `a page: ${inside}`, `a list: ${inside}`, 'nothing to scroll: none', 'ends before it: 0 0 False False', `a list there: ${inside}`, `holds it: ${inside}`, 'cannot be told: none']);
+  assert.match(script, /\$room = Room \$doc\s+PlaceBar \$doc \$r \$room/);
+  assert.match(script, /PlaceBar \$scrollEl \$box \$room/);
 });
 
 test('a read in the middle of a scroll starts right after a step of the browser\'s rows, or after the last one', () => {
