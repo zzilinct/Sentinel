@@ -27,10 +27,13 @@ async function checkHandover() {
   try {
     // A companion's token as pairing makes it: an account signed in on the app's own server.
     const who = { email: `handover-${Date.now()}@example.com`, password: 'Quiet-Harbour-90210-x' };
-    const post = (p, body, cookie) => fetch(`${sentinel.base}/api/v1/auth/${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: sentinel.base, ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) });
-    await post('signup', { ...who, firstName: 'Pat', ageConfirmed: true, termsAccepted: true });
-    const cookie = String((await post('login', who)).headers.get('set-cookie') || '').split(';')[0];
-    const { token } = await (await post('client-token', { client: 'extension' }, cookie)).json();
+    const post = (p, body, cookie) => fetch(`${sentinel.base}/api/v1/${p}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: sentinel.base, ...(cookie ? { Cookie: cookie } : {}) }, body: JSON.stringify(body) });
+    await post('auth/signup', { ...who, firstName: 'Pat', ageConfirmed: true, termsAccepted: true });
+    const cookie = String((await post('auth/login', who)).headers.get('set-cookie') || '').split(';')[0];
+    // Pro: this server's model may be one Free gets no live answers from, and then only the listed scam is marked, the
+    // companion rightly says nothing, and the app's marks stay (run 51656276084).
+    await post('billing/plan', { plan: 'pro' }, cookie);
+    const { token } = await (await post('auth/client-token', { client: 'extension' }, cookie)).json();
     if (!token) throw new Error('the test server gave no companion token');
     const id = await loadCompanion(browser);
     const opt = await pairedOptions(browser, id, sentinel.base, token);
@@ -82,11 +85,15 @@ async function checkHandover() {
       for (const o of [{ headers: { 'Content-Type': 'application/json' } }, { mode: 'no-cors', credentials: 'include' }, { headers: { Authorization: 'Bearer made-up-by-the-page-000000' } }])
         out.push(await fetch(at, { method: 'POST', body, ...o, signal: AbortSignal.timeout(3000) }).then((r) => r.type + ' ' + r.status, (e) => e.name));
       postMessage({ type: 'marks-drawn', marks: { red: 0, orange: 0, yellow: 0 }, level: 'all' }, '*');
-      out.push(typeof (window.chrome && chrome.runtime && chrome.runtime.sendMessage));
+      // Chrome gives Google's own pages chrome.runtime (for its own extensions), so this page can at least try.
+      out.push(await new Promise((r) => {
+        try { chrome.runtime.sendMessage(${JSON.stringify(id)}, { type: 'marks-drawn', marks: { red: 0, orange: 0, yellow: 0 }, level: 'all' }, (a) => { void chrome.runtime.lastError; r(a && a.ok ? 'answered' : 'refused'); }); } catch { r('refused'); }
+        setTimeout(() => r('refused'), 3000);
+      }));
       return out;
     })()`);
     await sleep(1000);
-    result('handover: the page itself cannot say it: nothing it sends reaches the app', !heard().some((m) => m.page === 'f'.repeat(64)) && !fake.some((r) => / 200$/.test(r)) && fake[3] === 'undefined', { fake, during: heard().length - before });
+    result('handover: the page itself cannot say it: nothing it sends reaches the app', heard().every((m) => m.page === pageHash(url) && m.marks.red === 1) && heard().length > 0 && !fake.some((r) => / 200$/.test(r)) && fake[3] === 'refused', { fake, during: heard().length - before });
 
     // A mark the page took away, with a copy of its own in its place.
     await evalIn(browser, s, "document.querySelectorAll('.sentinel-masks').forEach((g) => g.replaceWith(g.cloneNode(true))), true");
