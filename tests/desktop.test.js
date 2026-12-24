@@ -1263,7 +1263,7 @@ test('a page left still with nobody at the mouse or keyboard is looked at far le
   // 1.21.3: the rest ends the moment anyone touches the mouse or keyboard (Windows' last-input time, every 40 ms), not up to a second later.
   assert.ok(SCRIPT.includes('if (!woken && Quiet) Rest(Math.Max(1, rest)); else if (rest > 0) wake.WaitOne(rest);'));
   assert.match(SCRIPT, /static void Rest\(int ms\) \{[\s\S]*?wake\.WaitOne\(Math\.Min\(40, left\)\)[\s\S]*?if \(SW\.IdleMs\(\) < 10000\) \{ Watch\(500\);[\s\S]*?return; \}/);
-  assert.ok(SCRIPT.includes('static void Watch(int ms) { int u = Environment.TickCount + ms; if (u - Until > 0) Until = u; wake.Set(); }'));
+  assert.ok(SCRIPT.includes('static void Watch(int ms) { int u = Environment.TickCount + ms; if (u - Until > 0) Until = u; if (System.Threading.Thread.CurrentThread != self) wake.Set(); }'));
   assert.ok(SCRIPT.includes('wake.WaitOne(enabled ? 40 : System.Threading.Timeout.Infinite);'));
   assert.doesNotMatch(SCRIPT, /Thread\.Sleep\(40\)/);
 });
