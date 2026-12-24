@@ -47,13 +47,13 @@ $rows = New-Object Collections.Generic.List[object]
 $stuck = 0; $signed = $false
 if ($Shard % 2 -eq 0) { [void](FreshEdge @('https://en.wikipedia.org/wiki/Phishing')) }
 for ($round = 1; (Get-Date) -lt $end; $round++) {
-  # Through the main process's inspector, as desktop-core-qa.ps1 does, or as the app's own Quit does (no inspector open).
-  $inspect = $round % 2 -eq 1
-  $wait = @(0, 0.3, 1, 2, 4, 8, 15, 30)[(Get-Random -Maximum 8)]
-  $doing = @('nothing', 'files', 'startup entry', 'page', 'files and startup entry', 'before ready')[(Get-Random -Maximum 6)]
-  if ($doing -eq 'before ready') { $inspect = $true }
+  # Asked through the main process's inspector, as desktop-core-qa.ps1 does; every third time the inspector is closed
+  # first, as on a person's computer, so that a debugger is not what holds the app.
+  $inspect = $round % 3 -ne 0
+  $wait = (Get-Random -Maximum 12000) / 1000
+  $doing = if ((Get-Random -Maximum 8) -eq 0) { 'before ready' } else { (@('files', 'startup entry', 'page', 'browser') | Where-Object { Get-Random -Maximum 2 }) -join ', ' }
   $from = (AppLog).Length
-  Start-Process $exe -ArgumentList $(if ($inspect) { '--remote-debugging-port=9333', '--inspect=9334' } else { , '--remote-debugging-port=9333' })
+  Start-Process $exe -ArgumentList '--remote-debugging-port=9333', '--inspect=9334'
   if ($doing -eq 'before ready') { Start-Sleep -Milliseconds (Get-Random -Minimum 400 -Maximum 5000) }
   else {
     $limit = (Get-Date).AddSeconds(90); $up = $false
@@ -70,9 +70,10 @@ for ($round = 1; (Get-Date) -lt $end; $round++) {
   Get-CimInstance Win32_Process -Filter "Name='Sentinel.exe'" | ForEach-Object { $roles[[int]$_.ProcessId] = Role $_.CommandLine }
   if ($doing -match 'files') { 1..12 | ForEach-Object { [IO.File]::WriteAllText("$dl\Note $round-$_.txt", "Notes $round $_"); [IO.File]::WriteAllText("$dl\Greeting $round-$_.ps1", "'Hello $round $_'") } }
   if ($doing -match 'startup entry') { New-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'QuitLoopNotepad' -Value "$env:WINDIR\System32\notepad.exe /$round" -Force | Out-Null }
-  if ($doing -eq 'page') { [void](Eval '127.0.0.1:4782' "(location.href = '/app/protection', 1)") }
-  if ($doing -notin 'nothing', 'before ready') { Start-Sleep -Milliseconds (Get-Random -Maximum 1200) }
-  $a = if ($inspect) { Eval 'main' "(process.mainModule.require('electron').app.quit(), 1)" } else { Eval '127.0.0.1:4782' '(window.sentinelDesktop.quit(), 1)' }
+  if ($doing -match 'browser') { if (Get-Process msedge -ErrorAction SilentlyContinue) { Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue } else { Start-Process msedge -ArgumentList '--no-first-run', '--no-default-browser-check', '--hide-crash-restore-bubble', 'https://en.wikipedia.org/wiki/Phishing' } }
+  if ($doing -match 'page') { [void](Eval '127.0.0.1:4782' "(location.href = '/app/protection', 1)") }
+  Start-Sleep -Milliseconds (Get-Random -Maximum 2000)
+  $a = Eval 'main' $(if ($inspect) { "(process.mainModule.require('electron').app.quit(), 1)" } else { "(setTimeout(() => { process.mainModule.require('inspector').close(); process.mainModule.require('electron').app.quit(); }, 500), 1)" })
   $t = [Diagnostics.Stopwatch]::StartNew(); $mainGone = $null
   while ($t.Elapsed.TotalSeconds -lt 15) {
     $left = Alive
@@ -97,9 +98,9 @@ for ($round = 1; (Get-Date) -lt $end; $round++) {
     Alive | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 3
     if ((Alive).Count) { Say "round ${round}: Stop-Process -Force did not end: $((Alive | ForEach-Object { $roles[$_.Id] }) -join ' + ')" }
   }
-  $row = [pscustomobject]@{ round = $round; via = $(if ($inspect) { 'inspector' } else { 'app' }); wait = $wait; doing = $doing; main = $mainGone; all = $took; epipe = $new -match 'EPIPE'; verdict = $verdict }
+  $row = [pscustomobject]@{ round = $round; via = $(if ($inspect) { 'inspector' } else { 'inspector closed' }); wait = $wait; doing = $doing; main = $mainGone; all = $took; epipe = $new -match 'EPIPE'; verdict = $verdict }
   $rows.Add($row); $row | Export-Csv "$Out\rounds.csv" -Append -NoTypeInformation
-  Say "round ${round}: $($row.via), $wait s, ${doing}: main gone $mainGone s, all $took s, EPIPE $($row.epipe), $verdict"
+  Say "round ${round}: $($row.via), $wait s, '${doing}': main gone $mainGone s, all $took s, EPIPE $($row.epipe), $verdict"
   if ($round % 20 -eq 0) { Get-ChildItem $dl -File | Remove-Item -Force -ErrorAction SilentlyContinue }
 }
 Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'QuitLoopNotepad' -ErrorAction SilentlyContinue
