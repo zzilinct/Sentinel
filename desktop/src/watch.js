@@ -816,11 +816,13 @@ while ($true) {
             if ($until -lt $stillAt -and $stillAt - $loopStart -lt 5000) { $until = $stillAt }
           } else {
             # Half a second after the wheel last turned, the page's place is said again even if it did not move: a
-            # wheel turned over something that does not scroll otherwise leaves the marks where the wheel sent them.
+            # wheel turned over something that does not scroll otherwise leaves the marks where the wheel sent them. On a
+            # page at rest that is the last word: a wheel turned while the read before it was on its way made the overlay
+            # pass over that one, and marks that had stepped aside stayed away until the next scroll (until 1.23.2).
             $lw = [Wheel]::LastWheel
             if ($lw -ne $confirmedWheel -and [Environment]::TickCount - $lw -gt 500) {
               $confirmedWheel = $lw
-              Shifted
+              Shifted $(if ((Resting) -and -not [Glide]::Unsure -and [Math]::Abs($readP + $lastDy - [Glide]::Total) -le 2) { 'settle' })
             }
           }
           # The page has moved and new rows have come in: read them now, so they get their marks on the way. The marks on

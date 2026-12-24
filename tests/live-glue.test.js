@@ -318,6 +318,23 @@ test('rows drawn again in place are followed on: the read that finds nothing new
   assert.equal(script.match(/\} else \{ SameAgain \}/g).length, 2, 'results and messages alike');
 });
 
+test('marks that stepped aside are not left away by a wheel turned just before the reader\'s word reached them', () => {
+  // The reader's own line, run with a page at rest: what it says half a second after that wheel.
+  const line = /\n\s*(Shifted \$\(if \(\(Resting\)[^\n]*)\n/.exec(script);
+  assert.ok(line, 'said again after a wheel');
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0), room: { up: 0, down: 2000 } });
+  o.send('overlay:px', { dy: -40, p: -40, lone: true });
+  assert.equal(o.stepAside(), true);
+  const told = [];
+  o.run(1500, (t) => {
+    if (t === 704) o.send('overlay:wheel', { delta: -120, t: 704 });
+    if (t === 720) o.send('overlay:shift', { dx: 0, p: 0, t: 700, settle: true });
+    if (t === 1232) o.send('overlay:shift', { dx: 0, p: 0, t: 1230, settle: / 'settle' \}\)$/.test(line[1]) });
+  }, (t) => { if (t > 1260) told.push(o.stepAside(), wrong(o, 0).length); });
+  assert.ok(told.every((v) => !v), 'back, and in place');
+});
+
 test('a result that has just left the view keeps its mark for the way back, unless the page around it changed', () => {
   const { stillNear } = require('../desktop/src/watch.js')._test;
   const clip = { top: 100, bottom: 600 };
