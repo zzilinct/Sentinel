@@ -194,11 +194,11 @@ Check 'nothing-alarming' ($ledger.Count -gt 3 -and $alarms.Count -eq 0 -and -not
 $notes3 = NoteStore
 function Lines($name) { return @($ledger | Where-Object { $_.name -eq $name }) }
 function Told($name) { return $notes3.Contains($name) }
-$l = Lines 'listed.exe'
+$l = @(Lines 'listed.exe')
 Check 'task-proof-told' ($l.Count -eq 1 -and $l[0].kind -eq 'suspect' -and $l[0].badge -eq 'red' -and (Told 'program in a scheduled task is dangerous') -and (Test-Path $listed)) "a known bad program only a task runs: $(($l | ForEach-Object { "$($_.kind) $($_.badge), $($_.how), $(($_.actions | ForEach-Object { $_.did }) -join ', ')" }) -join '; '); told $(Told 'program in a scheduled task is dangerous'); still there $(Test-Path $listed)"
-$l = Lines 'fantool.exe'
+$l = @(Lines 'fantool.exe')
 Check 'task-doubt-quiet' ($l.Count -eq 1 -and $l[0].kind -eq 'suspect' -and -not (Told 'fantool.exe')) "an unsigned tool with warning signs only a task runs: $(($l | ForEach-Object { "$($_.kind) $($_.badge) $($_.label)" }) -join '; '); told $(Told 'fantool.exe')"
-$a = Lines 'Notes sync'; $b = Lines 'Notes task'
+$a = @(Lines 'Notes sync'); $b = @(Lines 'Notes task')
 Check 'hidden-command' ($a.Count -eq 1 -and $a[0].kind -eq 'noted' -and (Told 'Notes sync') -and $b.Count -eq 1 -and $b[0].kind -eq 'noted' -and -not (Told 'Notes task')) "a startup command that fetches out of sight: $(($a | ForEach-Object { "$($_.kind), $($_.reason)" }) -join '; '), told $(Told 'Notes sync'); a task's: $(($b | ForEach-Object { "$($_.kind), $($_.reason)" }) -join '; '), told $(Told 'Notes task')"
 $h = @($ledger | Where-Object { $_.name -eq 'MacroHelper.exe' })
 Check 'startup-arrival-left' ((Test-Path $helper) -and -not ($h | Where-Object { $_.quarantined -or $_.kind -eq 'threat' })) "the helper that appeared in the Startup folder is still there: $(Test-Path $helper); Defense said: $(($h | ForEach-Object { "$($_.kind) $($_.label): $(($_.actions | ForEach-Object { $_.did }) -join ', ')" }) -join '; ')"
