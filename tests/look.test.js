@@ -496,7 +496,7 @@ test('1.21.1: every surface takes the colour, and a device that kept an older se
 test('1.21.1: the overview, Settings, the side bar and the camera, as a person meets them', () => {
   const lux = read('web', 'assets', 'css', 'app-lux.css'), luxJs = read('web', 'assets', 'js', 'app-lux.js');
   // The mask's room is held from the first paint, in the picture's own proportions.
-  assert.match(lux, /\[data-tab="home"\] > \.view > \.page-title \{ min-height: calc\(clamp\(84px, 10vw, 128px\) \* 896 \/ 788\); \}/);
+  assert.match(lux, /\[data-tab="home"\] > \.view > \.page-title \{ flex-wrap: nowrap; min-height: calc\(clamp\(84px, 10vw, 128px\) \* 896 \/ 788\); \}/);
   assert.match(lux, /\.lux-mask, \.lux-mask-room \{ width: clamp\(84px, 10vw, 128px\);/);
   assert.match(luxJs, /onyx\.webp" width="788" height="896"/);
   // Without the Windows app, its rows are a name and one line.

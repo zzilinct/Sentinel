@@ -205,8 +205,8 @@ const ADVANCE = [[/[ijl'|]/, 222], [/[ ftI.,:;/\\![\]]/, 278], [/[r()\-`"]/, 333
  * answer. DuckDuckGo's titles are links as wide as the column, and Google's link is as wide as the address above the
  * title, so a mark beside the box stood far from the words it is about. The reader gives the title's words, not their
  * width: the width is worked out from the words and the height of the line.
- * ponytail: an estimate, a little wide on purpose (a gap, never a mark on the last letter). The browser's own text
- * boxes would be exact, at one more call to it per result.
+ * An estimate, a little wide on purpose (a gap, never a mark on the last letter), for a title the browser's own text
+ * boxes said nothing about (watch.js TitleReach).
  */
 function titleWidth(title, w, h, column = false) {
   let words = String(title || '').trim();
@@ -224,7 +224,7 @@ function titleWidth(title, w, h, column = false) {
     if (!cut) return 0;
     words = all.slice(0, -cut).join(' ');
   } else if (h < 20 || h > 36) return 0;   // one line of title type; anything taller holds more than its title
-  const em = shown ? h * 0.285 : h * 0.77;
+  const em = shown ? h * 0.3 : h * 0.77;
   let sum = 0;
   for (const c of words) { const at = ADVANCE.find(([set]) => set.test(c)); sum += at ? at[1] : 556; }
   const wide = Math.ceil((sum / 1000) * em);
@@ -247,7 +247,7 @@ function setMarks({ marks, checking, epoch, clip, ends }) {
     reason: m.reason || '',
     pending: Boolean(m.pending),
     row: Boolean(m.row),
-    tw: m.row ? 0 : titleWidth(m.title, m.w / scale, m.h / scale, marks.some((o) => o !== m && o.x === m.x && o.w === m.w && o.title !== m.title)),
+    tw: m.row ? 0 : m.tw > 0 ? m.tw / scale : titleWidth(m.title, m.w / scale, m.h / scale, marks.some((o) => o !== m && o.x === m.x && o.w === m.w && o.title !== m.title)),
     k: String(m.k || '').slice(0, 24)
   }));
   if (dryRun && local.length) {

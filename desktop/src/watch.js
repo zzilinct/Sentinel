@@ -460,6 +460,45 @@ function Covered($el, $b) {
     return $true
   } catch { return $false }
 }
+# How far a result's title reaches from the left of its link, by where the browser drew its words (boxes only, never
+# the words): Google's and DuckDuckGo's links are wider than their titles, and a width worked out from the words
+# (overlay.js titleWidth) put the mark on the last letter of one page and 20 px away on another. Asked once per title
+# and kept while the page is open (once more when the page is a few seconds old: its own type can arrive after its
+# words), so a page at rest costs nothing more. 0: not known, and the estimate stands in. At most 120 ms of a read; the rest are asked at the next one.
+$textCond = New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Text)
+$textCache = New-Object System.Windows.Automation.CacheRequest
+$textCache.Add($A::BoundingRectangleProperty)
+$textCache.TreeFilter = [System.Windows.Automation.Automation]::RawViewCondition   # a link's own words are only in the raw view
+$textCache.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::None
+$reach = @{}; $reachLeft = 0; $pageAt = 0
+function TitleReach($el, $b, $name) {
+  # One line of title type, or a Google result (its site and address above the title): the shapes titleWidth knows.
+  if ($b.Width -lt 100 -or -not (($b.Height -ge 20 -and $b.Height -le 36) -or ($b.Height -ge 50 -and $b.Height -le 90 -and $name -match ' https?://'))) { return 0 }
+  $k = "$name|$([int]$b.Width)|$([int]$b.Height)"
+  $settled = ($tick - $pageAt) -gt 4000
+  $had = $reach[$k]
+  if ($had -and ($had.settled -or -not $settled)) { return $had.w }
+  if ($script:reachLeft -le 0) { $script:staleRead = $true; return $(if ($had) { $had.w } else { 0 }) }
+  $took = [Diagnostics.Stopwatch]::StartNew()
+  $boxes = @()
+  try {
+    $ts = $textCache.Activate()
+    try { $words = $el.FindAll([System.Windows.Automation.TreeScope]::Descendants, $textCond) } finally { $ts.Dispose() }
+    foreach ($t in $words) { $boxes += $t.GetCachedPropertyValue($A::BoundingRectangleProperty) }
+  } catch { $boxes = @() }
+  # The title is the lowest line; its end is the end of the last box on it.
+  $boxes = @($boxes | Where-Object { -not [double]::IsInfinity($_.Width) -and $_.Width -ge 1 -and $_.Height -ge 1 })
+  $low = $boxes | Sort-Object { $_.Y + $_.Height / 2 } | Select-Object -Last 1
+  $w = 0
+  if ($low) {
+    $end = ($boxes | Where-Object { [Math]::Abs($_.Y + $_.Height / 2 - $low.Y - $low.Height / 2) -lt $low.Height / 2 } | ForEach-Object { $_.Right } | Measure-Object -Maximum).Maximum
+    $w = [int][Math]::Min($b.Width, [Math]::Ceiling($end - $b.X))
+    if ($w -lt 8) { $w = 0 }
+  }
+  $reach[$k] = @{ w = $w; settled = $settled }
+  $script:reachLeft -= [Math]::Max(1, $took.ElapsedMilliseconds)
+  return $w
+}
 # A read found every link where the last one did: whatever the pixels saw was not the page moving. Say where the
 # links are (settle: the marks ease back in view, they do not step aside), and the pixels' count starts again from there.
 function Settle { Write-Output ('{"shift":{"dx":' + $script:lastDx + ',"dy":' + $script:lastDy + ',"t":' + [Environment]::TickCount + ',"settle":1}}'); try { [Glide]::Total = $script:lastDy } catch { } }
@@ -704,7 +743,7 @@ while ($true) {
   $payKind = if ($title -match $payCrypto) { 'crypto' } elseif ($title -match $payGift -and $title -notmatch $payNotGift) { 'gift' } else { '' }
   $key = $fname + '|' + $url + '|' + $pay + '|' + $payKind
   if ($key -ne $last) {
-    $last = $key; $lastLinks = ''; $anchor = $null; $forceRead = $true; $changedAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
+    $last = $key; $lastLinks = ''; $anchor = $null; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
     Write-Output (@{ browser = $fname; url = $url; private = [bool]$isPrivate; search = [bool]($url -match $search); pay = $pay; paykind = $payKind } | ConvertTo-Json -Compress)
   }
 
@@ -783,7 +822,7 @@ while ($true) {
     $scope = $cache.Activate()
     try { $found = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $linkCond) } catch { $found = $null } finally { $scope.Dispose() }
     $list = New-Object System.Collections.ArrayList
-    $firstEl = $null; $covered = 0; $staleRead = $false; $hitBudget = $sw.ElapsedMilliseconds + 150; $midY = $r.Top + $r.Height / 2
+    $firstEl = $null; $covered = 0; $staleRead = $false; $hitBudget = $sw.ElapsedMilliseconds + 150; $reachLeft = 120; $midY = $r.Top + $r.Height / 2
     if ($found) {
       foreach ($l in $found) {
         if ($list.Count -ge 60) { break }
@@ -806,7 +845,7 @@ while ($true) {
         # words about itself, as the search engine displays them. Google's /goto links hide where they lead; this
         # text is also how that is found (the address Google shows).
         $n = [string]$l.GetCachedPropertyValue($A::NameProperty)
-        if ($n) { $item.n = $n.Substring(0, [Math]::Min(400, $n.Length)) }
+        if ($n) { $item.n = $n.Substring(0, [Math]::Min(400, $n.Length)); $tw = TitleReach $l $b $n; if ($tw) { $item.tw = $tw } }
         [void]$list.Add($item)
       }
     }
@@ -816,7 +855,7 @@ while ($true) {
     # a wheel turned toward an end the page has reached moves nothing, and the marks must not move either.
     $ends = ''
     try { $sp = $doc.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).Current; if ($sp.VerticallyScrollable) { $ends = "$([int]($sp.VerticalScrollPercent -gt 0.5))$([int]($sp.VerticalScrollPercent -lt 99.5))" } } catch { $ends = '' }
-    $sig = (($list | ForEach-Object { "$($_.u)|$($_.x)|$($_.y)|$($_.c)" }) -join ';') + "|$ends"
+    $sig = (($list | ForEach-Object { "$($_.u)|$($_.x)|$($_.y)|$($_.c)|$($_.tw)" }) -join ';') + "|$ends"
     if ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
       Write-Output (@{ links = @($list); covered = $covered; for = $url; ends = $ends; ms = [int]$sw.ElapsedMilliseconds; wheel = "$([Wheel]::Registered)/$([Wheel]::Seen)/$([Wheel]::Enabled)/$([Wheel]::Msgs)" } | ConvertTo-Json -Compress -Depth 4)
@@ -1389,15 +1428,18 @@ function siteOf(host) {
   const n = parts.length >= 3 && /^[a-z]{2}$/.test(parts[parts.length - 1]) && /^(co|com|org|net|gov|edu|ac|or|ne|go)$/.test(parts[parts.length - 2]) ? 3 : 2;
   return parts.slice(-n).join('.');
 }
-// seen: what this results page showed before (a sitelink's page -> its result's page), so a result's sitelinks left on
-// screen after its title scrolled away don't each become a result of their own.
+// seen: what this results page showed before (a sitelink -> its result's page), so a result's sitelinks left on screen
+// after its title scrolled away don't each become a result of their own. A sitelink is its page and its place across the
+// screen, which scrolling never changes: by its page alone, a page that was a sitelink of the first result and also a
+// result of its own further down lost its mark there (until 1.23.1: most of a DuckDuckGo page for one well-known site).
+const placeOf = (page, l) => `${page} ${l.x || 0} ${l.w || 0}`;
 function resultLinks(links, pageUrl, seen = new Map()) {
   let pageHost = '';
   try { pageHost = new URL(pageUrl).hostname; } catch { /* keep all */ }
   const brand = pageHost.split('.').slice(-2, -1)[0] || '';   // duckduckgo, bing, google
   const groups = [];   // { key, page, head (x of its first link), link (where the mark goes), left, wide, top, bottom }
   const chips = [];
-  const members = [];   // [the link's page, its group]
+  const members = [];   // [the link's place, its page, its group]
   for (const l of links) {
     let u;
     try { u = new URL(l.u); } catch { continue }
@@ -1429,9 +1471,9 @@ function resultLinks(links, pageUrl, seen = new Map()) {
       && ((g.page === page && l.y <= g.bottom + SAME_PAGE_PX) || (!(Math.abs(x - g.head) < 4 && w >= 0.5 * g.headW) && (x >= g.left + 4 || w < 0.75 * g.wide))));
     if (!near) {
       const g = { key, page, head: x, headW: w, link, cands: [link], left: x, wide: w, top: l.y, bottom: l.y + (l.h || 0) };
-      groups.push(g); members.push([page, g]); continue;
+      groups.push(g); members.push([placeOf(page, link), page, g]); continue;
     }
-    members.push([page, near]);
+    members.push([placeOf(page, link), page, near]);
     if (near.page === page) near.cands.push(link);
     near.left = Math.min(near.left, x);
     near.wide = Math.max(near.wide, w);
@@ -1449,10 +1491,10 @@ function resultLinks(links, pageUrl, seen = new Map()) {
   // A group that was part of another result last time, whose title is now off screen, went with that title.
   const heads = new Set(groups.map((g) => g.page));
   for (let i = groups.length - 1; i >= 0; i--) {
-    const was = seen.get(groups[i].page);
+    const was = seen.get(placeOf(groups[i].page, groups[i].link));
     if (was && was !== groups[i].page && !heads.has(was)) groups.splice(i, 1);
   }
-  for (const [page, g] of members) if (groups.includes(g) && page !== g.page) seen.set(page, g.page);
+  for (const [place, page, g] of members) if (groups.includes(g) && page !== g.page) seen.set(place, g.page);
   // A small link with no bigger link of its site on screen is a result of its own.
   for (const c of chips) if (!groups.some((g) => g.key === c.key)) groups.push({ key: c.key, link: c.link, top: c.link.y, bottom: c.link.y + (c.link.h || 0) });
   // A result whose title is covered (by a menu the page opened, or a bar at the top) gets no mark at all: not one
@@ -1480,8 +1522,8 @@ function publishMarks() {
     checking: latestLinks.links.filter((l) => !markFor(verdictKey(l))).length,
     // `k` keeps each mark on its own element in the overlay while results scroll in and out. A hash, so no address
     // reaches the overlay window.
-    // `title` stops in overlay.js, which only takes from it how wide the title is drawn.
-    marks: latestLinks.links.map((l) => ({ x: l.x, y: l.y, w: l.w, h: l.h, title: l.title || '', k: markKey(l.u) + (l.instance || ''), row: l.u.startsWith('mail:'), ...(markFor(verdictKey(l)) || { pending: true }) }))
+    // `title` stops in overlay.js, which only takes from it how wide the title is drawn when the browser did not say (tw).
+    marks: latestLinks.links.map((l) => ({ x: l.x, y: l.y, w: l.w, h: l.h, tw: l.tw || 0, title: l.title || '', k: markKey(l.u) + (l.instance || ''), row: l.u.startsWith('mail:'), ...(markFor(verdictKey(l)) || { pending: true }) }))
   });
 }
 

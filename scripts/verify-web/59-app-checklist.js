@@ -312,6 +312,24 @@ async function checkApp() {
         }
       }
     }
+    // The Overview's top between a phone and a wide screen: the mask stands beside the greeting, not under it, and the
+    // first card follows the sentence at once. On a phone the three shortcuts stand whole above the bar at the foot.
+    const TOP = `(() => { const b = (q) => { const e = document.querySelector(q), r = e && e.checkVisibility() && e.getBoundingClientRect(); return r ? [r.left, r.top, r.right, r.bottom].map(Math.round) : null; };
+      return { mask: b('.page-title .lux-mask'), words: b('.page-title > div'), says: b('.page-title p'), title: b('.page-title'), card: b('.guard'), quick: b('.quick'), bar: b('.side') }; })()`;
+    const tops = async (widths, name, ready) => {
+      for (const [width, height] of widths) {
+        await browser.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: width < 700 }, s);
+        await goto(browser, s, `${server.base}/app`, ready);
+        await sleep(1200);
+        const t = await ev(TOP), tag = `${name}-${width}`;
+        if (width < 700) { if (t.quick[3] > t.bar[1]) failures.push(`${tag}: the shortcuts are cut by the bar (${JSON.stringify(t)})`); }
+        else if (!t.mask || t.mask[0] < t.words[2] || t.mask[1] > t.words[3] || t.title[3] - t.says[3] > 40) failures.push(`${tag}: the mask is not beside the greeting (${JSON.stringify(t)})`);
+        await shot(browser, s, `app-top-${tag}`);
+        seen.push(`top ${tag} ${JSON.stringify(t)}`);
+      }
+    };
+    await look('desktop', LOOKS[0]);
+    await tops([[360, 740], [390, 844], [721, 900], [900, 900], [1024, 900]], 'web', "document.querySelector('.page-title h1')");
     // Inside the Windows app's window: the bridge answering, and the title bar drawn over every page.
     const inApp = (await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: STANDIN }, s)).identifier;
     for (const lk of LOOKS) {
@@ -320,6 +338,8 @@ async function checkApp() {
         await visit(page, [...FRAME, ...SHELL, ...items], 'desktop', lk, `inapp-${page === '/app' ? 'overview' : page.slice(5).replace('#', '-')}`, "document.querySelector('.page-title h1') && document.querySelector('.frame__mark svg')");
       }
     }
+    await look('desktop', LOOKS[0]);
+    await tops([[900, 640]], 'inapp', "document.querySelector('.page-title h1') && document.querySelector('.frame__mark svg')");
     await browser.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: inApp }, s);
     // The Windows app's own windows: each in the looks, the way 51-look serves them.
     const files = await serveFiles({ '/shared/fonts/': path.join(ROOT, 'web', 'assets', 'fonts'), '/shared/': path.join(ROOT, 'web', 'assets', 'js'), '/d/': path.join(ROOT, 'desktop', 'src') });

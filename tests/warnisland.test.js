@@ -58,9 +58,9 @@ test('the live-scan warning springs from the corner island, fits its words, and 
   assert.match(show, /warnWin\.cardCorner = true/);
   assert.match(show, /fitToWords\(warnWin\)[\s\S]*warnWin\.showInactive\(\)/);
   assert.doesNotMatch(show, /setSize\(|\.show\(\)|\.focus\(\)/, 'no fixed size, never shown with the keyboard');
-  // The island is 18 px in from the bottom right of the page area (overlay.html), and the card's corner is there.
-  assert.match((read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js')), /\.corner \{ position: absolute; right: 18px; bottom: 18px;/);
-  assert.match(main, /return \{ x: d\.x \+ d\.width - 18, y: d\.y \+ d\.height - 18 \};/);
+  // The island is 18 px in and 88 px up from the bottom right of the page area (overlay.html), and the card's corner is there.
+  assert.match((read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js')), /\.corner \{ position: absolute; right: 18px; bottom: clamp\(18px, 100vh - 298px, 88px\);/);
+  assert.match(main, /return \{ x: d\.x \+ d\.width - 18, y: d\.y \+ d\.height - Math\.max\(18, Math\.min\(88, d\.height - 298\)\) \};/);
   assert.match(main, /const x = corner \? corner\.x \+ CARD_PAD - width : b\.x;/);
   // Kept on its screen.
   assert.match(main, /x: Math\.round\(Math\.max\(area\.x, Math\.min\(x, area\.x \+ area\.width - width\)\)\)/);

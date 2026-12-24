@@ -34,7 +34,10 @@
   var PILL = 34;           // its height, and its width with the mask alone; pages/card.js opens from this
   var REST = 28;           // at rest: the mask alone, smaller, so the page's own corner buttons stay in reach
   var PANEL_W = 340;
-  var EDGE = 18;           // in from the page's corner; main.js islandCorner() is the same number
+  var EDGE = 18;           // in from the page's right edge; main.js islandCorner() has the same two numbers
+  // Up from the page's bottom: above the place where pages keep their own buttons (DuckDuckGo's Share Feedback, a chat
+  // bubble), and lower in a window too short for the open panel. overlay.html's .corner says the same.
+  function rise() { return Math.max(18, Math.min(88, window.innerHeight - 298)); }
   var islandW = PILL;
   var islandH = PILL;
   function island(w, h, r) {
@@ -229,7 +232,7 @@
   function clearDwell() { if (dwell) { clearTimeout(dwell.timer); dwell = null; } }
   function pointer(ev) {
     var x = ev.clientX, y = ev.clientY;
-    var left = window.innerWidth - EDGE - islandW, top = window.innerHeight - EDGE - islandH;
+    var left = window.innerWidth - EDGE - islandW, top = window.innerHeight - rise() - islandH;
     var over = x >= left && x <= left + islandW && y >= top && y <= top + islandH;
     if (panelOpen) {
       interact(over);
@@ -337,8 +340,9 @@
     var h = m.pending ? 8 : m.badge ? 22 : 16;
     if (m.row) {
       h = Math.max(6, Math.min(m.h - 4, h));
-      // Leave room for the timestamp. The dot, tick and warning share a centre.
-      return { x: snap(Math.max(4, Math.min(W, m.x + m.w) - 67 - h / 2)), y: snap(m.y + m.h / 2 - h / 2), w: h, h: h };
+      // Leave room for the timestamp (the longest, "Yesterday", is 61 px from the row's end). The dot, tick and warning
+      // share a centre. The sign alone: its word would lie over the end of the subject, and the tip says it.
+      return { x: snap(Math.max(4, Math.min(W, m.x + m.w) - 78 - h / 2)), y: snap(m.y + m.h / 2 - h / 2), w: h, h: h };
     }
     // A picture card (Bing's products): in its own top corner, not between it and the next card.
     if (m.h > 90 && m.w <= 260) return { x: snap(m.x + m.w - h - 8), y: snap(m.y + 8), w: h, h: h };

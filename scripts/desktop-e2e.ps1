@@ -374,7 +374,7 @@ Start-Sleep 2
 Shot 'island-rest'
 $pw = (Cdp 'main' "JSON.stringify(process.mainModule.require('./watch').status().window)").value | ConvertFrom-Json
 $ov = [long](Cdp 'main' "process.mainModule.require('./overlay').handle()").value
-$ax = [int]($pw.x + $pw.w - 18 - 17); $ay = [int]($pw.y + $pw.h - 18 - 17)
+$ax = [int]($pw.x + $pw.w - 18 - 17); $ay = [int]($pw.y + $pw.h - 88 - 17)
 # SetCursorPos alone does not reach the hook Electron forwards the pointer from; a relative move does.
 function Nudge($x, $y) { [void][K]::SetCursorPos($x, $y); [K]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 40; [K]::mouse_event(1, -1, 0, 0, [UIntPtr]::Zero) }
 [void][K]::SetCursorPos(400, 400); Start-Sleep -Milliseconds 300
@@ -745,7 +745,7 @@ if ($wb) {
   $clear = "margin $($pin.R),$($pin.G),$($pin.B) page $($pout.R),$($pout.G),$($pout.B)"
 }
 Check 'warning-no-square' ($wb -and [Math]::Abs($pin.R - $pout.R) + [Math]::Abs($pin.G - $pout.G) + [Math]::Abs($pin.B - $pout.B) -le 12) "the card window's margin against the page beside it: $clear"
-$isl = [string](Cdp 'main' "(() => { const m = process.mainModule; const e = m.require('electron'); const p = m.require('./watch').status().window; const w = e.BrowserWindow.getAllWindows().find((x) => x.isVisible() && x.webContents.getURL().includes('warn.html')); if (!p || !w) return 'no page or no warning'; const d = e.screen.screenToDipRect(null, { x: p.x, y: p.y, width: p.w, height: p.h }); const b = w.getBounds(); const a = e.screen.getDisplayMatching(b).workArea; return [Math.round(b.x + b.width - 14 - (d.x + d.width - 18)), Math.round(b.y + b.height - 14 - (d.y + d.height - 18)), b.y + b.height >= a.y + a.height - 1 ? 'at the bottom of the screen' : 'free'].join('|'); })()").value
+$isl = [string](Cdp 'main' "(() => { const m = process.mainModule; const e = m.require('electron'); const p = m.require('./watch').status().window; const w = e.BrowserWindow.getAllWindows().find((x) => x.isVisible() && x.webContents.getURL().includes('warn.html')); if (!p || !w) return 'no page or no warning'; const d = e.screen.screenToDipRect(null, { x: p.x, y: p.y, width: p.w, height: p.h }); const b = w.getBounds(); const a = e.screen.getDisplayMatching(b).workArea; return [Math.round(b.x + b.width - 14 - (d.x + d.width - 18)), Math.round(b.y + b.height - 14 - (d.y + d.height - 88)), b.y + b.height >= a.y + a.height - 1 ? 'at the bottom of the screen' : 'free'].join('|'); })()").value
 $d = $isl -split '\|'
 Check 'warning-on-island' ($d.Count -eq 3 -and [math]::Abs([int]$d[0]) -le 2 -and ([math]::Abs([int]$d[1]) -le 2 -or $d[2] -ne 'free')) "the card's corner from the island's (x|y px, kept on screen): $isl"
 $a11y = [string](Cdp 'warn.html' "document.body.getAttribute('role') + '|' + [...document.querySelectorAll('button.primary')].filter((x) => x.offsetParent).length").value
