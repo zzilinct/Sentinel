@@ -41,7 +41,7 @@ deploy/            docker-compose + Caddy (automatic HTTPS for www.usesentinel.t
 
 ## Run locally
 
-Requires Node 22.5+.
+Requires Node 22.13+.
 
 ```bash
 npm start

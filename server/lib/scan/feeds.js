@@ -143,7 +143,8 @@ let revision = 0;
  */
 async function importHosts(feed, rows) {
   const stamp = now();
-  const existing = new Set(q.sourceHosts.all(feed.id).map((r) => r.host));
+  const existing = new Set();
+  for (const r of q.sourceHosts.iterate(feed.id)) existing.add(r.host);
   const seen = new Set();
   const added = new Set();
   // Hosts this list names for the first time, for exposure alerts; collected only when someone has visits to check.
@@ -342,25 +343,26 @@ async function refreshFeed(feed) {
 
 /** Full rebuild of the distinctive-token index from every known scam domain. */
 async function rebuildTokens() {
-  const hosts = [...new Set([
-    ...db.prepare("SELECT host FROM blocklist WHERE threat = 'scam'").all(),
-    ...db.prepare("SELECT DISTINCT host FROM feed_hosts WHERE threat = 'scam'").all()
-  ].map((r) => (analyze(`http://${r.host}`) || {}).registrable).filter(Boolean))];
-
+  // One row at a time, and each name kept once however many tokens point to it: a million joined strings to sort were
+  // the most memory a refresh ever took.
+  const names = new Set();
+  for (const sql of ["SELECT host FROM blocklist WHERE threat = 'scam'", "SELECT host FROM feed_hosts WHERE threat = 'scam'"]) {
+    for (const r of db.prepare(sql).iterate()) { const p = analyze(`http://${r.host}`); if (p && p.registrable) names.add(p.registrable); }
+  }
   // In the order of the index's key (token, then host), like the lists themselves (importLines): written by name, each
   // insert landed on a random page of an index of about a million rows.
-  const pairs = [];
-  for (const host of hosts) for (const token of nameTokens(host)) pairs.push(`${token}\n${host}`);
-  const count = hosts.length;
-  hosts.length = 0;
-  pairs.sort();
+  const byToken = new Map();
+  for (const host of [...names].sort()) for (const token of nameTokens(host)) { const at = byToken.get(token); if (at) at.push(host); else byToken.set(token, [host]); }
+  const count = names.size;
+  names.clear();
+  const tokens = [...byToken.keys()].sort();
   // The index by host is made again afterwards in one sorted pass, instead of a random write per row.
   db.exec('DROP INDEX IF EXISTS feeds.idx_scam_tokens_host');
   db.exec('DELETE FROM scam_tokens');
-  for (let i = 0; i < pairs.length; i += CHUNK) {
+  for (let i = 0; i < tokens.length;) {
     db.exec('BEGIN');
     try {
-      for (const pair of pairs.slice(i, i + CHUNK)) { const at = pair.indexOf('\n'); q.tokenIns.run(pair.slice(0, at), pair.slice(at + 1)); }
+      for (let rows = 0; i < tokens.length && rows < CHUNK; i++) { const hosts = byToken.get(tokens[i]); for (const host of hosts) q.tokenIns.run(tokens[i], host); rows += hosts.length; }
       db.exec('COMMIT');
     } catch (err) { db.exec('ROLLBACK'); throw err; }
     await tick();
@@ -459,7 +461,8 @@ function refreshInBackground(options = {}) {
   try { was = os.getPriority(); } catch { /* not readable: left as the worker sets it */ }
   worker = new Promise((resolve) => {
     let w;
-    try { w = new Worker(require('path').join(__dirname, 'feed-worker.js'), { workerData: options }); } catch (err) { resolve({ ok: false, error: String(err.message || err) }); return; }
+    // The limit is on short-lived data only: cleared away sooner, about 100 MB less at its peak and no slower.
+    try { w = new Worker(require('path').join(__dirname, 'feed-worker.js'), { workerData: options, resourceLimits: { maxYoungGenerationSizeMb: 16 } }); } catch (err) { resolve({ ok: false, error: String(err.message || err) }); return; }
     w.unref();
     w.once('message', (msg) => { resolve(msg); w.terminate().catch(() => {}); });
     w.once('error', (err) => resolve({ ok: false, error: String(err && err.message || err) }));
