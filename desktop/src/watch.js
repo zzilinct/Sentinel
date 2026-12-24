@@ -164,6 +164,13 @@ public class Wheel : System.Windows.Forms.NativeWindow {
     // A touchpad-less machine refuses the pair on some versions: the mouse alone, as before.
     else if (RegisterRawInputDevices(new[] { d[0] }, 1, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)))) Registered = Enabled;
   }
+  // Where the wheel turns the page: the message list, or the results page, with its scrollbar. Turned over something else (a
+  // reading pane, another window) it moves that, and the marks ran up to 93 px with it until 1.23.2. The pointer's place
+  // is compared here and goes nowhere. No box yet: everywhere.
+  static readonly object over = new object(); static int x0, y0, x1, y1;
+  public static void Over(int x, int y, int w, int h) { lock (over) { x0 = x; y0 = y; x1 = w > 0 ? x + w + 24 : x; y1 = y + h; } }
+  public static bool Turns(int x, int y) { lock (over) { return x1 <= x0 || x >= x0 && x < x1 && y >= y0 && y < y1; } }
+  static bool Turns() { SW.PT p; return !SW.GetPhysicalCursorPos(out p) || Turns(p.X, p.Y); }
   static bool held;   // a mouse button is down: dragging the scrollbar or a selection moves the page too
   // Where the pointer is while the left button is held, for a dragged scrollbar: the page follows it by a fixed ratio, so
   // the marks know the page's place before any picture of it (scroll-model.js grab). Only while marks are on screen, only
@@ -196,7 +203,7 @@ public class Wheel : System.Windows.Forms.NativeWindow {
             if ((flags & 0x0002) != 0 || (flags & 0x0008) != 0 || (flags & 0x0020) != 0) held = false;
             if (held) Glide.Poke(300);
             if ((flags & 0x0001) != 0 || pulling) Pull((flags & 0x0002) == 0);
-            if ((flags & 0x0400) != 0) {
+            if ((flags & 0x0400) != 0 && Turns()) {
               short delta = Marshal.ReadInt16(buf, (int)header + 6);
               LastWheel = Environment.TickCount;
               Glide.Poke(700);
@@ -293,7 +300,7 @@ public class Glide {
   // tall as everything above the page on a session's first results page (until 1.23.2).
   static volatile int whole = -1; static int was = 0;
   public static void Whole(int bottom) { if (bottom > whole) whole = bottom; }
-  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; learn = learnBar; Without(0, 0); }
+  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); }
   public static void Learn(int rows, bool jumped) {
     if (rows < 0 || rows < bar && jumped) return;
     bool coming = rows >= was + 6;
@@ -1188,6 +1195,7 @@ while ($true) {
       Write-Output (@{ links = @($list); p = $at; rest = [int]$rest; covered = $covered; for = $url; ends = $ends; room = $room; clip = @{ top = $top; bottom = [int]$r.Bottom }; ms = [int]$sw.ElapsedMilliseconds; wheel = "$([Wheel]::Registered)/$([Wheel]::Seen)/$([Wheel]::Enabled)/$([Wheel]::Msgs)" } | ConvertTo-Json -Compress -Depth 4)
       # New positions: the anchor starts again from here. The page's own count goes on.
       $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at; $farEnds = $room
+      try { [Wheel]::Over([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) } catch { }
       # The band the page is followed by: the left edge of the results' own text (the marks sit to the right of the
       # links, so they are not in it), from the first result down to the bottom of the page.
       # Only while the page rests (or for a page not followed yet): a band moved in the middle of a scroll has no copy to
@@ -1283,6 +1291,7 @@ while ($true) {
       $clip = if ($list.Count) { @{ top = $clipTop; bottom = $clipBottom } } else { $null }
       Write-Output (@{ mail = @($list) + @($ahead); p = $at; rest = [int]$rest; clip = $clip; room = $room; for = $url; ms = [int]$sw.ElapsedMilliseconds } | ConvertTo-Json -Compress -Depth 4)
       $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at; $farEnds = $room
+      if ($clip) { try { $wx = $(if ($box -and -not [double]::IsInfinity($box.Width)) { $box } else { $fb }); [Wheel]::Over([int]$wx.X, [int]$clipTop, [int]$wx.Width, [int]($clipBottom - $clipTop)) } catch { } }
       # The pixels follow the message list itself (its senders' column). Left to the last results page's band, they
       # watched the wrong part of the screen.
       if ($list.Count -and ($rest -or -not $banded)) { $banded = $true; try { [Glide]::Region([int]$list[0].x, [int]$clipTop, 160, [int]($clipBottom - $clipTop)) } catch { } }

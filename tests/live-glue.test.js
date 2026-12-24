@@ -460,6 +460,19 @@ test('the rows the search box stands in are never copied, and say nothing about 
   assert.match(s, /\$top = if \(\$still -or -not \$banded\) \{ BarBottom \}/, 'known before the first copy');
 });
 
+test('a wheel turned beside the message list or the page is not taken for a scroll of it', WINDOWS, () => {
+  const at = (x, y) => `[Wheel]::Turns(${x}, ${y})`;
+  const out = reader(`
+    "$(${at(5000, 5000)})"
+    [Wheel]::Over(184, 144, 300, 560)
+    "$(${at(300, 400)}) $(${at(496, 400)}) $(${at(700, 400)}) $(${at(300, 100)}) $(${at(300, 704)}) $(${at(20, 400)})"
+    [Glide]::NewPage($true); "$(${at(700, 400)})"`);
+  assert.deepEqual(out, ['True', 'True True False False False False', 'True'], 'no box yet; the list and its scrollbar, and not the reading pane; a new page');
+  assert.match(script, /if \(\(flags & 0x0400\) != 0 && Turns\(\)\) \{\s+short delta = [^\n]+\s+LastWheel = [^\n]+\s+Glide\.Poke\(700\);/, 'neither said nor counted as the cause of a movement');
+  assert.match(script, /\[Wheel\]::Over\(\[int\]\$r\.X, \[int\]\$r\.Y, \[int\]\$r\.Width, \[int\]\$r\.Height\)/);
+  assert.match(script, /\[Wheel\]::Over\(\[int\]\$wx\.X, \[int\]\$clipTop, \[int\]\$wx\.Width, \[int\]\(\$clipBottom - \$clipTop\)\)/);
+});
+
 test('a read in the middle of a scroll starts right after a step of the browser\'s rows, or after the last one', () => {
   assert.match(script, /\$now - \$lastMoveAt\s+if \(\[Math\]::Abs\(\$dy\) -ge 40 -and \(\$sinceStep -lt 10 -or \$sinceStep -ge 200\) -and \$sinceRead -ge 250 /);
 });
