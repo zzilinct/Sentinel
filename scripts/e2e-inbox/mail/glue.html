@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inbox - test@example.com - Mail</title>
+<!-- A stand-in inbox for scripts/live-glue.ps1, under the address the reader takes for webmail in tests (watch.js
+     SENTINEL_TEST_INBOX). Laid out like Gmail: a fixed toolbar, and a list of 40 px rows that scrolls in a box of its own
+     and reuses its rows for other messages as they leave. The messages are index.html's, numbered.
+     Columns (scripts/glue-check.js PAGES): the bar's cyan stripe and the magenta foot 0-8, blocks 20-44, rows 60-620,
+     the marks' lane 526-558 kept empty. -->
+<style>
+  body { margin: 0; font: 14px/39px "Segoe UI", Arial, sans-serif; color: #202124; background: #fff; }
+  #bar { position: fixed; z-index: 2; top: 0; left: 0; right: 0; height: 64px; background: #fff; box-shadow: inset 0 -1px #dadce0; }
+  #bar b { position: absolute; left: 20px; top: 12px; font-size: 22px; font-weight: 500; }
+  #bar input { position: absolute; left: 110px; top: 10px; width: 390px; height: 42px; box-sizing: border-box; border: 0; border-radius: 8px; background: #e9eef6; padding: 0 16px; font: inherit; }
+  .stripe { position: absolute; left: 0; width: 8px; top: 0; bottom: 0; background: #00ffff; }
+  #foot { position: fixed; z-index: 4; left: 0; width: 8px; bottom: 0; height: 4px; background: #ff00ff; }
+  main { position: fixed; top: 64px; bottom: 4px; left: 8px; width: 632px; overflow-y: scroll; outline: 0; }
+  #tall { position: relative; }
+  .row { position: absolute; left: 52px; width: 560px; height: 40px; box-sizing: border-box; border-bottom: 1px solid #f1f3f4; cursor: pointer; white-space: nowrap; }
+  .row span { position: absolute; top: 0; overflow: hidden; text-overflow: ellipsis; }
+  .from { left: 10px; width: 150px; font-weight: 600; }
+  .words { left: 170px; width: 290px; }
+  .when { left: 505px; width: 50px; color: #5f6368; font-size: 12px; }
+  .glue-block { position: absolute; left: 12px; width: 24px; height: 22px; }
+</style>
+<script src="/glue.js"></script>
+</head>
+<body>
+<header id="bar"><b>Mail</b><input placeholder="Search mail" aria-label="Search mail"><i class="stripe"></i></header>
+<main id="box" tabindex="0"><div id="tall" role="grid" aria-label="Messages"></div></main>
+<i id="foot"></i>
+<script>
+  var box = document.getElementById('box'), tall = document.getElementById('tall');
+  var ROW = 40, COUNT = 200, POOL = 26;
+  fetch('/mail/').then(function (r) { return r.text(); }).then(function (page) {
+    var mail = new Function('return ' + /var mail = (\[[\s\S]*?\n  \]);/.exec(page)[1])();
+    var pool = [];
+    tall.style.height = COUNT * ROW + 'px';
+    for (var i = 0; i < POOL; i++) {
+      var tr = document.createElement('div');
+      tr.className = 'row'; tr.setAttribute('role', 'row');
+      tr.innerHTML = '<span class="from" role="gridcell"></span><span class="words" role="gridcell"></span><span class="when" role="gridcell"></span>';
+      var b = glueBlock(0);
+      tall.append(tr, b);
+      pool.push({ tr: tr, b: b, n: -1 });
+    }
+    function draw() {
+      var first = Math.max(0, Math.min(COUNT - POOL, Math.floor(box.scrollTop / ROW) - 4));
+      for (var n = first; n < first + POOL; n++) {
+        var p = pool[n % POOL];
+        if (p.n === n) continue;
+        p.n = n;
+        var m = mail[n % mail.length], subject = m[1] + ' (' + (n + 1) + ')';
+        p.tr.children[0].textContent = m[0];
+        p.tr.children[1].textContent = subject + ' - ' + m[3];
+        p.tr.children[2].textContent = m[2].replace('Yesterday', 'Sep 28');
+        p.tr.setAttribute('aria-label', m[0] + ', ' + subject + ', ' + m[2] + ', ' + m[3]);
+        p.tr.style.top = n * ROW + 'px';
+        p.b.style.top = n * ROW + 9 + 'px';   // its middle is the row's middle, where a mark belongs
+        gluePaint(p.b, n);
+      }
+    }
+    box.addEventListener('scroll', draw, { passive: true });
+    draw();
+    glueWatch(box);
+  });
+</script>
+</body>
+</html>

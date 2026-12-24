@@ -1,0 +1,30 @@
+'use strict';
+// Shared by the two scroll-glue pages (search/index.html and mail/glue.html), served only on the test desktop.
+// The picture of the screen must say by itself where the page is, so beside every row stands a block of three coloured
+// cells that spell the row's number (scripts/glue-check.js reads it), centred on the line its mark belongs to.
+var GLUE_COLORS = ['#ff0000', '#00ff00', '#0000ff', '#00ffff', '#ff00ff', '#ffff00'];
+function gluePaint(el, id) {
+  var c = [Math.floor(id / 36) % 6, Math.floor(id / 6) % 6, id % 6].map(function (n) { return GLUE_COLORS[n]; });
+  el.style.background = 'linear-gradient(90deg,' + c[0] + ' 8px,' + c[1] + ' 8px 16px,' + c[2] + ' 16px)';
+}
+function glueBlock(id) {
+  var el = document.createElement('i');
+  el.className = 'glue-block';
+  el.setAttribute('aria-hidden', 'true');
+  gluePaint(el, id);
+  return el;
+}
+// How many frames the page itself drew during each scroll, told to the test's own web server (its log), so the cost of
+// recording the screen can be seen: the same burst is made once with the recorder off.
+function glueWatch(target) {
+  var from = 0, last = 0, frames = 0;
+  function tick(now) {
+    if (now - last > 300) { new Image().src = 'http://www.google.test/fps?frames=' + frames + '&ms=' + Math.round(last - from); from = 0; return; }
+    frames++;
+    requestAnimationFrame(tick);
+  }
+  target.addEventListener('scroll', function () {
+    last = performance.now();
+    if (!from) { from = last; frames = 0; requestAnimationFrame(tick); }
+  }, { passive: true });
+}
