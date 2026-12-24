@@ -122,13 +122,14 @@ test('turning back: a copy made on the way down does not throw the marks up (run
   assert.ok(m.at(344) <= -480, `the page stands at -500, the marks at ${m.at(344)}`);
 });
 
-// A page 60 times a second that follows a pointer `late` ms after it, looked at every 31 ms. pull(t): where the pointer is; page(y): where that puts the page.
-function pullAlong(m, pull, page, { end, held = end, late = 30, x = () => 0 }) {
+// A page 60 times a second that follows a pointer `late` ms after it, looked at every 31 ms; each copy is `old` ms behind
+// the screen, as measured in the drags of runs 51677008167 and 51677020618 (15 to 22 ms). pull(t): where the pointer is; page(y): where that puts the page.
+function pullAlong(m, pull, page, { end, held = end, late = 30, old = 16, x = () => 0 }) {
   const events = [], rows = [], shown = (t) => Math.round(page(pull(Math.floor(t / FRAME) * FRAME - late), Math.floor(t / FRAME) * FRAME));
   for (let t = 0; t <= held; t += 8) events.push([t + 1, () => m.grab(t, x(t), Math.round(pull(t)))]);
   events.push([held + 2, () => m.release(held)]);
   let last = 0, going = false;
-  for (let t = 5; t < end + 500; t += 31) { const y = shown(t); if (y !== last || going) events.push([t + 3, () => m.sample(t, y)]); going = y !== last; last = y; }
+  for (let t = 5; t < end + 500; t += 31) { const y = shown(t - old); if (y !== last || going) events.push([t + 3, () => m.sample(t, y)]); going = y !== last; last = y; }
   events.sort((a, b) => a[0] - b[0]);
   for (let t = 0; t < end + 500; t += FRAME) { while (events.length && events[0][0] <= t) events.shift()[1](); rows.push({ t, drawn: m.at(t), page: shown(t + 25) }); }
   return rows;
@@ -152,9 +153,9 @@ test('a dragged scrollbar: a read in the middle, and a page that hangs for a mom
   };
   const along = (y) => -15 * Math.round(y);
   assert.ok(off(along, {}, 200) <= 12, `read at 200 ms: ${off(along, {}, 200)}`);
-  let held = 0;
-  const hangs = (y, t) => { if (t < 440 || t > 520) held = along(y); return held; };
-  assert.ok(off(hangs, {}) <= 12, `hung at 440 ms: ${off(hangs, {})}`);
+  const hangs = (y, t) => along(t < 300 || t > 380 ? y : hand(270));
+  assert.ok(off(hangs, {}) <= 12, `hung at 300 ms: ${off(hangs, {})}`);
+  assert.ok(off(hangs, { late: 26 }) <= 12, `and where the ratio stopped fitting for a while: ${off(hangs, { late: 26 })}`);
 });
 
 test('a held button that is no scrollbar moves nothing: selected text, a pointer that strays, a page at its end', () => {

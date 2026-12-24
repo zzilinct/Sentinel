@@ -42,6 +42,7 @@
   var EASE_PX = 12;       // further off than this at rest, a mark is put right at once: sliding, it would pass other rows
   var LIKE = 3;           // this many copies of a moving page have to agree on what the pointer does to it
   var HEED = 70;          // a page that follows the pointer is seen to within this long
+  var SOONER = 16;        // and it stood this much further on than its copies said, at every ratio: 15 to 22 ms in the six drags of runs 51677008167 and 51677020618 (measured there; why is not known)
   var ASTRAY = 100;       // further off to the side than this, Windows gives up the drag and puts the page back
 
   /** @param {{ jumps?: boolean, lead?: number }} [opts] jumps: the browser scrolls without animation */
@@ -94,10 +95,13 @@
       for (var i = 0; i < drag.seen.length; i++) far = Math.max(far, Math.abs(drag.seen[i][1] - drag.from));
       // The pointer is known to a whole pixel, and a copy shows a frame of the page: the ratio's own size, and a share of the way.
       if (m.by <= -1 && m.worst <= Math.max(Math.abs(m.by) * 1.5, far * 0.1)) {
-        if (!drag.by) { fix = drawn - drag.from - m.by * pulled(t + lead - m.d); }
+        if (!drag.by) { fix = drawn - drag.from - m.by * pulled(t + lead + SOONER - m.d); }
         if (y !== was) drag.wait = false;
         drag.by = m.by; lag = m.d; drag.miss = 0; fixTo = 0;
-      } else if (drag.by ? ++drag.miss > 1 : drag.seen.length === 12) { drag.off = true; drag.by = 0; fix = fixTo = 0; }
+      } else if (drag.by ? ++drag.miss > 1 : drag.seen.length === 12) {
+        // Never a scrollbar: not asked again. One that no longer fits (the page hung) is learned anew, a few times.
+        drag.off = !drag.by || ++drag.lost > 3; drag.by = drag.miss = 0; drag.seen = []; fix = fixTo = 0;
+      }
     }
 
     function curve(t) {
@@ -176,7 +180,7 @@
         drop(); seen = []; heading = 0; goal = y; if (drag) stand();
       },
       grab: function (t, x, y) {
-        if (!drag || drag.end) drag = { x: x, y: y, from: goal, path: [], seen: [], by: 0, miss: 0, off: legs.length > 0 || heading !== 0 };
+        if (!drag || drag.end) drag = { x: x, y: y, from: goal, path: [], seen: [], by: 0, miss: 0, lost: 0, off: legs.length > 0 || heading !== 0 };
         if (Math.abs(x - drag.x) > ASTRAY) { drag.off = true; drag.by = 0; }
         if (!drag.path.length || drag.path[drag.path.length - 1][1] !== y) drag.path.push([t, y]);
         if (drag.path.length > 250) drag.path.shift();
@@ -201,7 +205,7 @@
           var over = drag.path[drag.path.length - 1][0] + lag;
           if (!heading && (ts > over + SEEN_BY || seen.length && seen[seen.length - 1][0] > over + FRAME)) { stand(); return drawn = goal; }
           fix += (fixTo - fix) * (1 - Math.exp(-step / FIX_MS));
-          return drawn = drag.from + drag.by * pulled(t - lag) + fix;
+          return drawn = drag.from + drag.by * pulled(t + SOONER - lag) + fix;
         }
         if (legs.length) {
           var l = legs[legs.length - 1];
