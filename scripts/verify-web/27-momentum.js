@@ -2,9 +2,9 @@
 /**
  * momentum  "Every scam wears a mask" on the home page (momentum.js), on a computer and a phone, dark and light: at rest one
  *           message shows and no signs; the button (mouse or finger) takes its mask off, the signs lie where it was, and the
- *           mask covers none of their words nor widens the page; it travels an arc, fastest in the middle; a press in
- *           mid-air turns it back with no jump; pressing the message works too; arrow keys choose another message, Enter
- *           and Space take its mask off; nothing below moves; under reduced motion it changes at once.
+ *           mask covers none of their words nor widens the page; it travels an arc, fastest in the middle; a press on
+ *           the mask in mid-air turns it back with no jump; pressing the message works too; the button then leads to the next
+ *           message and round to the first; arrow keys choose another message, Enter takes its mask off and Space goes on; nothing below moves; under reduced motion it changes at once.
  *           Pictures: momentum-<setup>-<message>-on/off.png, and momentum-<setup>-strip.png, twelve frames 80 ms apart.
  */
 const fs = require('fs');
@@ -59,7 +59,7 @@ async function checkMomentum() {
     const rest = async () => { for (let i = 0; i < 60; i++) { if (!(await ev(STATE)).moving) break; await sleep(100); } return ev(LOOK); };
     return { s, ev, press, key, rest, close: () => browser.send('Target.closeTarget', { targetId }).catch(() => {}) };
   };
-  const BTN = '[data-unmask-toggle]';
+  const BTN = '[data-unmask-toggle]', MASK = '.mq__mask';
 
   // Twelve moments of the flight, 80 ms apart by the page's own clock (its frames are handed out one by one), in one picture.
   const strip = async (p, name) => {
@@ -90,7 +90,7 @@ async function checkMomentum() {
       const off = await p.rest();
       await shot(browser, p.s, `momentum-${x.id}-parcel-off`);
       result(`momentum (${label}): the button takes the mask off; the signs lie where the message was, no word of them covered, and the page is no wider`,
-        off.signs.join() === 'parcel' && off.loaded && off.covered === 0 && off.back[0] >= 0 && off.back[2] <= off.width && off.page <= off.width && off.stage === on.stage && off.button === 'Put the mask back on', off);
+        off.signs.join() === 'parcel' && off.loaded && off.covered === 0 && off.back[0] >= 0 && off.back[2] <= off.width && off.page <= off.width && off.stage === on.stage && off.button === 'Next: Bank sign-in', off);
 
       const way = (await p.ev('window.__way')).filter((f, i, a) => i && f[1] !== a[i - 1][1]);
       const end = way[way.length - 1], len = Math.hypot(end[2], end[3]);
@@ -99,9 +99,9 @@ async function checkMomentum() {
       result(`momentum (${label}): it travels an arc, fastest in the middle`, bow > len * 0.1 && pace(0.3, 0.6) > 1.8 * pace(0.9, 1), { frames: way.length, px: Math.round(len), bow: Math.round(bow), middle: +pace(0.3, 0.6).toFixed(2), last: +pace(0.9, 1).toFixed(2) });
 
       /* A press in mid-air. */
-      await p.press(BTN); await p.rest();
+      await p.press(MASK); await p.rest();
       await p.ev(RECORD);
-      await p.press(BTN); await sleep(260); await p.press(BTN);
+      await p.press(BTN); await sleep(120); await p.press(MASK);   // early, before it is edge on and there is nothing to press
       const back = await p.rest();
       const w2 = await p.ev('window.__way');
       const peak = Math.max(...w2.map((f) => f[1]));
@@ -121,6 +121,19 @@ async function checkMomentum() {
         await shot(browser, p.s, `momentum-${x.id}-${id}-off`);
         result(`momentum (${label}): the ${id} message comes masked, at once, and its mask comes off`, a.fronts.join() === id && !a.signs.length && b.signs.join() === id && b.covered === 0 && b.stage === on.stage, { before: a.fronts, after: b.signs, covered: b.covered, stage: [on.stage, b.stage] });
       }
+      /* The one button all the way round: off, on to the next, off, and from the last back to the first. */
+      await p.press(BTN); await sleep(500);
+      const round = [];
+      for (let i = 0; i < 3; i++) {
+        const a = await p.ev(LOOK);
+        await p.press(BTN); const b = await p.rest();
+        if (!i) await shot(browser, p.s, `momentum-${x.id}-next`);
+        await p.press(BTN); await sleep(500);
+        round.push(`${a.fronts}/${a.button}, ${b.signs}/${b.button}`);
+      }
+      const chosen = await p.ev("document.querySelector('.mq__pick input:checked').value");
+      result(`momentum (${label}): with the mask off, the button leads to the next message, and round to the first`, round.join('; ') ===
+        'parcel/Take off its mask, parcel/Next: Bank sign-in; bank/Take off its mask, bank/Next: Family text; family/Take off its mask, family/Next: Parcel text' && chosen === 'parcel', { round, chosen });
       if (x.id === 'desktop-dark' || x.id === 'phone-light') { await p.press('.mq__pick [value="parcel"]'); await p.rest(); await strip(p, `momentum-${x.id}-strip`); }
       await p.close();
     }
@@ -136,7 +149,7 @@ async function checkMomentum() {
     const entered = await k.rest();
     await k.key(' ', 32, ' ');
     const spaced = await k.rest();
-    result('momentum: by keyboard, an arrow chooses, Tab goes to the button, Enter takes the mask off and Space puts it back', chosen.fronts.join() === 'bank' && onButton && entered.signs.join() === 'bank' && !spaced.signs.length, { chosen: chosen.fronts, onButton, entered: entered.signs, spaced: spaced.signs });
+    result('momentum: by keyboard, an arrow chooses, Tab goes to the button, Enter takes the mask off and Space goes on to the next', chosen.fronts.join() === 'bank' && onButton && entered.signs.join() === 'bank' && !spaced.signs.length && spaced.fronts.join() === 'family' && await k.ev(`document.activeElement === document.querySelector('${BTN}')`), { chosen: chosen.fronts, onButton, entered: entered.signs, spaced: [spaced.fronts, spaced.signs] });
     await k.close();
 
     const r = await open({ theme: 'dark', reduce: true });

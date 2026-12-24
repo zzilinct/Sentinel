@@ -108,7 +108,7 @@ body::after {
 /* The header floats as one raised bar; the tab being read is pressed in. */
 .nav { inset: 14px 0 auto; padding: 0 20px; border: 0; background: none; transition: none; }
 .nav.is-scrolled { background: none; box-shadow: none; }
-.nav__inner { width: min(1240px, 100%); height: 64px; padding: 0 12px 0 20px; border-radius: 22px; gap: 20px;
+.nav__inner { width: min(100em, 100%); height: 64px; padding: 0 12px 0 20px; border-radius: 22px; gap: 20px;
   background: var(--glass); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); box-shadow: var(--raise-sm); }
 .logo { font: 400 var(--t-title-s)/1 var(--display); }
 .logo__mark { background: none; box-shadow: none; color: var(--gold-400); width: 28px; height: 28px; }
@@ -122,8 +122,8 @@ body::after {
 @media (max-width: 900px) {
   .nav { padding: 0 10px; inset: 10px 0 auto; }
   .nav__inner { height: 58px; padding: 0 8px 0 14px; }
-  .nav.is-open .nav__inner { height: auto; padding: 14px; }
 }
+@container nav (max-width: 97em) { .is-open > .nav__inner { height: auto; padding: 14px; } }
 
 /* ----------------------------------------------------------- buttons */
 
@@ -198,3 +198,11 @@ html.lenis { scroll-behavior: auto; }
   .recover, .recover__plan h3, .recover__steps span { color: #000; }
   .recover__report a::after { content: ' (' attr(href) ')'; }
 }
+
+/* ------------------------------------------------ the questions */
+
+.faq { border-top: 0; display: grid; gap: 12px; }
+.faq details { border: 0; border-radius: 20px; padding: 0 24px; background: var(--relief), var(--surface); box-shadow: var(--raise-sm); }
+.faq details[open] { box-shadow: var(--press); }
+.faq summary { font-family: var(--display); font-size: var(--t-title-s); }
+.faq details[open] > div { animation: arrive var(--dur-panel) var(--ease-out); }

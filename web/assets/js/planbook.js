@@ -159,22 +159,15 @@
     return `<ul class="figures">${item(`$${f.price}`, 'and no card')}${item(amount(f.limits.linkScans), 'link scans a week')}${item(amount(f.limits.fileScans), 'virus and malware scans a week')}${item(watch, `${unit} a week watching while you browse`)}</ul>`;
   }
 
-  /** How long each plan watches, in one line, for the home page's live scanning tile. */
-  function liveLine(plans) {
-    const [free, pro, max] = plans;
-    return `${time(free.limits.fastMinutes)} a week free, ${time(pro.limits.fastMinutes)} on Pro, ${time(max.limits.fastMinutes).toLowerCase()} on ${max.name}`;
-  }
-
   /** `<!-- @include pricing -->` and its siblings, for the server and the static build. */
   function include(name, plans, billingMode, start) {
     if (name === 'pricing') return ledger(plans, { billingMode, start });
     if (name === 'pricing-lead') return lead(plans);
-    if (name === 'pricing-live') return liveLine(plans);
     if (name === 'pricing-free-live') return time(plans[0].limits.fastMinutes);
     return undefined;
   }
 
-  const api = { ledger, lead, liveLine, include, finderPlans };
+  const api = { ledger, lead, include, finderPlans };
   root.SentinelPlanbook = api;
   if (typeof module === 'object' && module.exports) module.exports = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

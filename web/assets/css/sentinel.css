@@ -287,27 +287,22 @@ html.look-vt::view-transition-new(root) { animation: look-in .6s cubic-bezier(.2
 .theme-toggle[data-mode="light"] svg { transform: rotate(180deg); }
 .nav__toggle svg { width: 22px; height: 22px; }
 
-@media (max-width: 900px) {
-  .nav__links, .nav__actions { display: none; }
+/* The bar folds where its own words stop fitting, not at a screen size. Seven links on one line each, the theme button and
+   two buttons need about 515px of fixed parts and 671px of words, and the words grow with Text size. So the header's em is a
+   hundredth of the bar those words want (1240px at the standard size), and 97 of them is what they need. Folded, the links
+   go behind the menu button; the buttons stay in the bar, except on a phone (the width the first screen calls one). */
+.nav { container: nav / inline-size; font-size: calc(5.4px + 7px * var(--ts)); }
+@container nav (max-width: 97em) {
+  .nav__links { display: none; }
   .nav__toggle { display: block; }
-  .nav.is-open { background: var(--panel); border-bottom-color: var(--line); }
-  .nav.is-open .nav__inner { flex-wrap: wrap; height: auto; padding: 16px 0 20px; }
-  .nav.is-open .nav__links, .nav.is-open .nav__actions { display: flex; width: 100%; margin: 0; }
-  .nav.is-open .nav__links { flex-direction: column; order: 3; padding-top: 12px; }
-  .nav.is-open .nav__actions { order: 4; padding-top: 8px; }
-  .nav.is-open .nav__actions .btn { flex: 1; }
+  .is-open > .nav__inner { flex-wrap: wrap; height: auto; padding: 16px 0 20px; background: var(--panel); }
+  .is-open .nav__links { display: flex; flex-direction: column; order: 3; width: 100%; margin: 0; padding-top: 12px; }
 }
-/* Larger text: the seven links no longer fit a laptop's width on one line each, so the menu opens sooner (as above). */
-:root[data-text="larger"] { @media (max-width: 1500px) {
-  .nav__links, .nav__actions { display: none; }
-  .nav__toggle { display: block; }
-  .nav.is-open { background: var(--panel); border-bottom-color: var(--line); }
-  .nav.is-open .nav__inner { flex-wrap: wrap; height: auto; padding: 16px 0 20px; }
-  .nav.is-open .nav__links, .nav.is-open .nav__actions { display: flex; width: 100%; margin: 0; }
-  .nav.is-open .nav__links { flex-direction: column; order: 3; padding-top: 12px; }
-  .nav.is-open .nav__actions { order: 4; padding-top: 8px; }
-  .nav.is-open .nav__actions .btn { flex: 1; }
-} }
+@media (max-width: 860px) {
+  .nav__actions { display: none; }
+  .is-open .nav__actions { display: flex; order: 4; width: 100%; margin: 0; padding-top: 8px; }
+  .is-open .nav__actions .btn { flex: 1; }
+}
 .nav__links a { white-space: nowrap; }
 
 /* ----------------------------------------------------------------- buttons */
@@ -567,9 +562,6 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 
 /* ------------------------------------------------------------ everywhere */
 
-.surfaces { display: grid; grid-template-columns: 1.15fr 1fr; gap: 20px; }
-.surfaces > :first-child { grid-row: span 2; }
-@media (max-width: 900px) { .surfaces { grid-template-columns: 1fr; } .surfaces > :first-child { grid-row: auto; } }
 
 .tile {
   position: relative;
@@ -583,8 +575,6 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 .tile p { margin-top: 10px; color: var(--text-2); font-size: var(--t-text); max-width: 46ch; }
 .tile__demo { margin-top: 28px; }
 .tile { display: flex; flex-direction: column; }
-.tile__lock { margin-top: auto !important; padding-top: 20px; display: inline-flex; align-items: center; gap: 7px; margin-top: 16px; font-size: var(--t-note); color: var(--muted); }
-.tile__lock svg { width: 14px; height: 14px; color: var(--gold-400); }
 
 .demo-list { display: grid; gap: 10px; }
 .demo-row {
@@ -873,8 +863,8 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 .nav__glider::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: -1px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, var(--yellow), var(--orange), var(--red)); box-shadow: 0 0 10px rgb(var(--gold-rgb) / .8); }
 .nav__glider.is-on { opacity: 1; }
 .nav__links a { position: relative; z-index: 1; }
-@media (min-width: 901px) { .has-glider .nav__links a.is-active, .has-glider .nav__links a:hover { background: transparent; } }
-@media (max-width: 900px) { .nav__glider { display: none; } }
+@container nav (width > 97em) { .has-glider .nav__links a.is-active, .has-glider .nav__links a:hover { background: transparent; } }
+@container nav (max-width: 97em) { .nav__glider { display: none; } }
 
 /* The tab change: three panels in the masks' colours sweep up over the page, the chapter's name rises with them,
    the page moves underneath, and the panels sweep on. Purely decorative, and gone in under a second. */

@@ -197,8 +197,8 @@
   </section>
 
   <!-- ===================================================== every scam wears a mask -->
-  <!-- Three everyday messages, one at a time. The button takes the mask off (momentum.js) and the signs lie where the
-       message was. Senders are made up and every address ends in a reserved name; tests/momentum.test.js runs Sentinel's
+  <!-- Three everyday messages, one at a time. The button takes the mask off (momentum.js), the signs lie where the
+       message was, and the same button leads to the next message. Senders are made up and every address ends in a reserved name; tests/momentum.test.js runs Sentinel's
        engine on these words, so what they say it finds is what it finds. -->
   <section class="section sec-momentum" id="masquerade" data-chapter="Every scam">
     <div class="wrap">
@@ -242,7 +242,7 @@
             </div>
           </div>
           <div class="mq__mask">
-            <div class="mq__front">
+            <div class="mq__front" aria-live="polite">
               <div class="mq__case mq__text" data-front="parcel">
                 <p class="mq__from"><i aria-hidden="true">N</i><span><b>Northway Courier</b>(202) 555-0142</span></p>
                 <p class="mq__bubble" data-message>Your parcel could not be delivered. Confirm your address and pay the $1.99 redelivery fee: <u>northway-courier.example/fee</u> Final notice.</p>
@@ -274,21 +274,11 @@
   <section class="section sec-everywhere" id="everywhere" data-chapter="Where it works">
     <div class="wrap">
       <div class="section__head">
-        <h2 data-split>Marked on the page, <em>before you click</em></h2>
+        <h2 data-split>Emails and downloads, <em>marked too</em></h2>
+        <p>Search results are marked in Google, Bing, DuckDuckGo, Brave, Yahoo, Ecosia and more. Your inbox and your downloads get the same masks.</p>
       </div>
 
       <div class="surfaces">
-        <article class="tile" data-reveal>
-          <h3>Masks on search results, before you choose</h3>
-          <p>Google, Bing, DuckDuckGo, Brave, Yahoo, Ecosia and more, in Chrome, Edge, Brave and Firefox. Masks appear as the page loads. With delicate scanning, from Pro up, each result is researched too.</p>
-          <div class="tile__demo demo-list">
-            <div class="demo-row" data-why="The real Coinbase: a long-established domain on Sentinel’s verified list, so it gets a green mask."><div class="grow"><div class="t">Coinbase | Buy and Sell Bitcoin</div><div class="s">coinbase.com</div></div><span class="m m--clear" role="img" aria-label="No threats found" data-glyph="scam"></span></div>
-            <div class="demo-row" data-why="Listed in public phishing feeds. Brand name + “airdrop claim” on a free .tk domain."><div class="grow"><div class="t">Claim Your Coinbase Airdrop Now</div><div class="s">coinbase-airdrop-claim.tk</div></div><span class="m m--red" role="img" aria-label="Confirmed scam" data-glyph="scam"></span></div>
-            <div class="demo-row" data-why="A direct program download from a throwaway .site domain with no reputation, dressed up as a free tool."><div class="grow"><div class="t">Crypto Price Tracker | Free Download</div><div class="s">tracker-apps.site/setup.exe</div></div><span class="m m--orange" role="img" aria-label="Likely virus" data-glyph="virus"></span><span class="m m--yellow" role="img" aria-label="Possible malware" data-glyph="malware"></span></div>
-          </div>
-          <div class="tile__lock"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Live scanning: <!-- @include pricing-live --></div>
-        </article>
-
         <article class="tile" data-reveal>
           <h3>Emails, unmasked</h3>
           <p>In Gmail and Outlook on the web, the Sentinel app marks the messages in your inbox list before you open them: a green mask when nothing is wrong, a coloured mask when there is evidence of a scam. It reads only what the list already shows.</p>
@@ -361,7 +351,7 @@
     <div class="wrap">
       <div class="section__head">
         <h2 data-split>Three masks, <em>one glance</em></h2>
-        <p data-reveal>Every threat gets its own face, and every face gets a colour. Yellow means look closer. Orange means it&rsquo;s probably dangerous. Red means Sentinel has proof.</p>
+        <p data-reveal>Every threat gets its own face, and every face gets a colour.</p>
       </div>
 
       <div class="trio">
@@ -371,11 +361,6 @@
             <span class="plate__seal" data-glyph="scam"></span>
             <h3>Scam</h3>
             <p>Sites built to take your money, passwords or wallet.</p>
-            <ul>
-              <li>Look-alike and misspelled brand domains</li>
-              <li>Fake login, parcel-fee and prize pages</li>
-              <li>Crypto drainers asking for recovery phrases</li>
-            </ul>
             <div class="example" data-example hidden></div>
             <div class="severity" role="group" aria-label="Scam severity">
               <button type="button" data-sev="yellow" style="--sc:var(--yellow)" aria-pressed="false">Suspicious</button>
@@ -390,11 +375,6 @@
             <span class="plate__seal" data-glyph="virus"></span>
             <h3>Virus</h3>
             <p>Files that infect your computer the moment they run.</p>
-            <ul>
-              <li>Programs disguised as PDFs and photos</li>
-              <li>Known malicious files, matched by fingerprint</li>
-              <li>Archives smuggling executables</li>
-            </ul>
             <div class="example" data-example hidden></div>
             <div class="severity" role="group" aria-label="Virus severity">
               <button type="button" data-sev="yellow" style="--sc:var(--yellow)" aria-pressed="false">Suspicious</button>
@@ -409,11 +389,6 @@
             <span class="plate__seal" data-glyph="malware"></span>
             <h3>Malware</h3>
             <p>Pages and documents that attack from the inside.</p>
-            <ul>
-              <li>Fake browser updates and &ldquo;paste this command&rdquo; lures</li>
-              <li>Hidden cryptominers and invisible frames</li>
-              <li>Macro documents and download-and-run scripts</li>
-            </ul>
             <div class="example" data-example hidden></div>
             <div class="severity" role="group" aria-label="Malware severity">
               <button type="button" data-sev="yellow" style="--sc:var(--yellow)" aria-pressed="true">Suspicious</button>
@@ -574,7 +549,7 @@
     <div class="wrap">
       <div class="section__head">
         <h2 data-split>Evidence first, <em>then everything else</em></h2>
-        <p data-reveal>Red means proof: a known threat list or a known malicious file, never a hunch. Every link goes through the same four stages, and you can open the full checklist behind any mask.</p>
+        <p data-reveal>Every link goes through the same four stages, and you can open the full checklist behind any mask.</p>
       </div>
 
       <div class="pipeline" data-pipeline data-reveal>
@@ -642,18 +617,6 @@
     </div>
   </section>
 
-  <!-- ============================================================= pricing -->
-  <!-- The plans themselves are on their own page: nothing is on sale yet, and the whole table was a screen and a half here. -->
-  <section class="section sec-pricing" id="pricing" data-chapter="Pricing">
-    <div class="wrap">
-      <div class="section__head section__head--center">
-        <h2 data-split>Free today, <em>nothing to buy yet</em></h2>
-        <!-- @include pricing-lead -->
-        <p><a class="btn btn--lg" href="/pricing">See every plan</a></p>
-      </div>
-    </div>
-  </section>
-
   <!-- ============================================================== colour -->
   <section class="section sec-colour" id="colour" data-chapter="Make it yours">
     <div class="wrap colour">
@@ -677,49 +640,24 @@
     </div>
   </section>
 
-  <!-- ================================================================= faq -->
-  <section class="section sec-faq" id="faq" data-chapter="Questions">
-    <div class="wrap-narrow">
-      <div class="section__head section__head--center" style="margin-bottom:48px">
-        <h2 data-split>Good <em>to know</em></h2>
-      </div>
-      <div class="faq" data-reveal>
-        <details>
-          <summary>What&rsquo;s the difference between yellow, orange and red?<i></i></summary>
-          <div>Yellow means a few warning signs, worth a second look. Orange means many strong signs at once, so it&rsquo;s probably dangerous. Red is only ever shown with evidence: the site is on a live threat list, matches a known scam kit while impersonating a brand, or does something unmistakably hostile.</div>
-        </details>
-        <details>
-          <summary>Do I need to download anything?<i></i></summary>
-          <div>No. The web app works in any browser for scanning links and files. Live protection, meaning masks on search results, emails and downloads, runs through the Sentinel app, which you download once.</div>
-        </details>
-        <details>
-          <summary>What does &ldquo;research&rdquo; mean on Pro, Max and Ultimate?<i></i></summary>
-          <div>Sentinel visits the site from its own servers and gathers facts the address alone can&rsquo;t reveal: when the domain was registered, its certificate, where it redirects, whether its forms send passwords elsewhere, and whether its scripts try to mine crypto or push downloads.</div>
-        </details>
-        <details>
-          <summary>How are live scanning hours counted?<i></i></summary>
-          <div>Only minutes in which Sentinel actually checks something for you count, and each minute counts once however many results it checks. Hours reset every Monday.</div>
-        </details>
-        <details>
-          <summary>Does Sentinel need an AI account?<i></i></summary>
-          <div>No. Every verdict comes from Sentinel&rsquo;s own threat intelligence, checklist and research. Connecting ChatGPT, Claude, Gemini or DeepSeek is an optional extra for asking questions about a link.</div>
-        </details>
-      </div>
-    </div>
-  </section>
-
   <!-- ================================================================= cta -->
-  <section class="section--tight sec-cta">
+  <!-- What it costs and the way in, together. The plans and the common questions are on the pricing page. -->
+  <section class="section--tight sec-pricing sec-cta" id="pricing" data-chapter="Pricing">
+    <span id="faq"></span>
     <div class="wrap">
       <div class="cta" data-reveal>
         <div class="vframe" aria-hidden="true"><svg viewBox="0 0 74 74"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M8 66V22C8 14 14 8 22 8h44"/><path d="M15 66V28c0-7 6-13 13-13h38"/><path d="M28 28c-6 0-10 4-10 9 0 4 3 7 6 7 3 0 5-2 5-5 0-2-2-4-4-4"/><path d="M38 8c0 6 4 10 10 10M8 38c6 0 10 4 10 10"/><circle cx="8" cy="8" r="3"/></g></svg><svg viewBox="0 0 74 74"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M8 66V22C8 14 14 8 22 8h44"/><path d="M15 66V28c0-7 6-13 13-13h38"/><path d="M28 28c-6 0-10 4-10 9 0 4 3 7 6 7 3 0 5-2 5-5 0-2-2-4-4-4"/><path d="M38 8c0 6 4 10 10 10M8 38c6 0 10 4 10 10"/><circle cx="8" cy="8" r="3"/></g></svg><svg viewBox="0 0 74 74"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M8 66V22C8 14 14 8 22 8h44"/><path d="M15 66V28c0-7 6-13 13-13h38"/><path d="M28 28c-6 0-10 4-10 9 0 4 3 7 6 7 3 0 5-2 5-5 0-2-2-4-4-4"/><path d="M38 8c0 6 4 10 10 10M8 38c6 0 10 4 10 10"/><circle cx="8" cy="8" r="3"/></g></svg><svg viewBox="0 0 74 74"><g fill="none" stroke="currentColor" stroke-width="1.2"><path d="M8 66V22C8 14 14 8 22 8h44"/><path d="M15 66V28c0-7 6-13 13-13h38"/><path d="M28 28c-6 0-10 4-10 9 0 4 3 7 6 7 3 0 5-2 5-5 0-2-2-4-4-4"/><path d="M38 8c0 6 4 10 10 10M8 38c6 0 10 4 10 10"/><circle cx="8" cy="8" r="3"/></g></svg></div>
         <span class="m3 m3--fit" data-mask3d="scam" data-tint="yellow" data-idle="sway"><img class="cta__mask" src="/assets/img/masks/scam-yellow.webp" width="700" height="1000" alt="" loading="lazy"></span>
-        <h2 data-split>See which links are dangerous <em>before you open them</em></h2>
-        <p>Free to start. No card needed.</p>
+        <h2 data-split>Free today, <em>nothing to buy yet</em></h2>
+        <!-- @include pricing-lead -->
         <div class="hero__cta">
-          <a class="btn btn--gold btn--lg" href="/download">Download Sentinel</a>
-          <a class="btn btn--lg" href="/signup">Create free account</a>
+          <a class="btn btn--gold btn--lg only-wide" href="/download">Download free for Windows</a>
+          <a class="btn btn--lg only-wide" href="/signup">Create free account</a>
+          <!-- As on the first screen: a phone cannot run the Windows app. -->
+          <a class="btn btn--gold btn--lg only-narrow" href="#try">Check a link now</a>
+          <a class="btn btn--lg only-narrow" href="/download">Get the app for your PC</a>
         </div>
+        <p class="cta__plans"><a href="/pricing">See every plan, and common questions</a></p>
       </div>
     </div>
   </section>

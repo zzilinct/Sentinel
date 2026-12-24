@@ -24,7 +24,7 @@
  * scatter(name) (the change of colour in which it falls to pieces and rises again), busy() and points(n).
  */
 import {
-  WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, MeshPhysicalMaterial, Color, Group, Mesh, PlaneGeometry,
+  WebGLRenderer, Scene, PerspectiveCamera, PMREMGenerator, MeshPhysicalMaterial, Color, Group, Mesh,
   MeshBasicMaterial, AdditiveBlending, CanvasTexture, SpriteMaterial, Sprite, SRGBColorSpace, AgXToneMapping, DoubleSide, Box3,
   Points, BufferGeometry, BufferAttribute, DynamicDrawUsage, ShaderMaterial, Matrix4, Matrix3, Vector3, NeutralToneMapping,
   OrthographicCamera, WebGLRenderTarget, BoxGeometry, BackSide, HalfFloatType
@@ -35,6 +35,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { CAMERA, POSES, halfView, drift, spin, spring, GLIDE, SWING, fallPose, fallDiameter } from './pose.js';
 import { sample, make, hit, release, step as stepParticles } from './particles.js';
 import { again } from './again.js';
+import LINING from './lining.json';
 
 const BASE = (document.currentScript && document.currentScript.src) ? new URL('../models/', document.currentScript.src).href : '/assets/models/';
 // Calm and Off (boot.js data-motion): a still render, posed, that neither drifts nor turns to the pointer. Asked each
@@ -188,6 +189,35 @@ function glowTexture() {
   return t;
 }
 
+/* -------------------------------------------------------- the dark inside */
+
+/*
+ * The masks are open shells, and through the eyes and the mouth one saw the page: on the light theme, paper. Each opening
+ * has a dark sheet, buried in the wall around it (scripts/mask3d/lining.js), so the mask is dark inside from every side.
+ * In the hero the eyes' own two sheets are lit instead (glow): light that fills the eyes from every side, and only them.
+ * fades: a mask of particles, whose sheets go while its grains fall.
+ */
+const DARK = 0x0a0806;
+const sheets = new Map();
+function lining(geom, fades, glow) {
+  const name = LINING[geom] ? geom : 'scam';
+  if (!sheets.has(name)) {
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(new Float32Array(LINING[name].p.map((v) => v / 1000)), 3));
+    // The eyes first (every opening above the middle), so that they can be drawn with their own material.
+    const { p, i } = LINING[name], eye = [], rest = [];
+    for (let k = 0; k < i.length; k += 3) (p[i[k] * 3 + 1] > 0 ? eye : rest).push(i[k], i[k + 1], i[k + 2]);
+    g.setIndex(eye.concat(rest));
+    g.addGroup(0, eye.length, 0);
+    g.addGroup(eye.length, rest.length, 1);
+    sheets.set(name, g);
+  }
+  const dark = new MeshBasicMaterial({ color: DARK, side: DoubleSide, toneMapped: false, depthWrite: false, transparent: fades });
+  const mesh = new Mesh(sheets.get(name), glow ? [glow, dark] : dark);
+  mesh.renderOrder = 1;
+  return mesh;
+}
+
 /* ============================================================================ particles */
 
 /*
@@ -315,7 +345,7 @@ function bake(m) {
 }
 
 // The particles of the mask m (its model), coloured as material (the mask's live colour); null if it cannot be made.
-function particles(m, material, camera, B) {
+function particles(m, material, camera, B, dark) {
   let t = performance.now();
   const baked = bake(m);
   if (!baked) return null;
@@ -340,8 +370,10 @@ function particles(m, material, camera, B) {
   const dots = new Points(geo, new ShaderMaterial({ uniforms, vertexShader: POINT_VERT, fragmentShader: POINT_FRAG }));
   dots.frustumCulled = false;
   m.add(dots);
+  // (On the grains, so that its shader is built with theirs.)
+  dots.add(dark);
   B.make = since(t);
-  // Nothing under the grains: the model's own surface is not drawn.
+  // Nothing under the grains: the model's own surface is not drawn, and the dark inside is in the openings only.
   baked.mesh.visible = false;
   let sw = false;
   let queued = null;
@@ -424,6 +456,9 @@ function particles(m, material, camera, B) {
         sw = false;
         toneA.needsUpdate = true;
       }
+      // The dark inside goes as the grains start to fall, and is back once they are home.
+      const shut = sw ? 0 : 1;
+      dark.material.opacity += (shut - dark.material.opacity) * (1 - Math.exp(-dt / 0.09));
       if (!sw && queued) { const q = queued; queued = null; api.scatter(q.name, q.change); }
       return Boolean(s.na) || s.sw;
     },
@@ -647,9 +682,13 @@ async function build(el) {
       if (baked && baked.aoMap && !material.aoMap) material.aoMap = baked.aoMap;
       o.material = material;
     });
+    // Light inside the hero, seen through its eyes and always lit, brighter as it watches.
+    const glowMat = el.hasAttribute('data-eyes') ? new MeshBasicMaterial({ color: 0xffc83a, side: DoubleSide, toneMapped: false, depthWrite: false }) : null;
+    const dark = lining(geom, points, glowMat);
+    if (!points) m.add(dark);
     holder.add(m);
     B.load = since(B.t0);
-    if (points) { try { pts = particles(m, material, camera, B); } catch { pts = null; } }
+    if (points) { try { pts = particles(m, material, camera, B, dark); } catch { pts = null; } }
     // Without particles (a graphics card that cannot run them) a plate keeps its still picture rather than show a plain model.
     if (points && !pts) return null;
     if (fall) {
@@ -658,13 +697,8 @@ async function build(el) {
       m.position.sub(box.getCenter(new Vector3()));
       fallSize = Math.max(...box.getSize(new Vector3()).toArray().slice(0, 2));
     }
-    if (el.hasAttribute('data-eyes')) {
-      // Light inside the mask, seen through its eyes; and a glow over each eye, always lit and brighter as it watches.
-      // The light is drawn last and over the metal's inside, so the eyes read clearly against a bright finish.
-      const glowMat = new MeshBasicMaterial({ color: 0xffc83a, side: DoubleSide, toneMapped: false });
-      const inner = new Mesh(new PlaneGeometry(1.25, 0.34), glowMat);
-      inner.position.set(0, 0.2, 0.2);
-      holder.add(inner);
+    if (glowMat) {
+      // And a glow over each eye.
       const tex = glowTexture();
       const halos = [-0.36, 0.36].map((x) => {
         const s = new Sprite(new SpriteMaterial({ map: tex, blending: AdditiveBlending, depthWrite: false, depthTest: false, transparent: true, opacity: 0, toneMapped: false }));

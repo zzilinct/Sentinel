@@ -3,7 +3,7 @@
    ============================================================================= */
 
 #main { overflow-x: clip; position: relative; z-index: 2; }
-.section { padding: 110px 0; }
+.section { padding: 88px 0; }
 .section__head h2 { font-size: var(--t-d2); }
 .section__head p { font-size: var(--t-lead); line-height: var(--lh-lead); }
 
@@ -123,14 +123,7 @@ body:has(.nav) .trio { display: grid; gap: 56px; margin-top: 30px; background: n
 
 /* -------------------------------------------- VI. display cabinets */
 
-/* Search across the whole width, its words beside its results; the two others under it, side by side. */
-.surfaces { gap: 26px; grid-template-columns: 1fr 1fr; }
-.surfaces > :first-child { grid-row: auto; grid-column: 1 / -1; }
-@media (min-width: 901px) {
-  .surfaces > :first-child { display: grid; grid-template-columns: 1fr 1.15fr; grid-template-rows: auto auto 1fr; column-gap: 56px; }
-  .surfaces > :first-child .tile__demo { grid-area: 1 / 2 / 4 / 3; align-self: center; margin-top: 0; }
-  .surfaces > :first-child .tile__lock { align-self: end; }
-}
+.surfaces { display: grid; gap: 26px; grid-template-columns: 1fr 1fr; }
 @media (max-width: 900px) { .surfaces { grid-template-columns: minmax(0, 1fr); } }
 .sec-everywhere .tile { border-radius: 28px; padding: 38px; }
 .sec-everywhere .tile::before { content: ''; position: absolute; inset: 10px; border-radius: 20px; border: 1px solid rgb(var(--gold-rgb) / .14); pointer-events: none; }
@@ -179,17 +172,10 @@ body:has(.nav) .trio { display: grid; gap: 56px; margin-top: 30px; background: n
 .vault__icon { border-radius: 50%; }
 .vault__item { border-bottom: 1px dotted var(--line-2); }
 
-/* ------------------------------------------------ XII. the ledger */
-
-.faq { border-top: 0; display: grid; gap: 12px; }
-.faq details { border: 0; border-radius: 20px; padding: 0 24px; background: var(--relief), var(--surface); box-shadow: var(--raise-sm); }
-.faq details[open] { box-shadow: var(--press); }
-.faq summary { font-family: var(--display); font-size: var(--t-title-s); }
-.faq details[open] > div { animation: arrive var(--dur-panel) var(--ease-out); }
-
 /* ------------------------------------------------- the closing frame */
 
-.cta { border-radius: 0; background: none; box-shadow: none; padding: 110px 32px; overflow: visible; }
+.cta { border-radius: 0; background: none; box-shadow: none; padding: 84px 32px; overflow: visible; }
+.cta__plans a { color: var(--gold-300); text-decoration: underline; text-underline-offset: 3px; }
 .cta .vframe { inset: 0; }
 .cta h2 { font-size: var(--t-d1); }
 .cta__mask { position: relative; inset: auto; display: block; width: clamp(110px, 10vw, 150px); height: auto; margin: 0 auto 26px; color: inherit; filter: drop-shadow(0 30px 30px rgb(0 0 0 / .6)); }
@@ -223,7 +209,7 @@ body:has(.nav) .trio { display: grid; gap: 56px; margin-top: 30px; background: n
   .plate--flip .plate__art { order: 0; }
   .plate__art { width: min(78%, 340px); margin: 0 auto; }
   .plate__info { padding: 30px 24px 26px; border-radius: 24px; }
-  .section { padding: 90px 0; }
+  .section { padding: 64px 0; }
   .cta { padding: 70px 22px; }
   .try { grid-template-columns: minmax(0, 1fr); gap: 26px; padding: 30px 20px; }
   /* The field's hint must fit at Larger text too: the magnifier gives its room to the words. */
