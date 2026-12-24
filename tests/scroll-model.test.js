@@ -142,6 +142,21 @@ test('a dragged scrollbar: the marks follow the pointer once its first copies sa
   assert.ok(rows.filter((r) => r.t > 1400).every((r) => r.drawn === -1800), 'and it ends where the page does');
 });
 
+test('a dragged scrollbar: a read in the middle, and a page that hangs for a moment, do not lose the pointer (runs 51671347713 and 51671358068)', () => {
+  // The marks were drawn 16 px past the last copy for the rest of the drag: the pointer no longer counted.
+  const off = (page, opts, read) => {
+    const m = ScrollModel(), sample = m.sample;
+    m.sample = (t, y) => { sample(t, y); if (read && t > read) { read = 0; m.rest(y); } };
+    const rows = pullAlong(m, hand, page, { end: 1200, ...opts });
+    return middle(rows.filter((r) => r.t > 500 && r.t < 1200).map((r) => Math.abs(r.drawn - r.page)).sort((a, b) => a - b));
+  };
+  const along = (y) => -15 * Math.round(y);
+  assert.ok(off(along, {}, 200) <= 12, `read at 200 ms: ${off(along, {}, 200)}`);
+  let held = 0;
+  const hangs = (y, t) => { if (t < 440 || t > 520) held = along(y); return held; };
+  assert.ok(off(hangs, {}) <= 12, `hung at 440 ms: ${off(hangs, {})}`);
+});
+
 test('a held button that is no scrollbar moves nothing: selected text, a pointer that strays, a page at its end', () => {
   // Selecting text down to the edge of the page, which then scrolls at its own pace: drawn as without the pointer.
   const alone = (page, pull, opts) => { const m = ScrollModel(); m.grab = m.release = () => {}; return pullAlong(m, pull, page, opts).map((r) => r.drawn); };

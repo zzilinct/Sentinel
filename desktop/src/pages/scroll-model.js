@@ -66,22 +66,28 @@
       return (t < a[0] ? a[1] : b ? a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]) : a[1]) - drag.y;
     }
     // Is it a scrollbar? One ratio and one delay explain every copy of this drag, and the page goes against the pointer.
+    // The delay is the one that fits the copies best together; of five or more, one may be far out (the page hung a moment).
     function match() {
       var best = null, n = drag.seen.length;
       for (var d = DELAY_MIN; d <= DELAY_MAX; d += 4) {
-        var up = 0, down = 0, worst = 0, i, s;
+        var up = 0, down = 0, worst = 0, next = 0, sum = 0, i, s;
         for (i = 0; i < n; i++) { s = drag.seen[i]; var u = pulled(s[0] - d); up += u * (s[1] - drag.from); down += u * u; }
         var by = down ? up / down : 0;
-        for (i = 0; i < n; i++) { s = drag.seen[i]; worst = Math.max(worst, Math.abs(by * pulled(s[0] - d) - (s[1] - drag.from))); }
-        var off = worst + Math.abs(d - lag) * 0.1;
-        if (!best || off < best.off) best = { off: off, worst: worst, by: by, d: d };
+        for (i = 0; i < n; i++) {
+          s = drag.seen[i]; var e = Math.abs(by * pulled(s[0] - d) - (s[1] - drag.from)); sum += e;
+          if (e > worst) { next = worst; worst = e; } else if (e > next) next = e;
+        }
+        var off = sum / n + Math.abs(d - lag) * 0.1;
+        if (!best || off < best.off) best = { off: off, worst: n > 4 ? next : worst, by: by, d: d };
       }
       return best;
     }
     function dragged(t, y, was) {
       if (y === was && !drag.seen.length) return;
-      // The pointer went on and the page stands: nothing is drawn ahead of it until it moves again, by the same ratio.
-      if (y === was && drag.by && Math.abs(drag.by * (pulled(t - lag) - pulled(drag.seen[drag.seen.length - 1][0] - lag))) > Math.max(EASE_PX, 1.5 * Math.abs(drag.by))) drag.wait = true;
+      if (y !== was) drag.moved = t;
+      // The pointer went well on and the page stands: nothing is drawn ahead of it until it moves again, by the same ratio.
+      // (Two or three pixels of the pointer are only a page that missed a frame.)
+      if (y === was && drag.by && Math.abs(drag.by * (pulled(t - lag) - pulled(drag.moved - lag))) > Math.max(EASE_PX, 3 * Math.abs(drag.by))) drag.wait = true;
       drag.seen.push([t, y]); if (drag.seen.length > 12) drag.seen.shift();
       if (drag.seen.length < LIKE) return;
       var m = match(), far = 0;
@@ -163,7 +169,12 @@
         var u = t - delay, miss = y - curve(u), slack = Math.abs(curve(u + FRAME / 2) - curve(u - FRAME / 2));
         fixTo = Math.sign(miss) * Math.max(0, Math.abs(miss) - slack);
       },
-      rest: function (y) { drop(); seen = []; heading = 0; goal = y; if (drag) stand(); },
+      rest: function (y) {
+        // A read made in the middle of a drag, of a place the page has just been at: the page does not rest, and the drag
+        // still counts from its press. Counted anew from here, the page would stay one delay behind the pointer for good.
+        if (drag && !drag.end && !drag.off && drag.seen.length && seen.length && seen[seen.length - 1][0] - drag.moved < HEED && seen.some(function (s) { return Math.abs(s[1] - y) <= 2; })) return;
+        drop(); seen = []; heading = 0; goal = y; if (drag) stand();
+      },
       grab: function (t, x, y) {
         if (!drag || drag.end) drag = { x: x, y: y, from: goal, path: [], seen: [], by: 0, miss: 0, off: legs.length > 0 || heading !== 0 };
         if (Math.abs(x - drag.x) > ASTRAY) { drag.off = true; drag.by = 0; }
@@ -186,7 +197,7 @@
           // The last copy shows the page standing and the pointer went on: no copy since means the page did not (its end,
           // or no longer this drag).
           var still = heading ? null : seen[seen.length - 1];
-          if (still && ts - HEED > still[0] && Math.abs(drag.by * (pulled(ts - lag - HEED) - pulled(still[0] - lag))) > Math.max(EASE_PX, 1.5 * Math.abs(drag.by))) { drag.wait = true; return drawn = goal; }
+          if (still && ts - HEED > drag.moved && Math.abs(drag.by * (pulled(ts - lag - HEED) - pulled(still[0] - lag))) > Math.max(EASE_PX, 1.5 * Math.abs(drag.by))) { drag.wait = true; return drawn = goal; }
           var over = drag.path[drag.path.length - 1][0] + lag;
           if (!heading && (ts > over + SEEN_BY || seen.length && seen[seen.length - 1][0] > over + FRAME)) { stand(); return drawn = goal; }
           fix += (fixTo - fix) * (1 - Math.exp(-step / FIX_MS));
