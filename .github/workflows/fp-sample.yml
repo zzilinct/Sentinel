@@ -1,11 +1,28 @@
-# Draws the false-alarm gate's frozen sample of real, honest domains (scripts/fpgate/sample.js) from the Majestic
-# Million (CC BY 3.0), and the baseline of what today's rules already flag in it. Runs only when the sampler changes.
-# The two files are kept as an artifact and committed by hand: the sample is frozen once it is in the repository.
-# Nothing on the domains is opened: they are only names.
+# The false-alarm samples of real domains from the Majestic Million (CC BY 3.0), scripts/fpgate/sample.js.
+#
+#   judge   Scores the second sample (fresh.txt.gz, never tuned on) with main's rules and a branch's, each with the
+#           rules only and with the public threat lists loaded (scripts/fpgate/fresh.js). The log holds totals only;
+#           the site names are in the artifact, marked not to be tuned on. The branch needs none of these files:
+#             gh workflow run fp-sample.yml -f branch=<branch>
+#   first   Draws the gate's own sample again, and the baseline of what today's rules flag in it. Also runs when the
+#           sampler changes.
+#   second  Draws the second sample. Refuses once it is committed: it is frozen.
+#
+# A drawn sample is kept as an artifact and committed by hand. Nothing on the domains is opened: they are only names.
 name: False-alarm sample
 
 on:
   workflow_dispatch:
+    inputs:
+      task:
+        description: 'judge a branch against main on the second sample, or draw a sample'
+        type: choice
+        options: [judge, first, second]
+        default: judge
+      branch:
+        description: 'judge: the branch to compare with main (empty: the one this runs from)'
+        required: false
+        default: ''
   push:
     branches: ['work/**']
     paths: ['scripts/fpgate/sample.js', '.github/workflows/fp-sample.yml']
@@ -14,9 +31,49 @@ permissions:
   contents: read
 
 jobs:
+  judge:
+    if: github.event_name == 'workflow_dispatch' && inputs.task == 'judge'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Main and the branch, side by side
+        env:
+          BRANCH: ${{ inputs.branch || github.ref_name }}
+        run: |
+          git fetch --depth=1 origin "refs/heads/main:refs/judge/main" "refs/heads/$BRANCH:refs/judge/branch"
+          git worktree add --detach ../main refs/judge/main
+          git worktree add --detach ../branch refs/judge/branch
+          echo "main $(git rev-parse refs/judge/main), $BRANCH $(git rev-parse refs/judge/branch)" | tee report.txt
+          mkdir do-not-tune-on-this
+      - run: node scripts/fpgate/fresh.js --score --root ../main --lists ../lists --out do-not-tune-on-this/main.json
+      - run: node scripts/fpgate/fresh.js --score --root ../branch --lists ../lists --out do-not-tune-on-this/branch.json
+      - name: The totals
+        shell: bash
+        run: |
+          set -o pipefail
+          node scripts/fpgate/fresh.js --main do-not-tune-on-this/main.json --branch do-not-tune-on-this/branch.json --changes do-not-tune-on-this/changes.json | tee -a report.txt
+          { echo '```'; cat report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: totals
+          path: report.txt
+          retention-days: 30
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: DO-NOT-TUNE-ON-THIS-site-names
+          path: do-not-tune-on-this
+          retention-days: 30
+
   sample:
+    if: github.event_name == 'push' || inputs.task != 'judge'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      TASK: ${{ inputs.task || 'first' }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -29,12 +86,14 @@ jobs:
           wc -l majestic_million.csv
       - name: The sample
         run: |
-          node scripts/fpgate/sample.js --csv majestic_million.csv --out scripts/fpgate/domains.txt --date "$(sed 's/^[^:]*: *//' list-date.txt | tr -d '\r')"
-      - run: node scripts/fpgate/gate.js --write-baseline
+          if [ "$TASK" = second ]; then set -- --second; else set -- --out scripts/fpgate/domains.txt; fi
+          node scripts/fpgate/sample.js "$@" --csv majestic_million.csv --date "$(sed 's/^[^:]*: *//' list-date.txt | tr -d '\r')"
+      - if: env.TASK == 'first'
+        run: node scripts/fpgate/gate.js --write-baseline
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: fp-sample
+          name: ${{ env.TASK == 'second' && 'DO-NOT-TUNE-ON-THIS-second-sample' || 'fp-sample' }}
           path: |
-            scripts/fpgate/domains.txt
-            scripts/fpgate/baseline.json
+            ${{ env.TASK == 'second' && 'scripts/fpgate/fresh.txt.gz' || 'scripts/fpgate/domains.txt' }}
+            ${{ env.TASK == 'first' && 'scripts/fpgate/baseline.json' || '' }}
           retention-days: 7
