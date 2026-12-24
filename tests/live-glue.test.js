@@ -314,6 +314,13 @@ test('a result that has just left the view keeps its mark for the way back, unle
   assert.deepEqual(stillNear(was, [], { for: 'g', p: -40, clip }), [], 'in view and no longer read: gone from the page');
   assert.deepEqual(stillNear(was, [], { for: 'g', p: -1200, clip }), [], 'further than a screen away');
   assert.deepEqual(stillNear(was, now(300), { for: 'other', p: -250, clip }), []);
+  // Something opened below the last result in view: nothing both reads hold has moved, but the page is taller.
+  const page = { ...was, room: { up: 0, down: 2000 } };
+  const read = (room, rest) => stillNear(page, now(300), { for: 'g', p: -250, clip, rest, room }).length;
+  assert.equal(read([250, 1750], 1), 2, 'as tall as it was');
+  assert.equal(read([250, 2050], 1), 0, 'and 300 px taller: until 1.23.2 a scam mark could come in beside another result');
+  assert.equal(read(null, 1), 0, 'no height given and one result in common: no proof at rest');
+  assert.equal(read(null, 0), 2, 'while it scrolls, the next read at rest will tell');
 });
 
 test('a bar that slides back in counts as whole from its first picture, and goes as before', WINDOWS, () => {

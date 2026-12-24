@@ -1833,8 +1833,10 @@ const clipOf = (msg) => (msg.clip && Number.isFinite(msg.clip.top) && Number.isF
 
 /**
  * Results read a moment ago that have scrolled just out of view, at most one screen away: their marks stay where they
- * are on the page, so scrolling back finds them there. Nothing is read for it. Not when a result both reads hold has
- * moved on the page meanwhile (something above it grew): then the old places are wrong.
+ * are on the page, so scrolling back finds them there. Nothing is read for it. Not when the page changed meanwhile and the
+ * old places are wrong: a result both reads hold has moved on it, or its height is another (something opened or came in
+ * below the last result in view, which moves none of those). Where the browser gives no height, two results both reads
+ * hold have to agree once the page rests: the one the page is followed by always agrees with itself.
  */
 function stillNear(was, links, msg) {
   const clip = clipOf(msg);
@@ -1842,6 +1844,8 @@ function stillNear(was, links, msg) {
   const now = new Map(links.map((l) => [l.u, l.y]));
   const old = was.links.map((l) => ({ ...l, y: l.y + msg.p - was.p, ahead: true }));
   if (old.some((l) => now.has(l.u) && Math.abs(now.get(l.u) - l.y) > 3)) return [];
+  const room = roomOf(msg);
+  if (was.room && room ? Math.abs(was.room.up + was.room.down - room.up - room.down) > 3 : msg.rest === 1 && old.filter((l) => now.has(l.u)).length < 2) return [];
   const tall = clip.bottom - clip.top;
   return old.filter((l) => !now.has(l.u) && ((l.y + l.h <= clip.top + 2 && l.y > clip.top - tall) || (l.y >= clip.bottom - 2 && l.y < clip.bottom + tall)));
 }
