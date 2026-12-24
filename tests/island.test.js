@@ -60,6 +60,7 @@ function island() {
     addEventListener: (n, f) => { listeners[n] = f; },
     SentinelMasks: { COLORS, SEVERITY, svg: () => '', mark: () => '', tile: () => '', tick: () => '', setMetal() {}, shows: REAL.shows },
     SentinelLook: require('../web/assets/js/look.js'),
+    SentinelScroll: require('../desktop/src/pages/scroll-model.js'),
     sentinelOverlay: { on: (n, f) => { handlers[n] = f; }, interact: (on) => calls.push(['interact', on]), act: (a) => calls.push(['act', a]) }
   });
   vm.runInNewContext(code, ctx);
@@ -138,6 +139,13 @@ test('marks beside links: fewer marks, the same count, and a change shows at onc
   assert.equal(o.els.marks.kids.length, 2, 'risky links: the caution mark joins it, without a new read');
   o.send('overlay:level', { marks: 'all' });
   assert.equal(o.els.marks.kids.length, 4, 'every link: the tick and the waiting dot come back');
+  // The companion draws the marks in the page itself (handover.js): none here, the island's count as before.
+  o.send('overlay:level', { marks: 'page' });
+  assert.equal(o.els.marks.querySelectorAll().length, 0);
+  assert.equal(o.words(), '2 flagged');
+  o.send('overlay:marks', { ...marks('clear', 'yellow', 'orange', 'pending'), level: 'page' });
+  assert.equal(o.els.marks.querySelectorAll().length, 0);
+  assert.equal(o.words(), '2 flagged');
 });
 
 test('a hovered link does not unsay the page\'s verdict', () => {

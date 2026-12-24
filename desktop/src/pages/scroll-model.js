@@ -1,0 +1,154 @@
+/*
+ * Where the page is, and where it will be when the next frame of the marks shows. No page, no window, no clock of its own:
+ * times are given (milliseconds, all on one clock), so recorded scrolls can be replayed through it (tests/scroll-model.test.js).
+ *
+ *   wheel(t, px)    a notch turned at t, worth px. The page follows on the browser's own curve, re-aimed at each notch.
+ *   sample(t, y)    the page was seen on the screen at y, in a copy made at t. It is compared with what was expected for
+ *                   THAT moment, never for now, and only the difference corrects the curve.
+ *   rest(y)         the page is known to stand at y.
+ *   at(ts)          where to draw the marks in the frame of ts: where the page is when that frame reaches the screen.
+ *
+ * Nothing it draws turns back while the page goes on: a guess that ran ahead waits for the page.
+ */
+(function (root) {
+  'use strict';
+  // Chromium's wheel scroll (cc/animation/scroll_offset_animation_curve.cc): ease in and out; 200 ms for up to 120 px,
+  // down to 100 ms from 480 px; a new notch re-aims it from where it is, at the speed it has.
+  var X1 = 0.42, X2 = 0.58;
+  function duration(px) { return Math.min(12, Math.max(6, 14 - Math.abs(px) / 60)) / 60 * 1000; }
+  function bezier(y1, x) {
+    if (x <= 0) return 0;
+    if (x >= 1) return 1;
+    var lo = 0, hi = 1, m;
+    for (var i = 0; i < 24; i++) { m = (lo + hi) / 2; if (3 * (1 - m) * (1 - m) * m * X1 + 3 * (1 - m) * m * m * X2 + m * m * m < x) lo = m; else hi = m; }
+    return 3 * (1 - m) * (1 - m) * m * y1 + 3 * (1 - m) * m * m + m * m * m;
+  }
+  function along(leg, t) { return leg.ms ? leg.from + (leg.to - leg.from) * bezier(leg.y1, (t - leg.t) / leg.ms) : t < leg.t ? leg.from : leg.to; }
+
+  var LEAD = 25;          // a frame of the marks reaches the screen about this long after its time (calibration)
+  var DELAY = 32;         // a notch shows on the page about this long after it turned; learned from the pixels as it goes
+  var DELAY_MIN = 8, DELAY_MAX = 80;
+  var REACH = 45;         // movement without a wheel is drawn on at its present speed for at most this long
+  var REACH_PX = 16;      // and never further than this: a page can stop dead, and past half an email row (20 px) the mark would stand by another
+  var FRESH = 70;         // no copy that shows movement for this long: the page has stopped
+  var SEEN_BY = 120;      // the copies show where a curve ended at most this long after it did
+  var FRAME = 16;
+  var FIX_MS = 25;        // a correction of the curve eases in over about this long
+  var EASE_MS = 60;       // the last pixels onto a page at rest
+  var EASE_PX = 12;       // further off than this at rest, a mark is put right at once: sliding, it would pass other rows
+
+  /** @param {{ jumps?: boolean, lead?: number }} [opts] jumps: the browser scrolls without animation */
+  function ScrollModel(opts) {
+    opts = opts || {};
+    var lead = opts.lead === undefined ? LEAD : opts.lead;
+    var delay = DELAY, jumps = Boolean(opts.jumps);
+    var legs = [];        // the wheel's curve, in the time the notches turned
+    var fix = 0, fixTo = 0;    // what the pixels add to the curve, and where that is going
+    var seen = [];        // the last copies: [t, y]
+    var goal = 0, drawn = 0, last = 0;
+    var heading = 0;      // which way the page went between the last two copies
+    var first = null;     // this scroll by wheel: { t, y, px, delay }
+
+    function curve(t) {
+      for (var i = legs.length - 1; i >= 0; i--) if (t >= legs[i].t || !i) return along(legs[i], t);
+      return goal;
+    }
+    function rolling(t) { var l = legs[legs.length - 1]; return Boolean(l) && t < l.t + l.ms; }
+    function drop() { legs = []; fix = fixTo = 0; first = null; }
+    // Has the page been seen to finish the wheel's last curve? (Two copies alike, made after its end.)
+    function finished() {
+      var l = legs[legs.length - 1], n = seen.length;
+      return n > 1 && !heading && seen[n - 1][0] - delay > l.t + l.ms;
+    }
+    // The speed in the last copies, px a millisecond; slowing down is carried on, speeding up is not.
+    function speed(t) {
+      var n = seen.length, b = seen[n - 1];
+      if (n < 2 || t - b[0] > FRESH) return 0;
+      var i = n - 2; while (i > 0 && b[0] - seen[i][0] < 24) i--;
+      var a = seen[i], v = (b[1] - a[1]) / Math.max(8, b[0] - a[0]);
+      if (b[0] - a[0] > 150) return 0;
+      if (i > 0) { var c = seen[i - 1], u = (a[1] - c[1]) / Math.max(8, a[0] - c[0]); if (u * v > 0 && Math.abs(u) > Math.abs(v)) { v += v - u; if (v * u < 0) v = 0; } }
+      return v;
+    }
+
+    var me = {
+      wheel: function (t, px, within) {
+        // The copies are behind the page: until they show it standing, it goes on from where the last notch sends it, not
+        // from the last copy (a notch back the other way ends in a few frames, and the next came up 65 px short).
+        var now = curve(t), v = 0, l = legs[legs.length - 1], going = l && (rolling(t) || !finished() && t < l.t + l.ms + SEEN_BY);
+        if (!going) { drop(); now = goal; first = { t: t, y: goal, px: 0, delay: delay }; } else v = curve(t) - curve(t - 1);
+        // The browser stops at the end of the page, so its curve ends there too.
+        var aim = (going ? l.to : now) + px, to = within ? within(aim) : aim;
+        first.px += px; if (to !== aim) first.cut = true;
+        if (to === now) { if (!going) drop(); return; }
+        var ms = duration(to - now), y1 = 0;
+        if (v * (to - now) > 0) { ms = Math.min(ms, Math.abs((to - now) / v) * 2.5); y1 = X1 * v * ms / (to - now); }
+        legs.push({ t: t, from: now, to: to, ms: jumps ? 0 : ms, y1: y1 });
+        if (legs.length > 12) legs.shift();
+      },
+      sample: function (t, y) {
+        var was = seen.length ? seen[seen.length - 1][1] : goal;
+        if (seen.length && t - seen[seen.length - 1][0] > 200) seen = [];
+        heading = Math.sign(y - was);
+        seen.push([t, y]); if (seen.length > 8) seen.shift();
+        goal = y;
+        if (!legs.length) return;
+        // A whole notch in its first copy: this browser does not animate its scrolling. Part of one: it does.
+        if (legs.length === 1 && was !== y && was === first.y) {
+          var share = (y - first.y) / (legs[0].to - legs[0].from), whole = share > 0.95;
+          if (whole !== jumps && t - first.t < (whole ? 150 : 200)) { jumps = whole; legs[0].ms = whole ? 0 : duration(legs[0].to - legs[0].from); }
+        }
+        // Without animation a copy shows some notch's end place whole: which one says how long this browser takes, and
+        // nothing is left to correct.
+        if (jumps) for (var i = legs.length - 1; i >= 0; i--) if (Math.abs(legs[i].to - y) < 3) { if (y !== was) delay = Math.min(DELAY_MAX, Math.max(DELAY_MIN, t - legs[i].t)); fixTo = 0; return; }
+        // How long after the wheel the page shows it: the delay that fits this copy best, near the one known so far.
+        var best = delay, off = Infinity;
+        for (var d = Math.max(DELAY_MIN, delay - 12); d <= Math.min(DELAY_MAX, delay + 12); d += 2) {
+          var e = Math.abs(curve(t - d) + fixTo - y) + Math.abs(d - delay) * 0.05;
+          if (e < off) { off = e; best = d; }
+        }
+        delay += (best - delay) * 0.4;
+        // What is left is the page's own difference, less what one frame of the screen explains (a copy shows a frame up to
+        // that old): taking that for a distance made the marks overrun the end and come back.
+        var u = t - delay, miss = y - curve(u), slack = Math.abs(curve(u + FRAME / 2) - curve(u - FRAME / 2));
+        fixTo = Math.sign(miss) * Math.max(0, Math.abs(miss) - slack);
+      },
+      rest: function (y) { drop(); seen = []; heading = 0; goal = y; },
+      /** Put there at once (nothing was in view). */
+      jump: function (y) { me.rest(y); drawn = y; },
+      /** The wheel turned and the page did not move: back to where it is. */
+      veto: function () { if (first) goal = first.y; drop(); seen = []; heading = 0; },
+      /** While the wheel's curve runs, when it turned and what the page has done since; null otherwise. */
+      scroll: function () { return first && { t: first.t, px: first.px, cut: Boolean(first.cut), moved: goal !== first.y, by: goal - first.y }; },
+      at: function (ts) {
+        var step = Math.min(Math.max(ts - last, 0), 50), t = ts + lead, want, way;
+        last = ts;
+        if (legs.length) {
+          var l = legs[legs.length - 1];
+          fix += (fixTo - fix) * (1 - Math.exp(-step / FIX_MS));
+          want = curve(t - delay) + fix; way = l.to - l.from;
+          if ((want - l.to) * way > 0) want = l.to;   // no further than the wheel sent it
+          // Unless the page has been seen further on already; a copy from before it turned back says nothing about that.
+          if ((goal - want) * way > 0 && heading * way >= 0) want = goal;
+          // Over, and the copies have caught up: the last of them says where the page stands.
+          if (t - delay > l.t + l.ms + (finished() ? 0 : SEEN_BY)) { if (first.px && goal === first.y) goal = drawn; drop(); way = 0; }
+        } else {
+          // Where the last copy had the page, at once, and a little further at the speed it has.
+          var ago = seen.length ? t - seen[seen.length - 1][0] : Infinity, on = speed(ts) * Math.min(REACH, ago);
+          way = ago - lead < FRESH ? heading : 0;
+          want = goal + Math.max(-REACH_PX, Math.min(REACH_PX, on));
+        }
+        if (way) { if ((want - drawn) * way > 0) drawn = want; }
+        else { drawn += (goal - drawn) * (1 - Math.exp(-step / EASE_MS)); if (Math.abs(goal - drawn) < 0.4 || Math.abs(goal - drawn) > EASE_PX) drawn = goal; }
+        return drawn;
+      },
+      still: function (ts) { return !legs.length && drawn === goal && !(seen.length && heading && ts - seen[seen.length - 1][0] < FRESH); },
+      goal: function () { return goal; },
+      /** For the traces and the tests. */
+      state: function () { return { delay: delay, jumps: jumps, fix: fixTo }; }
+    };
+    return me;
+  }
+  ScrollModel.duration = duration;
+  if (typeof module === 'object' && module.exports) module.exports = ScrollModel; else root.SentinelScroll = ScrollModel;
+})(typeof window === 'object' ? window : this);

@@ -124,6 +124,7 @@
   /* A mask beside every result. The layer moves with the page between reads (see overlay:shift). */
   /* The clip stays where the message list is; the marks inside it move with the page. */
   #clip { position: absolute; inset: 0; }
+  #clip, .binary-veil { clip-path: var(--clip, none); }
   #marks { position: absolute; inset: 0; will-change: transform, opacity; transition: opacity .16s ease; }
   /* While the page is really moving the marks step aside (see overlay:shift), and come back in place once it stops. */
   #marks.is-moving { opacity: 0; transition: opacity .09s ease; }
@@ -241,6 +242,7 @@
   </div>
 <script src="../../shared/masks.js"></script>
 <script src="../../shared/binary.js"></script>
+<script src="scroll-model.js"></script>
 <script src="overlay-page.js"></script>
 </body>
 </html>

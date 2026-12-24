@@ -234,7 +234,7 @@ function titleWidth(title, w, h, column = false) {
 }
 
 /** Marks beside results. Positions arrive in screen pixels and leave relative to the overlay. */
-function setMarks({ marks, checking, epoch, clip, ends }) {
+function setMarks({ marks, checking, epoch, p, rest, clip, ends, room }) {
   if (!area) return;
   const local = marks.map((m) => ({
     x: (m.x - area.x) / scale,
@@ -255,7 +255,7 @@ function setMarks({ marks, checking, epoch, clip, ends }) {
     dryRun(`marks: ${local.length} (${local.filter((m) => m.badge).length} flagged, ${local.filter((m) => m.pending).length} waiting), ${inside} inside the page area; first at ${Math.round(local[0].x)},${Math.round(local[0].y)}`);
   }
   const band = clip ? { top: (clip.top - area.y) / scale, bottom: (clip.bottom - area.y) / scale } : null;
-  send('overlay:marks', { marks: local, checking: checking || 0, epoch: epoch || 0, clip: band, ends: /^[01]{2}$/.test(ends) ? ends : '', level: marksLevel });
+  send('overlay:marks', { marks: local, checking: checking || 0, epoch: epoch || 0, p: place(p), rest: Boolean(rest), clip: band, ends: /^[01]{2}$/.test(ends) ? ends : '', room: room ? { up: room.up / scale, down: room.down / scale } : null, level: marksLevel });
 }
 
 /** Marks beside links changed: the marks already on screen follow it at once. */
@@ -264,18 +264,22 @@ function setMarksLevel(level) {
   send('overlay:level', { marks: level });
 }
 
-/** The page moved by (dx, dy) screen pixels since the marks of `epoch` were placed. Sent straight through, every frame. */
-function shift({ epoch, dx, dy, t, settle }) {
+/** A place on the reader's running count of the page's position (watch.js Glide), in overlay pixels; null: not said. */
+function place(p) { return typeof p === 'number' ? p / scale : null; }
+
+/** Where the browser itself says the page is (p); dy is how far that is from the last read, for the trace. */
+function shift({ dx, dy, p, t, settle, sure }) {
   if (!area || dryRun) return;
   if (process.env.SENTINEL_OVERLAY_TRACE) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `S ${Date.now()} ${t} ${dy}${settle ? ' settle' : ''}\n`); } catch { /* best effort */ } }
-  if (win && !win.isDestroyed() && ready) win.webContents.send('overlay:shift',{ epoch, dx: dx / scale, dy: dy / scale, t: typeof t === 'number' ? t : null, settle: Boolean(settle) });
+  if (win && !win.isDestroyed() && ready) win.webContents.send('overlay:shift', { dx: dx / scale, p: place(p), t: typeof t === 'number' ? t : null, settle: Boolean(settle), sure: Boolean(sure) });
 }
 
-/** The page's pixels moved by dy screen pixels in the last frame (watch.js Glide): the marks move by as much. */
-function pixels({ epoch, dy, t, lone }) {
+/** The page's pixels moved by dy screen pixels in the last frame and the page is now at p (watch.js Glide). */
+function pixels({ dy, p, t, took, lone, top }) {
   if (!area || dryRun) return;
-  if (process.env.SENTINEL_OVERLAY_TRACE) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `P ${Date.now()} ${t} ${dy}${lone ? ' lone' : ''}\n`); } catch { /* best effort */ } }
-  if (win && !win.isDestroyed() && ready) win.webContents.send('overlay:px', { epoch, dy: dy / scale, t: typeof t === 'number' ? t : null, lone: Boolean(lone) });
+  // dy 0 (the page has stopped) is for the marks alone, not for the trace of its movements.
+  if (process.env.SENTINEL_OVERLAY_TRACE && (dy || lone)) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `P ${Date.now()} ${t} ${dy}${lone ? ' lone' : ''} c${took}\n`); } catch { /* best effort */ } }
+  if (win && !win.isDestroyed() && ready) win.webContents.send('overlay:px', { dy: dy / scale, p: place(p), t: typeof t === 'number' ? t : null, lone: Boolean(lone), top: Number.isFinite(top) ? (top - area.y) / scale : null });
 }
 
 /** The overlay window's handle, as a decimal string, or '' when there is none. */
@@ -286,10 +290,10 @@ function handle() {
 }
 
 /** The wheel turned (delta: +120 per notch up), while marks are on screen: they move with the page at once. */
-function wheel({ epoch, delta, t }) {
+function wheel({ delta, t }) {
   if (!area || dryRun) return;
   if (process.env.SENTINEL_OVERLAY_TRACE) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `W ${Date.now()} ${t} ${delta}\n`); } catch { /* best effort */ } }
-  if (win && !win.isDestroyed() && ready) win.webContents.send('overlay:wheel', { epoch, delta, t: typeof t === 'number' ? t : null });
+  if (win && !win.isDestroyed() && ready) win.webContents.send('overlay:wheel', { delta, t: typeof t === 'number' ? t : null });
 }
 
 /** Made again over the page area it was last over (its page process ended). Resolves true when there was one. */

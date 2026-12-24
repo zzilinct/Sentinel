@@ -181,7 +181,7 @@ test('privacy page: no third-party script, style or font on the website', () => 
 
 // The policy's own words and the date at its top move together: section 11 promises the date changes with the policy.
 // Changed privacy.html? Set "last updated" to today, then put the new date and fingerprint (printed below) here.
-const POLICY = { date: '24 December 2026', fingerprint: '11bddd348def7476' };
+const POLICY = { date: '24 December 2026', fingerprint: '1f88ad96bb2e7c2f' };
 test('privacy page: its "last updated" date was set the last time its words changed', () => {
   const html = read('web/privacy.html').replace(/\r\n/g, '\n');
   const date = (/last updated (\d{1,2} [A-Z][a-z]+ \d{4})/.exec(html) || [])[1];
@@ -199,4 +199,18 @@ test('contact: before launch no page offers an email address on the domain that 
   for (const f of pages) assert.doesNotMatch(read(f), dead, `${f} offers a mailbox on ${brand.apexDomain}, which has no mail yet`);
   // The app's Settings, Help: the server offers the mailbox only once the domain is live.
   assert.match(read('server/routes/auth.routes.js'), /supportEmail: config\.brand\.launched \? config\.brand\.supportEmail : null/);
+});
+
+test('privacy: the inbox rows read outside the screen are the ones the policy, the map and Settings name, no more', () => {
+  const near = /function Near\([\s\S]*?\n\}/.exec(read('desktop/src/watch.js').replace(/\r\n/g, '\n'))[0];
+  // One height of the list's own box each way. If this changes, so must every sentence below.
+  assert.match(near, /\$b\.Bottom -gt \$box\.Top - \$box\.Height\)/);
+  assert.match(near, /\$b\.Top -lt \$box\.Bottom \+ \$box\.Height\)/);
+  const policy = read('web/privacy.html');
+  assert.match(policy, /the rows the page has already loaded in the same list up to one screen above and below/);
+  assert.match(policy, /does not scroll the list or make it load more, does not read other folders or tabs/);
+  assert.doesNotMatch(policy, /does not read a message you have not scrolled to/);
+  assert.match(read('docs/privacy-map.md').replace(/\s+/g, ' '), /those the page has already loaded in the same list up to one screen above and below/);
+  assert.match(read('web/assets/js/app/settings.js'), /those already loaded just above and below/);
+  assert.match(read('web/index.html'), /those already loaded just above and below/);
 });

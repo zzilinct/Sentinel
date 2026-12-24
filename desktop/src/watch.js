@@ -13,10 +13,16 @@
  *                                       exactly over it
  *   - on a search results page, which links are on screen and where
  *                                    -> each one is checked and gets its mark
+ *   - in a Gmail or Outlook inbox, the message rows as the inbox shows them
+ *     (sender, subject, preview) and where: those on screen, and those the page
+ *     has already loaded in the same list up to one screen above and below, so
+ *     a row has its mark when it scrolls in
+ *                                    -> each one is checked and gets its mark
  *
  * What this can and cannot do:
- *   - It reads addresses: of the page, and of the links on a results page. It
- *     never reads page text, form fields or anything typed.
+ *   - It reads addresses, the titles of results and the message rows above. It
+ *     never reads other page text, form fields or anything typed, never opens
+ *     a message, and never scrolls a list or makes it load more.
  *   - It only works on the window in front. A browser that is minimised, behind
  *     another program, or left alone for two minutes is not "in use": nothing is
  *     read, nothing is checked, and no live time is spent.
@@ -62,6 +68,9 @@ public static class SW {
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [StructLayout(LayoutKind.Sequential)] public struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
+  // One clock for every message about movement: the one the app's own process and the overlay count by too (Windows'
+  // performance counter), in milliseconds. TickCount steps 16 ms at a time, a whole frame.
+  public static string Now() { return (System.Diagnostics.Stopwatch.GetTimestamp() * 1000.0 / System.Diagnostics.Stopwatch.Frequency).ToString("F1", System.Globalization.CultureInfo.InvariantCulture); }
   public static uint IdleMs() { var i = new LASTINPUTINFO(); i.cbSize = (uint)Marshal.SizeOf(i); GetLastInputInfo(ref i); return (uint)Environment.TickCount - i.dwTime; }
   public static string Title(IntPtr h) { var s = new StringBuilder(512); GetWindowText(h, s, 512); return s.ToString(); }
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
@@ -115,7 +124,7 @@ public class Wheel : System.Windows.Forms.NativeWindow {
   public static volatile bool Registered;   // Windows is sending the mouse now (only while Enabled)
   public static int Seen;                   // raw input messages seen, sent or not (for the log)
   public static int Msgs;                   // any message at all: tells a dead window from a quiet mouse
-  public static volatile int LastWheel;     // when the wheel last turned (TickCount), so the page's place is confirmed after
+  public static volatile int LastWheel = Environment.TickCount - 1000;   // when the wheel last turned (TickCount), so the page's place is confirmed after
   static bool started;
   // Held here for the life of the process, so the window cannot be collected once the thread is inside
   // Application.Run and nothing else refers to it.
@@ -178,7 +187,7 @@ public class Wheel : System.Windows.Forms.NativeWindow {
               short delta = Marshal.ReadInt16(buf, (int)header + 6);
               LastWheel = Environment.TickCount;
               Glide.Poke(700);
-              Console.Out.WriteLine("{\"wheel\":" + delta + ",\"t\":" + Environment.TickCount + "}");
+              Console.Out.WriteLine("{\"wheel\":" + delta + ",\"t\":" + SW.Now() + "}");
               Console.Out.Flush();
             }
           }
@@ -200,28 +209,56 @@ public class Glide {
   // Off (no results page in front), the thread waits without waking; switched on, it starts looking at once.
   static volatile bool enabled;
   public static bool Enabled { get { return enabled; } set { bool was = enabled; enabled = value; if (value && !was) wake.Set(); } }
-  public static volatile int Until;
+  public static volatile int Until = Environment.TickCount;
   static int rx, ry, rw, rh;
   static readonly object gate = new object();
   static bool started;
   public static int Sent;   // movements reported (for the log)
-  // How far the page has moved since the last full read, by its pixels, and when it last moved: the reader waits for
-  // the browser's own positions to catch up with this before it reads the links again (a read taken before then
-  // put every mark where its result had been).
-  public static volatile int Total;
-  public static volatile int LastMove;
+  // The page's position: one running count that never starts again. Everything said about movement is said as a place on
+  // it, and every read of the page's links is stamped with the place it was read at (the reader's PageAt), so a read in
+  // the middle of a scroll can neither count a movement twice nor lose one. The pixels move it here; the browser's own
+  // positions correct it once the page rests (Right).
+  static int total;
+  public static int Total { get { return System.Threading.Thread.VolatileRead(ref total); } }
+  public static volatile int LastMove = Environment.TickCount - 1000;
+  public static void Right(int p) { System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; }
   // Nobody has touched the mouse or keyboard for a while and the page has not moved (the reader decides): nothing can
   // scroll it, so the band is looked at once a second. A wheel turning (Poke) wakes the look at once.
   public static volatile bool Quiet;
   static readonly System.Threading.AutoResetEvent wake = new System.Threading.AutoResetEvent(false);
   // A movement that no wheel, touchpad or mouse button came before, nor the browser's own positions since: a page
   // repainting itself in place (a new row, a banner) looks the same to the pixels as a scroll, and so does the
-  // keyboard. Such a run is reported as unconfirmed ("lone") until one of those says the page really moves: the marks
-  // then step aside instead of riding the pixels onto other rows (scam masks on honest emails, until 1.21.1).
+  // keyboard. Such a run is reported as unconfirmed ("lone") until the browser's own positions move too (Real) or the
+  // reader has looked (Right): the marks step aside instead of riding the pixels onto other rows (scam masks on honest
+  // emails, until 1.21.1). A wheel turned afterwards does not make an unexplained movement a true one.
   static volatile bool lone;
-  public static void Poke(int ms) { lone = false; Watch(ms); }
+  // The page moved further than the band can line up: the count is short by an unknown distance until an older copy
+  // lines up after all, or the reader puts it right.
+  static volatile bool lost;
+  public static bool Unsure { get { return lone || lost; } }
+  static volatile int cause = Environment.TickCount;   // until when a movement has something behind it (TickCount)
+  public static void Poke(int ms) { cause = Environment.TickCount + ms; Watch(ms); }
+  public static void Real() { lone = false; Poke(450); }
   static void Watch(int ms) { int u = Environment.TickCount + ms; if (u - Until > 0) Until = u; wake.Set(); }
   public static void Region(int x, int y, int w, int h) { lock (gate) { rx = x; ry = y; rw = Math.Max(0, w); rh = Math.Max(0, h); } }
+  // Where the page shows from: the lower edge of the bar that stays at its top, as a row of the screen; -1 when nothing has
+  // moved yet to tell it by, or when it is not to be learned (a message list has its own box). A bar that comes or grows
+  // counts at once; one that goes, when two copies in a row say so: a mark a frame late is better than one over the bar.
+  static volatile int bar = -1; static int less; static volatile bool learn;
+  public static int Top { get { int b = bar; return learn && b >= 0 ? atY + b : -1; } }
+  // A bar that comes back slides in over several pictures. It counts as whole from the first of them: taken only as far as
+  // it had come, a mark lay on it all the way in (9 pictures of a scroll up in runs 51665663974 and 51665674131).
+  static volatile int whole = 0; static int was = 0;
+  public static void Whole(int bottom) { if (bottom - atY > whole) whole = bottom - atY; }
+  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = 0; was = 0; learn = learnBar; }
+  public static void Learn(int rows, bool jumped) {
+    if (rows < 0 || rows < bar && jumped) return;
+    bool coming = rows >= was + 6;
+    was = rows;
+    if (rows < whole && (coming || rows >= whole - 8)) rows = whole;
+    if (rows >= bar || ++less >= 2) { bar = rows; less = 0; }
+    if (bar > whole) whole = bar;
+  }
   public static void Start() {
     if (started) return;
     started = true;
@@ -230,8 +267,13 @@ public class Glide {
     t.Priority = System.Threading.ThreadPriority.AboveNormal;
     t.Start();
   }
+  // Windows makes a copy of the screen wait for the next picture: what it holds was shown when it returns, not when it was
+  // asked for. Timed before the copy, every place was newer than said, and the marks ran that far ahead of a fast page
+  // (13 to 70 px in run 51660024408).
   static int[] Profile(System.Drawing.Bitmap bmp, System.Drawing.Graphics g, int x, int y, int w, int h) {
+    long before = System.Diagnostics.Stopwatch.GetTimestamp();
     g.CopyFromScreen(x, y, 0, 0, new System.Drawing.Size(w, h), System.Drawing.CopyPixelOperation.SourceCopy);
+    copied = SW.Now(); took = (int)((System.Diagnostics.Stopwatch.GetTimestamp() - before) * 1000 / System.Diagnostics.Stopwatch.Frequency);
     var data = bmp.LockBits(new System.Drawing.Rectangle(0, 0, w, h), System.Drawing.Imaging.ImageLockMode.ReadOnly, System.Drawing.Imaging.PixelFormat.Format32bppRgb);
     var p = new int[h];
     try {
@@ -245,13 +287,13 @@ public class Glide {
     } finally { bmp.UnlockBits(data); }
     return p;
   }
-  // Did the band change a lot, and has it detail to have changed (not a blank page edge)? The same two tests Shift starts with.
+  static double Diff(int[] a, int[] b, int from, int to) { long d = 0; for (int i = from; i < to; i++) d += Math.Abs(a[i] - b[i]); return (double)d / (to - from); }
+  // Did the band change a lot, and has it detail to have changed (not a blank page edge)? The same two tests Shift starts
+  // with. A half that stayed as it was says the page did not move: something on it did (a picture, a video).
   static bool Changed(int[] a, int[] b) {
     int n = Math.Min(a.Length, b.Length);
     if (n < 80) return false;
-    long same = 0;
-    for (int i = 0; i < n; i++) same += Math.Abs(a[i] - b[i]);
-    if ((double)same / n < 40) return false;
+    if (Diff(a, b, 0, n / 2) < 40 || Diff(a, b, n / 2, n) < 40) return false;
     long lo = long.MaxValue, hi = 0; for (int i = 0; i < n; i += 4) { lo = Math.Min(lo, a[i]); hi = Math.Max(hi, a[i]); }
     return hi - lo >= 600;
   }
@@ -260,28 +302,104 @@ public class Glide {
     sure = false;
     int n = Math.Min(a.Length, b.Length);
     if (n < 80) return 0;
-    long same = 0;
-    for (int i = 0; i < n; i++) same += Math.Abs(a[i] - b[i]);
-    double base0 = (double)same / n;
+    double base0 = Diff(a, b, 0, n);
     // Nothing changed (or only a little: a cursor blinking): still.
     if (base0 < 40) { sure = true; return 0; }
     // A band without detail (blank page edge) cannot be lined up.
     long lo = long.MaxValue, hi = 0; for (int i = 0; i < n; i += 4) { lo = Math.Min(lo, a[i]); hi = Math.Max(hi, a[i]); }
     if (hi - lo < 600) return 0;
-    double best = double.MaxValue; int at = 0;
+    // Judged below the top third: a bar that stays there, comes or goes says nothing about how the page moved.
+    double best = double.MaxValue; int at = 0, third = n * 3 / 10;
     for (int s = -max; s <= max; s++) {
       if (s == 0) continue;
-      int from = Math.Max(0, -s), to = Math.Min(n, n - s);
-      if (to - from < n / 2) continue;
+      int from = Math.Max(third, -s), to = Math.Min(n, n - s);
+      if (to - from < n / 5) continue;
       long sum = 0;
       for (int i = from; i < to; i++) { sum += Math.Abs(b[i] - a[i + s]); if (sum > best * (to - from)) break; }
       double v = (double)sum / (to - from);
       if (v < best) { best = v; at = s; }
     }
     // Clearly the page moving, not something on it changing (a video, an image loading in): the shifted copy must line
-    // up far better than the unmoved one.
-    if (best < base0 * 0.35) { sure = true; return at; }
-    return 0;
+    // up far better than the unmoved one, over the same rows.
+    int start = Math.Max(third, -at), end = Math.Min(n, n - at);
+    if (at == 0 || best >= Diff(a, b, start, end) * 0.35) return 0;
+    // And not other lines of text or other emails that only keep the same spacing (a jump of a whole page looks like a
+    // small step that way): of the rows that changed, most must be found again, the same, where the shift puts them. A
+    // bar that stays put has no changed rows and does not count. In run 51490622530 every true scroll found 91% or more,
+    // and the one false one (Google, Page Down) 63%.
+    long near = 60 + (hi - lo) / 50; int changed = 0, again = 0;
+    for (int i = start; i < end; i++) if (Math.Abs(b[i] - a[i]) > near) { changed++; if (Math.Abs(b[i] - a[i + at]) <= near) again++; }
+    if (again < changed * 0.8) return 0;
+    sure = true; return at;
+  }
+  // How many rows at the top of the band belong to a bar that stays there while the page scrolls under it: 0 for none,
+  // -1 when these two copies cannot say. moved: how far the page went between them (Shift), 0 when it jumped too far to
+  // tell. A row of the page is found again where the movement puts it; a bar's is not. After a jump, a bar is the rows
+  // that stayed as they were above the first that changed. Never more than a third of the band.
+  public static int Bar(int[] a, int[] b, int moved) {
+    int n = Math.Min(a.Length, b.Length), third = n * 3 / 10, edge = 0;
+    long lo = long.MaxValue, hi = 0; for (int i = 0; i < n; i += 4) { lo = Math.Min(lo, b[i]); hi = Math.Max(hi, b[i]); }
+    long near = 60 + (hi - lo) / 50;
+    if (moved != 0) {
+      if (Math.Abs(moved) > n / 4) return -1;
+      // Scrolling up, the rows just under the bar come out from behind it and are not found again either: as many as the
+      // page moved, and they are not the bar's.
+      int up = Math.Max(0, -moved);
+      for (int i = up, last = up; i < third + up; i++) {
+        if (Math.Abs(b[i] - a[i + moved]) <= near) continue;
+        if (i - last > 40) break;   // far below the last: something on the page, not the bar
+        last = i; edge = i + 1 - up;
+      }
+      return edge;
+    }
+    int first = 0; while (first < n && Math.Abs(b[first] - a[first]) <= near) first++;
+    if (first >= third) return -1;
+    for (int i = 1; i < first; i++) if (Math.Abs(b[i] - b[i - 1]) > near) edge = i + 1;
+    return edge;
+  }
+  // One look at the band: how far the page moved since the last copy it could be lined up with. A copy taken at another
+  // place on the screen is no comparison (a band moved by a row once read as a scroll the page never made). A look that
+  // cannot be lined up keeps the older copy, so the next one still counts the whole distance.
+  static int[] prev; static int atX, atY; static int unsureAt; static bool rolled;
+  static string copied;   // when the copy looked at was made: a movement is said with the time it was on the screen
+  static int took;        // and how long making it took (for the trace)
+  public static void Look(int[] cur, int x, int y) {
+    if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; atX = x; atY = y; unsureAt = 0; return; }
+    int now = Environment.TickCount;
+    bool caused = cause - now > 0;
+    bool sure;
+    int s = Shift(prev, cur, Math.Min(400, cur.Length / 2), out sure);
+    if (sure) {
+      if (s != 0) Learn(Bar(prev, cur, s), false);
+      bool found = lost && unsureAt != 0;
+      if (found) lost = false;
+      prev = cur; unsureAt = 0;
+      if (s != 0) {
+        // Content moved up by s rows: the page's links moved by -s, as the anchor reports them.
+        Sent++; System.Threading.Interlocked.Add(ref total, -s); LastMove = now;
+        // Still moving on its own after what set it going (a touchpad's glide), or with nothing behind it: watch every
+        // frame for a moment more.
+        if (caused) Poke(400); else { lone = true; Watch(400); }
+      }
+      // And once when it has stopped, so the marks are not carried on.
+      if (s != 0 || found || rolled) Say(-s);
+      rolled = s != 0;
+    } else if (!Changed(prev, cur)) prev = cur;
+    else {
+      if (unsureAt == 0) unsureAt = now | 1;
+      Learn(Bar(prev, cur, 0), true);
+      // The page jumped further than the band can follow (Edge moves a whole page at once on Page Down), or a frame was
+      // caught half drawn. With nothing but a key behind it, or when it does not clear up within a few frames, how far
+      // the page went is not known: the marks step aside until it is.
+      if (caused || SW.IdleMs() < 500) {
+        LastMove = now; Watch(400);
+        if (!lost && (!caused || now - unsureAt > 150)) { lost = true; Say(0); }
+      }
+      if (now - unsureAt > 500) { prev = cur; unsureAt = 0; }
+    }
+  }
+  static void Say(int dy) {
+    Console.Out.WriteLine("{\"px\":{\"dy\":" + dy + ",\"p\":" + Total + ",\"t\":" + (copied ?? SW.Now()) + ",\"c\":" + took + (Unsure ? ",\"lone\":1" : "") + (Top >= 0 ? ",\"top\":" + Top : "") + "}}"); Console.Out.Flush();
   }
   // The quiet pace is one look a second, but the rest ends the moment anyone touches the mouse or keyboard: the page
   // can start scrolling that instant (Page Down moves it further in 200 ms than the band can follow if the first frames
@@ -291,11 +409,11 @@ public class Glide {
     int end = Environment.TickCount + ms;
     for (int left = ms; left > 0; left = end - Environment.TickCount) {
       if (wake.WaitOne(Math.Min(40, left))) return;
-      if (SW.IdleMs() < 10000) { lone = true; Watch(500); Console.Out.WriteLine("{\"woke\":1}"); Console.Out.Flush(); return; }
+      if (SW.IdleMs() < 10000) { Watch(500); Console.Out.WriteLine("{\"woke\":1}"); Console.Out.Flush(); return; }
     }
   }
   static void Run() {
-    System.Drawing.Bitmap bmp = null; System.Drawing.Graphics g = null; int[] prev = null; int bw = 0, bh = 0;
+    System.Drawing.Bitmap bmp = null; System.Drawing.Graphics g = null; int bw = 0, bh = 0;
     bool fast = false;
     var clock = System.Diagnostics.Stopwatch.StartNew();
     while (true) {
@@ -319,28 +437,11 @@ public class Glide {
           if (g != null) g.Dispose(); if (bmp != null) bmp.Dispose();
           bmp = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppRgb); g = System.Drawing.Graphics.FromImage(bmp); bw = w; bh = h; prev = null;
         }
-        var cur = Profile(bmp, g, x, y, w, h);
-        if (prev != null) {
-          bool sure;
-          int s = Shift(prev, cur, Math.Min(400, h / 2), out sure);
-          // Content moved up by s rows: the page's links moved by -s, as the anchor reports them.
-          if (sure && s != 0) {
-            Sent++; Total += -s; LastMove = Environment.TickCount;
-            // A movement seen between scrolls (the keyboard, a page moving itself): watch every frame for a moment.
-            if (!woken) { lone = true; Watch(400); }
-            Console.Out.WriteLine("{\"px\":{\"dy\":" + (-s) + ",\"t\":" + Environment.TickCount + (lone ? ",\"lone\":1" : "") + "}}"); Console.Out.Flush();
-          }
-          // The whole band changed, nothing lines it up, and a key or the mouse was used a moment ago: the page jumped
-          // further than the band can follow (Edge moves a whole page at once on Page Down). How far is not known, but
-          // the marks are on other results now: they step aside this frame and come back on the browser's word.
-          else if (!sure && Changed(prev, cur) && SW.IdleMs() < 500) {
-            lone = true; Watch(400);
-            Console.Out.WriteLine("{\"px\":{\"dy\":0,\"t\":" + Environment.TickCount + ",\"lone\":1}}"); Console.Out.Flush();
-          }
-        }
-        prev = cur;
-        int rest = (woken ? 16 : Quiet ? 1000 : 120) - (int)(clock.ElapsedMilliseconds - t0);
-        if (!woken && Quiet) Rest(Math.Max(1, rest)); else wake.WaitOne(Math.Max(1, rest));
+        Look(Profile(bmp, g, x, y, w, h), x, y);
+        // Paced by the screen itself while something scrolls: the copy has waited for a picture, and any wait on top of it
+        // misses the next one, so only every second was seen. Where a copy does not wait, 10 ms.
+        int rest = (woken ? 10 : Quiet ? 1000 : 120) - (int)(clock.ElapsedMilliseconds - t0);
+        if (!woken && Quiet) Rest(Math.Max(1, rest)); else if (rest > 0) wake.WaitOne(rest);
       } catch { prev = null; System.Threading.Thread.Sleep(50); }
     }
   }
@@ -373,8 +474,16 @@ $cache.Add($A::BoundingRectangleProperty); $cache.Add($A::IsOffscreenProperty); 
 $cache.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::Full
 $docCache = New-Object System.Windows.Automation.CacheRequest
 $docCache.Add($A::BoundingRectangleProperty); $docCache.Add($A::IsOffscreenProperty)
-# The anchor: one result link whose position is followed between full reads, so marks move WITH the page.
-$anchor = $null; $anchorX = 0; $anchorY = 0; $lastDx = 0; $lastDy = 0; $moved = $false; $confirmedWheel = 0
+# The anchor: one result link whose position is followed between full reads, so marks move WITH the page. readP: the
+# page's place (Glide's running count) at the last read; readP + lastDy is where the browser itself says the page is.
+$anchor = $null; $anchorX = 0; $anchorY = 0; $anchorName = ''; $lastDx = 0; $lastDy = 0; $readP = 0; $moved = $false; $confirmedWheel = [Wheel]::LastWheel
+# owed: the last read was made while the page moved (or could not be placed, or the anchor is gone), so one more is due
+# once it rests. Until then the marks go on with the pixels.
+$owed = $false; $banded = $false
+# What the last read took, the list's own scroller (mail), and the results something lay over at the last read at rest.
+$readMs = 0; $scrollEl = $null; $hidden = @{}
+# Where each message of the last read stands on the page (Matched).
+$known = @{}
 $appCheckFor = [IntPtr]::Zero; $isApp = $false
 $browsers = @('chrome', 'msedge', 'brave', 'opera', 'vivaldi', 'duckduckgo', 'firefox', 'librewolf')
 # A private window, by the words each browser puts in its title, in the languages most people use (English, German,
@@ -499,15 +608,106 @@ function TitleReach($el, $b, $name) {
   $script:reachLeft -= [Math]::Max(1, $took.ElapsedMilliseconds)
   return $w
 }
-# A read found every link where the last one did: whatever the pixels saw was not the page moving. Say where the
-# links are (settle: the marks ease back in view, they do not step aside), and the pixels' count starts again from there.
-function Settle { Write-Output ('{"shift":{"dx":' + $script:lastDx + ',"dy":' + $script:lastDy + ',"t":' + [Environment]::TickCount + ',"settle":1}}'); try { [Glide]::Total = $script:lastDy } catch { } }
-function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Glide]::Enabled = $false } catch { }; $script:hoverEl = $null; $script:hoverTried = ''; $script:hoverAsks = 0; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
+# Where the browser says the page is. sure: its word can be trusted at once, for the pixels say the same; settle: a read
+# of the page at rest found every link where it was, which outranks the pixels (they saw a repaint, not a scroll).
+function Shifted($kind = '') { Write-Output ('{"shift":{"dx":' + $script:lastDx + ',"dy":' + $script:lastDy + ',"p":' + ($script:readP + $script:lastDy) + ',"t":' + [SW]::Now() + $(if ($kind) { ',"' + $kind + '":1' } else { '' }) + '}}') }
+# How far the anchor has moved since the last read, or nothing when it cannot say (gone, or its row now holds another
+# message: webmail reuses rows as the list scrolls).
+function AnchorDy {
+  if (-not $anchor) { return $null }
+  try { $c = $anchor.Current; $b = $c.BoundingRectangle; if ([double]::IsInfinity($b.Y) -or $b.Height -lt 1 -or [string]$c.Name -cne $anchorName) { return $null }; return [int]$b.Y - $anchorY } catch { return $null }
+}
+# The place on the page's running count that a read belongs to: where the page was when the browser's positions were
+# true, which trail the screen by up to half a second while it scrolls. Asked of the anchor before and after the read:
+# if it moved meanwhile the read is torn, half of it from one moment and half from another, and is thrown away. With no
+# anchor to ask, only a page at rest can be placed.
+function PageAt($before, $after) {
+  if ($null -ne $before -and $null -ne $after) { if ($before -eq $after) { return $script:readP + $after }; return $null }
+  if (Resting) { return [Glide]::Total }
+  return $null
+}
+# The same, told by the messages themselves: where rows of the last read are now, each known by its words (a number made
+# of them; no text is kept). For when the row that was followed holds another message by now, which a long scroll through
+# webmail does every second: until 1.23.1 no read could be placed from then on, and the marks were gone until the page
+# rested (3.2 s in run 51660024408). Rows that disagree were not read at one moment.
+function Matched($rows) {
+  $p = $null; $n = 0
+  foreach ($it in $rows) {
+    $was = $script:known[$it.t.GetHashCode()]
+    if ($null -eq $was -or [double]::IsNaN($was)) { continue }
+    if ($null -eq $p) { $p = $it.y - $was } elseif ([Math]::Abs($it.y - $was - $p) -gt 1) { return $null }
+    $n++
+  }
+  if ($n -ge 2) { return [int]$p }
+  return $null
+}
+# The page is still and the browser has had time to say where everything is (at most 516 ms after the last movement in
+# eleven live-e2e runs): from here on its word outranks the pixels' count.
+# The column of links the page is followed by: the one with the widest links at one left edge, which is the results' own.
+# Never a rail of icons or a logo beside it: those stand still while the page scrolls (Google's, until 1.23.1).
+function Column($links) {
+  $g = $links | Group-Object { $_.x } | Sort-Object { ($_.Group | ForEach-Object { $_.w } | Measure-Object -Sum).Sum } | Select-Object -Last 1
+  if ($g) { return $g.Group }
+}
+# The lower edge of the bar at the top of a results page, as a row of the screen. The pixels know it from the moment the
+# page has moved; until then, and where the bar came while they could not tell, the page's own search box says it, by the
+# widest thing around it that is no taller than a quarter of the page. The lower of the two. No result is ever above it.
+$boxCond = New-Object System.Windows.Automation.OrCondition(
+  (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)),
+  (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ComboBox)))
+$barEl = $null; $barTries = 0
+function BarBottom {
+  $low = [int]$r.Top; $third = $r.Top + $r.Height * 0.3
+  if (-not $script:barEl -and $script:barTries -lt 3) {
+    $script:barTries++
+    try {
+      $bs = $docCache.Activate()
+      try { $boxes = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $boxCond) } finally { $bs.Dispose() }
+      $first = $null; $fr = $null
+      foreach ($e in $boxes) {
+        $er = $e.GetCachedPropertyValue($A::BoundingRectangleProperty)
+        if ([double]::IsInfinity($er.Width) -or $er.Width -lt 100 -or $er.Height -lt 10 -or $er.Top -lt $r.Top - 2 -or $er.Bottom -gt $third) { continue }
+        if (-not $first -or $er.Top -lt $fr.Top) { $first = $e; $fr = $er }
+      }
+      $wide = 0
+      for ($i = 0; $first -and $i -lt 15; $i++) {
+        $er = $first.Current.BoundingRectangle
+        if ([double]::IsInfinity($er.Height) -or $er.Height -gt $r.Height / 4 -or $er.Bottom -gt $third) { break }
+        if ($er.Width -gt $wide) { $wide = $er.Width; $script:barEl = $first }
+        $first = $walker.GetParent($first)
+      }
+    } catch { }
+  }
+  if ($script:barEl) { try { $er = $script:barEl.Current.BoundingRectangle; if (-not [double]::IsInfinity($er.Height) -and $er.Top -ge $r.Top - 2 -and $er.Bottom -le $third) { $low = [int]$er.Bottom; [Glide]::Whole($low) } } catch { $script:barEl = $null } }
+  return [Math]::Max($low, [Glide]::Top)
+}
+# What scrolls the message list: the nearest part of the page around a row that can scroll up and down.
+function Scroller($el) {
+  try { for ($i = 0; $el -and $i -lt 15; $i++) { $sp = $null; if ($el.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$sp) -and $sp.Current.VerticallyScrollable) { return $el }; $el = $walker.GetParent($el) } } catch { }
+  return $null
+}
+# How far the page (or list) can still go, in pixels: up and down from here. The marks never go past either end, so a
+# wheel turned where nothing is left to scroll moves nothing. Nothing when the browser does not say.
+function Room($el) {
+  try {
+    $s = $el.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).Current; $h = $el.Current.BoundingRectangle.Height
+    if ($s.VerticallyScrollable -and $s.VerticalViewSize -gt 0) { $all = $h * (100 / $s.VerticalViewSize - 1); $up = $all * $s.VerticalScrollPercent / 100; return @([int]$up, [int]($all - $up)) }
+  } catch { }
+  return $null
+}
+# Whether a message row the list hides is one that scrolls in next: one of the same list (as wide, at the same left edge as
+# a row on screen), wholly above or below the part that shows, by one screen of the list at most.
+function Near($b, $like, $box) {
+  if ([Math]::Abs($b.X - $like.X) -gt 2 -or [Math]::Abs($b.Width - $like.Width) -gt 2 -or $b.Height -lt 16 -or $b.Height -gt 220) { return $false }
+  return ($b.Bottom -le $box.Top + 2 -and $b.Bottom -gt $box.Top - $box.Height) -or ($b.Top -ge $box.Bottom - 2 -and $b.Top -lt $box.Bottom + $box.Height)
+}
+function Resting { $n = [Environment]::TickCount; return ($n - [Glide]::LastMove) -ge 700 -and ($n - [Wheel]::LastWheel) -ge 300 }
+function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Glide]::Enabled = $false } catch { }; $script:owed = $false; $script:hoverEl = $null; $script:hoverTried = ''; $script:hoverAsks = 0; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
 while ($true) {
   # Between full looks: follow the anchor about 60 times a second and report how far the page has moved, so the
   # marks move while the page scrolls instead of jumping after it. Wake at once for a command.
   # The wheel is reported only while there are marks to move (a results page in front): never in a game.
-  try { [Wheel]::Enabled = [bool]$anchor; [Glide]::Enabled = [bool]$anchor } catch { }
+  try { [Wheel]::Enabled = [bool]$anchor -or $owed; [Glide]::Enabled = [bool]$anchor -or $owed } catch { }
   $now = [Environment]::TickCount
   $quiet = $lastWin -ne '' -and [SW]::IdleMs() -gt 10000 -and ($now - $lastMoveAt) -gt 10000 -and ($now - $changedAt) -gt 10000
   try { [Glide]::Quiet = $quiet } catch { }
@@ -532,12 +732,12 @@ while ($true) {
   # marks jumped back and forth.
   $stillAt = 0; $loopStart = [Environment]::TickCount
   while ($anchor -and -not $gotCmd -and [Environment]::TickCount -lt $until) {
-    # The page's pixels moved further than the browser has said its links did: its positions are behind, and a read
-    # now would put every mark where its result was. Wait for them, up to 700 ms after the last move: in eleven
+    # The page's pixels moved further than the browser has said its links did: its positions are behind, and the read
+    # that settles the page has to wait for them, up to 700 ms after the last move: in eleven
     # live-e2e runs (tests/live-715d32b-frames.txt is one) the browser's positions caught up at most 516 ms after it.
     # Longer only kept the marks where a repaint that looked like a scroll had sent them (1.5 s until 1.20.2).
     try {
-      if ([Glide]::Total -ne 0 -and [Math]::Abs($lastDy - [Glide]::Total) -gt 20 -and [Environment]::TickCount - [Glide]::LastMove -lt 700) {
+      if (($owed -or [Glide]::Unsure -or [Math]::Abs($readP + $lastDy - [Glide]::Total) -gt 2) -and [Environment]::TickCount - [Glide]::LastMove -lt 700) {
         $stillAt = [Environment]::TickCount + 120
         if ($until -lt $stillAt -and $stillAt - $loopStart -lt 5000) { $until = $stillAt }
       }
@@ -547,8 +747,10 @@ while ($true) {
     $sinceMove = [Environment]::TickCount - $lastMoveAt
     $wait = if ([Environment]::TickCount -lt $stillAt) { 8 } elseif ($sinceMove -lt 1500) { 15 } elseif ($sinceMove -lt 10000) { 40 } elseif ($quiet) { 250 } else { 90 }
     if ($pendingLine.Wait($wait)) { $gotCmd = $true; break }
-    # A touch of the mouse or keyboard ends the quiet at once: the next look is now, at the usual pace.
-    if ($quiet -and [SW]::IdleMs() -lt 10000) { $quiet = $false; try { [Glide]::Quiet = $false } catch { }; break }
+    # A touch of the mouse or keyboard ends the quiet at once: the usual pace from here, and the page's address within
+    # 300 ms. Not a full read at once: the touch may be a scroll starting, and until 1.23.1 that read put marks on the
+    # wrong emails, two and a half rows off.
+    if ($quiet -and [SW]::IdleMs() -lt 10000) { $quiet = $false; $readAt = [Environment]::TickCount; $until = [Math]::Min($until, $readAt + 300); try { [Glide]::Quiet = $false } catch { }; continue }
     # Quiet, the anchor is asked where it is once a second: each ask costs the browser too, and nothing can scroll.
     if ($quiet -and [Environment]::TickCount - $anchorAt -lt 1000) { continue }
     $anchorAt = [Environment]::TickCount
@@ -557,23 +759,30 @@ while ($true) {
         $ar = $anchor.Current.BoundingRectangle
         # A link that went away reports an empty rectangle: following it would throw every mark to the top corner.
         # Let it go; the next full read places the marks again.
-        if ([double]::IsInfinity($ar.Y) -or $ar.Width -lt 1 -or $ar.Height -lt 1) { $anchor = $null }
+        if ([double]::IsInfinity($ar.Y) -or $ar.Width -lt 1 -or $ar.Height -lt 1) { $anchor = $null; $owed = $true }
         else {
           $dx = [int]$ar.X - $anchorX; $dy = [int]$ar.Y - $anchorY
-          if (($dx -ne $lastDx -or $dy -ne $lastDy) -and ($anchor.Current.IsOffscreen -or ($doc -and $r -and [Math]::Abs($doc.Current.BoundingRectangle.Y - $r.Y) -gt 2))) {
+          if (($dx -ne $lastDx -or $dy -ne $lastDy) -and $doc -and ($doc.Current.IsOffscreen -or ($r -and [Math]::Abs($doc.Current.BoundingRectangle.Y - $r.Y) -gt 2))) {
             # The page went behind another tab (a new tab opened over it): its links "move" by the page area's own
             # offset (80 px in live-e2e) as the tab is hidden, and the page itself moves with them, which a scroll
-            # never does. The marks slid with it for 400 ms; gone at once instead, as for a new page.
-            $anchor = $null; $lastLinks = ''; $forceRead = $true
+            # never does. The marks slid with it for 400 ms; gone at once instead, as for a new page. Asked of the page,
+            # never of the link: a link scrolled out of view is no other tab, and every mark went with it (1.23.0).
+            $anchor = $null; $owed = $false; $lastLinks = ''; $forceRead = $true
             Write-Output (@{ links = @(); covered = 0; for = $url; ends = ''; ms = 0 } | ConvertTo-Json -Compress)
+            break
+          }
+          if (($dx -ne $lastDx -or $dy -ne $lastDy) -and [string]$anchor.Current.Name -cne $anchorName) {
+            # The row holds another message now, at the other end of the list: its place says nothing about the page's.
+            $anchor = $null; $owed = $true; $moved = $true; $lastMoveAt = [Environment]::TickCount
             break
           }
           if ($dx -ne $lastDx -or $dy -ne $lastDy) {
             $lastDx = $dx; $lastDy = $dy; $moved = $true
-            Write-Output ('{"shift":{"dx":' + $dx + ',"dy":' + $dy + ',"t":' + [Environment]::TickCount + '}}')
             $stillAt = [Environment]::TickCount + 350; $lastMoveAt = [Environment]::TickCount
-            # Moving by something the follower was not woken for (a touchpad it cannot hear, the keyboard): follow it now.
-            try { [Glide]::Poke(450) } catch { }
+            # Moving by something the follower was not woken for (a touchpad it cannot hear, the keyboard): it is real, and
+            # followed now.
+            try { [Glide]::Real() } catch { }
+            Shifted $(if (-not [Glide]::Unsure -and [Math]::Abs($readP + $dy - [Glide]::Total) -le 2) { 'sure' })
             # Never more than 5 s between full reads, even on a page that keeps moving by itself.
             if ($until -lt $stillAt -and $stillAt - $loopStart -lt 5000) { $until = $stillAt }
           } else {
@@ -582,11 +791,17 @@ while ($true) {
             $lw = [Wheel]::LastWheel
             if ($lw -ne $confirmedWheel -and [Environment]::TickCount - $lw -gt 500) {
               $confirmedWheel = $lw
-              Write-Output ('{"shift":{"dx":' + $dx + ',"dy":' + $dy + ',"t":' + [Environment]::TickCount + '}}')
+              Shifted
             }
           }
+          # The page has moved and new rows have come in: read them now, so they get their marks on the way. The marks on
+          # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most.
+          # Only right after the browser moved its rows, or once it has stopped: it moves them in steps, and a read across one
+          # cannot be placed (runs 51665663974 and 51665674131: none was for 2.6 s of a long scroll).
+          $now = [Environment]::TickCount; $sinceRead = $now - $readAt; $sinceStep = $now - $lastMoveAt
+          if ([Math]::Abs($dy) -ge 40 -and ($sinceStep -lt 10 -or $sinceStep -ge 200) -and $sinceRead -ge 250 -and $sinceRead -ge 5 * $readMs) { $forceRead = $true; break }
         }
-      } catch { $anchor = $null }
+      } catch { $anchor = $null; $owed = $true }
     }
   }
   # The page has settled: the full read now puts every mark exactly where its link is.
@@ -733,7 +948,7 @@ while ($true) {
   }
   $winKey = "$h|$([int]$r.X)|$([int]$r.Y)|$([int]$r.Width)|$([int]$r.Height)|$isPrivate"
   if ($winKey -ne $lastWin) {
-    $lastWin = $winKey; $forceRead = $true; $changedAt = $tick
+    $lastWin = $winKey; $forceRead = $true; $banded = $false; $known = @{}; $scrollEl = $null; $barEl = $null; $barTries = 0; [Glide]::NewPage($url -match $search); $changedAt = $tick
     Write-Output (@{ win = @{ browser = $fname; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; private = [bool]$isPrivate } } | ConvertTo-Json -Compress)
   }
 
@@ -743,7 +958,7 @@ while ($true) {
   $payKind = if ($title -match $payCrypto) { 'crypto' } elseif ($title -match $payGift -and $title -notmatch $payNotGift) { 'gift' } else { '' }
   $key = $fname + '|' + $url + '|' + $pay + '|' + $payKind
   if ($key -ne $last) {
-    $last = $key; $lastLinks = ''; $anchor = $null; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
+    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $scrollEl = $null; $barEl = $null; $barTries = 0; [Glide]::NewPage($url -match $search); $hidden = @{}; $known = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
     Write-Output (@{ browser = $fname; url = $url; private = [bool]$isPrivate; search = [bool]($url -match $search); pay = $pay; paykind = $payKind } | ConvertTo-Json -Compress)
   }
 
@@ -762,7 +977,7 @@ while ($true) {
   # that look alike): read now, and if nothing moved, say where the links really are, or the marks stay where the
   # pixels sent them (seen in live-e2e: two rows below their messages after a theme change).
   $glideOff = $false
-  try { $glideOff = [bool]$anchor -and [Math]::Abs([Glide]::Total - $lastDy) -gt 20 } catch { }
+  try { $glideOff = [bool]$anchor -and ($owed -or [Glide]::Unsure -or [Math]::Abs($readP + $lastDy - [Glide]::Total) -gt 2) } catch { }
   $needRead = $forceRead -or $moved -or $glideOff -or -not $anchor -or $lastCount -eq 0 -or ($tick - $readAt) -gt $(if ($quiet) { 30000 } else { 2500 })
   if ($needRead -and ($url -match $search -or $url -match $mail)) { $forceRead = $false; $readAt = $tick }
 
@@ -818,11 +1033,18 @@ while ($true) {
   # On a results page: every link on screen, with where it is. Addresses and rectangles only.
   if ($needRead -and $url -match $search) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
+    $before = AnchorDy
     $found = $null
     $scope = $cache.Activate()
     try { $found = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $linkCond) } catch { $found = $null } finally { $scope.Dispose() }
     $list = New-Object System.Collections.ArrayList
-    $firstEl = $null; $covered = 0; $staleRead = $false; $hitBudget = $sw.ElapsedMilliseconds + 150; $reachLeft = 120; $midY = $r.Top + $r.Height / 2
+    # While the page moves, what lies over a link cannot be asked (its answer is for another moment), and titles are
+    # measured only a little: the read has to be quick. A link covered at the last read at rest stays so.
+    $still = Resting; $seenOver = @{}
+    $firstEl = $null; $covered = 0; $staleRead = $false; $hitBudget = $sw.ElapsedMilliseconds + 150; $reachLeft = $(if ($still) { 120 } else { 30 }); $midY = $r.Top + $r.Height / 2
+    $cand = New-Object System.Collections.ArrayList
+    # Where the results show from. While the page moves, only the pixels are asked; they cost nothing.
+    $top = if ($still) { BarBottom } else { [Math]::Max([int]$r.Top, [Glide]::Top) }
     if ($found) {
       foreach ($l in $found) {
         if ($list.Count -ge 60) { break }
@@ -834,11 +1056,10 @@ while ($true) {
         if ($b.Bottom -lt $r.Top -or $b.Top -gt $r.Bottom) { continue }
         $item = @{ u = $u; x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height }
         # A covered link still says which result its neighbours belong to; the app leaves that result without a mark.
-        if ($sw.ElapsedMilliseconds -lt $hitBudget -and (Covered $l $b)) { $covered++; $item.c = 1; $item.by = $coverHit }
-        # The anchor the page's movement is measured by: the link nearest the middle of the page. The first one was
-        # often a header link (DuckDuckGo's logo) in a bar that hides and comes back while scrolling, so the anchor
-        # moved by itself and threw every mark off.
-        elseif (-not $firstEl -or [Math]::Abs($b.Y - $midY) -lt [Math]::Abs($fy - $midY)) { $firstEl = $l; $fx = [int]$b.X; $fy = [int]$b.Y }
+        if (-not $still) { if ($hidden[$u]) { $covered++; $item.c = 1; $item.by = $hidden[$u] } }
+        # Under the bar it is not covered by a menu: it slides out again, and its mark with it.
+        elseif ($b.Bottom - 12 -gt $top -and $sw.ElapsedMilliseconds -lt $hitBudget -and (Covered $l $b)) { $covered++; $item.c = 1; $item.by = $coverHit; $seenOver[$u] = $coverHit }
+        if (-not $item.c) { [void]$cand.Add(@{ el = $l; x = $item.x; y = $item.y; w = $item.w }) }
         # Google's own redirect (/goto?url=...) hides where a result leads. The address it shows under the result's
         # title is part of the link's name, so the name goes along for those links only.
         # What the results page shows for the link (its title, and on Google the address under it): the page's own
@@ -849,28 +1070,42 @@ while ($true) {
         [void]$list.Add($item)
       }
     }
-    $sw.Stop()
+    if ($still) { $hidden = $seenOver }
+    # The anchor the page's movement is measured by: the link nearest the middle of the page, of the results' own column.
+    # The first one was often a header link (DuckDuckGo's logo) in a bar that hides and comes back while scrolling, so the
+    # anchor moved by itself and threw every mark off.
+    $column = @(Column $cand)
+    $mid = $column | Sort-Object { [Math]::Abs($_.y - $midY) } | Select-Object -First 1
+    if ($mid) { $firstEl = $mid.el; $fx = $mid.x; $fy = $mid.y; $fn = [string]$firstEl.GetCachedPropertyValue($A::NameProperty) }
+    $sw.Stop(); $readMs = $sw.ElapsedMilliseconds
     $lastCount = $list.Count
     # Whether the page can still scroll up and down ("11"; "01" at its top, "10" at its end, "" when it does not say):
     # a wheel turned toward an end the page has reached moves nothing, and the marks must not move either.
     $ends = ''
     try { $sp = $doc.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).Current; if ($sp.VerticallyScrollable) { $ends = "$([int]($sp.VerticalScrollPercent -gt 0.5))$([int]($sp.VerticalScrollPercent -lt 99.5))" } } catch { $ends = '' }
-    $sig = (($list | ForEach-Object { "$($_.u)|$($_.x)|$($_.y)|$($_.c)|$($_.tw)" }) -join ';') + "|$ends"
-    if ($sig -ne $lastLinks) {
+    $room = Room $doc
+    $sig = (($list | ForEach-Object { "$($_.u)|$($_.x)|$($_.y)|$($_.c)|$($_.tw)" }) -join ';') + "|$ends|$top"
+    $at = PageAt $before (AnchorDy)
+    $rest = Resting
+    $wasOwed = $owed; $owed = -not $rest
+    if ($null -eq $at) { $forceRead = $true }   # not placed: the marks on screen go on with the page, and it is read again
+    elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
-      Write-Output (@{ links = @($list); covered = $covered; for = $url; ends = $ends; ms = [int]$sw.ElapsedMilliseconds; wheel = "$([Wheel]::Registered)/$([Wheel]::Seen)/$([Wheel]::Enabled)/$([Wheel]::Msgs)" } | ConvertTo-Json -Compress -Depth 4)
-      # New positions: the anchor starts again from here, and the marks from zero movement.
-      $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $lastDx = 0; $lastDy = 0
-      try { [Glide]::Total = 0 } catch { }
+      if ($rest) { [Glide]::Right($at) }
+      Write-Output (@{ links = @($list); p = $at; rest = [int]$rest; covered = $covered; for = $url; ends = $ends; room = $room; clip = @{ top = $top; bottom = [int]$r.Bottom }; ms = [int]$sw.ElapsedMilliseconds; wheel = "$([Wheel]::Registered)/$([Wheel]::Seen)/$([Wheel]::Enabled)/$([Wheel]::Msgs)" } | ConvertTo-Json -Compress -Depth 4)
+      # New positions: the anchor starts again from here. The page's own count goes on.
+      $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at
       # The band the page is followed by: the left edge of the results' own text (the marks sit to the right of the
       # links, so they are not in it), from the first result down to the bottom of the page.
-      $bandX = ($list | Where-Object { -not $_.c } | ForEach-Object { $_.x } | Measure-Object -Minimum).Minimum
-      $bandTop = ($list | ForEach-Object { $_.y } | Measure-Object -Minimum).Minimum
-      if ($null -ne $bandX -and $null -ne $bandTop) {
-        $bx = [int][Math]::Max($r.Left, $bandX); $by = [int][Math]::Max($r.Top, $bandTop - 20)
+      # Only while the page rests (or for a page not followed yet): a band moved in the middle of a scroll has no copy to
+      # compare with, and the movement of that moment was lost.
+      if ($column.Count -and ($rest -or -not $banded)) {
+        $banded = $true
+        # From the top of the page: the rows that do not move with it are the bar.
+        $bx = [int][Math]::Max($r.Left, $column[0].x); $by = [int]$r.Top
         try { [Glide]::Region($bx, $by, [int][Math]::Min(160, $r.Right - $bx), [int]($r.Bottom - $by)) } catch { }
       }
-    } elseif ($glideOff) { Settle }
+    } elseif ($rest -and ($glideOff -or $moved -or $wasOwed)) { $lastDy = 0; [Glide]::Right($readP); Shifted 'settle' }
     # A heavy page must not make the reader spin: rest at least twice as long as the read took.
     if ($sw.ElapsedMilliseconds * 2 -gt $pause) { $pause = [int][Math]::Min(3000, $sw.ElapsedMilliseconds * 2) }
     # A light page is read more often, so marks arrive sooner and keep up with scrolling.
@@ -880,50 +1115,84 @@ while ($true) {
   }
 
   # In a webmail inbox: the message rows on screen, as the inbox shows them (sender, subject, preview) and where
-  # they are. The words are what the inbox already displays; nothing is opened, clicked or marked as read.
+  # they are, and the ones the page already holds just above and below them (Near). The words are what the inbox
+  # displays in its list; nothing is opened, clicked, scrolled, loaded or marked as read.
   if ($needRead -and $url -match $mail) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
+    $before = AnchorDy
     $rows = $null
     $scope = $rowCache.Activate()
     try { $rows = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $rowCond) } catch { $rows = $null } finally { $scope.Dispose() }
-    $list = New-Object System.Collections.ArrayList
+    $list = New-Object System.Collections.ArrayList; $off = New-Object System.Collections.ArrayList
     $firstEl = $null; $midY = $r.Top + $r.Height / 2
     if ($rows) {
       foreach ($row in $rows) {
         if ($list.Count -ge 40) { break }
-        if ($row.GetCachedPropertyValue($A::IsOffscreenProperty)) { continue }
+        if ($row.GetCachedPropertyValue($A::IsOffscreenProperty)) { [void]$off.Add($row); continue }
         $t = [string]$row.GetCachedPropertyValue($A::NameProperty)
         if ($t.Length -lt 20) { continue }
         $b = $row.GetCachedPropertyValue($A::BoundingRectangleProperty)
         if ([double]::IsInfinity($b.Width) -or $b.Width -lt 300 -or $b.Height -lt 16 -or $b.Height -gt 220) { continue }
         if ($b.Bottom -lt $r.Top -or $b.Top -gt $r.Bottom) { continue }
         # A middle row stays on screen through more of a scroll in either direction.
-        if (-not $firstEl -or [Math]::Abs($b.Y - $midY) -lt [Math]::Abs($fy - $midY)) { $firstEl = $row; $fx = [int]$b.X; $fy = [int]$b.Y }
+        if (-not $firstEl -or [Math]::Abs($b.Y - $midY) -lt [Math]::Abs($fy - $midY)) { $firstEl = $row; $fb = $b; $fx = [int]$b.X; $fy = [int]$b.Y; $fn = $t }
         [void]$list.Add(@{ t = $t.Substring(0, [Math]::Min(600, $t.Length)); x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height })
       }
     }
-    $sw.Stop()
+    # The list's own scroller says where the list shows and how far it can go. Found once per page (a few steps up from a
+    # row); none, and the rows on screen have to do.
+    $room = $null; $box = $null
+    if ($firstEl) {
+      if (-not $scrollEl) { $scrollEl = Scroller $walker.GetParent($firstEl) }
+      if ($scrollEl) { try { $box = $scrollEl.Current.BoundingRectangle; $room = Room $scrollEl } catch { $scrollEl = $null; $box = $null } }
+    }
+    # Rows just outside the list's box, only where the list has one: without it nothing says what is the same list.
+    $ahead = New-Object System.Collections.ArrayList
+    if ($box -and -not [double]::IsInfinity($box.Height) -and $box.Height -ge 120) {
+      foreach ($row in $off) {
+        if ($ahead.Count -ge 80) { break }
+        $b = $row.GetCachedPropertyValue($A::BoundingRectangleProperty)
+        if ([double]::IsInfinity($b.Width) -or -not (Near $b $fb $box)) { continue }
+        $t = [string]$row.GetCachedPropertyValue($A::NameProperty)
+        if ($t.Length -ge 20) {
+          # While the list scrolls, the row followed is the last one still to pass: it is reused latest.
+          if ($lastDy -and ($b.Y - $fy) * $lastDy -lt 0) { $firstEl = $row; $fx = [int]$b.X; $fy = [int]$b.Y; $fn = $t }
+          [void]$ahead.Add(@{ t = $t.Substring(0, [Math]::Min(600, $t.Length)); x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height; a = 1 })
+        }
+      }
+    }
+    $sw.Stop(); $readMs = $sw.ElapsedMilliseconds
     $lastCount = $list.Count
     # Equal-length previews are common when Gmail recycles a row. The digest
     # is only for comparison here and is never written to a file or the pipe.
-    $sig = ($list | ForEach-Object {
+    $sig = (@($list) + @($ahead) | ForEach-Object {
       $tag = [Convert]::ToBase64String($mailDigest.ComputeHash([Text.Encoding]::UTF8.GetBytes($_.t)))
       "$tag|$($_.x)|$($_.y)|$($_.w)|$($_.h)"
     }) -join ';'
-    if ($sig -ne $lastLinks) {
+    $at = PageAt $before (AnchorDy)
+    if ($null -eq $at) { $at = Matched (@($list) + @($ahead)) }
+    $rest = Resting
+    $wasOwed = $owed; $owed = -not $rest
+    if ($null -eq $at) { $forceRead = $true }
+    elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
+      if ($rest) { [Glide]::Right($at) }
+      $known = @{}
+      foreach ($it in @($list) + @($ahead)) { $k = $it.t.GetHashCode(); $known[$k] = if ($known.ContainsKey($k)) { [double]::NaN } else { $it.y - $at } }
       # The part of the page where the message list shows: rows scrolled out of it are hidden by the inbox (and
       # reported off screen), so the visible rows span it. Marks outside it are clipped by the overlay.
       $clipTop = [int]::MaxValue; $clipBottom = 0
       foreach ($it in $list) { if ($it.y -lt $clipTop) { $clipTop = $it.y }; if ($it.y + $it.h -gt $clipBottom) { $clipBottom = $it.y + $it.h } }
+      # A row half under the toolbar gives its whole box, so the rows alone reach too far; the scroller's box does not.
+      # Not a scroller as tall as the page: a toolbar can lie over that one.
+      if ($box -and $list.Count -and -not [double]::IsInfinity($box.Height) -and $box.Height -ge 120 -and $box.Height -lt $r.Height - 20) { $clipTop = [int][Math]::Max($r.Top, $box.Top); $clipBottom = [int][Math]::Min($r.Bottom, $box.Bottom) }
       $clip = if ($list.Count) { @{ top = $clipTop; bottom = $clipBottom } } else { $null }
-      Write-Output (@{ mail = @($list); clip = $clip; for = $url; ms = [int]$sw.ElapsedMilliseconds } | ConvertTo-Json -Compress -Depth 4)
-      $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $lastDx = 0; $lastDy = 0
-      # The pixels follow the message list itself (its senders' column), from these positions. Left to the last
-      # results page's band, they watched the wrong part of the screen and counted from the wrong start.
-      try { [Glide]::Total = 0 } catch { }
-      if ($list.Count) { try { [Glide]::Region([int]$list[0].x, [int]$clipTop, 160, [int]($clipBottom - $clipTop)) } catch { } }
-    } elseif ($glideOff) { Settle }
+      Write-Output (@{ mail = @($list) + @($ahead); p = $at; rest = [int]$rest; clip = $clip; room = $room; for = $url; ms = [int]$sw.ElapsedMilliseconds } | ConvertTo-Json -Compress -Depth 4)
+      $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at
+      # The pixels follow the message list itself (its senders' column). Left to the last results page's band, they
+      # watched the wrong part of the screen.
+      if ($list.Count -and ($rest -or -not $banded)) { $banded = $true; try { [Glide]::Region([int]$list[0].x, [int]$clipTop, 160, [int]($clipBottom - $clipTop)) } catch { } }
+    } elseif ($rest -and ($glideOff -or $moved -or $wasOwed)) { $lastDy = 0; [Glide]::Right($readP); Shifted 'settle' }
     if ($sw.ElapsedMilliseconds * 2 -gt $pause) { $pause = [int][Math]::Min(3000, $sw.ElapsedMilliseconds * 2) }
   }
 }
@@ -947,7 +1216,7 @@ let pending = new Set();
 // The flagged page last asked about: { host, private, pw, card }. When it is closed or left with a password or card
 // box on it, onTyped asks whether anything was typed there (typedcheck.js). In memory only.
 let flagged = null;
-let linkEpoch = 0;          // one per full read of the links; page movement is reported relative to it
+let linkEpoch = 0;          // one per full read of the links, so the overlay can tell a new read from a late verdict
 
 let readerReady = false;
 let overlayHandle = '';     // the overlay's window, kept just above the browser by the reader
@@ -1196,11 +1465,11 @@ function onLine(line) {
     return;
   }
   if (msg.wheelError) { log(`wheel following could not start: ${String(msg.wheelError).slice(0, 200)}`); return; }
-  if (typeof msg.wheel === 'number') { if (opts.onWheel && latestLinks) opts.onWheel({ epoch: latestLinks.epoch, delta: msg.wheel, t: msg.t }); return; }
+  if (typeof msg.wheel === 'number') { if (opts.onWheel && latestLinks) opts.onWheel({ delta: msg.wheel, t: msg.t }); return; }
   if (msg.glideError) { log(`page following by pixels could not start: ${String(msg.glideError).slice(0, 200)}`); return; }
   // The page's own pixels moved by dy since the last frame (Glide): the surest word on a scroll, a frame late.
-  if (msg.px) { if (opts.onPixels && latestLinks) opts.onPixels({ epoch: latestLinks.epoch, dy: msg.px.dy, t: msg.px.t, lone: msg.px.lone === 1 }); return; }
-  if (msg.shift) { if (opts.onShift && latestLinks) opts.onShift({ epoch: latestLinks.epoch, dx: msg.shift.dx, dy: msg.shift.dy, t: msg.shift.t, settle: msg.shift.settle === 1 }); return; }
+  if (msg.px) { if (opts.onPixels && latestLinks) opts.onPixels({ dy: msg.px.dy, p: msg.px.p, t: msg.px.t, took: msg.px.c, lone: msg.px.lone === 1, top: msg.px.top }); return; }
+  if (msg.shift) { if (opts.onShift && latestLinks) opts.onShift({ dx: msg.shift.dx, dy: msg.shift.dy, p: msg.shift.p, t: msg.shift.t, settle: msg.shift.settle === 1, sure: msg.shift.sure === 1 }); return; }
   if ('hover' in msg) return onHover(msg.hover);
   if (msg.links) return onLinks(msg);
   if (msg.mail) return onMail(msg);
@@ -1520,14 +1789,38 @@ function publishMarks() {
   opts.onMarks({
     for: latestLinks.for,
     epoch: latestLinks.epoch,
+    p: latestLinks.p,          // the page's place when these positions were true, on the count every movement is said on
+    rest: latestLinks.rest,
     clip: latestLinks.clip || null,
     ends: latestLinks.ends || '',
-    checking: latestLinks.links.filter((l) => !markFor(verdictKey(l))).length,
+    room: latestLinks.room || null,
+    checking: latestLinks.links.filter((l) => !l.ahead && !markFor(verdictKey(l))).length,
     // `k` keeps each mark on its own element in the overlay while results scroll in and out. A hash, so no address
     // reaches the overlay window.
     // `title` stops in overlay.js, which only takes from it how wide the title is drawn when the browser did not say (tw).
     marks: latestLinks.links.map((l) => ({ x: l.x, y: l.y, w: l.w, h: l.h, tw: l.tw || 0, title: l.title || '', k: markKey(l.u) + (l.instance || ''), row: l.u.startsWith('mail:'), ...(markFor(verdictKey(l)) || { pending: true }) }))
   });
+}
+
+// How far the page (or message list) can still go up and down from here, in pixels, or null when the browser did not say.
+const roomOf = (msg) => (Array.isArray(msg.room) && msg.room.length === 2 && msg.room.every((n) => Number.isFinite(n) && n >= -2) ? { up: Math.max(0, msg.room[0]), down: Math.max(0, msg.room[1]) } : null);
+
+// The part of the page where its results or messages show, in screen rows: marks outside it are cut off.
+const clipOf = (msg) => (msg.clip && Number.isFinite(msg.clip.top) && Number.isFinite(msg.clip.bottom) ? { top: msg.clip.top, bottom: msg.clip.bottom } : null);
+
+/**
+ * Results read a moment ago that have scrolled just out of view, at most one screen away: their marks stay where they
+ * are on the page, so scrolling back finds them there. Nothing is read for it. Not when a result both reads hold has
+ * moved on the page meanwhile (something above it grew): then the old places are wrong.
+ */
+function stillNear(was, links, msg) {
+  const clip = clipOf(msg);
+  if (!was || was.for !== msg.for || !clip || !Number.isFinite(was.p) || !Number.isFinite(msg.p)) return [];
+  const now = new Map(links.map((l) => [l.u, l.y]));
+  const old = was.links.map((l) => ({ ...l, y: l.y + msg.p - was.p, ahead: true }));
+  if (old.some((l) => now.has(l.u) && Math.abs(now.get(l.u) - l.y) > 3)) return [];
+  const tall = clip.bottom - clip.top;
+  return old.filter((l) => !now.has(l.u) && ((l.y + l.h <= clip.top + 2 && l.y > clip.top - tall) || (l.y >= clip.bottom - 2 && l.y < clip.bottom + tall)));
 }
 
 async function onLinks(msg) {
@@ -1543,7 +1836,7 @@ async function onLinks(msg) {
   // A page read while it was still loading has no results yet: say so again when they arrive, or the log reads
   // "0 results" for a page that is fully marked.
   const arrived = !fresh && latestLinks.links.length === 0 && links.length > 0;
-  latestLinks = { for: msg.for, links, epoch: ++linkEpoch, ends: /^[01]{2}$/.test(msg.ends) ? msg.ends : '' };
+  latestLinks = { for: msg.for, links: links.concat(stillNear(latestLinks, links, msg)), p: msg.p, rest: msg.rest === 1, epoch: ++linkEpoch, ends: /^[01]{2}$/.test(msg.ends) ? msg.ends : '', room: roomOf(msg), clip: clipOf(msg) };
   if ((fresh || arrived) && !page.private) {
     log(`results page: ${links.length} results on screen, read in ${msg.ms} ms${msg.wheel ? ` (wheel ${msg.wheel})` : ''}`);
     state.lastResults = { count: links.length, ms: msg.ms, at: Date.now() };
@@ -1717,10 +2010,10 @@ function distinctRows(rows) {
 // needed per distinct preview, and no message text stays in latestLinks.
 function mailPositions(rows) {
   const counts = new Map();
-  return rows.map(({ u, x, y, w, h }) => {
+  return rows.map(({ u, x, y, w, h, ahead }) => {
     const n = counts.get(u) || 0;
     counts.set(u, n + 1);
-    return { u, x, y, w, h, instance: n ? ':' + n : '' };
+    return { u, x, y, w, h, ahead, instance: n ? ':' + n : '' };
   });
 }
 
@@ -1729,18 +2022,26 @@ async function onMail(msg) {
   const run = generation;
   const forUrl = msg.for;
   const isPrivate = Boolean(state.window && state.window.private);
-  const rows = distinctRows((Array.isArray(msg.mail) ? msg.mail : []).map((r) => ({ u: rowKey(r.t), x: r.x, y: r.y, w: r.w, h: r.h, text: r.t })));
+  const rows = distinctRows((Array.isArray(msg.mail) ? msg.mail : []).map((r) => ({ u: rowKey(r.t), x: r.x, y: r.y, w: r.w, h: r.h, text: r.t, ahead: r.a === 1 })));
+
   // The end-to-end run's dump only: each read's rows as the reader compared them (name length and box), so a read that
   // differed from the last can be told apart from one that did not.
   if (process.env.SENTINEL_LINK_DUMP && !isPrivate) {
-    try { fs.appendFileSync(process.env.SENTINEL_LINK_DUMP, JSON.stringify({ for: msg.for, mailRead: (msg.mail || []).map((r) => [String(r.t || '').length, r.x, r.y, r.w, r.h]) }) + '\n'); } catch { /* best effort */ }
+    try { fs.appendFileSync(process.env.SENTINEL_LINK_DUMP, JSON.stringify({ for: msg.for, mailRead: (msg.mail || []).map((r) => [String(r.t || '').length, r.x, r.y, r.w, r.h, r.a || 0]), ms: msg.ms }) + '\n'); } catch { /* best effort */ }
   }
   const fresh = !latestLinks || latestLinks.for !== msg.for;
-  const clip = msg.clip && Number.isFinite(msg.clip.top) && Number.isFinite(msg.clip.bottom) ? { top: msg.clip.top, bottom: msg.clip.bottom } : null;
+  const clip = clipOf(msg);
   const failures = fresh ? 0 : latestLinks.failures || 0;
-  latestLinks = { for: msg.for, links: mailPositions(rows), clip, epoch: ++linkEpoch, failures };
-  if (fresh && !isPrivate) log(`inbox: ${rows.length} messages on screen, read in ${msg.ms} ms`);
+  latestLinks = { for: msg.for, links: mailPositions(rows), p: msg.p, rest: msg.rest === 1, clip, room: roomOf(msg), epoch: ++linkEpoch, failures };
+  if (fresh && !isPrivate) log(`inbox: ${rows.filter((r) => !r.ahead).length} messages on screen and ${rows.filter((r) => r.ahead).length} just outside, read in ${msg.ms} ms`);
   publishMarks();
+  // A message counts as checked, or flagged, once it is in view: not while it waits just outside the list.
+  const tally = () => latestLinks.links.forEach((l) => {
+    const hit = l.ahead ? null : verdicts.get(l.u);
+    if (hit && !hit.counted) { hit.counted = true; count(isPrivate, hit.mark.badge); }
+  });
+  tally();
+  const inView = new Set(rows.filter((r) => !r.ahead).map((r) => r.u));
   const unique = new Map(rows.map((r) => [r.u, r]));
   const missing = [...unique.values()].filter((r) => !markFor(r.u) && !pending.has(r.u));
   if (!missing.length) return;
@@ -1749,17 +2050,24 @@ async function onMail(msg) {
   let locked = false;
   const scanned = new Map();   // the end-to-end run's dump only: each message's reasons as the scan returned them
   try {
-    const { results } = await opts.api('/api/v1/live/email', { preview: true, emails: missing.map((r) => ({ key: r.u, ...mailFromRow(r.text) })) });
-    if (generation !== run || sitePaused()) return;
-    for (const item of results || []) {
-      const v = item.verdict;
-      if (!v || !v.overall || !requested.delete(item.key)) continue;
-      const badge = (v.overall && v.overall.badge) || null;
-      const kind = worstKind(v);
-      verdicts.set(item.key, { at: Date.now(), mark: { badge, kind, label: v.overall ? v.overall.label : 'Checked', reason: badge || (v.overall && v.overall.level === 'caution') ? reasonLine(v.reasons, kind) : '' } });
-      if (process.env.SENTINEL_LINK_DUMP) scanned.set(item.key, { kind, reasons: v.reasons || [] });
-      if (verdicts.size > 2000) { for (const k of [...verdicts.keys()].slice(0, 1000)) verdicts.delete(k); }
-      count(isPrivate, badge);
+    // Those in view first and shown at once; then the ones just outside. The scanner takes 50 at a time.
+    const ahead = missing.filter((r) => !inView.has(r.u));
+    for (const batch of [missing.filter((r) => inView.has(r.u)), ahead.slice(0, 50), ahead.slice(50)]) {
+      if (!batch.length) continue;
+      const { results } = await opts.api('/api/v1/live/email', { preview: true, emails: batch.map((r) => ({ key: r.u, ...mailFromRow(r.text) })) });
+      if (generation !== run || sitePaused()) return;
+      for (const item of results || []) {
+        const v = item.verdict;
+        if (!v || !v.overall || !requested.delete(item.key)) continue;
+        const badge = (v.overall && v.overall.badge) || null;
+        const kind = worstKind(v);
+        verdicts.set(item.key, { at: Date.now(), mark: { badge, kind, label: v.overall ? v.overall.label : 'Checked', reason: badge || (v.overall && v.overall.level === 'caution') ? reasonLine(v.reasons, kind) : '' } });
+        if (process.env.SENTINEL_LINK_DUMP) scanned.set(item.key, { kind, reasons: v.reasons || [] });
+        if (verdicts.size > 2000) { for (const k of [...verdicts.keys()].slice(0, 1000)) verdicts.delete(k); }
+      }
+      if (!latestLinks || latestLinks.for !== forUrl) return;
+      tally();
+      publishMarks();
     }
   } catch (err) {
     // Email checks are part of Pro and up: on another plan the inbox is simply left unmarked.
@@ -1789,4 +2097,4 @@ async function onMail(msg) {
   publishMarks();
 }
 
-module.exports = { init, restart, stop, status, raise, front, wake, closeBrowser, keepAbove, backToBrowser, pauseChanged, _test: { resultLinks, unwrapResult, hoverLink, worstKind, mailFromRow, distinctRows, mailPositions, readerLaunch, hintsFor, payTitles, SCRIPT } };
+module.exports = { init, restart, stop, status, raise, front, wake, closeBrowser, keepAbove, backToBrowser, pauseChanged, _test: { resultLinks, unwrapResult, hoverLink, worstKind, mailFromRow, distinctRows, mailPositions, stillNear, readerLaunch, hintsFor, payTitles, SCRIPT } };
