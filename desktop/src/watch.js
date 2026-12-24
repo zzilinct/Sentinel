@@ -302,11 +302,15 @@ public class Glide {
   // Kept as a row of the screen: it is told before the band has its place, and counted from the band's top it came out as
   // tall as everything above the page on a session's first results page (until 1.23.2).
   static volatile int whole = -1; static int was = 0;
-  public static void Whole(int bottom) { if (bottom > whole) whole = bottom; }
+  // Told at every read of a page at rest: a header that shrinks to a bar as the page leaves its top is no taller than that
+  // when it is next asked.
+  public static void Whole(int bottom) { whole = bottom; }
   public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); }
-  public static void Learn(int rows, bool jumped) {
+  // up: the page is on its way up, which is when a bar comes back. On the way down the first look at a bar is only the first
+  // look: Google's header is 139 px at the page's top and a bar of 73 px from the first notch on.
+  public static void Learn(int rows, bool jumped, bool up) {
     if (rows < 0 || rows < bar && jumped) return;
-    bool coming = rows >= was + 6;
+    bool coming = up && rows >= was + 6;
     was = rows;
     int full = whole - atY;
     if (rows < full && (coming || rows >= full - 8)) rows = full;
@@ -393,6 +397,7 @@ public class Glide {
   // -1 when these two copies cannot say. moved: how far the page went between them (Shift), 0 when it jumped too far to
   // tell. A row of the page is found again where the movement puts it; a bar's is not. After a jump, a bar is the rows
   // that stayed as they were above the first that changed. Never more than a third of the band.
+  static bool Out(int i) { return i >= hole0 && i < hole1; }
   public static int Bar(int[] a, int[] b, int moved) {
     int n = Math.Min(a.Length, b.Length), third = n * 3 / 10, edge = 0;
     long lo = long.MaxValue, hi = 0; for (int i = 0; i < n; i += 4) { lo = Math.Min(lo, b[i]); hi = Math.Max(hi, b[i]); }
@@ -403,8 +408,14 @@ public class Glide {
       // page moved, and they are not the bar's.
       int up = Math.Max(0, -moved);
       for (int i = up, last = up; i < third + up; i++) {
-        if (i >= hole0 && i < hole1 || i + moved >= hole0 && i + moved < hole1) { last = i; continue; }   // not looked at: says nothing
-        if (Math.Abs(b[i] - a[i + moved]) <= near) continue;
+        if (Out(i) || Out(i + moved)) {
+          // One of the two was not looked at. Told the other way round: a bar's row stood still, and is not where the page
+          // went. (The header stuck 66 px higher than the box was left out at, and hid the bar's edge: marks drew over it.)
+          int k = i - up, q = moved > 0 ? k - moved : k - up;
+          if (Out(k) || Out(q) || q < 0) { last = i; continue; }
+          if (Math.Abs(b[k] - a[k]) > near || Math.Abs(moved > 0 ? b[q] - a[k] : a[q] - b[k]) <= near) continue;
+        }
+        else if (Math.Abs(b[i] - a[i + moved]) <= near) continue;
         if (i - last > 40) break;   // far below the last: something on the page, not the bar
         last = i; edge = i + 1 - up;
       }
@@ -431,7 +442,7 @@ public class Glide {
     bool sure;
     int s = Shift(prev, cur, Math.Min(400, cur.Length / 2), out sure);
     if (sure) {
-      if (s != 0) Learn(Bar(prev, cur, s), false);
+      if (s != 0) Learn(Bar(prev, cur, s), false, s < 0);
       bool found = lost && unsureAt != 0;
       if (found) lost = false;
       prev = cur; unsureAt = 0; jumps = 0;
@@ -449,8 +460,9 @@ public class Glide {
     } else if (!Changed(prev, cur)) prev = cur;
     else {
       if (unsureAt == 0) unsureAt = now | 1;
-      if (before == null || before.Length != cur.Length || Diff(before, cur, 0, cur.Length) >= 40) { jumps++; jumpAt = now; }
-      Learn(Bar(prev, cur, 0), true);
+      // Below the top third, as in Shift: the bar there, and the box left out in it, say nothing about the page.
+      if (before == null || before.Length != cur.Length || Diff(before, cur, cur.Length * 3 / 10, cur.Length) >= 40) { jumps++; jumpAt = now; }
+      Learn(Bar(prev, cur, 0), true, false);
       // The page jumped further than the band can follow (Edge moves a whole page at once on Page Down), or a frame was
       // caught half drawn. With nothing but a key behind it, or when it does not clear up within a few frames, how far
       // the page went is not known: the marks step aside until it is.
@@ -499,11 +511,15 @@ public class Glide {
         if (woken && !fast) { timeBeginPeriod(1); fast = true; }
         if (!woken && fast) { timeEndPeriod(1); fast = false; }
         long t0 = clock.ElapsedMilliseconds;
-        // Another place for the box: a new bitmap, which has nothing in it, and a new start.
+        // Another place for the box: a new bitmap, which has nothing in it. What was seen goes on: a page that jumped at that
+        // moment was taken for one that had stood there all along (Page Down 0.9 s after another, runs 51680939978 and
+        // 51680961770: no marks until the page rested).
         if (bmp == null || bw != w || bh != h || top != hole0 || end != hole1) {
           hole0 = top; hole1 = end;
           if (g != null) g.Dispose(); if (bmp != null) bmp.Dispose();
-          bmp = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppRgb); g = System.Drawing.Graphics.FromImage(bmp); bw = w; bh = h; prev = null;
+          bmp = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppRgb); g = System.Drawing.Graphics.FromImage(bmp);
+          if (bw != w || bh != h) prev = null;
+          bw = w; bh = h;
         }
         Look(Profile(bmp, g, x, y, w, h), x, y);
         // Paced by the screen itself while something scrolls: the copy has waited for a picture, and any wait on top of it
@@ -767,7 +783,7 @@ function BarBottom {
     } catch { }
   }
   try { $er = if ($script:boxEl) { $script:boxEl.Current.BoundingRectangle }; if ($er -and -not [double]::IsInfinity($er.Height) -and $er.Bottom -gt $r.Top -and $er.Top -lt $r.Bottom) { [Glide]::Without([int][Math]::Floor($er.Top), [int][Math]::Ceiling($er.Bottom)) } else { [Glide]::Without(0, 0) } } catch { $script:boxEl = $null; [Glide]::Without(0, 0) }
-  if ($script:barEl) { try { $er = $script:barEl.Current.BoundingRectangle; if (-not [double]::IsInfinity($er.Height) -and $er.Top -ge $r.Top - 2 -and $er.Bottom -le $third) { $low = [int]$er.Bottom; [Glide]::Whole($low) } } catch { $script:barEl = $null } }
+  if ($script:barEl) { try { $er = $script:barEl.Current.BoundingRectangle; if (-not [double]::IsInfinity($er.Height) -and $er.Bottom -gt $r.Top -and $er.Bottom -le $third) { $low = [int]$er.Bottom; [Glide]::Whole($low) } } catch { $script:barEl = $null } }
   return [Math]::Max($low, [Glide]::Top)
 }
 # What scrolls the message list: the nearest part of the page around a row that can scroll up and down.

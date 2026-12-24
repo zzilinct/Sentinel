@@ -450,7 +450,8 @@ test('Page Down with animations off: one jump, the browser\'s word for a page st
     ${fn('Jumped')}
     $r = New-Object Random 7
     $page = [int[]](1..4000 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
-    function At($y) { return [int[]]$page[$y..($y + 635)] }
+    $box = -1
+    function At($y) { $a = [int[]]$page[$y..($y + 635)]; if ($box -ge 0) { for ($i = $box; $i -lt $box + 44; $i++) { $a[$i] = 60000 } }; return $a }
     function Look($y) { [Glide]::Look((At $y), 10, 80) }
     # A press: looked at every 20 ms from the jump on; when is the browser's word taken?
     function Press($places, [int]$dy) {
@@ -465,14 +466,16 @@ test('Page Down with animations off: one jump, the browser\'s word for a page st
     [Glide]::Right(-556); Look 656; Look 656; "and it is followed on: $([Glide]::Unsure) $([Glide]::Total)"; Look 696; "$([Glide]::Total)"
     Again; "a word 40 px short of a step: $(Press @(656) -516)"
     Again; "the page's end: $(Press @(2000) -1900)"
+    $box = 80; Again; [Glide]::Poke(60000); Look 656; $box = 14; "the search box left out at another place from the next look on: $(Press @(656) -556)"; $box = -1
     Again; "rows swapped, no link moved: $(Press @(2300) 0)"
     Again; "rows swapped, then swapped back: $(Press @(2300, 1500) 0)"
     Again; "a key held down: $(Press @(656, 1212) -556)"
     Again; "a smooth scroll too fast to follow: $(Press @(900, 1500, 2100, 656) -556)"
     $pageStep = 0; $farEnds = $null; Again; "nothing known of the page: $(Press @(656) -556)"`).filter((l) => !l.startsWith('{'));
   assert.deepEqual(out, ['a step down: taken', 'and it is followed on: False -556', '-596', 'a word 40 px short of a step: not taken', 'the page\'s end: taken',
-    'rows swapped, no link moved: not taken', 'rows swapped, then swapped back: not taken', 'a key held down: not taken', 'a smooth scroll too fast to follow: not taken', 'nothing known of the page: not taken']);
+    'the search box left out at another place from the next look on: taken', 'rows swapped, no link moved: not taken', 'rows swapped, then swapped back: not taken', 'a key held down: not taken', 'a smooth scroll too fast to follow: not taken', 'nothing known of the page: not taken']);
   // A held key repeats about every 33 ms. Only a key alone loses the page at once, which cannot be made here: by its text.
+  assert.match(script, /if \(bw != w \|\| bh != h\) prev = null;/, 'a new place for the search box starts nothing over');
   assert.match(script, /jumps == 1 && Environment\.TickCount - jumpAt >= 60/);
   assert.match(script, /if \(Jumped \$dy\) \{ \[Glide\]::Right\(\$readP \+ \$dy\); Shifted 'sure' \}/, 'and the overlay shows them on that word (follow)');
 });
@@ -499,7 +502,7 @@ test('a result that has just left the view keeps its mark for the way back, unle
 test('a bar that slides back in counts as whole from its first picture, and goes as before', WINDOWS, () => {
   const out = reader(`
     [Glide]::NewPage($true)
-    function See($rows) { (@($rows) | ForEach-Object { [Glide]::Learn($_, $false); [Glide]::Top }) -join ' ' }
+    function See($rows) { (@($rows) | ForEach-Object { [Glide]::Learn($_, $false, $true); [Glide]::Top }) -join ' ' }
     See 64, 64
     See 40, 12, 0, 0
     See 24, 43, 54, 60, 58
@@ -529,11 +532,34 @@ test('the rows the search box stands in are never copied, and say nothing about 
     function At($y, $bar) { $a = [int[]]$page[$y..($y + 599)]; for ($i = 0; $i -lt $bar; $i++) { $a[$i] = 1000 * $i }; for ($i = 20; $i -lt 60; $i++) { $a[$i] = 5 }; return $a }
     "$([Glide]::Bar((At 100 0), (At 130 0), 30)) $([Glide]::Bar((At 100 73), (At 130 73), 30))"
     # Told where the bar ends before the band has its place (the first results page of a session, 80 px down the screen).
-    [Glide]::NewPage($true); [Glide]::Whole(144); [Glide]::Look((At 100 0), 10, 80); [Glide]::Look((At 100 0), 10, 80); [Glide]::Learn(64, $false); "$([Glide]::Top)"`);
+    [Glide]::NewPage($true); [Glide]::Whole(144); [Glide]::Look((At 100 0), 10, 80); [Glide]::Look((At 100 0), 10, 80); [Glide]::Learn(64, $false, $true); "$([Glide]::Top)"`);
   assert.deepEqual(out, ['255 255 0 0 255 255', '255', '0 73', '144'], 'until 1.23.2 the last was 224');
   const { SCRIPT: s } = require('../desktop/src/watch.js')._test;
   assert.match(s, /\[Glide\]::Without\(\[int\]\[Math\]::Floor\(\$er\.Top\), \[int\]\[Math\]::Ceiling\(\$er\.Bottom\)\)/);
   assert.match(s, /\$top = if \(\$still -or -not \$banded\) \{ BarBottom \}/, 'known before the first copy');
+});
+
+test('a header that shrinks to a bar is only as tall as it still is, and its edge is seen although the box was left out elsewhere', WINDOWS, () => {
+  // The stand-in results page at its top, then from the first notch: a header of 139 px whose lower 73 px stay, white, with
+  // the search box in it and a line at its foot. The box's rows are left out where it stood at the last read: 80 to 124.
+  const out = reader(`
+    $n = [Reflection.BindingFlags]'NonPublic,Static'; $r = New-Object Random 7
+    [Glide].GetField('hole0', $n).SetValue($null, 80); [Glide].GetField('hole1', $n).SetValue($null, 124)
+    $page = [int[]](1..1200 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 30000) } else { 90000 } })
+    function At($y) {
+      $a = [int[]]$page[$y..($y + 599)]
+      for ($i = 0; $i -lt 73; $i++) { $a[$i] = if ($i -eq 72) { 70000 } elseif ($i -ge 14 -and $i -lt 58) { 20000 + 1100 * $i } else { 90000 } }
+      for ($i = 80; $i -lt 124; $i++) { $a[$i] = $a[79] }
+      return $a
+    }
+    $edges = foreach ($d in 3, 8, 15, 26, 40, 60, -8, -26, -60) { [Glide]::Bar((At 200), (At (200 + $d)), $d) }
+    "$edges"
+    [Glide]::NewPage($true); [Glide]::Whole(219); [Glide]::Look((At 200), 10, 80); [Glide]::Learn(73, $false, $false); "$([Glide]::Top)"
+    [Glide]::Whole(153); [Glide]::Learn(0, $true, $false); [Glide]::Learn(0, $false, $true); [Glide]::Learn(0, $false, $true); [Glide]::Learn(20, $false, $true); "$([Glide]::Top)"`);
+  // Blank rows of the page just under it can pass for its own; its line can look like the page's text (one row too few).
+  assert.ok(out[0].split(' ').every((e) => e >= 72 && e <= 80), out[0]);
+  assert.deepEqual(out.slice(1), ['153', '153'], 'not 219, where it ended at the page\'s top');
+  assert.match(script, /-and \$er\.Bottom -gt \$r\.Top -and \$er\.Bottom -le \$third\) \{ \$low = \[int\]\$er\.Bottom; \[Glide\]::Whole\(\$low\) \}/, 'and it is asked again where its top has gone');
 });
 
 test('a look that cannot be lined up does not cancel the wait before the next one', WINDOWS, () => {
