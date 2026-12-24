@@ -29,7 +29,7 @@
   var DELAY = 32;         // a notch shows on the page about this long after it turned; learned from the pixels as it goes
   var DELAY_MIN = 8, DELAY_MAX = 80;
   var REACH = 45;         // movement without a wheel is drawn on at its present speed for at most this long
-  var REACH_PX = 16;      // and never further than this: a page can stop dead, and the marks would have to come back
+  var REACH_PX = 16;      // and never further than this: a page can stop dead, and past half an email row (20 px) the mark would stand by another
   var FRESH = 70;         // no copy that shows movement for this long: the page has stopped
   var SEEN_BY = 120;      // the copies show where a curve ended at most this long after it did
   var FRAME = 16;
@@ -128,7 +128,8 @@
           fix += (fixTo - fix) * (1 - Math.exp(-step / FIX_MS));
           want = curve(t - delay) + fix; way = l.to - l.from;
           if ((want - l.to) * way > 0) want = l.to;   // no further than the wheel sent it
-          if ((goal - want) * way > 0) want = goal;   // unless the page has been seen further on already
+          // Unless the page has been seen further on already; a copy from before it turned back says nothing about that.
+          if ((goal - want) * way > 0 && heading * way >= 0) want = goal;
           // Over, and the copies have caught up: the last of them says where the page stands.
           if (t - delay > l.t + l.ms + (finished() ? 0 : SEEN_BY)) { if (first.px && goal === first.y) goal = drawn; drop(); way = 0; }
         } else {

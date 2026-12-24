@@ -106,3 +106,18 @@ test('down, then back up before the page has stopped: the marks end where the pa
   assert.ok(late.every((e) => Math.abs(e) <= 12), late.join(' '));
   assert.equal(late[late.length - 1], 0);
 });
+
+test('turning back: a copy made on the way down does not throw the marks up (runs 51662775406 and 51662786078: 61 px off for 100 ms)', () => {
+  const m = new ScrollModel({});
+  // The run's own notches and copies, one after the other; the page stood at -500 before it turned.
+  const notch = [[0, -100], [46, -100], [92, -100], [138, -100], [185, -100], [234, -100], [281, 100], [328, 100]];
+  const seen = [[40, -1], [72, -21], [104, -48], [136, -88], [169, -142], [200, -210], [232, -285], [265, -363], [296, -439], [345, -500]];
+  const page = (t) => { let y = 0; for (const [at, v] of seen) if (at <= t) y = v; return y; };
+  for (let t = 0; t <= 344; t += 8) {
+    for (const [at, px] of notch) if (at > t - 8 && at <= t) m.wheel(at, px);
+    for (const [at, y] of seen) if (at > t - 8 && at <= t) m.sample(at, y);
+    if (t > 296 && t % 16 === 0) assert.ok(m.at(t) <= page(t) - 10, `${t} ms: ${m.at(t)}, ahead of the copy on the way down`);
+    else if (t % 16 === 0) m.at(t);
+  }
+  assert.ok(m.at(344) <= -480, `the page stands at -500, the marks at ${m.at(344)}`);
+});

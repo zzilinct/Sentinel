@@ -789,7 +789,7 @@ while ($true) {
           # The page has moved and new rows have come in: read them now, so they get their marks on the way. The marks on
           # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most.
           $sinceRead = [Environment]::TickCount - $readAt
-          if ([Math]::Abs($dy) -ge 40 -and $sinceRead -ge 250 -and $sinceRead -ge 5 * $readMs) { $forceRead = $true; break }
+          if ([Math]::Abs($dy) -ge 40 -and $sinceRead -ge 150 -and $sinceRead -ge 5 * $readMs) { $forceRead = $true; break }
         }
       } catch { $anchor = $null; $owed = $true }
     }
