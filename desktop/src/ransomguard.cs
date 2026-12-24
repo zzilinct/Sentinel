@@ -10,7 +10,7 @@
 // makes none of that however many thousands of files it touches; scrambling a file to hold it to ransom always does.
 //
 // Which program: Windows does not tell an ordinary program who wrote a file. Two honest signs are put together: which
-// programs have the file or its folder open at that moment (NtQueryInformationFile, class 47, what Restart Manager
+// programs have the file open at that moment (NtQueryInformationFile, class 47, what Restart Manager
 // itself asks), and whose count of writes went up each time another file was damaged (GetProcessIoCounters). Neither
 // needs administrator rights.
 //
@@ -45,6 +45,7 @@ public static class Ransom {
   const int Need = 6, Decoy = 4;
   const long WindowMs = 10 * 60 * 1000;    // damage further apart than this is not one event
   const long AgainMs = 100;                // a file still being written, or changed again: looked at once more after this
+  const long SoonMs = 5;                   // a document just given a strange name, and written to: that is one act, so no such wait
   const long PairMs = 10 * 1000;           // a new unreadable file and a vanished document this close together belong together
   const long YoungFile = 2L * 60 * 10000000;   // the same two minutes as `made`, by the file's own date
 
@@ -64,7 +65,7 @@ public static class Ransom {
   class Held { public int pid; public string path; public long made, at; public int hits; }
 
   static readonly Queue<Ev> q = new Queue<Ev>();
-  static readonly Queue<Again> again = new Queue<Again>();
+  static readonly Queue<Again> again = new Queue<Again>(), soon = new Queue<Again>();   // the second for looks after SoonMs
   static readonly HashSet<string> waiting = new HashSet<string>();
   static readonly Dictionary<string, long> judged = new Dictionary<string, long>();
   static readonly Dictionary<int, long> made = new Dictionary<int, long>();   // files that just arrived (as numbers), and when: not someone's old document yet
@@ -75,11 +76,12 @@ public static class Ransom {
   static readonly List<Held> held = new List<Held>();
   static readonly HashSet<string> allowed = new HashSet<string>(); static readonly HashSet<string> allowedPids = new HashSet<string>();   // under lock (held)
   static volatile HashSet<string> decoys = new HashSet<string>();
-  static readonly Dictionary<string, string> moved = new Dictionary<string, string>();   // a document given a new name, and the name it had
+  static readonly Dictionary<string, Ev> moved = new Dictionary<string, Ev>();   // a document given a new name, the name it had, and when
   static List<FileSystemWatcher> watchers = new List<FileSystemWatcher>();
   static Thread worker; static string me = ""; static volatile bool on;
   static int weight; static bool decoyHit; static long firstAt, lastAt, pausedAt = -100000, askedAt, unknownSaid = -WindowMs, totalAt; static int total, steps;
   static List<Prog> trial; static Prog trying, aside; static long trialAt, trialMs; static int late;   // which of several it is, see Respond
+  static long hurtAt, askMs = 10, settleAt; static string lastPath;   // the last damage, what asking who costs here, and a decision put off: see Damage
   static readonly HashSet<int> notThese = new HashSet<int>();   // Windows' own and other people's, looked at once
   static readonly Stopwatch clock = Stopwatch.StartNew();
   static readonly string windir = Environment.GetFolderPath(Environment.SpecialFolder.Windows).ToLowerInvariant() + "\\";
@@ -188,21 +190,26 @@ public static class Ransom {
       lock (q) {
         if (q.Count == 0) {
           // Nothing going on: asleep until Windows says a file changed.
-          int wait = trial != null ? (int)Math.Max(1, trialAt - Now) : again.Count > 0 ? (int)Math.Max(1, again.Peek().at - Now) : askedAt > 0 || totalAt > 0 ? 200 : progs != null ? 5000 : Timeout.Infinite;
+          long due = Math.Min(trial != null ? trialAt : settleAt > 0 ? settleAt : long.MaxValue, Math.Min(again.Count > 0 ? again.Peek().at : long.MaxValue, soon.Count > 0 ? soon.Peek().at : long.MaxValue));
+          int wait = due < long.MaxValue ? (int)Math.Max(1, due - Now) : askedAt > 0 || totalAt > 0 ? 200 : progs != null ? 5000 : Timeout.Infinite;
           Monitor.Wait(q, wait);
         }
         if (q.Count > 0) e = q.Dequeue();
       }
       try {
         if (e != null) { evAt = e.at; Handle(e); }
-        while (again.Count > 0 && again.Peek().at <= Now) { Again a = again.Dequeue(); waiting.Remove(a.path); evAt = a.seen; Judge(a.path, a.key, a.tries); }
+        Due(soon); Due(again);
         Tidy();
       } catch { }
     }
   }
 
+  static void Due(Queue<Again> w) { while (w.Count > 0 && w.Peek().at <= Now) { Again a = w.Dequeue(); waiting.Remove(a.path); evAt = a.seen; Judge(a.path, a.key, a.tries); } }
+  static bool Behind() { lock (q) return q.Count > 0; }
+
   static void Tidy() {
     long t = Now;
+    if (settleAt > 0 && t >= settleAt && trial == null) { settleAt = 0; if (when.Count > 0) { Ask(lastPath); Respond(Could(true)); } }
     if (askedAt > 0 && t - askedAt > 2000) { askedAt = 0; if (t - unknownSaid > WindowMs) { unknownSaid = t; Say("unknown|" + when.Count + "|" + Nearest()); } Forget(); }
     if (trial != null && t >= trialAt) Next();
     if (totalAt > 0 && t > totalAt) { totalAt = 0; Say("total|" + total); }
@@ -222,10 +229,10 @@ public static class Ransom {
 
   static void Handle(Ev e) {
     if (e.kind == 'c') {
-      string key;
-      if (!moved.TryGetValue(e.path, out key)) { if (!Mine(e.path) || New(e.path, false)) return; key = e.path; }
+      Ev was;
+      if (!moved.TryGetValue(e.path, out was) && (!Mine(e.path) || New(e.path, false))) return;
       Ready();
-      Check(e.path, key);
+      Check(e.path, was == null ? e.path : was.old);
     } else if (e.kind == 'n') {
       made[Num(e.path)] = Now;
       Nest n = Near(e.path);
@@ -242,7 +249,7 @@ public static class Ransom {
     } else if (e.kind == 'r') {
       bool fresh = New(e.old, true);
       if (fresh) made[Num(e.path)] = Now;
-      if (Mine(e.old) && !fresh) { Ready(); if (!Mine(e.path)) moved[e.path] = e.old; Check(e.path, e.old); }
+      if (Mine(e.old) && !fresh) { Ready(); if (!Mine(e.path)) moved[e.path] = e; Check(e.path, e.old); }
       else if (Mine(e.path)) Check(e.path, e.path);      // saved beside, then put in its place: counted only if it is an old file
     }
   }
@@ -252,13 +259,14 @@ public static class Ransom {
     long at;
     if (judged.TryGetValue(path, out at) && Now - at < AgainMs) Later(path, key, 0); else Judge(path, key, 0);
   }
-  static void Later(string path, string key, int tries) { waiting.Add(path); again.Enqueue(new Again { path = path, key = key, at = Now + AgainMs, seen = evAt, tries = tries }); }
+  static void Later(string path, string key, int tries) { bool s = Soon(path, tries); waiting.Add(path); (s ? soon : again).Enqueue(new Again { path = path, key = key, at = Now + (s ? SoonMs : AgainMs), seen = evAt, tries = tries }); }
+  static bool Soon(string path, int tries) { Ev was; return tries < 3 && moved.TryGetValue(path, out was) && evAt - was.at < 500; }
 
   static void Judge(string path, string key, int tries) {
     judged[path] = Now;
     bool young;
     int r = Look(path, out young);
-    if (r == 3) { Who(path); if (tries < 8) Later(path, key, tries + 1); return; }
+    if (r == 3) { if (tries == 0 ? !Behind() : !Soon(path, tries)) Who(path); if (tries < 8) Later(path, key, tries + 1); return; }
     if (r != 2) return;
     if (young && !decoys.Contains(key.ToLowerInvariant())) return;
     Damage(path, key);
@@ -276,7 +284,7 @@ public static class Ransom {
   static void Pair(Nest n) {
     for (int i = n.young.Count - 1; i >= 0 && n.gone.Count > 0; i--) {
       string y = n.young[i]; bool young; int r = Look(y, out young);
-      if (r == 3) { Who(y); continue; }
+      if (r == 3) { if (!Behind()) Who(y); continue; }
       if (r == 0) continue;                  // empty so far: asked again at the next change here
       n.young.RemoveAt(i);
       if (r != 2) continue;
@@ -367,7 +375,8 @@ public static class Ransom {
     }
   }
 
-  /// The programs that have this file or folder open now.
+  /// The programs that have this file open now. Never asked about its folder: an editor, a terminal or a backup program has
+  /// that open all day, and was taken for the culprit.
   static void Who(string path) {
     if (progs == null) return;
     IntPtr h = CreateFileW(path.StartsWith("\\\\") ? path : "\\\\?\\" + path, 0x80, 7, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero);
@@ -400,20 +409,35 @@ public static class Ransom {
     while (when.Count > 0 && t - when.Peek() > WindowMs) { when.Dequeue(); weight--; }
     if (when.Count == 0) { weight = 0; decoyHit = false; firstAt = t; }
     // Windows gives the number of a program that ended to the next one: after a pause, who is who is asked again.
-    if (t - lastAt > 2000) notThese.Clear();
+    bool anew = when.Count == 0 && t - baseAt > 2000;
+    if (anew || t - lastAt > 2000) notThese.Clear();
     when.Enqueue(t); weight++; lastAt = t;
     if (decoy && !decoyHit) { decoyHit = true; weight += Decoy - 1; }
     Ready();
     Fill(false);                             // it may have started a moment ago
-    if (when.Count == 1 && t - baseAt > 2000) { Afresh(); notThese.Clear(); }
+    if (anew && baseAt < t) Afresh();
     // Only what happened after the writes were first read can be compared with them. Reading them for every program takes
     // a moment, longer on a busy computer, and files changed meanwhile were counted: the culprit then seemed to have
     // written too little for as long as it went on.
     if (evAt >= baseAt) steps++;
     foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io) && io.writeOps > p.last) { p.last = io.writeOps; p.credit++; } }
-    Who(path); Who(Dir(path));
-    if (weight >= Need) Respond();
+    // Asking Windows who has a file open takes it a long time (22 ms, measured on a PC with 400 programs running;
+    // everything else here takes 2), and a program that is done with a file in a millisecond never has it open by then:
+    // in 30 of 30 catches it found nobody. So it is not asked while files are lost quicker than it can answer.
+    bool quick = when.Count == 1 ? Behind() : evAt - hurtAt < askMs;
+    hurtAt = evAt; lastPath = path;
+    if (!quick) Ask(path);
+    if (weight < Need) return;
+    if (!quick) { Respond(Could(true)); return; }
+    List<Prog> could = Could(false);
+    if (Enough(steps, could.Count, when.Count)) { if (could.Count != 1) { Ask(path); could = Could(true); } Respond(could); }
+    else settleAt = Now + 50;                // no more after this one: decided then, with the question asked
   }
+
+  /// May it be decided without asking who has the files open? Only when one program alone fits, over as many damaged files
+  /// as ever. Otherwise on to twice as many, and then the question is asked all the same. Public for the tests.
+  public static bool Enough(int steps, int could, int files) { return files >= 2 * Need || (could == 1 && steps >= Need - 2); }
+  static void Ask(string path) { long s = Now; Who(path); askMs = Math.Min(60, Now - s); }
 
   /// For the log when nobody was found: the counts of the program that came nearest, never its name.
   static string Nearest() { Prog b = null; if (progs != null) foreach (Prog p in progs.Values) if (b == null || p.credit > b.credit) b = p; return (b == null ? "" : b.hits + "," + b.credit + "," + (b.last - b.first) + ",") + steps; }
@@ -424,11 +448,11 @@ public static class Ransom {
   static string About(Prog p) { return when.Count + "|" + (decoyHit ? 1 : 0) + "|" + (Now - firstAt) + "|" + p.hits + "," + p.credit + "," + (p.last - p.first) + "|" + B64(p.path); }
   static void Told(string what, Prog p) { string about = About(p); Forget(); if (Now - toldAt > WindowMs || told != what + p.path) { toldAt = Now; told = what + p.path; Say(what + "|" + p.pid + ":" + p.made + "|" + about); } }
 
-  static void Respond() {
+  /// The programs it could be, the likeliest first. `fresh`: their writes are counted once more.
+  static List<Prog> Could(bool fresh) {
     List<Prog> could = new List<Prog>(); ulong most = 0;
     foreach (Prog p in progs.Values) {
-      IO io; if (!GetProcessIoCounters(p.h, out io)) continue;
-      p.last = io.writeOps;
+      IO io; if (fresh) { if (!GetProcessIoCounters(p.h, out io)) continue; p.last = io.writeOps; }
       ulong wrote = p.last - p.first;
       if (held.Exists(x => x.pid == p.pid && x.made == p.made)) continue;
       // Seen with the files open, or as many writes as there were damaged files and more of them each time: having
@@ -438,8 +462,15 @@ public static class Ransom {
     }
     long file = DateTime.UtcNow.ToFileTimeUtc();
     could.Sort((a, b) => { int d = Score(b, file) - Score(a, file); return d != 0 ? d : (b.last - b.first).CompareTo(a.last - a.first); });
-    // Only those that come near the likeliest one.
-    if (could.Count > 0) { int best = Score(could[0], file); could.RemoveAll(p => Score(p, file) * 2 < best || (p.hits < 2 && (p.last - p.first) * 3 < most)); }
+    // Only those that come near the likeliest one, and always one that wrote at every damaged file: a program that reads
+    // what changed, or writes a lot all the time, gives more of both signs than one that writes once to each file. Two of
+    // them are told apart by what happens next (Respond), not by who has more.
+    if (could.Count > 0) { int best = Score(could[0], file); could.RemoveAll(p => !(p.credit >= 2 && p.credit >= steps - 1) && (Score(p, file) * 2 < best || (p.hits < 2 && (p.last - p.first) * 3 < most))); }
+    return could;
+  }
+
+  static void Respond(List<Prog> could) {
+    settleAt = 0;
     if (could.Count == 0) { if (askedAt == 0) { askedAt = Now; notThese.Clear(); } return; }
     askedAt = 0;
     List<Prog> free = could.FindAll(p => p.canPause && !p.sync && !Allowed(p) && !Over(p)); aside = could.Find(p => !free.Contains(p));
@@ -487,7 +518,7 @@ public static class Ransom {
     Say("paused|" + who + "|" + about);
   }
   static int Score(Prog p, long now) { return p.hits * 3 + p.credit + (now - p.made < 10L * 60 * 10000000 ? 2 : 0); }
-  static void Forget() { baseAt = -100000; when.Clear(); weight = 0; decoyHit = false; }
+  static void Forget() { baseAt = -100000; settleAt = 0; when.Clear(); weight = 0; decoyHit = false; }
   static void Hold(Prog p) { lock (held) held.Add(new Held { pid = p.pid, path = p.path, made = p.made, at = Now, hits = p.hits }); }
 
   /// Lets a paused program go on, and every other paused one of the same program. `never`: not paused again while it runs.

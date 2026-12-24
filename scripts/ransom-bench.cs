@@ -19,6 +19,7 @@ static class Work {
     string mode = a[0], dir = Path.GetFullPath(a[1]); int wait = a.Length > 2 ? int.Parse(a[2]) : 0;
     if (mode == "seed") { Seed(dir, wait); return 0; }
     if (!File.Exists(Path.Combine(dir, Marker))) { Console.Error.WriteLine("not a test folder"); return 2; }
+    if (mode == "keep" || mode == "read") { Keep(dir, wait, mode == "read"); return 0; }
     List<string> files = new List<string>();
     foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) if (!f.EndsWith(Marker) && f.IndexOf("\\.git\\") < 0) files.Add(f);
     files.Sort(StringComparer.OrdinalIgnoreCase);
@@ -27,6 +28,19 @@ static class Work {
       if (wait > 0) Thread.Sleep(wait);
     }
     return 0;
+  }
+
+  /// An editor with the folder open: it hears changes in every folder, and saves a little of its own somewhere else.
+  /// `read`: a backup program, which also opens every file that changed and takes a moment over it.
+  static void Keep(string dir, int wait, bool read) {
+    List<FileSystemWatcher> open = new List<FileSystemWatcher>(); List<string> all = new List<string>(Directory.GetDirectories(dir)); all.Add(dir);
+    string own = Path.GetTempFileName();
+    foreach (string d in all) {
+      FileSystemWatcher w = new FileSystemWatcher(d);
+      if (read) { FileSystemEventHandler h = (s, e) => { try { using (new FileStream(e.FullPath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete)) { File.AppendAllText(own, "copied\r\n"); Thread.Sleep(60); } } catch (IOException) { } catch (UnauthorizedAccessException) { } }; w.Changed += h; w.Created += h; }
+      w.EnableRaisingEvents = true; open.Add(w);
+    }
+    while (true) { try { File.AppendAllText(own, "a line in its own log\r\n"); } catch (IOException) { } Thread.Sleep(wait); GC.KeepAlive(open); }
   }
 
   static byte[] Noise(int n) { byte[] b = new byte[n]; rnd.NextBytes(b); return b; }

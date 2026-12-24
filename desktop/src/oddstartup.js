@@ -18,7 +18,7 @@ const WINDOWS_NAMES = /^(svchost|csrss|lsass|smss|winlogon|services|explorer|dwm
 /** Why this is an odd place or name for a program, or null. Folders an installer makes for itself are not odd. */
 function odd(file, env = process.env) {
   if (WINDOWS_NAMES.test(path.basename(file))) return 'it uses the name of a part of Windows, but is not in the Windows folder';
-  const dir = path.dirname(file).toLowerCase();
+  const dir = path.normalize(path.dirname(file)).toLowerCase();
   const is = (d) => d && dir === path.normalize(d).toLowerCase().replace(/\\+$/, '');
   const under = (d) => d && `${dir}\\`.startsWith(`${path.normalize(d).toLowerCase().replace(/\\+$/, '')}\\`);
   if (under(env.TEMP) || under(env.TMP)) return 'it runs from the folder for temporary files';
@@ -30,7 +30,9 @@ function odd(file, env = process.env) {
 const told = new Set();
 /** `item`: what Defense just checked. `signedBy(file)`: its publisher or null. Answers what to tell, or null. */
 async function look(item, { signedBy, now = Date.now(), env = process.env }) {
-  if (!item || item.badge || item.signedBy || !/^startup entry/.test(item.how || '') || !/\.(exe|scr|com|bat|cmd|vbs|js|ps1)$/i.test(item.path)) return null;
+  // Not about an entry that was already there, however new its file is (an update replaces it); nor about one that runs
+  // once, which is how an ordinary installer finishes after a restart, from the folder for temporary files.
+  if (!item || item.already || / RunOnce\\/.test(item.how || '') || item.badge || item.signedBy || !/^startup entry/.test(item.how || '') || !/\.(exe|scr|com|bat|cmd|vbs|vbe|js|jse|wsf|hta|ps1|dll|jar)$/i.test(item.path)) return null;
   const why = odd(item.path, env);
   if (!why || told.has(item.path.toLowerCase())) return null;
   let born;

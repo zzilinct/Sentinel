@@ -46,6 +46,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm run build:static
+      - run: node desktop/scripts/sync-shared.js   # some checks load the Windows app's own files
       - name: Real QR pictures, from another encoder
         run: |
           python -m pip install --quiet qrcode pillow
@@ -72,6 +73,7 @@ jobs:
         with:
           node-version: '22'
       - run: npm run build:static
+      - run: node desktop/scripts/sync-shared.js   # some checks load the Windows app's own files
       - name: Real QR pictures, from another encoder
         run: |
           python -m pip install --quiet qrcode pillow

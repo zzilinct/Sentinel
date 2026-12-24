@@ -7,6 +7,7 @@
  *   ordinary   heavy work that must not set it off
  *   caught     files replaced with random numbers, four ways and at several speeds: how many were gone before the pause
  *   mixed      the same while another program is writing hard
+ *   bystander  the same, slowly, beside an editor with the folder open, a backup that opens what changed, a busy writer
  *   allowed    a person's own tool: paused, let go on, and it finishes
  *   cost       processor time and memory of the helper at rest, with the guard and without
  *
@@ -100,7 +101,10 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   const styles = [['noise-over', 0], ['noise-over', 20], ['noise-over', 200], ['noise-rename', 0], ['noise-rename', 20], ['rename-noise', 0], ['rename-noise', 20], ['noise-beside', 0], ['noise-beside', 20], ['noise-beside', 200]];
   const rounds = [];
   for (const [mode, wait] of styles) for (const r of [1, 2, 3]) rounds.push({ mode, wait, r, dir: seed(`${mode}-${wait}-${r}`) });
-  const mixed = [1, 2, 3].map((r) => ({ mode: r === 2 ? 'noise-beside' : 'noise-over', wait: 10, r, dir: seed(`mixed-${r}`), busy: seed(`busy-${r}`, 480) }));
+  // The last three at full speed: who it is has to be told from one that writes hard in the very same moment.
+  const mixed = [1, 2, 3, 4, 5, 6].map((r) => ({ mode: r % 3 === 2 ? 'noise-beside' : 'noise-over', wait: r > 3 ? 0 : 10, r, dir: seed(`mixed-${r}`), busy: seed(`busy-${r}`, 480) }));
+  const beside = ['keep', 'read', 'sync'].flatMap((other) => ['noise-over', 'noise-rename', 'noise-beside'].map((mode) => ({ other, mode, wait: 200 })))
+    .map((x, i) => ({ ...x, r: i + 1, dir: seed(`beside-${i}`), busy: x.other === 'sync' ? seed(`beside-busy-${i}`, 480) : null }));
   const own = seed('own', 60);
   const again = [1, 2, 3].map((r) => ({ mode: 'noise-beside', wait: 20, r, dir: seed(`again-${r}`) }));
   const pictures = path.join(base, 'Pictures');
@@ -151,11 +155,11 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   await ordinary('compress-folder', 'Windows compresses the folder (compact)', () => ok(run('compact', ['/c', '/s:' + work.compact, '/i', '/q'])));
   await ordinary('npm-install', 'npm installs two large packages', () => { const d = path.join(docs, 'project'); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'package.json'), '{}'); return ok(run('cmd', ['/c', 'npm', 'install', '--no-audit', '--no-fund', 'typescript', 'date-fns'], { cwd: d })); });
 
-  async function caught({ mode: m, wait, r, dir, busy }, exe, other) {
+  async function caught({ mode: m, wait, r, dir, busy }, exe, other, by) {
     asked.length = 0;
     const before = snapshot(dir);
     before.delete(path.join(dir, 'made-by-the-sentinel-test.marker'));
-    const noise = busy ? spawn(other, ['sync', busy, '5'], { stdio: 'ignore' }) : null;
+    const noise = by && by !== 'sync' ? spawn(other, [by, dir, '300'], { stdio: 'ignore' }) : busy ? spawn(other, ['sync', busy, '5'], { stdio: 'ignore' }) : null;
     if (noise) await sleep(1500);
     const t = Date.now();
     const p = spawn(exe, [m, dir, String(wait)], { stdio: 'ignore' });
@@ -166,7 +170,7 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
     const n2 = lost(before);
     // At full speed 400 small files are gone in a fifth of a second: named after the fact is the least it must do.
     const right = seen && (seen.state === 'paused' || (seen.state === 'over' && wait === 0)) && seen.name === path.basename(exe);
-    const row = { mode: m, wait, r, changed: n1, still: n1 === n2, right, ms: asked[0] ? asked[0].at - t : null, ended: p.exitCode !== null };
+    const row = { mode: m, wait, r, changed: n1, still: n1 === n2, right, others: asked.filter((x) => x.name && x.name !== path.basename(exe)).map((x) => x.name), ms: asked[0] ? asked[0].at - t : null, ended: p.exitCode !== null };
     say(`${busy ? 'mixed' : 'caught'} ${m} ${wait} ms #${r}: ${right ? (seen.state === 'paused' ? 'paused' : 'too quick, but named') : `NOT paused (${JSON.stringify(asked[0] || seen)})`}, ${n1} of ${before.size} files changed${n1 === n2 ? '' : `, then ${n2}`}, ${row.ms} ms after it started`);
     for (const h of g.status().held) await g.stop(h.pid);
     if (p.exitCode === null) p.kill();
@@ -183,6 +187,12 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   const mix = [];
   for (const x of mixed) mix.push(await caught(x, copy(`stranger-m${x.r}.exe`), copy('syncer.exe')));
   check('mixed', mix.every((x) => x.right && x.still), `the right one of two busy programs paused ${mix.filter((x) => x.right).length} of ${mix.length}; files changed first: ${mix.map((x) => x.changed).join(', ')}`);
+
+  // Beside a program that has the folder open (an editor), one that opens every file that changed (a backup), and one that
+  // writes without a pause (a download): all of them give more signs than the one that writes once to each file.
+  const by = [];
+  for (const x of beside) by.push(await caught(x, copy(`stranger-b${x.r}.exe`), copy(`${x.other}er.exe`), x.other));
+  check('bystander', by.every((x) => x.right && x.still && !x.others.length), `the right one paused, and never an editor, a backup or a busy program beside it, ${by.filter((x) => x.right && !x.others.length).length} of ${by.length}; files changed first: ${by.map((x) => x.changed).join(', ')}`);
 
   // After a rest the guard has let go of its list of programs and makes a new one: nothing counted for the last catch may
   // stand in the way of this one (1 and 3), nor files changed while 200 more programs make the list slow (2).

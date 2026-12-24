@@ -244,3 +244,24 @@ test('wired: one default, behind the parent lock, one switch, and plain words', 
   assert.match(page, /mode === 'ransom'\) ransom\(\)/);
   for (const f of ['desktop/src/ransomguard.js', 'desktop/src/ransomguard.cs', 'desktop/src/oddstartup.js', 'desktop/src/pages/guard-page.js']) assert.ok(!read(f).includes('\u2014'), f);
 });
+
+test('at full speed it is decided sooner only when one program alone fits, over as many files as ever', { skip: process.platform !== 'win32' }, (t) => {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), 'ransom-cs-'));
+  t.after(() => fs.rmSync(out, { recursive: true, force: true }));
+  // Only the rule is called: nothing is watched and nothing is paused.
+  fs.writeFileSync(path.join(out, 'ask.cs'), `static class A { static void Main() {
+    foreach (int[] x in new int[][] { new int[]{4,1,6}, new int[]{3,1,6}, new int[]{4,2,6}, new int[]{9,2,11}, new int[]{9,0,11}, new int[]{9,2,12}, new int[]{0,0,12} })
+      System.Console.Write(SB.Ransom.Enough(x[0], x[1], x[2]) ? "1" : "0"); } }`);
+  const run = require('child_process').spawnSync;
+  const exe = path.join(out, 'ask.exe');
+  const made = run(path.join(process.env.windir, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'), ['/nologo', `/out:${exe}`, path.join(out, 'ask.cs'), path.join(__dirname, '..', 'desktop', 'src', 'ransomguard.cs')], { encoding: 'utf8', windowsHide: true });
+  assert.equal(made.status, 0, made.stdout);
+  assert.equal(run(exe, { encoding: 'utf8', windowsHide: true }).stdout, '1000011');
+  assert.doesNotMatch(read('desktop/src/ransomguard.cs'), /Who\(Dir\(/, 'having the folder open is no sign');
+  assert.match(read('desktop/src/ransomguard.cs'), /RemoveAll\(p => !\(p\.credit >= 2 && p\.credit >= steps - 1\)/, 'one that wrote at every damaged file is never ruled out by a busier one');
+  // What counts as damage and who can be paused for it are as they were.
+  const src = read('desktop/src/ransomguard.cs');
+  assert.match(src, /const int Need = 6, Decoy = 4;/);
+  assert.match(src, /mix >= 0\.87 \* Math\.Log/);
+  assert.match(src, /p\.hits >= 2 \|\| \(\(long\)wrote >= Math\.Max\(steps - 2, Math\.Min\(4, when\.Count - 2\)\) && p\.credit >= 2\)/);
+});
