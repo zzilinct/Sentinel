@@ -122,7 +122,7 @@ test('the committed second sample is whole and shares no name with the first', {
   const second = loadSecond();
   const first = new Set(loadDomains());
   assert.equal(second.filter((s) => s.group === 'random').length, 10000);
-  assert.equal(second.filter((s) => s.group === 'brand').length, 10000);
-  assert.equal(new Set(second.map((s) => s.domain)).size, 20000);
+  assert.equal(second.filter((s) => s.group === 'brand').length, 2200);
+  assert.equal(new Set(second.map((s) => s.domain)).size, 12200);
   assert.equal(second.filter((s) => first.has(s.domain)).length, 0);
 });

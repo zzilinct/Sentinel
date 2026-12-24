@@ -21,7 +21,7 @@
  *   node scripts/fpgate/sample.js --second --csv majestic_million.csv --date "<list date>"
  *
  * The second sample (fresh.txt.gz, scored by scripts/fpgate/fresh.js), because the first has been read and rules were
- * written after reading it. No name is in both. Half is drawn at random by rank band, half is names containing a brand.
+ * written after reading it. No name is in both. One group is drawn at random by rank band, the other is names containing a brand.
  * Packed, so that a search through the repository does not show its names. Never drawn over: it is frozen once made.
  */
 const fs = require('fs');
@@ -44,7 +44,9 @@ const BRAND_LIKE = 3000;
 // The second sample. The first took every name of ranks 1 to 1000, so there is no such band here.
 const SECOND_SEED = 20261224;
 const SECOND_BANDS = [[1001, 10000, 2500], [10001, 100000, 3000], [100001, 1000000, 4500]];
-const SECOND_BRAND = 10000;
+// All but a handful of the brand-like names the first sample left: the whole ranking holds only some 5,000. A third
+// sample of them needs another source.
+const SECOND_BRAND = 2200;
 
 function rng(seed) {
   let a = seed >>> 0;
