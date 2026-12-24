@@ -1,29 +1,36 @@
 {
-  "version": "1.23.1",
+  "version": "1.23.2",
   "model": "Argus",
-  "summary": "The ransomware guard names the right program",
+  "summary": "Fewer false warnings, and ransomware is caught sooner",
   "groups": [
     {
       "title": "Windows app, viruses",
       "items": [
-        "Sentinel could pause the wrong program when ransomware ran beside another program that had the folder open. Now it names the right one, and loses fewer files.",
-        "Defense looks at more places where programs start with Windows, including the Startup folder for all users.",
-        "It reads what a startup entry really runs. A folder is no longer skipped just because it has the name of a system folder.",
-        "A startup entry that was there before is never called new. Sentinel does not change what starts with Windows on its own."
+        "Beside another busy program, ransomware is caught sooner and fewer files are lost.",
+        "Defense now also looks at scheduled tasks that Windows runs by itself.",
+        "A startup command that hides what it does is pointed out once.",
+        "A startup entry added while Defense was already looking is now looked at right after."
+      ]
+    },
+    {
+      "title": "Scam checks",
+      "items": [
+        "A site whose name only looks like a brand gets a note that says why, not a warning, while nothing else is wrong.",
+        "More sites that belong to well-known brands are recognised as theirs.",
+        "A brand or bank name joined to a payment word is now Suspicious."
       ]
     },
     {
       "title": "Live scanning",
       "items": [
-        "Google results that share a shortened address each keep a mark of their own.",
-        "Marks stand the same small distance from every title.",
-        "The corner mask rests above the buttons that pages keep in their corners."
+        "Marks and warnings stay visible when Windows' animation effects are switched off while Sentinel runs.",
+        "The browser companion draws its marks inside the page, on search results and on emails, so they move with it. Email marks are off until you switch them on."
       ]
     },
     {
-      "title": "App",
+      "title": "Website",
       "items": [
-        "The top of the Overview holds together at every window width."
+        "The home page is shorter and makes each point once. Common questions moved to Pricing."
       ]
     }
   ]
