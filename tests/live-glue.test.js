@@ -460,6 +460,20 @@ test('the rows the search box stands in are never copied, and say nothing about 
   assert.match(s, /\$top = if \(\$still -or -not \$banded\) \{ BarBottom \}/, 'known before the first copy');
 });
 
+test('a look that cannot be lined up does not cancel the wait before the next one', WINDOWS, () => {
+  const out = reader(`
+    $n = [Reflection.BindingFlags]'NonPublic,Static'; $r = New-Object Random 3
+    $wake = [Glide].GetField('wake', $n).GetValue($null)
+    function Band { [int[]](1..600 | ForEach-Object { $r.Next(0, 90000) }) }
+    $self = [Glide].GetField('self', $n); if ($self) { $self.SetValue($null, [System.Threading.Thread]::CurrentThread) }
+    [Glide]::Poke(700); [void]$wake.WaitOne(0); $until = [Glide]::Until; Start-Sleep -Milliseconds 350
+    [Glide]::Look((Band), 0, 0); [Glide]::Look((Band), 0, 0)
+    "$($wake.WaitOne(0)) $([Glide]::Until -gt $until)"
+    if ($self) { $self.SetValue($null, $null) }
+    [Glide]::Poke(700); "$($wake.WaitOne(0))"`);
+  assert.deepEqual(out, ['False True', 'True'], 'watched for longer, and still paced; anyone else wakes it');
+});
+
 test('a wheel turned beside the message list or the page is not taken for a scroll of it', WINDOWS, () => {
   const at = (x, y) => `[Wheel]::Turns(${x}, ${y})`;
   const out = reader(`

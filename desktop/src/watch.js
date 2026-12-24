@@ -287,7 +287,8 @@ public class Glide {
     if (Math.Abs(at - Total) <= 2 || !split && Environment.TickCount - LastMove <= 90) lone = false;
     Poke(450);
   }
-  static void Watch(int ms) { int u = Environment.TickCount + ms; if (u - Until > 0) Until = u; wake.Set(); }
+  static void Watch(int ms) { int u = Environment.TickCount + ms; if (u - Until > 0) Until = u; if (System.Threading.Thread.CurrentThread != self) wake.Set(); }
+  static System.Threading.Thread self;   // the one that looks: it wakes nobody by asking for more time, or it never waits
   public static void Region(int x, int y, int w, int h) { lock (gate) { rx = x; ry = y; rw = Math.Max(0, w); rh = Math.Max(0, h); } }
   // Where the page shows from: the lower edge of the bar that stays at its top, as a row of the screen; -1 when nothing has
   // moved yet to tell it by, or when it is not to be learned (a message list has its own box). A bar that comes or grows
@@ -473,6 +474,7 @@ public class Glide {
     }
   }
   static void Run() {
+    self = System.Threading.Thread.CurrentThread;
     System.Drawing.Bitmap bmp = null; System.Drawing.Graphics g = null; int bw = 0, bh = 0;
     bool fast = false;
     var clock = System.Diagnostics.Stopwatch.StartNew();
