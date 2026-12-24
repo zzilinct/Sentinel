@@ -215,7 +215,7 @@ public static class Front {
     }
   }
 }
-// The Run keys (HKCU and HKLM) where programs ask to start with Windows: Windows says the moment either changes, so
+// The Run and RunOnce keys where programs ask to start with Windows: Windows says the moment one changes, so
 // defense no longer starts reg.exe every minute to look. Read only: nothing is ever written to them from here.
 public static class RunKeys {
   [DllImport("advapi32.dll", CharSet = CharSet.Unicode)] static extern int RegOpenKeyExW(UIntPtr hive, string sub, int opt, int sam, out IntPtr key);
@@ -230,17 +230,20 @@ public static class RunKeys {
   static void Tell(string s) { said = s; Clip.Say(s); }
   static void Run() {
     try {
-      UIntPtr[] hives = new UIntPtr[] { new UIntPtr(0x80000001u), new UIntPtr(0x80000002u) };
-      IntPtr[] keys = new IntPtr[2]; AutoResetEvent[] evs = new AutoResetEvent[2]; int n = 0;
-      for (int i = 0; i < 2; i++) {
+      UIntPtr me = new UIntPtr(0x80000001u), all = new UIntPtr(0x80000002u);
+      UIntPtr[] hives = new UIntPtr[] { me, all, all, me, all, all };
+      string run = "Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Run", run32 = "Software\\\\WOW6432Node\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Run";
+      string[] subs = new string[] { run, run, run32, run + "Once", run + "Once", run32 + "Once" };
+      IntPtr[] keys = new IntPtr[6]; AutoResetEvent[] evs = new AutoResetEvent[6]; int n = 0;
+      for (int i = 0; i < 6; i++) {
         IntPtr k;
-        if (RegOpenKeyExW(hives[i], "Software\\\\Microsoft\\\\Windows\\\\CurrentVersion\\\\Run", 0, 0x20019, out k) != 0) continue;
+        if (RegOpenKeyExW(hives[i], subs[i], 0, 0x20019, out k) != 0) continue;
         AutoResetEvent e = new AutoResetEvent(false);
         if (Arm(k, e)) { keys[n] = k; evs[n] = e; n++; }
       }
       if (n == 0) { Tell("runkeys:off"); return; }
       AutoResetEvent[] waits = new AutoResetEvent[n]; Array.Copy(evs, waits, n);
-      Tell(n == 2 ? "runkeys:on" : "runkeys:on|partial");
+      Tell(n == 6 ? "runkeys:on" : "runkeys:on|partial");
       while (true) {
         int i = WaitHandle.WaitAny(waits);
         if (!Arm(keys[i], waits[i])) { Tell("runkeys:off"); return; }

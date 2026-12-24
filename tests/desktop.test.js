@@ -438,15 +438,15 @@ test('defense: a startup program with proof is reported, never changed: the pers
 
 test('defense: a partly checked startup entry is looked at again only when it changes, not on every Run key change', async () => {
   const box = sandbox();
-  const appdata = process.env.APPDATA;
+  const { APPDATA: appdata, ProgramData: programs } = process.env;
   try {
-    process.env.APPDATA = path.join(box.dir, 'Roaming');   // no Startup folder: only the two Run values below
+    process.env.APPDATA = path.join(box.dir, 'Roaming'); process.env.ProgramData = path.join(box.dir, 'ProgramData');   // no Startup folder: only the two Run values below
     const macros = box.file('MyMacros.exe', fakeStealerExe());
     const clock = box.file('Clock.exe', Buffer.from('MZ a small clock program'));
-    let asked = 0;
+    let asked = 0; const doubts = [];
     defense._test.configure({
       dataDir: path.join(box.dir, 'data'), quarantineDir: path.join(box.dir, 'data', 'quarantine'), downloads: path.join(box.dir, 'dl'),
-      enabled: () => true, api: async () => ({ known: false }), onThreat: (t) => box.threats.push(t),
+      enabled: () => true, api: async () => ({ known: false }), onThreat: (t) => box.threats.push(t), onOldDoubts: (d) => doubts.push(d.map((x) => x.name)),
       // Windows did not answer, so each file is only partly checked.
       systemScan: async () => { asked++; return 'unavailable'; },
       readRunKeys: async () => [`\r\nHKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    MyMacros    REG_SZ    "${macros}"\r\n    Clock    REG_SZ    "${clock}" --tray\r\n`, '']
@@ -460,9 +460,9 @@ test('defense: a partly checked startup entry is looked at again only when it ch
     await defense._test.checkPersistence();
     assert.equal(asked, 3, 'only the one whose file changed is looked at again');
     assert.equal(defense.ledger().filter((e) => e.name === 'MyMacros.exe').length, 1, 'one line for it');
-    assert.equal(box.threats.length, 1, 'told once');
+    assert.deepEqual([doubts, box.threats.length], [[['MyMacros.exe']], 0], 'it was there before Sentinel looked: told once, as a doubt about an old entry');
   } finally {
-    process.env.APPDATA = appdata;
+    process.env.APPDATA = appdata; process.env.ProgramData = programs;
     defense._test.setSigner(null);
     fs.rmSync(box.dir, { recursive: true, force: true });
   }
@@ -499,9 +499,9 @@ test('defense: the ledger never holds the same line twice, and duplicates alread
 
 test('defense: a file that appears in the Startup folder is a startup entry, never quarantined on its own', async () => {
   const box = sandbox();
-  const appdata = process.env.APPDATA;
+  const { APPDATA: appdata, ProgramData: programs } = process.env;
   try {
-    process.env.APPDATA = path.join(box.dir, 'Roaming');
+    process.env.APPDATA = path.join(box.dir, 'Roaming'); process.env.ProgramData = path.join(box.dir, 'ProgramData');
     const startup = path.join(process.env.APPDATA, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
     fs.mkdirSync(startup, { recursive: true });
     const lnk = path.join(startup, 'Helper.exe');
@@ -512,7 +512,7 @@ test('defense: a file that appears in the Startup folder is a startup entry, nev
     assert.ok(fs.existsSync(lnk), 'still in the Startup folder');
     assert.equal(defense.ledger().find((e) => e.name === 'Helper.exe').kind, 'suspect');
   } finally {
-    process.env.APPDATA = appdata;
+    process.env.APPDATA = appdata; process.env.ProgramData = programs;
     defense._test.setSigner(null);
     fs.rmSync(box.dir, { recursive: true, force: true });
   }

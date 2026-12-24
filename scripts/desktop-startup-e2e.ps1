@@ -34,6 +34,11 @@ $apps = @(
 # Added after Sentinel is watching, so the change itself is what it hears.
 $late = @{ Name = 'com.squirrel.slack.slack'; Exe = "$env:LOCALAPPDATA\slack\Update.exe"; Args = '--processStart "slack.exe" --process-start-args "--startup"' }
 $lnkExe = "$env:LOCALAPPDATA\GitHubDesktop\Update.exe"
+# A small script started by Windows' script host, named without quotes though its folder has a space, and one a shortcut
+# hands to the same host: Defense reads the scripts, not only wscript.exe.
+$notes = "$env:APPDATA\My notes\start.vbs"; $notes2 = "$env:APPDATA\My notes\second.vbs"
+New-Item -ItemType Directory -Force (Split-Path $notes) | Out-Null
+Set-Content $notes "' Nothing to do yet." -Encoding ascii; Set-Content $notes2 "' Nothing to do here either." -Encoding ascii
 function Place($app) {
   New-Item -ItemType Directory -Force (Split-Path $app.Exe) | Out-Null
   Copy-Item $signed $app.Exe -Force
@@ -43,11 +48,21 @@ function Shortcut($path, $target, $arguments) {
   $s = (New-Object -ComObject WScript.Shell).CreateShortcut($path); $s.TargetPath = $target; $s.Arguments = $arguments; $s.Save()
 }
 foreach ($a in $apps) { Place $a }
+Set-ItemProperty -Path $run -Name 'Notes' -Value "$env:SystemRoot\System32\wscript.exe $notes //B"
 $set = @($apps | Where-Object { (Get-ItemProperty $run -ErrorAction SilentlyContinue).($_.Name) })
 Check 'entries-set' ($set.Count -eq $apps.Count) "Run values written before Sentinel is installed: $($set.Count) of $($apps.Count)"
 New-Item -ItemType Directory -Force (Split-Path $lnkExe) | Out-Null
 Copy-Item $signed $lnkExe -Force
 Shortcut "$startup\GitHub Desktop.lnk" $lnkExe '--processStart GitHubDesktop.exe'
+# For every account: the Run key 32-bit programs get, and the Startup folder all users share.
+$every = "$env:PUBLIC\Every\tray.exe"; $every2 = "$env:PUBLIC\Every\tray2.exe"
+New-Item -ItemType Directory -Force (Split-Path $every) | Out-Null
+Copy-Item $signed $every -Force; Copy-Item $signed $every2 -Force
+$run32 = 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'
+if (-not (Test-Path $run32)) { New-Item -Path $run32 | Out-Null }
+Set-ItemProperty -Path $run32 -Name 'Every tray' -Value "`"$every`" -silent"
+Shortcut "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\Every tray 2.lnk" $every2 '-silent'
+Shortcut "$startup\Notes.lnk" "$env:SystemRoot\System32\wscript.exe" "`"$notes2`" //B"
 Register-ScheduledTask -TaskName 'Discord Update Check' -Action (New-ScheduledTaskAction -Execute "$env:LOCALAPPDATA\Discord\Update.exe" -Argument '--checkForUpdate') -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Force | Out-Null
 
 # What everything is before Sentinel: compared at the end.
@@ -94,8 +109,9 @@ $heard = Until 120 { (Get-Content $log -Raw -ErrorAction SilentlyContinue) -matc
 Start-Sleep 20
 
 $vetted = Get-Content "$data\defense-vetted.json" -Raw -ErrorAction SilentlyContinue
-$looked = @(@($apps + $late) | ForEach-Object { $_.Exe } | Where-Object { $vetted -and $vetted.ToLower().Contains($_.ToLower().Replace('\', '\\')) })
-Check 'looked-at' ($looked.Count -eq ($apps.Count + 1)) "programs Defense read and found clean: $($looked.Count) of $($apps.Count + 1) ($($looked -join ', '))"
+$all = @(@($apps + $late) | ForEach-Object { $_.Exe }) + $lnkExe + $notes + $notes2 + $every + $every2
+$looked = @($all | Where-Object { $vetted -and $vetted.ToLower().Contains($_.ToLower().Replace('\', '\\')) })
+Check 'looked-at' ($looked.Count -eq $all.Count) "files Defense read and found clean, two scripts and a shortcut's target among them: $($looked.Count) of $($all.Count) ($($looked -join ', '))"
 Check 'heard-new-entry' $heard 'the Slack entry added while Sentinel ran was noticed'
 
 $after = Snapshot
@@ -105,7 +121,7 @@ Check 'untouched' ($changed.Count -eq 0) "every Run value, Startup shortcut, pro
 $ledger = @()
 try { $ledger = @(Get-Content "$data\defense.json" -Raw | ConvertFrom-Json) } catch { }
 $alarms = @($ledger | Where-Object { $_.kind -in 'threat', 'suspect', 'noted' -and $_.name -ne 'MacroHelper.exe' })
-Check 'nothing-alarming' ($alarms.Count -eq 0) "Defense entries about the six apps: $($alarms.Count) $(($alarms | ForEach-Object { "$($_.kind) $($_.name): $($_.label)" }) -join '; ')"
+Check 'nothing-alarming' ($alarms.Count -eq 0) "Defense entries about the six apps and the two scripts: $($alarms.Count) $(($alarms | ForEach-Object { "$($_.kind) $($_.name): $($_.label)" }) -join '; ')"
 $h = @($ledger | Where-Object { $_.name -eq 'MacroHelper.exe' })
 Check 'startup-arrival-left' ((Test-Path $helper) -and -not ($h | Where-Object { $_.quarantined -or $_.kind -eq 'threat' })) "the helper that appeared in the Startup folder is still there: $(Test-Path $helper); Defense said: $(($h | ForEach-Object { "$($_.kind) $($_.label): $(($_.actions | ForEach-Object { $_.did }) -join ', ')" }) -join '; ')"
 $text = Get-Content $log -Raw -ErrorAction SilentlyContinue

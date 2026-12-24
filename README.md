@@ -149,7 +149,9 @@ add-on involved:
   It cannot pause a program running as administrator, and some files are lost
   before it is sure.
 - **Defense.** `desktop/src/defense.js` watches Downloads, Desktop, Startup and
-  the browsers' save folders, plus the Run keys. A dangerous new program is quarantined
+  the browsers' save folders, plus the Run keys: the program an entry starts, a
+  shortcut's target, and the file a script host is told to open
+  (`desktop/src/startupentry.js`). A dangerous new program is quarantined
   at once (a move, reversible) and any process running from it is ended. What
   starts with Windows is changed only when the person says so. No kernel driver: it runs beside
   the system antivirus. Malware-side tests run in the `sentinel-lab`
