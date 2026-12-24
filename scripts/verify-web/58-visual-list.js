@@ -121,8 +121,9 @@ async function audit(items, sweep, phone, dark, bottomBar) {
     for (let k = 0; k < 15 && o < (it.op || 0.5); k++) { if (k) await new Promise((r) => setTimeout(r, 100)); o = 1; for (let p = e; p && p.nodeType === 1; p = p.parentElement) o *= Number(getComputedStyle(p).opacity); }
     if (o < (it.op || 0.5)) return `transparent (opacity ${o.toFixed(2)})`;
     if (e.matches('input[placeholder]') && e.clientWidth > 20) {
-      const cs = getComputedStyle(e); const g = document.createElement('canvas').getContext('2d');
-      g.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+      // The hint's own type: the check box is typed in mono, and its hint is drawn in the narrower sans.
+      const cs = getComputedStyle(e); const hs = getComputedStyle(e, '::placeholder'); const g = document.createElement('canvas').getContext('2d');
+      g.font = `${hs.fontStyle} ${hs.fontWeight} ${hs.fontSize} ${hs.fontFamily}`;
       const room = e.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); const need = g.measureText(e.placeholder).width;
       if (need > room + 1) return `its hint is cut ("${e.placeholder}" needs ${Math.round(need)} of ${Math.round(room)} px)`;
     }
