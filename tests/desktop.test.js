@@ -57,7 +57,7 @@ test('the reader only works on a browser that is in front and in use, and reads 
   // And a box's own label on a page the app flagged ("Did you type anything?"): is it made for a card number.
   const flagBlock = s.indexOf('# The flagged page: another site');
   const flagEnd = s.indexOf('$isPrivate = $title -match $private');
-  const allowed = (i) => i > mailBlock || (i > searchBlock && i < mailBlock) || (i > flagBlock && i < flagEnd) || /\$wordCache\.Add\(\$A::$|\$c\.GetCachedPropertyValue\(\$A::$/.test(s.slice(Math.max(0, i - 60), i)) || s.slice(Math.max(0, i - 80), i).includes('$cache.Add($VP::ValueProperty);') || s.slice(Math.max(0, i - 60), i).includes('$editCache.Add($A::IsPasswordProperty);');
+  const allowed = (i) => i > mailBlock || (i > searchBlock && i < mailBlock) || (i > flagBlock && i < flagEnd) || /\$wordCache\.Add\(\$A::$|\$c\.GetCachedPropertyValue\(\$A::$/.test(s.slice(Math.max(0, i - 60), i)) || s.slice(Math.max(0, i - 80), i).includes('$linkCache.Add($VP::ValueProperty);') || s.slice(Math.max(0, i - 60), i).includes('$editCache.Add($A::IsPasswordProperty);');
   assert.ok(flagBlock > 0 && flagEnd > flagBlock);
   assert.ok(names.every(allowed), 'names are read only for a webmail inbox, a results page\'s links and a flagged page\'s boxes');
   // Private windows are recognised by their title, in many languages. No \b: .NET's word boundary sits after an

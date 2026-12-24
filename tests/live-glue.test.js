@@ -311,6 +311,82 @@ test('rows waiting outside the list are checked after those on screen, and count
   assert.equal(marks.filter((x) => x.badge).length, 0);
 });
 
+test('a result read before it is in view is not counted in the corner until it scrolls in', () => {
+  const o = overlaySandbox();
+  const rows = [0, 1, 2, 3].map((i) => ({ k: `r${i}`, x: 88, y: 100 + i * 100, w: 300, h: 27, badge: i === 3 ? 'red' : null, kind: 'scam', label: '', reason: '', ahead: i > 1 }));
+  o.send('overlay:page', { host: 'duckduckgo.com', search: true });
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: rows, clip: { top: 80, bottom: 280 } });
+  o.run(200);
+  const before = o.words();
+  assert.doesNotMatch(before, /flagged/, before);
+  o.send('overlay:marks', { epoch: 2, p: -200, rest: true, marks: rows.map((r) => ({ ...r, y: r.y - 200 })), clip: { top: 80, bottom: 280 } });
+  o.run(600);
+  assert.match(o.words(), /1 flagged/);
+});
+
+test('results: only links in view, or in the results\' column up to one screen away, are asked for their address and words', WINDOWS, () => {
+  const from = script.indexOf('    $list = New-Object System.Collections.ArrayList\n    # While the page moves, what lies over');
+  const loops = script.slice(from, script.indexOf('    $sw.Stop(); $readMs', from));
+  assert.ok(from > 0);
+  const out = reader(`
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+    $A = [System.Windows.Automation.AutomationElement]; $VP = [System.Windows.Automation.ValuePattern]
+    $asked = New-Object System.Collections.ArrayList; $linkCache = 'address and words'; $hidden = @{}
+    ${fn('Column')}${fn('Next')}
+    function Resting { $true }; function BarBottom { 80 }; function Covered { $false }; function TitleReach { 200 }
+    function Link($i, $x, $y) {
+      $o = New-Object PSObject -Property @{ i = $i; hidden = ($y -lt 60 -or $y -ge 680); at = (New-Object System.Windows.Rect $x, $y, 300, 27) }
+      $o | Add-Member ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::IsOffscreenProperty) { $this.hidden } elseif ($p -eq $A::BoundingRectangleProperty) { $this.at } else { throw 'its address or words came unasked' } }
+      $o | Add-Member -PassThru ScriptMethod GetUpdatedCache { param($c)
+        [void]$asked.Add($this.i)
+        New-Object PSObject -Property @{ i = $this.i; at = $this.at } | Add-Member -PassThru ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::BoundingRectangleProperty) { $this.at } elseif ($p -eq $VP::ValueProperty) { "https://site$($this.i).example/" } else { "Title $($this.i)" } } }
+    }
+    $r = New-Object System.Windows.Rect 0, 80, 1024, 600; $sw = [Diagnostics.Stopwatch]::StartNew()
+    # A result every 100 px down a long page, 6 of them in view; a rail and a hidden menu at another left edge.
+    $found = @(0..59 | ForEach-Object { Link $_ 88 (100 + ($_ - 30) * 100) }) + @(0..4 | ForEach-Object { Link (900 + $_) 600 (700 + $_ * 30) })
+    ${loops}
+    "$(($list | ForEach-Object { $_.u -replace '\\D' }) -join ',') | $(($ahead | ForEach-Object { $_.u -replace '\\D' }) -join ',')"
+    "$($asked -join ',')"
+    "$($fn) $(@($ahead | Where-Object { $_.a -eq 1 -and $_.n -and $_.tw -eq 200 }).Count)"`);
+  assert.deepEqual(out, ['30,31,32,33,34,35 | 24,25,26,27,28,29,36,37,38,39,40,41', '30,31,32,33,34,35,24,25,26,27,28,29,36,37,38,39,40,41', 'Title 33 12'],
+    'those in view first, six above and six below of 65, and the page is followed by one in view');
+  assert.doesNotMatch(script, /\$cache\.Add\(\$(VP|A)::(Value|Name)Property\)/);
+});
+
+test('results just out of view get their marks ready after those in view, with no registry asked, nothing counted, and no minute of their own', async () => {
+  const file = path.join(__dirname, '../desktop/src/watch.js');
+  const m = new (require('module'))(file, module);
+  m.filename = file; m.paths = module.paths;
+  m._compile(`${fs.readFileSync(file, 'utf8')}\nmodule.exports = { onLinks, use: (o) => { opts = o; }, counts: () => state.counts };`, file);
+  const asked = [], said = [], now = Date.now;
+  let clock = 30 * 60000 + 5000;
+  Date.now = () => clock;
+  try {
+    m.exports.use({ log() {}, settings: () => ({}), onMarks: (p) => said.push(p), api: async (_url, body) => {
+      asked.push({ hosts: body.urls.map((u) => new URL(u).hostname).join(), ahead: body.ahead === true, quick: body.quick === true });
+      return { mode: 'fast', byUrl: Object.fromEntries(body.urls.map((u) => [u, { overall: { badge: /bad/.test(u) ? 'red' : null, label: 'x' }, threats: {}, reasons: [] }])) };
+    } });
+    const names = ['one', 'two', 'three', 'bad', 'five', 'six'];
+    // Two in view, the rest below; read again after a scroll of `at` px.
+    const read = (at, upTo = 6) => ({ for: 'https://duckduckgo.com/?q=x', p: at, rest: 1, clip: { top: 100, bottom: 300 }, room: [-at, 2000 + at], links: names.slice(0, upTo).map((n, i) => ({ u: `https://${n}.example/`, x: 88, y: 100 + i * 100 + at, w: 300, h: 27, n, ...(100 + i * 100 + at >= 300 || 100 + i * 100 + at < 100 ? { a: 1 } : {}) })) });
+    await m.exports.onLinks(read(0, 4));
+    assert.deepEqual(asked, [{ hosts: 'one.example,two.example', ahead: false, quick: false }, { hosts: 'three.example,bad.example', ahead: true, quick: true }]);
+    assert.deepEqual(m.exports.counts(), { checked: 2, flagged: 0 });
+    assert.equal(said[0].checking, 2);
+    assert.deepEqual(said.at(-1).marks.map((x) => [x.y, x.badge, x.ahead]), [[100, null, false], [200, null, false], [300, null, true], [400, 'red', true]]);
+    // A minute later, nothing new in view: those now just outside are not asked about, or they would use a minute of their own.
+    clock += 60000; asked.length = 0;
+    await m.exports.onLinks(read(0));
+    assert.deepEqual(asked, []);
+    // Scrolled in: shown at once, and checked and counted as any other, which is what uses the minute, now as before.
+    said.length = 0;
+    await m.exports.onLinks(read(-200));
+    assert.equal(said[0].marks.find((x) => x.y === 200).badge, 'red', 'the mark was ready');
+    assert.deepEqual(asked, [{ hosts: 'three.example,bad.example', ahead: false, quick: false }, { hosts: 'five.example,six.example', ahead: true, quick: true }]);
+    assert.deepEqual(m.exports.counts(), { checked: 4, flagged: 1 });
+  } finally { Date.now = now; }
+});
+
 test('a mark made ready outside the list stays under its edge, uncounted and without a tip, until its row scrolls in', () => {
   const o = overlaySandbox();
   const rows = Array.from({ length: 24 }, (_, i) => ({ k: `m${i}`, row: true, x: 0, y: 100 + i * ROW, w: 800, h: ROW, badge: SCAM.has(i) ? 'red' : null, kind: 'scam', label: '', reason: '' }));
@@ -493,8 +569,9 @@ test('on a screen at 150% every place the reader says reaches the marks in the o
   Module._load = (req, ...rest) => (req === 'electron' ? electron : load(req, ...rest));
   try { overlay = require(file); } finally { Module._load = load; delete require.cache[file]; }
   overlay.setWindow({ x: 300, y: 150, w: 1500, h: 900, browser: 'chrome', private: false });
-  overlay.setMarks({ marks: [{ x: 450, y: 300, w: 900, h: 60, row: true, badge: 'red' }], epoch: 1, p: -600, rest: true, clip: { top: 240, bottom: 1050 }, ends: '11', room: { up: 600, down: 3000 } });
+  overlay.setMarks({ marks: [{ x: 450, y: 300, w: 900, h: 60, row: true, badge: 'red' }, { x: 450, y: 1200, w: 900, h: 40, ahead: true, badge: 'red' }], epoch: 1, p: -600, rest: true, clip: { top: 240, bottom: 1050 }, ends: '11', room: { up: 600, down: 3000 } });
   const m = sent['overlay:marks'];
+  assert.deepEqual(m.marks.map((x) => x.ahead), [false, true]);
   assert.deepEqual([m.marks[0].x, m.marks[0].y, m.marks[0].w, m.marks[0].h], [100, 100, 600, 40]);
   assert.deepEqual([m.p, m.room, m.clip], [-400, { up: 400, down: 2000 }, { top: 60, bottom: 600 }]);
   overlay.pixels({ dy: -30, p: -630, t: 5, took: 1, top: 255 });

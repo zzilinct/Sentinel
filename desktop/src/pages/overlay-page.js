@@ -760,7 +760,8 @@
     document.documentElement.style.setProperty('--clip', c ? 'inset(' + Math.max(0, snap(c.top)) + 'px 0 ' + Math.max(0, snap(window.innerHeight - c.bottom)) + 'px 0)' : 'none');
   }
   function shows(y) { return !clip || (y >= clip.top && y <= clip.bottom); }
-  function inView(m) { return !m.row || shows(m.y + m.h / 2 + shiftY); }
+  // A message counts once its row shows, and so does a result that was read before it was in view.
+  function inView(m) { return !(m.row || m.ahead) || shows(m.y + m.h / 2 + shiftY); }
   // Marks beside links changed in Settings: the marks on screen now follow it at once, without waiting for a read.
   api.on('overlay:level', function (p) { marksLevel = (p && p.marks) || 'all'; place(current, true); });
   api.on('overlay:marks', function (p) {

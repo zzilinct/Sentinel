@@ -181,7 +181,7 @@ test('privacy page: no third-party script, style or font on the website', () => 
 
 // The policy's own words and the date at its top move together: section 11 promises the date changes with the policy.
 // Changed privacy.html? Set "last updated" to today, then put the new date and fingerprint (printed below) here.
-const POLICY = { date: '24 December 2026', fingerprint: '49c5df4672c52039' };
+const POLICY = { date: '24 December 2026', fingerprint: '9808503c5ca950c9' };
 test('privacy page: its "last updated" date was set the last time its words changed', () => {
   const html = read('web/privacy.html').replace(/\r\n/g, '\n');
   const date = (/last updated (\d{1,2} [A-Z][a-z]+ \d{4})/.exec(html) || [])[1];
@@ -226,4 +226,19 @@ test('privacy: the strip that measures scrolling is copied where and as often as
     assert.match(text, /about (eight|8) times a second, once a second when nobody touches the mouse or keyboard, and up to about 100 times a second/);
     assert.match(text, /search box stands? (in )?are left out/);
   }
+});
+
+test('privacy: the results read outside the screen are the ones the policy, the map and Settings name, no more', () => {
+  const next = /function Next\([\s\S]*?\n\}/.exec(read('desktop/src/watch.js').replace(/\r\n/g, '\n'))[0];
+  // One height of the page area each way, in the results' own column. If this changes, so must every sentence below.
+  assert.match(next, /\[Math\]::Abs\(\$b\.X - \$x\) -gt 2/);
+  assert.match(next, /\$b\.Bottom -gt \$r\.Top - \$r\.Height\)/);
+  assert.match(next, /\$b\.Top -lt \$r\.Bottom \+ \$r\.Height\)/);
+  for (const f of ['web/privacy.html', 'docs/privacy-map.md']) {
+    const text = read(f).replace(/\s+/g, ' ');
+    assert.match(text, /the page has already loaded in the same column up to one screen above and below/, f);
+    assert.match(text, /results further away are not read/, f);
+    assert.match(text, /no registry is asked about/, f);
+  }
+  assert.match(read('web/assets/js/app/settings.js'), /for the results on screen and those already loaded just above and below/);
 });

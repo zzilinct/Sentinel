@@ -247,6 +247,7 @@ function setMarks({ marks, checking, epoch, p, rest, clip, ends, room }) {
     reason: m.reason || '',
     pending: Boolean(m.pending),
     row: Boolean(m.row),
+    ahead: Boolean(m.ahead),
     tw: m.row ? 0 : m.tw > 0 ? m.tw / scale : titleWidth(m.title, m.w / scale, m.h / scale, marks.some((o) => o !== m && o.x === m.x && o.w === m.w && o.title !== m.title)),
     k: String(m.k || '').slice(0, 24)
   }));

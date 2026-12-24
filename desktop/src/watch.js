@@ -11,7 +11,9 @@
  *   - where the page sits on screen  -> so the overlay (overlay.js) can put the
  *                                       gold line, the corner mask and the marks
  *                                       exactly over it
- *   - on a search results page, which links are on screen and where
+ *   - on a search results page, which links are on screen and where, and those
+ *     the page already holds in the results' column up to one screen above and
+ *     below
  *                                    -> each one is checked and gets its mark
  *   - in a Gmail or Outlook inbox, the message rows as the inbox shows them
  *     (sender, subject, preview) and where: those on screen, and those the page
@@ -550,8 +552,13 @@ function Words($row, $b) {
 $mail = '^https://(mail\.google\.com/mail/|outlook\.live\.com/mail/|outlook\.office(365)?\.com/mail/)'
 $mailDigest = [Security.Cryptography.SHA256]::Create()
 $cache = New-Object System.Windows.Automation.CacheRequest
-$cache.Add($A::BoundingRectangleProperty); $cache.Add($A::IsOffscreenProperty); $cache.Add($VP::ValueProperty); $cache.Add($A::NameProperty)
+$cache.Add($A::BoundingRectangleProperty); $cache.Add($A::IsOffscreenProperty)
 $cache.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::Full
+# A link's address and words, asked for link by link and only once its place says it is one to check: on screen, or one
+# screen of the page away (Next). Until 1.23.2 those of every link in the page came with their places.
+$linkCache = New-Object System.Windows.Automation.CacheRequest
+$linkCache.Add($VP::ValueProperty); $linkCache.Add($A::NameProperty); $linkCache.Add($A::BoundingRectangleProperty)
+$linkCache.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::None
 $docCache = New-Object System.Windows.Automation.CacheRequest
 $docCache.Add($A::BoundingRectangleProperty); $docCache.Add($A::IsOffscreenProperty)
 # The anchor: one result link whose position is followed between full reads, so marks move WITH the page. readP: the
@@ -684,7 +691,8 @@ function TitleReach($el, $b, $name) {
     $w = [int][Math]::Min($b.Width, [Math]::Ceiling($end - $b.X))
     if ($w -lt 8) { $w = 0 }
   }
-  $reach[$k] = @{ w = $w; settled = $settled }
+  # Out of view the browser may not say yet; in view it is asked again.
+  if ($w -or -not $r -or ($b.Bottom -gt $r.Top -and $b.Top -lt $r.Bottom)) { $reach[$k] = @{ w = $w; settled = $settled } }
   $script:reachLeft -= [Math]::Max(1, $took.ElapsedMilliseconds)
   return $w
 }
@@ -792,6 +800,12 @@ function Jumped($dy) {
 function Near($b, $like, $box) {
   if ([Math]::Abs($b.X - $like.X) -gt 2 -or [Math]::Abs($b.Width - $like.Width) -gt 2 -or $b.Height -lt 16 -or $b.Height -gt 220) { return $false }
   return ($b.Bottom -le $box.Top + 2 -and $b.Bottom -gt $box.Top - $box.Height) -or ($b.Top -ge $box.Bottom - 2 -and $b.Top -lt $box.Bottom + $box.Height)
+}
+# The same for a result: a link in the results' own column (at the same left edge), wholly above or below the page area, by
+# one screen of it at most.
+function Next($b, $x) {
+  if ([double]::IsInfinity($b.Width) -or [Math]::Abs($b.X - $x) -gt 2 -or $b.Width -lt 40 -or $b.Height -lt 10) { return $false }
+  return ($b.Bottom -le $r.Top + 2 -and $b.Bottom -gt $r.Top - $r.Height) -or ($b.Top -ge $r.Bottom - 2 -and $b.Top -lt $r.Bottom + $r.Height)
 }
 # A read that found everything where the last one did. A page that drew its rows again in place has let go of the link it was
 # followed by: the same one of this read takes over, at the same place (until 1.23.2 nothing did: the next scroll was not
@@ -1132,7 +1146,8 @@ while ($true) {
     }
   }
 
-  # On a results page: every link on screen, with where it is. Addresses and rectangles only.
+  # On a results page: every link on screen, with where it is, and the ones the page already holds in the results' column
+  # just above and below (Next). Addresses, rectangles and what the page shows for the link.
   if ($needRead -and $url -match $search) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $before = AnchorDy
@@ -1144,30 +1159,31 @@ while ($true) {
     # measured only a little: the read has to be quick. A link covered at the last read at rest stays so.
     $still = Resting; $seenOver = @{}
     $firstEl = $null; $covered = 0; $staleRead = $false; $hitBudget = $sw.ElapsedMilliseconds + 150; $reachLeft = $(if ($still) { 120 } else { 30 }); $midY = $r.Top + $r.Height / 2
-    $cand = New-Object System.Collections.ArrayList
+    $cand = New-Object System.Collections.ArrayList; $off = New-Object System.Collections.ArrayList; $ahead = New-Object System.Collections.ArrayList
     # Where the results show from. While the page moves, only the pixels are asked; they cost nothing.
     $top = if ($still -or -not $banded) { BarBottom } else { [Math]::Max([int]$r.Top, [Glide]::Top) }
     if ($found) {
       foreach ($l in $found) {
-        if ($list.Count -ge 60) { break }
-        $u = $l.GetCachedPropertyValue($VP::ValueProperty)
-        if (-not ($u -is [string]) -or $u -notmatch '^https?://') { continue }
-        if ($l.GetCachedPropertyValue($A::IsOffscreenProperty)) { continue }
+        if ($l.GetCachedPropertyValue($A::IsOffscreenProperty)) { [void]$off.Add($l); continue }
+        if ($list.Count -ge 60) { continue }
         $b = $l.GetCachedPropertyValue($A::BoundingRectangleProperty)
         if ([double]::IsInfinity($b.Width) -or $b.Width -lt 40 -or $b.Height -lt 10) { continue }
         if ($b.Bottom -lt $r.Top -or $b.Top -gt $r.Bottom) { continue }
+        try { $c = $l.GetUpdatedCache($linkCache) } catch { continue }
+        $u = $c.GetCachedPropertyValue($VP::ValueProperty); $b = $c.GetCachedPropertyValue($A::BoundingRectangleProperty)
+        if (-not ($u -is [string]) -or $u -notmatch '^https?://' -or [double]::IsInfinity($b.Width)) { continue }
+        $n = [string]$c.GetCachedPropertyValue($A::NameProperty)
         $item = @{ u = $u; x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height }
         # A covered link still says which result its neighbours belong to; the app leaves that result without a mark.
         if (-not $still) { if ($hidden[$u]) { $covered++; $item.c = 1; $item.by = $hidden[$u] } }
         # Under the bar it is not covered by a menu: it slides out again, and its mark with it.
         elseif ($b.Bottom - 12 -gt $top -and $sw.ElapsedMilliseconds -lt $hitBudget -and (Covered $l $b)) { $covered++; $item.c = 1; $item.by = $coverHit; $seenOver[$u] = $coverHit }
-        if (-not $item.c) { [void]$cand.Add(@{ el = $l; x = $item.x; y = $item.y; w = $item.w }) }
+        if (-not $item.c) { [void]$cand.Add(@{ el = $l; x = $item.x; y = $item.y; w = $item.w; n = $n }) }
         # Google's own redirect (/goto?url=...) hides where a result leads. The address it shows under the result's
         # title is part of the link's name, so the name goes along for those links only.
         # What the results page shows for the link (its title, and on Google the address under it): the page's own
         # words about itself, as the search engine displays them. Google's /goto links hide where they lead; this
         # text is also how that is found (the address Google shows).
-        $n = [string]$l.GetCachedPropertyValue($A::NameProperty)
         if ($n) { $item.n = $n.Substring(0, [Math]::Min(400, $n.Length)); $tw = TitleReach $l $b $n; if ($tw) { $item.tw = $tw } }
         [void]$list.Add($item)
       }
@@ -1178,7 +1194,23 @@ while ($true) {
     # anchor moved by itself and threw every mark off.
     $column = @(Column $cand)
     $mid = $column | Sort-Object { [Math]::Abs($_.y - $midY) } | Select-Object -First 1
-    if ($mid) { $firstEl = $mid.el; $fx = $mid.x; $fy = $mid.y; $fn = [string]$firstEl.GetCachedPropertyValue($A::NameProperty) }
+    if ($mid) { $firstEl = $mid.el; $fx = $mid.x; $fy = $mid.y; $fn = $mid.n }
+    # Then the results just out of view, by the same column; their titles are measured while the read has time left for it.
+    if ($column.Count) {
+      $stale = $staleRead
+      foreach ($l in $off) {
+        if ($ahead.Count -ge 60) { break }
+        if (-not (Next $l.GetCachedPropertyValue($A::BoundingRectangleProperty) $column[0].x)) { continue }
+        try { $c = $l.GetUpdatedCache($linkCache) } catch { continue }
+        $u = $c.GetCachedPropertyValue($VP::ValueProperty); $b = $c.GetCachedPropertyValue($A::BoundingRectangleProperty)
+        if (-not ($u -is [string]) -or $u -notmatch '^https?://' -or -not (Next $b $column[0].x)) { continue }
+        $item = @{ u = $u; x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height; a = 1 }
+        $n = [string]$c.GetCachedPropertyValue($A::NameProperty)
+        if ($n) { $item.n = $n.Substring(0, [Math]::Min(400, $n.Length)); $tw = TitleReach $l $b $n; if ($tw) { $item.tw = $tw } }
+        [void]$ahead.Add($item)
+      }
+      if (-not $still) { $staleRead = $stale }
+    }
     $sw.Stop(); $readMs = $sw.ElapsedMilliseconds
     $lastCount = $list.Count
     # Whether the page can still scroll up and down ("11"; "01" at its top, "10" at its end, "" when it does not say):
@@ -1186,7 +1218,7 @@ while ($true) {
     $ends = ''
     try { $sp = $doc.GetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern).Current; if ($sp.VerticallyScrollable) { $ends = "$([int]($sp.VerticalScrollPercent -gt 0.5))$([int]($sp.VerticalScrollPercent -lt 99.5))" } } catch { $ends = '' }
     $room = Room $doc
-    $sig = (($list | ForEach-Object { "$($_.u)|$($_.x)|$($_.y)|$($_.c)|$($_.tw)" }) -join ';') + "|$ends|$top"
+    $sig = ((@($list) + @($ahead) | ForEach-Object { "$($_.u)|$($_.x)|$($_.y)|$($_.c)|$($_.tw)" }) -join ';') + "|$ends|$top"
     $at = PageAt $before (AnchorDy)
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
@@ -1194,7 +1226,7 @@ while ($true) {
     elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
       if ($rest) { [Glide]::Right($at) }
-      Write-Output (@{ links = @($list); p = $at; rest = [int]$rest; covered = $covered; for = $url; ends = $ends; room = $room; clip = @{ top = $top; bottom = [int]$r.Bottom }; ms = [int]$sw.ElapsedMilliseconds; wheel = "$([Wheel]::Registered)/$([Wheel]::Seen)/$([Wheel]::Enabled)/$([Wheel]::Msgs)" } | ConvertTo-Json -Compress -Depth 4)
+      Write-Output (@{ links = @($list) + @($ahead); p = $at; rest = [int]$rest; covered = $covered; for = $url; ends = $ends; room = $room; clip = @{ top = $top; bottom = [int]$r.Bottom }; ms = [int]$sw.ElapsedMilliseconds; wheel = "$([Wheel]::Registered)/$([Wheel]::Seen)/$([Wheel]::Enabled)/$([Wheel]::Msgs)" } | ConvertTo-Json -Compress -Depth 4)
       # New positions: the anchor starts again from here. The page's own count goes on.
       $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at; $farEnds = $room
       try { [Wheel]::Over([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) } catch { }
@@ -1318,6 +1350,8 @@ let mailRetryTimer = null;
 let latestLinks = null;       // the last list of on-screen links, so late verdicts land where the links are now
 let seenResults = { for: null, map: new Map() };   // which result each sitelink on this results page belongs to
 let pending = new Set();
+let pendingAhead = new Set();   // the same for results just out of view (checkAhead)
+let usedMinute = -1;            // the last minute a result in view was checked in: that minute of live scanning is counted
 // The flagged page last asked about: { host, private, pw, card }. When it is closed or left with a password or card
 // box on it, onTyped asks whether anything was typed there (typedcheck.js). In memory only.
 let flagged = null;
@@ -1808,7 +1842,7 @@ function siteOf(host) {
 // screen, which scrolling never changes: by its page alone, a page that was a sitelink of the first result and also a
 // result of its own further down lost its mark there (until 1.23.1: most of a DuckDuckGo page for one well-known site).
 const placeOf = (page, l) => `${page} ${l.x || 0} ${l.w || 0}`;
-function resultLinks(links, pageUrl, seen = new Map()) {
+function resultLinks(links, pageUrl, seen = new Map(), most = MAX_LINKS) {
   let pageHost = '';
   try { pageHost = new URL(pageUrl).hostname; } catch { /* keep all */ }
   const brand = pageHost.split('.').slice(-2, -1)[0] || '';   // duckduckgo, bing, google
@@ -1833,7 +1867,7 @@ function resultLinks(links, pageUrl, seen = new Map()) {
     const key = SHARED_HOSTS.test(host) ? `${host}${u.pathname.split('/').slice(0, 3).join('/')}` : siteOf(host);
     const { n: name, by: _by, ...box } = l;   // by is for review only
     // The result's title, as the search engine shows it: what the page says it is (see the scanner's X01 and U24).
-    const link = { ...box, u: u.href, ...(name ? { title: String(name).slice(0, 200) } : {}) };
+    const link = { ...box, u: u.href, ...(l.a ? { ahead: true } : {}), ...(name ? { title: String(name).slice(0, 200) } : {}) };
     // Google shortens a long address ("signin > i-have-a-problem-wi..."), so several results can come down to one page.
     // Each keeps a mark of its own, told apart by Google's own link to it: one mark per page left the others bare.
     if (/^https?:\/\/[^/]+\/goto\?/.test(l.u)) link.instance = ':' + markKey(l.u).slice(0, 8);
@@ -1877,7 +1911,7 @@ function resultLinks(links, pageUrl, seen = new Map()) {
   for (const c of chips) if (!groups.some((g) => g.key === c.key)) groups.push({ key: c.key, link: c.link, top: c.link.y, bottom: c.link.y + (c.link.h || 0) });
   // A result whose title is covered (by a menu the page opened, or a bar at the top) gets no mark at all: not one
   // moved onto its sitelinks. In reading order (top to bottom), at most MAX_LINKS.
-  return groups.filter((g) => !g.link.c).map((g) => g.link).sort((a, b) => a.y - b.y || a.x - b.x).slice(0, MAX_LINKS);
+  return groups.filter((g) => !g.link.c).map((g) => g.link).sort((a, b) => a.y - b.y || a.x - b.x).slice(0, most);
 }
 
 function markFor(url) {
@@ -1904,7 +1938,7 @@ function publishMarks() {
     // `k` keeps each mark on its own element in the overlay while results scroll in and out. A hash, so no address
     // reaches the overlay window.
     // `title` stops in overlay.js, which only takes from it how wide the title is drawn when the browser did not say (tw).
-    marks: latestLinks.links.map((l) => ({ x: l.x, y: l.y, w: l.w, h: l.h, tw: l.tw || 0, title: l.title || '', k: markKey(l.u) + (l.instance || ''), row: l.u.startsWith('mail:'), ...(markFor(verdictKey(l)) || { pending: true }) }))
+    marks: latestLinks.links.map((l) => ({ x: l.x, y: l.y, w: l.w, h: l.h, tw: l.tw || 0, title: l.title || '', k: markKey(l.u) + (l.instance || ''), row: l.u.startsWith('mail:'), ahead: Boolean(l.ahead), ...(markFor(verdictKey(l)) || { pending: true }) }))
   });
 }
 
@@ -1937,7 +1971,10 @@ async function onLinks(msg) {
   if (sitePaused()) return;
   const page = state.window ? { private: Boolean(state.window.private) } : { private: false };
   if (seenResults.for !== msg.for) seenResults = { for: msg.for, map: new Map() };
-  const links = resultLinks(Array.isArray(msg.links) ? msg.links : [], msg.for, seenResults.map);
+  const read = Array.isArray(msg.links) ? msg.links : [];
+  const links = resultLinks(read.filter((l) => l.a !== 1), msg.for, seenResults.map);
+  // The ones just out of view, told apart on their own: they can take no mark or place from one in view.
+  const next = read.some((l) => l.a === 1) ? resultLinks(read, msg.for, new Map(seenResults.map), 3 * MAX_LINKS).filter((l) => l.ahead) : [];
   // The end-to-end run on a GitHub desktop (scripts/live-e2e.ps1) asks for what the reader saw; nobody else sets this.
   if (process.env.SENTINEL_LINK_DUMP && !page.private) {
     try { fs.appendFileSync(process.env.SENTINEL_LINK_DUMP, JSON.stringify({ for: msg.for, covered: msg.covered || 0, raw: msg.links, marked: links.map((l) => l.u) }) + '\n'); } catch { /* best effort */ }
@@ -1946,13 +1983,43 @@ async function onLinks(msg) {
   // A page read while it was still loading has no results yet: say so again when they arrive, or the log reads
   // "0 results" for a page that is fully marked.
   const arrived = !fresh && latestLinks.links.length === 0 && links.length > 0;
-  latestLinks = { for: msg.for, links: links.concat(stillNear(latestLinks, links, msg)), p: msg.p, rest: msg.rest === 1, epoch: ++linkEpoch, ends: /^[01]{2}$/.test(msg.ends) ? msg.ends : '', room: roomOf(msg), clip: clipOf(msg) };
+  latestLinks = { for: msg.for, links: links.concat(next, stillNear(latestLinks, links.concat(next), msg)), p: msg.p, rest: msg.rest === 1, epoch: ++linkEpoch, ends: /^[01]{2}$/.test(msg.ends) ? msg.ends : '', room: roomOf(msg), clip: clipOf(msg) };
   if ((fresh || arrived) && !page.private) {
-    log(`results page: ${links.length} results on screen, read in ${msg.ms} ms${msg.wheel ? ` (wheel ${msg.wheel})` : ''}`);
+    log(`results page: ${links.length} results on screen and ${next.length} just outside, read in ${msg.ms} ms${msg.wheel ? ` (wheel ${msg.wheel})` : ''}`);
     state.lastResults = { count: links.length, ms: msg.ms, at: Date.now() };
   }
   publishMarks();   // positions first: marks already known move at once
   await checkLinks(links, page, msg.for);
+}
+
+/**
+ * The results just out of view, so their marks are there when they scroll in. The quick check only (the lists and the
+ * checklist; no registry is asked about a site nobody has looked at), counted nowhere, and asked only in a minute of live
+ * scanning that a result in view has already used. In view, a result is checked and counted as if this had not been.
+ */
+async function checkAhead(page, forUrl) {
+  if (!latestLinks || latestLinks.for !== forUrl || Math.floor((Date.now() + 1000) / 60000) !== usedMinute) return;
+  const waiting = latestLinks.links.filter((l) => l.ahead && !markFor(l.u) && !pendingAhead.has(l.u));
+  if (!waiting.length) return;
+  const urls = [...new Set(waiting.map((l) => l.u))];
+  const mode = currentMode();
+  urls.forEach((u) => pendingAhead.add(u));
+  try {
+    for (let i = 0; i < urls.length; i += 60) {
+      const part = urls.slice(i, i + 60);
+      const { byUrl } = await opts.api('/api/v1/live/batch', { urls: part, private: page.private, mode, quick: true, ahead: true, hints: page.private ? undefined : hintsFor(waiting, part, forUrl) });
+      for (const u of part) if (byUrl && byUrl[u] && !markFor(u)) verdicts.set(u, { at: Date.now(), fast: mode !== 'delicate', early: true, mark: markOf(byUrl[u]) });
+    }
+  } catch (err) {
+    log(`results just outside: check failed: ${err.status || ''} ${err.code || err.message}`);   // asked again once in view
+  } finally {
+    urls.forEach((u) => pendingAhead.delete(u));
+  }
+  publishMarks();
+}
+function markOf(v) {
+  const badge = (v.overall && v.overall.badge) || null, kind = worstKind(v);
+  return { badge, kind, label: v.overall ? v.overall.label : 'Checked', reason: badge ? reasonLine(v.reasons, kind) : '' };
 }
 
 /**
@@ -1982,23 +2049,24 @@ const verdictKey = (l) => (l.words ? `${l.u}\n${l.words}` : l.u);
 
 async function checkLinks(links, page, forUrl) {
   clearTimeout(retryTimer);
-  const waiting = links.filter((l) => !markFor(verdictKey(l)) && !pending.has(verdictKey(l)));
-  if (!waiting.length) return;
+  const known = (l) => markFor(verdictKey(l)) && !verdicts.get(verdictKey(l)).early;
+  const waiting = links.filter((l) => !known(l) && !pending.has(verdictKey(l)));
+  if (!waiting.length) return checkAhead(page, forUrl);
   const missing = [...new Set(waiting.map((l) => l.u))];
   waiting.forEach((l) => pending.add(verdictKey(l)));
   const store = (byUrl, final, fast) => {
     for (const l of waiting) {
       const v = byUrl && byUrl[l.u];
       if (!v) continue;
-      const badge = (v.overall && v.overall.badge) || null;
-      const kind = worstKind(v);
-      verdicts.set(verdictKey(l), { at: Date.now(), fast, mark: { badge, kind, label: v.overall ? v.overall.label : 'Checked', reason: badge ? reasonLine(v.reasons, kind) : '' } });
-      if (final) count(page.private, badge);
+      const mark = markOf(v);
+      verdicts.set(verdictKey(l), { at: Date.now(), fast, mark });
+      if (final) count(page.private, mark.badge);
     }
   };
   try {
     const started = Date.now();
     const mode = currentMode();
+    const minute = Math.floor(started / 60000);
     // Delicate is shown in two steps: the quick answer (lists and checklist, a few ms) goes on screen at once, and
     // the researched answer replaces it when it lands. Nobody waits five seconds for a mark.
     if (mode === 'delicate' && !page.private) {
@@ -2006,9 +2074,10 @@ async function checkLinks(links, page, forUrl) {
       store(quick.byUrl, false, false);   // shown until the researched answer replaces it
       publishMarks();
       log(`results marked: ${missing.length} in ${Date.now() - started} ms (quick pass)`);
+      usedMinute = minute; checkAhead(page, forUrl);
     }
     const { byUrl, ...answer } = await opts.api('/api/v1/live/batch', { urls: missing, private: page.private, mode, hints: page.private ? undefined : hintsFor(links, missing, forUrl) });
-    noteMode(answer);
+    noteMode(answer); usedMinute = minute;
     if (!page.private) log(`results checked: ${missing.length} in ${Date.now() - started} ms (${answer.mode || 'fast'})`);
     store(byUrl, true, (answer.mode || mode) !== 'delicate');
     if (verdicts.size > 2000) { for (const k of [...verdicts.keys()].slice(0, 1000)) verdicts.delete(k); }
@@ -2017,13 +2086,14 @@ async function checkLinks(links, page, forUrl) {
     if (err.code === 'live_hours_exhausted') stop('Live hours for this week are used up');
     else if (err.status !== 401 && err.status !== 403) {
       retryTimer = setTimeout(() => {
-        if (child && latestLinks && latestLinks.for === forUrl) checkLinks(latestLinks.links, page, forUrl).catch(() => {});
+        if (child && latestLinks && latestLinks.for === forUrl) checkLinks(latestLinks.links.filter((l) => !l.ahead), page, forUrl).catch(() => {});
       }, RETRY_MS);
     }
   } finally {
     waiting.forEach((l) => pending.delete(verdictKey(l)));
   }
   publishMarks();
+  await checkAhead(page, forUrl);
 }
 
 /** The flagged page has a password box or a card box (the reader's word: only the kind of box, never what is in it). */
