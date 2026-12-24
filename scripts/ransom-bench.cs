@@ -19,6 +19,7 @@ static class Work {
     string mode = a[0], dir = Path.GetFullPath(a[1]); int wait = a.Length > 2 ? int.Parse(a[2]) : 0;
     if (mode == "seed") { Seed(dir, wait); return 0; }
     if (!File.Exists(Path.Combine(dir, Marker))) { Console.Error.WriteLine("not a test folder"); return 2; }
+    if (mode == "keep") { Keep(dir, wait); return 0; }
     List<string> files = new List<string>();
     foreach (string f in Directory.GetFiles(dir, "*", SearchOption.AllDirectories)) if (!f.EndsWith(Marker) && f.IndexOf("\\.git\\") < 0) files.Add(f);
     files.Sort(StringComparer.OrdinalIgnoreCase);
@@ -27,6 +28,14 @@ static class Work {
       if (wait > 0) Thread.Sleep(wait);
     }
     return 0;
+  }
+
+  /// An editor with the folder open: it hears changes in every folder, and saves a little of its own somewhere else.
+  static void Keep(string dir, int wait) {
+    List<FileSystemWatcher> open = new List<FileSystemWatcher>(); List<string> all = new List<string>(Directory.GetDirectories(dir)); all.Add(dir);
+    foreach (string d in all) open.Add(new FileSystemWatcher(d) { EnableRaisingEvents = true });
+    string own = Path.GetTempFileName();
+    while (true) { File.AppendAllText(own, "a line in its own log\r\n"); Thread.Sleep(wait); GC.KeepAlive(open); }
   }
 
   static byte[] Noise(int n) { byte[] b = new byte[n]; rnd.NextBytes(b); return b; }
