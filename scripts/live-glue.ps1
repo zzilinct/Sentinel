@@ -141,7 +141,7 @@ Start-Sleep 3
 try { Say "stand-in results page: $((Invoke-WebRequest 'http://www.google.test/search/' -UseBasicParsing -TimeoutSec 10).StatusCode)" | Out-Null } catch { Say "FAILED: the stand-in results page is not served: $($_.Exception.Message)" | Out-Null; $glueFailed = $true }
 # A fresh install's threat lists take half a minute to import: not while scrolling is measured.
 for ($i = 0; $i -lt 40; $i++) { if (Select-String -Path "$data\logs\server.log" -Pattern 'name index ready' -Quiet -ErrorAction SilentlyContinue) { break }; Start-Sleep 5 }
-Say "threat lists ready after another $($i * 5) s" | Out-Null
+Say $(if ($i -lt 40) { "threat lists ready after another $($i * 5) s" } else { "threat lists still importing after $($i * 5) s: measured with that going on" }) | Out-Null
 
 # How the page itself drew the last scroll, as it told the test's web server.
 function PageFrames { $l = Select-String -Path "$Out\web.txt" -Pattern 'fps\?frames=(\d+)&ms=(\d+)' -ErrorAction SilentlyContinue | Select-Object -Last 1; if ($l) { $f = $l.Matches[0].Groups; "the page drew $($f[1].Value) frames in $($f[2].Value) ms" } else { 'the page did not say' } }
