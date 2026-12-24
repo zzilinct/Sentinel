@@ -777,10 +777,6 @@ while ($true) {
             Shifted $(if (-not [Glide]::Unsure -and [Math]::Abs($readP + $dy - [Glide]::Total) -le 2) { 'sure' })
             # Never more than 5 s between full reads, even on a page that keeps moving by itself.
             if ($until -lt $stillAt -and $stillAt - $loopStart -lt 5000) { $until = $stillAt }
-            # Still scrolling, and new rows have come in: read them now, so they get their marks on the way. The marks on
-            # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most.
-            $sinceRead = [Environment]::TickCount - $readAt
-            if ([Math]::Abs($dy) -ge 40 -and $sinceRead -ge 250 -and $sinceRead -ge 5 * $readMs) { $forceRead = $true; break }
           } else {
             # Half a second after the wheel last turned, the page's place is said again even if it did not move: a
             # wheel turned over something that does not scroll otherwise leaves the marks where the wheel sent them.
@@ -790,6 +786,10 @@ while ($true) {
               Shifted
             }
           }
+          # The page has moved and new rows have come in: read them now, so they get their marks on the way. The marks on
+          # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most.
+          $sinceRead = [Environment]::TickCount - $readAt
+          if ([Math]::Abs($dy) -ge 40 -and $sinceRead -ge 250 -and $sinceRead -ge 5 * $readMs) { $forceRead = $true; break }
         }
       } catch { $anchor = $null; $owed = $true }
     }
@@ -1798,6 +1798,21 @@ const roomOf = (msg) => (Array.isArray(msg.room) && msg.room.length === 2 && msg
 // The part of the page where its results or messages show, in screen rows: marks outside it are cut off.
 const clipOf = (msg) => (msg.clip && Number.isFinite(msg.clip.top) && Number.isFinite(msg.clip.bottom) ? { top: msg.clip.top, bottom: msg.clip.bottom } : null);
 
+/**
+ * Results read a moment ago that have scrolled just out of view, at most one screen away: their marks stay where they
+ * are on the page, so scrolling back finds them there. Nothing is read for it. Not when a result both reads hold has
+ * moved on the page meanwhile (something above it grew): then the old places are wrong.
+ */
+function stillNear(was, links, msg) {
+  const clip = clipOf(msg);
+  if (!was || was.for !== msg.for || !clip || !Number.isFinite(was.p) || !Number.isFinite(msg.p)) return [];
+  const now = new Map(links.map((l) => [l.u, l.y]));
+  const old = was.links.map((l) => ({ ...l, y: l.y + msg.p - was.p, ahead: true }));
+  if (old.some((l) => now.has(l.u) && Math.abs(now.get(l.u) - l.y) > 3)) return [];
+  const tall = clip.bottom - clip.top;
+  return old.filter((l) => !now.has(l.u) && ((l.y + l.h <= clip.top + 2 && l.y > clip.top - tall) || (l.y >= clip.bottom - 2 && l.y < clip.bottom + tall)));
+}
+
 async function onLinks(msg) {
   if (sitePaused()) return;
   const page = state.window ? { private: Boolean(state.window.private) } : { private: false };
@@ -1811,7 +1826,7 @@ async function onLinks(msg) {
   // A page read while it was still loading has no results yet: say so again when they arrive, or the log reads
   // "0 results" for a page that is fully marked.
   const arrived = !fresh && latestLinks.links.length === 0 && links.length > 0;
-  latestLinks = { for: msg.for, links, p: msg.p, rest: msg.rest === 1, epoch: ++linkEpoch, ends: /^[01]{2}$/.test(msg.ends) ? msg.ends : '', room: roomOf(msg), clip: clipOf(msg) };
+  latestLinks = { for: msg.for, links: links.concat(stillNear(latestLinks, links, msg)), p: msg.p, rest: msg.rest === 1, epoch: ++linkEpoch, ends: /^[01]{2}$/.test(msg.ends) ? msg.ends : '', room: roomOf(msg), clip: clipOf(msg) };
   if ((fresh || arrived) && !page.private) {
     log(`results page: ${links.length} results on screen, read in ${msg.ms} ms${msg.wheel ? ` (wheel ${msg.wheel})` : ''}`);
     state.lastResults = { count: links.length, ms: msg.ms, at: Date.now() };
@@ -2072,4 +2087,4 @@ async function onMail(msg) {
   publishMarks();
 }
 
-module.exports = { init, restart, stop, status, raise, front, wake, closeBrowser, keepAbove, backToBrowser, pauseChanged, _test: { resultLinks, unwrapResult, hoverLink, worstKind, mailFromRow, distinctRows, mailPositions, readerLaunch, hintsFor, payTitles, SCRIPT } };
+module.exports = { init, restart, stop, status, raise, front, wake, closeBrowser, keepAbove, backToBrowser, pauseChanged, _test: { resultLinks, unwrapResult, hoverLink, worstKind, mailFromRow, distinctRows, mailPositions, stillNear, readerLaunch, hintsFor, payTitles, SCRIPT } };

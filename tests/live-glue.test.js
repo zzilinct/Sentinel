@@ -294,3 +294,15 @@ test('a read is still placed when the row that was followed now holds another em
   assert.deepEqual(out, ['4880', '[]', '[] []'], 'by the rows both reads hold; not when they disagree, nor by one alone');
   assert.match(script, /-and \[string\]\$anchor\.Current\.Name -cne \$anchorName\) \{/, 'and its new place is never said as the page\'s');
 });
+
+test('a result that has just left the view keeps its mark for the way back, unless the page around it changed', () => {
+  const { stillNear } = require('../desktop/src/watch.js')._test;
+  const clip = { top: 100, bottom: 600 };
+  const was = { for: 'g', p: 0, links: [{ u: 'a', y: 150, h: 20 }, { u: 'b', y: 300, h: 20 }, { u: 'c', y: 550, h: 20 }] };
+  const now = (y) => [{ u: 'c', y, h: 20 }];
+  assert.deepEqual(stillNear(was, now(300), { for: 'g', p: -250, clip }).map((l) => [l.u, l.y, l.ahead]), [['a', -100, true], ['b', 50, true]]);
+  assert.deepEqual(stillNear(was, now(340), { for: 'g', p: -250, clip }), [], 'something above it grew: the old places are wrong');
+  assert.deepEqual(stillNear(was, [], { for: 'g', p: -40, clip }), [], 'in view and no longer read: gone from the page');
+  assert.deepEqual(stillNear(was, [], { for: 'g', p: -1200, clip }), [], 'further than a screen away');
+  assert.deepEqual(stillNear(was, now(300), { for: 'other', p: -250, clip }), []);
+});

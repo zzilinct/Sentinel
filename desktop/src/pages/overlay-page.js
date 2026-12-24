@@ -740,7 +740,7 @@
   // end-to-end run rests the pointer where it is now, not where a read in the middle of a scroll put it.
   function traceFlagged() {
     if (!tracing) return;
-    var fl = current.filter(function (m) { return m.badge && m._cx != null && inView(m); })[0];
+    var fl = current.filter(function (m) { return m.badge && m._cx != null && shows(m._cy + shiftY); })[0];
     if (fl) console.log('K ' + Math.round(window.screenX + fl._cx + shiftX) + ' ' + Math.round(window.screenY + fl._cy + shiftY) + ' ' + fl.reason);
   }
   // Marks on a page that had none: they start where the page is, with nothing left of another page's movement.
