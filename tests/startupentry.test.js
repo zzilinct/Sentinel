@@ -150,22 +150,24 @@ test('asking Windows whether this user may write to a folder: nothing is written
 });
 
 /** Defense over real, harmless files: Run values and a Startup folder of its own. */
-async function look(t, run, shortcut) {
+async function look(t, run, shortcut, known = () => false) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-entry-'));
-  const appdata = process.env.APPDATA;
-  process.env.APPDATA = path.join(dir, 'Roaming');
-  t.after(() => { process.env.APPDATA = appdata; defense._test.setSigner(null); fs.rmSync(dir, { recursive: true, force: true }); });
+  const { APPDATA: appdata, ProgramData: programs } = process.env;
+  process.env.APPDATA = path.join(dir, 'Roaming'); process.env.ProgramData = path.join(dir, 'ProgramData');   // never this computer's own entries
+  t.after(() => { process.env.APPDATA = appdata; process.env.ProgramData = programs; defense._test.setSigner(null); fs.rmSync(dir, { recursive: true, force: true }); });
   const startup = path.join(dir, 'Roaming', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup');
   fs.mkdirSync(startup, { recursive: true });
+  fs.mkdirSync(path.join(dir, 'ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'StartUp'), { recursive: true });
   fs.mkdirSync(path.join(dir, 'my tools'));
-  const threats = []; const checked = []; const logs = [];
-  defense._test.configure({
+  const threats = []; const doubts = []; const checked = []; const logs = [];
+  const options = {
     dataDir: path.join(dir, 'data'), quarantineDir: path.join(dir, 'data', 'q'), downloads: path.join(dir, 'dl'), enabled: () => true,
-    api: async () => ({ known: false }), systemScan: async () => 'clean', onThreat: (x) => threats.push(x), onChecked: (x) => checked.push(x), log: (x) => logs.push(x),
+    api: async (url, body) => (known(body) ? { known: true, threat: 'malware', name: 'On the list' } : { known: false }), systemScan: async () => 'clean', onThreat: (x) => threats.push(x), onOldDoubts: (d) => doubts.push(d.map((x) => x.name)), onChecked: (x) => checked.push(x), log: (x) => logs.push(x),
     readShortcut: () => shortcut(dir), readRunKeys: async () => [run(dir, startup).map(([n, c]) => `    ${n}    REG_SZ    ${c}`).join('\r\n'), '']
-  });
+  };
+  defense._test.configure(options);
   defense._test.setSigner(async () => null);
-  return { dir, startup, threats, checked, logs, go: () => defense._test.checkPersistence() };
+  return { dir, startup, options, threats, doubts, checked, logs, go: () => defense._test.checkPersistence() };
 }
 
 test('Defense reads the file behind a Windows program and behind a shortcut, tells once, and changes nothing', windows, async (t) => {
@@ -174,9 +176,13 @@ test('Defense reads the file behind a Windows program and behind a shortcut, tel
   fs.writeFileSync(tool(box.dir), fakeStealerExe());
   fs.writeFileSync(other(box.dir), Buffer.concat([fakeStealerExe(), Buffer.from('2')]));
   fs.writeFileSync(path.join(box.startup, 'Other.lnk'), 'a shortcut');
+  const all = path.join(process.env.ProgramData, 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'StartUp', 'Everyone.exe');
+  fs.writeFileSync(all, 'MZ a small tool for every account');
   for (let i = 0; i < 3; i++) await box.go();
-  assert.deepEqual(box.threats.map((x) => [x.name, x.how, x.suspect]), [['helper.exe', 'startup entry HKCU Run\\Helper', true], ['other.exe', 'startup entry Startup\\Other.lnk', true]]);
-  assert.ok(fs.existsSync(tool(box.dir)) && fs.existsSync(other(box.dir)) && fs.existsSync(path.join(box.startup, 'Other.lnk')), 'nothing was changed (STARTUP_IS_THEIRS)');
+  assert.deepEqual(box.checked.map((x) => [x.name, x.how, x.badge]), [['helper.exe', 'startup entry HKCU Run\\Helper', 'orange'], ['other.exe', 'startup entry Startup\\Other.lnk', 'orange'], ['Everyone.exe', 'startup entry Startup for all users\\Everyone.exe', null]]);
+  assert.deepEqual([box.doubts, box.threats], [[['helper.exe', 'other.exe']], []], 'both were there already: one message for the two, once');
+  assert.equal(defense.ledger().filter((e) => e.kind === 'suspect').length, 2, 'and a line each in the Defense log');
+  assert.ok(fs.existsSync(tool(box.dir)) && fs.existsSync(other(box.dir)) && fs.existsSync(all) && fs.existsSync(path.join(box.startup, 'Other.lnk')), 'nothing was changed (STARTUP_IS_THEIRS)');
   assert.ok(box.logs.every((x) => !x.includes(box.dir)), 'the log names the entry, never the file');
 });
 
@@ -190,4 +196,61 @@ test('a look at forty entries that did not change costs next to nothing', window
   const c = process.cpuUsage(cpu);
   t.diagnostic(`one look at 40 unchanged entries: ${((c.user + c.system) / 10000).toFixed(1)} ms of processor time, ${((Date.now() - at) / 10).toFixed(1)} ms`);
   assert.equal(box.checked.length, 40, 'none is read again');
+});
+
+test('the first look after an update is no burst: what was there already is not called new, and proof is still told at once', windows, async (t) => {
+  const p = (dir, n) => path.join(dir, 'my tools', n);
+  let more = [];
+  const bad = Buffer.from('MZ a harmless stand-in for a listed program');
+  const sha = require('crypto').createHash('sha256').update(bad).digest('hex');
+  const box = await look(t, (dir) => [...Array.from({ length: 6 }, (_, i) => [`Old${i}`, `"${p(dir, `old${i}.exe`)}"`]), ['Listed', `"${p(dir, 'listed.exe')}"`], ...more], () => null, (body) => JSON.stringify(body).includes(sha));
+  for (let i = 0; i < 6; i++) fs.writeFileSync(p(box.dir, `old${i}.exe`), Buffer.concat([fakeStealerExe(), Buffer.from(String(i))]));
+  fs.writeFileSync(p(box.dir, 'listed.exe'), bad);
+  await box.go();
+  assert.deepEqual(box.threats.map((x) => [x.name, x.badge]), [['listed.exe', 'red']], 'proof is told at once');
+  assert.deepEqual(box.doubts.map((d) => d.length), [6], 'six doubts, one message');
+  assert.ok(box.checked.every((x) => x.already), 'none of them is new');
+
+  // Another start of Sentinel: nothing is said again about the old doubts, and one added since is new.
+  const again = () => { const l = defense.ledger(); fs.writeFileSync(path.join(box.dir, 'data', 'defense.json'), JSON.stringify(l)); box.threats.length = box.doubts.length = box.checked.length = 0; };
+  again();
+  defense._test.configure({ ...box.options }); defense._test.loadLedger();
+  more = [['New', `"${p(box.dir, 'new.exe')}"`]];
+  fs.writeFileSync(p(box.dir, 'new.exe'), Buffer.concat([fakeStealerExe(), Buffer.from('new')]));
+  await box.go();
+  assert.deepEqual(box.doubts, []);
+  assert.deepEqual(box.threats.map((x) => x.name).sort(), ['listed.exe', 'new.exe']);
+  assert.equal(box.checked.find((x) => x.name === 'new.exe').already, undefined);
+
+  // Updated by its own maker: a new file behind an old entry is not a new entry.
+  fs.writeFileSync(p(box.dir, 'old0.exe'), 'MZ version two');
+  box.checked.length = 0;
+  await box.go();
+  assert.deepEqual(box.checked.map((x) => [x.name, x.already]), [['old0.exe', true]]);
+  const memory = fs.readFileSync(path.join(box.dir, 'data', 'defense-entries.json'), 'utf8');
+  assert.match(memory, /^\[("[0-9a-f]{16}",?)+\]$/, 'codes, no names');
+});
+
+test('"new and unsigned" is never said about an old entry, nor about what an installer runs once', async (t) => {
+  const { look: odd, _test } = require('../desktop/src/oddstartup.js');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-odd-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const file = path.join(dir, 'tool.exe'); fs.writeFileSync(file, 'MZ');
+  const ask = (item) => { _test.told.clear(); return odd({ path: file, name: 'tool.exe', badge: null, ...item }, { signedBy: async () => null, env: { TEMP: dir } }); };
+  assert.equal((await ask({ how: 'startup entry HKCU Run\\Tool' }) || {}).label, process.platform === 'win32' ? 'New and unsigned' : undefined);
+  assert.equal(await ask({ how: 'startup entry HKCU Run\\Tool', already: true }), null);
+  assert.equal(await ask({ how: 'startup entry HKLM 32-bit RunOnce\\{setup}' }), null);
+});
+
+test('all six Run keys and both Startup folders are read, heard and searched for what the person wants gone', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
+  const src = read('desktop/src/defense.js');
+  assert.match(src, /\[\['HKCU', 'Run'\], \['HKLM', 'Run'\], \['HKLM', 'Run', true\], \['HKLM', 'RunOnce', true\], \['HKCU', 'RunOnce'\], \['HKLM', 'RunOnce'\]\]/);
+  assert.match(src, /for \(const \{ hive, key \} of RUN_KEYS\)/);
+  assert.match(src, /label: 'Startup for all users'/);
+  assert.match(src, /could not remove startup entry\$\{hive === 'HKLM' \? ' \(needs administrator\)'/);
+  assert.match(src, /could not remove Startup shortcut \(needs administrator\)/);
+  const heard = read('desktop/src/browsers.js');
+  assert.match(heard, /string\[\] subs = new string\[\] \{ run, run, run32, run \+ "Once", run \+ "Once", run32 \+ "Once" \}/);
+  assert.match(heard, /hives = new UIntPtr\[\] \{ me, all, all, me, all, all \}/);
 });

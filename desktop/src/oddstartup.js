@@ -30,7 +30,9 @@ function odd(file, env = process.env) {
 const told = new Set();
 /** `item`: what Defense just checked. `signedBy(file)`: its publisher or null. Answers what to tell, or null. */
 async function look(item, { signedBy, now = Date.now(), env = process.env }) {
-  if (!item || item.badge || item.signedBy || !/^startup entry/.test(item.how || '') || !/\.(exe|scr|com|bat|cmd|vbs|vbe|js|jse|wsf|hta|ps1|dll|jar)$/i.test(item.path)) return null;
+  // Not about an entry that was already there, however new its file is (an update replaces it); nor about one that runs
+  // once, which is how an ordinary installer finishes after a restart, from the folder for temporary files.
+  if (!item || item.already || / RunOnce\\/.test(item.how || '') || item.badge || item.signedBy || !/^startup entry/.test(item.how || '') || !/\.(exe|scr|com|bat|cmd|vbs|vbe|js|jse|wsf|hta|ps1|dll|jar)$/i.test(item.path)) return null;
   const why = odd(item.path, env);
   if (!why || told.has(item.path.toLowerCase())) return null;
   let born;

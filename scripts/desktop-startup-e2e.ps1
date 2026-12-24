@@ -54,6 +54,14 @@ Check 'entries-set' ($set.Count -eq $apps.Count) "Run values written before Sent
 New-Item -ItemType Directory -Force (Split-Path $lnkExe) | Out-Null
 Copy-Item $signed $lnkExe -Force
 Shortcut "$startup\GitHub Desktop.lnk" $lnkExe '--processStart GitHubDesktop.exe'
+# For every account: the Run key 32-bit programs get, and the Startup folder all users share.
+$every = "$env:PUBLIC\Every\tray.exe"; $every2 = "$env:PUBLIC\Every\tray2.exe"
+New-Item -ItemType Directory -Force (Split-Path $every) | Out-Null
+Copy-Item $signed $every -Force; Copy-Item $signed $every2 -Force
+$run32 = 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run'
+if (-not (Test-Path $run32)) { New-Item -Path $run32 | Out-Null }
+Set-ItemProperty -Path $run32 -Name 'Every tray' -Value "`"$every`" -silent"
+Shortcut "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp\Every tray 2.lnk" $every2 '-silent'
 Shortcut "$startup\Notes.lnk" "$env:SystemRoot\System32\wscript.exe" "`"$notes2`" //B"
 Register-ScheduledTask -TaskName 'Discord Update Check' -Action (New-ScheduledTaskAction -Execute "$env:LOCALAPPDATA\Discord\Update.exe" -Argument '--checkForUpdate') -Trigger (New-ScheduledTaskTrigger -AtLogOn) -Force | Out-Null
 
@@ -101,7 +109,7 @@ $heard = Until 120 { (Get-Content $log -Raw -ErrorAction SilentlyContinue) -matc
 Start-Sleep 20
 
 $vetted = Get-Content "$data\defense-vetted.json" -Raw -ErrorAction SilentlyContinue
-$all = @(@($apps + $late) | ForEach-Object { $_.Exe }) + $lnkExe + $notes + $notes2
+$all = @(@($apps + $late) | ForEach-Object { $_.Exe }) + $lnkExe + $notes + $notes2 + $every + $every2
 $looked = @($all | Where-Object { $vetted -and $vetted.ToLower().Contains($_.ToLower().Replace('\', '\\')) })
 Check 'looked-at' ($looked.Count -eq $all.Count) "files Defense read and found clean, two scripts and a shortcut's target among them: $($looked.Count) of $($all.Count) ($($looked -join ', '))"
 Check 'heard-new-entry' $heard 'the Slack entry added while Sentinel ran was noticed'

@@ -137,7 +137,8 @@ function folders() {
     { label: 'Downloads', dir: opts.downloads },
     // Windows' own idea of the Desktop: OneDrive often moves it out of the home folder.
     { label: 'Desktop', dir: opts.desktop || path.join(home, 'Desktop') },
-    { label: 'Startup', dir: path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup'), flat: true },
+    { label: 'Startup', dir: path.join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'Startup'), flat: true, startup: true },
+    { label: 'Startup for all users', dir: path.join(process.env.ProgramData || 'C:\\ProgramData', 'Microsoft', 'Windows', 'Start Menu', 'Programs', 'StartUp'), flat: true, startup: true },
     // Where a browser is set to save, when that is not Downloads (arrival.saveFolders).
     ...((opts.extraFolders && opts.extraFolders()) || []).map((dir) => ({ label: 'Browser downloads', dir }))
   ];
@@ -199,7 +200,7 @@ function setPersistMode(mode, why) {
 function runKeysHeard(word) {
   if (!state.active) return;
   if (word === 'changed') { clearTimeout(changeTimer); changeTimer = setTimeout(persistNow, 500); return; }
-  if (word === 'on' || word === 'on|partial') { clearTimeout(graceTimer); setPersistMode('events', word === 'on|partial' ? 'only one of the two Run keys could be opened' : null); return; }
+  if (word === 'on' || word === 'on|partial') { clearTimeout(graceTimer); setPersistMode('events', word === 'on|partial' ? 'one of the keys could not be opened' : null); return; }
   if (word === 'off') setPersistMode('poll', 'Windows would not report changes');
   else if (word === 'gone') setPersistMode('poll', 'the helper ended');
 }
@@ -283,7 +284,7 @@ async function hashFile(full) {
 }
 
 /** Scan a file on this computer and respond if it is dangerous. A file really checked is told to onChecked (counted for the person's week). */
-async function inspect(full, how) {
+async function inspect(full, how, about = {}) {
   if (pendingScans.has(full)) return null;
   pendingScans.add(full);
   const run = generation;
@@ -292,7 +293,7 @@ async function inspect(full, how) {
   else running++;
   try {
     if (run !== generation) return null;
-    const item = await inspectFile(full, how, run);
+    const item = await inspectFile(full, how, run, about);
     if (item && opts.onChecked) opts.onChecked(item);
     return item;
   } finally {
@@ -302,7 +303,7 @@ async function inspect(full, how) {
   }
 }
 
-async function inspectFile(full, how, run) {
+async function inspectFile(full, how, run, about) {
   let stat;
   try { stat = fs.lstatSync(full); } catch { return null; }
   if (!stat.isFile() || stat.size === 0) return null;
@@ -311,8 +312,8 @@ async function inspectFile(full, how, run) {
 
   const name = path.basename(full);
   // A file that appears in the Startup folder is a startup entry, whoever put it there (Squirrel apps add shortcuts).
-  const startupDir = folders().find((f) => f.label === 'Startup');
-  if (how === 'arrived' && startupDir && path.dirname(full).toLowerCase() === startupDir.dir.toLowerCase()) how = `startup entry Startup\\${name}`;
+  const startupDir = folders().find((f) => f.startup && path.dirname(full).toLowerCase() === f.dir.toLowerCase());
+  if (how === 'arrived' && startupDir) how = `startup entry ${startupDir.label}\\${name}`;
   // Hashed as a stream and analysed on a worker thread (downloads.analyze): the main thread, which also draws live
   // scanning's marks, never holds or reads through a whole file.
   let sha256;
@@ -354,7 +355,7 @@ async function inspectFile(full, how, run) {
     if (seen.size >= 3000) seen.delete(seen.keys().next().value);
     seen.set(full, { key, until: Date.now() + SAFETY_EVERY_MS });
   } else sweptAt.delete(full);
-  const item = { path: full, name, size: stat.size, sha256, how, at: Date.now(), badge: worst.badge, label: worst.label, threat: worst.threat, reason: worst.reason, plain: worst.plain, looked: worst.looked };
+  const item = { path: full, name, size: stat.size, sha256, how, at: Date.now(), badge: worst.badge, label: worst.label, threat: worst.threat, reason: worst.reason, plain: worst.plain, looked: worst.looked, ...(about.already ? { already: true } : {}) };
   if (!worst.badge) { if (worst.looked === 'all') cleanCount++; return item; }
 
   // What the on-device scan finds in a file is a guess from its contents. A guess is
@@ -394,6 +395,13 @@ async function inspectFile(full, how, run) {
   const evidence = worst.badge === 'red';
   if (startupEntry || (!PROGRAM.test(name) && !evidence)) {
     const actions = [LEFT_ALONE];
+    // An entry that was already there before Sentinel looked is no news: a doubt about it goes in the log, and all such
+    // doubts of one look are told together, once (checkPersistence). Proof is told at once, whenever it is found.
+    if (item.already && !evidence) {
+      item.untold = !ledger.some((e) => e.kind === 'suspect' && e.sha256 === sha256 && e.path === full);
+      record({ kind: 'suspect', ...item, actions });
+      return item;
+    }
     const id = record({ kind: 'suspect', ...item, actions });
     if (opts.onThreat) opts.onThreat({ ...item, entryId: id, suspect: true, actions });
     return item;
@@ -529,7 +537,6 @@ async function checkRunning(full, signedByWho = null) {
 async function respond(item, scannedStat) {
   const actions = [];
   const wantQuarantine = item.badge === 'red' || item.badge === 'orange';
-  const startup = folders().find((f) => f.label === 'Startup');
   // Startup entries and scheduled tasks only at the person's request (STARTUP_IS_THEIRS).
   const chosen = item.chosen === true;
   const script = `
@@ -545,16 +552,16 @@ Get-Process | Where-Object { $_.Path -and (($_.Path -eq $target) -or ($moved -an
 # Shortcuts and tasks are kept in the quarantine folder before they go, so Restore can put them back.
 $q = ${psq(opts.quarantineDir)}
 New-Item -ItemType Directory -Force -Path $q | Out-Null
-$dir = ${psq(startup ? startup.dir : '')}
-if ($chosen -and $dir -and (Test-Path $dir)) {
+foreach ($dir in @(${folders().filter((f) => f.startup).map((f) => psq(f.dir)).join(', ')})) { if ($chosen -and $dir -and (Test-Path $dir)) {
   $ws = New-Object -ComObject WScript.Shell
   Get-ChildItem -Path $dir -Filter *.lnk | ForEach-Object { $s = $ws.CreateShortcut($_.FullName); if ($s.TargetPath -eq $target -or ([string]$s.Arguments).ToLower().Contains($target.ToLower())) {
     $bak = Join-Path $q ('lnk-' + [DateTime]::Now.Ticks + '-' + $_.Name)
     Copy-Item -LiteralPath $_.FullName -Destination $bak -Force
     Remove-Item -LiteralPath $_.FullName -Force
-    "LNK $($_.Name)\`t$($_.FullName)\`t$bak"
+    # The one for all users can only be removed by an administrator.
+    if (Test-Path -LiteralPath $_.FullName) { Remove-Item -LiteralPath $bak -Force; "LNKFAIL $($_.Name)" } else { "LNK $($_.Name)\`t$($_.FullName)\`t$bak" }
   } }
-}
+} }
 @(if ($chosen) { Get-ScheduledTask }) | ForEach-Object {
   $t = $_
   foreach ($a in $t.Actions) {
@@ -652,7 +659,8 @@ if ($chosen -and $dir -and (Test-Path $dir)) {
         else if (line.startsWith('LNK ')) {
           const [name, to, lnk] = line.slice(4).split('\t');
           actions.push({ did: 'removed Startup shortcut', detail: name, ...(lnk ? { undo: { lnk, to } } : {}) });
-        } else if (line.startsWith('TASKFAIL ')) actions.push({ did: 'could not remove scheduled task (needs administrator)', detail: line.slice(9) });
+        } else if (line.startsWith('LNKFAIL ')) actions.push({ did: 'could not remove Startup shortcut (needs administrator)', detail: line.slice(8) });
+        else if (line.startsWith('TASKFAIL ')) actions.push({ did: 'could not remove scheduled task (needs administrator)', detail: line.slice(9) });
         else if (line.startsWith('TASK ')) {
           const [name, taskPath, taskName, task] = line.slice(5).split('\t');
           actions.push({ did: 'removed scheduled task', detail: name, ...(task ? { undo: { task, taskPath, taskName } } : {}) });
@@ -687,22 +695,24 @@ async function signedBy(full) {
   return publisher;
 }
 
+// Where programs ask to start with Windows. A 32-bit program that asks for every user is put in the third and fourth.
+const RUN_KEYS = [['HKCU', 'Run'], ['HKLM', 'Run'], ['HKLM', 'Run', true], ['HKLM', 'RunOnce', true], ['HKCU', 'RunOnce'], ['HKLM', 'RunOnce']]
+  .map(([hive, name, wow]) => ({ hive, key: `Software\\${wow ? 'WOW6432Node\\' : ''}Microsoft\\Windows\\CurrentVersion\\${name}`, where: `${hive} ${wow ? '32-bit ' : ''}${name}` }));
+
 /** Delete Run / RunOnce values that launch `target`. */
 async function removeRunKeys(target) {
   const actions = [];
   const lower = target.toLowerCase();
-  for (const hive of ['HKCU', 'HKLM']) {
-    for (const key of ['Software\\Microsoft\\Windows\\CurrentVersion\\Run', 'Software\\Microsoft\\Windows\\CurrentVersion\\RunOnce']) {
-      const out = await run('reg', ['query', `${hive}\\${key}`]);
-      for (const line of out.split(/\r?\n/)) {
-        const m = /^\s+(\S.*?)\s+REG_(?:EXPAND_)?SZ\s+(.+)$/.exec(line);
-        if (m && startupentry.expand(m[2], process.env).toLowerCase().includes(lower)) {
-          const ok = /success/i.test(await run('reg', ['delete', `${hive}\\${key}`, '/v', m[1], '/f']));
-          const action = { did: ok ? 'removed startup entry' : `could not remove startup entry${hive === 'HKLM' ? ' (needs administrator)' : ''}`, detail: `${hive}\\...\\${key.split('\\').pop()}\\${m[1]}` };
-          // Everything needed to put it back exactly as it was.
-          if (ok) action.undo = { hive, key, name: m[1], data: m[2].trim(), type: /REG_EXPAND_SZ/.test(line) ? 'REG_EXPAND_SZ' : 'REG_SZ' };
-          actions.push(action);
-        }
+  for (const { hive, key } of RUN_KEYS) {
+    const out = await run('reg', ['query', `${hive}\\${key}`]);
+    for (const line of out.split(/\r?\n/)) {
+      const m = /^\s+(\S.*?)\s+REG_(?:EXPAND_)?SZ\s+(.+)$/.exec(line);
+      if (m && startupentry.expand(m[2], process.env).toLowerCase().includes(lower)) {
+        const ok = /success/i.test(await run('reg', ['delete', `${hive}\\${key}`, '/v', m[1], '/f']));
+        const action = { did: ok ? 'removed startup entry' : `could not remove startup entry${hive === 'HKLM' ? ' (needs administrator)' : ''}`, detail: `${hive}\\...\\${key.split('\\').pop()}\\${m[1]}` };
+        // Everything needed to put it back exactly as it was.
+        if (ok) action.undo = { hive, key, name: m[1], data: m[2].trim(), type: /REG_EXPAND_SZ/.test(line) ? 'REG_EXPAND_SZ' : 'REG_SZ' };
+        actions.push(action);
       }
     }
   }
@@ -782,36 +792,59 @@ function readRunKeys(keys) {
 async function checkPersistence() {
   if (!state.active) return;
   const launches = [];
-  const hives = ['HKCU', 'HKLM'];
-  const outputs = await (opts.readRunKeys || readRunKeys)([...hives.map((hive) => `${hive}\\Software\\Microsoft\\Windows\\CurrentVersion\\Run`), ...(entries ? [] : startupentry.ROOT_KEYS)]);
-  if (!entries) entries = startupentry.reader({ roots: startupentry.rootsFrom(outputs.slice(hives.length)), readShortcut: opts.readShortcut });
-  for (let h = 0; h < hives.length; h++) {
-    const hive = hives[h];
+  const outputs = await (opts.readRunKeys || readRunKeys)([...RUN_KEYS.map((k) => `${k.hive}\\${k.key}`), ...(entries ? [] : startupentry.ROOT_KEYS)]);
+  if (!entries) entries = startupentry.reader({ roots: startupentry.rootsFrom(outputs.slice(RUN_KEYS.length)), readShortcut: opts.readShortcut });
+  for (let h = 0; h < RUN_KEYS.length; h++) {
     const out = outputs[h] || '';
     for (const line of out.split(/\r?\n/)) {
       const m = /^\s+(\S.*?)\s+REG_(?:EXPAND_)?SZ\s+(.+)$/.exec(line);
-      if (m) launches.push({ where: `${hive} Run\\${m[1]}`, cmd: m[2] });
+      if (m) launches.push({ where: `${RUN_KEYS[h].where}\\${m[1]}`, cmd: m[2] });
     }
   }
-  const startup = folders().find((f) => f.label === 'Startup');
-  let names = [];
-  try { names = await fs.promises.readdir(startup.dir); } catch { /* no Startup folder */ }
-  for (const name of names) launches.push({ where: `Startup\\${name}`, cmd: `"${path.join(startup.dir, name)}"` });
+  for (const f of folders().filter((x) => x.startup)) {
+    let names = [];
+    try { names = await fs.promises.readdir(f.dir); } catch { /* no such folder */ }
+    for (const name of names) launches.push({ where: `${f.label}\\${name}`, cmd: `"${path.join(f.dir, name)}"` });
+  }
 
   const primed = persistPrimed;
   persistPrimed = true;
+  const run = generation;
+  const before = entriesBefore();
+  const now = new Set();
+  const doubts = [];
   for (const l of launches) {
-    for (const file of await entries.files(l.cmd).catch(() => [])) await checkEntry(l, file, primed);
+    for (const file of await entries.files(l.cmd).catch(() => [])) {
+      const id = crypto.createHash('sha256').update(`${l.where}|${l.cmd}|${file}`.toLowerCase()).digest('hex').slice(0, 16);
+      now.add(id);
+      const item = await checkEntry(l, file, primed, !before || before.has(id));
+      if (item && item.untold) doubts.push(item);
+    }
   }
+  if (run !== generation) return;   // stopped halfway: the next look starts from what was known
+  // Kept for good, not only while it is there: a look at which Windows did not answer must not make every entry new at
+  // the next one. For the same reason nothing is learned from a first look without any answer.
+  if (outputs.some(Boolean) && (!before || [...now].some((id) => !before.has(id)))) {
+    try { fs.mkdirSync(opts.dataDir, { recursive: true }); fs.writeFileSync(entriesPath(), JSON.stringify([...(before || []), ...now].filter((id, i, all) => all.indexOf(id) === i).slice(-2000))); } catch { /* best effort */ }
+  }
+  if (doubts.length && opts.onOldDoubts) opts.onOldDoubts(doubts);
 }
 
-async function checkEntry(l, exe, primed) {
+// Which entries were there at the last look, as scrambled codes: how one that was already there is told from a new one,
+// also after a restart. Null before the first look ever, or the first after the update that brought this: nothing can
+// be called new then.
+const entriesPath = () => path.join(opts.dataDir, 'defense-entries.json');
+function entriesBefore() {
+  try { const list = JSON.parse(fs.readFileSync(entriesPath(), 'utf8')); return Array.isArray(list) ? new Set(list) : null; } catch { return null; }
+}
+
+async function checkEntry(l, exe, primed, already) {
   const key = `${l.where}|${l.cmd}|${exe}`;
   const version = vettedKey(exe);
   const known = knownEntries.get(key);
-  if (!version || (known && known.version === version && Date.now() < known.until) || isVetted(exe)) return;
+  if (!version || (known && known.version === version && Date.now() < known.until) || isVetted(exe)) return null;
   if (primed) log(`startup entry ${l.where}, looked at`);
-  const item = await inspect(exe, `startup entry ${l.where}`).catch(() => null);
+  const item = await inspect(exe, `startup entry ${l.where}`, { already }).catch(() => null);
   // Looked at, fully or in part: not again until this entry or its file changes (version), or, if only part of it
   // could be checked, after a back-off. Since Run key changes are heard (PR #10), every change used to re-check
   // every partly checked entry.
@@ -819,6 +852,7 @@ async function checkEntry(l, exe, primed) {
     knownEntries.set(key, { version, until: item.looked === 'all' ? Infinity : Date.now() + PARTLY_AGAIN_MS });
     if (item.looked === 'all' && !item.badge) rememberVetted(exe);
   }
+  return item;
 }
 
 /** Move a file, also across drives: a rename cannot leave its drive (EXDEV), so the file is copied and then removed. */
