@@ -165,7 +165,7 @@ const FOREIGN_WORDS = new Set([
 const URL_SHORTENERS = new Set([
   'bit.ly', 'tinyurl.com', 'goo.gl', 't.co', 'ow.ly', 'is.gd', 'buff.ly', 'cutt.ly',
   'rb.gy', 'shorturl.at', 'rebrand.ly', 'tiny.cc', 'bl.ink', 'lnkd.in', 't.ly', 's.id',
-  'v.gd', 'qrco.de', 'shorturl.gg', 'bitly.ws', 'bitly.com', 'u.to', 'clck.ru', 'x.gd', 'bit.do', 'surl.li', 'urlz.fr'
+  'v.gd', 'qrco.de', 'shorturl.gg', 'bitly.ws', 'bitly.com', 'u.to', 'clck.ru', 'x.gd', 'bit.do', 'surl.li', 'urlz.fr', 'e.vg', 'u.gy'
 ]);
 
 // Email services' and mail filters' click counters: the address the reader will reach is not in the link, so the

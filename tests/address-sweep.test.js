@@ -81,7 +81,14 @@ const CAUGHT = [
   // rented server's factory name.
   ['https://garden.example/wp-admin/shared-index.html?ref=reader@mail.example', 'U41'],
   ['http://calm-river-ab12.77qz.workers.dev/manage/', 'U56'],
-  ['https://4.3.2.1.host.secureserver.net/pages/', 'U56']
+  ['https://4.3.2.1.host.secureserver.net/pages/', 'U56'],
+  // Names from a word generator, Facebook's help-form address on a free page, GoDaddy's name for a site left unnamed,
+  // and a plain page with the reader's address after it on a cheap ending.
+  ['https://kavzoro-zelvuna-dorkimo.pages.dev/', 'U38'],
+  ['https://quiet-harbour.pages.dev/help/contact/100000000000001/', 'U46'],
+  ['https://xq5ct12-harbour-biz.pages.dev/appeal_form', 'U46'],
+  ['https://site-1a2b3c4d5.godaddysites.com/', 'U56'],
+  ['https://garden.store/ab/page.html#reader@mail.example', 'U64']
 ];
 
 // Honest neighbours of each rule: the same platforms, words and shapes used the ordinary way.

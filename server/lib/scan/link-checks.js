@@ -61,6 +61,7 @@ function recipient(p) {
   try { m = RECIPIENT.exec(atob(text.replace(/-/g, '+').replace(/_/g, '/'))); } catch { return null; }
   return m ? { hidden: true, domain: m[1].toLowerCase() } : null;
 }
+const FILLED = 'The link ends in a recipient address, so the page is already filled in for one person';
 const SIGN_IN = /(?:^|[./_-])(?:sign-?in|log-?in|verify|unlock|reauth|oauth|password|webmail|re-?activate)(?:[./_-]|$)/i;
 // A folder nobody chose ("qyjb88m5"): letters and digits changing places twice or more. Not "chapter10" or "2024".
 const randomFolder = (path) => path.split('/').some((s) => s.length >= 8 && /^[a-z0-9]+$/i.test(s) && (s.match(/[a-z](?=\d)|\d(?=[a-z])/gi) || []).length >= 2);
@@ -146,10 +147,11 @@ const LINK_CHECKS = [
       if (shared && signIn) return fail(40, 'A sign-in page on shared hosting has a recipient address tucked into the end of its link');
       // Newsletters put the reader's address in the links that end a subscription.
       const random = randomFolder(path) && !/unsub|opt-?out|preferences|subscri/i.test(path);
-      if (!signIn && !random) return none;
+      // Any plain web page followed by a whole address: nothing on a page is named like that. Not one about people.
+      if (!signIn && !random) return !shared && /\.html?$/i.test(path) && !/unsub|opt-?out|preferences|subscri|contact|about|team|staff/i.test(path) ? warn(28, FILLED) : none;
       if (to.hidden || (signIn && random)) return fail(40, `${signIn ? 'A sign-in page' : 'A page under a random name'} has ${to.hidden ? 'a disguised' : 'a'} recipient address tucked into the end of its link`);
       // A sign-in page that fills in the reader's address is also how some honest apps work: a note.
-      return warn(28, 'The link ends in a recipient address, so the page is already filled in for one person');
+      return warn(28, FILLED);
     } }
 ];
 

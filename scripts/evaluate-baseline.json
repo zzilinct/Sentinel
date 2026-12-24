@@ -1,5 +1,5 @@
 {
-  "flagged": 234,
+  "flagged": 235,
   "total": 300,
   "byClass": {
     "other": {
@@ -8,7 +8,7 @@
     },
     "free host": {
       "total": 188,
-      "flagged": 158
+      "flagged": 159
     },
     "campaign domain": {
       "total": 67,

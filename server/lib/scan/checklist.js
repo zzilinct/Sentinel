@@ -27,6 +27,15 @@ function mash(seg) {
   return (s.match(/[aeiou]/g) || []).length / s.length < 0.2 && !isRealWords(s);
 }
 
+// Words made by a program, three or more in one name ("kavzari-mavluko-zermdoro"): each is one consonant-and-vowel
+// pattern with nothing real in it, and together they are full of k, v and z. Italian and Slavic words share the pattern
+// or the letters ("mercato-verdura-bergamo"), hardly ever both, three times over.
+const MADE_WORD = /^[b-df-hj-np-tv-z][aeiou][a-z]{1,2}[b-df-hj-np-tv-z][aeiou][b-df-hj-np-tv-z][aeiou]$/;
+function madeUpWords(label) {
+  const made = label.split('-').filter((w) => MADE_WORD.test(w) && !isRealWords(w));
+  return made.length >= 3 && (made.join('').match(/[kvz]/g) || []).length >= 3;
+}
+
 // The name as people see it: an international name (xn--mnchen-3ya is münchen) is judged by its letters, not by the
 // hyphens and digits of its encoding. U02 already weighs the encoding itself.
 const shownName = (p) => decodeLabel(p.sld) || p.sld;
@@ -315,6 +324,7 @@ const URL_CHECKS = [
       // Hyphen-joined short words ("nextjs-postgres-auth") are a project's name: a hyphenated label is random only with a long block in it.
       const random = label.length >= 12 && entropy(label.replace(/[-\d]/g, '')) > 3.3 && /[bcdfghjklmnpqrstvwxz]{4,}/.test(label) && (!label.includes('-') || label.split('-').some((b) => b.length >= 10));
       if (!previewName(p) && (dated || (hyphens >= 3 && digits >= 3) || random)) return fail(20, `Throwaway page name "${label}" on ${p.hosting}`);
+      if (madeUpWords(label)) return fail(20, `Page name made of generated words, "${label}", on ${p.hosting}`);
       return pass('Readable page name');
     } },
 
@@ -589,6 +599,8 @@ const KNOWLEDGE_CHECKS = [
       // Netlify's made-up name for a site its owner never named ("regal-lolly-92b4a1"): fine for a test, odd for a
       // site anyone is sent to.
       if (/^[a-z]+-[a-z]+-[0-9a-f]{6}\.netlify\.app$/.test(p.host)) return fail(18, 'A name Netlify made up for a site its owner never named');
+      // GoDaddy's builder does the same ("site-1a2b3c4d5.godaddysites.com").
+      if (/^(www\.)?site-(?=[a-z]*\d)[a-z0-9]{9}\.godaddysites\.com$/.test(p.host)) return fail(18, 'A name GoDaddy made up for a site its owner never named');
       // Framer does the same ("orange-aside-126380.framer.app").
       if (/^[a-z]+-[a-z]+-\d{6}\.framer\.app$/.test(p.host)) return fail(18, 'A name Framer made up for a site its owner never named');
       // Cloudflare too, for a program its owner never named ("misty-scene-aa99.<account>.workers.dev"). Fewer points:
@@ -688,6 +700,10 @@ const KNOWLEDGE_CHECKS = [
         'recover', 'appeal', 'wallet', 'billing', 'confirm', 'unlock', 'badge', 'copyright', 'suspend', 'restrict', 'webmail', 'password',
         // Support in the languages the lists are full of, and the "your page broke our community policy" lure.
         'soporte', 'suporte', 'violation', 'communitypolic', 'communitystandard'];
+      // Facebook's own help-form address ("/help/contact/" and a long number) on somebody's free page: the "your page
+      // will be removed, appeal here" message. An appeal form alone is only a note: schools and clubs have them.
+      if (/\/help\/contact\/\d{12,}/.test(p.path)) return fail(30, `Copies the address of a Facebook help form on a free ${p.hosting} page`);
+      if (/(?:submit|send)[-_]appeal|appeal[-_](?:form|request)/i.test(p.path)) return fail(18, `An appeal form on a free ${p.hosting} page`);
       const first = (p.path.split('/').filter(Boolean)[0] || '').toLowerCase();
       const clean = (text) => text.toLowerCase().replace(/[^a-z]+/g, '');
       const inName = STEMS.filter((s) => clean(p.sld).includes(s));
