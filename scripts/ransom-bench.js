@@ -109,6 +109,7 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   const mixed = [1, 2, 3, 4, 5, 6].map((r) => ({ mode: r % 3 === 2 ? 'noise-beside' : 'noise-over', wait: r > 3 ? 0 : 10, r, dir: seed(`mixed-${r}`), busy: seed(`busy-${r}`, 480) }));
   // At full speed beside a program writing hard, more often: where the time goes is not the same every time.
   const burst = [1, 2, 3, 4].flatMap((r) => ['noise-over', 'noise-rename', 'rename-noise', 'noise-beside'].map((mode) => ({ mode, wait: 0, r, dir: seed(`burst-${mode}-${r}`), busy: seed(`burst-busy-${mode}-${r}`, 480) })));
+  const stray = ['noise-over', 'noise-rename', 'noise-beside'].map((mode, i) => ({ mode, wait: 0, r: i + 1, one: seed(`stray-one-${i}`, 1), dir: seed(`stray-${i}`), busy: seed(`stray-busy-${i}`, 480) }));
   const beside = ['keep', 'read', 'sync'].flatMap((other) => ['noise-over', 'noise-rename', 'noise-beside'].map((mode) => ({ other, mode, wait: 200 })))
     .map((x, i) => ({ ...x, r: i + 1, dir: seed(`beside-${i}`), busy: x.other === 'sync' ? seed(`beside-busy-${i}`, 480) : null }));
   const own = seed('own', 60);
@@ -205,6 +206,14 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   const hard = [];
   for (const x of burst) hard.push(await caught(x, copy(`stranger-h${hard.length}.exe`), copy('syncer.exe')));
   check('burst', hard.every((x) => x.right && x.still), `the right one of two at full speed ${hard.filter((x) => x.right).length} of ${hard.length}; files changed first: ${hard.map((x) => x.changed).join(', ')}`);
+
+  // One damaged file first, two seconds of a program writing hard, then the rest: all that it wrote meanwhile is no sign.
+  const strays = [];
+  for (const x of stray) {
+    run(copy('stranger-one.exe'), ['noise-over', x.one]);
+    strays.push(await caught(x, copy(`stranger-o${x.r}.exe`), copy('syncer.exe')));
+  }
+  check('stray', strays.every((x) => x.right && x.still && !x.others.length), `one stray file, then the rest at full speed beside a busy program: the right one ${strays.filter((x) => x.right && !x.others.length).length} of ${strays.length}; files changed first: ${strays.map((x) => x.changed).join(', ')}`);
 
   // Beside a program that has the folder open (an editor), one that opens every file that changed (a backup), and one that
   // writes without a pause (a download): all of them give more signs than the one that writes once to each file.
