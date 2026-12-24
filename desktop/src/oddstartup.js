@@ -18,7 +18,7 @@ const WINDOWS_NAMES = /^(svchost|csrss|lsass|smss|winlogon|services|explorer|dwm
 /** Why this is an odd place or name for a program, or null. Folders an installer makes for itself are not odd. */
 function odd(file, env = process.env) {
   if (WINDOWS_NAMES.test(path.basename(file))) return 'it uses the name of a part of Windows, but is not in the Windows folder';
-  const dir = path.dirname(file).toLowerCase();
+  const dir = path.normalize(path.dirname(file)).toLowerCase();
   const is = (d) => d && dir === path.normalize(d).toLowerCase().replace(/\\+$/, '');
   const under = (d) => d && `${dir}\\`.startsWith(`${path.normalize(d).toLowerCase().replace(/\\+$/, '')}\\`);
   if (under(env.TEMP) || under(env.TMP)) return 'it runs from the folder for temporary files';

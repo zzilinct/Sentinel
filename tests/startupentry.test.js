@@ -237,7 +237,7 @@ test('"new and unsigned" is never said about an old entry, nor about what an ins
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const file = path.join(dir, 'tool.exe'); fs.writeFileSync(file, 'MZ');
   const ask = (item) => { _test.told.clear(); return odd({ path: file, name: 'tool.exe', badge: null, ...item }, { signedBy: async () => null, env: { TEMP: dir } }); };
-  assert.equal((await ask({ how: 'startup entry HKCU Run\\Tool' }) || {}).label, process.platform === 'win32' ? 'New and unsigned' : undefined);
+  assert.equal((await ask({ how: 'startup entry HKCU Run\\Tool' }) || {}).label, 'New and unsigned');
   assert.equal(await ask({ how: 'startup entry HKCU Run\\Tool', already: true }), null);
   assert.equal(await ask({ how: 'startup entry HKLM 32-bit RunOnce\\{setup}' }), null);
 });
