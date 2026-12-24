@@ -113,7 +113,7 @@ test('a recording that proves nothing is a failure, not a pass', () => {
   assert.equal(judge([{ i: 0, t: 0, f: null }], 100, new Map(), {}).problem, 'the page was never seen');
   const still = [0, 1].map((i) => ({ i, t: i * STEP, f: readFrame(picture(0), W, H, page) }));
   assert.equal(judge(still, 100, new Map(), {}).problem, 'the page did not move');
-  assert.ok(failed(run(() => null)).includes(0), 'no marks at all');
+  assert.deepEqual(failed(run(() => null)), [0, 1, 2, 3, 4, 5, 6, 7], 'no marks at all: nothing passes');
 });
 
 test('a recording on disk is judged end to end, with its contact sheet', (t) => {

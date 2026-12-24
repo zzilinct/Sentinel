@@ -234,7 +234,10 @@ const RULES = [
 function verdicts(all) {
   const lines = [];
   for (const page of new Set(all.map((a) => a.page))) for (const [rule, broke, say] of RULES) {
-    const bad = all.filter((a) => a.page === page && (rule === RULES[0][0] ? broke(a.r) : !a.r.problem && broke(a.r)));
+    const judged = all.filter((a) => a.page === page && (rule === RULES[0][0] || !a.r.problem));
+    // Nothing that could be judged is not a pass.
+    if (!judged.length) { lines.push(`FAIL ${page}: ${rule}: not judged`); continue; }
+    const bad = judged.filter((a) => broke(a.r));
     lines.push(`${bad.length ? 'FAIL' : 'PASS'} ${page}: ${rule}${bad.length ? ': ' + bad.map((b) => `${b.name} ${say(b.r)}`).join('; ') : ''}`);
   }
   return lines;
@@ -340,15 +343,14 @@ function main(dir, out) {
   if (!files.length) { console.log('FAIL nothing was recorded'); process.exitCode = 1; return; }
   // Each page's rows and their kinds are learned from all its recordings first, then each recording is judged.
   const stills = {};
-  const slim = files.map((f) => { const r = load(dir, f); const g = r.frames; (stills[r.page] ||= []).push(g[0] && g[0].f, g[g.length - 1] && g[g.length - 1].f); return { file: f, page: r.page, name: r.name, frames: r.frames, end: r.end, seen: r.seen }; });
+  const slim = files.map((f) => { const r = load(dir, f); const g = r.frames; (stills[r.page] ||= []).push(g[0] && g[0].f, g[g.length - 1] && g[g.length - 1].f); return { file: f, page: r.page, name: r.name, frames: r.frames, end: r.end }; });
   const all = [], tiles = {}, curves = [];
-  console.log('page, movement: moved px in ms | copies/s, new pictures/s | error px median/95%/worst | against | scam beside honest | missing frames, longest | over bar | removed under bar | new rows: median, slowest, never');
+  console.log('page, movement: moved px in ms | new pictures/s | error px median/95%/worst | against | scam beside honest | missing frames, longest | over bar | removed under bar | new rows: median, slowest, never');
   for (const s of slim) {
     const { kinds, rest } = learn(stills[s.page]);
     const r = judge(s.frames, s.end, kinds, rest);
     all.push({ page: s.page, name: s.name, r });
-    const gaps = s.seen.slice(1).map((x, i) => x[0] - s.seen[i][0]);
-    console.log(`${s.page}, ${s.name}: ${Math.round(r.travelled)} in ${Math.round(r.movedMs || 0)} | ${Math.round(1000 * gaps.length / s.end)}, ${r.movedMs ? Math.round(1000 * r.curve.length / Math.max(16, r.movedMs)) : 0} | ${px1(pct(r.errs, 0.5))}/${px1(pct(r.errs, 0.95))}/${px1(r.errs.length ? Math.max(...r.errs) : null)} | ${r.against} | ${r.wrong} | ${r.missing} of ${r.frames}, ${ms(r.missingMs)} | ${r.overBar} | ${r.removed} | ${r.arrivals.length}: ${ms(pct(r.arrivals, 0.5))}, ${ms(r.arrivals.length ? Math.max(...r.arrivals) : null)}, ${r.never}${r.problem ? ` | ${r.problem}` : ''}${r.unread ? ` | ${r.unread} pictures without the page` : ''}`);
+    console.log(`${s.page}, ${s.name}: ${Math.round(r.travelled)} in ${Math.round(r.movedMs || 0)} | ${r.movedMs ? Math.round(1000 * r.curve.length / Math.max(16, r.movedMs)) : 0} | ${px1(pct(r.errs, 0.5))}/${px1(pct(r.errs, 0.95))}/${px1(r.errs.length ? Math.max(...r.errs) : null)} | ${r.against} | ${r.wrong} | ${r.missing} of ${r.frames}, ${ms(r.missingMs)} | ${r.overBar} | ${r.removed} | ${r.arrivals.length}: ${ms(pct(r.arrivals, 0.5))}, ${ms(r.arrivals.length ? Math.max(...r.arrivals) : null)}, ${r.never}${r.problem ? ` | ${r.problem}` : ''}${r.unread ? ` | ${r.unread} pictures without the page` : ''}`);
     if (/notch/.test(s.name)) curves.push(`curve ${s.page}, ${s.name} (ms:px): ${r.curve.map((c) => c.join(':')).join(' ')}`);
     // The worst picture of each fault in this recording, for the sheet.
     const pick = (score) => r.worst.filter((x) => score(x) > 0).sort((a, b) => score(b) - score(a))[0];
