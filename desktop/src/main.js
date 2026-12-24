@@ -53,6 +53,9 @@ require('../shared/masks.js');
 const Masks = globalThis.SentinelMasks;
 const marksLevel = () => Masks.level('marks', store.get('marksLevel', 'all'));
 const warningsLevel = () => Masks.level('warnings', store.get('warningsLevel', 'all'));
+// The companion's marks are inside the page in front: the overlay draws none of its own there, and goes on counting.
+const handover = require('./handover').create({ level: marksLevel, levels: Masks.LEVELS.marks, onChange: () => showMarks() });
+const showMarks = () => overlay.setMarksLevel(handover.standingBack() ? 'page' : marksLevel());
 
 const DEV = process.argv.includes('--dev');
 // Windows gets the .ico (every size, so the taskbar and Alt+Tab never show a blank page); elsewhere the PNG.
@@ -1890,7 +1893,8 @@ function registerBridge() {
   });
   handle('sentinel:marks-level', (level) => {
     store.set('marksLevel', Masks.level('marks', level));
-    overlay.setMarksLevel(marksLevel());
+    handover.update();
+    showMarks();
     return marksLevel();
   });
   handle('sentinel:warnings-level', (level) => setWarningsLevel(level));
@@ -2072,7 +2076,8 @@ async function boot() {
       ? serverOrigin.replace(/\/$/, '')
       : await server.start(store, {
         onDown: (reason) => showError(reason),
-        onRestart: (origin) => { ORIGIN = origin; if (win && win.isVisible()) openApp(); }
+        onRestart: (origin) => { ORIGIN = origin; if (win && win.isVisible()) openApp(); },
+        onDrawn: (msg) => handover.drawn(msg)
       });
   } catch (err) {
     booting = false;
@@ -2201,7 +2206,7 @@ async function boot() {
 
   if (!app.isPackaged && process.env.SENTINEL_OVERLAY_DRYRUN) overlay.setDryRun((text) => appLog(`overlay (dry run): ${text}`));
   overlay.init({ onAction: islandAction });
-  overlay.setMarksLevel(marksLevel());
+  showMarks();
 
   // Chat safety (Roblox and the Discord app) and texts in Phone Link: each off until turned on in Settings;
   // nothing about a chat or a text is logged.
@@ -2236,6 +2241,7 @@ async function boot() {
     onWindow: (rect) => {
       syncIslandKey(Boolean(rect));
       overlay.setWindow(rect);
+      handover.window();
       if (rect) watch.keepAbove(overlay.handle());
       if (rect) offerEscape();
       // A warning about a dangerous page stays on top only while a browser is in front: switch to a game or any other
@@ -2254,6 +2260,7 @@ async function boot() {
     // A new page: last page's verdict and marks are gone; a search gets the gold line.
     onPage: (page) => {
       pageInFront = null;
+      handover.page(page);
       islandHost = page && !page.private ? escapeKey(page) : null;
       overlay.setPage(page ? { host: islandHost, private: page.private, search: page.search, paused: sitePaused(islandHost) } : null);
       overlay.setVerdict(null);
@@ -2291,7 +2298,7 @@ async function boot() {
     onTyped: (t) => askTyped(t),
     // Pay pause: gift cards or crypto, soon after something scam-shaped.
     onPayPage: (p) => askPause(p),
-    onMarks: (m) => overlay.setMarks(m),
+    onMarks: (m) => { handover.marks(m.marks); overlay.setMarks(m); },
     onShift: (s) => overlay.shift(s),
     onWheel: (w) => overlay.wheel(w),
     onPixels: (p) => overlay.pixels(p),

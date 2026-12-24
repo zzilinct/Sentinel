@@ -363,6 +363,26 @@ function register(router) {
     sendJson(res, 200, { byUrl, mode, fellBack, researched: research, tookMs: Date.now() - started, live: liveUsage(user, plan), lookRev: lookRev(user) });
   });
 
+  /**
+   * The companion has drawn its marks in the page its person is looking at: the Windows app's own stand back
+   * (desktop/src/handover.js). Only on the app's embedded server, only from this computer, and only with a token given
+   * to a companion: a web page has none, and a sign-in cookie is not enough. The page comes as a hash. Passed on, never kept.
+   */
+  router.post('/api/v1/live/drawn', async (req, res) => {
+    if (!config.deviceAccounts || !process.parentPort || !local(req)) throw new HttpError(404, 'not_found', 'Not found');
+    const user = A.requireAgreedUser(req);
+    if (!req._session || req._session.kind !== 'extension') throw new HttpError(403, 'companion_only', 'Only the browser companion can say this');
+    security.rateLimit(`drawn:${user.id}`, 240, 60 * 1000);
+    const body = await readJson(req);
+    const { page, browser, level } = body;
+    const marks = {};
+    for (const b of ['red', 'orange', 'yellow']) marks[b] = body.marks && body.marks[b];
+    if (typeof page !== 'string' || !/^[0-9a-f]{64}$/.test(page) || !['chrome', 'msedge', 'brave', 'opera', 'firefox'].includes(browser)
+      || !['all', 'risky', 'danger'].includes(level) || Object.values(marks).some((n) => !Number.isInteger(n) || n < 0)) throw new HttpError(400, 'bad_request', 'Not a page the companion marked');
+    process.parentPort.postMessage({ type: 'drawn', page, browser, private: body.private === true, marks, level });
+    sendJson(res, 200, { ok: true });
+  });
+
   router.post('/api/v1/live/visit', async (req, res) => {
     const user = A.requireAgreedUser(req);
     const body = await readJson(req);

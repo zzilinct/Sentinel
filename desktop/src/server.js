@@ -162,6 +162,7 @@ function spawnNow(store) {
     timer = setTimeout(expire, limit);
 
     child.on('message', (msg) => {
+      if (msg && msg.type === 'drawn') { if (hooks.onDrawn) hooks.onDrawn(msg); return; }
       if (!msg || settled) return;
       if (msg.type === 'listening') {
         settled = true;
@@ -215,10 +216,11 @@ function scheduleRestart(store, code) {
 
 /**
  * Start the server and resolve with its origin. `onDown` is called if it
- * later dies for good; `onRestart` after it comes back on its own.
+ * later dies for good; `onRestart` after it comes back on its own; `onDrawn`
+ * when the companion has marked the page in front (handover.js).
  */
 async function start(store, options = {}) {
-  hooks = { onDown: options.onDown || (() => {}), onRestart: options.onRestart || null };
+  hooks = { onDown: options.onDown || (() => {}), onRestart: options.onRestart || null, onDrawn: options.onDrawn || null };
   stopping = false;
   restartTimes = [];
   openLog();

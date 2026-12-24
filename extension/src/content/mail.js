@@ -37,21 +37,26 @@
   const ours = new WeakSet();
   let serial = 0;
   const requestKey = () => 'mail-' + (++serial).toString(36);
+  // A row's content in one short number, worked out at once (a digest is not): enough to see that a row was reused.
+  // Never sent, never used to authenticate.
+  function tagOf(item) {
+    const body = JSON.stringify({ ...item.email, key: undefined });
+    let tag = 2166136261;
+    for (let j = 0; j < body.length; j++) tag = Math.imul(tag ^ body.charCodeAt(j), 16777619);
+    return body.length + ':' + tag;
+  }
   const encoder = typeof TextEncoder === 'function' ? new TextEncoder() : null;
   const bytesOf = (s) => encoder ? encoder.encode(s).length : s.length * 3;
   async function identify(item) {
     const body = JSON.stringify({ ...item.email, key: undefined });
+    item.tag = tagOf(item);
     // Both mail clients run on secure origins. Only a short, request-local
     // counter crosses the API. A digest stays with this element until it dies.
     if (encoder && globalThis.crypto?.subtle) {
       const digest = await crypto.subtle.digest('SHA-256', encoder.encode(body));
       item.stamp = Array.from(new Uint8Array(digest)).join('.');
     } else {
-      // A browser without Web Crypto still needs a stable content tag for this
-      // element. Never send this fallback checksum or use it to authenticate.
-      let tag = 2166136261;
-      for (let j = 0; j < body.length; j++) tag = Math.imul(tag ^ body.charCodeAt(j), 16777619);
-      item.stamp = body.length + ':' + tag;
+      item.stamp = item.tag;   // a browser without Web Crypto
     }
     return item;
   }
@@ -75,7 +80,7 @@
 
   // Watch style changes only on attachment controls and their containers.
   // Observing class changes across the entire inbox would rescan on hover.
-  const chipVisibility = new MutationObserver(() => schedule());
+  const chipVisibility = new MutationObserver((records) => { unmarkReused(records); schedule(); });
   const visibilityAttrs = { attributes: true, attributeFilter: ['style', 'class'] };
   function chipVisible(chip) {
     if (chip.closest('[hidden], [aria-hidden="true"]')) return false;
@@ -106,21 +111,22 @@
     return [...names];
   }
 
-  function gmailRows() {
-    return [...document.querySelectorAll('tr.zA')].map((row) => {
-      const sender = row.querySelector('span[email]');
-      const subject = text(row.querySelector('.bog'));
-      const snippet = text(row.querySelector('.y2')).replace(/^\s*-\s*/, '');
-      if (!sender) return null;
-      const key = requestKey();
-      return {
-        key,
-        mount: row.querySelector('.yW') || sender.parentElement,
-        // A preview has no message links. Only visible attachment names are available.
-        email: { key, preview: true, fromName: sender.getAttribute('name') || text(sender), fromAddress: sender.getAttribute('email'), subject, body: snippet, links: [], attachments: attachmentChips(row) }
-      };
-    }).filter(Boolean);
+  const ROWS = isGmail ? 'tr.zA' : '[role="option"][aria-label], div[data-convid]';   // a list's messages
+  function gmailRow(row) {
+    const sender = row.querySelector('span[email]');
+    const subject = text(row.querySelector('.bog'));
+    const snippet = text(row.querySelector('.y2')).replace(/^\s*-\s*/, '');
+    if (!sender) return null;
+    const key = requestKey();
+    return {
+      key,
+      row,
+      mount: row.querySelector('.yW') || sender.parentElement,
+      // A preview has no message links. Only visible attachment names are available.
+      email: { key, preview: true, fromName: sender.getAttribute('name') || text(sender), fromAddress: sender.getAttribute('email'), subject, body: snippet, links: [], attachments: attachmentChips(row) }
+    };
   }
+  const gmailRows = () => [...document.querySelectorAll(ROWS)].map(gmailRow).filter(Boolean);
 
   function gmailOpen() {
     const subjectEl = document.querySelector('h2.hP');
@@ -143,16 +149,20 @@
 
   /* ---------------------------------------------------------- outlook */
 
+  function outlookRow(row) {
+    const label = row.getAttribute('aria-label') || text(row);
+    const senderEl = row.querySelector('[title*="@"], span[title]');
+    const address = senderEl && /@/.test(senderEl.getAttribute('title') || '') ? senderEl.getAttribute('title') : '';
+    const name = senderEl ? text(senderEl) : '';
+    if (!label) return null;
+    const key = requestKey();
+    return { key, row, mount: senderEl || row.firstElementChild, email: { key, preview: true, fromName: name, fromAddress: address, subject: label.slice(0, 200), body: label.slice(0, 600), links: [], attachments: [] } };
+  }
+  /** The 60 messages nearest the middle of the window, so the end of a long list is read once it is scrolled to. */
   function outlookRows() {
-    return [...document.querySelectorAll('[role="option"][aria-label], div[data-convid]')].slice(0, 60).map((row) => {
-      const label = row.getAttribute('aria-label') || text(row);
-      const senderEl = row.querySelector('[title*="@"], span[title]');
-      const address = senderEl && /@/.test(senderEl.getAttribute('title') || '') ? senderEl.getAttribute('title') : '';
-      const name = senderEl ? text(senderEl) : '';
-      if (!label) return null;
-      const key = requestKey();
-      return { key, mount: senderEl || row.firstElementChild, email: { key, preview: true, fromName: name, fromAddress: address, subject: label.slice(0, 200), body: label.slice(0, 600), links: [], attachments: [] } };
-    }).filter(Boolean);
+    const far = (row) => { const b = row.getBoundingClientRect(); return Math.abs((b.top + b.bottom - innerHeight) / 2); };
+    return [...document.querySelectorAll(ROWS)].filter((row) => !row.parentElement.closest(ROWS)).map((row) => [far(row), row])
+      .sort((a, b) => a[0] - b[0]).slice(0, 60).map(([, row]) => outlookRow(row)).filter(Boolean);
   }
 
   function outlookOpen() {
@@ -203,17 +213,134 @@
     tip.style.top = Math.round(Math.max(8, y)) + 'px';
   }
   window.addEventListener('scroll', hideTip, { capture: true, passive: true });
-  window.addEventListener('resize', hideTip);
+  // Another width, or a pane opened: every row is placed again, since one may have room now and another none.
+  window.addEventListener('resize', () => { hideTip(); relay = true; schedule(); });
   window.addEventListener('blur', hideTip);
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape') hideTip(); }, true);
 
+  // Where the Windows app puts a message's mark, which is where the person knows it: its middle 67 px from the row's
+  // right end, beside the date (desktop/src/pages/overlay-page.js spot).
+  const FROM_END = 67;
+  const marked = new WeakMap();   // row -> { tag, state }: what this script marked it for
+  let laying = [];                // [row, group, size, state, mount]: made in this sweep, not placed yet
+
+  /** Would a mark in this box lie over the row's words? Only words that show: a long subject is cut off by its cell. */
+  function overWords(row, box) {
+    const walk = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+    const range = document.createRange();
+    const meets = (r) => r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top;
+    for (let node; (node = walk.nextNode());) {
+      if (!node.data.trim()) continue;
+      range.selectNodeContents(node);
+      for (const r of range.getClientRects()) {
+        if (!meets(r)) continue;
+        const el = node.parentElement;
+        if (el.checkVisibility && !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) break;
+        const cut = { left: r.left, right: r.right, top: r.top, bottom: r.bottom };
+        for (let p = el; p && p !== row.parentElement; p = p.parentElement) {
+          if (getComputedStyle(p).overflowX === 'visible') continue;
+          const c = p.getBoundingClientRect();
+          cut.left = Math.max(cut.left, c.left); cut.right = Math.min(cut.right, c.right);
+          cut.top = Math.max(cut.top, c.top); cut.bottom = Math.min(cut.bottom, c.bottom);
+        }
+        if (cut.right > cut.left && cut.bottom > cut.top && meets(cut)) return true;
+      }
+    }
+    return false;
+  }
+  /**
+   * Puts this sweep's marks in their rows: all in, all measured, all moved, so a long list costs one layout and not one
+   * a row. A row whose words run through that place gets nothing over them: a warning stands before the sender's
+   * name instead, and a tick is left out.
+   */
+  function layOut() {
+    const list = laying.filter(([row]) => row.isConnected);
+    laying = [];
+    for (const at of list) {
+      const [row, group] = at;
+      // The last cell that shows: Gmail keeps its hover buttons in a hidden one after the date.
+      at.cell = row.tagName === 'TR' ? [...row.cells].reverse().find((c) => c.offsetWidth) || row.cells[0] : row;
+      at.still = getComputedStyle(row).position === 'static';
+    }
+    for (const at of list) {
+      if (at.still) at[0].style.position = 'relative';
+      at.cell.appendChild(at[1]);
+    }
+    for (const at of list) {
+      const [row, group, size] = at;
+      const r = row.getBoundingClientRect(), g = group.getBoundingClientRect();
+      const x = Math.min(innerWidth, r.right) - FROM_END - size / 2, y = r.top + r.height / 2 - size / 2;
+      at.move = [g.left - x, y - g.top];
+      // A few pixels' touch is how the app has it with a long date; more is over the words.
+      at.free = x > r.left && !overWords(row, { left: x + 6, right: x + size - 6, top: y + 3, bottom: y + size - 3 });
+    }
+    for (const at of list) {
+      const [, group, , state, mount] = at;
+      state.free = at.free;
+      if (at.free) {
+        group.style.setProperty('--mail-right', at.move[0] + 'px');
+        group.style.setProperty('--mail-top', at.move[1] + 'px');
+      } else if (group.dataset.level === 'clear') { group.remove(); state.mark = null; }
+      else { group.classList.add('sentinel-mail-front'); mount.prepend(group); }
+    }
+  }
+
+  /**
+   * Mail pages reuse a row for another message. Its old mark goes in the same frame, before anything is painted (an
+   * observer runs first), and the new message is checked after. A change that is not the message's leaves the mark.
+   */
+  function unmarkReused(records) {
+    const looked = new Set();
+    for (const rec of records) {
+      let row = rec.target;
+      while (row && !marked.has(row)) row = row.parentNode;
+      if (!row || looked.has(row)) continue;
+      looked.add(row);
+      const { tag, state } = marked.get(row);
+      const item = row.isConnected ? (isGmail ? gmailRow(row) : outlookRow(row)) : null;
+      if (item && tagOf(bounded(item)) === tag) continue;
+      if (anchor && anchor === state.mark) hideTip();
+      if (state.mark) state.mark.remove();
+      state.mark = null;
+      marked.delete(row);
+    }
+  }
+
+  /** What is drawn in this list, or null when a message in view has no mark of its own beside its date (handover.js). */
+  function drawn() {
+    if (locked) return null;
+    const marks = { red: 0, orange: 0, yellow: 0 };
+    let any = false;
+    for (const row of document.querySelectorAll(ROWS)) {
+      if (row.parentElement.closest(ROWS)) continue;   // Outlook: one message can match twice, one inside the other
+      const box = row.getBoundingClientRect();
+      if (!box.width || box.bottom <= 0 || box.top >= innerHeight) continue;
+      const at = marked.get(row);
+      if (!at) return null;
+      const { state } = at;
+      if (state.quiet) continue;   // left out by Marks beside links
+      if (!state.free || !SentinelHandover.seen(state.mark)) return null;
+      any = true;
+      if (state.mark.dataset.level in marks) marks[state.mark.dataset.level]++;
+    }
+    return any ? { marks, level: Masks.level('marks', mailSettings.marksLevel) } : null;
+  }
+
   function mark(item, state) {
     const { verdict } = state;
-    if (state.mark?.parentElement === item.mount) {
+    if (item.row) {
+      // The page redrew the row's cells around the same message: one mark a row, never the old one and a new one.
+      const was = marked.get(item.row)?.state;
+      if (was && was !== state && was.mark) was.mark.remove();
+      marked.set(item.row, { tag: item.tag, state });
+    }
+    if (state.free === false && !state.mark) return;   // no room for its tick
+    if (state.mark && (item.row ? item.row.contains(state.mark) : state.mark.parentElement === item.mount)) {
       state.mark.dataset.motion = motionOf();
       return;
     }
-    const shown = THREATS.filter((t) => RANK[verdict.threats?.[t]?.badge] >= 1)
+    const found = THREATS.filter((t) => RANK[verdict.threats?.[t]?.badge] >= 1);
+    const shown = found.filter((t) => Masks.shows(mailSettings.marksLevel, verdict.threats[t].badge))
       .sort((a, b) => RANK[verdict.threats[b].badge] - RANK[verdict.threats[a].badge]);
     const { email } = item;
     const coverage = verdict.coverage || {};
@@ -223,13 +350,26 @@
     // An older paired service accepted 30 names and did not report a count.
     const unverified = email.attachments.length > (coverage.attachmentsChecked ?? 30);
     const partial = partialLinks || limited || shortened || unverified;
-    if (!shown.length && !partial) return;
+    const row = item.email.preview;
+    // Nothing found: the quiet tick the Windows app shows, in a list only, and only when ticks are wanted.
+    const clear = row && !found.length && !partial;
+    state.quiet = !shown.length && !partial && !(clear && Masks.shows(mailSettings.marksLevel, null));
+    if (state.quiet || (!shown.length && !partial && !clear)) return;
     const group = document.createElement('span');
     ours.add(group);
-    const row = item.email.preview;
     group.className = 'sentinel-masks sentinel-masks--mail ' + (row ? 'sentinel-mail-row' : 'sentinel-mail-open');
     group.dataset.motion = motionOf();
-    group.dataset.level = shown.length ? verdict.threats[shown[0]].badge : 'partial';
+    group.dataset.level = shown.length ? verdict.threats[shown[0]].badge : clear ? 'clear' : 'partial';
+    const size = row ? Math.max(6, Math.min(item.row.offsetHeight - 4, clear ? 16 : 22)) : 0;
+    if (row) group.style.setProperty('--mail-size', size + 'px');
+    state.mark = group;
+    if (clear) {
+      // Seen, not read out: a screen reader would hear it on every message, and the app reads the rows' own words.
+      group.setAttribute('aria-hidden', 'true');
+      group.innerHTML = `<span class="sentinel-mask sentinel-mask--clear">${Masks.tick()}</span>`;
+      laying.push([item.row, group, size, state, item.mount]);
+      return;
+    }
     group.dataset.severity = Masks.SEVERITY[group.dataset.level] || 'Partly checked';
     if (shown.length && (limited || shortened || unverified)) {
       group.dataset.limited = 'true';
@@ -243,8 +383,10 @@
     if (shortened) reasons.add(`Names longer than ${NAME_LIMIT} characters were shortened in the middle.`);
     if (unverified) reasons.add(`The scanner did not confirm checking more than ${coverage.attachmentsChecked ?? 30} attachment names.`);
     const why = [...reasons].filter(Boolean).join(' ');
-    group.setAttribute('role', 'img');
-    group.setAttribute('aria-label', 'Sentinel: ' + labels.join('. ') + '. ' + why);
+    // A row's own name is made of the names inside it, and the Windows app reads that name as the message. In a list the
+    // finding is therefore the mark's description, which a row's name leaves out.
+    group.setAttribute('role', row ? 'note' : 'img');
+    group.setAttribute(row ? 'aria-description' : 'aria-label', 'Sentinel: ' + labels.join('. ') + '. ' + why);
     group.tabIndex = 0;
     // One position in a narrow sender column, even if several checks fire.
     // The explanation and screen reader still include every threat.
@@ -260,9 +402,8 @@
     group.addEventListener('blur', hideTip);
     group.addEventListener('pointerenter', () => { clearTimeout(hoverTimer); hoverTimer = setTimeout(show, 180); });
     group.addEventListener('pointerleave', () => { if (document.activeElement !== group) hideTip(); });
-    if (row) item.mount.prepend(group);
+    if (row) laying.push([item.row, group, size, state, item.mount]);
     else item.mount.appendChild(group);
-    state.mark = group;
   }
 
   // Live hours are only spent while this tab is the one being looked at.
@@ -277,9 +418,9 @@
     });
   }
 
-  let busy = false, dirty = false, locked = true;
+  let busy = false, dirty = false, locked = true, relay = false;
   let timer = null, retries = 0, generation = 0;
-  const mailSettings = { enabled: true, emailProtection: false };
+  const mailSettings = { enabled: true, emailProtection: false, marksLevel: 'all' };
   function resetMail() {
     generation++;
     chipVisibility.disconnect();
@@ -295,8 +436,9 @@
   async function refreshSettings() {
     resetMail();
     const run = generation;
-    const settings = await SentinelStore.get(mailSettings).catch(() => null);
+    const settings = await SentinelStore.get({ enabled: true, emailProtection: false, marksLevel: 'all' }).catch(() => null);
     if (generation !== run || !settings?.enabled || !settings.emailProtection) return;
+    mailSettings.marksLevel = settings.marksLevel;
     locked = false;
     schedule(120);
   }
@@ -340,7 +482,8 @@
         if (item.mount?.isConnected && !active.has(item.mount)) active.set(item.mount, item);
       }
       for (const group of document.querySelectorAll('.sentinel-masks--mail')) {
-        if (ours.has(group) && !active.has(group.parentElement)) {
+        const of = group.closest(ROWS);
+        if (ours.has(group) && !active.has(group.parentElement) && !(of && marked.has(of))) {
           if (anchor === group) hideTip();
           group.remove();
         }
@@ -348,11 +491,19 @@
       const items = await Promise.all([...active.values()].map((i) => identify(bounded(i))));
       if (run !== generation || locked || !inUse()) return;
       const pending = new Map();
+      const again = relay;
+      relay = false;
       let bytes = 0;
       for (const item of items) {
         if (!item.mount.isConnected) continue;
         const state = done.get(item.mount);
-        if (state && state.stamp === item.stamp) { mark(item, state); continue; }
+        if (again && state && item.row) { state.mark?.remove(); state.mark = null; delete state.free; }
+        if (state && state.stamp === item.stamp) {
+          // Reused while its digest was being worked out: read again in the next sweep.
+          if (item.row && !state.mark && tagOf(bounded((isGmail ? gmailRow : outlookRow)(item.row) || { email: { attachments: [], links: [] } })) !== item.tag) { dirty = true; continue; }
+          mark(item, state);
+          continue;
+        }
         if (state?.mark) {
           if (anchor === state.mark) hideTip();
           state.mark.remove();
@@ -364,6 +515,8 @@
         pending.set(item.key, item);
         bytes += size;
       }
+      layOut();
+      SentinelHandover.drawn(drawn);
       if (!pending.size) return;
       const res = await send({ type: 'live-email', emails: [...pending.values()].map((p) => p.email) });
       if (run !== generation) return;
@@ -394,6 +547,7 @@
   }
 
   new MutationObserver((records) => {
+    unmarkReused(records);
     if (anchor && !anchor.isConnected) hideTip();
     if (records.some((r) => !ours.has(r.target) && (r.type !== 'childList'
       || [...r.addedNodes, ...r.removedNodes].some((n) => !ours.has(n))))) schedule();
@@ -415,4 +569,6 @@
   const looked = () => { if (inUse()) { retries = 0; schedule(100); } else hideTip(); };
   document.addEventListener('visibilitychange', looked);
   window.addEventListener('focus', looked);
+  // Scrolling alone changes which messages are nearest, and need not change the page.
+  if (!isGmail) document.addEventListener('scroll', () => schedule(), { capture: true, passive: true });
 })();

@@ -392,7 +392,7 @@ async function checkCompanionCore() {
       const read = () => evalIn(browser, t.sessionId, `(() => {
         const rows = [...document.querySelectorAll('tr.zA, [role=option]')].map((r) => ({ who: (r.querySelector('[email]') || r.querySelector('[title]') || {}).getAttribute ? (r.querySelector('[email]') ? r.querySelector('[email]').getAttribute('email') : r.querySelector('[title]').getAttribute('title')) : '', masks: [...r.querySelectorAll('.sentinel-mask')].map((m) => m.className.replace(/sentinel-mask ?/g, '')) }));
         const open = document.querySelector('.adn .sentinel-masks');
-        const named = [...document.querySelectorAll('.sentinel-masks--mail')].map((g) => g.getAttribute('aria-label') || [...g.querySelectorAll('[aria-label],[role=img]')].map((m) => m.getAttribute('aria-label')).join(' ') || '');
+        const named = [...document.querySelectorAll('.sentinel-masks--mail:not([aria-hidden])')].map((g) => g.getAttribute('aria-label') || g.getAttribute('aria-description') || [...g.querySelectorAll('[aria-label],[role=img]')].map((m) => m.getAttribute('aria-label')).join(' ') || '');
         return { rows, open: Boolean(open), named, focused: document.hasFocus() };
       })()`);
       let r = await read();
@@ -400,12 +400,12 @@ async function checkCompanionCore() {
       if (name) await shot(browser, t.sessionId, name);
       return { ...r, t };
     }
-    const flaggedRow = (r, who) => r.rows.some((x) => x.who.includes(who) && x.masks.length);
-    const quietRow = (r) => r.rows.filter((x) => /paypal\.com$|gmail\.com|github\.com/.test(x.who)).every((x) => !x.masks.length);
+    const flaggedRow = (r, who) => r.rows.some((x) => x.who.includes(who) && x.masks.length === 1 && x.masks[0] !== '--clear');
+    const quietRow = (r) => r.rows.filter((x) => /paypal\.com$|gmail\.com|github\.com/.test(x.who)).every((x) => x.masks.join() === '--clear');
     const gmail = await inbox('https://mail.google.com/mail/u/0/#inbox', { name: 'companion-core-gmail' });
     const outlook = await inbox('https://outlook.live.com/mail/0/', { name: 'companion-core-outlook' });
     for (const x of [gmail, outlook]) await browser.send('Target.closeTarget', { targetId: x.t.targetId }).catch(() => {});
-    result('companion-core: webmail stand-ins at mail.google.com and outlook.live.com: the two scam emails are marked, the open scam message too, honest ones are not',
+    result('companion-core: webmail stand-ins at mail.google.com and outlook.live.com: the two scam emails are marked, the open scam message too, honest ones get the quiet tick',
       flaggedRow(gmail, 'paypa1-secure-login.com') && flaggedRow(gmail, 'netflix-billing-update.top') && gmail.open && quietRow(gmail)
       && flaggedRow(outlook, 'paypa1-secure-login.com') && flaggedRow(outlook, 'netflix-billing-update.top') && quietRow(outlook),
       { gmail: gmail.rows, gmailOpen: gmail.open, outlook: outlook.rows });
