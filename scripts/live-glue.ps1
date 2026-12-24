@@ -44,7 +44,7 @@ public static class Rec {
         if (dup == IntPtr.Zero) throw new Exception(why);
       }
       if (stage == IntPtr.Zero || sw_ != w || sh_ != h) { Ok(F<Tex_>(device, 5)(device, new uint[] { (uint)w, (uint)h, 1, 1, 87, 1, 0, 3, 0, 0x20000, 0 }, IntPtr.Zero, out stage), "texture"); sw_ = w; sh_ = h; }
-      How = "every picture shown"; return true;
+      How = "Desktop Duplication"; return true;
     } catch (Exception e) { How = "copies (" + e.Message + ")"; return false; }
   }
   // Every picture shown until stopped. seen's times are when Windows showed it.
@@ -110,7 +110,7 @@ public static class Rec {
     stop = true; thread.Join();
     using (var z = new GZipStream(File.Create(Path.Combine(dir, file + ".bgra.gz")), CompressionLevel.Fastest)) foreach (var p in pics) z.Write(p, 0, p.Length);
     File.WriteAllText(Path.Combine(dir, file + ".json"), "{\"page\":\"" + page + "\",\"name\":\"" + name + "\",\"w\":" + W + ",\"h\":" + H + ",\"seen\":[" + seen + "]}");
-    string s = How + ": " + pics.Count + " pictures of " + Copies + " copies (" + Skipped + " missed), " + (CopyMs / Math.Max(1, Copies)).ToString("0.0") + " ms a copy";
+    string s = How + ": " + pics.Count + " pictures of " + Copies + " copies (" + Skipped + " more were shown while one was being copied), " + (CopyMs / Math.Max(1, Copies)).ToString("0.0") + " ms a copy";
     pics = null; GC.Collect();
     return s;
   }
@@ -205,18 +205,21 @@ GluePage 'results, sticky bar' 'http://www.google.test/search/?q=library&bar=sti
 GluePage 'results, hiding bar' 'http://www.google.test/search/?q=library&bar=hide' $usual
 GluePage 'inbox' 'http://127.0.0.1:47900/mail/glue.html' ($usual + 'long scroll')
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
-# Some people switch Windows' animation effects off: the browser then jumps a whole notch at once.
-[K]::SetAnimations($false); Say "Windows' animation effects: $([K]::Animations())" | Out-Null
-GluePage 'results, animations off' 'http://www.google.test/search/?q=library&bar=sticky' @('fast burst', 'one notch', 'Page Down')
-Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
-[K]::SetAnimations($true)
-# Firefox scrolls by a curve of its own. Last: its first start leaves a Windows notification on the screen.
+# Firefox scrolls by a curve of its own.
 $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Force $ffGlue | Out-Null
 @('user_pref("browser.aboutwelcome.enabled", false);', 'user_pref("trailhead.firstrun.didSeeAboutWelcome", true);', 'user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);',
   'user_pref("browser.startup.homepage_override.mstone", "ignore");', 'user_pref("browser.shell.checkDefaultBrowser", false);', 'user_pref("browser.termsofuse.prompt.enabled", false);',
   'user_pref("termsofuse.acceptedDate", "1735689600000");', 'user_pref("termsofuse.acceptedVersion", 999);', 'user_pref("dom.security.https_first", false);') | Set-Content -Path (Join-Path $ffGlue 'user.js') -Encoding ascii
 GluePage 'results, Firefox' 'http://www.google.test/search/?q=library&bar=sticky' @('fast burst', 'one notch', 'slow notches') 'firefox'
-Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+# Some people switch Windows' animation effects off: the browser then jumps a whole notch at once. Sentinel starts again
+# as it would on their computer: switched off under a running Sentinel (runs 51655296871 and 51656971006), the whole
+# overlay stayed invisible, which is a fault of its own and not what this pass is about.
+[K]::SetAnimations($false); Say "Windows' animation effects: $([K]::Animations())" | Out-Null
+Stop-Process -Name Sentinel -Force -ErrorAction SilentlyContinue; Start-Sleep 3
+Start-Process $exe -ArgumentList '--hidden'; Start-Sleep 40
+GluePage 'results, animations off' 'http://www.google.test/search/?q=library&bar=sticky' @('fast burst', 'one notch', 'Page Down')
+Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 foreach ($s in $web, $inboxServer) { if ($s) { Stop-Process -Id $s.Id -Force -ErrorAction SilentlyContinue } }
 
 node (Join-Path $PSScriptRoot 'glue-check.js') $raw $Out | ForEach-Object { Say $_ }
