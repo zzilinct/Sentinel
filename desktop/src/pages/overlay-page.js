@@ -689,6 +689,12 @@
     turn(t, notches);
     kick();
   }
+  function onGrab(p) {
+    var t = here(p.t);
+    model.grab(t, p.x, p.y);
+    if (p.up) model.release(t);
+    kick();
+  }
   function follow(p) {
     var now = performance.now(), t = here(p.t), s = model.scroll();
     heard(p.p);
@@ -787,6 +793,7 @@
     // keeping marks on their results, not a decorative animation, and jumping is what looks broken.
     if (current.length && p && typeof p.p === 'number') follow(p);
   });
+  api.on('overlay:grab', function (p) { if (current.length && p) onGrab(p); });
   api.on('overlay:wheel', function (p) { if (current.length && p) onWheel(p); });
   api.on('overlay:px', function (p) { if (current.length && p && typeof p.p === 'number') onPixels(p); });
   // Before you pay: the words come from the scanner (plain text), or null when the page in front is not such a checkout.

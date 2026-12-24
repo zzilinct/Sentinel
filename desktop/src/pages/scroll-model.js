@@ -5,6 +5,10 @@
  *   wheel(t, px)    a notch turned at t, worth px. The page follows on the browser's own curve, re-aimed at each notch.
  *   sample(t, y)    the page was seen on the screen at y, in a copy made at t. It is compared with what was expected for
  *                   THAT moment, never for now, and only the difference corrects the curve.
+ *   grab(t, x, y)   with a mouse button held, the pointer was at x, y at t; the first is the press. release(t): let go.
+ *                   A dragged scrollbar moves the page a fixed number of times as far as the pointer goes. How many, and
+ *                   how much later, comes from the first copies of that drag; until they agree, and as soon as they no
+ *                   longer do (selected text, a dragged window), the pointer counts for nothing.
  *   rest(y)         the page is known to stand at y.
  *   at(ts)          where to draw the marks in the frame of ts: where the page is when that frame reaches the screen.
  *
@@ -36,6 +40,9 @@
   var FIX_MS = 25;        // a correction of the curve eases in over about this long
   var EASE_MS = 60;       // the last pixels onto a page at rest
   var EASE_PX = 12;       // further off than this at rest, a mark is put right at once: sliding, it would pass other rows
+  var LIKE = 3;           // this many copies of a moving page have to agree on what the pointer does to it
+  var HEED = 70;          // a page that follows the pointer is seen to within this long
+  var ASTRAY = 100;       // further off to the side than this, Windows gives up the drag and puts the page back
 
   /** @param {{ jumps?: boolean, lead?: number }} [opts] jumps: the browser scrolls without animation */
   function ScrollModel(opts) {
@@ -48,6 +55,44 @@
     var goal = 0, drawn = 0, last = 0;
     var heading = 0;      // which way the page went between the last two copies
     var first = null;     // this scroll by wheel: { t, y, px, delay }
+    var drag = null;      // a held button: { x, y (of the press), from (the page then), path: [[t, y]], seen: [[t, page]], by (page per pointer; 0: not known), off, end }
+    var lag = DELAY;      // how long after the pointer the page follows, as last learned
+
+    // Where the pointer was at t, from the press, in the page's own distance.
+    function pulled(t) {
+      var p = drag.path, i = p.length - 1; while (i > 0 && p[i][0] > t) i--;
+      var a = p[i], b = p[i + 1];
+      // Between two of its places, on the way from one to the other.
+      return (t < a[0] ? a[1] : b ? a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]) : a[1]) - drag.y;
+    }
+    // Is it a scrollbar? One ratio and one delay explain every copy of this drag, and the page goes against the pointer.
+    function match() {
+      var best = null, n = drag.seen.length;
+      for (var d = DELAY_MIN; d <= DELAY_MAX; d += 4) {
+        var up = 0, down = 0, worst = 0, i, s;
+        for (i = 0; i < n; i++) { s = drag.seen[i]; var u = pulled(s[0] - d); up += u * (s[1] - drag.from); down += u * u; }
+        var by = down ? up / down : 0;
+        for (i = 0; i < n; i++) { s = drag.seen[i]; worst = Math.max(worst, Math.abs(by * pulled(s[0] - d) - (s[1] - drag.from))); }
+        var off = worst + Math.abs(d - lag) * 0.1;
+        if (!best || off < best.off) best = { off: off, worst: worst, by: by, d: d };
+      }
+      return best;
+    }
+    function dragged(t, y, was) {
+      if (y === was && !drag.seen.length) return;
+      // The pointer went on and the page stands: nothing is drawn ahead of it until it moves again, by the same ratio.
+      if (y === was && drag.by && Math.abs(drag.by * (pulled(t - lag) - pulled(drag.seen[drag.seen.length - 1][0] - lag))) > Math.max(EASE_PX, 1.5 * Math.abs(drag.by))) drag.wait = true;
+      drag.seen.push([t, y]); if (drag.seen.length > 12) drag.seen.shift();
+      if (drag.seen.length < LIKE) return;
+      var m = match(), far = 0;
+      for (var i = 0; i < drag.seen.length; i++) far = Math.max(far, Math.abs(drag.seen[i][1] - drag.from));
+      // The pointer is known to a whole pixel, and a copy shows a frame of the page: the ratio's own size, and a share of the way.
+      if (m.by <= -1 && m.worst <= Math.max(Math.abs(m.by) * 1.5, far * 0.1)) {
+        if (!drag.by) { fix = drawn - drag.from - m.by * pulled(t + lead - m.d); }
+        if (y !== was) drag.wait = false;
+        drag.by = m.by; lag = m.d; drag.miss = 0; fixTo = 0;
+      } else if (drag.by ? ++drag.miss > 1 : drag.seen.length === 12) { drag.off = true; drag.by = 0; fix = fixTo = 0; }
+    }
 
     function curve(t) {
       for (var i = legs.length - 1; i >= 0; i--) if (t >= legs[i].t || !i) return along(legs[i], t);
@@ -71,10 +116,14 @@
       return v;
     }
 
+    // The page stands and the button is still held: what comes next is counted from here, by the same ratio.
+    function stand() { var p = drag.path[drag.path.length - 1]; drag.from = goal; drag.y = p[1]; drag.path = [p]; drag.seen = []; fix = fixTo = 0; }
+
     var me = {
       wheel: function (t, px, within) {
         // The copies are behind the page: until they show it standing, it goes on from where the last notch sends it, not
         // from the last copy (a notch back the other way ends in a few frames, and the next came up 65 px short).
+        drag = null;
         var now = curve(t), v = 0, l = legs[legs.length - 1], going = l && (rolling(t) || !finished() && t < l.t + l.ms + SEEN_BY);
         if (!going) { drop(); now = goal; first = { t: t, y: goal, px: 0, delay: delay }; } else v = curve(t) - curve(t - 1);
         // The browser stops at the end of the page, so its curve ends there too.
@@ -92,6 +141,7 @@
         heading = Math.sign(y - was);
         seen.push([t, y]); if (seen.length > 8) seen.shift();
         goal = y;
+        if (drag && !drag.off) dragged(t, y, was);
         if (!legs.length) return;
         // A whole notch in its first copy: this browser does not animate its scrolling. Part of one: it does.
         if (legs.length === 1 && was !== y && was === first.y) {
@@ -113,7 +163,14 @@
         var u = t - delay, miss = y - curve(u), slack = Math.abs(curve(u + FRAME / 2) - curve(u - FRAME / 2));
         fixTo = Math.sign(miss) * Math.max(0, Math.abs(miss) - slack);
       },
-      rest: function (y) { drop(); seen = []; heading = 0; goal = y; },
+      rest: function (y) { drop(); seen = []; heading = 0; goal = y; if (drag) stand(); },
+      grab: function (t, x, y) {
+        if (!drag || drag.end) drag = { x: x, y: y, from: goal, path: [], seen: [], by: 0, miss: 0, off: legs.length > 0 || heading !== 0 };
+        if (Math.abs(x - drag.x) > ASTRAY) { drag.off = true; drag.by = 0; }
+        if (!drag.path.length || drag.path[drag.path.length - 1][1] !== y) drag.path.push([t, y]);
+        if (drag.path.length > 250) drag.path.shift();
+      },
+      release: function (t) { if (drag) drag.end = t; if (drag && !drag.by) drag = null; },
       /** Put there at once (nothing was in view). */
       jump: function (y) { me.rest(y); drawn = y; },
       /** The wheel turned and the page did not move: back to where it is. */
@@ -123,6 +180,18 @@
       at: function (ts) {
         var step = Math.min(Math.max(ts - last, 0), 50), t = ts + lead, want, way;
         last = ts;
+        if (drag && drag.end && ts > drag.end + lag + SEEN_BY) drag = null;
+        if (drag && drag.by && !drag.wait) {
+          // Nothing moved for a while: the page is where the copies have it, and the drag goes on from there.
+          // The last copy shows the page standing and the pointer went on: no copy since means the page did not (its end,
+          // or no longer this drag).
+          var still = heading ? null : seen[seen.length - 1];
+          if (still && ts - HEED > still[0] && Math.abs(drag.by * (pulled(ts - lag - HEED) - pulled(still[0] - lag))) > Math.max(EASE_PX, 1.5 * Math.abs(drag.by))) { drag.wait = true; return drawn = goal; }
+          var over = drag.path[drag.path.length - 1][0] + lag;
+          if (!heading && (ts > over + SEEN_BY || seen.length && seen[seen.length - 1][0] > over + FRAME)) { stand(); return drawn = goal; }
+          fix += (fixTo - fix) * (1 - Math.exp(-step / FIX_MS));
+          return drawn = drag.from + drag.by * pulled(t - lag) + fix;
+        }
         if (legs.length) {
           var l = legs[legs.length - 1];
           fix += (fixTo - fix) * (1 - Math.exp(-step / FIX_MS));
@@ -142,7 +211,7 @@
         else { drawn += (goal - drawn) * (1 - Math.exp(-step / EASE_MS)); if (Math.abs(goal - drawn) < 0.4 || Math.abs(goal - drawn) > EASE_PX) drawn = goal; }
         return drawn;
       },
-      still: function (ts) { return !legs.length && drawn === goal && !(seen.length && heading && ts - seen[seen.length - 1][0] < FRESH); },
+      still: function (ts) { return !legs.length && !(drag && drag.by && !drag.wait && drag.seen.length) && drawn === goal && !(seen.length && heading && ts - seen[seen.length - 1][0] < FRESH); },
       goal: function () { return goal; },
       /** For the traces and the tests. */
       state: function () { return { delay: delay, jumps: jumps, fix: fixTo }; }

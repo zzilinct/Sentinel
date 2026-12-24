@@ -323,3 +323,22 @@ test('a bar that slides back in counts as whole from its first picture, and goes
 test('a read in the middle of a scroll starts right after a step of the browser\'s rows, or after the last one', () => {
   assert.match(script, /\$now - \$lastMoveAt\s+if \(\[Math\]::Abs\(\$dy\) -ge 40 -and \(\$sinceStep -lt 10 -or \$sinceStep -ge 200\) -and \$sinceRead -ge 250 /);
 });
+
+test('a dragged scrollbar reaches the marks from the mouse, and the button is only heard while marks are on screen', () => {
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0) });
+  let page = 0;
+  const off = [];
+  // 3 px of pointer a frame, 30 px of page two frames later; every other frame is seen, as on the runner.
+  o.run(900, (t) => {
+    const k = Math.min(30, t / 16);
+    if (t <= 480) o.send('overlay:grab', { x: 990, y: 100 + 3 * k, t, up: t === 480 });
+    const now = -30 * Math.max(0, k - 2);
+    if (t % 32 === 0 && now !== page) { o.send('overlay:px', { dy: now - page, p: now, t }); page = now; }
+    if (t === 544) o.send('overlay:px', { dy: 0, p: page, t });
+  }, (t) => { if (t > 160 && t < 480) off.push(Math.abs(o.marks()[0] ? at0(o) + 30 * (t / 16 - 2 + 25 / 16) : 0)); });
+  function at0(s) { return s.marks()[0].y - 9; }
+  off.sort((a, b) => a - b);
+  assert.ok(off[off.length >> 1] <= 12, `${off[off.length >> 1]} px off in the middle case`);
+  assert.match(script, /if \(m\.Msg == 0x00FF && Enabled\)[\s\S]*if \(\(flags & 0x0001\) != 0 \|\| pulling\) Pull\(\(flags & 0x0002\) == 0\);/);
+});

@@ -165,6 +165,18 @@ public class Wheel : System.Windows.Forms.NativeWindow {
     else if (RegisterRawInputDevices(new[] { d[0] }, 1, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)))) Registered = Enabled;
   }
   static bool held;   // a mouse button is down: dragging the scrollbar or a selection moves the page too
+  // Where the pointer is while the left button is held, for a dragged scrollbar: the page follows it by a fixed ratio, so
+  // the marks know the page's place before any picture of it (scroll-model.js grab). Only while marks are on screen, only
+  // within the app, and never kept. Asked of Windows: the mouse's own numbers are from before its acceleration.
+  static bool pulling; static int pullX, pullY; static long pullAt;
+  static void Pull(bool down) {
+    long now = System.Diagnostics.Stopwatch.GetTimestamp();
+    SW.PT p; SW.GetPhysicalCursorPos(out p);
+    // A fast mouse reports a thousand times a second: every 4 ms is plenty.
+    if (pulling && down && (p.X == pullX && p.Y == pullY || now - pullAt < System.Diagnostics.Stopwatch.Frequency / 250)) return;
+    pulling = down; pullX = p.X; pullY = p.Y; pullAt = now;
+    Console.Out.WriteLine("{\"grab\":[" + p.X + "," + p.Y + "],\"t\":" + SW.Now() + (down ? "" : ",\"up\":1") + "}"); Console.Out.Flush();
+  }
   protected override void WndProc(ref System.Windows.Forms.Message m) {
     System.Threading.Interlocked.Increment(ref Msgs);
     if (m.Msg == 0x00FF) System.Threading.Interlocked.Increment(ref Seen);
@@ -183,6 +195,7 @@ public class Wheel : System.Windows.Forms.NativeWindow {
             if ((flags & 0x0001) != 0 || (flags & 0x0004) != 0 || (flags & 0x0010) != 0) held = true;
             if ((flags & 0x0002) != 0 || (flags & 0x0008) != 0 || (flags & 0x0020) != 0) held = false;
             if (held) Glide.Poke(300);
+            if ((flags & 0x0001) != 0 || pulling) Pull((flags & 0x0002) == 0);
             if ((flags & 0x0400) != 0) {
               short delta = Marshal.ReadInt16(buf, (int)header + 6);
               LastWheel = Environment.TickCount;
@@ -1466,6 +1479,7 @@ function onLine(line) {
   }
   if (msg.wheelError) { log(`wheel following could not start: ${String(msg.wheelError).slice(0, 200)}`); return; }
   if (typeof msg.wheel === 'number') { if (opts.onWheel && latestLinks) opts.onWheel({ delta: msg.wheel, t: msg.t }); return; }
+  if ('grab' in msg) { if (opts.onGrab && latestLinks) opts.onGrab({ x: Number(msg.grab[0]), y: Number(msg.grab[1]), t: msg.t, up: msg.up === 1 }); return; }
   if (msg.glideError) { log(`page following by pixels could not start: ${String(msg.glideError).slice(0, 200)}`); return; }
   // The page's own pixels moved by dy since the last frame (Glide): the surest word on a scroll, a frame late.
   if (msg.px) { if (opts.onPixels && latestLinks) opts.onPixels({ dy: msg.px.dy, p: msg.px.p, t: msg.px.t, took: msg.px.c, lone: msg.px.lone === 1, top: msg.px.top }); return; }
