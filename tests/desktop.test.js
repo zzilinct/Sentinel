@@ -452,7 +452,7 @@ test('defense: a startup program with proof is reported, never changed: the pers
   }
 });
 
-test('defense: a partly checked startup entry is looked at again only when it changes, not on every Run key change', async () => {
+test('defense: a partly checked startup entry is looked at again only when it changes, not on every Run key change', { skip: process.platform !== 'win32' && 'startup entries name Windows files, and this one uses real files' }, async () => {
   const box = sandbox();
   const { APPDATA: appdata, ProgramData: programs } = process.env;
   try {
