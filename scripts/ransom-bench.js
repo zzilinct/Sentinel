@@ -100,7 +100,8 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   const styles = [['noise-over', 0], ['noise-over', 20], ['noise-over', 200], ['noise-rename', 0], ['noise-rename', 20], ['rename-noise', 0], ['rename-noise', 20], ['noise-beside', 0], ['noise-beside', 20], ['noise-beside', 200]];
   const rounds = [];
   for (const [mode, wait] of styles) for (const r of [1, 2, 3]) rounds.push({ mode, wait, r, dir: seed(`${mode}-${wait}-${r}`) });
-  const mixed = [1, 2, 3].map((r) => ({ mode: r === 2 ? 'noise-beside' : 'noise-over', wait: 10, r, dir: seed(`mixed-${r}`), busy: seed(`busy-${r}`, 480) }));
+  // The last three at full speed: who it is has to be told from one that writes hard in the very same moment.
+  const mixed = [1, 2, 3, 4, 5, 6].map((r) => ({ mode: r % 3 === 2 ? 'noise-beside' : 'noise-over', wait: r > 3 ? 0 : 10, r, dir: seed(`mixed-${r}`), busy: seed(`busy-${r}`, 480) }));
   const own = seed('own', 60);
   const again = [1, 2, 3].map((r) => ({ mode: 'noise-beside', wait: 20, r, dir: seed(`again-${r}`) }));
   const pictures = path.join(base, 'Pictures');
