@@ -22,6 +22,7 @@
   let live = null;                         // the accent as light, from the look the Windows app gave the companion
   const seen = new WeakSet();
   const byUrl = new Map();                 // url -> [anchor]
+  const groups = new WeakMap();            // anchor -> the marks this script put beside it
   let popover = null;
 
   const ENGINES = [
@@ -217,6 +218,48 @@
     group.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' || ev.key === ' ') open(ev); });
     // Brave cuts its title off after one line, so marks put after a long one would be hidden: they go in front.
     if (heading.matches('.title')) { group.classList.add('sentinel-masks--lead'); heading.prepend(group); } else heading.appendChild(group);
+    groups.set(anchor, group);
+  }
+
+  /* --------------------------------------------------------- handover */
+
+  // The Windows app draws its marks on a window above the browser, which can only follow a scroll. These are in the page,
+  // so while they are here the app's stand back (desktop/src/handover.js): said every few seconds, and only while every
+  // result on screen has what it should have. Silence, for any reason, brings the app's marks back.
+  const BEAT_MS = 2500;
+  let beating = null;                      // the timer; 0 once there turned out to be no Windows app to tell
+  /** What is drawn on this page, from this script's own memory of its marks, or null when a result in view lacks its own. */
+  function drawn() {
+    const marks = { red: 0, orange: 0, yellow: 0 };
+    let any = false;
+    for (const [url, anchors] of byUrl) {
+      const verdict = known.get(url);
+      const badge = (verdict && verdict.overall && verdict.overall.badge) || null;
+      for (const a of anchors) {
+        if (!a.isConnected) continue;
+        const box = a.getBoundingClientRect();
+        const inView = box.width > 0 && box.bottom > 0 && box.top < innerHeight;
+        const group = groups.get(a);
+        const there = Boolean(verdict && group && group.isConnected && (!group.checkVisibility || group.checkVisibility({ visibilityProperty: true, opacityProperty: true })));
+        if (there) { any = true; if (badge) marks[badge]++; }
+        if (!inView) continue;
+        // No answer yet, a mark the page took away, or a link the page reused for another result.
+        if (!verdict || (!there && Masks.shows(settings.marksLevel, badge)) || realUrl(a.getAttribute('href'), a) !== url) return null;
+      }
+    }
+    return any ? marks : null;
+  }
+  async function beat() {
+    if (!beating || !settings.enabled || document.visibilityState !== 'visible') return;
+    const marks = drawn();
+    if (!marks) return;
+    const res = await send({ type: 'marks-drawn', marks, level: Masks.level('marks', settings.marksLevel) });
+    if (res.ok && res.app === false) { clearInterval(beating); beating = 0; }
+  }
+  /** Marks were just drawn: said once their entrance is over, and from then on again and again. */
+  function beatSoon() {
+    if (beating === null) beating = setInterval(beat, BEAT_MS);
+    setTimeout(beat, 150);
   }
 
   /* ---------------------------------------------------------- popover */
@@ -492,6 +535,7 @@
       if (lines > 1 && !h.classList.contains('sentinel-fit')) { h.style.setProperty('--sentinel-lines', String(lines)); h.style.setProperty('--sentinel-line', `${line}px`); h.classList.add('sentinel-fit--lines'); }
       h.classList.add('sentinel-fit');
     }
+    beatSoon();
   }
 
   let queue = [];
@@ -534,7 +578,7 @@
   // Masks are filled in as soon as the tab is looked at again.
   let waiting = false;
   const looked = () => { if (waiting && inUse()) { waiting = false; setTimeout(flush, 50); } schedule(50); };
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') looked(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { looked(); beat(); } });
   window.addEventListener('focus', looked);
 
   let timer;

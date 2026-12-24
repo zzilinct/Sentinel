@@ -113,6 +113,8 @@
   function level(kind, value) { return LEVELS[kind].indexOf(value) >= 0 ? value : LEVELS[kind][0]; }
   /** Does a mark at this severity show? `badge` is red, orange, yellow, or none for a safe or unchecked link. */
   function shows(marks, badge) {
+    // Not a choice in Settings: the companion's marks are in the page, so the Windows app draws none (handover.js).
+    if (marks === 'page') return false;
     if (badge === 'red' || badge === 'orange') return true;
     marks = level('marks', marks);
     return marks === 'all' || (marks === 'risky' && badge === 'yellow');

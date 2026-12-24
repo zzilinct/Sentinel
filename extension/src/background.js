@@ -804,6 +804,22 @@ async function deepScan(url) {
   account.usage = data.usage;
   return data;
 }
+/** This browser by the name the Windows app knows its program by. One that calls itself Chrome (Vivaldi) goes as Chrome, which then matches nothing. */
+function browserName() {
+  const brands = ((navigator.userAgentData && navigator.userAgentData.brands) || []).map((b) => b.brand).join('|');
+  if (/Edge/.test(brands)) return 'msedge';
+  if (/Opera/.test(brands)) return 'opera';
+  if (/Brave/.test(brands)) return 'brave';
+  return /Firefox\//.test(navigator.userAgent) ? 'firefox' : 'chrome';
+}
+/** An address as the Windows app hashes it (desktop/src/handover.js pageHash): without what follows #. */
+async function pageHash(url) {
+  const u = new URL(url);
+  u.hash = '';
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(u.href));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
 /** The Windows app on this computer, asked for its look: its answer in a moment, or null without the app. */
 const APP_ORIGIN = 'http://127.0.0.1:47821';
 async function appLook() {
@@ -876,6 +892,22 @@ const handlers = {
     if (!settings.enabled) return { locked: 'disabled' };
     // A private window is protected like any other; the server keeps nothing about it.
     return liveBatch((urls || []).slice(0, 60), phase, Boolean(sender && sender.tab && sender.tab.incognito));
+  },
+  /**
+   * The marks on this results page are drawn (content/serp.js, every few seconds while it is looked at): the Windows
+   * app's own stand back. Only to the app on this computer, and only when it paired this companion. Which page it is
+   * comes from the browser, never from the message, and goes as a hash.
+   */
+  async 'marks-drawn'({ marks, level }, sender) {
+    fromScript(sender, 'serp.js');
+    const { apiBase, enabled } = await getSettings();
+    if (!/^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test(apiBase)) return { app: false };
+    if (!enabled || !account.signedIn || sender.frameId !== 0 || !sender.tab.active) return {};
+    try {
+      await apiFetch('/api/v1/live/drawn', { method: 'POST', timeout: 2000,
+        body: { page: await pageHash(sender.tab.url), browser: browserName(), private: Boolean(sender.tab.incognito), marks, level } });
+      return {};
+    } catch (err) { return err.status === 404 ? { app: false } : {}; }   // 404: a server that is not the Windows app's, or an older app
   },
   /** A link the pointer rests on (content/hover.js): the cache and the threat list first, then the fast check when live scanning allows it. */
   async 'hover-check'({ url, text }, sender) {
