@@ -11,12 +11,13 @@
 const urls = require('./evaluate-freehost.json');
 
 async function alive(u) {
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < 4; i++) {
+    if (i) await new Promise((r) => setTimeout(r, 5000 * i));   // a host that is busy for a moment is not dead
     try {
       const r = await fetch(u, { redirect: 'follow', signal: AbortSignal.timeout(20000), headers: { 'User-Agent': 'Sentinel-evaluation-check' } });
       if (r.status >= 200 && r.status < 300) return true;
       if (r.status === 404 || r.status === 410) return false;
-    } catch { /* retry once */ }
+    } catch { /* asked again */ }
   }
   return false;
 }

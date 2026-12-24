@@ -44,7 +44,7 @@ async function cost(seconds) { const pid = helperPid(); const a = cpuOf(pid); co
   let onDown = null;
   runguard.init({
     enabled: () => enabled, tell: browsers.guardTell, check: (f) => answer(f), stop: async (i) => runguard.end(i), note: () => 'x', onAsk() {},
-    listen: (h) => browsers.guardListen(h && ((l) => { const f = l.split('|'); if (f[0] === 'new' && f[5] !== '1') noticed.push({ ms: Date.now() - (Number(f[2]) / 10000 - 11644473600000), held: f[3] === '1' }); if (f[0] === 'gone' && onDown) onDown(); raw = l; h(l); })),
+    listen: (h) => browsers.guardListen(h && ((l) => { const f = l.split('|'); if (f[0] === 'new' && f[5] !== '1' && Buffer.from(f[9], 'base64').toString().includes(`beat-${process.pid}-`)) noticed.push({ ms: Date.now() - (Number(f[2]) / 10000 - 11644473600000), held: f[3] === '1' }); if (f[0] === 'gone' && onDown) onDown(); raw = l; h(l); })),
     folders: () => [dir], ownFolders: () => [], dataDir: dir, log: (t) => say(`  ${t}`), oldAfterMs: 3600000
   });
   for (let i = 0; i < 60 && !runguard.status().active; i++) await sleep(500);

@@ -1,8 +1,8 @@
-<!-- Generated from changelog/1.23.1.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.23.1">
+<!-- Generated from changelog/1.23.2.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.23.2">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.23.1 Argus</h2>
-    <p class="relnote__lead">The ransomware guard names the right program.</p>
+    <h2 id="relnote-title">New in Sentinel 1.23.2 Argus</h2>
+    <p class="relnote__lead">Fewer false warnings, and ransomware is caught sooner.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
@@ -10,24 +10,31 @@
         <section>
           <h3>Windows app, viruses</h3>
           <ul>
-            <li>Sentinel could pause the wrong program when ransomware ran beside another program that had the folder open. Now it names the right one, and loses fewer files.</li>
-            <li>Defense looks at more places where programs start with Windows, including the Startup folder for all users.</li>
-            <li>It reads what a startup entry really runs. A folder is no longer skipped just because it has the name of a system folder.</li>
-            <li>A startup entry that was there before is never called new. Sentinel does not change what starts with Windows on its own.</li>
+            <li>Beside another busy program, ransomware is caught sooner and fewer files are lost.</li>
+            <li>Defense now also looks at scheduled tasks that Windows runs by itself.</li>
+            <li>A startup command that hides what it does is pointed out once.</li>
+            <li>A startup entry added while Defense was already looking is now looked at right after.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Scam checks</h3>
+          <ul>
+            <li>A site whose name only looks like a brand gets a note that says why, not a warning, while nothing else is wrong.</li>
+            <li>More sites that belong to well-known brands are recognised as theirs.</li>
+            <li>A brand or bank name joined to a payment word is now Suspicious.</li>
           </ul>
         </section>
         <section>
           <h3>Live scanning</h3>
           <ul>
-            <li>Google results that share a shortened address each keep a mark of their own.</li>
-            <li>Marks stand the same small distance from every title.</li>
-            <li>The corner mask rests above the buttons that pages keep in their corners.</li>
+            <li>Marks and warnings stay visible when Windows' animation effects are switched off while Sentinel runs.</li>
+            <li>The browser companion draws its marks inside the page, on search results and on emails, so they move with it. Email marks are off until you switch them on.</li>
           </ul>
         </section>
         <section>
-          <h3>App</h3>
+          <h3>Website</h3>
           <ul>
-            <li>The top of the Overview holds together at every window width.</li>
+            <li>The home page is shorter and makes each point once. Common questions moved to Pricing.</li>
           </ul>
         </section>
       </div>
