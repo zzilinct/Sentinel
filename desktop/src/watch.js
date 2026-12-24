@@ -1589,7 +1589,7 @@ async function checkLinks(links, page, forUrl) {
       if (!v) continue;
       const badge = (v.overall && v.overall.badge) || null;
       const kind = worstKind(v);
-      verdicts.set(verdictKey(l), { at: Date.now(), fast, mark: { badge, kind, label: v.overall ? v.overall.label : 'Checked', reason: badge ? reasonLine(v.reasons, kind) : '' } });
+      verdicts.set(verdictKey(l), { at: Date.now(), fast, mark: { badge, kind, label: v.overall ? v.overall.label : 'Checked', reason: badge || (v.overall && v.overall.level === 'caution') ? reasonLine(v.reasons, kind) : '' } });
       if (final) count(page.private, badge);
     }
   };
@@ -1756,7 +1756,7 @@ async function onMail(msg) {
       if (!v || !v.overall || !requested.delete(item.key)) continue;
       const badge = (v.overall && v.overall.badge) || null;
       const kind = worstKind(v);
-      verdicts.set(item.key, { at: Date.now(), mark: { badge, kind, label: v.overall ? v.overall.label : 'Checked', reason: badge ? reasonLine(v.reasons, kind) : '' } });
+      verdicts.set(item.key, { at: Date.now(), mark: { badge, kind, label: v.overall ? v.overall.label : 'Checked', reason: badge || (v.overall && v.overall.level === 'caution') ? reasonLine(v.reasons, kind) : '' } });
       if (process.env.SENTINEL_LINK_DUMP) scanned.set(item.key, { kind, reasons: v.reasons || [] });
       if (verdicts.size > 2000) { for (const k of [...verdicts.keys()].slice(0, 1000)) verdicts.delete(k); }
       count(isPrivate, badge);

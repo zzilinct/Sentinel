@@ -69,6 +69,7 @@ const SENTENCES = {
   /* Names that are not theirs */
   U22: ['brand', 'The address uses the name of a well-known brand but does not belong to it.',
     /^Uses "([^"]+)" but is not (\S+)$/, 'The address uses the name "$1", but it is not $2.',
+    /^The letters of "([^"]+)" only meet/, 'The letters of "$1" are in the name, but it reads as other, ordinary words.',
     /different name unless/, 'The name contains a well-known brand, though it may just be a different name.'],
   U23: ['brand', 'A brand name sits in front of an unrelated site, to make it look official.', /^Puts "([^"]+)"/, '"$1" sits in front of an unrelated site, to make it look official.'],
   U24: ['lookalike', 'The name is spelled almost like a well-known site, but it is a different site.',
