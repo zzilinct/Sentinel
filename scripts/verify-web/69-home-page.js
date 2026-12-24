@@ -1,6 +1,6 @@
 'use strict';
 /**
- * home-page   The home page from top to bottom, on a computer and a phone, light and dark: how long it is and how tall each
+ * home-page   The home page from top to bottom, on computers, a tablet and phones, light and dark: how long it is and how tall each
  *             section is (so it cannot grow back unnoticed), that every address into it still lands, and that the closing
  *             button offers what the device can do, in the first screen's words. Photographed a screen at a time.
  */
@@ -9,7 +9,9 @@ const path = require('path');
 const { STATIC, sleep, result, serveFiles, launch, evalIn, openPage, goto, shot } = require('./_shared');
 
 // The most screens the page may take. The three readings of the flip hold still for three of them.
-const LONGEST = { desktop: Infinity, phone: Infinity };
+const LONGEST = { desktop: 16, laptop: 16, tablet: 19, phone: 24, handset: 24 };
+const SIZES = { desktop: [1440, 900], laptop: [1366, 900], tablet: [1024, 768], phone: [375, 812], handset: [390, 844] };
+const PICTURED = ['desktop', 'tablet', 'phone'];
 // Every address into the page there has ever been a link to, or a chapter mark for.
 const PLACES = ['top', 'try', 'masquerade', 'everywhere', 'new', 'masks', 'how', 'security', 'pricing', 'colour', 'faq'];
 
@@ -18,11 +20,11 @@ module.exports = async function checkHomePage() {
   const files = await serveFiles({ '/': STATIC });
   const { browser, close } = await launch();
   try {
-    for (const name of ['desktop', 'phone']) {
-      for (const scheme of ['light', 'dark']) {
-        const phone = name === 'phone', height = phone ? 844 : 900;
+    for (const name of Object.keys(SIZES)) {
+      for (const scheme of PICTURED.includes(name) ? ['light', 'dark'] : ['light']) {
+        const [width, height] = SIZES[name], phone = width < 600;
         const { targetId, sessionId: s } = await openPage(browser);
-        await browser.send('Emulation.setDeviceMetricsOverride', { width: phone ? 390 : 1366, height, deviceScaleFactor: phone ? 2 : 1, mobile: phone }, s);
+        await browser.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: phone ? 2 : 1, mobile: phone }, s);
         if (phone) await browser.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, s);
         await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] }, s);
         await goto(browser, s, `${files.base}/`, "document.fonts.status === 'loaded' && window.SentinelUnmask");
@@ -32,7 +34,7 @@ module.exports = async function checkHomePage() {
         for (; n < 40; n++) {
           await evalIn(browser, s, `scrollTo({ top: ${y}, behavior: 'instant' }); true`);
           await sleep(n && !phone ? 1700 : 1300);
-          await shot(browser, s, `home-${name}-${scheme}-${String(n).padStart(2, '0')}`);
+          if (PICTURED.includes(name)) await shot(browser, s, `home-${name}-${scheme}-${String(n).padStart(2, '0')}`);
           const end = await evalIn(browser, s, 'document.documentElement.scrollHeight - innerHeight');
           if (y >= end) break;
           y = Math.min(end, y + height - 90);

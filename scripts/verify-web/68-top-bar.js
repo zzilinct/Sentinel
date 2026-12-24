@@ -9,8 +9,9 @@ const fs = require('fs');
 const path = require('path');
 const { STATIC, sleep, result, serveFiles, launch, evalIn, openPage, goto, shot, clickSel } = require('./_shared');
 
-const WIDTHS = [320, 360, 390, 430, 560, 641, 768, 860, 861, 900, 901, 960, 1024, 1100, 1180, 1200, 1240, 1255, 1280, 1300, 1366, 1440, 1536, 1600, 1920];
+const WIDTHS = [320, 360, 375, 390, 430, 560, 641, 768, 860, 861, 900, 901, 960, 1024, 1100, 1180, 1200, 1240, 1255, 1280, 1300, 1366, 1440, 1536, 1600, 1920];
 const TEXT = ['standard', 'large', 'larger'];
+// (Sign in is switched off in the static build until launch, so there it is seen but takes no press.)
 const SIGNED_OUT = "document.querySelector('[data-auth-actions]').innerHTML";
 
 const MEASURE = `(() => {
@@ -22,7 +23,7 @@ const MEASURE = `(() => {
   all.forEach((e, i) => {
     const r = e.getBoundingClientRect();
     if (r.left < Math.max(0, b.left) - 0.5 || r.right > Math.min(innerWidth, b.right) + 0.5) out.push(say(e) + ' runs out of the bar: ' + Math.round(r.left) + ' to ' + Math.round(r.right) + ' of ' + Math.round(b.right));
-    if (!press(e)) out.push(say(e) + ' cannot be pressed');
+    if (!e.matches('[aria-disabled]') && !press(e)) out.push(say(e) + ' cannot be pressed');
     if (r.height > 64) out.push(say(e) + ' wraps');
     const n = all[i + 1] && all[i + 1].getBoundingClientRect();
     if (n && n.left < r.right - 0.5 && n.top < r.bottom - 0.5) out.push(say(e) + ' lies on ' + say(all[i + 1]));
@@ -63,7 +64,7 @@ module.exports = async function checkTopBar() {
           if (who === 'signed out') (m.folded ? folded : full).push(width);
         }
         await evalIn(browser, s, `${SIGNED_OUT} = ${JSON.stringify(signedOut)}; true`);
-        if ([390, 1024, 1280, 1920].includes(width)) for (const look of ['light', 'dark']) { await scheme(look); await sleep(150); await shot(browser, s, `top-bar-${text}-${width}-${look}`); }
+        if ([375, 1024, 1280, 1440].includes(width)) for (const look of ['light', 'dark']) { await scheme(look); await sleep(1200); await shot(browser, s, `top-bar-${text}-${width}-${look}`); }
       }
       result(`top-bar: ${text} text: at ${WIDTHS.length} widths from 320 to 1920 the main button or the menu button is there, and nothing is pushed out`,
         !bad.length, [`folded to ${folded.at(-1)} px, whole from ${full[0]} px`, ...bad]);
@@ -74,7 +75,7 @@ module.exports = async function checkTopBar() {
         await sleep(120);
         await clickSel(browser, s, '.nav__toggle');
         await sleep(300);
-        const open = await evalIn(browser, s, `(() => { const seen = (q) => [...document.querySelectorAll(q)].filter((e) => { const r = e.getBoundingClientRect(); const t = r.width && document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); return t && e.contains(t) && r.right <= innerWidth && r.left >= 0; }).length;
+        const open = await evalIn(browser, s, `(() => { const seen = (q) => [...document.querySelectorAll(q)].filter((e) => { const r = e.getBoundingClientRect(); const t = r.width && document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); return t && (e.contains(t) || e.matches('[aria-disabled]')) && r.right <= innerWidth && r.left >= 0; }).length;
           return { links: seen('.nav__links a'), buttons: seen('.nav__actions .btn'), expanded: document.querySelector('.nav__toggle').getAttribute('aria-expanded') }; })()`);
         if (open.links !== 7 || open.buttons !== 2 || open.expanded !== 'true') shut.push(`${width} px: ${JSON.stringify(open)}`);
         await shot(browser, s, `top-bar-${text}-${width}-open`);

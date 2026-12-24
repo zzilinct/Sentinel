@@ -101,7 +101,7 @@ async function checkMomentum() {
       /* A press in mid-air. */
       await p.press(MASK); await p.rest();
       await p.ev(RECORD);
-      await p.press(BTN); await sleep(260); await p.press(MASK);
+      await p.press(BTN); await sleep(120); await p.press(MASK);   // early, before it is edge on and there is nothing to press
       const back = await p.rest();
       const w2 = await p.ev('window.__way');
       const peak = Math.max(...w2.map((f) => f[1]));

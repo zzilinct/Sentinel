@@ -198,3 +198,11 @@ html.lenis { scroll-behavior: auto; }
   .recover, .recover__plan h3, .recover__steps span { color: #000; }
   .recover__report a::after { content: ' (' attr(href) ')'; }
 }
+
+/* ------------------------------------------------ the questions */
+
+.faq { border-top: 0; display: grid; gap: 12px; }
+.faq details { border: 0; border-radius: 20px; padding: 0 24px; background: var(--relief), var(--surface); box-shadow: var(--raise-sm); }
+.faq details[open] { box-shadow: var(--press); }
+.faq summary { font-family: var(--display); font-size: var(--t-title-s); }
+.faq details[open] > div { animation: arrive var(--dur-panel) var(--ease-out); }
