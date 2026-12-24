@@ -127,8 +127,16 @@ test('the pixels keep one count: a moved band is no scroll, a look that fails lo
     $r = New-Object Random 7
     $page = [int[]](1..900 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
     [Glide]::Look([int[]]$page[0..599], 10, 80); [Glide]::Look([int[]]$page[40..639], 10, 80)
-    [Glide]::Poke(500); [Glide]::Look([int[]]$page[60..659], 10, 80); [Glide]::Real(-14); [Glide]::Look([int[]]$page[80..679], 10, 80)`).map((l) => JSON.parse(l).px);
-  assert.deepEqual(alone.map((p) => [p.p, p.lone]), [[-40, 1], [-60, 1], [-80, undefined]], 'a wheel afterwards explains nothing; the browser\'s own word, while the same run goes on, does');
+    [Glide]::Poke(500); [Glide]::Look([int[]]$page[60..659], 10, 80); [Glide]::Real(-58); [Glide]::Look([int[]]$page[80..679], 10, 80)`).map((l) => JSON.parse(l).px);
+  assert.deepEqual(alone.map((p) => [p.p, p.lone]), [[-40, 1], [-60, 1], [-80, undefined]], 'a wheel afterwards explains nothing; the browser\'s own word, when it is where the count is, does');
+  // Rows repainted in place, and a scroll in the same breath: one run to the pixels, and the browser speaks of the scroll.
+  const once = reader(`
+    $r = New-Object Random 7
+    $page = [int[]](1..900 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
+    [Glide]::Look([int[]]$page[0..599], 10, 80); [Glide]::Look([int[]]$page[40..639], 10, 80)
+    [Glide]::Poke(5000); [Glide]::Look([int[]]$page[60..659], 10, 80); [Glide]::Real(-10); [Glide]::Look([int[]]$page[80..679], 10, 80)
+    [Glide]::Real(-37); [Glide]::Look([int[]]$page[90..689], 10, 80)`).map((l) => JSON.parse(l).px);
+  assert.deepEqual(once.map((p) => [p.p, p.lone]), [[-40, 1], [-60, 1], [-80, 1], [-90, 1]], 'the count is 40 px off, and stays doubted until the page is read');
   // Rows repainted in place (40 px by the pixels, none by the browser), and a scroll 200 ms later: the browser's word is
   // about the scroll. Only a place it agrees with ends the doubt.
   const twice = reader(`

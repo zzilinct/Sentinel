@@ -269,7 +269,7 @@ public class Glide {
   static int total;
   public static int Total { get { return System.Threading.Thread.VolatileRead(ref total); } }
   public static volatile int LastMove = Environment.TickCount - 1000;
-  public static void Right(int p) { fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; split = false; jumps = 0; }
+  public static void Right(int p) { fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; jumps = 0; }
   // Nobody has touched the mouse or keyboard for a while and the page has not moved (the reader decides): nothing can
   // scroll it, so the band is looked at once a second. A wheel turning (Poke) wakes the look at once.
   public static volatile bool Quiet;
@@ -280,9 +280,6 @@ public class Glide {
   // reader has looked (Right): the marks step aside instead of riding the pixels onto other rows (scam masks on honest
   // emails, until 1.21.1). A wheel turned afterwards does not make an unexplained movement a true one.
   static volatile bool lone;
-  // That run came to a stop and something moved after it: the browser may be speaking of the second movement, while the
-  // count still holds the first. Until 1.23.2 its word ended the doubt all the same, and the marks came back a row off.
-  static volatile bool split;
   // The page moved further than the band can line up: the count is short by an unknown distance until an older copy
   // lines up after all, or the reader puts it right.
   static volatile bool lost;
@@ -293,10 +290,11 @@ public class Glide {
   public static bool OneJump { get { return lost && !lone && jumps == 1 && Environment.TickCount - jumpAt >= 60; } }
   static volatile int cause = Environment.TickCount;   // until when a movement has something behind it (TickCount)
   public static void Poke(int ms) { cause = Environment.TickCount + ms; Watch(ms); }
-  // The browser says its links are at this place on the count now. That explains a run it agrees with, or one still going on
-  // (its positions trail the pixels then); not one that stopped, when it says something else.
+  // The browser says its links are at this place on the count now. That explains a run it agrees with, and no other: a word
+  // about a scroll that began within 90 ms of a repaint ended the doubt about the repaint too, and the marks came back
+  // 40 px off until the page rested.
   public static void Real(int at) {
-    if (Math.Abs(at - Total) <= 2 || !split && Environment.TickCount - LastMove <= 90) lone = false;
+    if (Math.Abs(at - Total) <= 2) lone = false;
     Poke(450);
   }
   static void Watch(int ms) { int u = Environment.TickCount + ms; if (u - Until > 0) Until = u; if (System.Threading.Thread.CurrentThread != self) wake.Set(); }
@@ -457,7 +455,6 @@ public class Glide {
       if (found) lost = false;
       prev = cur; unsureAt = 0; jumps = 0;
       if (s != 0) {
-        if (!lone) split = false; else if (now - LastMove > 90) split = true;
         // Content moved up by s rows: the page's links moved by -s, as the anchor reports them.
         Sent++; System.Threading.Interlocked.Add(ref total, -s); LastMove = now;
         // Still moving on its own after what set it going (a touchpad's glide), or with nothing behind it: watch every
