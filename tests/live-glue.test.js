@@ -684,6 +684,7 @@ test('a read at rest puts the count right, one in mid scroll does not, and nothi
     $sw = [Diagnostics.Stopwatch]::StartNew(); $r = New-Object PSObject -Property @{ X = 0; Y = 80; Left = 0; Right = 1000; Top = 80; Bottom = 680; Width = 1000; Height = 600 }
     $list = New-Object System.Collections.ArrayList; $ahead = @(); $column = @(); $top = 80; $box = $null; $fb = $null; $torn = $false; $url = 'x'; $room = $null
     function PageAt { -300 }; function AnchorDy { 0 }; function Resting { $standing }; function SameAgain { }
+    ${fn('Ahead')}
     ${run(results)}
     ${run(mail)}
     function Reset {
@@ -738,6 +739,33 @@ test('a wheel turned beside the message list or the page is not taken for a scro
   assert.match(script, /\[Wheel\]::Over\(\[int\]\$wx\.X, \[int\]\$clipTop, \[int\]\$wx\.Width, \[int\]\(\$clipBottom - \$clipTop\)\)/);
 });
 
+test('a read in the middle of a scroll waits until what was read ahead runs short (runs 51690973400 and 51690985691: the last rows of a burst waited 0.5 s)', WINDOWS, () => {
+  // The browser's own steps in the first burst of those runs, from its first notch, with the reader's own rule between
+  // them: a read is made of a page at that moment, and its marks are there 150 ms later.
+  const rule = /\n\s*if \((\[Math\]::Abs\(\$dy\) -ge 40[^\n]*?)\) \{ \$forceRead = \$true; break \}/.exec(script);
+  assert.ok(rule);
+  const out = reader(`
+    ${fn('Short')}${fn('Ahead')}
+    $steps = @(@(0, 1), @(71, 72), @(148, 229), @(303, 774), @(478, 1194), @(634, 1200)); $readMs = 60
+    function Rows($page) { foreach ($i in 0..60) { $y = 144 + 40 * $i - $page; if ($y -gt -416 -and $y -lt 1264) { @{ y = $y; h = 40 } } } }
+    function Burst($ahead) {
+      $base = 0; $page = 0; $readAt = -1000; $stepAt = 0; $reads = @()
+      $script:ready = $(if ($ahead) { Ahead @(Rows 0) 144 704 } else { $null })
+      for ($now = 0; $now -lt 1300; $now += 4) {
+        foreach ($s in $steps) { if ($s[0] -gt $now - 4 -and $s[0] -le $now) { $page = $s[1]; $stepAt = $now } }
+        $dy = $base - $page; $sinceStep = $now - $stepAt; $sinceRead = $now - $readAt
+        if (${rule ? rule[1] : ''}) { $reads += "$page"; $base = $page; $readAt = $now; if ($ahead) { $script:ready = Ahead @(Rows $page) 144 704 } }
+      }
+      "$reads"
+    }
+    Burst $true; Burst $false
+    $script:ready = Ahead @(@{ y = 104; h = 40 }, @{ y = 144; h = 40 }, @{ y = 1224; h = 40 }) 144 704
+    "$($ready.up) $($ready.down) $($ready.high) $(Short (-200)) $(Short (-300)) $(Short 41)"`);
+  assert.deepEqual(out, ['774 1200', '72 1194', '40 560 560 False True True'], 'the first read reaches past the end of the burst; a list with nothing ready is read as before; up and down told apart');
+  assert.match(script, /\$ready = Ahead \$ahead \(\[int\]\$r\.Top\) \(\[int\]\$r\.Bottom\)/);
+  assert.match(script, /\$ready = \$\(if \(\$clip\) \{ Ahead \$ahead \$clipTop \$clipBottom \}\)/);
+});
+
 test('only a press on the scrollbar itself is followed: not one that selects text past the lower edge, nor where the bar is not known', WINDOWS, () => {
   const out = reader(`
     ${fn('PlaceBar')}
@@ -770,7 +798,7 @@ test('only a press on the scrollbar itself is followed: not one that selects tex
 });
 
 test('a read in the middle of a scroll starts right after a step of the browser\'s rows, or after the last one', () => {
-  assert.match(script, /\$now - \$lastMoveAt\s+if \(\[Math\]::Abs\(\$dy\) -ge 40 -and \(\$sinceStep -lt 10 -or \$sinceStep -ge 200\) -and \$sinceRead -ge 250 /);
+  assert.match(script, /\$now - \$lastMoveAt\s+if \(\[Math\]::Abs\(\$dy\) -ge 40 -and \(Short \$dy\) -and \(\$sinceStep -lt 10 -or \$sinceStep -ge 200\) -and \$sinceRead -ge 250 /);
 });
 
 test('a dragged scrollbar reaches the marks from the mouse, and the button is only heard while marks are on screen', () => {

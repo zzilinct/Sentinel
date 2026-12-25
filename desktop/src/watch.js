@@ -605,7 +605,7 @@ $docCache.Add($A::BoundingRectangleProperty); $docCache.Add($A::IsOffscreenPrope
 $anchor = $null; $anchorX = 0; $anchorY = 0; $anchorName = ''; $lastDx = 0; $lastDy = 0; $readP = 0; $moved = $false; $confirmedWheel = [Wheel]::LastWheel
 # owed: the last read was made while the page moved (or could not be placed, or the anchor is gone), so one more is due
 # once it rests. Until then the marks go on with the pixels.
-$owed = $false; $banded = $false; $pageStep = 0; $farEnds = $null
+$owed = $false; $banded = $false; $pageStep = 0; $farEnds = $null; $ready = $null
 # What the last read took, the list's own scroller (mail), and the results something lay over at the last read at rest.
 $readMs = 0; $scrollEl = $null; $hidden = @{}
 # Where each message of the last read stands on the page (Matched).
@@ -875,6 +875,21 @@ function Jumped($dy) {
   if ($script:pageStep -gt 0 -and [Math]::Abs([Math]::Abs($went) - $script:pageStep) -le 2) { return $true }
   return [bool]($script:farEnds -and ([Math]::Abs($dy - $script:farEnds[0]) -le 2 -or [Math]::Abs($dy + $script:farEnds[1]) -le 2))
 }
+# Whether what was read ahead is running out: less than half a screen of it is left the way the page goes. A read any
+# earlier says little new, and the next may not start for a quarter of a second or more: in runs 51690973400 and
+# 51690985691 it came 220 px into a burst of 1200, and the last rows waited half a second for the one after. Nothing read
+# ahead (a list that makes its rows as they come in): at once, as ever.
+function Short($dy) {
+  if (-not $script:ready) { return $true }
+  $left = $(if ($dy -lt 0) { $script:ready.down } else { $script:ready.up }) - [Math]::Abs($dy)
+  return $left -lt $script:ready.high / 2
+}
+# How far past the part that shows ($top to $bottom) a read has rows, up and down.
+function Ahead($items, $top, $bottom) {
+  $up = 0; $down = 0
+  foreach ($it in $items) { $up = [Math]::Max($up, $top - $it.y); $down = [Math]::Max($down, $it.y + $it.h - $bottom) }
+  return @{ up = $up; down = $down; high = $bottom - $top }
+}
 # Whether a message row the list hides is one that scrolls in next: one of the same list (as wide, at the same left edge as
 # a row on screen), wholly above or below the part that shows, by one screen of the list at most.
 function Near($b, $like, $box) {
@@ -995,7 +1010,7 @@ while ($true) {
           # Only right after the browser moved its rows, or once it has stopped: it moves them in steps, and a read across one
           # cannot be placed (runs 51665663974 and 51665674131: none was for 2.6 s of a long scroll).
           $now = [Environment]::TickCount; $sinceRead = $now - $readAt; $sinceStep = $now - $lastMoveAt
-          if ([Math]::Abs($dy) -ge 40 -and ($sinceStep -lt 10 -or $sinceStep -ge 200) -and $sinceRead -ge 250 -and $sinceRead -ge 5 * $readMs) { $forceRead = $true; break }
+          if ([Math]::Abs($dy) -ge 40 -and (Short $dy) -and ($sinceStep -lt 10 -or $sinceStep -ge 200) -and $sinceRead -ge 250 -and $sinceRead -ge 5 * $readMs) { $forceRead = $true; break }
         }
       } catch { $anchor = $null; $owed = $true }
     }
@@ -1144,7 +1159,7 @@ while ($true) {
   }
   $winKey = "$h|$([int]$r.X)|$([int]$r.Y)|$([int]$r.Width)|$([int]$r.Height)|$isPrivate"
   if ($winKey -ne $lastWin) {
-    $lastWin = $winKey; $forceRead = $true; $banded = $false; $known = @{}; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); $changedAt = $tick
+    $lastWin = $winKey; $forceRead = $true; $banded = $false; $known = @{}; $ready = $null; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); $changedAt = $tick
     Write-Output (@{ win = @{ browser = $fname; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; private = [bool]$isPrivate } } | ConvertTo-Json -Compress)
   }
 
@@ -1154,7 +1169,7 @@ while ($true) {
   $payKind = if ($title -match $payCrypto) { 'crypto' } elseif ($title -match $payGift -and $title -notmatch $payNotGift) { 'gift' } else { '' }
   $key = $fname + '|' + $url + '|' + $pay + '|' + $payKind
   if ($key -ne $last) {
-    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); $hidden = @{}; $known = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
+    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $ready = $null; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); $hidden = @{}; $known = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
     Write-Output (@{ browser = $fname; url = $url; private = [bool]$isPrivate; search = [bool]($url -match $search); pay = $pay; paykind = $payKind } | ConvertTo-Json -Compress)
   }
 
@@ -1309,7 +1324,7 @@ while ($true) {
       if ($rest) { [Glide]::Right($at) }
       Write-Output (@{ links = @($list) + @($ahead); p = $at; rest = [int]$rest; covered = $covered; for = $url; ends = $ends; room = $room; clip = @{ top = $top; bottom = [int]$r.Bottom }; ms = [int]$sw.ElapsedMilliseconds; wheel = "$([Wheel]::Registered)/$([Wheel]::Seen)/$([Wheel]::Enabled)/$([Wheel]::Msgs)" } | ConvertTo-Json -Compress -Depth 4)
       # New positions: the anchor starts again from here. The page's own count goes on.
-      $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at; $farEnds = $room
+      $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at; $farEnds = $room; $ready = Ahead $ahead ([int]$r.Top) ([int]$r.Bottom)
       try { [Wheel]::Over([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) } catch { }
       # The band the page is followed by: the left edge of the results' own text (the marks sit to the right of the
       # links, so they are not in it), from the first result down to the bottom of the page.
@@ -1406,7 +1421,7 @@ while ($true) {
       if ($box -and $list.Count -and -not [double]::IsInfinity($box.Height) -and $box.Height -ge 120 -and $box.Height -lt $r.Height - 20) { $clipTop = [int][Math]::Max($r.Top, $box.Top); $clipBottom = [int][Math]::Min($r.Bottom, $box.Bottom) }
       $clip = if ($list.Count) { @{ top = $clipTop; bottom = $clipBottom } } else { $null }
       Write-Output (@{ mail = @($list) + @($ahead); p = $at; rest = [int]$rest; clip = $clip; room = $room; for = $url; ms = [int]$sw.ElapsedMilliseconds } | ConvertTo-Json -Compress -Depth 4)
-      $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at; $farEnds = $room
+      $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at; $farEnds = $room; $ready = $(if ($clip) { Ahead $ahead $clipTop $clipBottom })
       if ($clip) { try { $wx = $(if ($box -and -not [double]::IsInfinity($box.Width)) { $box } else { $fb }); [Wheel]::Over([int]$wx.X, [int]$clipTop, [int]$wx.Width, [int]($clipBottom - $clipTop)) } catch { } }
       # The pixels follow the message list itself (its senders' column). Left to the last results page's band, they
       # watched the wrong part of the screen.
