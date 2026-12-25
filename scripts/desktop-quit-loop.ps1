@@ -39,7 +39,7 @@ if ($Replay) {
   }
   # One look at a copy that is simply running, so that the capture is known to work when a hang needs it.
   if ($Shard -eq 1) { Start-Process $exe; Start-Sleep 15; Examine 'sample'; Say "the capture names the main thread's wait: $([bool](Select-String -Path "$Out\stuck-sample\stacks.txt" -Pattern 'Sentinel!wWinMain' -Quiet))"; StopSentinel }
-  $line = "$asked quits after a replay, $bad still there after 15 s, $($n - $asked) replays did not get that far"
+  $line = "$asked quits after a replay, $bad still there after 30 s, $($n - $asked) replays did not get that far"
   $line | Set-Content "$Out\results.txt"; Say $line
   if ($bad -or -not $asked) { exit 1 } else { exit 0 }
 }
