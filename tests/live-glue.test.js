@@ -202,6 +202,26 @@ test('the bar at the top of a results page is found from the rows that do not mo
   assert.equal(out[8], 79, 'two copies alike say nothing');
 });
 
+test('a copy whose upper part is of another picture does not make the bar taller (Firefox, run 51709820680: marks beside rows in full view went)', WINDOWS, () => {
+  // As there: the page 12 px on, its rows down to the 190th already 22 on; then a whole copy again. And a second bar under
+  // the first, which stands still, still counts.
+  const out = reader(`
+    $r = New-Object Random 7
+    $page = [int[]](1..2400 | ForEach-Object { if (($_ % 23) -lt 14) { 140000 + $r.Next(0, 60000) } else { 204000 } })
+    $bar = [int[]](1..110 | ForEach-Object { 100000 + $r.Next(0, 90000) })
+    function At($y, $high, $upper, $to) {
+      $a = [int[]]$page[$y..($y + 634)]
+      if ($to) { for ($i = 0; $i -lt $to; $i++) { $a[$i] = $page[$upper + $i] } }
+      for ($i = 0; $i -lt $high; $i++) { $a[$i] = $bar[$i] }
+      return $a
+    }
+    function Known { [Glide]::NewPage($true); [Glide]::Learn(73, $false, $false) }
+    Known; "$([Glide]::Bar((At 200 73), (At 212 73 222 190), 12)) $([Glide]::Bar((At 212 73 222 190), (At 240 73), 28)) $([Glide]::Bar((At 240 73), (At 260 73), 20))"
+    "$([Glide]::Bar((At 200 110), (At 212 110), 12))"
+    [Glide]::NewPage($true); "$([Glide]::Bar((At 200 73), (At 212 73), 12))"`);
+  assert.deepEqual(out, ['-1 -1 73', '110', '73'], 'torn, the one after it, a whole one; a taller bar; none known yet');
+});
+
 test('a bar that comes counts at once, one that goes when two copies say so, and each movement carries the edge', WINDOWS, () => {
   const out = reader(`
     $r = New-Object Random 7

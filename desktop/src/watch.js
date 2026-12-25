@@ -470,12 +470,33 @@ public class Glide {
         if (i - last > 40) break;   // far below the last: something on the page, not the bar
         last = i; edge = i + 1 - up;
       }
-      return edge;
+      return Torn(a, b, moved, edge) ? -1 : edge;
     }
     int first = 0; while (first < n && Math.Abs(b[first] - a[first]) <= near) first++;
     if (first >= third) return -1;
     for (int i = 1; i < first; i++) if (Math.Abs(b[i] - b[i - 1]) > near) edge = i + 1;
     return edge;
+  }
+  // Whether the rows that would make a known bar taller are the page's own: a copy whose upper part was already of the next
+  // picture (or still of the last). They are not where the page went, but all of them went the same other way, which rows
+  // of a bar that stands do not. In Firefox, 12 px down and 22 above it, a bar of 134 rows was told as 190 and marks beside
+  // rows in full view went (run 51709820680). With no bar known yet it may be a header on its way to where it sticks.
+  static bool Torn(int[] a, int[] b, int moved, int edge) {
+    int n = Math.Min(a.Length, b.Length), from = bar;
+    if (moved <= 0 || from <= 0 || edge - from < 12) return false;
+    long lo = long.MaxValue, hi = 0; for (int i = 0; i < n; i += 4) { lo = Math.Min(lo, b[i]); hi = Math.Max(hi, b[i]); }
+    long near = 60 + (hi - lo) / 50;
+    for (int k = 1; k <= n / 4; k++) {
+      if (k == moved) continue;
+      int rows = 0, found = 0;
+      // Only rows unlike the one above them tell one place from another.
+      for (int i = from + 1; i < edge && i + k < n; i++) {
+        if (Out(i) || Out(i - 1) || Out(i + k) || Math.Abs(b[i] - b[i - 1]) <= near) continue;
+        rows++; if (Math.Abs(b[i] - a[i + k]) <= near) found++;
+      }
+      if (rows >= 12 && found * 10 >= rows * 9) return true;
+    }
+    return false;
   }
   // One look at the band: how far the page moved since the last copy it could be lined up with. A copy taken at another
   // place on the screen is no comparison (a band moved by a row once read as a scroll the page never made). A look that
