@@ -764,7 +764,7 @@ test('a wheel turned beside the message list or the page is not taken for a scro
   assert.match(script, /\[Wheel\]::Over\(\[int\]\$wx\.X, \[int\]\$clipTop, \[int\]\$wx\.Width, \[int\]\(\$clipBottom - \$clipTop\)\)/);
 });
 
-test('a read in the middle of a scroll waits until what was read ahead runs short (runs 51690973400 and 51690985691: the last rows of a burst waited 0.5 s)', WINDOWS, () => {
+test('a read in the middle of a scroll comes sooner when what was read ahead runs short, and never later (runs 51690973400 and 51690985691: the last rows of a burst waited 0.5 s; 51709820680: a held-back read left none)', WINDOWS, () => {
   // The browser's own steps in the first burst of those runs, from its first notch, with the reader's own rule between
   // them: a read is made of a page at that moment, and its marks are there 150 ms later.
   const rule = /\n\s*if \((\[Math\]::Abs\(\$dy\) -ge 40[^\n]*?)\) \{ \$forceRead = \$true; break \}/.exec(script);
@@ -786,7 +786,7 @@ test('a read in the middle of a scroll waits until what was read ahead runs shor
     Burst $true; Burst $false
     $script:ready = Ahead @(@{ y = 104; h = 40 }, @{ y = 144; h = 40 }, @{ y = 1224; h = 40 }) 144 704
     "$($ready.up) $($ready.down) $($ready.high) $(Short (-200)) $(Short (-300)) $(Short 41)"`);
-  assert.deepEqual(out, ['774 1200', '72 1194', '40 560 560 False True True'], 'the first read reaches past the end of the burst; a list with nothing ready is read as before; up and down told apart');
+  assert.deepEqual(out, ['72 774 1194', '72 1194', '40 560 560 False True True'], 'the first read at the first step, the next as soon as rows run short; a list with nothing ready is read as before; up and down told apart');
   assert.match(script, /\$ready = Ahead \$ahead \(\[int\]\$r\.Top\) \(\[int\]\$r\.Bottom\)/);
   assert.match(script, /\$ready = \$\(if \(\$clip\) \{ Ahead \$ahead \$clipTop \$clipBottom \}\)/);
 });
@@ -823,7 +823,7 @@ test('only a press on the scrollbar itself is followed: not one that selects tex
 });
 
 test('a read in the middle of a scroll starts right after a step of the browser\'s rows, or after the last one', () => {
-  assert.match(script, /\$now - \$lastMoveAt\s+if \(\[Math\]::Abs\(\$dy\) -ge 40 -and \(Short \$dy\) -and \(\$sinceStep -lt 10 -or \$sinceStep -ge 200\) -and \$sinceRead -ge 250 /);
+  assert.match(script, /\$now - \$lastMoveAt\s+if \(\[Math\]::Abs\(\$dy\) -ge 40 -and \(\$sinceStep -lt 10 -or \$sinceStep -ge 200\) -and \(\(\$sinceRead -ge 250 /);
 });
 
 test('a dragged scrollbar reaches the marks from the mouse, and the button is only heard while marks are on screen', () => {

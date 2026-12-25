@@ -908,12 +908,13 @@ function Jumped($dy) {
   if ($script:pageStep -gt 0 -and [Math]::Abs([Math]::Abs($went) - $script:pageStep) -le 2) { return $true }
   return [bool]($script:farEnds -and ([Math]::Abs($dy - $script:farEnds[0]) -le 2 -or [Math]::Abs($dy + $script:farEnds[1]) -le 2))
 }
-# Whether what was read ahead is running out: less than half a screen of it is left the way the page goes. A read any
-# earlier says little new, and the next may not start for a quarter of a second or more: in runs 51690973400 and
-# 51690985691 it came 220 px into a burst of 1200, and the last rows waited half a second for the one after. Nothing read
-# ahead (a list that makes its rows as they come in): at once, as ever.
+# Whether what was read ahead is running out: less than half a screen of it is left the way the page goes. The next read
+# then need not wait its quarter of a second: in runs 51690973400 and 51690985691 one came 220 px into a burst of 1200,
+# and the last rows waited half a second for the one after. It only ever brings a read forward. Holding the first one back
+# until then left a results page, which the browser moves once in the middle of a burst, without any (runs 51709820680
+# and 51709834121: no marks for 0.24 s).
 function Short($dy) {
-  if (-not $script:ready) { return $true }
+  if (-not $script:ready) { return $false }
   $left = $(if ($dy -lt 0) { $script:ready.down } else { $script:ready.up }) - [Math]::Abs($dy)
   return $left -lt $script:ready.high / 2
 }
@@ -1040,11 +1041,12 @@ while ($true) {
           }
           if (Jumped $dy) { [Glide]::Right($readP + $dy); Shifted 'sure' }
           # The page has moved and new rows have come in: read them now, so they get their marks on the way. The marks on
-          # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most.
+          # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most,
+          # or half of it while what was read ahead runs out.
           # Only right after the browser moved its rows, or once it has stopped: it moves them in steps, and a read across one
           # cannot be placed (runs 51665663974 and 51665674131: none was for 2.6 s of a long scroll).
           $now = [Environment]::TickCount; $sinceRead = $now - $readAt; $sinceStep = $now - $lastMoveAt
-          if ([Math]::Abs($dy) -ge 40 -and (Short $dy) -and ($sinceStep -lt 10 -or $sinceStep -ge 200) -and $sinceRead -ge 250 -and $sinceRead -ge 5 * $readMs) { $forceRead = $true; break }
+          if ([Math]::Abs($dy) -ge 40 -and ($sinceStep -lt 10 -or $sinceStep -ge 200) -and (($sinceRead -ge 250 -and $sinceRead -ge 5 * $readMs) -or ($sinceRead -ge 2 * $readMs -and (Short $dy)))) { $forceRead = $true; break }
         }
       } catch { $anchor = $null; $owed = $true }
     }
