@@ -1,8 +1,8 @@
-<!-- Generated from changelog/1.23.3.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.23.3">
+<!-- Generated from changelog/1.23.4.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.23.4">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.23.3 Argus</h2>
-    <p class="relnote__lead">Live scanning marks hold to their links and emails.</p>
+    <h2 id="relnote-title">New in Sentinel 1.23.4 Argus</h2>
+    <p class="relnote__lead">Marks come sooner in fast scrolls, and age no longer clears a doubtful site.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
@@ -10,19 +10,22 @@
         <section>
           <h3>Live scanning</h3>
           <ul>
-            <li>Marks follow the page much more closely while you scroll, on search results and in email.</li>
-            <li>Email marks stay visible while you scroll. The wait of a second or more before they came back is gone in normal scrolling.</li>
-            <li>Marks slide under a search page's own bar at the top instead of over the search box. In a very fast scroll one can still cross it for an instant.</li>
-            <li>A page that redraws itself no longer leaves the marks behind.</li>
-            <li>Results and emails up to one screen outside the view are read ahead, so their marks are there when you reach them. Nothing is opened or scrolled.</li>
-            <li>Dragging the scroll bar and pressing Page Down can still leave marks a little behind until the page stops.</li>
+            <li>In a very fast scroll, new emails get their marks sooner.</li>
+            <li>In Firefox, marks no longer go missing because the top of the page was misread.</li>
+            <li>When a page removes its search bar, the marks near the top come back sooner.</li>
+            <li>After a quick scroll up, down and a jump, marks no longer use an old position.</li>
           </ul>
         </section>
         <section>
-          <h3>Privacy</h3>
+          <h3>Scam checks</h3>
           <ul>
-            <li>In an email list, Sentinel now reads the words only of emails you can see or that are within one screen. Before, it read every row the browser had loaded and dropped the far ones. None of it left your computer.</li>
-            <li>The privacy page says more exactly how a strip of the page is compared to follow the scroll.</li>
+            <li>In a delicate scan, a site that has been registered for years no longer loses its warning when there is a second sign of a scam. Its age can still lower the warning.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>App</h3>
+          <ul>
+            <li>An error that could be written to the log while Sentinel closes is handled.</li>
           </ul>
         </section>
       </div>

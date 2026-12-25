@@ -1,24 +1,27 @@
 {
-  "version": "1.23.3",
+  "version": "1.23.4",
   "model": "Argus",
-  "summary": "Live scanning marks hold to their links and emails",
+  "summary": "Marks come sooner in fast scrolls, and age no longer clears a doubtful site",
   "groups": [
     {
       "title": "Live scanning",
       "items": [
-        "Marks follow the page much more closely while you scroll, on search results and in email.",
-        "Email marks stay visible while you scroll. The wait of a second or more before they came back is gone in normal scrolling.",
-        "Marks slide under a search page's own bar at the top instead of over the search box. In a very fast scroll one can still cross it for an instant.",
-        "A page that redraws itself no longer leaves the marks behind.",
-        "Results and emails up to one screen outside the view are read ahead, so their marks are there when you reach them. Nothing is opened or scrolled.",
-        "Dragging the scroll bar and pressing Page Down can still leave marks a little behind until the page stops."
+        "In a very fast scroll, new emails get their marks sooner.",
+        "In Firefox, marks no longer go missing because the top of the page was misread.",
+        "When a page removes its search bar, the marks near the top come back sooner.",
+        "After a quick scroll up, down and a jump, marks no longer use an old position."
       ]
     },
     {
-      "title": "Privacy",
+      "title": "Scam checks",
       "items": [
-        "In an email list, Sentinel now reads the words only of emails you can see or that are within one screen. Before, it read every row the browser had loaded and dropped the far ones. None of it left your computer.",
-        "The privacy page says more exactly how a strip of the page is compared to follow the scroll."
+        "In a delicate scan, a site that has been registered for years no longer loses its warning when there is a second sign of a scam. Its age can still lower the warning."
+      ]
+    },
+    {
+      "title": "App",
+      "items": [
+        "An error that could be written to the log while Sentinel closes is handled."
       ]
     }
   ]
