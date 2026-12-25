@@ -24,7 +24,10 @@ if ($Replay) {
   $hosts = "$env:WINDIR\System32\drivers\etc\hosts"; $hostsWas = [IO.File]::ReadAllText($hosts)
   while ((Get-Date) -lt $end) {
     $n++; $dir = Join-Path $Out "replay-$n"
-    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'desktop-core-qa.ps1') -Part quit -Installer $Installer -Out $dir | Out-Null
+    # Only the script itself is waited for: the page servers it starts live on, and hold on to its output.
+    $run = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', "`"$(Join-Path $PSScriptRoot 'desktop-core-qa.ps1')`"", '-Part', 'quit', '-Installer', "`"$Installer`"", '-Out', "`"$dir`"" -PassThru -NoNewWindow -RedirectStandardOutput (Join-Path $env:RUNNER_TEMP "replay-$n.out") -RedirectStandardError (Join-Path $env:RUNNER_TEMP "replay-$n.err")
+    if (-not $run.WaitForExit(25 * 60000)) { Say "replay ${n}: not done in 25 minutes"; $run.Kill() }
+    Copy-Item (Join-Path $env:RUNNER_TEMP "replay-$n.err") $dir -ErrorAction SilentlyContinue
     $line = [string](Get-Content "$dir\results.txt" -ErrorAction SilentlyContinue | Select-String '(PASS|FAIL) quit-ends' | Select-Object -Last 1)
     if ($line) { $asked++ }; if ($line -match '^FAIL') { $bad++ } else { Get-ChildItem $dir -Include *.png -Recurse | Remove-Item -ErrorAction SilentlyContinue }
     Say "replay ${n}: $line"
