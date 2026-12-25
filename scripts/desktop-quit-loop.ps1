@@ -2,8 +2,10 @@
 # start and while it is scanning, and writes down how long every process took to go. One still there after 15 s is looked at
 # before it is ended: which process types remain, their threads and what they wait for, and the main process's stacks
 # (cdb.exe, on the runner). On a GitHub-hosted Windows desktop only, never a person's computer.
+# -Replay goes through what desktop-core-qa.ps1 -Part use does up to its quit instead (warnings, the real site opened,
+# downloads in Chrome), over and over: the one quit that was seen to hang (run 51674379882) came there.
 #   $Out\rounds.csv has a line per round, $Out\results.txt the verdict; exits 1 when a process outlived a quit by 15 s.
-param([string]$Installer = '', [string]$Out = 'quit-loop', [int]$Minutes = 40, [int]$Shard = 1)
+param([string]$Installer = '', [string]$Out = 'quit-loop', [int]$Minutes = 40, [int]$Shard = 1, [switch]$Replay)
 $ErrorActionPreference = 'Continue'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -11,32 +13,30 @@ $Out = (Resolve-Path $Out).Path
 . (Join-Path $PSScriptRoot 'desktop-e2e-lib.ps1')
 $exe = "$env:LOCALAPPDATA\Programs\Sentinel\Sentinel.exe"
 $dl = Join-Path $env:USERPROFILE 'Downloads'; New-Item -ItemType Directory -Force $dl | Out-Null
-$cdb = @(Get-ChildItem 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe' -ErrorAction SilentlyContinue)[0].FullName
 Say "shard $Shard; cdb: $cdb"
-$symbols = Join-Path $env:RUNNER_TEMP 'symbols'
 $end = (Get-Date).AddMinutes($Minutes)
 
-function Role($c) { if (-not $c) { 'unknown' } elseif ($c -match '--type=(\S+)') { $t = $Matches[1]; if ($c -match '--utility-sub-type=(\S+)') { "$t $($Matches[1])" } else { $t } } else { 'main' } }
 function Eval($part, $expr) { return "$(node (Join-Path $PSScriptRoot 'e2e-cdp.js') $(if ($part -eq 'main') { 9334 } else { 9333 }) $part $expr)" }
-function Alive { return @(Get-Process Sentinel -ErrorAction SilentlyContinue) }
 
-# Everything that can be learned about what is still there, before it is ended.
-function Examine($round, $roles) {
-  $dir = Join-Path $Out "stuck-$round"; New-Item -ItemType Directory -Force $dir | Out-Null
-  $lines = foreach ($p in (Alive)) {
-    "$($p.Id) $($roles[$p.Id]): handles $($p.HandleCount), cpu $($p.CPU) s, HasExited $($p.HasExited)"
-    foreach ($t in $p.Threads) { "   thread $($t.Id) $($t.ThreadState) $($t.WaitReason) start $('{0:x}' -f [long]$t.StartAddress) cpu $($t.TotalProcessorTime.TotalMilliseconds) ms" }
-    "   children: $((Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" | ForEach-Object { "$($_.Name) $($_.ProcessId)" }) -join ', ')"
+if ($Replay) {
+  $n = 0; $bad = 0; $asked = 0
+  $before = @(Get-Process node, python, powershell -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
+  $hosts = "$env:WINDIR\System32\drivers\etc\hosts"; $hostsWas = [IO.File]::ReadAllText($hosts)
+  while ((Get-Date) -lt $end) {
+    $n++; $dir = Join-Path $Out "replay-$n"
+    & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'desktop-core-qa.ps1') -Part quit -Installer $Installer -Out $dir | Out-Null
+    $line = [string](Get-Content "$dir\results.txt" -ErrorAction SilentlyContinue | Select-String '(PASS|FAIL) quit-ends' | Select-Object -Last 1)
+    if ($line) { $asked++ }; if ($line -match '^FAIL') { $bad++ } else { Get-ChildItem $dir -Include *.png -Recurse | Remove-Item -ErrorAction SilentlyContinue }
+    Say "replay ${n}: $line"
+    Get-Process Sentinel, msedge, chrome -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Get-Process node, python, powershell -ErrorAction SilentlyContinue | Where-Object { $before -notcontains $_.Id } | Stop-Process -Force -ErrorAction SilentlyContinue
+    [IO.File]::WriteAllText($hosts, $hostsWas); Start-Sleep 3
+    Get-ChildItem $dl -File | Remove-Item -Force -ErrorAction SilentlyContinue
+    Remove-Item $data -Recurse -Force -ErrorAction SilentlyContinue
   }
-  $lines | Set-Content "$dir\processes.txt"; $lines | ForEach-Object { Say "  $_" }
-  netstat -ano | Select-String ':(9333|9334|47821) ' | Set-Content "$dir\ports.txt"
-  Copy-Item "$data\logs\*" $dir -ErrorAction SilentlyContinue
-  $main = Alive | Where-Object { $roles[$_.Id] -eq 'main' } | Select-Object -First 1
-  if ($main -and $cdb) {
-    $dump = Join-Path $env:RUNNER_TEMP "stuck-$round.dmp"
-    & $cdb -pv -p $main.Id -c ".dump /ma $dump; ~*kc 60; q" *> "$dir\attach.txt"
-    Say "  dump: $((Get-Item $dump -ErrorAction SilentlyContinue).Length) bytes"
-  }
+  $line = "$asked quits after a replay, $bad still there after 15 s, $($n - $asked) replays did not get that far"
+  $line | Set-Content "$Out\results.txt"; Say $line
+  if ($bad -or -not $asked) { exit 1 } else { exit 0 }
 }
 
 Start-Process $Installer -ArgumentList '/S' -Wait
@@ -91,7 +91,7 @@ for ($round = 1; (Get-Date) -lt $end; $round++) {
     else {
       $verdict = "STUCK: $names"; $stuck++
       Say "round ${round}: after 15 s still there: $names"
-      Examine $round $roles
+      Examine $round
       $more = 0; while ($more -lt 60 -and (Alive).Count) { Start-Sleep 5; $more += 5 }
       Say "round ${round}: $(if ((Alive).Count) { 'still there' } else { 'gone' }) $more s after that"
     }
@@ -105,14 +105,6 @@ for ($round = 1; (Get-Date) -lt $end; $round++) {
 }
 Remove-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'QuitLoopNotepad' -ErrorAction SilentlyContinue
 
-# The stacks with names: Windows' and Electron's own symbol servers. After the rounds, for the download is large.
-if ($cdb) {
-  foreach ($d in (Get-ChildItem $env:RUNNER_TEMP -Filter 'stuck-*.dmp' | Select-Object -First 4)) {
-    $txt = Join-Path $Out "$($d.BaseName)-stacks.txt"
-    $c = Start-Process $cdb -ArgumentList '-z', $d.FullName, '-y', "srv*$symbols*https://msdl.microsoft.com/download/symbols;srv*$symbols*https://symbols.electronjs.org", '-c', '"!locks; ~*kc 80; q"' -PassThru -NoNewWindow -RedirectStandardOutput $txt
-    if (-not $c.WaitForExit(600000)) { $c.Kill(); Say "stacks of $($d.Name): not done in 10 min" }
-  }
-}
 $epipe = @($rows | Where-Object epipe).Count
 $slow = ($rows | Measure-Object all -Maximum).Maximum
 $line = "$($rows.Count) quits, $stuck still there after 15 s, $epipe with EPIPE, $(@($rows | Where-Object { $_.verdict -like 'quit not asked*' }).Count) not asked, slowest $slow s"

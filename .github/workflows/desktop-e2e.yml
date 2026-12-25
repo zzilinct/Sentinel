@@ -22,6 +22,11 @@ on:
         description: 'quit-loop: runners per ref, a JSON list'
         required: false
         default: '[1, 2, 3, 4]'
+      quit_replay:
+        description: 'quit-loop: go through the first half of core-use before each quit'
+        type: boolean
+        required: false
+        default: false
       quit_minutes:
         description: 'quit-loop: how long each runner goes on'
         required: false
@@ -420,7 +425,7 @@ jobs:
   quit-loop:
     needs: quit-build
     runs-on: windows-latest
-    timeout-minutes: 110
+    timeout-minutes: 130
     strategy:
       fail-fast: false
       matrix:
@@ -444,7 +449,7 @@ jobs:
       - shell: powershell
         env:
           MINUTES: ${{ inputs.quit_minutes }}
-        run: ./scripts/desktop-quit-loop.ps1 -Installer (Get-ChildItem build/Sentinel-Setup-*.exe | Select-Object -First 1).FullName -Out quit-loop -Minutes ([int]$env:MINUTES) -Shard ${{ matrix.shard }}
+        run: ./scripts/desktop-quit-loop.ps1 -Installer (Get-ChildItem build/Sentinel-Setup-*.exe | Select-Object -First 1).FullName -Out quit-loop -Minutes ([int]$env:MINUTES) -Shard ${{ matrix.shard }} ${{ inputs.quit_replay && '-Replay' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:

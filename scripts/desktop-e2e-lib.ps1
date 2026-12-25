@@ -314,3 +314,27 @@ function Feed($setup) {
   Say "feed offers $v ($size bytes)"
 }
 function PointUpdater { [IO.File]::WriteAllText((Join-Path (Split-Path $exe) 'resources\app-update.yml'), "provider: generic`nurl: http://127.0.0.1:47930/`nupdaterCacheDirName: sentinel-desktop-updater`n") }
+# What is still there after a quit, before it is ended: which process types, their threads and what they wait for, the main
+# process's stacks with names (cdb.exe is on the runner; Windows' and Electron's own symbol servers), and the screen.
+$cdb = 'C:\Program Files (x86)\Windows Kits\10\Debuggers\x64\cdb.exe'
+function Role($c) { if (-not $c) { 'unknown' } elseif ($c -match '--type=(\S+)') { $t = $Matches[1]; if ($c -match '--utility-sub-type=(\S+)') { "$t $($Matches[1])" } else { $t } } else { 'main' } }
+function Alive { return @(Get-Process Sentinel -ErrorAction SilentlyContinue) }
+function Examine($name) {
+  $dir = Join-Path $Out "stuck-$name"; New-Item -ItemType Directory -Force $dir | Out-Null
+  $roles = @{}; Get-CimInstance Win32_Process -Filter "Name='Sentinel.exe'" | ForEach-Object { $roles[[int]$_.ProcessId] = Role $_.CommandLine }
+  $lines = foreach ($p in (Alive)) {
+    "$($p.Id) $($roles[$p.Id]): handles $($p.HandleCount), cpu $($p.CPU) s, children $((Get-CimInstance Win32_Process -Filter "ParentProcessId=$($p.Id)" | ForEach-Object { "$($_.Name) $($_.ProcessId)" }) -join ', ')"
+    foreach ($t in $p.Threads) { "   thread $($t.Id) $($t.ThreadState) $($t.WaitReason) cpu $([int]$t.TotalProcessorTime.TotalMilliseconds) ms" }
+  }
+  $lines | Set-Content "$dir\processes.txt"
+  Say "  still there: $($roles.Values -join ' + '); crash windows: $((Get-Process WerFault, vsjitdebugger -ErrorAction SilentlyContinue | ForEach-Object { $_.ProcessName }) -join ', ')"
+  netstat -ano | Select-String ':(9333|9334|47821) ' | Set-Content "$dir\ports.txt"
+  Copy-Item "$data\logs\*" $dir -ErrorAction SilentlyContinue
+  Shot "stuck-$name"
+  $main = Alive | Where-Object { $roles[$_.Id] -eq 'main' } | Select-Object -First 1
+  if ($main -and (Test-Path $cdb)) {
+    $s = Join-Path $env:RUNNER_TEMP 'symbols'
+    $c = Start-Process $cdb -ArgumentList '-pv', '-p', $main.Id, '-y', "srv*$s*https://msdl.microsoft.com/download/symbols;srv*$s*https://symbols.electronjs.org", '-c', '"~0kv 80; !locks; ~*kc 80; q"' -PassThru -NoNewWindow -RedirectStandardOutput "$dir\stacks.txt"
+    if (-not $c.WaitForExit(600000)) { $c.Kill(); Say '  the stacks were not read in 10 minutes' }
+  }
+}
