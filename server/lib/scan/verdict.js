@@ -24,13 +24,14 @@ const SEVERITY = { safe: 0, caution: 1, suspicious: 2, likely: 3, confirmed: 4 }
 // Points an address must collect from its own checks before "another page on this
 // host is listed" is allowed to make it red. The "nothing conclusive" line.
 const INFERENCE_NEEDS = 15;
+const SUSPICIOUS_AT = 30;
 
 /* -------------------------------------------------------------- scoring */
 
 function levelFor(score, evidence) {
   if (evidence) return 'confirmed';
   if (score >= 55) return 'likely';
-  if (score >= 30) return 'suspicious';
+  if (score >= SUSPICIOUS_AT) return 'suspicious';
   if (score >= 15) return 'caution';
   return 'safe';
 }
@@ -55,6 +56,13 @@ function storageNameOnly(checks, ctx) {
   return !(impersonates && (asksToSignIn || webPage));
 }
 
+// Years of registration (R01's credit) are no proof of honesty: old sites are broken into, and old services are abused.
+// They may turn a warning that rests on one sign into a note, but with a second sign they only lower it: never below
+// Suspicious. A site without mail servers or that does not answer (R05, R07: research notes) is not such a second sign,
+// nor is U24's note, the same brand read the same way as U22 reads it.
+const ageCredit = (checks) => checks.filter((c) => c.id === 'R01' && c.points < 0).reduce((sum, c) => sum + c.points, 0);
+const isSign = (c) => c.threat === 'scam' && c.points > 0 && (c.status === 'fail' || (c.status === 'warn' && !c.research && c.id !== 'U24'));
+
 function score(checks, know, evidence, ctx = null) {
   const capped = storageNameOnly(checks, ctx);
   const totals = { scam: 0, virus: 0, malware: 0 };
@@ -66,10 +74,12 @@ function score(checks, know, evidence, ctx = null) {
 
   const unknown = !know.known && !know.matches.length && !know.userContent;
   const threats = {};
+  const points = (t, total) => Math.max(0, Math.min(100, Math.round(unknown && total > 0 ? total * DISCOUNT[t] : total)));
+  const credit = ageCredit(checks);
+  const held = credit < 0 && checks.filter(isSign).length > 1 && points('scam', totals.scam - credit) >= SUSPICIOUS_AT;
   for (const t of THREATS) {
-    let s = totals[t];
-    if (unknown && s > 0) s *= DISCOUNT[t];
-    s = Math.max(0, Math.min(100, Math.round(s)));
+    let s = points(t, totals[t]);
+    if (t === 'scam' && held) s = Math.max(s, SUSPICIOUS_AT);
     if (capped && t !== 'virus' && !know.matches.length) s = Math.min(s, STORAGE_CAP);
     if (evidence[t]) s = Math.max(s, 90);
     const level = levelFor(s, evidence[t]);
