@@ -273,7 +273,7 @@ public class Glide {
   static int total;
   public static int Total { get { return System.Threading.Thread.VolatileRead(ref total); } }
   public static volatile int LastMove = Environment.TickCount - 1000;
-  public static void Right(int p) { Word = p; fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; jumps = 0; }
+  public static void Right(int p) { word = wordWas = p; fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; jumps = 0; }
   // Nobody has touched the mouse or keyboard for a while and the page has not moved (the reader decides): nothing can
   // scroll it, so the band is looked at once a second. A wheel turning (Poke) wakes the look at once.
   public static volatile bool Quiet;
@@ -290,9 +290,12 @@ public class Glide {
   public static bool Unsure { get { return lone || lost; } }
   // With Windows' animation effects off, Page Down moves the page a whole step between two pictures: too far to line up,
   // but the band changed once and then stood. How often it has changed since the page was lost, and when last.
-  // Where the browser last said the page is (the reader's Word), and what it said when the last picture from before the
-  // jump was looked at: only another word than that can be about the jump.
-  public static volatile int Word; static volatile int said;
+  // Where the browser last said the page is (the reader's Word), and what it said before the last picture from before the
+  // jump was looked at: only another word than that can be about the jump. The word comes first at times, up to 62 ms before
+  // the first picture of the jump (runs 51690973400 and 51690985691): one that new is no old word yet.
+  static volatile int word, wordWas, wordAt = Environment.TickCount - 1000, said;
+  public static int Word { get { return word; } set { if (value == word) return; wordWas = word; wordAt = Environment.TickCount; word = value; } }
+  static int Old() { return Environment.TickCount - wordAt > 100 ? word : wordWas; }
   public static bool News { get { return Math.Abs(Word - said) > 2; } }
   static int[] seen; static volatile int jumps; static volatile int jumpAt; static volatile bool fresh;
   public static bool OneJump { get { return lost && !lone && jumps == 1 && Environment.TickCount - jumpAt >= 60; } }
@@ -453,7 +456,7 @@ public class Glide {
     // Put right after a jump: what is compared from now on is the page as it stood since, not as it was before.
     if (fresh) { fresh = false; if (seen != null) { prev = seen; unsureAt = 0; } }
     int[] before = seen; seen = cur;
-    if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; atX = x; atY = y; unsureAt = 0; jumps = 0; said = Word; return; }
+    if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; atX = x; atY = y; unsureAt = 0; jumps = 0; said = Old(); return; }
     int now = Environment.TickCount;
     bool caused = cause - now > 0;
     bool sure;
@@ -462,7 +465,7 @@ public class Glide {
       if (s != 0) Learn(Bar(prev, cur, s), false, s < 0);
       bool found = lost && unsureAt != 0;
       if (found) lost = false;
-      prev = cur; unsureAt = 0; jumps = 0; said = Word;
+      prev = cur; unsureAt = 0; jumps = 0; said = Old();
       if (s != 0) {
         // Content moved up by s rows: the page's links moved by -s, as the anchor reports them.
         Sent++; System.Threading.Interlocked.Add(ref total, -s); LastMove = now;
@@ -473,7 +476,7 @@ public class Glide {
       // And once when it has stopped, so the marks are not carried on.
       if (s != 0 || found || rolled) Say(-s);
       rolled = s != 0;
-    } else if (!Changed(prev, cur)) { prev = cur; if (jumps == 0) said = Word; }
+    } else if (!Changed(prev, cur)) { prev = cur; if (jumps == 0) said = Old(); }
     else {
       if (unsureAt == 0) unsureAt = now | 1;
       // Below the top third, as in Shift: the bar there, and the box left out in it, say nothing about the page.
