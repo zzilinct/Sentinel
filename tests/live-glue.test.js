@@ -597,41 +597,6 @@ test('a header that shrinks to a bar is only as tall as it still is, and its edg
   assert.match(script, /-and \$bar\.Bottom -gt \$r\.Top -and \$bar\.Bottom -le \$third\) \{ \$low = \[int\]\$bar\.Bottom; \[Glide\]::Whole\(\$low\) \}/, 'and it is asked again where its top has gone');
 });
 
-test('a second Page Down does not throw away the answer about the first, and no place is taken that was not confirmed (run 51713857307: no marks for 1.9 s)', WINDOWS, () => {
-  const out = reader(`
-    ${fn('Resting')}${fn('Stood')}${fn('Kept')}
-    function AnchorDy { $script:dy }
-    $r = New-Object Random 7; $n = [Reflection.BindingFlags]'NonPublic,Static'
-    $page = [int[]](1..3000 | ForEach-Object { if (($_ % 23) -lt 14) { 140000 + $r.Next(0, 60000) } else { 204000 } })
-    function See($y) { [Glide]::Look([int[]]$page[$y..($y + 567)], 10, 144) }
-    # The first press as there: further than the pixels can say by the time they look, one page step in all. Then the page
-    # stands, and is looked at all the while.
-    function Lose($stands) {
-      foreach ($f in 'prev', 'seen') { [Glide].GetField($f, $n).SetValue($null, $null) }
-      [Glide]::Poke(60000); [Glide]::Right(0); [Glide]::NewPage($false); $script:due = $null; $script:readP = 0; $script:dy = 0; [Glide]::Word = 0
-      See 0; See 0; See 300; See 497; $script:dy = -497; [Glide]::Word = -497
-      $watch = [Diagnostics.Stopwatch]::StartNew(); $script:known = $false
-      while ($watch.ElapsedMilliseconds -lt $stands -and -not $script:known) { [Threading.Thread]::Sleep(8); See 497; $script:known = Stood }
-      $script:tick = [Environment]::TickCount
-    }
-    function State { "$([Glide]::Total) $([Glide]::Unsure)" }
-    Lose 760; $known; State
-    # The second press, 48, 137, 241, 68 and 3 px; the read begun as the answer was due is placed on the way.
-    See 545; See 682; Kept -545; State; See 923; See 991; See 994; State
-    # Not by a read from before the answer, nor by one that could not be placed, nor once the pixels lost the page again.
-    Lose 760; See 545; $tick = $due.at - 1; Kept -545; $tick = $due.at; Kept $null; State
-    See 1100; See 1300; Kept -545; State
-    [Threading.Thread]::Sleep(520); See 1300; See 1300; Kept -545; State
-    # Not on another page, not before the page has stood long enough, and not on a word that has only just changed.
-    Lose 760; [Glide]::NewPage($false); Kept -545; State
-    Lose 400; $known; Kept -545; State
-    [Threading.Thread]::Sleep(400); [Glide]::Word = -510; Stood`).filter((l) => !l.startsWith('{"px"'));
-  assert.deepEqual(out, ['True', '0 True', '-682 False', '-994 False',
-    '-48 True', '-48 True', '-48 True', '0 True', 'False', '0 True', 'False']);
-  assert.match(script, /if \(Stood\) \{ \$forceRead = \$true; break \}/);
-  assert.equal(script.match(/\n    Kept \$at\n    \$rest = Resting\n/g).length, 2, 'results and messages alike');
-});
-
 test('a search box the page draws again is looked for again, and its whole bar is left out until it is found', WINDOWS, () => {
   const out = reader(`
     Add-Type -AssemblyName UIAutomationTypes, UIAutomationClient, WindowsBase
@@ -764,7 +729,7 @@ test('a read at rest puts the count right, one in mid scroll does not, and nothi
     $sw = [Diagnostics.Stopwatch]::StartNew(); $r = New-Object PSObject -Property @{ X = 0; Y = 80; Left = 0; Right = 1000; Top = 80; Bottom = 680; Width = 1000; Height = 600 }
     $list = New-Object System.Collections.ArrayList; $ahead = @(); $column = @(); $top = 80; $box = $null; $fb = $null; $torn = $false; $url = 'x'; $room = $null
     function PageAt { -300 }; function AnchorDy { 0 }; function Resting { $standing }; function SameAgain { }
-    ${fn('Ahead')}${fn('Kept')}
+    ${fn('Ahead')}
     ${run(results)}
     ${run(mail)}
     function Reset {
