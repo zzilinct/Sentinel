@@ -288,6 +288,17 @@ public class Glide {
   // lines up after all, or the reader puts it right.
   static volatile bool lost;
   public static bool Unsure { get { return lone || lost; } }
+  // Lost, and how often the count has been broken off (lost again, another copy to count from, another page): between two
+  // equal numbers the pixels have followed every movement.
+  public static bool Lost { get { return lost; } }
+  static volatile int breaks; public static int Breaks { get { return breaks; } }
+  public static int Said { get { return Environment.TickCount - wordAt; } }   // how long the browser has said the same place
+  // How far the count was short, known from when the page stood (Stood): as true after a movement the pixels have followed
+  // since. Not when they lost it again. A run with nothing behind it stays one (lone).
+  public static bool Found(int by, int since) {
+    if (!lost || unsureAt != 0 || breaks != since) return false;
+    System.Threading.Interlocked.Add(ref total, by); lost = false; jumps = 0; return true;
+  }
   // With Windows' animation effects off, Page Down moves the page a whole step between two pictures: too far to line up,
   // but the band changed once and then stood. How often it has changed since the page was lost, and when last.
   // Where the browser last said the page is (the reader's Word), and what it said before the last picture from before the
@@ -324,7 +335,7 @@ public class Glide {
   // Told at every read of a page at rest: a header that shrinks to a bar as the page leaves its top is no taller than that
   // when it is next asked.
   public static void Whole(int bottom) { whole = bottom; }
-  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
+  public static void NewPage(bool learnBar) { breaks++; bar = -1; less = 0; whole = -1; was = 0; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
   // up: the page is on its way up, which is when a bar comes back. On the way down the first look at a bar is only the first
   // look: Google's header is 139 px at the page's top and a bar of 73 px from the first notch on.
   public static void Learn(int rows, bool jumped, bool up) {
@@ -508,7 +519,7 @@ public class Glide {
     // Put right after a jump: what is compared from now on is the page as it stood since, not as it was before.
     if (fresh) { fresh = false; if (seen != null) { prev = seen; unsureAt = 0; } }
     int[] before = seen; seen = cur;
-    if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; atX = x; atY = y; unsureAt = 0; jumps = 0; said = Old(); return; }
+    if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; breaks++; prev = cur; atX = x; atY = y; unsureAt = 0; jumps = 0; said = Old(); return; }
     int now = Environment.TickCount;
     bool caused = cause - now > 0;
     bool sure;
@@ -542,10 +553,14 @@ public class Glide {
       // caught half drawn. With nothing but a key behind it, or when it does not clear up within a few frames, how far
       // the page went is not known: the marks step aside until it is.
       if (caused || SW.IdleMs() < 500) {
-        LastMove = now; Watch(400);
+        // A page that stands is unlike the older copy too, but it does not move: counted as movement, that put the answer
+        // off by half a second, and a second Page Down came before it (run 51713857307: no marks for 1.9 s).
+        if (before == null || before.Length != cur.Length || Diff(before, cur, 0, cur.Length) >= 40) LastMove = now;
+        Watch(400);
+        if (!lost) breaks++;
         if (!lost && (!caused || now - unsureAt > 150)) { lost = true; Say(0); }
       }
-      if (now - unsureAt > 500) { prev = cur; unsureAt = 0; }
+      if (now - unsureAt > 500) { breaks++; prev = cur; unsureAt = 0; }
     }
   }
   static void Say(int dy) {
@@ -658,7 +673,7 @@ $docCache.Add($A::BoundingRectangleProperty); $docCache.Add($A::IsOffscreenPrope
 $anchor = $null; $anchorX = 0; $anchorY = 0; $anchorName = ''; $lastDx = 0; $lastDy = 0; $readP = 0; $moved = $false; $confirmedWheel = [Wheel]::LastWheel
 # owed: the last read was made while the page moved (or could not be placed, or the anchor is gone), so one more is due
 # once it rests. Until then the marks go on with the pixels.
-$owed = $false; $banded = $false; $pageStep = 0; $farEnds = $null; $ready = $null
+$owed = $false; $banded = $false; $pageStep = 0; $farEnds = $null; $ready = $null; $due = $null
 # What the last read took, the list's own scroller (mail), and the results something lay over at the last read at rest.
 $readMs = 0; $scrollEl = $null; $hidden = @{}
 # Where each message of the last read stands on the page (Matched).
@@ -929,6 +944,19 @@ function Jumped($dy) {
   if ($script:pageStep -gt 0 -and [Math]::Abs([Math]::Abs($went) - $script:pageStep) -le 2) { return $true }
   return [bool]($script:farEnds -and ([Math]::Abs($dy - $script:farEnds[0]) -le 2 -or [Math]::Abs($dy + $script:farEnds[1]) -le 2))
 }
+# The pixels lost the page, and it has stood long enough since for the browser's word to count (Resting): how far the
+# count is short is known now, and kept, or a second Page Down before the read that says so is done starts the whole wait
+# again. A word that has only just changed may be about that second one, before the pixels saw it: not taken.
+function Stood {
+  if (-not [Glide]::Lost -or -not (Resting) -or ($script:due -and $script:due.breaks -eq [Glide]::Breaks)) { return $false }
+  $breaks = [Glide]::Breaks; $total = [Glide]::Total; $dy = AnchorDy
+  if ($null -eq $dy -or [Glide]::Said -lt 150 -or -not (Resting) -or [Glide]::Total -ne $total) { return $false }
+  $script:due = @{ by = $script:readP + $dy - $total; breaks = $breaks; at = [Environment]::TickCount }
+  return $true
+}
+# And used by the first read begun after that which can be placed, as one of a page at rest is: until then the rows
+# themselves may be others.
+function Kept($at) { if ($script:due -and $null -ne $at -and $tick -ge $script:due.at) { [void][Glide]::Found($script:due.by, $script:due.breaks) } }
 # Whether what was read ahead is running out: less than half a screen of it is left the way the page goes. The next read
 # then need not wait its quarter of a second: in runs 51690973400 and 51690985691 one came 220 px into a burst of 1200,
 # and the last rows waited half a second for the one after. It only ever brings a read forward. Holding the first one back
@@ -1061,6 +1089,7 @@ while ($true) {
             }
           }
           if (Jumped $dy) { [Glide]::Right($readP + $dy); Shifted 'sure' }
+          if (Stood) { $forceRead = $true; break }
           # The page has moved and new rows have come in: read them now, so they get their marks on the way. The marks on
           # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most,
           # or half of it while what was read ahead runs out.
@@ -1376,6 +1405,7 @@ while ($true) {
     PlaceBar $doc $r $room
     $sig = ((@($list) + @($ahead) | ForEach-Object { "$($_.u)|$($_.x)|$($_.y)|$($_.c)|$($_.tw)" }) -join ';') + "|$ends|$top"
     $at = PageAt $before (AnchorDy)
+    Kept $at
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
     if ($null -eq $at) { $forceRead = $true }   # not placed: the marks on screen go on with the page, and it is read again
@@ -1464,6 +1494,7 @@ while ($true) {
     $at = PageAt $before (AnchorDy)
     if ($null -eq $at) { $at = Matched (@($list) + @($ahead)) }
     if ($torn) { $at = $null }
+    Kept $at
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
     if ($null -eq $at) { $forceRead = $true }
