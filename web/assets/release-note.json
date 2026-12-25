@@ -1,36 +1,24 @@
 {
-  "version": "1.23.2",
+  "version": "1.23.3",
   "model": "Argus",
-  "summary": "Fewer false warnings, and ransomware is caught sooner",
+  "summary": "Live scanning marks hold to their links and emails",
   "groups": [
-    {
-      "title": "Windows app, viruses",
-      "items": [
-        "Beside another busy program, ransomware is caught sooner and fewer files are lost.",
-        "Defense now also looks at scheduled tasks that Windows runs by itself.",
-        "A startup command that hides what it does is pointed out once.",
-        "A startup entry added while Defense was already looking is now looked at right after."
-      ]
-    },
-    {
-      "title": "Scam checks",
-      "items": [
-        "A site whose name only looks like a brand gets a note that says why, not a warning, while nothing else is wrong.",
-        "More sites that belong to well-known brands are recognised as theirs.",
-        "A brand or bank name joined to a payment word is now Suspicious."
-      ]
-    },
     {
       "title": "Live scanning",
       "items": [
-        "Marks and warnings stay visible when Windows' animation effects are switched off while Sentinel runs.",
-        "The browser companion draws its marks inside the page, on search results and on emails, so they move with it. Email marks are off until you switch them on."
+        "Marks follow the page much more closely while you scroll, on search results and in email.",
+        "Email marks stay visible while you scroll. The wait of a second or more before they came back is gone in normal scrolling.",
+        "Marks slide under a search page's own bar at the top instead of over the search box. In a very fast scroll one can still cross it for an instant.",
+        "A page that redraws itself no longer leaves the marks behind.",
+        "Results and emails up to one screen outside the view are read ahead, so their marks are there when you reach them. Nothing is opened or scrolled.",
+        "Dragging the scroll bar and pressing Page Down can still leave marks a little behind until the page stops."
       ]
     },
     {
-      "title": "Website",
+      "title": "Privacy",
       "items": [
-        "The home page is shorter and makes each point once. Common questions moved to Pricing."
+        "In an email list, Sentinel now reads the words only of emails you can see or that are within one screen. Before, it read every row the browser had loaded and dropped the far ones. None of it left your computer.",
+        "The privacy page says more exactly how a strip of the page is compared to follow the scroll."
       ]
     }
   ]
