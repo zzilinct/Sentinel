@@ -821,7 +821,11 @@ function BarBottom {
   elseif (-not $bar -and -not $box -and $script:barTries -ge 3) { $script:barLow = 0 }
   if ($box) {
     if ($box.Bottom -gt $r.Top -and $box.Top -lt $r.Bottom) { [Glide]::Without([int][Math]::Floor($box.Top), [int][Math]::Ceiling($box.Bottom)) } else { [Glide]::Without(0, 0) }
-  } elseif ($script:barLow -gt $r.Top) { $low = $script:barLow; [Glide]::Without([int]$r.Top, $low, $true) } else { [Glide]::Without(0, 0) }
+  } elseif ($script:barLow -gt $r.Top) {
+    $low = $script:barLow; [Glide]::Without([int]$r.Top, $low, $true)
+    # Marks under that bar are away: not until the next read of a quiet page, 30 s later. Three looks say whether it is gone.
+    if ($script:barTries -lt 3) { $script:recheckAt = $tick + 450 }
+  } else { [Glide]::Without(0, 0) }
   if ($bar -and $bar.Bottom -gt $r.Top -and $bar.Bottom -le $third) { $low = [int]$bar.Bottom; [Glide]::Whole($low) }
   return [Math]::Max($low, [Glide]::Top)
 }

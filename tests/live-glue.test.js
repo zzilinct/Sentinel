@@ -596,7 +596,8 @@ test('a search box the page draws again is looked for again, and its whole bar i
     $docCache = New-Object PSObject; $docCache | Add-Member ScriptMethod Activate { New-Object IO.MemoryStream }
     $doc = New-Object PSObject; $doc | Add-Member ScriptMethod FindAll { param($a, $b) $script:asked++; if ($script:fails) { throw 'busy' }; @($script:there | Where-Object { $_ }) }
     $r = New-Object Windows.Rect 0, 80, 1000, 636; $boxCond = 1; $asked = 0; $fails = $false
-    function Say($what) { $low = BarBottom; "$what $low $(Get boxTop) $(Get boxEnd) $(Get boxBar) $asked" }
+    $tick = 1000; $recheckAt = 0
+    function Say($what) { $script:recheckAt = 0; $low = BarBottom; "$what $low $(Get boxTop) $(Get boxEnd) $(Get boxBar) $asked$(if ($recheckAt) { " again at $recheckAt" })" }
     $body = El 80 1000 3000 $null
     function Fresh { $script:barEl = $script:boxEl = $null; $script:barTries = $script:barAsked = $script:barLow = $script:asked = 0; $script:bar = El 80 1000 73 $body; $script:one = El 94 320 44 $script:bar; $script:there = $script:one }
     Fresh; Say 'found:'; Say 'again:'
@@ -612,9 +613,9 @@ test('a search box the page draws again is looked for again, and its whole bar i
     foreach ($whole in $true, $false) { [Glide].GetField('holeBar', $n).SetValue($null, $whole); [Glide]::Learn(0, $false, $false); [Glide]::Learn(0, $false, $false); "$([Glide]::Top)" }`);
   assert.deepEqual(out, [
     'found: 153 94 138 False 1', 'again: 153 94 138 False 1',
-    'drawn again, not there yet: 153 80 153 True 2', 'the browser is busy: 153 80 153 True 3', 'there: 153 90 134 False 4',
+    'drawn again, not there yet: 153 80 153 True 2 again at 1450', 'the browser is busy: 153 80 153 True 3 again at 1450', 'there: 153 90 134 False 4',
     'found: 153 94 138 False 1', 'another in its place at once: 153 100 144 False 2',
-    'found: 153 94 138 False 1', 'the bar gone with it: 153 80 153 True 2', 'and again: 153 80 153 True 3', 'none on this page now: 80 0 0 False 4', 'not asked at every read: 80 0 0 False 4',
+    'found: 153 94 138 False 1', 'the bar gone with it: 153 80 153 True 2 again at 1450', 'and again: 153 80 153 True 3 again at 1450', 'none on this page now: 80 0 0 False 4', 'not asked at every read: 80 0 0 False 4',
     'drawn at last: 140 90 130 False 5',
     'found: 153 94 138 False 1', 'the bar slid away: 80 0 0 False 2',
     '153', '80'], 'until 1.23.2 nothing was cut out and nothing was looked for');
