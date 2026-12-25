@@ -413,6 +413,18 @@ public class Glide {
     if (again < changed * 0.8) return 0;
     sure = true; return at;
   }
+  // For the end-to-end run alone (the app was started with its trace on): what made the bar's edge change, with the rows
+  // it was told by, so a wrong one can be replayed. Otherwise nothing is written.
+  public static readonly bool Trace = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SENTINEL_OVERLAY_TRACE"));
+  public static void Note(string what) { if (Trace) { Console.Out.WriteLine("{\"note\":\"" + what + "\"}"); Console.Out.Flush(); } }
+  static void Edge(int[] a, int[] b, int s, bool jumped) {
+    int rows = Bar(a, b, s), old = bar;
+    Learn(rows, jumped, s < 0);
+    if (!Trace || bar == old) return;
+    int n = Math.Min(Math.Min(a.Length, b.Length), a.Length * 3 / 10 + Math.Abs(s) + 1);
+    var pa = new int[n]; var pb = new int[n]; Array.Copy(a, pa, n); Array.Copy(b, pb, n);
+    Note("bar " + SW.Now() + " " + old + ">" + bar + " told " + rows + " moved " + s + " at " + atY + " whole " + whole + " out " + hole0 + "-" + hole1 + (holeBar ? " all" : "") + " of " + a.Length + " a " + string.Join(",", pa) + " b " + string.Join(",", pb));
+  }
   // How many rows at the top of the band belong to a bar that stays there while the page scrolls under it: 0 for none,
   // -1 when these two copies cannot say. moved: how far the page went between them (Shift), 0 when it jumped too far to
   // tell. A row of the page is found again where the movement puts it; a bar's is not. After a jump, a bar is the rows
@@ -462,7 +474,7 @@ public class Glide {
     bool sure;
     int s = Shift(prev, cur, Math.Min(400, cur.Length / 2), out sure);
     if (sure) {
-      if (s != 0) Learn(Bar(prev, cur, s), false, s < 0);
+      if (s != 0) Edge(prev, cur, s, false);
       bool found = lost && unsureAt != 0;
       if (found) lost = false;
       prev = cur; unsureAt = 0; jumps = 0;
@@ -485,7 +497,7 @@ public class Glide {
       if (unsureAt == 0) unsureAt = now | 1;
       // Below the top third, as in Shift: the bar there, and the box left out in it, say nothing about the page.
       if (before == null || before.Length != cur.Length || Diff(before, cur, cur.Length * 3 / 10, cur.Length) >= 40) { jumps++; jumpAt = now; }
-      Learn(Bar(prev, cur, 0), true, false);
+      Edge(prev, cur, 0, true);
       // The page jumped further than the band can follow (Edge moves a whole page at once on Page Down), or a frame was
       // caught half drawn. With nothing but a key behind it, or when it does not clear up within a few frames, how far
       // the page went is not known: the marks step aside until it is.
@@ -827,6 +839,7 @@ function BarBottom {
     if ($script:barTries -lt 3) { $script:recheckAt = $tick + 450 }
   } else { [Glide]::Without(0, 0) }
   if ($bar -and $bar.Bottom -gt $r.Top -and $bar.Bottom -le $third) { $low = [int]$bar.Bottom; [Glide]::Whole($low) }
+  if ([Glide]::Trace) { [Glide]::Note("edge $([SW]::Now()) page $([int]$r.Top) box $(if ($box) { "$([int]$box.Top)-$([int]$box.Bottom)" }) bar $(if ($bar) { "$([int]$bar.Top)-$([int]$bar.Bottom)" }) low $low pixels $([Glide]::Top)") }
   return [Math]::Max($low, [Glide]::Top)
 }
 # What scrolls the message list: the nearest part of the page around a row that can scroll up and down.
@@ -1693,6 +1706,7 @@ function onLine(line) {
   if (msg.first) { log(`first look: ${msg.first} ms, ${Number(msg.cpu) || 0} ms of it processor time`); return; }
   if (msg.idle) { log('nobody at the keyboard: paused'); return; }
   if (msg.awake) { log('in use again'); return; }
+  if (msg.note) { if (process.env.SENTINEL_OVERLAY_TRACE) try { fs.appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `B ${msg.note}\n`); } catch { /* best effort */ } return; }
   if (msg.quiet) { log('page still and nobody at the mouse or keyboard: looking less often'); return; }
   if (msg.woke) { log('the first touch of the mouse or keyboard after the rest: looking at the page at once'); return; }
   if ('win' in msg) {

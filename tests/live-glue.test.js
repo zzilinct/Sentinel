@@ -622,6 +622,27 @@ test('a search box the page draws again is looked for again, and its whole bar i
   assert.match(script, /holeBar = boxBar && end > top;/, 'told to the follower with the rows themselves');
 });
 
+test('the end-to-end run is told what made the bar\'s edge change, with the rows it can be replayed from; nobody else is', WINDOWS, () => {
+  const body = `
+    $r = New-Object Random 7
+    $page = [int[]](1..1200 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 30000) } else { 90000 } })
+    function At($y) { $a = [int[]]$page[$y..($y + 599)]; for ($i = 0; $i -lt 73; $i++) { $a[$i] = 1000 * ($i + 1) }; return $a }
+    [Glide]::NewPage($true); foreach ($y in 100, 120, 140, 160) { [Glide]::Look((At $y), 10, 80) }`;
+  const notes = (lines) => lines.filter((l) => l.startsWith('{"note"')).map((l) => JSON.parse(l).note);
+  assert.deepEqual(notes(reader(body)), []);
+  const was = process.env.SENTINEL_OVERLAY_TRACE;
+  process.env.SENTINEL_OVERLAY_TRACE = path.join(os.tmpdir(), 'never-written');
+  let told;
+  try { told = notes(reader(body)); } finally { if (was === undefined) delete process.env.SENTINEL_OVERLAY_TRACE; else process.env.SENTINEL_OVERLAY_TRACE = was; }
+  assert.equal(told.length, 1, 'only when it changes');
+  const m = /^bar [\d.]+ -1>73 told 73 moved 20 at 80 whole 153 out 0-0 of 600 a ([\d,]+) b ([\d,]+)$/.exec(told[0]);
+  assert.ok(m, told[0].slice(0, 200));
+  const [a, b] = [m[1], m[2]].map((x) => x.split(',').map(Number));
+  assert.equal(a.length, 201); assert.equal(b.length, 201);
+  assert.ok(a[72] === 73000 && b[72] === 73000 && a[120] === b[100], 'the page moved 20 rows under a bar that stood');
+  assert.ok(!fs.existsSync(path.join(os.tmpdir(), 'never-written')));
+});
+
 test('a look that cannot be lined up does not cancel the wait before the next one', WINDOWS, () => {
   const out = reader(`
     $n = [Reflection.BindingFlags]'NonPublic,Static'; $r = New-Object Random 3
