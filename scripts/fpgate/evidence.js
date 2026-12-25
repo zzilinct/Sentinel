@@ -9,6 +9,8 @@
  *
  *   phish   addresses reported in the last DAYS days (PhishTank, CERT Polska) or in OpenPhish's feed today, one per
  *           domain, on a domain of their own, flagged with no list loaded: as if nobody had reported them yet
+ *   wide    (--wide, alone) every phishing domain those lists and Phishing.Database hold, whatever its date: popularity for
+ *           all, registration age for a sample. Nothing is opened. Age is as of today, so it flatters the old ones
  *   first   what is flagged in the first honest sample, which people have read: choose thresholds on this one
  *   fresh   what is flagged in the second one, which nobody has: confirm on this one
  */
@@ -62,9 +64,18 @@ async function get(url) {
   return res.text();
 }
 
+/** Phishing.Database's list of live phishing domains, in the parts its own manifest names (as feeds.js reads it). */
+async function undatedHosts() {
+  const { url } = feeds.FEEDS.find((f) => f.id === 'phishing_database');
+  const parts = (await get(url)).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  const texts = [];
+  for (const name of parts) texts.push(await get(new URL(name, url)));
+  return texts.join('\n').split(/\r?\n/).filter((h) => h && h[0] !== '#').map((h) => ({ url: `https://${h.trim()}/`, at: 0 }));
+}
+
 /** Recent phishing addresses: {url, source, at}. A source that does not answer is said, never silently missing. */
-async function reported() {
-  const since = Date.now() - DAYS * DAY;
+async function reported(days = DAYS) {
+  const since = Date.now() - days * DAY;
   const sources = {
     openphish: async () => (await get('https://openphish.com/feed.txt')).split('\n').map((url) => ({ url: url.trim(), at: Date.now() })),
     phishtank: async () => (await get('https://data.phishtank.com/data/online-valid.csv')).split('\n').map((l) => {
@@ -73,10 +84,12 @@ async function reported() {
     }),
     certpl: async () => JSON.parse(await get('https://hole.cert.pl/domains/v2/domains.json')).map((d) => ({ url: `https://${d.DomainAddress}/`, at: Date.parse(d.InsertDate) }))
   };
+  // Undated: only where the date does not matter.
+  if (days === Infinity) sources.phishing_database = undatedHosts;
   const out = [];
   for (const [source, read] of Object.entries(sources)) {
     try {
-      const got = (await read()).filter((r) => r && r.url && r.at >= since).map((r) => ({ ...r, source }));
+      const got = (await read()).filter((r) => r && r.url && (r.at >= since || days === Infinity)).map((r) => ({ ...r, source }));
       console.log(`  ${source}: ${got.length} addresses of the last ${DAYS} days`);
       out.push(...got);
     } catch (err) { console.log(`  ${source}: FAILED (${err.message})`); }
@@ -117,6 +130,35 @@ async function factsOf(url, p, rank) {
   };
 }
 
+async function wide(rank, out) {
+  const seen = new Set();
+  const single = [];
+  const totals = { domains: 0, flagged: 0, flaggedCrux: 0, flaggedTranco: 0 };
+  for (const r of await reported(Infinity)) {
+    const p = analyze(r.url);
+    if (!p || p.isIp || p.hosting || seen.has(p.registrable)) continue;
+    seen.add(p.registrable);
+    totals.domains++;
+    const v = await scan(r.url);
+    if (!v.ok || !v.overall.badge) continue;
+    const row = { set: 'wide', id: hash(p.registrable), source: r.source, at: r.at || null, signs: signs(v), badge: v.overall.badge,
+      crux: rank.crux.get(p.registrable) || null, tranco: rank.tranco.get(p.registrable) || null, shipped: popularSites().has(p.registrable) };
+    totals.flagged++;
+    if (row.crux) totals.flaggedCrux++;
+    if (row.tranco) totals.flaggedTranco++;
+    if (row.signs.length === 1) { out.rows.push(row); single.push({ row, p }); }
+  }
+  out.totals.wide = { ...totals, single: single.length };
+  console.log(JSON.stringify(out.totals.wide));
+  // By hash, so the sample does not follow any list's order.
+  const some = single.sort((a, b) => (a.row.id < b.row.id ? -1 : 1)).slice(0, MOST);
+  await pool(some, 8, async ({ row, p }) => {
+    const { registration: reg, dns } = await research(p, { lite: true });
+    Object.assign(row, { asked: true, created: reg.createdAt || null, noAge: reg.createdAt ? null : reg.registered === false ? 'not registered' : reg.reason || 'no date', mx: dns.unavailable ? null : dns.mx });
+  });
+  fs.writeFileSync(arg('--out'), JSON.stringify(out));
+}
+
 async function main() {
   const rank = { crux: ranks(arg('--crux'), ([o, r]) => [o, Number(r)]), tranco: ranks(arg('--tranco'), ([r, d]) => [`https://${d}/`, Number(r)]) };
   const out = { made: new Date().toISOString(), days: DAYS, totals: {}, rows: [] };
@@ -132,6 +174,8 @@ async function main() {
     });
     fs.writeFileSync(arg('--out'), JSON.stringify(out));
   };
+
+  if (process.argv.includes('--wide')) { await wide(rank, out); return; }
 
   console.log('Recent phishing addresses');
   const one = new Map();

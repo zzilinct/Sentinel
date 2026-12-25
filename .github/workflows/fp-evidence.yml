@@ -5,6 +5,11 @@ name: False-alarm evidence
 
 on:
   workflow_dispatch:
+    inputs:
+      wide:
+        description: 'every listed phishing domain, popularity and registration age only (nothing is opened)'
+        type: boolean
+        default: false
   push:
     branches: ['wip/r1234-honest']
     paths: ['scripts/fpgate/evidence.js', '.github/workflows/fp-evidence.yml']
@@ -27,7 +32,7 @@ jobs:
           curl -fsSL -o ../tranco.zip https://tranco-list.eu/top-1m.csv.zip
           unzip -p ../tranco.zip > ../tranco.csv
           wc -l ../crux.csv ../tranco.csv
-      - run: node scripts/fpgate/evidence.js --crux ../crux.csv --tranco ../tranco.csv --out facts.json
+      - run: node scripts/fpgate/evidence.js --crux ../crux.csv --tranco ../tranco.csv --out facts.json ${{ github.event_name == 'push' && '--wide' || inputs.wide && '--wide' || '' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
