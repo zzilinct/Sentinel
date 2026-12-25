@@ -465,7 +465,11 @@ public class Glide {
       if (s != 0) Learn(Bar(prev, cur, s), false, s < 0);
       bool found = lost && unsureAt != 0;
       if (found) lost = false;
-      prev = cur; unsureAt = 0; jumps = 0; said = Old();
+      prev = cur; unsureAt = 0; jumps = 0;
+      // The page has moved since that word: however new, it is about a place before (back at the top, down a notch and a
+      // jump within 100 ms: the top's word was taken for where the jump led).
+      if (s != 0) wordWas = word;
+      said = Old();
       if (s != 0) {
         // Content moved up by s rows: the page's links moved by -s, as the anchor reports them.
         Sent++; System.Threading.Interlocked.Add(ref total, -s); LastMove = now;
