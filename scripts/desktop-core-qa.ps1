@@ -6,6 +6,7 @@
 #   -Part use      live scanning in Edge and Chrome on real honest sites and local stand-in scams (the warning, its
 #                  buttons, how long a verdict takes), download protection on harmless files of many kinds, chat
 #                  safety on the Discord and Roblox stand-ins, ten idle minutes, and 125% and 150% display scaling.
+#   -Part quit     the first half of use, shortened, up to a quit (desktop-quit-loop.ps1 -Replay).
 #   -Part update   the updater, from a feed served on the runner with a newer build of this commit (-Next), then
 #                  uninstalling and what is left behind.
 # Everything that looks dangerous is a harmless stand-in. Results go to $Out\results.txt; exits 1 when a check failed.
@@ -44,7 +45,7 @@ function Footprint($when) {
   }
   return $r
 }
-function Quit { [void](Cdp 'main' "(process.mainModule.require('electron').app.quit(), 1)"); return (Until 30 { -not (Get-Process Sentinel -ErrorAction SilentlyContinue) }) }
+function Quit { [void](Cdp 'main' "(process.mainModule.require('electron').app.quit(), 1)"); $gone = Until 30 { -not (Get-Process Sentinel -ErrorAction SilentlyContinue) }; if (-not $gone) { $n = Get-Date -Format HHmmss; Check 'quit-ended' $false "Sentinel was still there 30 s after a quit: what it waits for is in stuck-$n"; Examine $n; StopSentinel }; return $gone }
 function Page($path) { [void](Cdp '127.0.0.1:4782' "(location.href = '$path', 1)"); [void](Until 30 { (Cdp '127.0.0.1:4782' "location.pathname + '|' + document.readyState + '|' + Boolean(document.querySelector('main'))").value -match "^$([regex]::Escape($path.Split('?')[0].Split('#')[0]))\|complete\|true" }); Start-Sleep 2 }
 function Toasts { return [string](Cdp '127.0.0.1:4782' "[...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' / ')").value }
 function DlLines($name) { return ([regex]::Matches((AppLog), "download scanned: $([regex]::Escape($name)) ")).Count }
@@ -465,7 +466,7 @@ if ($Part -eq 'install') {
 }
 
 # ---------------------------------------------------------------------------------------------------------------- use
-if ($Part -eq 'use') {
+if ($Part -in 'use', 'quit') {
   Install
   Feed $Installer
   New-Item -ItemType Directory -Force $data | Out-Null
@@ -496,6 +497,7 @@ if ($Part -eq 'use') {
     'https://cdn.discordapp.com/attachments/1093845729384756123/1187234567890123456/image.gif?ex=6789abcd&is=67885a4d&hm=3f9a8b7c6d5e4f3a2b1c0d9e8f7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a&',
     'https://raw.githubusercontent.com/nodejs/node/main/README.md'
   )
+  if ($Part -eq 'quit') { $honest = $honest[0, 2, 3, 4] }
   # The honest sites' own names, answered from this runner (scripts/honest-sites.js): a certificate the runner trusts, the
   # runner's hosts file, a small page for every address. Edge then shows the real address and holds a real document.
   $honestHosts = @($honest | ForEach-Object { ([Uri]$_).Host } | Select-Object -Unique)
@@ -700,6 +702,7 @@ if ($Part -eq 'use') {
     'Backup photos.bat' = (Text "@echo off`r`nxcopy `"%USERPROFILE%\Pictures`" `"D:\Backup\Pictures`" /E /I /Y`r`necho Done.")
     'Tidy downloads.ps1' = (Text "Get-ChildItem `"`$env:USERPROFILE\Downloads`" -Filter *.tmp | Remove-Item`r`nWrite-Output 'Tidied'")
   }
+  if ($Part -eq 'quit') { foreach ($k in @($files.Keys | Select-Object -Skip 5)) { $files.Remove($k) } }
   $quiet = @(); $flagged = @(); $missed = @()
   foreach ($k in $files.Keys) {
     Arrive $k $files[$k]
@@ -730,6 +733,9 @@ if ($Part -eq 'use') {
   [void](Cdp '127.0.0.1:4782' "(document.getElementById('downloads').scrollIntoView(), 1)"); Start-Sleep 1
   Shot 'recent-downloads'
   Check 'downloads-listed' ($t -match 'No threats found' -and $t -notmatch 'Quarantine|publishers you trust') "Recent downloads: $(($t -replace '\s+', ' ').Substring(0, [Math]::Min(400, ($t -replace '\s+', ' ').Length)))"
+
+  # desktop-quit-loop.ps1 -Replay: all of the above, only for the quit after it.
+  if ($Part -eq 'quit') { $gone = Quit; Check 'quit-ends' $gone "every process ended within 30 s: $gone; EPIPE in the log: $((AppLog) -match 'EPIPE')"; exit 0 }
 
   # 3b. Arrival protection reaches what is unpacked and where the browser really saves (desktop/src/arrival.js).
   # A browser set to save in another folder: Chrome's own settings say so, and Sentinel reads them at start.

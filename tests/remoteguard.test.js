@@ -172,3 +172,20 @@ test('a new connection in a program that was already running gets a question too
   assert.match(main, /statSync\(path\.join\(dir, t\.trace\)\)\.mtimeMs/, 'only the log\'s time is read, never what it says');
   assert.match((read('desktop/src/pages/guard.html') + read('desktop/src/pages/guard-page.js')), /Someone connected to this computer through \$\{toolName\}/);
 });
+
+test('a word still on its way to the helper when it is ended is no uncaught exception (write EPIPE at every quit)', () => {
+  const cp = require('child_process');
+  const { EventEmitter } = require('events');
+  const { PassThrough } = require('stream');
+  const spawnWas = cp.spawn;
+  const platformWas = Object.getOwnPropertyDescriptor(process, 'platform');
+  const helper = Object.assign(new EventEmitter(), { stdin: new PassThrough(), stdout: new PassThrough(), kill() {} });
+  cp.spawn = () => helper;
+  Object.defineProperty(process, 'platform', { ...platformWas, value: 'win32' });
+  try {
+    const watching = require('../desktop/src/browsers.js').watch({ onChange() {} });
+    watching.stop();
+    // Without a listener, emitting it throws, as Node does for the app.
+    assert.doesNotThrow(() => helper.stdin.emit('error', Object.assign(new Error('write EPIPE'), { code: 'EPIPE' })));
+  } finally { cp.spawn = spawnWas; Object.defineProperty(process, 'platform', platformWas); }
+});
