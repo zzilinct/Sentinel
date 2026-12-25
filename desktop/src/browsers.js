@@ -358,6 +358,8 @@ function startProcessWatcher(onNames, extra = [], onGone = null) {
     watcherChild = null; watcherRunning = null; watcherFront = null; clipHearing = false; for (const w of Object.values(waiters)) w.splice(0).forEach((done) => done(null));
     if (current) { tellRansom('gone'); tellRunKeys('gone'); tellGuard('gone'); tellFront(null); if (onGone) onGone(); }
   };
+  // Words still on their way when it is ended (every quit) fail with EPIPE: 'exit' takes it from here.
+  watcherChild.stdin.on('error', () => {});
   watcherChild.on('exit', gone);
   watcherChild.on('error', gone);
 }

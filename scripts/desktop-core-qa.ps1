@@ -45,7 +45,7 @@ function Footprint($when) {
   }
   return $r
 }
-function Quit { [void](Cdp 'main' "(process.mainModule.require('electron').app.quit(), 1)"); $gone = Until 30 { -not (Get-Process Sentinel -ErrorAction SilentlyContinue) }; if (-not $gone) { Say '  Sentinel did not end after a quit'; Examine "$(Get-Date -Format HHmmss)" }; return $gone }
+function Quit { [void](Cdp 'main' "(process.mainModule.require('electron').app.quit(), 1)"); $gone = Until 30 { -not (Get-Process Sentinel -ErrorAction SilentlyContinue) }; if (-not $gone) { $n = Get-Date -Format HHmmss; Check 'quit-ended' $false "Sentinel was still there 30 s after a quit: what it waits for is in stuck-$n"; Examine $n; StopSentinel }; return $gone }
 function Page($path) { [void](Cdp '127.0.0.1:4782' "(location.href = '$path', 1)"); [void](Until 30 { (Cdp '127.0.0.1:4782' "location.pathname + '|' + document.readyState + '|' + Boolean(document.querySelector('main'))").value -match "^$([regex]::Escape($path.Split('?')[0].Split('#')[0]))\|complete\|true" }); Start-Sleep 2 }
 function Toasts { return [string](Cdp '127.0.0.1:4782' "[...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' / ')").value }
 function DlLines($name) { return ([regex]::Matches((AppLog), "download scanned: $([regex]::Escape($name)) ")).Count }
