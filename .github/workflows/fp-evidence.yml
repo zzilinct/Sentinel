@@ -1,0 +1,36 @@
+# What a site's registration, certificate, page and popularity say about it when only its name made Sentinel warn:
+# scripts/fpgate/evidence.js. It opens honest and phishing sites, so it runs on GitHub's machines, never on a person's
+# computer. No name is printed or kept: the artifact holds a hash and the facts.
+name: False-alarm evidence
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['wip/r1234-honest']
+    paths: ['scripts/fpgate/evidence.js', '.github/workflows/fp-evidence.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  gather:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Two popularity rankings, neither the one the honest samples were drawn from
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/zakird/crux-top-lists/main/data/global/current.csv.gz | gunzip > ../crux.csv
+          curl -fsSL -o ../tranco.zip https://tranco-list.eu/top-1m.csv.zip
+          unzip -p ../tranco.zip > ../tranco.csv
+          wc -l ../crux.csv ../tranco.csv
+      - run: node scripts/fpgate/evidence.js --crux ../crux.csv --tranco ../tranco.csv --out facts.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: facts
+          path: facts.json
+          retention-days: 30
