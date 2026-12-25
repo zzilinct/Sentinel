@@ -90,8 +90,8 @@ async function reported(days = DAYS) {
   for (const [source, read] of Object.entries(sources)) {
     try {
       const got = (await read()).filter((r) => r && r.url && (r.at >= since || days === Infinity)).map((r) => ({ ...r, source }));
-      console.log(`  ${source}: ${got.length} addresses of the last ${DAYS} days`);
-      out.push(...got);
+      console.log(`  ${source}: ${got.length} addresses of ${days === Infinity ? 'any date' : `the last ${days} days`}`);
+      for (const r of got) out.push(r);   // too many for push(...)
     } catch (err) { console.log(`  ${source}: FAILED (${err.message})`); }
   }
   return out;
