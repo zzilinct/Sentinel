@@ -1082,3 +1082,23 @@ test('a list that answers 404 or 410 is gone: logged once, not fetched again unt
   feeds._test.dropRetired();
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM feed_hosts WHERE source = 'threatfox'").get().n, 0);
 });
+
+test('an old registration turns a warning that rests on one sign into a note, and never clears one with a second sign', async () => {
+  const { setTestFacts } = require('../server/lib/scan/research');
+  const old = { registration: { available: true, registered: true, createdAt: Date.now() - 9 * 365 * 86400000, status: [] },
+    dns: { resolves: true, addresses: ['93.184.216.34'], privateAddress: false, mx: true, nameservers: [] } };
+  const signs = (v) => v.checklist.items.filter((c) => c.points > 0).map((c) => c.id).sort().join();
+  for (const [host, fast, delicate, badge] of [
+    ['amazon-gardeners.org', 'U22', 'U22,R12', null],                    // its page did not answer: not a second sign
+    ['the-amazon-gardeners.org', 'U06,U22', 'R12,U06,U22', 'yellow']     // two hyphens: one
+  ]) {
+    setTestFacts(host, old);
+    const before = await scan(`https://${host}/`);
+    assert.equal(signs(before), fast, host);
+    assert.equal(before.threats.scam.badge, 'yellow', host);
+    const v = await scan(`https://${host}/`, { research: true });
+    assert.equal(signs(v), delicate.split(',').sort().join(), host);
+    assert.equal(v.checklist.items.find((c) => c.id === 'R01').points, -16, host);
+    assert.equal(v.threats.scam.badge, badge, host);
+  }
+});
