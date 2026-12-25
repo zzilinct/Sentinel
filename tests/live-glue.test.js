@@ -202,6 +202,26 @@ test('the bar at the top of a results page is found from the rows that do not mo
   assert.equal(out[8], 79, 'two copies alike say nothing');
 });
 
+test('a copy whose upper part is of another picture does not make the bar taller (Firefox, run 51709820680: marks beside rows in full view went)', WINDOWS, () => {
+  // As there: the page 12 px on, its rows down to the 190th already 22 on; then a whole copy again. And a second bar under
+  // the first, which stands still, still counts.
+  const out = reader(`
+    $r = New-Object Random 7
+    $page = [int[]](1..2400 | ForEach-Object { if (($_ % 23) -lt 14) { 140000 + $r.Next(0, 60000) } else { 204000 } })
+    $bar = [int[]](1..110 | ForEach-Object { 100000 + $r.Next(0, 90000) })
+    function At($y, $high, $upper, $to) {
+      $a = [int[]]$page[$y..($y + 634)]
+      if ($to) { for ($i = 0; $i -lt $to; $i++) { $a[$i] = $page[$upper + $i] } }
+      for ($i = 0; $i -lt $high; $i++) { $a[$i] = $bar[$i] }
+      return $a
+    }
+    function Known { [Glide]::NewPage($true); [Glide]::Learn(73, $false, $false) }
+    Known; "$([Glide]::Bar((At 200 73), (At 212 73 222 190), 12)) $([Glide]::Bar((At 212 73 222 190), (At 240 73), 28)) $([Glide]::Bar((At 240 73), (At 260 73), 20))"
+    "$([Glide]::Bar((At 200 110), (At 212 110), 12))"
+    [Glide]::NewPage($true); "$([Glide]::Bar((At 200 73), (At 212 73), 12))"`);
+  assert.deepEqual(out, ['-1 -1 73', '110', '73'], 'torn, the one after it, a whole one; a taller bar; none known yet');
+});
+
 test('a bar that comes counts at once, one that goes when two copies say so, and each movement carries the edge', WINDOWS, () => {
   const out = reader(`
     $r = New-Object Random 7
@@ -480,13 +500,15 @@ test('Page Down with animations off: one jump, the browser\'s word for a page st
     $pageStep = 525; "its next one: $(Jumped -625)"; $pageStep = 556
     # The browser's word comes first, and the page is looked at once more before its picture changes.
     Again; Start-Sleep -Milliseconds 120; Look 100; [void](Jumped -556); Look 100; "a word that comes before its picture: $(Press @(656) -556)"
+    # Back at the top, which the browser says at once; a notch down, still at rest for one more look, and a jump, all within 100 ms.
+    Again; Start-Sleep -Milliseconds 120; [void](Jumped 60); Start-Sleep -Milliseconds 120; [void](Jumped 0); Look 200; Look 200; "up, down and a jump at once: $(Press @(725) 0)"
     Again; "rows swapped, no link moved: $(Press @(2300) 0)"
     Again; "rows swapped, then swapped back: $(Press @(2300, 1500) 0)"
     Again; "a key held down: $(Press @(656, 1212) -556)"
     Again; "a smooth scroll too fast to follow: $(Press @(900, 1500, 2100, 656) -556)"
     $pageStep = 0; $farEnds = $null; Again; "nothing known of the page: $(Press @(656) -556)"`).filter((l) => !l.startsWith('{'));
   assert.deepEqual(out, ['a step down: taken', 'and it is followed on: False -556', '-596', 'a word 40 px short of a step: not taken', 'the page\'s end: taken',
-    'the search box left out at another place from the next look on: taken', 'the old word at the page\'s top: not taken -100 True', 'its next one: True', 'a word that comes before its picture: taken', 'rows swapped, no link moved: not taken', 'rows swapped, then swapped back: not taken', 'a key held down: not taken', 'a smooth scroll too fast to follow: not taken', 'nothing known of the page: not taken']);
+    'the search box left out at another place from the next look on: taken', 'the old word at the page\'s top: not taken -100 True', 'its next one: True', 'a word that comes before its picture: taken', 'up, down and a jump at once: not taken', 'rows swapped, no link moved: not taken', 'rows swapped, then swapped back: not taken', 'a key held down: not taken', 'a smooth scroll too fast to follow: not taken', 'nothing known of the page: not taken']);
   // A held key repeats about every 33 ms. Only a key alone loses the page at once, which cannot be made here: by its text.
   assert.match(script, /if \(bw != w \|\| bh != h\) prev = null;/, 'a new place for the search box starts nothing over');
   assert.match(script, /jumps == 1 && Environment\.TickCount - jumpAt >= 60/);
@@ -594,7 +616,8 @@ test('a search box the page draws again is looked for again, and its whole bar i
     $docCache = New-Object PSObject; $docCache | Add-Member ScriptMethod Activate { New-Object IO.MemoryStream }
     $doc = New-Object PSObject; $doc | Add-Member ScriptMethod FindAll { param($a, $b) $script:asked++; if ($script:fails) { throw 'busy' }; @($script:there | Where-Object { $_ }) }
     $r = New-Object Windows.Rect 0, 80, 1000, 636; $boxCond = 1; $asked = 0; $fails = $false
-    function Say($what) { $low = BarBottom; "$what $low $(Get boxTop) $(Get boxEnd) $(Get boxBar) $asked" }
+    $tick = 1000; $recheckAt = 0
+    function Say($what) { $script:recheckAt = 0; $low = BarBottom; "$what $low $(Get boxTop) $(Get boxEnd) $(Get boxBar) $asked$(if ($recheckAt) { " again at $recheckAt" })" }
     $body = El 80 1000 3000 $null
     function Fresh { $script:barEl = $script:boxEl = $null; $script:barTries = $script:barAsked = $script:barLow = $script:asked = 0; $script:bar = El 80 1000 73 $body; $script:one = El 94 320 44 $script:bar; $script:there = $script:one }
     Fresh; Say 'found:'; Say 'again:'
@@ -610,13 +633,38 @@ test('a search box the page draws again is looked for again, and its whole bar i
     foreach ($whole in $true, $false) { [Glide].GetField('holeBar', $n).SetValue($null, $whole); [Glide]::Learn(0, $false, $false); [Glide]::Learn(0, $false, $false); "$([Glide]::Top)" }`);
   assert.deepEqual(out, [
     'found: 153 94 138 False 1', 'again: 153 94 138 False 1',
-    'drawn again, not there yet: 153 80 153 True 2', 'the browser is busy: 153 80 153 True 3', 'there: 153 90 134 False 4',
+    'drawn again, not there yet: 153 80 153 True 2 again at 1450', 'the browser is busy: 153 80 153 True 3 again at 1450', 'there: 153 90 134 False 4',
     'found: 153 94 138 False 1', 'another in its place at once: 153 100 144 False 2',
-    'found: 153 94 138 False 1', 'the bar gone with it: 153 80 153 True 2', 'and again: 153 80 153 True 3', 'none on this page now: 80 0 0 False 4', 'not asked at every read: 80 0 0 False 4',
+    'found: 153 94 138 False 1', 'the bar gone with it: 153 80 153 True 2 again at 1450', 'and again: 153 80 153 True 3 again at 1450', 'none on this page now: 80 0 0 False 4', 'not asked at every read: 80 0 0 False 4',
     'drawn at last: 140 90 130 False 5',
     'found: 153 94 138 False 1', 'the bar slid away: 80 0 0 False 2',
     '153', '80'], 'until 1.23.2 nothing was cut out and nothing was looked for');
   assert.match(script, /holeBar = boxBar && end > top;/, 'told to the follower with the rows themselves');
+});
+
+test('the end-to-end run is told what made the bar\'s edge change, with the rows it can be replayed from; nobody else is', WINDOWS, () => {
+  const body = `
+    $r = New-Object Random 7
+    $page = [int[]](1..1200 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 30000) } else { 90000 } })
+    function At($y) { $a = [int[]]$page[$y..($y + 599)]; for ($i = 0; $i -lt 73; $i++) { $a[$i] = 1000 * ($i + 1) }; return $a }
+    [Glide]::NewPage($true); foreach ($y in 100, 120, 140, 160) { [Glide]::Look((At $y), 10, 80) }`;
+  const rest = `
+    [Glide]::Rested($true); [Glide]::Mark(4); for ($i = 0; $i -lt 200000; $i++) { }; [Glide]::Mark(3); [Glide]::Mark(0); [Glide]::Rested($false)`;
+  const notes = (lines) => lines.filter((l) => l.startsWith('{"note"')).map((l) => JSON.parse(l).note);
+  assert.deepEqual(notes(reader(body + rest)), []);
+  const was = process.env.SENTINEL_OVERLAY_TRACE;
+  process.env.SENTINEL_OVERLAY_TRACE = path.join(os.tmpdir(), 'never-written');
+  let told;
+  try { told = notes(reader(body + rest)); } finally { if (was === undefined) delete process.env.SENTINEL_OVERLAY_TRACE; else process.env.SENTINEL_OVERLAY_TRACE = was; }
+  assert.equal(told.length, 2, 'only when it changes');
+  const spent = /^rest [\d.]+ all (\d+) pixels 0\/0 follow (\d+)\/1 page 0\/0 due 0\/0 read (\d+)\/1 other 0\/0$/.exec(told[1]);
+  assert.ok(spent && Number(spent[3]) > 10 * Number(spent[2]) && Number(spent[1]) >= Number(spent[3]), `where the time at rest went: ${told[1]}`);
+  const m = /^bar [\d.]+ -1>73 told 73 moved 20 at 80 whole 153 out 0-0 of 600 a ([\d,]+) b ([\d,]+)$/.exec(told[0]);
+  assert.ok(m, told[0].slice(0, 200));
+  const [a, b] = [m[1], m[2]].map((x) => x.split(',').map(Number));
+  assert.equal(a.length, 201); assert.equal(b.length, 201);
+  assert.ok(a[72] === 73000 && b[72] === 73000 && a[120] === b[100], 'the page moved 20 rows under a bar that stood');
+  assert.ok(!fs.existsSync(path.join(os.tmpdir(), 'never-written')));
 });
 
 test('a look that cannot be lined up does not cancel the wait before the next one', WINDOWS, () => {
@@ -681,6 +729,7 @@ test('a read at rest puts the count right, one in mid scroll does not, and nothi
     $sw = [Diagnostics.Stopwatch]::StartNew(); $r = New-Object PSObject -Property @{ X = 0; Y = 80; Left = 0; Right = 1000; Top = 80; Bottom = 680; Width = 1000; Height = 600 }
     $list = New-Object System.Collections.ArrayList; $ahead = @(); $column = @(); $top = 80; $box = $null; $fb = $null; $torn = $false; $url = 'x'; $room = $null
     function PageAt { -300 }; function AnchorDy { 0 }; function Resting { $standing }; function SameAgain { }
+    ${fn('Ahead')}
     ${run(results)}
     ${run(mail)}
     function Reset {
@@ -735,6 +784,33 @@ test('a wheel turned beside the message list or the page is not taken for a scro
   assert.match(script, /\[Wheel\]::Over\(\[int\]\$wx\.X, \[int\]\$clipTop, \[int\]\$wx\.Width, \[int\]\(\$clipBottom - \$clipTop\)\)/);
 });
 
+test('a read in the middle of a scroll comes sooner when what was read ahead runs short, and never later (runs 51690973400 and 51690985691: the last rows of a burst waited 0.5 s; 51709820680: a held-back read left none)', WINDOWS, () => {
+  // The browser's own steps in the first burst of those runs, from its first notch, with the reader's own rule between
+  // them: a read is made of a page at that moment, and its marks are there 150 ms later.
+  const rule = /\n\s*if \((\[Math\]::Abs\(\$dy\) -ge 40[^\n]*?)\) \{ \$forceRead = \$true; break \}/.exec(script);
+  assert.ok(rule);
+  const out = reader(`
+    ${fn('Short')}${fn('Ahead')}
+    $steps = @(@(0, 1), @(71, 72), @(148, 229), @(303, 774), @(478, 1194), @(634, 1200)); $readMs = 60
+    function Rows($page) { foreach ($i in 0..60) { $y = 144 + 40 * $i - $page; if ($y -gt -416 -and $y -lt 1264) { @{ y = $y; h = 40 } } } }
+    function Burst($ahead) {
+      $base = 0; $page = 0; $readAt = -1000; $stepAt = 0; $reads = @()
+      $script:ready = $(if ($ahead) { Ahead @(Rows 0) 144 704 } else { $null })
+      for ($now = 0; $now -lt 1300; $now += 4) {
+        foreach ($s in $steps) { if ($s[0] -gt $now - 4 -and $s[0] -le $now) { $page = $s[1]; $stepAt = $now } }
+        $dy = $base - $page; $sinceStep = $now - $stepAt; $sinceRead = $now - $readAt
+        if (${rule ? rule[1] : ''}) { $reads += "$page"; $base = $page; $readAt = $now; if ($ahead) { $script:ready = Ahead @(Rows $page) 144 704 } }
+      }
+      "$reads"
+    }
+    Burst $true; Burst $false
+    $script:ready = Ahead @(@{ y = 104; h = 40 }, @{ y = 144; h = 40 }, @{ y = 1224; h = 40 }) 144 704
+    "$($ready.up) $($ready.down) $($ready.high) $(Short (-200)) $(Short (-300)) $(Short 41)"`);
+  assert.deepEqual(out, ['72 774 1194', '72 1194', '40 560 560 False True True'], 'the first read at the first step, the next as soon as rows run short; a list with nothing ready is read as before; up and down told apart');
+  assert.match(script, /\$ready = Ahead \$ahead \(\[int\]\$r\.Top\) \(\[int\]\$r\.Bottom\)/);
+  assert.match(script, /\$ready = \$\(if \(\$clip\) \{ Ahead \$ahead \$clipTop \$clipBottom \}\)/);
+});
+
 test('only a press on the scrollbar itself is followed: not one that selects text past the lower edge, nor where the bar is not known', WINDOWS, () => {
   const out = reader(`
     ${fn('PlaceBar')}
@@ -767,7 +843,7 @@ test('only a press on the scrollbar itself is followed: not one that selects tex
 });
 
 test('a read in the middle of a scroll starts right after a step of the browser\'s rows, or after the last one', () => {
-  assert.match(script, /\$now - \$lastMoveAt\s+if \(\[Math\]::Abs\(\$dy\) -ge 40 -and \(\$sinceStep -lt 10 -or \$sinceStep -ge 200\) -and \$sinceRead -ge 250 /);
+  assert.match(script, /\$now - \$lastMoveAt\s+if \(\[Math\]::Abs\(\$dy\) -ge 40 -and \(\$sinceStep -lt 10 -or \$sinceStep -ge 200\) -and \(\(\$sinceRead -ge 250 /);
 });
 
 test('a dragged scrollbar reaches the marks from the mouse, and the button is only heard while marks are on screen', () => {
