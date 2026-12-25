@@ -628,13 +628,17 @@ test('the end-to-end run is told what made the bar\'s edge change, with the rows
     $page = [int[]](1..1200 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 30000) } else { 90000 } })
     function At($y) { $a = [int[]]$page[$y..($y + 599)]; for ($i = 0; $i -lt 73; $i++) { $a[$i] = 1000 * ($i + 1) }; return $a }
     [Glide]::NewPage($true); foreach ($y in 100, 120, 140, 160) { [Glide]::Look((At $y), 10, 80) }`;
+  const rest = `
+    [Glide]::Rested($true); [Glide]::Mark(4); for ($i = 0; $i -lt 200000; $i++) { }; [Glide]::Mark(3); [Glide]::Mark(0); [Glide]::Rested($false)`;
   const notes = (lines) => lines.filter((l) => l.startsWith('{"note"')).map((l) => JSON.parse(l).note);
-  assert.deepEqual(notes(reader(body)), []);
+  assert.deepEqual(notes(reader(body + rest)), []);
   const was = process.env.SENTINEL_OVERLAY_TRACE;
   process.env.SENTINEL_OVERLAY_TRACE = path.join(os.tmpdir(), 'never-written');
   let told;
-  try { told = notes(reader(body)); } finally { if (was === undefined) delete process.env.SENTINEL_OVERLAY_TRACE; else process.env.SENTINEL_OVERLAY_TRACE = was; }
-  assert.equal(told.length, 1, 'only when it changes');
+  try { told = notes(reader(body + rest)); } finally { if (was === undefined) delete process.env.SENTINEL_OVERLAY_TRACE; else process.env.SENTINEL_OVERLAY_TRACE = was; }
+  assert.equal(told.length, 2, 'only when it changes');
+  const spent = /^rest [\d.]+ all (\d+) pixels 0\/0 follow (\d+)\/1 page 0\/0 due 0\/0 read (\d+)\/1 other 0\/0$/.exec(told[1]);
+  assert.ok(spent && Number(spent[3]) > 10 * Number(spent[2]) && Number(spent[1]) >= Number(spent[3]), `where the time at rest went: ${told[1]}`);
   const m = /^bar [\d.]+ -1>73 told 73 moved 20 at 80 whole 153 out 0-0 of 600 a ([\d,]+) b ([\d,]+)$/.exec(told[0]);
   assert.ok(m, told[0].slice(0, 200));
   const [a, b] = [m[1], m[2]].map((x) => x.split(',').map(Number));

@@ -417,6 +417,25 @@ public class Glide {
   // it was told by, so a wrong one can be replayed. Otherwise nothing is written.
   public static readonly bool Trace = !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("SENTINEL_OVERLAY_TRACE"));
   public static void Note(string what) { if (Trace) { Console.Out.WriteLine("{\"note\":\"" + what + "\"}"); Console.Out.Flush(); } }
+  // And where the reader's processor time went while the page rested: the loop's own thread by part, the pixels' thread, all
+  // threads together. In millions of cycles, which a faster machine does not change.
+  [DllImport("kernel32.dll")] static extern bool QueryThreadCycleTime(IntPtr thread, out ulong cycles);
+  [DllImport("kernel32.dll")] static extern bool QueryProcessCycleTime(IntPtr process, out ulong cycles);
+  [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
+  [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+  static ulong markAt, allAt, lookSpent, lookAt; static readonly ulong[] spent = new ulong[5]; static readonly int[] times = new int[5]; static int looks, looksAt;
+  public static void Mark(int part) { if (!Trace) return; ulong c; QueryThreadCycleTime(GetCurrentThread(), out c); if (markAt != 0) { spent[part] += c - markAt; times[part]++; } markAt = c; }
+  public static void Rested(bool starts) {
+    if (!Trace) return;
+    ulong all; QueryProcessCycleTime(GetCurrentProcess(), out all);
+    if (!starts && allAt != 0) {
+      var s = "rest " + SW.Now() + " all " + (all - allAt) / 1000000 + " pixels " + (lookSpent - lookAt) / 1000000 + "/" + (looks - looksAt);
+      var names = new[] { "follow", "page", "due", "read", "other" };
+      for (int i = 0; i < 5; i++) s += " " + names[i] + " " + spent[i] / 1000000 + "/" + times[i];
+      Note(s);
+    }
+    allAt = all; lookAt = lookSpent; looksAt = looks; Array.Clear(spent, 0, 5); Array.Clear(times, 0, 5);
+  }
   static void Edge(int[] a, int[] b, int s, bool jumped) {
     int rows = Bar(a, b, s), old = bar;
     Learn(rows, jumped, s < 0);
@@ -557,6 +576,7 @@ public class Glide {
           bw = w; bh = h;
         }
         Look(Profile(bmp, g, x, y, w, h), x, y);
+        if (Trace) { ulong c; QueryThreadCycleTime(GetCurrentThread(), out c); lookSpent = c; looks++; }
         // Paced by the screen itself while something scrolls: the copy has waited for a picture, and any wait on top of it
         // misses the next one, so only every second was seen. Where a copy does not wait, 10 ms.
         int rest = (woken ? 10 : Quiet ? 1000 : 120) - (int)(clock.ElapsedMilliseconds - t0);
@@ -933,6 +953,7 @@ while ($true) {
   $quiet = $lastWin -ne '' -and [SW]::IdleMs() -gt 10000 -and ($now - $lastMoveAt) -gt 10000 -and ($now - $changedAt) -gt 10000
   try { [Glide]::Quiet = $quiet } catch { }
   if ($quiet -and -not $wasQuiet) { Write-Output '{"quiet":true}' }
+  if ([Glide]::Trace) { [Glide]::Mark($(if ($needRead) { 3 } else { 4 })); $needRead = $false; if ($quiet -ne $wasQuiet) { [Glide]::Rested($quiet) } }
   $wasQuiet = $quiet
   if ($quiet -and $pause -ge 180 -and $pause -lt 1000) { $pause = 1000 }
   $gotCmd = $false
@@ -1029,6 +1050,7 @@ while ($true) {
     }
   }
   # The page has settled: the full read now puts every mark exactly where its link is.
+  if ([Glide]::Trace) { [Glide]::Mark(0) }
   if ($moved) { $pause = 60 }
   if ($gotCmd) {
     $cmd = $pendingLine.Result
@@ -1130,6 +1152,7 @@ while ($true) {
     }
     if ($doc) { $url = $doc.GetCurrentPattern($VP::Pattern).Current.Value; $r = $doc.Current.BoundingRectangle }
   } catch { $url = $null; $cachedDoc = $null }
+  if ([Glide]::Trace) { [Glide]::Mark(1) }
   Step 'pages'
   if (-not $url -or -not $r -or [double]::IsInfinity($r.Width) -or $r.Width -lt 200) {
     if ($noDoc -ne $fname) { $noDoc = $fname; $noDocAt = $tick; Write-Output (@{ browser = $fname; nodoc = $true } | ConvertTo-Json -Compress) }
@@ -1204,6 +1227,7 @@ while ($true) {
   try { $glideOff = [bool]$anchor -and ($owed -or [Glide]::Unsure -or [Math]::Abs($readP + $lastDy - [Glide]::Total) -gt 2) } catch { }
   $needRead = $forceRead -or $moved -or $glideOff -or -not $anchor -or $lastCount -eq 0 -or ($tick - $readAt) -gt $(if ($quiet) { 30000 } else { 2500 })
   if ($needRead -and ($url -match $search -or $url -match $mail)) { $forceRead = $false; $readAt = $tick }
+  if ([Glide]::Trace) { [Glide]::Mark(2) }
 
   # Hover a link, on any other page (results and inboxes have their marks already). Where the pointer is costs
   # nothing; Windows is asked what is under it only when the pointer has stayed put since the last pass (300 ms or
