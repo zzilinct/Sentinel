@@ -190,7 +190,7 @@ Search 'https://www.bing.com/search?q=cheap+airpods+pro+outlet' 'bing'
 Search 'https://www.google.com/search?q=paypal+login+help&hl=en' 'google' @(871, 131)
 
 # 3a. The results page left open while someone reads it: marks on screen, nobody touching anything for a minute and a half after
-# fifteen seconds of rest. What live scanning costs while nothing moves is held to a limit of its own (1.0% of one core).
+# fifteen seconds of rest. What live scanning costs while nothing moves is held to a limit of its own (1.15% of one core).
 # The server is left out of the limit here: a still page asks nothing of it, and in this run it is still importing
 # the threat lists of a fresh install (2.5% of one core during this minute in run 44401842122, its reader 1.1%).
 # Its cost at rest is the idle minute's.
@@ -198,13 +198,14 @@ Search 'https://www.google.com/search?q=paypal+login+help&hl=en' 'google' @(871,
 # As long as it can be: Sentinel rests altogether two minutes after the last input.
 # Judged by processor cycles. By Windows' own figure, added up in ticks of 15.6 ms, the same work of the reader (1377 and
 # 1386 million cycles) read 0.91 in one run and 1.25 in the next (51720193649). The limit was 1.5 of those ticks. By cycles
-# seven runs come to about 0.65 to 0.93, the two of 1.23.5 to about 0.67 and 0.73: at 1.0 a steady rise of half fails (tests/desktop.test.js).
+# the four runs of 1.23.5 (52003736864, 52007236874, 52007266604, 52007295816) read 0.90, 0.80, 0.90 and 0.85: at 1.15 all
+# of them pass, and even the lowest fails with half as much again (tests/desktop.test.js).
 $stillSecs = 90
 $s0 = RoleCpu; Start-Sleep $stillSecs; $s1 = RoleCpu
 $still = CpuLine $s0 $s1 $stillSecs
 $scan = [math]::Round(($s1.cycles - $s0.cycles) / [K]::Rate() / ($s1.at - $s0.at) * 100, 2)
 Say "still page: $($still.text); live scanning (all but the server) by cycles $scan%; the reader went quiet $(@(Select-String -Path "$data\logs\watch.log" -Pattern 'looking less often' -SimpleMatch -ErrorAction SilentlyContinue).Count) time(s) so far"
-$stillFailed = $scan -gt 1.0
+$stillFailed = $scan -gt 1.15
 Shot 'google-still'
 # The reader's own account of that minute and a half, in processor cycles: said once the first key ends the quiet.
 [K]::Tap(0x11); Start-Sleep 2

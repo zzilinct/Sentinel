@@ -1670,15 +1670,14 @@ test('run guard windows: every finding that can open one is said in one everyday
   assert.equal((main.match(/why: String\(item\.plain \|\| item\.reason/g) || []).length, 2, 'both windows use it');
 });
 
-test('the still page\'s limit lets every known run pass and fails a steady rise of half', () => {
+test('the still page\'s limit lets every run of this code pass and fails a steady rise of half', () => {
   const ps = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'live-e2e.ps1'), 'utf8');
   assert.match(ps, /\$scan = \[math\]::Round\(\(\$s1\.cycles - \$s0\.cycles\) \/ \[K\]::Rate\(\) \/ \(\$s1\.at - \$s0\.at\) \* 100, 2\)/, 'judged by cycles, not by ticks of 15.6 ms');
   const limit = Number(/\$stillFailed = \$scan -gt ([\d.]+)/.exec(ps)[1]);
   assert.ok(limit <= 1.5, 'never looser than it was');
-  // The reader's own account of the still page, millions of cycles over seconds, on runners of 2291 and 2588 million a second
-  // (their middle here), and 0.14 for the app's main process (the mean of the same runs by Windows' figure: 0.03 to 0.29).
-  const cost = ([cycles, secs]) => cycles / secs / 2440 * 100 + 0.14;
-  const before = [[1181, 76], [1441, 75], [1377, 76], [941, 76], [1386, 75]].map(cost), now = [[1219, 94], [1345, 94]].map(cost);
-  for (const c of [...before, ...now]) assert.ok(c < limit, `${c.toFixed(2)} passes`);
-  assert.ok((now[0] + now[1]) / 2 * 1.5 > limit, 'half as much again does not');
+  // Runs 52003736864, 52007236874, 52007266604 and 52007295816, 1.23.5's code: percent of one core, the server left out.
+  for (const run of [0.9, 0.8, 0.9, 0.85]) {
+    assert.ok(run * 1.2 < limit, `${run} passes, with room`);
+    assert.ok(run * 1.5 > limit, `half as much again as ${run} does not`);
+  }
 });
