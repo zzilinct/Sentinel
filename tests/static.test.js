@@ -71,7 +71,7 @@ test('static build: --launched wires every link to the live origin', () => {
   assert.ok(!home.includes('class="prelaunch"'));
   assert.ok(hrefs(home).some((h) => h === `${brand.origin}/signup`), 'Start free reaches the live signup');
   assert.ok(!hrefs(home).some((h) => /plan=/.test(h)), 'a static site sells no plan, even launched: it has no billing');
-  assert.ok(hrefs(home).some((h) => h === `${brand.origin}/app`));
+  assert.ok(hrefs(home).some((h) => h === `${brand.origin}/login`));
 });
 
 test('static build: demo verdicts are baked in so the interactive sections work without an API', () => {

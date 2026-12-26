@@ -135,7 +135,7 @@ async function checkCalmDig() {
     result(`calm-dig: a delicate scan and its verdict stay at or under ${LIMIT} flashes a second`, rate.flashes <= LIMIT, rate);
     const wait = Math.round(delicate.shown - delicate.arrived);
     result(`calm-dig: a delicate scan's result lands as soon as its answer does (under ${LANDS_MS} ms)`, delicate.arrived > 0 && wait < LANDS_MS, { ms: wait, scan: Math.round(delicate.arrived - delicate.start) });
-    result('calm-dig: the words and the line follow the stages the server reports', delicate.said.some((x) => /threat lists/.test(x)) && delicate.said.some((x) => /Researching the site/.test(x)) && delicate.said.some((x) => /checklist/.test(x)) && delicate.fills.length >= 4, { said: delicate.said, fills: delicate.fills });
+    result('calm-dig: the words and the line follow the stages the server reports', delicate.said.some((x) => /threat lists/.test(x)) && delicate.said.some((x) => /how old the site is/.test(x)) && delicate.said.some((x) => /checklist/.test(x)) && delicate.fills.length >= 4, { said: delicate.said, fills: delicate.fills });
     result('calm-dig: a slow delicate scan does show the quiet binary', delicate.veil > 0.9, { veil: delicate.veil });
     if (taken.length) {
       const startedAt = taken[0].t;

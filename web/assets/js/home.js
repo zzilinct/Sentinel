@@ -222,7 +222,7 @@
         <div class="example__url">${esc(ex.url)}</div>
         <div class="example__meter"><div class="bar__track"><div class="bar__fill"></div></div><b>${t.score}/100</b></div>
         <ul class="example__why">${reasons.map((r) => `<li>${esc(r.text)}</li>`).join('')}</ul>
-        <span class="example__tag">${t.kind ? `${Masks.kindIcon(t.kind)} ${esc(t.kindShort)} · ` : ''}${esc(t.label)} · ${ex.known ? 'known threat' : `${ex.checks.failed + ex.checks.warned} of ${ex.checks.total} checks flagged`}</span>`;
+        <span class="example__tag">${t.kind ? `${Masks.kindIcon(t.kind)} ${esc(t.kindShort)} · ` : ''}${esc(t.label)} · ${ex.known ? 'known threat' : `${ex.checks.failed + ex.checks.warned} of ${ex.checks.total - (ex.checks.skipped || 0)} checks flagged`}</span>`;
     };
     // The example box keeps the height of its tallest severity, so switching never moves the buttons or the page:
     // all three are measured once (and again when the width changes).
@@ -305,15 +305,15 @@
     const note = $('[data-try-note]');
     const NOTES = here
       ? { fast: 'Sentinel’s address checks, run here in your browser. The link is not sent anywhere.',
-        delicate: 'Research into the site runs in the Sentinel app. Here, the link gets the fast check, in your browser.' }
-      : { fast: 'Threat lists, the full checklist and known scams, in about a second.',
-        delicate: 'Also researches the site: its age, certificate, redirects and page content. Three a day without an account.' };
+        delicate: 'The Sentinel app looks up how old the site is. Here, the link gets the fast check, in your browser.' }
+      : { fast: 'Threat lists, the checklist and known scam names, in about a second.',
+        delicate: 'Also looks up how old the site is. Three a day without an account.' };
     if (here) {
       // Delicate would run the same fast check here, so the choice is not offered.
       const opts = $('.try__opts');
       if (opts) opts.hidden = true;
       const lede = $('[data-try-lede]');
-      if (lede) lede.textContent = 'Paste it here. Sentinel’s address checks run right in your browser, so the link is never sent anywhere. The Sentinel app adds the public threat lists, research into the site and live scanning.';
+      if (lede) lede.textContent = 'Paste it here. Sentinel’s address checks run right in your browser, so the link is never sent anywhere. The Sentinel app adds the public threat lists and live scanning.';
     }
     $$('[data-try-mode]').forEach((b) => b.addEventListener('click', () => {
       tryMode = b.dataset.tryMode;
@@ -390,8 +390,8 @@
           <div class="try__foot">
             <span>${v.known ? 'Known threat' : `${ran} checks &middot; ${v.checks.failed + v.checks.warned} flagged &middot; ${v.local ? 'checked in your browser' : v.pageOpened ? 'page opened and read' : v.researched ? 'age and records checked, page not opened' : 'page not opened'}`}</span>
             ${v.local
-    ? '<a href="download.html">Threat lists and research come with the app &rarr;</a>'
-    : `<a href="/signup?next=${encodeURIComponent(`/app/check?url=${encodeURIComponent(v.url)}`)}">Research it with Sentinel Pro &rarr;</a>`}
+    ? '<a href="download.html">Threat lists come with the app &rarr;</a>'
+    : `<a href="/signup?next=${encodeURIComponent(`/app/check?url=${encodeURIComponent(v.url)}`)}">Look deeper with Sentinel Pro &rarr;</a>`}
           </div>
         </div>`;
     }

@@ -262,24 +262,6 @@
   // boot.js stops its fail-open timer once this is set.
   window.Site.ready = true;
 
-  /* ------------------------------------------------------- live figures */
-
-  // The figures in the markup are true; live ones replace them when the server (or the static demo) has them.
-  const counters = $$('[data-count]');
-  Site.live = !counters.length ? Promise.resolve() : (window.SENTINEL_STATIC
-    ? Promise.resolve(window.SENTINEL_DEMO && window.SENTINEL_DEMO.stats)
-    : fetch('/api/v1/threat-stats').then((r) => (r.ok ? r.json() : null)).catch(() => null)
-  ).then((stats) => {
-    for (const el of counters) {
-      let n = Number(el.dataset.count);
-      if (stats && el.dataset.live === 'threats' && stats.trackedThreats > 1000) n = stats.trackedThreats;
-      if (stats && el.dataset.live === 'checks' && stats.checks) n = stats.checks;
-      if (stats && el.dataset.live === 'kinds' && stats.kinds) n = stats.kinds;
-      el.dataset.count = n;
-      el.textContent = n.toLocaleString();
-    }
-  });
-
   /* -------------------------------------------------------- plan finder */
 
   const finder = $('[data-finder]');

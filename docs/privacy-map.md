@@ -27,6 +27,8 @@ Two set-ups matter:
 | The messages you type to an assistant, with your own key | OpenAI, Anthropic, Google or DeepSeek | The optional AI assistants | Only when you connect a key and send a message | Do not connect one, or disconnect it |
 | Everything the app's own server would see | A Sentinel server you name in the app | Use a hosted Sentinel instead of the one on your computer | Only if you set a server address | Leave it unset |
 
+Sentinel downloads a list of known harmful files, made from fingerprints published by ESET, Cisco Talos and signature-base, from its own GitHub repository, and the Windows app compares files with it on your computer.
+
 Read on the computer and never sent from it: with live scanning on (Pro and up), in the Gmail or Outlook inbox in front,
 each message row as the list shows it (sender, subject, preview). That is the rows on screen and those the page has
 already loaded in the same list up to one screen above and below, so their marks are ready when the list scrolls (rows
@@ -116,7 +118,7 @@ On the person's own computer (Windows app, `%APPDATA%\Sentinel`), never sent:
 | `logs/app.log` (it also names the startup entries and scheduled tasks Defense looked at), the server's log | Rolling, 1 MB and 2 MB |
 | Exposure alerts: a keyed hash of each site and calendar day | 14 days; alerts 30 days. Off until turned on |
 | Your sites: a hashed day count per site, then the plain site name after three days in a month | Until removed. On by default, only on the computer's own server, never sent |
-| Run guard (`runguard-known.json`): the place, size and dates of each unknown program it checked as it started and found clean. Its fingerprint is compared with the app's own list on this computer | 60 days after it was last checked. On by default |
+| Run guard (`runguard-known.json`): the place, size and dates of each unknown program it checked as it started and found clean. | 60 days after it was last checked. On by default |
 | Week counters (numbers only) | 35 days |
 | Which minutes live scanning ran (no addresses) | 8 days |
 | Accounts file repair copies | 7 days |
@@ -135,7 +137,7 @@ On the hosted service (when live), tied to an account:
 | Exposure alert hashes | Exposure alerts (opt-in) | 14 and 30 days |
 | AI keys, encrypted | Assistants | Until disconnected |
 
-Not tied to anyone: research cache by hashed address (3 days), verdict cache by site name, file fingerprints, threat
+Not tied to anyone: research cache by hashed address (3 days), verdict cache by site name, threat
 lists.
 
 Server logs: no access log (`deploy/Caddyfile` has none). The server writes only error lines with the method and the
@@ -149,7 +151,7 @@ only; it is off by default.
 - Companion: live checks are Fast unless Delicate is chosen in its Settings (before: Delicate for every Pro plan).
 - Companion: email protection is off until turned on (before: on).
 - Companion: sends a page's site and path only; the part after `?` only when local signs say the site may not be what it seems; the part after `#` never.
-- Companion: choosing Delicate shows, while it is chosen, that Sentinel's servers open the page and the address may be checked with Google Safe Browsing.
+- Companion: choosing Delicate says, while it is chosen, that the registry is asked how old each site is and that the site is not opened. Before the hosted service goes live the note must also say that its servers open the page and may ask Google Safe Browsing.
 - Server: Google Safe Browsing is asked only in a delicate scan (before: every scan, when a key was set).
 - Server: a client that names no mode gets Fast (before: Delicate for Pro and up).
 - Server: which minutes live scanning ran is kept 8 days (before: 21).
@@ -199,7 +201,6 @@ table and the tables above say where it goes.
 | `web/assets/js/home.js` | `(top level)` | `fetch` | `/api/v1/demo/scan` | The site's own /api/v1/demo |
 | `web/assets/js/look-app.js` | `sync` | `fetch` | `/api/v1/account/look` | The site's own /api/v1/account/look |
 | `web/assets/js/site.js` | `(top level)` | `fetch` | `/api/v1/auth/me` | The site's own /api/v1 |
-| `web/assets/js/site.js` | `(top level)` | `fetch` | `/api/v1/threat-stats` | The site's own /api/v1 |
 | `web/assets/js/ui.js` | `api` | `fetch` | `/api/v1` | The site's own /api/v1 |
 
 Bundles, held by their count of calls (their minified names change with each build):

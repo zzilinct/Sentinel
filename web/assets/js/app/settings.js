@@ -34,7 +34,7 @@
 
       <div class="feature-grid">
         ${feature(Masks.svg('scam'), 'Page warnings', 'While a browser is in front, Sentinel checks the address of the page it shows and warns you before a dangerous one gets your details. No add-on.', st(!lock && liveOn, lock || 'Off'))}
-        ${feature(ICON.search, 'Search result masks', `A line of light crosses the page when you search, then a mask appears beside every result. Google, Bing, DuckDuckGo, Brave, Yahoo, Ecosia and more. Sentinel reads only what the page shows for each result, for the results on screen and those already loaded just above and below.${f.liveResearch ? ' Every result is researched.' : ''}`, st(!lock && liveOn, lock || 'Off'))}
+        ${feature(ICON.search, 'Search result masks', `A line of light crosses the page when you search, then a mask appears beside every result. Google, Bing, DuckDuckGo, Brave, Yahoo, Ecosia and more. Sentinel reads only what the page shows for each result, for the results on screen and those already loaded just above and below.${f.liveResearch ? ' Delicate also looks up how old each site is.' : ''}`, st(!lock && liveOn, lock || 'Off'))}
         ${feature(ICON.mail, 'Email masks', 'Gmail and Outlook on the web: the messages in your inbox list get a green mask or a warning mask before you open them. Sentinel reads only what the list shows (sender, subject, first line), for the rows on screen and those already loaded just above and below, and never opens a message.', f.emailLive && !planLocked ? '<span class="status">Optional add-on</span>' : st(false, 'Pro & up'))}
         ${feature(ICON.download, 'Download protection', 'Every new file in your Downloads folder is inspected on your computer.', st(!lock && f.liveScanning && desktop && state.desktopInfo && state.desktopInfo.downloads.active, f.liveScanning ? lock || 'Off' : 'Pro & up'))}
       </div>
@@ -43,7 +43,7 @@
         <div class="panel__head"><div><h2>Live scanning this week</h2><p>Minutes only count when Sentinel actually checks something. Resets ${until(state.me.week.resetsAt)}.</p></div></div>
         <div class="meters">
           ${liveMeter('Fast', 'Answers in about a second. Threat lists, the checklist and comparison with known scams.', us.fastMinutes)}
-          ${liveMeter('Delicate', 'Answers in about five seconds. Everything fast does, plus research on every result.', us.liveMinutes)}
+          ${liveMeter('Delicate', 'Answers in about five seconds. Everything fast does, plus how old each site is.', us.liveMinutes)}
         </div>
       </div>` : ''}
 
@@ -75,7 +75,7 @@
       const s = await api('/threat-stats');
       const names = { openphish: 'OpenPhish', urlhaus: 'URLhaus', phishing_database: 'Phishing.Database' };
       $('.skeleton', slot).outerHTML = `<div class="intel">
-        <div class="intel__total"><b class="tabular">${s.trackedThreats.toLocaleString()}</b><span>known threats tracked &middot; ${s.checks} checks per scan</span></div>
+        <div class="intel__total"><b class="tabular">${s.trackedThreats.toLocaleString()}</b><span>known threats tracked &middot; up to ${s.checks} checks on a link</span></div>
         <ul class="list">${s.feeds.map((f) => `<li>
           <span class="status ${f.ok ? 'is-on' : ''}"></span>
           <span class="list__main"><b>${esc(names[f.source] || f.source)}</b><span>${f.entries.toLocaleString()} entries &middot; ${f.fetchedAt ? `updated ${ago(f.fetchedAt)}` : 'not fetched yet'}</span></span>
@@ -765,7 +765,7 @@
       } },
 
     { id: 'whats-new', group: 'help', kind: 'block', label: 'What changed', hint: 'The notes for the newest version of Sentinel.', words: ['changelog', 'release notes', 'new', 'version', 'about'], mount: whatsNewBlock },
-    { id: 'false-alarm', group: 'help', kind: 'block', label: 'Report a false alarm', hint: 'Sentinel warned you about a site you know is safe. Tell us which one.', words: ['wrong', 'mistake', 'safe', 'false positive', 'report', 'feedback'], mount: falseAlarmBlock },
+    { id: 'false-alarm', group: 'help', kind: 'block', label: 'Report a false alarm', hint: 'Sentinel warned you about a site you know is safe. Note it here, and stop its warning.', words: ['wrong', 'mistake', 'safe', 'false positive', 'report', 'feedback'], mount: falseAlarmBlock },
     { id: 'support', group: 'help', kind: 'custom', label: 'Write to us', hint: 'A question, a problem, or a scam Sentinel missed.', words: ['help', 'contact', 'support', 'email', 'privacy', 'terms'],
       body: () => (state.config.supportEmail ? '' : '<p class="set-sub">Sentinel&rsquo;s own email address is not live yet. What you write on GitHub is public, so leave out personal details.</p>')
         + '<p class="set-sub">How Sentinel treats your data, and the rules for using it: <a href="/privacy">Privacy Policy</a> &middot; <a href="/terms">Terms</a></p>',
@@ -899,7 +899,7 @@
     }
   }
 
-  // A false alarm is kept with the site for Sentinel to learn from. It never counts against the site, and on its own
+  // A false alarm is kept with the site, on this computer: nothing sends it to us, so the form says so. It never counts against the site, and on its own
   // it changes nobody's result: trusting the site is what stops the warning, for this account.
   function falseAlarmBlock(body) {
     body.innerHTML = `<form data-false-alarm data-draft="false-alarm">
@@ -908,16 +908,17 @@
           <div class="field"><label for="fa-note">What it is <span class="opt">(optional)</span></label><input class="input" id="fa-note" name="note" maxlength="500" placeholder="My local bakery"></div>
         </div>
         <label class="consent__row u-mt"><input type="checkbox" name="trust"><span>Also trust this site for me, so its warning stops now</span></label>
-        <button class="btn u-mt" type="submit">Send</button>
+        <p class="set-sub">This is kept on this computer. To tell us too, <a href="https://github.com/zzilinct/Sentinel/issues" target="_blank" rel="noopener">write to us on GitHub</a>. What you write there is public.</p>
+        <button class="btn u-mt" type="submit">Save</button>
       </form>`;
     $('form', body).addEventListener('submit', async (ev) => {
       ev.preventDefault();
       const f = ev.target;
-      await busy($('button[type=submit]', f), 'Sending', async () => {
+      await busy($('button[type=submit]', f), 'Saving', async () => {
         try {
           const r = await api('/report', { method: 'POST', body: { url: f.url.value, category: 'false_alarm', note: f.note.value } });
           if (f.trust.checked) await api('/sites/override', { method: 'POST', body: { url: f.url.value, action: 'allow' } });
-          toast(f.trust.checked ? `Sent, and ${r.host} is trusted for you now.` : 'Sent, thank you. On its own a report changes no one’s result.', 'success');
+          toast(f.trust.checked ? `Saved, and ${r.host} is trusted for you now.` : 'Saved on this computer.', 'success');
           f.reset();
         } catch (err) { toast(err.message, 'error'); }
       });
