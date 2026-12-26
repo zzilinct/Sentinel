@@ -216,7 +216,7 @@ test('a page that stands and draws something on itself again does not make the b
       [Glide]::NewPage($true); [Glide]::Look($was, 10, 80); [Glide]::Learn(60, $false, $false)
       [Glide]::Learn([Glide]::Bar($was, $new, 0), $true, $false); [Glide]::Top
     }
-    [Glide]::Bar((Rows 'google-page1'), (Rows 'google-page2'), 0); [Glide]::Bar((Rows 'bing-page2'), (Rows 'bing-page3'), 0)`).map(Number);
+    [Glide]::Bar((Rows 'google-page1'), (Rows 'google-page2'), 0); [Glide]::Bar((Rows 'bing-page2'), (Rows 'bing-page3'), 0)`).filter((l) => !l.startsWith('{')).map(Number);   // on a slow machine the marks' edge is told in between
   assert.deepEqual(out.slice(0, 6), [-1, -1, 140, -1, -1, 140], 'nothing is said about the bar, and the one known stays');
   assert.ok(Math.abs(out[6] - 73) <= 1 && out[7] >= 63 && out[7] <= 67, `a jump still says it: ${out.slice(6)}`);
 });
