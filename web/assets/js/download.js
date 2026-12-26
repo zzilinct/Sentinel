@@ -49,8 +49,9 @@
   if (!(/Win/i.test(navigator.platform) || /Windows/i.test(navigator.userAgent))) {
     const web = document.querySelector('[data-webapp]');
     document.querySelector('[data-not-windows]').hidden = false;
-    // The gold button is the next step. A file this device cannot run is not, while the web app is there to go to.
-    if (!web.hasAttribute('aria-disabled')) { button.classList.remove('btn--gold'); web.classList.add('btn--gold'); }
+    // The gold button is the next step. A file this device cannot run is not; the check in the browser is.
+    button.classList.remove('btn--gold');
+    web.classList.add('btn--gold');
   }
 
   /* --------------------------------------------- the check of a downloaded file */

@@ -139,7 +139,7 @@
             <div class="bar" data-status="green" data-v-bar="malware"><span>Malware</span><div class="bar__track"><div class="bar__fill" style="--w:0"></div></div><b>0</b></div>
           </div>
           <ul class="verdict__why" data-v-why></ul>
-          <div class="verdict__foot"><span data-v-checks>117 checks</span><span data-v-source>Known threat</span></div>
+          <div class="verdict__foot"><span data-v-checks><!-- @include figure-checks --> checks</span><span data-v-source>Known threat</span></div>
         </div>
 
         <div class="float float--mail" data-float="mail">
@@ -162,7 +162,7 @@
       <div class="try" data-reveal>
         <div class="try__copy">
           <h2>Got a link you&rsquo;re <em>not sure about?</em></h2>
-          <p data-try-lede>Paste it here, no account needed. Sentinel checks it against the known threats and its full checklist in about a second.</p>
+          <p data-try-lede>Paste it here, no account needed. Sentinel looks it up on the threat lists and runs its checklist of warning signs in about a second.</p>
           <div class="try__examples" aria-label="Examples">
             <span class="muted">Try:</span>
             <button type="button" class="chip-q" data-try-example="paypal-account-verify.com/login">paypal-account-verify.com</button>
@@ -183,7 +183,7 @@
               <button type="button" class="is-on" data-try-mode="fast" aria-pressed="true">Fast</button>
               <button type="button" data-try-mode="delicate" aria-pressed="false">Delicate</button>
             </div>
-            <span class="try__mode-note" data-try-note>Threat lists, the full checklist and known scams, in about a second.</span>
+            <span class="try__mode-note" data-try-note>Threat lists, the checklist and known scam names, in about a second.</span>
           </details>
           <div class="try__out" data-try-out aria-live="polite">
             <div class="try__empty">
@@ -281,10 +281,10 @@
       <div class="surfaces">
         <article class="tile" data-reveal>
           <h3>Emails, unmasked</h3>
-          <p>In Gmail and Outlook on the web, the Sentinel app marks the messages in your inbox list before you open them: a green mask when nothing is wrong, a coloured mask when there is evidence of a scam. It reads only what the list shows for each message, for the rows on screen and those already loaded just above and below them.</p>
+          <p>In Gmail and Outlook on the web, the Sentinel app marks the messages in your inbox list before you open them, so a scam stands out among the rest. It reads only what the list shows for each message, for the rows on screen and those already loaded just above and below them.</p>
           <div class="tile__demo demo-list">
-            <div class="demo-row" data-why="DocuSign never sends from a free Gmail address, and the display name doesn’t match the sender."><div class="file">DS</div><div class="grow"><div class="t">DocuSign: Please review</div><div class="s">docs-sign.support@gmail.com</div></div><span class="m m--orange" role="img" aria-label="Likely scam" data-glyph="scam"></span></div>
-            <div class="demo-row" data-why="Sent from github.com with passing sender authentication."><div class="file">GH</div><div class="grow"><div class="t">GitHub: Your weekly digest</div><div class="s">noreply@github.com</div></div><span class="m m--clear" role="img" aria-label="No threats found" data-glyph="scam"></span></div>
+            <div class="demo-row" data-why="It asks for payment in gift cards. No real prize does."><div class="file">CR</div><div class="grow"><div class="t">Customer Rewards: You have won a $500 gift card</div><div class="s">To release your prize pay the processing fee with gift cards today</div></div><span class="m m--orange" role="img" aria-label="Likely scam" data-glyph="scam"></span></div>
+            <div class="demo-row" data-why="Nothing odd in the sender name, the subject or the first line."><div class="file">GH</div><div class="grow"><div class="t">GitHub: Your weekly digest</div><div class="s">Here is what happened in your repositories</div></div><span class="m m--clear" role="img" aria-label="No threats found" data-glyph="scam"></span></div>
           </div>
         </article>
 
@@ -408,11 +408,11 @@
         </div>
         <div class="kind" data-threat="scam">
           <span class="kind__icon" data-kind="impersonation"></span>
-          <div><b>Brand impersonation</b><p>Borrows a name it does not own, in the address or on the page.</p></div>
+          <div><b>Brand impersonation</b><p>Borrows a name it does not own, in its address.</p></div>
         </div>
         <div class="kind" data-threat="scam">
           <span class="kind__icon" data-kind="crypto"></span>
-          <div><b>Crypto wallet drainer</b><p>Wants a recovery phrase, or promises to double what you send.</p></div>
+          <div><b>Crypto wallet drainer</b><p>A fake wallet page, or a promise to double what you send.</p></div>
         </div>
         <div class="kind" data-threat="scam">
           <span class="kind__icon" data-kind="delivery"></span>
@@ -428,7 +428,7 @@
         </div>
         <div class="kind" data-threat="scam">
           <span class="kind__icon" data-kind="store"></span>
-          <div><b>Fake online store</b><p>Deep discounts, no refund policy, contact only on WhatsApp.</p></div>
+          <div><b>Fake online store</b><p>A clearance shop that takes the money and sends nothing.</p></div>
         </div>
         <div class="kind" data-threat="scam">
           <span class="kind__icon" data-kind="government"></span>
@@ -448,11 +448,11 @@
         </div>
         <div class="kind" data-threat="virus">
           <span class="kind__icon" data-kind="program"></span>
-          <div><b>Unexpected program download</b><p>A link or page that pushes an installer at you.</p></div>
+          <div><b>Unexpected program download</b><p>A link that goes straight to an installer.</p></div>
         </div>
         <div class="kind" data-threat="malware">
-          <span class="kind__icon" data-kind="fake_update"></span>
-          <div><b>Fake browser update</b><p>Your browser is fine. The update is the payload.</p></div>
+          <span class="kind__icon" data-kind="stealer"></span>
+          <div><b>Password stealer</b><p>A program built to copy the passwords saved in your browser.</p></div>
         </div>
         <div class="kind" data-threat="malware">
           <span class="kind__icon" data-kind="paste_command"></span>
@@ -460,11 +460,11 @@
         </div>
         <div class="kind" data-threat="malware">
           <span class="kind__icon" data-kind="miner"></span>
-          <div><b>Hidden cryptominer</b><p>A page quietly mining with your computer.</p></div>
+          <div><b>Hidden cryptominer</b><p>A site known for mining with its visitors&rsquo; computers.</p></div>
         </div>
         <div class="kind" data-threat="malware">
           <span class="kind__icon" data-kind="hidden"></span>
-          <div><b>Hidden or obfuscated code</b><p>Invisible frames and scripts that hide what they do.</p></div>
+          <div><b>Hidden or obfuscated code</b><p>A file whose code is scrambled to hide what it does.</p></div>
         </div>
         </div>
       </details>
@@ -549,7 +549,7 @@
     <div class="wrap">
       <div class="section__head">
         <h2 data-split>Evidence first, <em>then everything else</em></h2>
-        <p data-reveal>Every link goes through the same four stages, and you can open the full checklist behind any mask.</p>
+        <p data-reveal>Every link is checked in the same order, and you can open the list of checks behind any mask.</p>
       </div>
 
       <div class="pipeline" data-pipeline data-reveal>
@@ -557,8 +557,8 @@
         <div class="step">
           <div class="step__num">01</div>
           <h3>Knowledge</h3>
-          <p>First, what&rsquo;s already known. Live phishing and malware feeds, Sentinel&rsquo;s own database and community reports.</p>
-          <div class="step__sample">5 sources checked<br><span class="ok">No record found</span><br><b>Risk lowered 20%</b></div>
+          <p>First, what&rsquo;s already known. Sentinel looks the address up on public lists of phishing, scam and malware sites, refreshed every day.</p>
+          <div class="step__sample"><!-- @include figure-lists --> lists checked<br><span class="ok">No record found</span><br><b>Risk lowered 20%</b></div>
         </div>
         <div class="step">
           <div class="step__num">02</div>
@@ -569,23 +569,23 @@
         <div class="step">
           <div class="step__num">03</div>
           <h3>Compare</h3>
-          <p>Is it built like scams we&rsquo;ve already caught? Name patterns, known phishing kits, copies of confirmed pages.</p>
-          <div class="step__sample">Matches<br><b>&ldquo;Microsoft 365 phishing kit&rdquo;</b><br>4 signature phrases</div>
+          <p>Is the name built like one that is already on those lists? Scammers often reuse a name and change one word.</p>
+          <div class="step__sample">Shares<br><b>&ldquo;netflix&rdquo; and &ldquo;billing&rdquo;</b><br>with a known scam</div>
         </div>
         <div class="step">
           <div class="step__num">04</div>
           <h3>Research</h3>
-          <p>On Pro, Max and Ultimate, Sentinel visits for you: domain age, certificate, redirects, forms and scripts, safely, from our servers.</p>
-          <div class="step__sample">Registered <b>3 days ago</b><br>Password form posts to .ru<br><span class="bad">Sends data to a Telegram bot</span></div>
+          <p>On Pro, Max and Ultimate, Sentinel can also ask the public registry how old the site is. A bank that is three days old is not a bank.</p>
+          <div class="step__sample">Registered <b>3 days ago</b><br><span class="bad">&times;</span> For the shortest time possible<br><span class="ok">&check;</span> Its name leads to a server</div>
         </div>
       </div>
 
-      <!-- The figures are true as written; live ones replace them (site.js). -->
+      <!-- Counted from the code, and the lists from the build (server/lib/figures.js): none is typed here. -->
       <div class="stats stats__grid" role="group" aria-label="Sentinel in numbers">
-        <div class="stat"><div class="stat__n tabular"><span data-count="1200000" data-live="threats">1,200,000</span><span class="unit">+</span></div><div class="stat__l">known threats tracked from live public feeds</div></div>
-        <div class="stat"><div class="stat__n tabular"><span data-count="117" data-live="checks">117</span></div><div class="stat__l">checks in Sentinel&rsquo;s checklist, from look-alike names to hidden downloads</div></div>
+        <!-- @include figure-threats -->
+        <div class="stat"><div class="stat__n tabular"><!-- @include figure-checks --></div><div class="stat__l">checks Sentinel can run on a link, from look-alike names to hidden downloads</div></div>
         <div class="stat"><div class="stat__n tabular"><span data-count="3">3</span></div><div class="stat__l">masks: scam, virus and malware</div></div>
-        <div class="stat"><div class="stat__n tabular"><span data-count="24" data-live="kinds">24</span></div><div class="stat__l">kinds of threat it can name, from a fake login to a fake browser update</div></div>
+        <div class="stat"><div class="stat__n tabular"><!-- @include figure-kinds --></div><div class="stat__l">kinds of threat it can name, from a fake login to a password stealer</div></div>
       </div>
     </div>
   </section>
@@ -607,11 +607,11 @@
           </div>
           <div class="vault__item">
             <div class="vault__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12h16M12 4v16"/><circle cx="12" cy="12" r="8"/></svg></div>
-            <div><h3>Research happens on our side</h3><p>Suspicious pages are opened by Sentinel&rsquo;s servers, which refuse to reach private networks, never by your computer.</p></div>
+            <div><h3>Suspicious pages stay closed</h3><p>Sentinel judges a link by its address, the threat lists and, if you choose, how old the site is. It never opens the page to check it.</p></div>
           </div>
           <div class="vault__item">
             <div class="vault__icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h10v10H7z"/><path d="M4 4h3M17 4h3M4 20h3M17 20h3"/></svg></div>
-            <div><h3>Downloads stay on your computer</h3><p>The Sentinel app analyses them where they are. Only a SHA-256 fingerprint is compared online. A file you check on the website is uploaded for that check and not kept.</p></div>
+            <div><h3>Downloads stay on your computer</h3><p>The Sentinel app analyses them where they are. Only a SHA-256 fingerprint is compared online.</p></div>
           </div>
         </div>
     </div>

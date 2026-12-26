@@ -15,10 +15,10 @@ Red is only ever shown with **evidence** (a threat-feed match, a known scam kit 
 
 ## How a verdict is made
 
-1. **Knowledge**: Sentinel's own threat database, community reports (3 independent reports make a site confirmed), 15 live public lists (see Threat lists: about 430,000 listed hosts and addresses, each refreshed on its own interval) and optional Google Safe Browsing. **No record anywhere lowers the risk** (scam −20%, virus/malware −15%).
-2. **Checklist**: 101 named checks (look-alikes, typosquats, combosquats, abused TLDs, free-hosting throwaways, disguised downloads, bait wording in several languages...). Every check explains itself in the UI.
-3. **Compare**: domain skeleton and name-pattern matching against known scam domains; page content against 11 known scam/malware kit families and copies of confirmed scam pages.
-4. **Research** (Pro and up): RDAP registration age and status (asked of the registry IANA lists for the ending, with a User-Agent: rdap.org refuses clients without one, and until 1.6.0 that silently cost every verdict its domain age), DNS, TLS certificate, redirect chain, page forms, scripts, hidden frames, miners, ClickFix lures, forced downloads, and full file analysis of anything the link downloads.
+1. **Knowledge**: 14 live public lists (see Threat lists; each is refreshed on its own interval), a short built-in list, and, on a hosted server only, optional Google Safe Browsing. A report is kept in the database it was made in: on a hosted server, 3 reports from separate confirmed accounts confirm a site; in the desktop app it stays on that computer. **No record anywhere lowers the risk** (scam −20%, virus/malware −15%).
+2. **Checklist**: named checks (counted by `server/lib/figures.js`; look-alikes, typosquats, combosquats, abused TLDs, free-hosting throwaways, disguised downloads, bait wording in several languages...). Every check explains itself in the UI.
+3. **Compare**: domain skeleton and name-pattern matching against known scam domains. Where pages are opened (a hosted server only): page content against known scam/malware kit families and copies of confirmed scam pages.
+4. **Research** (Pro and up): RDAP registration age and status (asked of the registry IANA lists for the ending, with a User-Agent: rdap.org refuses clients without one, and until 1.6.0 that silently cost every verdict its domain age) and DNS. A hosted server also opens the page: TLS certificate, redirect chain, page forms, scripts, hidden frames, miners, ClickFix lures, forced downloads, and full file analysis of anything the link downloads.
 
 ## Plans (enforced server-side, reset Mondays 00:00 UTC)
 
@@ -413,7 +413,7 @@ What was deliberately not done: no confirmed-malicious URL was fetched, no malwa
 
 - **No hosted server until launch.** The desktop app runs its own copy; the static site cannot sign people up. `brand.json` drives the origin the extension and hosted app will talk to once `www.usesentinel.technology` resolves.
 - **No payment processing yet.** Production defaults to `BILLING_MODE=disabled` (upgrade buttons explain plans are coming). Stripe or similar must be added before charging.
-- **The desktop app does not research.** Its embedded server runs with `RESEARCH_ENABLED=0`, so a person's computer never opens a suspicious page; scans say so in place of the research section. Research needs the hosted service.
+- **The desktop app never opens a page.** Its embedded server runs with `RESEARCH_ENABLED=0` and `RESEARCH_LITE=1`: a delicate scan asks the site's registry and DNS, and nothing else. Reading the page needs the hosted service.
 - **Email verification needs a mail provider.** Without `RESEND_API_KEY` the server records the account and tells the person verification is unavailable; it never pretends to have sent anything.
 - **The app draws over the browser, not in it.** Marks are placed from what Windows reports about where links are, about twice a second, so while a page is scrolling they trail it by a fraction of a second and come back in beside their links when it settles. They sit beside the link text, not inside the page layout.
 - **Live scanning makes the browser do a little extra work.** Asking a browser for its accessibility tree switches that tree on inside the browser, as a screen reader does. It is only asked while the browser is in front and in use.

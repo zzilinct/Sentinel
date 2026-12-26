@@ -22,6 +22,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const WEB = path.join(ROOT, 'web');
 const planbook = require('../web/assets/js/planbook');
+const figures = require('../server/lib/figures');
 
 const args = process.argv.slice(2);
 const argOf = (name, fallback) => {
@@ -48,12 +49,13 @@ function copyDir(from, to) {
   }
 }
 
-function expandIncludes(file) {
+function expandIncludes(file, found) {
   const html = fs.readFileSync(file, 'utf8');
   return html.replace(/<!--\s*@include\s+([a-z0-9-]+)\s*-->/g, (_, name) => {
     // A static host has no billing at all, whatever this machine's server would do. Before launch it has no accounts
     // either, so the way in is the app, which is really there, not a Start free button that does nothing.
-    const planned = planbook.include(name, require('../server/lib/plans').publicPlans(), 'disabled', LAUNCHED ? undefined : { href: '/download', words: 'Get the app' });
+    const planned = planbook.include(name, require('../server/lib/plans').publicPlans(), 'disabled', LAUNCHED ? undefined : { href: '/download', words: 'Get the app' })
+      ?? figures.include(name, found);
     if (planned !== undefined) return planned;
     const partial = path.join(WEB, 'partials', `${name}.html`);
     return fs.existsSync(partial) ? fs.readFileSync(partial, 'utf8') : '';
@@ -113,15 +115,6 @@ async function demoSnapshot() {
   const demo = require('../server/routes/demo.routes');
   if (typeof demo.buildExamples !== 'function') return null;
   const data = await demo.buildExamples();
-
-  // The home page counters quote live figures; freeze today's numbers in.
-  try {
-    const { db } = require('../server/lib/db');
-    const { ALL_CHECKS } = require('../server/lib/scan/checklist');
-    const row = db.prepare('SELECT (SELECT COUNT(*) FROM feed_hosts) + (SELECT COUNT(*) FROM feed_urls) + (SELECT COUNT(*) FROM blocklist) AS n').get();
-    const { KINDS } = require('../server/lib/scan/kinds');
-    data.stats = { trackedThreats: row.n, checks: ALL_CHECKS.length, kinds: Object.keys(KINDS).filter((k) => k !== 'blocked').length };
-  } catch { /* counters fall back to the numbers written in the markup */ }
   return data;
 }
 
@@ -280,10 +273,14 @@ async function main() {
   fs.writeFileSync(path.join(OUT, 'assets', 'data', 'wellknown.txt.gz'), require('zlib').gzipSync(fs.readFileSync(path.join(ROOT, 'server', 'lib', 'scan', 'wellknown.txt')), { level: 9 }));
   console.log(`  link checker    assets/js/engine.js, runs in the visitor's browser`);
 
+  // With no lists loaded the home page says how many lists there are, and quotes no count of what is on them.
+  const found = figures.measured();
+  console.log(found ? `  threat count    ${found.threats}` : '  threat count    none: the lists are not loaded (npm run feeds), so the page gives no figure');
+
   for (const page of PAGES) {
     const file = path.join(WEB, page);
     if (!fs.existsSync(file)) continue;
-    let html = expandIncludes(file);
+    let html = expandIncludes(file, found);
     // Absolute brand URLs (og:url, og:image) point wherever this build lands.
     if (origin !== brand.origin) html = html.split(brand.origin).join(origin);
     html = rewriteLinks(html, origin, launched);

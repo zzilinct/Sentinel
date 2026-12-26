@@ -169,12 +169,13 @@ function compress(key, raw, encoding) {
  */
 const planParts = new Map();
 
-/** The pricing sections are built from the plans themselves (web/assets/js/planbook.js), not from a partial. */
+/** The pricing sections are built from the plans themselves (web/assets/js/planbook.js) and the site's numbers from the
+ * code they count (figures.js), not from a partial. */
 function planPart(base, name) {
   if (!planParts.has(name)) {
     // Here, not at the top: plans.js needs this file for HttpError.
     const { publicPlans } = require('./plans');
-    planParts.set(name, require(path.join(base, 'assets', 'js', 'planbook.js')).include(name, publicPlans(), require('../config').billingMode));
+    planParts.set(name, require(path.join(base, 'assets', 'js', 'planbook.js')).include(name, publicPlans(), require('../config').billingMode) || require('./figures').include(name));
   }
   return planParts.get(name);
 }

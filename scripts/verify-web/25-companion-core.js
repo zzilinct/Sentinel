@@ -207,8 +207,8 @@ async function checkCompanionCore() {
     await shot(browser, opt.sessionId, 'companion-core-options-delicate');
     const backToFast = await pickMode('fast');
     await sleep(600);
-    result('companion-core: choosing Delicate shows that Sentinel\'s servers open the page and Google Safe Browsing may be asked; Fast hides it',
-      delicate.shown && /open each page you visit/.test(delicate.text) && /Google Safe Browsing/.test(delicate.text) && !backToFast.shown, { delicate, backToFast: backToFast.shown });
+    result('companion-core: choosing Delicate shows that the registry is asked and the site is not opened; Fast hides it',
+      delicate.shown && /how old the site is/.test(delicate.text) && /the site itself is not opened/.test(delicate.text) && !backToFast.shown, { delicate, backToFast: backToFast.shown });
 
     // A confirmed site: stopped at the door, the icon says "!", and the popup over the block page says the same.
     await goto(browser, web.sessionId, `http://${TYPED_PW}/account.html`, "document.getElementById('pass') && document.getElementById('pass').onclick");

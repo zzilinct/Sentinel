@@ -266,16 +266,6 @@ test('what the search result says about a site is read without opening it: a tit
   assert.equal((await run('https://www.paypal.com/signin', { title: 'Log in to your PayPal account', query: 'paypal' })).overall.badge, null);
 });
 
-test('the website\'s numbers are the real ones (checks in the checklist, kinds of threat named)', async () => {
-  const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'index.html'), 'utf8');
-  const total = (await scan('https://example.com/', { detail: 'full' })).checklist.total;
-  assert.ok(html.includes(`<span data-count="${total}" data-live="checks">${total}</span>`), `the site should say ${total} checks`);
-  assert.ok(html.includes(`<span data-v-checks>${total} checks</span>`), `the demo should say ${total} checks`);
-  // As the site's live count reports them: 'blocked' is a rule the person set, not a kind of threat.
-  const kinds = Object.keys(require('../server/lib/scan/kinds').KINDS).filter((k) => k !== 'blocked').length;
-  assert.ok(html.includes(`<span data-count="${kinds}" data-live="kinds">${kinds}</span>`), `the site should say ${kinds} kinds of threat`);
-});
-
 test('no knowledge-base record lowers the risk score', async () => {
   const v = await scan('https://secure-account-update.online/');
   assert.equal(v.knowledge.known, false);

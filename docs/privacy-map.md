@@ -149,7 +149,7 @@ only; it is off by default.
 - Companion: live checks are Fast unless Delicate is chosen in its Settings (before: Delicate for every Pro plan).
 - Companion: email protection is off until turned on (before: on).
 - Companion: sends a page's site and path only; the part after `?` only when local signs say the site may not be what it seems; the part after `#` never.
-- Companion: choosing Delicate shows, while it is chosen, that Sentinel's servers open the page and the address may be checked with Google Safe Browsing.
+- Companion: choosing Delicate says, while it is chosen, that the registry is asked how old each site is and that the site is not opened. Before the hosted service goes live the note must also say that its servers open the page and may ask Google Safe Browsing.
 - Server: Google Safe Browsing is asked only in a delicate scan (before: every scan, when a key was set).
 - Server: a client that names no mode gets Fast (before: Delicate for Pro and up).
 - Server: which minutes live scanning ran is kept 8 days (before: 21).
@@ -199,7 +199,6 @@ table and the tables above say where it goes.
 | `web/assets/js/home.js` | `(top level)` | `fetch` | `/api/v1/demo/scan` | The site's own /api/v1/demo |
 | `web/assets/js/look-app.js` | `sync` | `fetch` | `/api/v1/account/look` | The site's own /api/v1/account/look |
 | `web/assets/js/site.js` | `(top level)` | `fetch` | `/api/v1/auth/me` | The site's own /api/v1 |
-| `web/assets/js/site.js` | `(top level)` | `fetch` | `/api/v1/threat-stats` | The site's own /api/v1 |
 | `web/assets/js/ui.js` | `api` | `fetch` | `/api/v1` | The site's own /api/v1 |
 
 Bundles, held by their count of calls (their minified names change with each build):

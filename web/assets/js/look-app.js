@@ -231,7 +231,7 @@
   picker.n = 0;
   var SAID = {
     local: 'Saved on this device.',
-    synced: 'Saved with your account, so your other devices use it too.',
+    synced: 'Saved with your account on this computer.',
     computer: 'Saved on this computer, for the app, live scanning, its warnings and the companion.',
     failed: 'Your account could not be reached. Your choice is saved on this device.'
   };

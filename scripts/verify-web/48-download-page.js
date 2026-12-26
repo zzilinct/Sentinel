@@ -151,7 +151,7 @@ async function checkDownloadPage() {
     await open();
     const phone = await evalIn(browser, s, "(() => { const q = (x) => document.querySelector(x); return { note: q('[data-not-windows]').checkVisibility(), goldFile: q('[data-installer]').classList.contains('btn--gold'), goldWeb: q('[data-webapp]').classList.contains('btn--gold'), file: q('[data-installer]').getAttribute('href') }; })()");
     await shot(browser, s, 'download-iphone');
-    result('download-page: a phone is told the file is for Windows, gold goes to the web app, and the file can still be fetched', phone.note && !phone.goldFile && phone.goldWeb && /Sentinel-Setup\.exe$/.test(phone.file), phone);
+    result('download-page: a phone is told the file is for Windows, gold goes to the check in the browser, and the file can still be fetched', phone.note && !phone.goldFile && phone.goldWeb && /Sentinel-Setup\.exe$/.test(phone.file), phone);
 
     const ours = errors.filter((e) => !/api\.github\.com/.test(e));
     result('download-page: no errors on the page', !ours.length, ours.slice(0, 5));

@@ -305,15 +305,15 @@
     const note = $('[data-try-note]');
     const NOTES = here
       ? { fast: 'Sentinel’s address checks, run here in your browser. The link is not sent anywhere.',
-        delicate: 'Research into the site runs in the Sentinel app. Here, the link gets the fast check, in your browser.' }
-      : { fast: 'Threat lists, the full checklist and known scams, in about a second.',
-        delicate: 'Also researches the site: its age, certificate, redirects and page content. Three a day without an account.' };
+        delicate: 'The Sentinel app looks up how old the site is. Here, the link gets the fast check, in your browser.' }
+      : { fast: 'Threat lists, the checklist and known scam names, in about a second.',
+        delicate: 'Also looks up how old the site is. Three a day without an account.' };
     if (here) {
       // Delicate would run the same fast check here, so the choice is not offered.
       const opts = $('.try__opts');
       if (opts) opts.hidden = true;
       const lede = $('[data-try-lede]');
-      if (lede) lede.textContent = 'Paste it here. Sentinel’s address checks run right in your browser, so the link is never sent anywhere. The Sentinel app adds the public threat lists, research into the site and live scanning.';
+      if (lede) lede.textContent = 'Paste it here. Sentinel’s address checks run right in your browser, so the link is never sent anywhere. The Sentinel app adds the public threat lists and live scanning.';
     }
     $$('[data-try-mode]').forEach((b) => b.addEventListener('click', () => {
       tryMode = b.dataset.tryMode;
@@ -388,10 +388,10 @@
           </div>
           <ul class="try__why">${v.reasons.length ? v.reasons.map((r) => `<li>${esc(r.text)}</li>`).join('') : `<li>${v.discounted ? 'No record in any threat feed and nothing in the checklist raised a concern' : 'Nothing in the checklist raised a concern'}</li>`}</ul>
           <div class="try__foot">
-            <span>${v.known ? 'Known threat' : `${ran} checks &middot; ${v.checks.failed + v.checks.warned} flagged &middot; ${v.local ? 'checked in your browser' : v.delicate ? 'site researched' : 'no research'}`}</span>
+            <span>${v.known ? 'Known threat' : `${ran} checks &middot; ${v.checks.failed + v.checks.warned} flagged &middot; ${v.local ? 'checked in your browser' : v.delicate ? 'site looked up' : 'fast check'}`}</span>
             ${v.local
-    ? '<a href="download.html">Threat lists and research come with the app &rarr;</a>'
-    : `<a href="/signup?next=${encodeURIComponent(`/app/check?url=${encodeURIComponent(v.url)}`)}">Research it with Sentinel Pro &rarr;</a>`}
+    ? '<a href="download.html">Threat lists come with the app &rarr;</a>'
+    : `<a href="/signup?next=${encodeURIComponent(`/app/check?url=${encodeURIComponent(v.url)}`)}">Look deeper with Sentinel Pro &rarr;</a>`}
           </div>
         </div>`;
     }

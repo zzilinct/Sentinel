@@ -131,4 +131,4 @@ function classifyFile(report, threats) {
 
 const describe = (id) => (id && KINDS[id]) ? { kind: id, kindLabel: KINDS[id].label, kindShort: KINDS[id].short } : { kind: null, kindLabel: null, kindShort: null };
 
-module.exports = { KINDS, classify, classifyFile, describe };
+module.exports = { KINDS, RULES, FILE_KINDS, classify, classifyFile, describe };
