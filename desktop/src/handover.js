@@ -58,7 +58,8 @@ function create({ level, levels, onChange, now = () => performance.now() }) {
     /** Another page in front, or none. */
     page(p) { front = p && p.url ? { page: pageHash(p.url), browser: p.browser, private: Boolean(p.private) } : null; own = {}; update(); },
     /** The app's own marks on screen, as watch.js publishes them. */
-    marks(list) { own = {}; for (const m of list) if (m.badge) own[m.badge] = (own[m.badge] || 0) + 1; update(); },
+    // Not those read ahead of the view: nobody sees them, and the companion counts only what it has drawn.
+    marks(list) { own = {}; for (const m of list) if (m.badge && !m.ahead) own[m.badge] = (own[m.badge] || 0) + 1; update(); },
     standingBack: () => back,
     update
   };

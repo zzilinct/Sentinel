@@ -85,6 +85,39 @@ test('handover: never at the cost of a warning, or of marks the person asked the
   assert.deepEqual(quiet.seen, [true]);
 });
 
+test('handover: a flagged result only read ahead of the view does not bring the app\'s marks back', () => {
+  const s = setup();
+  s.h.page(front()); s.h.drawn(said());
+  s.h.marks([{ badge: 'red' }, { badge: 'red', ahead: true }]);
+  assert.deepEqual(s.seen, [true], 'nobody sees it, and the companion may not have looked at it yet');
+});
+
+test('handover: the companion\'s marks go only once the app\'s are back, and at once where there is no app', async (t) => {
+  const vm = require('vm');
+  const src = read('extension/src/content/handover.js');
+  for (const how of ['switched off', 'taken out', 'no app']) {
+    t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+    const said = [], runtime = { id: 'x', sendMessage: async (m) => { said.push(m); return how === 'no app' ? { ok: true, app: false } : { ok: true }; } };
+    const ctx = { setTimeout, setInterval, clearTimeout, clearInterval, chrome: { runtime }, document: { visibilityState: 'visible', addEventListener() {} }, window: { addEventListener() {} } };
+    ctx.globalThis = ctx;
+    vm.runInNewContext(src, ctx);
+    const settle = () => new Promise((r) => setImmediate(r));
+    let gone = 0;
+    ctx.SentinelHandover.drawn(() => ({ marks: {}, level: 'all' }), () => { gone++; });
+    t.mock.timers.tick(200); await settle();
+    assert.equal(said.length, 1, how);
+    if (how === 'taken out') { delete runtime.id; t.mock.timers.tick(2500); await settle(); } else ctx.SentinelHandover.stop(() => { gone++; });
+    if (how === 'no app') { assert.equal(gone, 1, 'nobody else draws any'); t.mock.timers.reset(); continue; }
+    t.mock.timers.tick(TTL_MS); await settle();
+    assert.equal(gone, 0, `${how}: the app may still be standing back`);
+    t.mock.timers.tick(600); await settle();
+    assert.equal(gone, 1, how);
+    assert.equal(said.length, 1, `${how}: nothing more is said`);
+    t.mock.timers.reset();
+  }
+  assert.ok(src.includes(`const TTL_MS = ${TTL_MS};`), 'the two sides wait alike');
+});
+
 test('handover: the overlay leaves every mark out while the island goes on counting', () => {
   for (const b of ['red', 'orange', 'yellow', null]) assert.equal(Masks.shows('page', b), false);
   assert.ok(!Masks.LEVELS.marks.includes('page'), 'not a choice in Settings');

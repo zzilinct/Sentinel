@@ -245,6 +245,17 @@
     return any ? { marks, level: Masks.level('marks', settings.marksLevel) } : null;
   }
 
+  /** Every mark off the page: the companion was switched off or taken out. */
+  function clearMarks() {
+    for (const a of [...byUrl.values()].flat()) {
+      const group = groups.get(a);
+      if (!group) continue;
+      if (group.parentElement) group.parentElement.classList.remove('sentinel-fit', 'sentinel-fit--lines');
+      group.remove();
+      groups.delete(a);
+    }
+  }
+
   /* ---------------------------------------------------------- popover */
 
 
@@ -501,6 +512,7 @@
   // one-line title; and a two-line one onto a third) makes the title give its last letters to an ellipsis instead
   // (sentinel.css .sentinel-fit). Measured in one read before the marks go in and one after, not once per mark.
   function place(pairs) {
+    if (!settings.enabled) return;
     const before = pairs.map(([a]) => {
       const h = headingOf(a);
       const cs = getComputedStyle(h);
@@ -518,7 +530,7 @@
       if (lines > 1 && !h.classList.contains('sentinel-fit')) { h.style.setProperty('--sentinel-lines', String(lines)); h.style.setProperty('--sentinel-line', `${line}px`); h.classList.add('sentinel-fit--lines'); }
       h.classList.add('sentinel-fit');
     }
-    SentinelHandover.drawn(drawn);
+    SentinelHandover.drawn(drawn, clearMarks);
   }
 
   let queue = [];
@@ -580,6 +592,13 @@
     new MutationObserver(() => schedule()).observe(document.body, { childList: true, subtree: true });
   });
   ext.storage.onChanged.addListener((changes, area) => {
+    const was = settings.enabled;
     Object.assign(settings, SentinelStore.changed(changes, area, DEFAULTS));
+    if (was && !settings.enabled) SentinelHandover.stop(clearMarks);
+    if (!was && settings.enabled) {
+      SentinelHandover.stop(null);
+      const again = [...byUrl].flatMap(([url, anchors]) => (known.has(url) ? anchors.filter((a) => a.isConnected).map((a) => [a, known.get(url)]) : []));
+      if (again.length) place(again);
+    }
   });
 })();
