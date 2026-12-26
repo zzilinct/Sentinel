@@ -42,7 +42,7 @@ not counted or kept in the history until they come on screen (`Next` and `checkA
 use no live-scanning minute that a result on screen has not already used.
 
 Also read on the computer and never sent or kept: while a results page or an inbox with marks is in front, a strip of
-the page 160 pixels wide (the left edge of the results, from the top of the page; in an inbox, the senders' side of the
+the page at most 160 pixels wide (the left edge of the results, from the top of the page; in an inbox, the senders' side of the
 list), copied about 8 times a second, once a second when nobody touches the mouse or keyboard, and up to about 100 times
 a second while the page scrolls or a mouse button is held. Each row of it becomes one brightness number at once, to tell
 how far the page moved. The rows the results page's search box stands in are left out of the copy; its place is asked

@@ -202,6 +202,46 @@ test('the bar at the top of a results page is found from the rows that do not mo
   assert.equal(out[8], 79, 'two copies alike say nothing');
 });
 
+test('a page that stands and draws something on itself again does not make the bar taller (run 52007872114: the first result had no mark)', WINDOWS, () => {
+  // Real pages of run 51490622530, with something new at two places below the bar (a mark, a sweep, a result drawn again),
+  // against the jump of a whole page on the same two sites.
+  const file = path.join(__dirname, 'live-bars.json');
+  const out = reader(`
+    $p = [IO.File]::ReadAllText('${file}') | ConvertFrom-Json
+    function Rows($a) { return [int[]]($p.$a | ForEach-Object { $_ * 10 }) }
+    foreach ($s in 'google', 'bing') {
+      $was = Rows "$s-page2"; $new = [int[]]$was.Clone()
+      foreach ($at in 124, 420) { for ($i = $at; $i -lt $at + 25; $i++) { $new[$i] = $new[$i] - 30000 } }
+      [Glide]::Bar($was, $new, 0); [Glide]::Bar($new, $was, 0)
+      [Glide]::NewPage($true); [Glide]::Look($was, 10, 80); [Glide]::Learn(60, $false, $false)
+      [Glide]::Learn([Glide]::Bar($was, $new, 0), $true, $false); [Glide]::Top
+    }
+    [Glide]::Bar((Rows 'google-page1'), (Rows 'google-page2'), 0); [Glide]::Bar((Rows 'bing-page2'), (Rows 'bing-page3'), 0)`).map(Number);
+  assert.deepEqual(out.slice(0, 6), [-1, -1, 140, -1, -1, 140], 'nothing is said about the bar, and the one known stays');
+  assert.ok(Math.abs(out[6] - 73) <= 1 && out[7] >= 63 && out[7] <= 67, `a jump still says it: ${out.slice(6)}`);
+});
+
+test('the band the page is followed by ends where the shortest title does: none of our own marks is in it (run 52006001593: marks went and came 44 times in 6 s)', WINDOWS, () => {
+  // The results of that run: x, the box's width, and how far the title reaches where that was asked.
+  const rows = [[40, 94], [40, 294, 294], [40, 67], [40, 597, 81], [40, 57], [40, 73], [96, 20]];
+  const ps = (list) => `@(${list.map(([x, w, tw]) => `@{ x = ${x}; w = ${w}${tw ? `; tw = ${tw}` : ''} }`).join(', ')})`;
+  const out = reader(`${fn('Strip')}
+    Strip ${ps(rows)} 40 160
+    Strip ${ps([[40, 294, 294], [40, 597, 597]])} 40 160
+    Strip ${ps([[40, 294, 294], [40, 597, 597]])} 40 57
+    Strip ${ps([[40, 40, 12]])} 40 160`).map(Number);
+  assert.deepEqual(out, [57, 160, 57, 30], 'the shortest title of the column; long ones only; never wider again on the page; not under 30 px');
+  // Where the overlay puts the marks of these rows: each to the right of the band.
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: rows.slice(0, 6).map(([x, w, tw], i) => ({ k: `r${i}`, x, y: 100 + i * 60, w, h: 26, tw: tw || 0, badge: null, kind: 'scam', label: '', reason: '' })) });
+  o.run(100, () => {});
+  const lefts = o.marks().map((m) => m.x);
+  assert.equal(lefts.length, 6);
+  assert.ok(lefts.every((x) => x >= 40 + out[0]), `marks at ${lefts}`);
+  // Taken anew for every page, from every row that can have a mark, and given to the band.
+  assert.match(script, /if \(-not \$banded\) \{ \$strip = 160 \}\n[\s\S]{0,300}\$strip = Strip \(@\(\$list\) \+ @\(\$ahead\)\) \$bx \$strip\n\s*try \{ \[Glide\]::Region\(\$bx, \$by, \[int\]\[Math\]::Min\(\$strip, /);
+});
+
 test('a copy whose upper part is of another picture does not make the bar taller (Firefox, run 51709820680: marks beside rows in full view went)', WINDOWS, () => {
   // As there: the page 12 px on, its rows down to the 190th already 22 on; then a whole copy again. And a second bar under
   // the first, which stands still, still counts.

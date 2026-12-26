@@ -477,9 +477,22 @@ public class Glide {
       return Torn(a, b, moved, edge) ? -1 : edge;
     }
     int first = 0; while (first < n && Math.Abs(b[first] - a[first]) <= near) first++;
-    if (first >= third) return -1;
+    if (first >= third || Stood(a, b, first, near)) return -1;
     for (int i = 1; i < first; i++) if (Math.Abs(b[i] - b[i - 1]) > near) edge = i + 1;
     return edge;
+  }
+  // Whether the page stood still between two copies that no movement lines up, and only something on it changed: a page
+  // drawing part of itself again, or our own marks and sweep over it. Everything above the first change was then taken for
+  // the bar, and the result in it had no mark until the page next moved (run 52007872114: 119 rows for a bar of 70; on
+  // the real pages 159 to 186 rows were told that way in 3 of 11 runs). Of the rows below that are unlike the one above them, a jump leaves few as they
+  // were (22% at most in 11 runs of the real pages), a change in place most.
+  static bool Stood(int[] a, int[] b, int first, long near) {
+    int rows = 0, same = 0;
+    for (int i = first + 1; i < Math.Min(a.Length, b.Length); i++) {
+      if (Out(i) || Out(i - 1) || Math.Abs(a[i] - a[i - 1]) <= near) continue;
+      rows++; if (Math.Abs(b[i] - a[i]) <= near) same++;
+    }
+    return same * 2 >= rows;
   }
   // Whether the rows that would make a known bar taller are the page's own: a copy whose upper part was already of the next
   // picture (or still of the last). They are not where the page went, but all of them went the same other way, which rows
@@ -840,6 +853,15 @@ function Matched($rows) {
 function Column($links) {
   $g = $links | Group-Object { $_.x } | Sort-Object { ($_.Group | ForEach-Object { $_.w } | Measure-Object -Sum).Sum } | Select-Object -Last 1
   if ($g) { return $g.Group }
+}
+# How wide the band of pixels at the results' left edge can be: up to the end of their shortest title. Our own marks stand
+# after the titles, and beside short ones they were in it: a mark coming or going was taken for the page jumping, all marks
+# stepped aside, which was the next such change, and so on for as long as the pointer moved (run 52006001593, 44 times in
+# 6 s). Never wider again on the same page: another width means starting to compare anew. Not under 30 px: down to there
+# all 136 scrolls of the real pages in 11 runs were told the same as with 160.
+function Strip($rows, $x, $w) {
+  foreach ($q in $rows) { if ([Math]::Abs($q.x - $x) -le 2) { $w = [Math]::Min($w, $(if ($q.tw) { $q.tw } else { $q.w })) } }
+  return [int][Math]::Max(30, $w)
 }
 # The lower edge of the bar at the top of a results page, as a row of the screen. The pixels know it from the moment the
 # page has moved; until then, and where the bar came while they could not tell, the page's own search box says it, by the
@@ -1420,15 +1442,17 @@ while ($true) {
       # New positions: the anchor starts again from here. The page's own count goes on.
       $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at; $farEnds = $room; $ready = Ahead $ahead ([int]$r.Top) ([int]$r.Bottom)
       try { [Wheel]::Over([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) } catch { }
-      # The band the page is followed by: the left edge of the results' own text (the marks sit to the right of the
-      # links, so they are not in it), from the first result down to the bottom of the page.
+      # The band the page is followed by: the left edge of the results' own text, no wider than their shortest title (Strip:
+      # the marks stand to the right of the titles, and must not be in it), from the top of the page to its bottom.
       # Only while the page rests (or for a page not followed yet): a band moved in the middle of a scroll has no copy to
       # compare with, and the movement of that moment was lost.
       if ($column.Count -and ($rest -or -not $banded)) {
+        if (-not $banded) { $strip = 160 }
         $banded = $true
         # From the top of the page: the rows that do not move with it are the bar.
         $bx = [int][Math]::Max($r.Left, $column[0].x); $by = [int]$r.Top
-        try { [Glide]::Region($bx, $by, [int][Math]::Min(160, $r.Right - $bx), [int]($r.Bottom - $by)) } catch { }
+        $strip = Strip (@($list) + @($ahead)) $bx $strip
+        try { [Glide]::Region($bx, $by, [int][Math]::Min($strip, $r.Right - $bx), [int]($r.Bottom - $by)) } catch { }
       }
     } else { SameAgain }
     # A heavy page must not make the reader spin: rest at least twice as long as the read took.
