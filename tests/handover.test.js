@@ -106,13 +106,14 @@ test('handover: the companion\'s marks go only once the app\'s are back, and at 
     ctx.SentinelHandover.drawn(() => ({ marks: {}, level: 'all' }), () => { gone++; });
     t.mock.timers.tick(200); await settle();
     assert.equal(said.length, 1, how);
+    if (how !== 'no app') { t.mock.timers.tick(1000); await settle(); assert.equal(said.length, 2, 'once more for an app that was still finding the page'); }
     if (how === 'taken out') { delete runtime.id; t.mock.timers.tick(2500); await settle(); } else ctx.SentinelHandover.stop(() => { gone++; });
     if (how === 'no app') { assert.equal(gone, 1, 'nobody else draws any'); t.mock.timers.reset(); continue; }
     t.mock.timers.tick(TTL_MS); await settle();
     assert.equal(gone, 0, `${how}: the app may still be standing back`);
     t.mock.timers.tick(600); await settle();
     assert.equal(gone, 1, how);
-    assert.equal(said.length, 1, `${how}: nothing more is said`);
+    assert.equal(said.length, 2, `${how}: nothing more is said`);
     t.mock.timers.reset();
   }
   assert.ok(src.includes(`const TTL_MS = ${TTL_MS};`), 'the two sides wait alike');

@@ -53,7 +53,10 @@
         window.addEventListener('focus', back);
         document.addEventListener('visibilitychange', back);
       }
+      // And once more: a page that has just opened often has no address for the app yet, and it forgets what it heard
+      // before it found the window again.
       setTimeout(beat, 180);
+      setTimeout(beat, 1200);
     },
     /** Is this mark, which the caller made itself, still in the page and to be seen? */
     seen: (el) => Boolean(el && el.isConnected && (!el.checkVisibility || el.checkVisibility({ visibilityProperty: true, opacityProperty: true })))

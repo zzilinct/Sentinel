@@ -26,11 +26,14 @@ const RESULTS = [
   ['https://netflix-billing-update.top/', 'Netflix: update your billing'], ['https://www.python.org/', 'Python'], ['https://www.mozilla.org/', 'Mozilla'],
   ['https://www.w3.org/', 'W3C'], ['https://www.debian.org/', 'Debian'], ['https://www.eff.org/', 'EFF'], ['https://go.dev/', 'Go'], ['https://www.sqlite.org/', 'SQLite'], ['https://archive.org/', 'Internet Archive'], ['https://www.gnu.org/', 'GNU']
 ];
+// Titles longer than the band of pixels the app follows a page by (160 px from the titles' left edge). Beside a shorter
+// one the app's own mark stands in that band, and it takes it for the page moving: measured on its own, with ?short.
+const LONG = ', the official site and home page';
 // The corner says where the page is on the screen.
 const CORNER = '<style id="hide-ours">.sentinel-masks{clip-path:inset(0 100% 0 0)!important;animation:none!important}</style><i style="position:fixed;z-index:9;left:0;top:0;width:12px;height:12px;background:#f0f"></i><i style="position:fixed;z-index:9;left:12px;top:0;width:12px;height:12px;background:#0ff"></i>';
-const serp = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>paypal login - Google Search</title>
+const serp = (short) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>paypal login - Google Search</title>
   <style>body{font:14px/1.5 Arial,sans-serif;margin:0;background:#fff}#bar{position:sticky;top:0;height:70px;z-index:1;background:#dde}#rso{padding:20px 40px 900px}.g{height:96px}h3{display:inline-block;font-size:20px;line-height:26px;margin:4px 0}</style></head>
-  <body>${CORNER}<div id="bar"></div><div id="search"><div id="rso">${RESULTS.map(([u, t]) => `<div class="g"><a href="${u}"><h3>${t}</h3></a></div>`).join('')}</div></div></body></html>`;
+  <body>${CORNER}<div id="bar"></div><div id="search"><div id="rso">${RESULTS.map(([u, t]) => `<div class="g"><a href="${u}"><h3>${t}${short ? '' : LONG}</h3></a></div>`).join('')}</div></div></body></html>`;
 
 /** What only Windows can do for this script (live-both.ps1 -Hands), one command at a time. */
 function hands() {
@@ -60,7 +63,7 @@ const ROWS = `(() => {
 })()`;
 
 async function main() {
-  const sites = await tlsServer([HOST, GMAIL], (req, res, host) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(host === HOST ? serp : inbox(true).replace('<header>', `${CORNER}<header>`).replace('</body>', `<script>rows.forEach((r, i) => { const m = mail(i); r.setAttribute('aria-label', [m.name, m.subject, m.when, m.text].join(', ')); });</script></body>`)); });
+  const sites = await tlsServer([HOST, GMAIL], (req, res, host) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(host === HOST ? serp(/[?&]short=1/.test(req.url)) : inbox(true).replace('<header>', `${CORNER}<header>`).replace('</body>', `<script>rows.forEach((r, i) => { const m = mail(i); r.setAttribute('aria-label', [m.name, m.subject, m.when, m.text].join(', ')); });</script></body>`)); });
   const args = [`--host-resolver-rules=${sites.rules}`, '--ignore-certificate-errors', '--test-type', '--disable-search-engine-choice-screen'];
   const hand = hands();
   const chrome = await launch(args);
@@ -113,16 +116,17 @@ async function main() {
     return { rows, onBar, both: rows.filter((r) => r.app && r.ours).length, none: rows.filter((r) => !r.app && !r.ours).length, app: rows.filter((r) => r.app).length, ours: rows.filter((r) => r.ours).length, twice: rows.filter((r) => r.ours > 1).length, of: rows.length };
   }
   const brief = (l) => ({ rows: l.of, app: l.app, addon: l.ours, both: l.both, none: l.none });
-  // The pointer lies still unless `nudge`: while it moves, the app's marks beside short titles blink (see below).
+  // The pointer moves once at the start and every 20 s, or the app rests (nobody there for two minutes: run
+  // 52006001593), and all the time with `nudge`.
   /** Looks again and again for `ms`: how it went, in seconds since the start, written only when it changed. */
   async function follow(s, ms, until, nudge) {
-    const t0 = Date.now(), log = []; let last = '', l;
+    const t0 = Date.now(), log = []; let last = '', l, moved = 0;
     while (Date.now() - t0 < ms) {
+      if (nudge || Date.now() - moved > 20000) { await hand(`point ${6 + (log.length % 2)} 500`); moved = Date.now(); }
       l = await look(s);
       const b = brief(l), k = JSON.stringify(b);
-      if (k !== last) { log.push({ s: Math.round((Date.now() - t0) / 100) / 10, ...b }); last = k; }
+      if (k !== last) { log.push({ s: Math.round((Date.now() - t0) / 100) / 10, ...b, ...(b.both && b.both < b.rows ? { which: l.rows.filter((r) => r.app && r.ours).map((r) => `${r.name}: ${r.n} ${r.appLevel}`) } : {}) }); last = k; }
       if (until && until(l)) break;
-      if (nudge) await hand(`point ${6 + (log.length % 2)} 500`);
       await sleep(150);
     }
     return { log, end: l };
@@ -151,9 +155,6 @@ async function main() {
       await goto(browser, page.id, url);
       const was = await front(chrome, page);
       const a = await follow(page, 40000, steady());
-      const moving = await follow(page, 8000, null, true);
-      console.log(`INFO  ${name}: the app alone while the pointer moves: ${moving.log.filter((x) => x.app < x.rows).length} times without its marks in 8 s ${JSON.stringify(moving.log)}`);
-      await follow(page, 20000, steady());
       const end = await look(page, `${name}-app-alone`);
       alone[name] = end.rows;
       result(`${name}: the app alone marks every row (so this check can see the app's marks)`, end.of > 4 && end.app === end.of && end.ours === 0, { was, log: a.log, pixels: end.rows.map((r) => r.n) });
@@ -180,6 +181,16 @@ async function main() {
       await look(page, `${name}-addon-off`);
       await set({ enabled: true });
     }
+
+    // Beside short titles, app alone, the pointer moving: said, not judged (it is the reader's, desktop/src/watch.js).
+    await set({ enabled: false });
+    for (const [what, url] of [['long', pages[0][1]], ['short', `${pages[0][1]}&short=1`]]) {
+      await goto(browser, page.id, url);
+      await follow(page, 20000, steady());
+      const m = await follow(page, 8000, null, true);
+      console.log(`INFO  the app alone, ${what} titles, the pointer moving: ${m.log.filter((x) => x.app < x.rows).length} times without all its marks in 8 s`);
+    }
+    await set({ enabled: true });
 
     // Two profiles, one address: another Chrome without the add-on comes to the front.
     await goto(browser, page.id, pages[0][1]);
@@ -216,7 +227,8 @@ async function main() {
     result('the app starts beside a page the add-on has marked: it ends with one mark a row', oneEach(again.end) && again.end.app === 0, { s2, log: again.log });
 
     // The add-on is taken out of the browser with its marks on the page.
-    await evalIn(browser, opt.sessionId, "chrome.management.uninstallSelf({ showConfirmDialog: false }).then(() => true, (e) => String(e))").catch(() => 'gone with its page');
+    // Not waited for: the page that asks goes with the add-on and never answers.
+    evalIn(browser, opt.sessionId, "chrome.management.uninstallSelf({ showConfirmDialog: false }), true").catch(() => {});
     const out = await follow(page, 18000);
     await look(page, 'addon-removed');
     result('the add-on is removed on an open page: no row is ever without a mark, and it ends with one each', out.log.every((x) => x.none === 0) && oneEach(out.end) && out.end.app > 0, { log: out.log });
