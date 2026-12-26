@@ -45,6 +45,7 @@ jobs:
         run: |
           git fetch --depth 1 origin tag v1.23.2
           git worktree add ../older v1.23.2
+          node desktop/scripts/sync-shared.js; node ../older/desktop/scripts/sync-shared.js
           Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n127.0.0.1 www.google.test"
           Start-Process python -ArgumentList '-m', 'http.server', '80', '--bind', '127.0.0.1', '--directory', 'scripts/e2e-inbox' -WindowStyle Hidden
           node scripts/still-cost.js ../older/desktop/src/watch.js desktop/src/watch.js e2e 'http://www.google.test/search/?q=library&bar=sticky' 'https://www.google.com/search?q=paypal+login+help&hl=en'
