@@ -75,7 +75,7 @@ async function checkMotion() {
     await settled(d, `${HEAD}.every(([, i, o, t]) => i && o === '1' && t === 'none')`);
     const head = await d.ev(HEAD);
     result('motion: a chapter scrolled to has its heading and paragraph in, whole and in place', head.length === 2 && head.every(([, i, o, t]) => i && o === '1' && t === 'none'), head);
-    const FIGURES = "[...document.querySelectorAll('[data-count]')].map((el) => [el.textContent, Number(el.dataset.count).toLocaleString()])";
+    const FIGURES = "[...document.querySelectorAll('.stat [data-count]')].map((el) => [el.textContent, Number(el.dataset.count).toLocaleString()])";
     const stats = await d.ev(FIGURES);
     result('motion: the figures stand at their real numbers', stats.length === 4 && stats.every(([t, n]) => t === n), stats);
 
