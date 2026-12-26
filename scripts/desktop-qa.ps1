@@ -42,6 +42,9 @@ Start-Process $exe -ArgumentList '--hidden'
 Check 'start' (WaitUp) 'the installed app started and its scanner answers'
 Start-Sleep 10
 Say (node (Join-Path $PSScriptRoot 'e2e-pro.js') "$data\sentinel.db")
+# The list of known harmful files, as on a computer that has downloaded it: with none, the answer is "Partly checked".
+$standIn = Join-Path $env:TEMP 'listed stand-in.txt'; [IO.File]::WriteAllText($standIn, 'harmless')
+Say (node (Join-Path $PSScriptRoot 'e2e-fingerprint.js') "$data\sentinel.db" $standIn)
 $menuCmd = [string](Get-ItemProperty -LiteralPath 'HKCU:\Software\Classes\*\shell\SentinelScan\command' -ErrorAction SilentlyContinue).'(default)'
 Check 'menu-registered' ($menuCmd -match 'scan-file=%1') "command '$menuCmd'"
 StopSentinel
@@ -59,6 +62,7 @@ $took = [int]((Get-Date) - $t0).TotalSeconds
 Start-Sleep 20
 $ws = SentinelWindows
 Shot 'cold-signed-out'
+Check 'cold-in-the-log' ((AppLog) -match 'right-click menu: No threats found') 'started cold, it waited for the list and compared the file'
 Say "  windows 20 s later: $($ws -join ' / ')"
 Check 'cold-result-shown' ([bool]$first -and $took -le 15) "the result window appeared after $took s: $first"
 $front = $ws | Where-Object { $_ -match '^front\|' }
