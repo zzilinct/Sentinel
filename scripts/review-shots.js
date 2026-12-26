@@ -38,7 +38,9 @@ const PAGES = [
   ['app-check-clean', `/app/check?url=${encodeURIComponent('https://www.wikipedia.org/')}`, { wait: 6000 }],
   ['app-history', '/app/history'], ['app-sites', '/app/sites'],
   ['app-protection', '/app/protection'], ['app-plan', '/app/plan'], ['app-settings', '/app/settings'], ['app-assistants', '/app/assistants'],
-  ['call', '/call'], ['practice', '/practice']
+  ['call', '/call'], ['practice', '/practice'],
+  // The same pages with every fold open: the words inside one are read by people too.
+  ['home-open', '/', { open: true }], ['pricing-open', '/pricing', { open: true }], ['download-open', '/download', { open: true }]
 ];
 // Name, width, height, phone, colour scheme: the site follows the system's light or dark setting, so both are photographed.
 const SIZES = [['desktop', 1366, 900, false, 'dark'], ['phone', 390, 844, true, 'dark'], ['light', 1366, 900, false, 'light'], ['phone-light', 390, 844, true, 'light']];
@@ -205,6 +207,7 @@ async function main() {
         // at full height, so the photograph holds what someone scrolling would see.
         const { result: inner } = await send('Runtime.evaluate', { returnByValue: true, expression: `(() => {
           document.querySelectorAll('[data-reveal], [data-split], [data-pipeline]').forEach((el) => el.classList.add('is-in', 'is-visible'));
+          if (${Boolean(opt.open)}) document.querySelectorAll('main details').forEach((d) => { d.open = true; });
           let tallest = document.documentElement.scrollHeight;
           for (const el of document.querySelectorAll('main, .main, .app__main, [data-view], .view')) {
             if (el.scrollHeight > el.clientHeight + 20) { el.style.overflow = 'visible'; el.style.height = 'auto'; el.style.maxHeight = 'none'; tallest = Math.max(tallest, el.scrollHeight + el.getBoundingClientRect().top); }

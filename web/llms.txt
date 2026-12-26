@@ -20,5 +20,5 @@ Sentinel has a Windows app with live scanning (marks beside search results in Ch
 
 - Sentinel checks addresses, not page contents: it never records what you type or reads pages behind your logins.
 - Private and incognito windows are protected and nothing about them is kept.
-- Downloads are analysed on your own computer; only a SHA-256 fingerprint is compared online.
+- Downloads are checked on your own computer, by Sentinel and by the antivirus in Windows. Sentinel never uploads them.
 - Source and releases: https://github.com/zzilinct/Sentinel

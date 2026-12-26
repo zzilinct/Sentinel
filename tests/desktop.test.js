@@ -1658,7 +1658,7 @@ test('no text says a plan leaves out the comparison with known threats, and what
     assert.ok(at > 0, name);
     assert.doesNotMatch(routes.slice(at, routes.indexOf('\n  });', at)), /plan_required|features\./, `${name} is on every plan`);
   }
-  assert.match(read('web/download.html'), /Download protection \(Pro &amp; up\)/);
+  assert.match(read('web/download.html'), /<td>Download protection<\/td><td>Pro and up<\/td>/);
   assert.match(read('web/assets/js/app/settings.js'), /Download protection comes with Pro, Max and Ultimate\./);
 });
 

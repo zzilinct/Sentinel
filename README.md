@@ -11,7 +11,7 @@ Sentinel marks risky links with three masks, each coloured by severity:
 | Mask with spores | **Virus** | Possible virus | Likely virus | Virus detected |
 | Horned mask | **Malware** | Possible malware | Likely malware | Malware detected |
 
-Red is only ever shown with **evidence** (a threat-feed match, a known scam kit on an impersonating page, a known malicious file, or unmistakable hostile behaviour). Heuristics alone top out at orange.
+Red is only ever shown with **evidence** (a threat-feed match, unmistakable hostile behaviour, or, where a hosted server opens the page, a known scam kit on an impersonating page). Heuristics alone top out at orange.
 
 ## How a verdict is made
 
@@ -170,7 +170,7 @@ add-on involved:
   file is a guess from its contents. A guess never outranks a valid publisher
   signature: Discord's updater contains "DownloadFile" because downloading is
   its job, and 1.4.x removed its startup entry over that. Now a program Windows
-  can vouch for is only ever condemned by a known-malicious file hash; "possible"
+  can vouch for is never condemned by such a guess; "possible"
   (yellow) findings are written down and nothing else (no notification, nothing
   ended, nothing removed); and every startup entry defense removes is recorded
   in full, so **Put back** in the defense log restores it exactly.

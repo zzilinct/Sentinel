@@ -116,7 +116,7 @@ On the person's own computer (Windows app, `%APPDATA%\Sentinel`), never sent:
 | `logs/app.log` (it also names the startup entries and scheduled tasks Defense looked at), the server's log | Rolling, 1 MB and 2 MB |
 | Exposure alerts: a keyed hash of each site and calendar day | 14 days; alerts 30 days. Off until turned on |
 | Your sites: a hashed day count per site, then the plain site name after three days in a month | Until removed. On by default, only on the computer's own server, never sent |
-| Run guard (`runguard-known.json`): the place, size and dates of each unknown program it checked as it started and found clean. Its fingerprint is compared with the app's own list on this computer | 60 days after it was last checked. On by default |
+| Run guard (`runguard-known.json`): the place, size and dates of each unknown program it checked as it started and found clean. | 60 days after it was last checked. On by default |
 | Week counters (numbers only) | 35 days |
 | Which minutes live scanning ran (no addresses) | 8 days |
 | Accounts file repair copies | 7 days |
@@ -135,7 +135,7 @@ On the hosted service (when live), tied to an account:
 | Exposure alert hashes | Exposure alerts (opt-in) | 14 and 30 days |
 | AI keys, encrypted | Assistants | Until disconnected |
 
-Not tied to anyone: research cache by hashed address (3 days), verdict cache by site name, file fingerprints, threat
+Not tied to anyone: research cache by hashed address (3 days), verdict cache by site name, threat
 lists.
 
 Server logs: no access log (`deploy/Caddyfile` has none). The server writes only error lines with the method and the

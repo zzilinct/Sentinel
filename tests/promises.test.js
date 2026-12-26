@@ -115,6 +115,15 @@ test('a report says it stays on this computer, and the way to reach us carries n
   for (const f of ['web/index.html', 'web/terms.html', 'web/privacy.html']) assert.doesNotMatch(words(read(f)), /community|for everyone when|confirmed for everyone/i, f);
 });
 
+test('what is said about files is true with or without a list of known viruses: they are checked here and not sent', () => {
+  for (const f of ['web/index.html', 'web/llms.txt', 'web/privacy.html', 'web/terms.html', 'web/guest.html']) {
+    assert.doesNotMatch(words(read(f)), /compared online|fingerprint (is|may be) (ever )?(sent|kept|compared)|known malicious file|against known threats|list of known threats/i, f);
+  }
+  assert.match(words(read('web/index.html')), /looks inside each new download, on your computer, and asks the antivirus in Windows/);
+  // Windows is really asked, wherever the app looks at a file: downloads, Defense and the right-click menu.
+  assert.equal((read('desktop/src/main.js').match(/systemScan: windowsScan\.check/g) || []).length, 3);
+});
+
 test('no page offers a web app or another device before there is one', () => {
   assert.equal(JSON.parse(read('brand.json')).launched, false, 'once the site has accounts these sentences can come back');
   for (const f of ['web/index.html', 'web/pricing.html', 'web/download.html', 'web/partials/footer.html', 'web/llms.txt']) {
