@@ -864,3 +864,29 @@ test('a dragged scrollbar reaches the marks from the mouse, and the button is on
   assert.ok(off[off.length >> 1] <= 12, `${off[off.length >> 1]} px off in the middle case`);
   assert.match(script, /if \(m\.Msg == 0x00FF && Enabled\)[\s\S]*if \(\(flags & 0x0001\) != 0 \|\| pulling\) Pull\(\(flags & 0x0002\) == 0\);/);
 });
+
+test('the page in front is asked for its address, its box and whether it is on screen in one question a pass', WINDOWS, () => {
+  // Four until 1.23.5, each waking the browser and the reader once more, every second of a page nobody touches.
+  const from = script.indexOf('  $reuse = $cachedDoc -and'), pass = script.slice(from, script.indexOf("  if ([Glide]::Trace) { [Glide]::Mark(1) }", from));
+  const out = reader(`
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+    $A = [System.Windows.Automation.AutomationElement]; $VP = [System.Windows.Automation.ValuePattern]
+    $script:asked = 0; $script:off = $false; $script:gone = $false
+    function Page($name) {
+      $p = New-Object psobject -Property @{ name = $name }
+      $p | Add-Member ScriptProperty Current { $script:asked++; New-Object psobject -Property @{ IsOffscreen = $script:off; BoundingRectangle = (New-Object System.Windows.Rect 0, 80, 1000, 600) } }
+      $p | Add-Member ScriptMethod GetCurrentPattern { param($x) $script:asked++; New-Object psobject -Property @{ Current = (New-Object psobject -Property @{ Value = 'https://a.test/' + $this.name }) } }
+      $p | Add-Member ScriptMethod GetUpdatedCache { param($c) $script:asked++; if ($script:gone) { throw 'gone' }; $a = New-Object psobject -Property @{ name = $this.name; off = $script:off }
+        $a | Add-Member ScriptMethod GetCachedPropertyValue { param($x) if ($x -eq $VP::ValueProperty) { 'https://a.test/' + $this.name } elseif ($x -eq $A::IsOffscreenProperty) { $this.off } else { New-Object System.Windows.Rect 0, 80, 1000, 600 } } -PassThru }
+      return $p
+    }
+    $h = 5; $cachedFor = 5; $title = 't'; $cachedTitle = 't'; $quiet = $true; $tick = 9000; $cachedAt = 8000
+    function Pass { $url = $null; $r = $null; $doc = $null
+${pass.replace("$root = $A::FromHandle($h)", "$script:walks++; $script:off = $false; $script:gone = $false").replace(/      \$dscope = [\s\S]*?\n      \}\n(?=      \$doc = \$best)/, "      $best = Page 'found'\n")}
+      "$url $($r.Y) asked $script:asked walks $script:walks"; $script:asked = 0 }
+    $script:walks = 0; $cachedDoc = Page 'kept'; Pass
+    $script:off = $true; Pass
+    $script:gone = $true; Pass`);
+  assert.deepEqual(out, ['https://a.test/kept 80 asked 1 walks 0', 'https://a.test/found 80 asked 2 walks 1', 'https://a.test/found 80 asked 2 walks 2'],
+    'one while it is still the page in front; hidden, or gone, it is looked for again in the same pass');
+});

@@ -1,6 +1,7 @@
 'use strict';
-// What the live scanning reader itself uses while a results page stands still, for two versions on the same desktop in
-// turns (GitHub's only, never a person's computer): node scripts/still-cost.js <old watch.js> <new watch.js> <out> <url>...
+// What the live scanning reader itself uses while a results page stands still, for several versions on the same desktop
+// in turns (GitHub's only, never a person's computer): node scripts/still-cost.js <out> <url> <name>=<watch.js>...
+// The last one named is the one whose account the older ones are given.
 // Counted in processor cycles. Windows' own processor time is added up in ticks of 15.6 ms, by whoever happens to be
 // running at the tick: a reader that works a few milliseconds a second got anything from 0.4 to 1.25 percent for the same
 // work. Both are printed. The parts are the reader's own account ([Glide]::Mark in watch.js); a version from before it
@@ -31,10 +32,10 @@ function counted(old, now) {
 module.exports = { counted };
 if (require.main !== module) return;
 
-const [oldFile, newFile, out, ...urls] = process.argv.slice(2);
+const [out, url, ...named] = process.argv.slice(2);
 const say = (s) => { console.log(s); fs.appendFileSync(path.join(out, 'still-cost.txt'), s + '\n'); };
 const wait = (s) => new Promise((r) => setTimeout(r, s * 1000));
-const versions = [oldFile, newFile].map((f) => ({ file: f, ...require(path.resolve(f))._test }));
+const versions = named.map((n) => ({ name: n.split('=')[0], ...require(path.resolve(n.split('=')[1]))._test }));
 const HELP = `
 Add-Type @"
 using System; using System.Diagnostics; using System.Runtime.InteropServices;
@@ -75,14 +76,14 @@ const lines = (stream, on) => { let buf = ''; stream.on('data', (c) => { buf += 
   say(`one core: ${(rate / 1e6).toFixed(0)} million cycles a second`);
   let edge = '';
   for (const dir of [process.env['ProgramFiles(x86)'], process.env.ProgramFiles]) { const f = path.join(String(dir), 'Microsoft/Edge/Application/msedge.exe'); if (!edge && fs.existsSync(f)) edge = f; }
-  for (const url of urls) {
+  {
     spawn(edge, ['--no-first-run', '--start-maximized', '--hide-crash-restore-bubble', url], { detached: true, stdio: 'ignore' }).unref();
     await wait(15);
     say(`\n${url}: "${await ask('front')}"`);
-    const all = [[], []];
-    for (const v of [0, 1, 1, 0]) {
+    const all = versions.map(() => []);
+    for (const v of [...all.keys(), ...[...all.keys()].reverse()]) {
       const { SCRIPT, payTitles, readerLaunch } = versions[v];
-      const text = (v ? SCRIPT : counted(SCRIPT, versions[1].SCRIPT)).replace('__TEST_PROCESS__', '').replace('__HELPER_DLL__', '');
+      const text = counted(SCRIPT, versions[versions.length - 1].SCRIPT).replace('__TEST_PROCESS__', '').replace('__HELPER_DLL__', '');
       const body = payTitles(text), { file, args } = readerLaunch(body, os.tmpdir());
       fs.writeFileSync(file, body, 'utf8');
       const reader = spawn('powershell.exe', args, { windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'], env: { ...process.env, SENTINEL_OVERLAY_TRACE: '1' } });
@@ -99,12 +100,12 @@ const lines = (stream, on) => { let buf = ''; stream.on('data', (c) => { buf += 
         rest = ''; await ask('tap'); await wait(2);   // the quiet is over: the reader says where it went
         const pct = (b[0] - a[0]) / rate / secs * 100;
         all[v].push(pct);
-        say(`${v ? 'new' : 'old'} ${pct.toFixed(3)}% of one core by cycles, ${((b[1] - a[1]) / 10 / secs).toFixed(2)}% by the clock; Edge ${((b[2] - a[2]) * 1e6 / rate / secs * 100).toFixed(2)}%; ${links} links; ${rest || 'no account: ' + err.slice(0, 200)}`);
+        say(`${versions[v].name} ${pct.toFixed(3)}% of one core by cycles, ${((b[1] - a[1]) / 10 / secs).toFixed(2)}% by the clock; Edge ${((b[2] - a[2]) * 1e6 / rate / secs * 100).toFixed(2)}%; ${links} links; ${rest || 'no account: ' + err.slice(0, 200)}`);
       }
       reader.kill(); await wait(2);
     }
     const mean = (l) => l.reduce((x, y) => x + y, 0) / l.length;
-    say(`mean: old ${mean(all[0]).toFixed(3)}%, new ${mean(all[1]).toFixed(3)}%`);
+    say(`mean: ${all.map((l, v) => `${versions[v].name} ${mean(l).toFixed(3)}%`).join(', ')}`);
   }
   helper.stdin.end();
 })().catch((e) => { say(`FAILED: ${e.stack}`); process.exit(1); });

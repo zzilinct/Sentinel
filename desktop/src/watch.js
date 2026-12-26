@@ -653,6 +653,10 @@ $linkCache.Add($VP::ValueProperty); $linkCache.Add($A::NameProperty); $linkCache
 $linkCache.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::None
 $docCache = New-Object System.Windows.Automation.CacheRequest
 $docCache.Add($A::BoundingRectangleProperty); $docCache.Add($A::IsOffscreenProperty)
+# What the page in front is asked on every pass: its address, its box, whether it is on screen. In one question.
+$pageCache = New-Object System.Windows.Automation.CacheRequest
+$pageCache.Add($VP::ValueProperty); $pageCache.Add($A::BoundingRectangleProperty); $pageCache.Add($A::IsOffscreenProperty)
+$pageCache.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::None
 # The anchor: one result link whose position is followed between full reads, so marks move WITH the page. readP: the
 # page's place (Glide's running count) at the last read; readP + lastDy is where the browser itself says the page is.
 $anchor = $null; $anchorX = 0; $anchorY = 0; $anchorName = ''; $lastDx = 0; $lastDy = 0; $readP = 0; $moved = $false; $confirmedWheel = [Wheel]::LastWheel
@@ -1153,7 +1157,7 @@ while ($true) {
   $title = [SW]::Title($h)
   $tick = [Environment]::TickCount
   $reuse = $cachedDoc -and $h -eq $cachedFor -and $title -eq $cachedTitle -and ($tick - $cachedAt) -lt $(if ($quiet) { 15000 } else { 3000 })
-  if ($reuse) { try { if ($cachedDoc.Current.IsOffscreen) { $reuse = $false } } catch { $reuse = $false } }
+  if ($reuse) { try { $said = $cachedDoc.GetUpdatedCache($pageCache); if ($said.GetCachedPropertyValue($A::IsOffscreenProperty)) { $reuse = $false } } catch { $reuse = $false } }
   if ($reuse) { $doc = $cachedDoc }
   try {
     if (-not $reuse) {
@@ -1172,8 +1176,9 @@ while ($true) {
       }
       $doc = $best
       $cachedDoc = $best; $cachedFor = $h; $cachedTitle = $title; $cachedAt = $tick
+      if ($doc) { $said = $doc.GetUpdatedCache($pageCache) }
     }
-    if ($doc) { $url = $doc.GetCurrentPattern($VP::Pattern).Current.Value; $r = $doc.Current.BoundingRectangle }
+    if ($doc) { $url = [string]$said.GetCachedPropertyValue($VP::ValueProperty); $r = $said.GetCachedPropertyValue($A::BoundingRectangleProperty) }
   } catch { $url = $null; $cachedDoc = $null }
   if ([Glide]::Trace) { [Glide]::Mark(1) }
   Step 'pages'
