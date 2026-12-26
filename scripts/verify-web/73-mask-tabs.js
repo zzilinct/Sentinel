@@ -6,7 +6,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { STATIC, sleep, result, serveFiles, launch, evalIn, openPage, goto, shot, clickSel, pressKey, until } = require('./_shared');
+const { STATIC, sleep, result, serveFiles, launch, evalIn, openPage, goto, shot, clickSel, pressKey, until, readPng, OUT } = require('./_shared');
 
 const SETUPS = [
   { id: 'desktop-dark', w: 1440, h: 900, scheme: 'dark' }, { id: 'desktop-light', w: 1440, h: 900, scheme: 'light' },
@@ -106,6 +106,28 @@ module.exports = async function checkMaskTabs() {
         await pressKey(browser, s, 'Tab');
         into.push(await ev("document.activeElement.closest('.plate').id + ' ' + document.activeElement.textContent"));
         result('mask-tabs: Tab goes from the tabs into the card and on to its levels', into[0] === 'mask-virus' && into[1] === 'mask-virus Likely', into);
+
+        // A change of level breaks the mask into its grains and builds it again: all the while, and after, mask and ring are
+        // really on the screen. Read from pictures, with what the page says beside them.
+        await clickSel(browser, s, '#tab-scam');
+        await drawn();
+        await ev("document.querySelector('.trio').scrollIntoView({ block: 'center', behavior: 'instant' }); true");
+        await sleep(1500);
+        const r = await ev("(() => { const b = document.querySelector('#mask-scam .plate__art').getBoundingClientRect(); return { x: b.x + scrollX, y: b.y + scrollY, width: b.width, height: b.height }; })()");
+        await ev("document.querySelector('#mask-scam [data-sev=\"yellow\"]').click(); true");
+        const seen = [];
+        const t0 = Date.now();
+        for (const ms of [400, 1700, 2200, 3200, 5200, 7000]) {
+          await sleep(Math.max(0, ms - (Date.now() - t0)));
+          const { data } = await browser.send('Page.captureScreenshot', { format: 'png', clip: { ...r, scale: 1 }, captureBeyondViewport: true }, s);
+          fs.writeFileSync(path.join(OUT, `mask-tabs-level-${String(ms).padStart(4, '0')}.png`), Buffer.from(data, 'base64'));
+          const png = readPng(Buffer.from(data, 'base64'));
+          const step = png.bpp * 7;
+          let lit = 0;
+          for (let i = 0; i < png.px.length; i += step) if (png.px[i] > 90) lit++;
+          seen.push({ ms, lit: Math.round(lit * 1000 / (png.px.length / step)) / 10, page: await ev("(() => { const a = document.querySelector('#mask-scam .plate__art'), c = getComputedStyle(a), b = a.getBoundingClientRect(), t = document.querySelector('.trio'); return { html: document.documentElement.className, trio: t.className + ' ' + getComputedStyle(t).opacity, plate: document.querySelector('#mask-scam').hasAttribute('data-away'), display: c.display, opacity: c.opacity, cls: a.className, y: Math.round(b.y + scrollY), h: Math.round(b.height), w: innerWidth, running: t.getAnimations({ subtree: true }).map((n) => n.animationName || n.transitionProperty) }; })()") });
+        }
+        result('mask-tabs: the mask is on the screen all through a change of level, and after it', seen.every((f) => f.lit > 1), seen);
 
         // Half way through a change, held still for the picture.
         await clickSel(browser, s, '#tab-scam');
