@@ -242,6 +242,19 @@ test('the band the page is followed by ends where the shortest title does: none 
   assert.match(script, /if \(-not \$banded\) \{ \$strip = 160 \}\n[\s\S]{0,300}\$strip = Strip \(@\(\$list\) \+ @\(\$ahead\)\) \$bx \$strip\n\s*try \{ \[Glide\]::Region\(\$bx, \$by, \[int\]\[Math\]::Min\(\$strip, /);
 });
 
+test('a read that puts a jump right and makes the band narrower leaves no doubt behind', WINDOWS, () => {
+  const out = reader(`
+    $n = [Reflection.BindingFlags]'NonPublic,Static'; $r = New-Object Random 7
+    $page = [int[]](1..2400 | ForEach-Object { if (($_ % 23) -lt 14) { 140000 + $r.Next(0, 60000) } else { 204000 } })
+    function At($y, $wide) { return [int[]]($page[$y..($y + 634)] | ForEach-Object { [int]($_ * $wide / 160) }) }
+    [Glide]::Poke(60000)
+    [Glide]::Look((At 100 160), 10, 80); [Glide]::Look((At 1100 160), 10, 80); Start-Sleep -Milliseconds 200; [Glide]::Look((At 1100 160), 10, 80); "$([Glide]::Unsure)"
+    [Glide]::Right(-1000); [Glide].GetMethod('Anew', $n).Invoke($null, @())
+    1..3 | ForEach-Object { [Glide]::Look((At 1100 60), 10, 80); Start-Sleep -Milliseconds 200 }; "$([Glide]::Unsure)"
+    [Glide]::Look((At 1130 60), 10, 80); "$([Glide]::Unsure) $([Glide]::Total)"`).filter((l) => !l.startsWith('{'));
+  assert.deepEqual(out, ['True', 'False', 'False -1030'], 'lost; put right, in a narrower band; and followed again');
+});
+
 test('a copy whose upper part is of another picture does not make the bar taller (Firefox, run 51709820680: marks beside rows in full view went)', WINDOWS, () => {
   // As there: the page 12 px on, its rows down to the 190th already 22 on; then a whole copy again. And a second bar under
   // the first, which stands still, still counts.
@@ -550,7 +563,7 @@ test('Page Down with animations off: one jump, the browser\'s word for a page st
   assert.deepEqual(out, ['a step down: taken', 'and it is followed on: False -556', '-596', 'a word 40 px short of a step: not taken', 'the page\'s end: taken',
     'the search box left out at another place from the next look on: taken', 'the old word at the page\'s top: not taken -100 True', 'its next one: True', 'a word that comes before its picture: taken', 'up, down and a jump at once: not taken', 'rows swapped, no link moved: not taken', 'rows swapped, then swapped back: not taken', 'a key held down: not taken', 'a smooth scroll too fast to follow: not taken', 'nothing known of the page: not taken']);
   // A held key repeats about every 33 ms. Only a key alone loses the page at once, which cannot be made here: by its text.
-  assert.match(script, /if \(bw != w \|\| bh != h\) prev = null;/, 'a new place for the search box starts nothing over');
+  assert.match(script, /if \(bw != w \|\| bh != h\) Anew\(\);/, 'a new place for the search box starts nothing over');
   assert.match(script, /jumps == 1 && Environment\.TickCount - jumpAt >= 60/);
   assert.match(script, /if \(Jumped \$dy\) \{ \[Glide\]::Right\(\$readP \+ \$dy\); Shifted 'sure' \}/, 'and the overlay shows them on that word (follow)');
 });
