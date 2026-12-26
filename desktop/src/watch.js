@@ -1019,7 +1019,7 @@ while ($true) {
         if ($until -lt $stillAt -and $stillAt - $loopStart -lt 5000) { $until = $stillAt }
         # The page stands on the screen and the browser has not said so yet: ask it what is in the middle of the page, once a
         # stop. It looks at its page to answer, and says the links' new places sooner (0.18 s after a Page Down at most in run
-        # 51993449959, 0.4 to 2.5 s without). The answer is not used, and no word counts sooner or with less agreement.
+        # 51993449959, up to 0.47 s in the two before it). The answer is not used, and no word counts sooner or with less agreement.
         # Only the browser is asked: another program's window over the middle of the page is left alone.
         $stood = [Glide]::Drawn
         if ($r -and $stood -ne $askedAt -and [Environment]::TickCount - $stood -ge 60) {
