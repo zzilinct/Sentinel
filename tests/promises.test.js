@@ -44,6 +44,8 @@ test('the site asks the code for its numbers and types none', () => {
   // An include stands where its number will be, so the number before it in the page is not read as its own.
   assert.doesNotMatch(words(home.replace(/<!-- @include [\w-]+ -->/g, 'counted')), /\b\d+ (checks|lists|kinds|sources)\b/);
   assert.doesNotMatch(home, /1,200,000|1200000/);
+  // An example's own count leaves out the checks that could not run, or the page would say 117 beside 81.
+  assert.doesNotMatch(read('web/assets/js/home.js'), /checks\.total\} checks/);
   const { checks, lists } = figures.counts();
   assert.equal(figures.include('figure-checks'), `<span data-count="${checks}">${checks}</span>`);
   assert.equal(lists, require('../server/lib/scan/feeds').FEEDS.length);

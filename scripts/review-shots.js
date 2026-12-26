@@ -40,7 +40,7 @@ const PAGES = [
   ['app-protection', '/app/protection'], ['app-plan', '/app/plan'], ['app-settings', '/app/settings'], ['app-assistants', '/app/assistants'],
   ['call', '/call'], ['practice', '/practice'],
   // The same pages with every fold open: the words inside one are read by people too.
-  ['home-open', '/', { open: true }], ['pricing-open', '/pricing', { open: true }], ['download-open', '/download', { open: true }]
+  ['home-open', '/', { open: true, sections: ['#everywhere', '#how', '#security'] }], ['pricing-open', '/pricing', { open: true }], ['download-open', '/download', { open: true }]
 ];
 // Name, width, height, phone, colour scheme: the site follows the system's light or dark setting, so both are photographed.
 const SIZES = [['desktop', 1366, 900, false, 'dark'], ['phone', 390, 844, true, 'dark'], ['light', 1366, 900, false, 'light'], ['phone-light', 390, 844, true, 'light']];
@@ -228,6 +228,13 @@ async function main() {
             const part = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y, width, height: Math.min(height * 1.5, full - y), scale: 1 } }, sessionId);
             fs.writeFileSync(path.join(OUT, `${size}-${name}-part${i}.png`), Buffer.from(part.data, 'base64'));
           }
+        }
+        // Sections by name, for a page longer than the cap above.
+        for (const sel of opt.sections || []) {
+          const { result: box } = await send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const r = e.getBoundingClientRect(); return { y: r.top + scrollY, height: r.height }; })()` }, sessionId);
+          if (!box.value) continue;
+          const part = await send('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true, clip: { x: 0, y: box.value.y, width, height: box.value.height, scale: 1 } }, sessionId);
+          fs.writeFileSync(path.join(OUT, `${size}-${name}-${sel.slice(1)}.png`), Buffer.from(part.data, 'base64'));
         }
         await send('Target.closeTarget', { targetId });
       }
