@@ -703,11 +703,17 @@ $rowCache.AutomationElementMode = [System.Windows.Automation.AutomationElementMo
 $wordCache = New-Object System.Windows.Automation.CacheRequest
 $wordCache.Add($A::NameProperty); $wordCache.Add($A::BoundingRectangleProperty)
 $wordCache.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::None
-$torn = $false
+# A list on the move carries its rows along: Firefox says so almost every picture, and a read in which any row had moved was
+# thrown away, so a long scroll had no marks for up to 3.2 s (runs 52018150648 and 52020374971). The places are all of the one
+# moment they were asked at, and the page's place then is told by the rows known already (Matched). went: how far the last row
+# had gone since. One that goes another way than the row before it, by a third of the page, was taken for another message.
+$torn = $false; $went = 0
 function Words($row, $b) {
   try {
     $c = $row.GetUpdatedCache($wordCache); $n = $c.GetCachedPropertyValue($A::BoundingRectangleProperty)
-    if ([Math]::Abs($n.X - $b.X) -gt 1 -or [Math]::Abs($n.Y - $b.Y) -gt 1) { $script:torn = $true; return '' }
+    $far = $n.Y - $b.Y
+    if ([Math]::Abs($n.X - $b.X) -gt 1 -or [Math]::Abs($far - $script:went) -gt $r.Height / 3) { $script:torn = $true; return '' }
+    $script:went = $far
     return [string]$c.GetCachedPropertyValue($A::NameProperty)
   } catch { $script:torn = $true; return '' }
 }
@@ -884,17 +890,23 @@ function PageAt($before, $after) {
 # The same, told by the messages themselves: where rows of the last read are now, each known by its words (a number made
 # of them; no text is kept). For when the row that was followed holds another message by now, which a long scroll through
 # webmail does every second: until 1.23.1 no read could be placed from then on, and the marks were gone until the page
-# rested (3.2 s in run 51660024408). Rows that disagree were not read at one moment.
-function Matched($rows) {
+# rested (3.2 s in run 51660024408). Rows that disagree were not read at one moment. Results the same way, by their address
+# ($by 'u'): in Firefox the link that is followed has always moved during a read.
+function Matched($rows, $by = 't') {
   $p = $null; $n = 0
   foreach ($it in $rows) {
-    $was = $script:known[$it.t.GetHashCode()]
+    $was = $script:known[$it[$by].GetHashCode()]
     if ($null -eq $was -or [double]::IsNaN($was)) { continue }
     if ($null -eq $p) { $p = $it.y - $was } elseif ([Math]::Abs($it.y - $was - $p) -gt 1) { return $null }
     $n++
   }
   if ($n -ge 2) { return [int]$p }
   return $null
+}
+# What the next read is placed by: where each row stands on the page. One that is there twice says nothing.
+function Known($rows, $at, $by = 't') {
+  $script:known = @{}
+  foreach ($it in $rows) { $k = $it[$by].GetHashCode(); $script:known[$k] = if ($script:known.ContainsKey($k)) { [double]::NaN } else { $it.y - $at } }
 }
 # The page is still and the browser has had time to say where everything is (at most 516 ms after the last movement in
 # eleven live-e2e runs): from here on its word outranks the pixels' count.
@@ -1446,9 +1458,10 @@ while ($true) {
         $b = $l.GetCachedPropertyValue($A::BoundingRectangleProperty)
         if ([double]::IsInfinity($b.Width) -or $b.Width -lt 40 -or $b.Height -lt 10) { continue }
         if ($b.Bottom -lt $r.Top -or $b.Top -gt $r.Bottom) { continue }
+        # Its place stays the one it was found at, with all the others: by now the page can be further on.
         try { $c = $l.GetUpdatedCache($linkCache) } catch { continue }
-        $u = $c.GetCachedPropertyValue($VP::ValueProperty); $b = $c.GetCachedPropertyValue($A::BoundingRectangleProperty)
-        if (-not ($u -is [string]) -or $u -notmatch '^https?://' -or [double]::IsInfinity($b.Width)) { continue }
+        $u = $c.GetCachedPropertyValue($VP::ValueProperty)
+        if (-not ($u -is [string]) -or $u -notmatch '^https?://' -or [double]::IsInfinity($c.GetCachedPropertyValue($A::BoundingRectangleProperty).Width)) { continue }
         $n = [string]$c.GetCachedPropertyValue($A::NameProperty)
         $item = @{ u = $u; x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height }
         # A covered link still says which result its neighbours belong to; the app leaves that result without a mark.
@@ -1482,8 +1495,8 @@ while ($true) {
         # Most links out of view are in another column: told apart here, without a call each.
         if ([Math]::Abs($b.X - $cx) -gt 2 -or -not (Next $b $cx)) { continue }
         try { $c = $l.GetUpdatedCache($linkCache) } catch { continue }
-        $u = $c.GetCachedPropertyValue($VP::ValueProperty); $b = $c.GetCachedPropertyValue($A::BoundingRectangleProperty)
-        if (-not ($u -is [string]) -or $u -notmatch '^https?://' -or -not (Next $b $column[0].x)) { continue }
+        $u = $c.GetCachedPropertyValue($VP::ValueProperty)
+        if (-not ($u -is [string]) -or $u -notmatch '^https?://') { continue }
         $item = @{ u = $u; x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height; a = 1 }
         $n = [string]$c.GetCachedPropertyValue($A::NameProperty)
         if ($n) { $item.n = $n.Substring(0, [Math]::Min(400, $n.Length)); $tw = TitleReach $l $b $n; if ($tw) { $item.tw = $tw } }
@@ -1502,12 +1515,14 @@ while ($true) {
     PlaceBar $doc $r $room
     $sig = ((@($list) + @($ahead) | ForEach-Object { "$($_.u)|$($_.x)|$($_.y)|$($_.c)|$($_.tw)" }) -join ';') + "|$ends|$top"
     $at = PageAt $before (AnchorDy)
+    if ($null -eq $at -and $column.Count) { $at = Matched (@($list | Where-Object { [Math]::Abs($_.x - $column[0].x) -le 2 }) + @($ahead)) 'u' }
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
     if ($null -eq $at) { $forceRead = $true }   # not placed: the marks on screen go on with the page, and it is read again
     elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
       if ($rest) { [Glide]::Right($at) }
+      Known (@($list) + @($ahead)) $at 'u'
       Write-Output (@{ links = @($list) + @($ahead); p = $at; rest = [int]$rest; covered = $covered; for = $url; ends = $ends; room = $room; clip = @{ top = [Math]::Max($top, [Glide]::Top); bottom = [int]$r.Bottom }; ms = [int]$sw.ElapsedMilliseconds; wheel = "$([Wheel]::Registered)/$([Wheel]::Seen)/$([Wheel]::Enabled)/$([Wheel]::Msgs)" } | ConvertTo-Json -Compress -Depth 4)
       # New positions: the anchor starts again from here. The page's own count goes on.
       $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at; $farEnds = $room; $ready = Ahead $ahead ([int]$r.Top) ([int]$r.Bottom)
@@ -1543,7 +1558,7 @@ while ($true) {
     $scope = $rowCache.Activate()
     try { $rows = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $rowCond) } catch { $rows = $null } finally { $scope.Dispose() }
     $list = New-Object System.Collections.ArrayList; $off = New-Object System.Collections.ArrayList
-    $firstEl = $null; $midY = $r.Top + $r.Height / 2; $torn = $false
+    $firstEl = $null; $midY = $r.Top + $r.Height / 2; $torn = $false; $went = 0
     if ($rows) {
       foreach ($row in $rows) {
         if ($list.Count -ge 40 -or $torn) { break }
@@ -1568,7 +1583,7 @@ while ($true) {
     }
     PlaceBar $scrollEl $box $room
     # Rows just outside the list's box, only where the list has one: without it nothing says what is the same list.
-    $ahead = New-Object System.Collections.ArrayList
+    $ahead = New-Object System.Collections.ArrayList; $probe = $firstEl; $probeB = $fb; $probeT = $fn
     if ($box -and -not [double]::IsInfinity($box.Height) -and $box.Height -ge 120) {
       foreach ($row in $off) {
         if ($ahead.Count -ge 80 -or $torn) { break }
@@ -1582,6 +1597,8 @@ while ($true) {
         }
       }
     }
+    # The list moved meanwhile: the row asked about first holds the same message still, or the list gave its rows others halfway.
+    if ($probe -and $went -and -not $torn -and (Words $probe $probeB) -cne $probeT) { $torn = $true }
     $sw.Stop(); $readMs = $sw.ElapsedMilliseconds
     $lastCount = $list.Count
     # Equal-length previews are common when Gmail recycles a row. The digest
@@ -1599,8 +1616,7 @@ while ($true) {
     elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
       if ($rest) { [Glide]::Right($at) }
-      $known = @{}
-      foreach ($it in @($list) + @($ahead)) { $k = $it.t.GetHashCode(); $known[$k] = if ($known.ContainsKey($k)) { [double]::NaN } else { $it.y - $at } }
+      Known (@($list) + @($ahead)) $at
       # The part of the page where the message list shows: rows scrolled out of it are hidden by the inbox (and
       # reported off screen), so the visible rows span it. Marks outside it are clipped by the overlay.
       $clipTop = [int]::MaxValue; $clipBottom = 0

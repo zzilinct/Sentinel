@@ -396,10 +396,10 @@ test('only the rows to check are asked for their words: on screen, or one screen
   const out = reader(`
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
     $A = [System.Windows.Automation.AutomationElement]
-    $asked = New-Object System.Collections.ArrayList; $moveBy = 0
+    $asked = New-Object System.Collections.ArrayList; $moveBy = 0; $step = 0; $jumps = -1; $swapAt = 999
     $wordCache = 'words'
     ${fn('Words')}
-    ${fn('Near')}
+    ${fn('Near')}${fn('Matched')}${fn('Known')}
     function Scroller { 'the list' | Add-Member -PassThru NoteProperty Current (New-Object PSObject -Property @{ BoundingRectangle = (New-Object System.Windows.Rect 184, 144, 820, 560) }) }
     function Room { @(0, 5000) }; function PlaceBar { }
     $walker = New-Object PSObject | Add-Member -PassThru ScriptMethod GetParent { 'parent' }
@@ -407,19 +407,34 @@ test('only the rows to check are asked for their words: on screen, or one screen
       $o = New-Object PSObject -Property @{ i = $i; hidden = $hidden; at = (New-Object System.Windows.Rect $x, $y, 800, 40) }
       $o | Add-Member ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::IsOffscreenProperty) { $this.hidden } elseif ($p -eq $A::BoundingRectangleProperty) { $this.at } else { throw 'its words came unasked' } }
       $o | Add-Member -PassThru ScriptMethod GetUpdatedCache { param($c)
-        [void]$asked.Add($this.i)
-        $w = New-Object PSObject -Property @{ i = $this.i; at = (New-Object System.Windows.Rect $this.at.X, ($this.at.Y + $moveBy), 800, 40) }
+        [void]$asked.Add($this.i); $script:moveBy += $step
+        $w = New-Object PSObject -Property @{ i = $(if ($asked.Count -gt $swapAt) { $this.i + 1 } else { $this.i }); at = (New-Object System.Windows.Rect $this.at.X, ($this.at.Y + $moveBy + $(if ($this.i -eq $jumps) { 1040 } else { 0 })), 800, 40) }
         $w | Add-Member -PassThru ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::BoundingRectangleProperty) { $this.at } else { "Sender $($this.i), a subject and a preview" } } }
     }
     $r = New-Object System.Windows.Rect 0, 80, 1024, 640; $scrollEl = $null; $lastDy = 0
     # 200 rows of one list, 14 of them in view, and another list (a folder's) hidden beside it.
-    $rows = @(0..199 | ForEach-Object { $y = 144 + ($_ - 60) * 40; Row $_ 184 $y ($y -lt 144 -or $y -ge 704) }) + @(0..9 | ForEach-Object { Row (900 + $_) 10 (704 + $_ * 40) $true })
+    function Rows($at) { @(0..199 | ForEach-Object { $y = 144 + ($_ - 60) * 40 + $at; Row $_ 184 $y ($y -lt 144 -or $y -ge 704) }) + @(0..9 | ForEach-Object { Row (900 + $_) 10 (704 + $_ * 40) $true }) }
+    $rows = Rows 0
     ${loops}
     "$($list.Count) $($ahead.Count) $(($asked | Measure-Object -Minimum).Minimum)-$(($asked | Measure-Object -Maximum).Maximum) $($asked.Count) $torn"
-    $asked.Clear(); $moveBy = 100
+    # The next reads, with the list on its way: 80 px further on when the places are asked, and 5 more at every row after that.
+    Known (@($list) + @($ahead)) 0
+    function Again { $script:asked.Clear(); $script:moveBy = 0; $script:lastDy = 0 }
+    $rows = Rows -80; $step = -5; Again
     ${loops}
-    "$($asked.Count) $torn"`);
-  assert.deepEqual(out, ['14 28 46-87 42 False', '1 True'], '14 in view and 14 each way of 210; a row that has moved since its place was asked ends the read');
+    "$($asked.Count) $torn $(Matched (@($list) + @($ahead)))"
+    $jumps = 70; Again
+    ${loops}
+    "$torn"
+    $jumps = -1; $swapAt = 30; Again
+    ${loops}
+    "$($asked.Count) $torn"
+    $swapAt = 999; $step = 0; Again
+    foreach ($q in $rows) { if ($q.i -ge 66) { $q.at = New-Object System.Windows.Rect $q.at.X, ($q.at.Y - 16), 800, 40 } }
+    ${loops}
+    "$torn [$(Matched (@($list) + @($ahead)))]"`);
+  assert.deepEqual(out, ['14 28 46-87 42 False', '43 False -80', 'True', '43 True', 'False []'],
+    '14 in view and 14 each way of 210; a list on its way is placed by its messages; a row given another message, messages changed halfway, and places of two moments are not');
   assert.doesNotMatch(script, /\$rowCache\.Add\(\$A::NameProperty\)/);
   assert.match(script, /if \(\$torn\) \{ \$at = \$null \}\n/, 'and such a read is not used');
 });
@@ -477,15 +492,15 @@ test('results: only links in view, or in the results\' column up to one screen a
   const out = reader(`
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
     $A = [System.Windows.Automation.AutomationElement]; $VP = [System.Windows.Automation.ValuePattern]
-    $asked = New-Object System.Collections.ArrayList; $linkCache = 'address and words'; $hidden = @{}
-    ${fn('Column')}${fn('Next')}
+    $asked = New-Object System.Collections.ArrayList; $linkCache = 'address and words'; $hidden = @{}; $moveBy = 0; $step = 0
+    ${fn('Column')}${fn('Next')}${fn('Matched')}${fn('Known')}
     function Resting { $true }; function BarBottom { 80 }; function Covered { $false }; function TitleReach { 200 }
     function Link($i, $x, $y) {
       $o = New-Object PSObject -Property @{ i = $i; hidden = ($y -lt 60 -or $y -ge 680); at = (New-Object System.Windows.Rect $x, $y, 300, 27) }
       $o | Add-Member ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::IsOffscreenProperty) { $this.hidden } elseif ($p -eq $A::BoundingRectangleProperty) { $this.at } else { throw 'its address or words came unasked' } }
       $o | Add-Member -PassThru ScriptMethod GetUpdatedCache { param($c)
-        [void]$asked.Add($this.i)
-        New-Object PSObject -Property @{ i = $this.i; at = $this.at } | Add-Member -PassThru ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::BoundingRectangleProperty) { $this.at } elseif ($p -eq $VP::ValueProperty) { "https://site$($this.i).example/" } else { "Title $($this.i)" } } }
+        [void]$asked.Add($this.i); $script:moveBy += $step
+        New-Object PSObject -Property @{ i = $this.i; at = (New-Object System.Windows.Rect $this.at.X, ($this.at.Y + $moveBy), 300, 27) } | Add-Member -PassThru ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::BoundingRectangleProperty) { $this.at } elseif ($p -eq $VP::ValueProperty) { "https://site$($this.i).example/" } else { "Title $($this.i)" } } }
     }
     $r = New-Object System.Windows.Rect 0, 80, 1024, 600; $sw = [Diagnostics.Stopwatch]::StartNew()
     # A result every 100 px down a long page, 6 of them in view; a rail and a hidden menu at another left edge.
@@ -493,7 +508,14 @@ test('results: only links in view, or in the results\' column up to one screen a
     ${loops}
     "$(($list | ForEach-Object { $_.u -replace '\\D' }) -join ',') | $(($ahead | ForEach-Object { $_.u -replace '\\D' }) -join ',')"
     "$($asked -join ',')"
-    "$($fn) $(@($ahead | Where-Object { $_.a -eq 1 -and $_.n -and $_.tw -eq 200 }).Count)"`);
+    "$($fn) $(@($ahead | Where-Object { $_.a -eq 1 -and $_.n -and $_.tw -eq 200 }).Count)"
+    # The next read, with the page on its way: 60 px further on when the places are asked, and 5 more at every link after that.
+    Known (@($list) + @($ahead)) 0 'u'
+    $found = @(0..59 | ForEach-Object { Link $_ 88 (40 + ($_ - 30) * 100) }); $step = -5
+    ${loops}
+    "$(Matched (@($list) + @($ahead)) 'u') $(($list | ForEach-Object { $_.y }) -join ',')"`);
+  assert.equal(out.pop(), '-60 140,240,340,440,540,640', 'placed by its results, each where it was with all the others');
+  assert.match(script, /if \(\$null -eq \$at -and \$column\.Count\) \{ \$at = Matched .* 'u' \}/, 'where the link that is followed has moved during the read');
   assert.deepEqual(out, ['30,31,32,33,34,35 | 24,25,26,27,28,29,36,37,38,39,40,41', '30,31,32,33,34,35,24,25,26,27,28,29,36,37,38,39,40,41', 'Title 33 12'],
     'those in view first, six above and six below of 65, and the page is followed by one in view');
   assert.doesNotMatch(script, /\$cache\.Add\(\$(VP|A)::(Value|Name)Property\)/);
@@ -848,7 +870,7 @@ test('a read at rest puts the count right, one in mid scroll does not, and nothi
     $sw = [Diagnostics.Stopwatch]::StartNew(); $r = New-Object PSObject -Property @{ X = 0; Y = 80; Left = 0; Right = 1000; Top = 80; Bottom = 680; Width = 1000; Height = 600 }
     $list = New-Object System.Collections.ArrayList; $ahead = @(); $column = @(); $top = 80; $box = $null; $fb = $null; $torn = $false; $url = 'x'; $room = $null
     function PageAt { -300 }; function AnchorDy { 0 }; function Resting { $standing }; function SameAgain { }
-    ${fn('Ahead')}
+    ${fn('Ahead')}${fn('Known')}
     ${run(results)}
     ${run(mail)}
     function Reset {
@@ -1049,5 +1071,5 @@ test('on a page at rest nothing is worked out that cannot have changed', WINDOWS
     $column = @(@{ x = 10 }); $ahead = New-Object System.Collections.ArrayList; $script:asked = 0
 ${loop}
     "$($ahead.Count) of $($off.Count), calls $script:asked"`);
-  assert.deepEqual(out, ['4 of 20, calls 8'], 'the links of other columns cost no call; those of the results\' own are asked as before');
+  assert.deepEqual(out, ['4 of 20, calls 4'], 'the links of other columns cost no call; those of the results\' own are asked as before');
 });
