@@ -290,7 +290,11 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
     # A header of 105 that goes away with the page, and nothing found where it was at rest.
     New 105; Look 0 105 105; Look 40 65 105; Wait; Look 80 25 105; Top 'half way'; Look 120 0 105; Look 140 0 105; Wait; Look 150 0 105; Top 'past it'
     [Glide]::Up(); Look 140 0 105; Top 'no bar to come back'
-    New 105; [Glide]::Rests(0); Look 500 0 0; Top 'at rest, none'`);
+    New 105; [Glide]::Rests(0); Look 500 0 0; Top 'at rest, none'
+    # The bar let up after a jump, and found again by a read at rest that has nothing else to say.
+    New 64; Look 100 64 64; Look 110 64 64; Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; 'again'; [Glide]::Rests(144)`);
+  assert.equal(out.slice(out.indexOf('again') + 1).join(), '{"px":{"top":144}}', 'a bar found at rest is told at once');
+  out.splice(out.indexOf('again'));
   const said = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px).filter((p) => p.dy === undefined);
   assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['stands 64', 'slides away 64', 'gone 0', 'a wheel up 64', 'comes back 64', 'back 64', 'up by touch 64', 'none came 0', 'not again 0',
     'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'a torn copy 73', 'a taller one 100', 'half way 105', 'past it 0', 'no bar to come back 0', 'at rest, none -81']);

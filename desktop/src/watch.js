@@ -344,7 +344,9 @@ public class Glide {
     int was = Top; keep = stays; lowAt = Environment.TickCount | 1; SayTop(was);
   }
   // Told by the browser at rest: the bar ends here, or there is none on the screen (0).
-  public static void Rests(int bottom) { keep = bottom; lowAt = 0; headAt = Total; }
+  // Said at once: the read that found it says nothing where the results stand as before, and the first pixels of the next
+  // scroll were not cut (2 pictures in run 52022376772, 1 in 52022415283).
+  public static void Rests(int bottom) { int was = Top; keep = bottom; lowAt = 0; headAt = Total; SayTop(was); }
   static void Hold(int rows) {
     int row = atY + rows;
     // It stood twice at the same height, or as tall as the page's own header.
