@@ -29,7 +29,7 @@ const SOURCES = [
 const HONEST = new Set(['e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855']);   // the empty file
 // Not part of a longer hex string, and not part of an address.
 const HASH = /(?<![\w/=.-])[a-f0-9]{64}(?![\w/])/gi;
-const SAID_HONEST = /\b(legit(imate)?|benign|clean|goodware|not malicious|false positive|vulnerable|revocation|revoked|signed)\b/i;
+const SAID_HONEST = /\b(legit(imate)?|benign|clean|goodware|not malicious|false positive|vulnerable|revocation|revoked|uninstaller|lockhunter\w*|\w*scanner\w*|signed)\b/i;
 
 function hashesIn(source, file, text) {
   const out = [];
