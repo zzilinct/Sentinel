@@ -200,6 +200,17 @@ async function main() {
       const m = await follow(page, 8000, null, true);
       console.log(`INFO  the app alone, ${what} titles, the pointer moving: ${m.log.filter((x) => x.app < x.rows).length} times without all its marks in 8 s`);
     }
+    // A window made narrower where the results stay in place: the marks were cleared and never came back (run 52011231244).
+    await goto(browser, page.id, pages[0][1]);
+    const { windowId } = await browser.send('Browser.getWindowForTarget', {}, page.id);
+    const size = (bounds) => browser.send('Browser.setWindowBounds', { windowId, bounds });
+    await size({ windowState: 'normal' }); await size({ left: 0, top: 0, width: 1000, height: 700 });
+    const wide = await follow(page, 20000, steady());
+    await sleep(4000);
+    await size({ width: 900 });
+    const slim = await follow(page, 10000);
+    result('the app alone, the window made narrower and the results still in place: the marks come back', wide.end.app > 4 && slim.end.app + slim.end.cut === slim.end.of && slim.end.of > 4, { before: wide.log, log: slim.log });
+    await front(chrome, page);
     await set({ enabled: true });
 
     // Two profiles, one address: another Chrome without the add-on comes to the front.

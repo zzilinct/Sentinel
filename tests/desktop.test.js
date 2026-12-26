@@ -1085,6 +1085,31 @@ test('how far a title reaches: the end of its own line, asked of the browser onc
   } finally { fs.rmSync(file, { force: true }); }
 });
 
+test('the page area changed and the results did not move: the marks, cleared with the old area, are sent again', { skip: process.platform !== 'win32' }, () => {
+  const s = watch._test.SCRIPT.replace(/\r\n/g, '\n');
+  const from = s.indexOf('  $winKey = "'), part = s.slice(from, s.indexOf('  # A title that turns into a checkout', from));
+  assert.ok(from > 0 && part.includes('Write-Output'));
+  const ps = `
+    Add-Type 'public static class Glide { public static void NewPage(bool search) { } }'
+    $h = 1; $isPrivate = $false; $fname = 'chrome'; $url = 'x'; $search = 'y'; $lastWin = ''; $out = @()
+    foreach ($w in 1024, 1024, 1000) {
+      $r = New-Object psobject -Property @{ X = 0; Y = 87; Width = $w; Height = 633 }
+      $told = @(. {
+${part}
+})
+      $out += "$($told.Count):$lastLinks"
+      $lastLinks = 'as read'
+    }
+    $out -join ','`;
+  const file = path.join(os.tmpdir(), `sentinel-window-check-${process.pid}.ps1`);
+  fs.writeFileSync(file, ps, 'utf8');
+  try {
+    const r = require('child_process').spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', file], { encoding: 'utf8', timeout: 60000, windowsHide: true });
+    // A read is only sent when it differs from the last one: a changed area forgets that one, an unchanged area does not.
+    assert.equal(r.stdout.trim(), '1:,0:as read,1:', r.stderr);
+  } finally { fs.rmSync(file, { force: true }); }
+});
+
 test('the reader is PowerShell without a mistake in it', { skip: process.platform !== 'win32' }, () => {
   const file = path.join(os.tmpdir(), `sentinel-reader-parse-${process.pid}.txt`);
   fs.writeFileSync(file, watch._test.SCRIPT, 'utf8');
