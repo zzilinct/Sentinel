@@ -25,17 +25,20 @@ const END_BYTES = 8 * 1024 * 1024;
 const EICAR_SHA256 = '275a021bbfb6489e54d471899f7db9d1663fc695ec2fe2a2c4538aabf651fd0f';
 const EICAR_MARKER = ['EICAR', '-STANDARD-ANTIVIRUS-TEST-FILE!'].join('');
 
-// The server looks hashes up in its database; the desktop app passes its own lookup.
+// The server looks hashes up in its database; the desktop app passes its own lookup. A lookup answers with the entry,
+// with null when the file is not on the list, and with undefined when nothing was compared (no list, or no hash).
 let defaultLookup = null;
 function dbLookup(sha) {
   if (!defaultLookup) {
     const { db } = require('../db');
     const stmt = db.prepare('SELECT threat, name, source FROM file_hashes WHERE sha256 = ?');
-    defaultLookup = (h) => stmt.get(h) || null;
+    const { hasFiles } = require('./feeds');
+    defaultLookup = (h) => stmt.get(h) || (h && hasFiles() ? null : undefined);
   }
   return defaultLookup(sha);
 }
 
+const NOT_ON_LIST = 'Not on the list of known harmful files';
 const fail = (points, detail) => ({ status: 'fail', points, detail });
 const warn = (points, detail) => ({ status: 'warn', points, detail });
 const pass = (detail) => ({ status: 'pass', points: 0, detail });
@@ -163,7 +166,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
     evidence[known.threat] = `Known ${known.threat}: ${known.name || 'malicious file'}`;
     add('F01', known.threat, 'File is not a known malicious sample', fail(100, `SHA-256 matches ${known.name || 'a known sample'} (${known.source})`));
   } else {
-    add('F01', 'virus', 'File is not a known malicious sample', pass('Hash not in any threat list'));
+    add('F01', 'virus', 'File is not a known malicious sample', known === null ? pass(NOT_ON_LIST) : skip('Not compared with the list of known harmful files'));
   }
 
   // F02 - EICAR signature inside the content (e.g. wrapped in another file)
@@ -395,4 +398,4 @@ function scanPath(file, name, { lookupHash, lookupEntryHash } = {}) {
   } finally { fs.closeSync(fd); }
 }
 
-module.exports = { scanFile, scanPath, MAX_FILE_BYTES, END_BYTES };
+module.exports = { NOT_ON_LIST, scanFile, scanPath, MAX_FILE_BYTES, END_BYTES };

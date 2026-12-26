@@ -312,8 +312,16 @@ CloseCard
 
 # The same for a person signed in on the Free plan (everything above ran with nobody signed in): an account made here,
 # signed in and paired the way the app's own pages do it.
-$who = [string](Cdp '127.0.0.1:4782' "(async () => { const post = async (p, b) => { const r = await fetch('/api/v1/auth/' + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return r.json(); }; const email = 'runner' + Date.now() + '@example.com', password = 'Kiln-' + crypto.randomUUID(); await post('signup', { email, password, firstName: 'Runner', ageConfirmed: true, termsAccepted: true }); await post('login', { email, password, staySignedIn: true }); const t = await post('client-token', { client: 'desktop' }); await window.sentinelDesktop.setToken(t.token, t.user.id); const i = await window.sentinelDesktop.info(); const paid = await fetch('/api/v1/live/file-hash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sha256: 'a'.repeat(64) }) }); return t.user.plan + ' ' + (i.pairedUserId === t.user.id) + ' ' + paid.status; })()").value
-Check 'signed-in-on-free' ($who -eq 'free True 403' -or $who -eq 'free true 403') "plan, paired, answer of the paid download lookup: $who"
+$who = [string](Cdp '127.0.0.1:4782' "(async () => { const post = async (p, b) => { const r = await fetch('/api/v1/auth/' + p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(b) }); return r.json(); }; const email = 'runner' + Date.now() + '@example.com', password = 'Kiln-' + crypto.randomUUID(); await post('signup', { email, password, firstName: 'Runner', ageConfirmed: true, termsAccepted: true }); await post('login', { email, password, staySignedIn: true }); const t = await post('client-token', { client: 'desktop' }); await window.sentinelDesktop.setToken(t.token, t.user.id); const i = await window.sentinelDesktop.info(); const list = await fetch('/api/v1/live/file-hash', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ sha256: 'a'.repeat(64) }) }); return t.user.plan + ' ' + (i.pairedUserId === t.user.id) + ' ' + list.status; })()").value
+Check 'signed-in-on-free' ($who -eq 'free true 200') "plan, paired, answer of the lookup for new files: $who"
+# A new file that nobody opens: Defense compares it with the list on Free too, and moves a known one to quarantine.
+$made = Join-Path $work 'free\made.exe'; Variant $made 'free-file'; Bad $made
+$p = Join-Path $downloads 'Free new file.exe'; Copy-Item $made $p
+$moved = Until 60 { @(Ledger | Where-Object { $_.path -eq $p -and $_.quarantined }).Count -gt 0 }
+$e = Ledger | Where-Object { $_.path -eq $p } | Select-Object -First 1
+Check 'new-file-on-free' ($moved -and -not (Test-Path $p) -and $e.how -eq 'arrived' -and $e.badge -eq 'red') "moved to quarantine: $moved; how '$($e.how)', $($e.label), $($e.reason)"
+$q = Join-Path $downloads 'Free harmless file.exe'; Variant $q 'free-harmless'; Start-Sleep 20
+Check 'harmless-new-file-on-free' (Test-Path $q) "a new file that is not on the list was left where it is: $(Test-Path $q)"
 $p = Join-Path $work 'free\free-plan.exe'; Variant $p 'free'; Bad $p
 Start-Process $p -ArgumentList "$logs\free.log", '60'
 [void](Stopped 'on-free-plan' $p "$logs\free.log" 3000); CloseCard

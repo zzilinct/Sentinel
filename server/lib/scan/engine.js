@@ -28,7 +28,7 @@ const mySites = require('./mysites');
 const { scanFile, MAX_FILE_BYTES } = require('./filescan');
 const { analyzeEmail, markHost, ATTACHMENT_LIMIT, NAME_LIMIT } = require('./email');
 const { THREATS, LABELS, FILE_LABELS, SEVERITY, score, evidenceFrom, trustedChecks, tallyOf, reasonsOf: checkReasons } = require('./verdict');
-const { plainFor, cluesOf, withPlain, researchGaps, listGaps, noResearchHere, unreadableFile, pageOpened, coverage } = require('./plain');
+const { plainFor, cluesOf, withPlain, researchGaps, listGaps, noResearchHere, unreadableFile, noFileList, pageOpened, coverage } = require('./plain');
 
 // Each reason also in the plain words a person reads (plain.js), for the tip beside a mark; `text` stays the detail.
 // Here, not in verdict.js, so the website's in-browser check does not carry every sentence.
@@ -458,6 +458,8 @@ async function scanEmail(mail, opts = {}) {
 
 function scanUpload(buffer, name, opts = {}) {
   const report = scanFile(buffer, name);
+  const gaps = report.archive?.complete === false ? [unreadableFile()] : [];
+  if (!feeds.hasFiles()) gaps.push(noFileList());
   const checks = withPlain(report.checks);
   const known = Boolean(report.evidence.virus || report.evidence.malware);
   const { threats } = score(checks, { known, matches: known ? [{}] : [] }, { scam: null, ...report.evidence });
@@ -473,10 +475,10 @@ function scanUpload(buffer, name, opts = {}) {
     file: { name: report.name, sha256: report.sha256, size: report.size, type: report.type,
       ...(report.archive && { archive: report.archive }) },
     threats: { scam: null, virus: threats.virus, malware: threats.malware },
-    overall: { level: worst.level, badge: worst.badge, label: !worst.badge && report.archive?.complete === false ? 'Partly checked' : worst.label },
+    overall: { level: worst.level, badge: worst.badge, label: !worst.badge && gaps.length ? 'Partly checked' : worst.label },
     reasons: reasonsOf(checks),
     clues: cluesOf(checks),
-    coverage: coverage(report.archive?.complete === false ? [unreadableFile()] : []),
+    coverage: coverage(gaps),
     checklist: {
       total: checks.length,
       failed: checks.filter((c) => c.status === 'fail').length,
