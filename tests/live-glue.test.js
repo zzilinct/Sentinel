@@ -242,6 +242,49 @@ test('the band the page is followed by ends where the shortest title does: none 
   assert.match(script, /if \(-not \$banded\) \{ \$strip = 160 \}\n[\s\S]{0,300}\$strip = Strip \(@\(\$list\) \+ @\(\$ahead\)\) \$bx \$strip\n\s*try \{ \[Glide\]::Region\(\$bx, \$by, \[int\]\[Math\]::Min\(\$strip, /);
 });
 
+test('nothing of ours over the bar: the marks are cut at once where the bar can be, and let up late', WINDOWS, () => {
+  const out = reader(`
+    $n = [Reflection.BindingFlags]'NonPublic,Static'; $r = New-Object Random 7
+    $page = [int[]](1..4000 | ForEach-Object { if (($_ % 23) -lt 14) { 140000 + $r.Next(0, 60000) } else { 204000 } })
+    $head = [int[]](1..200 | ForEach-Object { 100000 + $r.Next(0, 90000) })
+    # The page at $y, with the last $high rows of a bar $tall rows high over its top.
+    function Look($y, $high, $tall) {
+      $a = [int[]]$page[$y..($y + 634)]; for ($i = 0; $i -lt $high; $i++) { $a[$i] = $head[$tall - $high + $i] }
+      [Glide]::Look($a, 10, 80)
+    }
+    function Top($what) { "$what $([Glide]::Top - 80)" }
+    function New($bottom) { [Glide]::NewPage($true); [Glide].GetMethod('Anew', $n).Invoke($null, @()); [Glide]::Whole(80 + $bottom); [Glide]::Rests(80 + $bottom) }
+    function Wait { Start-Sleep -Milliseconds 320 }
+    [Glide]::Poke(60000)
+    # A bar of 64 that hides on the way down and comes back on the way up.
+    New 64; Look 100 64 64; Look 110 64 64; Top 'stands'
+    Look 130 40 64; Look 150 10 64; Look 170 4 64; Top 'slides away'
+    Wait; Look 190 0 64; Look 210 0 64; Top 'gone'
+    [Glide]::Up(); Top 'a wheel up'
+    Look 200 13 64; Look 190 34 64; Top 'comes back'; Look 180 64 64; Look 170 64 64; Wait; Look 160 64 64; Top 'back'
+    Look 180 0 64; Look 200 0 64; Wait; Look 220 0 64; Look 200 0 64; Top 'up by touch'
+    Wait; Look 190 0 64; Top 'none came'; [Glide]::Up(); Look 180 0 64; Top 'not again'
+    # A header of 139 that goes up with the page until its last 73 stay.
+    New 139; Look 0 139 139; Look 20 119 139; Look 50 89 139; Top 'a header that may stick'
+    Look 80 73 139; Look 100 73 139; Look 120 73 139; Top 'stuck'; Look 119 0 139; Look 121 0 139; Top 'a wrong word'
+    # A header of 105 that goes away with the page, and nothing found where it was at rest.
+    New 105; Look 0 105 105; Look 40 65 105; Wait; Look 80 25 105; Top 'half way'; Look 120 0 105; Look 140 0 105; Wait; Look 150 0 105; Top 'past it'
+    [Glide]::Up(); Look 140 0 105; Top 'no bar to come back'
+    New 105; [Glide]::Rests(0); Look 500 0 0; Top 'at rest, none'`);
+  const said = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px).filter((p) => p.dy === undefined);
+  assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['stands 64', 'slides away 64', 'gone 0', 'a wheel up 64', 'comes back 64', 'back 64', 'up by touch 64', 'none came 0', 'not again 0',
+    'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'half way 105', 'past it 0', 'no bar to come back 0', 'at rest, none -81']);
+  assert.ok(said.some((p) => p.top === 144) && said.some((p) => p.top === 80), 'and the overlay is told without waiting for the page to move');
+});
+
+test('the overlay cuts the marks where it is told, also when the page has not moved', () => {
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, clip: { top: 0, bottom: 500 }, marks: [{ k: 'a', x: 40, y: 30, w: 300, h: 26, tw: 100, badge: null, kind: 'scam', label: '', reason: '' }] });
+  o.send('overlay:px', { dy: NaN, p: null, t: null, lone: false, top: 64 });
+  assert.match(o.clip(), /^inset\(64px /);
+  assert.equal(o.stepAside(), false);
+});
+
 test('a read that puts a jump right and makes the band narrower leaves no doubt behind', WINDOWS, () => {
   const out = reader(`
     $n = [Reflection.BindingFlags]'NonPublic,Static'; $r = New-Object Random 7
@@ -275,7 +318,7 @@ test('a copy whose upper part is of another picture does not make the bar taller
   assert.deepEqual(out, ['-1 -1 73', '110', '73'], 'torn, the one after it, a whole one; a taller bar; none known yet');
 });
 
-test('a bar that comes counts at once, one that goes when two copies say so, and each movement carries the edge', WINDOWS, () => {
+test('a bar that comes counts at once, one that goes 0.3 s after the pixels say so, and each movement carries the edge', WINDOWS, () => {
   const out = reader(`
     $r = New-Object Random 7
     $page = [int[]](1..2400 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
@@ -286,15 +329,17 @@ test('a bar that comes counts at once, one that goes when two copies say so, and
     [Glide]::Look((At 140 $true), 10, 80); [Glide]::Look((At 180 $true), 10, 80); [Glide]::Top
     [Glide]::Look((At 150 $false), 10, 80); 'one: ' + [Glide]::Top
     [Glide]::Look((At 120 $false), 10, 80); [Glide]::Look((At 100 $false), 10, 80); 'two: ' + [Glide]::Top
+    Start-Sleep -Milliseconds 320; [Glide]::Look((At 80 $false), 10, 80); 'late: ' + [Glide]::Top
     [Glide]::NewPage($false); [Glide]::Look((At 140 $true), 10, 80); [Glide]::Top`);
-  const px = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px.top);
+  const px = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px).filter((p) => p.dy !== undefined).map((p) => p.top);
   const said = out.filter((l) => !l.startsWith('{'));
   assert.equal(said[0], '-1');
   assert.ok(Math.abs(said[1] - 150) <= 2, said[1]);
   // The synthetic bar's last rows can look like the page's by chance: a few rows either way.
   assert.ok(Math.abs(Number(said[2].slice(5)) - 150) <= 4, said[2]);
-  assert.equal(said[3], 'two: 80');
-  assert.equal(said[4], '-1', 'a message list has its own box');
+  assert.ok(Math.abs(Number(said[3].slice(5)) - 150) <= 4, said[3]);
+  assert.equal(said[4], 'late: 80');
+  assert.equal(said[5], '-1', 'a message list has its own box');
   assert.equal(String(px[1]), said[1]);
   assert.equal(px[px.length - 1], undefined);
 });
@@ -587,17 +632,18 @@ test('a result that has just left the view keeps its mark for the way back, unle
   assert.equal(read(null, 0), 2, 'while it scrolls, the next read at rest will tell');
 });
 
-test('a bar that slides back in counts as whole from its first picture, and goes as before', WINDOWS, () => {
+test('a bar that slides back in counts as whole from its first picture, and goes 0.3 s after the first word of it', WINDOWS, () => {
   const out = reader(`
+    function Late { Start-Sleep -Milliseconds 320; [Glide].GetMethod('LetUp', [Reflection.BindingFlags]'NonPublic,Static').Invoke($null, @()); [Glide]::Top }
     [Glide]::NewPage($true)
     function See($rows) { (@($rows) | ForEach-Object { [Glide]::Learn($_, $false, $true); [Glide]::Top }) -join ' ' }
     See 64, 64
-    See 40, 12, 0, 0
+    See 40, 12, 0, 0; Late
     See 24, 43, 54, 60, 58
-    See 0, 0
+    See 0, 0; Late
     [Glide]::NewPage($true)
-    See 24, 43`);
-  assert.deepEqual(out, ['64 64', '64 12 12 0', '64 64 64 64 64', '64 0', '24 43'], 'nothing is guessed on a page whose bar has not been seen whole');
+    See 24, 43`).filter((l) => !l.startsWith('{'));
+  assert.deepEqual(out, ['64 64', '64 64 64 64', '0', '64 64 64 64 64', '64 64', '0', '24 43'], 'nothing is guessed on a page whose bar has not been seen whole');
 });
 
 test('the rows the search box stands in are never copied, and say nothing about the bar around them', WINDOWS, () => {
@@ -647,7 +693,7 @@ test('a header that shrinks to a bar is only as tall as it still is, and its edg
   // Blank rows of the page just under it can pass for its own; its line can look like the page's text (one row too few).
   assert.ok(out[0].split(' ').every((e) => e >= 72 && e <= 80), out[0]);
   assert.deepEqual(out.slice(1), ['153', '153'], 'not 219, where it ended at the page\'s top');
-  assert.match(script, /-and \$bar\.Bottom -gt \$r\.Top -and \$bar\.Bottom -le \$third\) \{ \$low = \[int\]\$bar\.Bottom; \[Glide\]::Whole\(\$low\) \}/, 'and it is asked again where its top has gone');
+  assert.match(script, /-and \$bar\.Bottom -gt \$r\.Top -and \$bar\.Bottom -le \$third\) \{ \$low = \[int\]\$bar\.Bottom; \[Glide\]::Whole\(\$low\); \[Glide\]::Rests\(\$low\) \}/, 'and it is asked again where its top has gone');
 });
 
 test('a search box the page draws again is looked for again, and its whole bar is left out until it is found', WINDOWS, () => {
@@ -683,7 +729,7 @@ test('a search box the page draws again is looked for again, and its whole bar i
     # The pixels cannot see a bar that is left out: it counts as standing.
     [Glide]::NewPage($true); [Glide].GetField('atY', $n).SetValue($null, 80); [Glide].GetField('hole1', $n).SetValue($null, 73)
     [Glide]::Learn(73, $false, $false)
-    foreach ($whole in $true, $false) { [Glide].GetField('holeBar', $n).SetValue($null, $whole); [Glide]::Learn(0, $false, $false); [Glide]::Learn(0, $false, $false); "$([Glide]::Top)" }`);
+    foreach ($whole in $true, $false) { [Glide].GetField('holeBar', $n).SetValue($null, $whole); [Glide]::Learn(0, $false, $false); [Glide]::Learn(0, $false, $false); Start-Sleep -Milliseconds 320; [Glide].GetMethod('LetUp', $n).Invoke($null, @()); "$([Glide]::Top)" }`).filter((l) => !l.startsWith('{'));
   assert.deepEqual(out, [
     'found: 153 94 138 False 1', 'again: 153 94 138 False 1',
     'drawn again, not there yet: 153 80 153 True 2 again at 1450', 'the browser is busy: 153 80 153 True 3 again at 1450', 'there: 153 90 134 False 4',

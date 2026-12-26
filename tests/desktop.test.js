@@ -876,7 +876,7 @@ test('marks move with the wheel the moment it turns, and only while there are ma
   // A full read waits for the browser's positions to catch up with the movement the pixels saw.
   assert.ok(s.includes('if ([Environment]::TickCount - [Glide]::LastMove -lt 700 -and ($owed -or [Glide]::Unsure -or [Math]::Abs($readP + $lastDy - [Glide]::Total) -gt 2)) {'));
   assert.ok(s.includes('p[i] = s;'), 'each row of the band is reduced to one brightness number');
-  assert.match((read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js')), /api\.on\('overlay:px', function \(p\) \{ if \(current\.length && p && typeof p\.p === 'number'\) onPixels\(p\); \}\);/);
+  assert.match((read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js')), /api\.on\('overlay:px', function \(p\) \{\s+if \(p && clip && typeof p\.top === 'number'\) setClip\([^\n]*\s+if \(current\.length && p && typeof p\.p === 'number'\) onPixels\(p\);\s+\}\);/);
   const html = (read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js'));
   assert.match(html, /api\.on\('overlay:wheel', function \(p\) \{ if \(current\.length && p\) onWheel\(p\); \}\);/);
   assert.match(html, /perNotch = perNotch \* 0\.5 \+ each \* 0\.5/, 'how far a notch moves this browser is learned from its scrolls');
