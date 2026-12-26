@@ -1,27 +1,28 @@
 {
-  "version": "1.23.4",
+  "version": "1.23.5",
   "model": "Argus",
-  "summary": "Marks come sooner in fast scrolls, and age no longer clears a doubtful site",
+  "summary": "Marks stay when the window changes size, and Page Down keeps them on screen",
   "groups": [
     {
       "title": "Live scanning",
       "items": [
-        "In a very fast scroll, new emails get their marks sooner.",
-        "In Firefox, marks no longer go missing because the top of the page was misread.",
-        "When a page removes its search bar, the marks near the top come back sooner.",
-        "After a quick scroll up, down and a jump, marks no longer use an old position."
+        "Making the browser window narrower no longer removes the marks.",
+        "After a Page Down, marks come back sooner.",
+        "Marks no longer keep blinking beside very short titles while the mouse moves.",
+        "The first result no longer loses its mark when a page redraws itself.",
+        "A page left open uses a little less of the processor."
       ]
     },
     {
-      "title": "Scam checks",
+      "title": "Browser add-on 1.6.1",
       "items": [
-        "In a delicate scan, a site that has been registered for years no longer loses its warning when there is a second sign of a scam. Its age can still lower the warning."
+        "When the add-on is switched off or removed while Sentinel runs, its marks stay until Sentinel's own are back. The add-on has to be installed again by hand to get this."
       ]
     },
     {
-      "title": "App",
+      "title": "Privacy page",
       "items": [
-        "An error that could be written to the log while Sentinel closes is handled."
+        "It now says that Sentinel asks the browser what is at the middle of the page after a scroll. The answer is not kept or sent."
       ]
     }
   ]

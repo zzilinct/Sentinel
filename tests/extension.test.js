@@ -260,7 +260,7 @@ test('an inbox first opened in a background tab is checked once the person looks
     setTimeout: (f) => { timers.push(f); return timers.length; },
     clearTimeout: () => {},
     SentinelStore: { get: async (defaults) => ({ ...defaults, emailProtection: true }) },
-    chrome: { storage: { onChanged: { addListener() {} } }, runtime: { sendMessage: async (m) => { sent.push(m.type); return { ok: true, results: [] }; } } }
+    chrome: { storage: { onChanged: { addListener() {} } }, runtime: { id: 'companion', sendMessage: async (m) => { sent.push(m.type); return { ok: true, results: [] }; } } }
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
