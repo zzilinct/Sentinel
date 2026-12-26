@@ -148,10 +148,19 @@ function brandIn(text, { asName = false } = {}) {
   })) || null;
 }
 
+// What each check looks at. A message that came without it (an inbox row has no address, links or attachments; a blank
+// email has no text) gave the check nothing to look at: it is skipped, never passed. A finding always stands.
+const READS = {
+  E01: 'address', E04: 'address', E18: 'address', E05: 'subject', E08: 'body', E12: 'body', E10: 'links', E11: 'links', E29: 'links',
+  E13: 'attachments', E14: 'attachments', E15: 'attachments', E16: ['attachments', 'body'], E17: ['attachments', 'text'], E27: 'attachments',
+  E06: 'text', E07: 'text', E09: 'text', E19: 'text', E20: 'text', E21: 'text', E22: 'text', E23: 'text', E24: 'text', E25: 'text', E28: 'text', E32: 'text', E33: 'text', E34: 'text'
+};
+const NOTHING = { address: 'No sender address', subject: 'No subject', body: 'No text', text: 'No text', links: 'No links', attachments: 'No attachments' };
+
 /**
  * @param {object} mail
  * @param {{preview?: boolean}} [how] preview: what an inbox list shows (sender name, subject, a line of text), with
- *   no sender address and no links. Checks that need those are skipped, not guessed.
+ *   no sender address and no links. Checks that need those are skipped, not guessed (see READS).
  * @returns {{checks: object[], links: string[], sender: object}}
  */
 function analyzeEmail(mail, how = {}) {
@@ -179,7 +188,10 @@ function analyzeEmail(mail, how = {}) {
   const { attachments, attachmentsTruncated, attachmentNamesShortened } = attachmentList(mail);
   const checks = [];
   // `where` says where a finding is in the message (see span), asked only of a check that failed or warned.
+  const has = { address: from.domain, subject: subject.trim(), body: body.trim(), text: (subject + body).trim(), links: links.length, attachments: attachments.length };
   const add = (id, threat, title, result, where) => {
+    const gone = result.status === 'pass' && [READS[id] || []].flat().find((part) => !has[part]);
+    if (gone) result = skip(NOTHING[gone]);
     const marks = where && (result.status === 'fail' || result.status === 'warn') ? where() : [];
     checks.push({ id, threat, group: 'Email', title, ...result, ...(marks.length ? { marks } : {}) });
   };
@@ -275,7 +287,7 @@ function analyzeEmail(mail, how = {}) {
   const mismatched = links.map((l) => ({ l, m: shownVersusReal(l.text, String(l.href || '')) })).filter((x) => x.m);
   add('E10', 'scam', 'Links go where they say they go', mismatched.length
     ? fail(30, `Link text shows ${mismatched[0].m.shown} but opens ${mismatched[0].m.real}`)
-    : pass(links.length ? `${links.length} link(s) checked` : 'No links'), () => mismatched.flatMap((x) => linkAt(x.l)));
+    : pass(`${links.length} link(s) checked`), () => mismatched.flatMap((x) => linkAt(x.l)));
 
   const shortLinks = links.filter((l) => { const a = analyze(String(l.href || '')); return a && L.URL_SHORTENERS.has(a.registrable); });
   add('E11', 'scam', 'Links are not disguised with shorteners', shortLinks.length ? warn(12, `${shortLinks.length} shortened link(s)`) : pass('None'), () => shortLinks.flatMap(linkAt));
@@ -294,7 +306,7 @@ function analyzeEmail(mail, how = {}) {
   }
 
   const risky = attachments.filter((n) => { const x = n.toLowerCase().split('.'); return x.length > 1 && (L.EXECUTABLE_EXT.has(x.pop()) ); });
-  add('E13', 'virus', 'No program attachments', risky.length ? fail(45, `Attached program: ${risky[0]}`) : pass(attachments.length ? `No program extension among ${attachments.length} checked attachment name${attachments.length === 1 ? '' : 's'}` : 'No attachment names provided'), () => risky.flatMap(attachmentAt));
+  add('E13', 'virus', 'No program attachments', risky.length ? fail(45, `Attached program: ${risky[0]}`) : pass(`No program extension among ${attachments.length} checked attachment name${attachments.length === 1 ? '' : 's'}`), () => risky.flatMap(attachmentAt));
 
   const doubled = attachments.filter((n) => { const x = n.toLowerCase().split('.'); return x.length > 2 && L.DOC_EXT.has(x[x.length - 2]) && (L.EXECUTABLE_EXT.has(x[x.length - 1]) || L.ARCHIVE_EXT.has(x[x.length - 1])); });
   add('E14', 'virus', 'No disguised attachment names', doubled.length ? fail(50, `"${doubled[0]}" hides its real type`) : pass('No disguised extension found in the names checked'), () => doubled.flatMap(attachmentAt));

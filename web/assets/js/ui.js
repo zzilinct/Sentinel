@@ -205,8 +205,11 @@ window.UI = (() => {
     if (v.kind === 'email') return 'Nothing in this email raised a concern.';
     if (v.kind === 'file') return 'Nothing in this file raised a concern. A scan can still miss something brand new.';
     if (v.knowledge && v.knowledge.trusted) return 'This is a well-known site on Sentinel’s verified list.';
-    return v.researched ? 'Sentinel checked the address, the threat lists and the site itself, and nothing stood out.'
-      : 'Sentinel checked the address and the threat lists, and nothing stood out. It did not open the site.';
+    // Researched is not opened: the app asks the public registry and DNS, and leaves the page closed. Said only when they answered.
+    const records = v.research && (v.research.domainAgeDays != null || v.research.resolves != null);
+    return v.pageOpened ? 'Sentinel checked the address, the threat lists and the site itself, and nothing stood out.'
+      : records ? 'Sentinel checked the address, the threat lists and the site’s public records, and nothing stood out. It did not open the site.'
+        : 'Sentinel checked the address and the threat lists, and nothing stood out. It did not open the site.';
   }
 
   /** Verdict first: the words, the tone, and the one reason that matters most. Never a green that was not earned. */
@@ -232,8 +235,12 @@ window.UI = (() => {
 
   /** What could not be looked at, once, in calm words. A gap is never a finding: without a warning it says so. */
   function partlyLine(v, head) {
-    if (!partly(v) || v.override === 'allow') return '';
     const missing = (v.coverage && v.coverage.missing) || [];
+    if (v.override === 'allow') return '';
+    if (!partly(v)) {
+      // Left closed on purpose: named, unless the line under the verdict has said it already.
+      return missing.length && !/did not open/.test(head.sub) ? `Not checked: ${missing.map((g) => g.text).join('; ')}.` : '';
+    }
     const what = missing.length ? `Not checked: ${missing.map((g) => g.text).join('; ')}.` : 'Sentinel could not finish every check.';
     return `${head.title === 'Partly checked' ? '' : 'Partly checked. '}${what}${head.tone === 'partial' ? ' This is not a sign of danger.' : ''}${missing.some((g) => g.retry) || !missing.length ? ' Scan again in a few minutes for a fuller answer.' : ''}`;
   }
@@ -244,12 +251,22 @@ window.UI = (() => {
     if (!n) return '';
     const noun = v.kind === 'email' ? 'email' : v.kind === 'file' ? 'type of file' : 'site';
     const them = n === 1 ? ['It', 'it'] : ['They', 'them'];
+    const line = (count, why) => `${count} check${count === 1 ? '' : 's'} did not run. ${why}`;
+    const trusted = v.knowledge && v.knowledge.trusted;
+    // The checks that need the page or the site's records, apart from those this address gave nothing to look at.
+    if (v.kind === 'url' && !trusted && !v.pageOpened && !(v.researched && partly(v))) {
+      const deep = (v.checklist.items || []).filter((c) => c.status === 'skip' && c.research).length;
+      const why = !v.researched ? (v.researchSkipReason || 'Research was not part of this scan').replace(/\.?$/, '.')
+        : `Sentinel did not open the page, which ${deep === 1 ? 'it needs' : 'most of them need'}.`;
+      const rest = n - deep;
+      if (!deep) return line(n, `${them[0]} had nothing to look at in this address.`);
+      return line(deep, why) + (rest ? ` ${rest} more had nothing to look at in this address.` : '');
+    }
     // The true reason first: checks left out by the plan were not left out by a list that had not loaded.
-    const why = v.knowledge && v.knowledge.trusted ? `A verified site does not need ${them[1]}.`
-      : v.kind === 'url' && !v.researched ? (v.researchSkipReason || 'Research was not part of this scan').replace(/\.?$/, '.')
-        : partly(v) ? `${n === 1 ? 'It may depend' : 'Some may depend'} on what could not be checked.`
-          : `${them[0]} did not apply to this ${noun}.`;
-    return `${n} check${n === 1 ? '' : 's'} did not run. ${why}`;
+    const why = trusted ? `A verified site does not need ${them[1]}.`
+      : partly(v) ? `${n === 1 ? 'It may depend' : 'Some may depend'} on what could not be checked.`
+        : `${them[0]} did not apply to this ${noun}.`;
+    return line(n, why);
   }
 
   function threatTiles(v, { lockedLabel = 'Pro & up' } = {}) {
@@ -519,7 +536,7 @@ window.UI = (() => {
     if (v.knowledge) {
       const all = v.knowledge.sources.length;
       const left = v.knowledge.feeds ? v.knowledge.feeds.total - v.knowledge.feeds.ready : 0;
-      facts.push(['Threat sources', left ? `${Math.max(0, all - left)} of ${all} checked` : `${all} checked`]);
+      facts.push(['Threat sources', left ? `${all} of ${all + left} checked` : `${all} checked`]);
       facts.push(['Known record', v.knowledge.known ? 'Yes' : v.knowledge.trusted ? 'Verified site' : 'None found']);
     }
     if (v.comparison && v.comparison.compared) facts.push(['Compared with', `${v.comparison.compared} known scam domains`]);
@@ -528,7 +545,7 @@ window.UI = (() => {
       if (r.domainAgeDays != null) facts.push(['Domain age', r.domainAgeDays < 60 ? `${r.domainAgeDays} days` : r.domainAgeDays < 730 ? `${Math.round(r.domainAgeDays / 30)} months` : `${Math.round(r.domainAgeDays / 365)} years`]);
       if (r.registrar) facts.push(['Registrar', r.registrar]);
       if (r.certificateIssuer) facts.push(['Certificate', r.certificateIssuer]);
-      facts.push(['Redirects', String(r.redirects)]);
+      if (v.pageOpened) facts.push(['Redirects', String(r.redirects)]);
       if (r.pageTitle) facts.push(['Page title', r.pageTitle]);
     }
     if (v.file) {
@@ -539,7 +556,7 @@ window.UI = (() => {
 
     const notes = [];
     // Not on a verified site: "no threat source has a record" beside "Known record: Verified site" read as a contradiction.
-    if (v.knowledge && v.knowledge.discountApplied && !v.knowledge.trusted) notes.push('No threat list has a record of this site, so its risk was lowered by 20%.');
+    if (v.knowledge && v.knowledge.discountApplied && !v.knowledge.trusted && !(v.knowledge.feeds && !v.knowledge.feeds.ready)) notes.push('No threat list has a record of this site, so its risk was lowered by 20%.');
     if (v.comparison && v.comparison.kits.length) notes.push(`Page matches known scam pattern: ${v.comparison.kits.map((k) => k.label).join(', ')}.`);
     if (v.comparison && v.comparison.similarDomains.length) notes.push(`Built like known scam domains: ${v.comparison.similarDomains.slice(0, 5).join(', ')}.`);
 

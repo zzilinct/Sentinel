@@ -137,8 +137,10 @@
       }
       state.account.usage = res.usage;
       shown = res.verdict;
+      // Only those that had something to look at.
+      const ran = (res.verdict.checklist || {}).total - ((res.verdict.checklist || {}).skipped || 0);
       const left = res.usage.linkScans.limit - res.usage.linkScans.used;
-      render(shown, `<p class="small note">${(res.verdict.checklist || {}).total || 'All the'} checks done. ${left} page check${left === 1 ? '' : 's'} left this week.</p>`);
+      render(shown, `<p class="small note">${ran > 0 ? ran : 'All the'} checks done. ${left} page check${left === 1 ? '' : 's'} left this week.</p>`);
     };
   }
   let shown = null;

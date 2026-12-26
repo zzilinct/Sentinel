@@ -402,7 +402,7 @@
       <div class="host">${esc(v.host)}</div>
       <div class="threats">${rows}</div>
       <ul>${(v.reasons || []).slice(0, 4).map((r) => `<li>${esc(r.text)}</li>`).join('') || '<li>No specific warning signs</li>'}</ul>
-      <div class="meta">${v.researched ? 'Researched' : 'Checklist'} &middot; ${v.checklist ? `${v.checklist.failed + v.checklist.warned} of ${v.checklist.total} checks raised concerns` : 'confirmed threat list'}</div>
+      <div class="meta">${v.pageOpened ? 'Page opened and read' : v.researched ? 'Address and site records checked, page not opened' : 'Address checked, page not opened'} &middot; ${v.checklist ? `${v.checklist.failed + v.checklist.warned} of ${v.checklist.total - (v.checklist.skipped || 0)} checks raised concerns` : 'confirmed threat list'}</div>
       <div class="row"><button class="a p" data-act="report">Report</button><button class="a" data-act="trust">Trust this site</button></div>`;
     card.hidden = false;
     const r = anchorEl.getBoundingClientRect();

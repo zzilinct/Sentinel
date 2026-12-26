@@ -215,7 +215,11 @@ const generatedName = (p) => randomish(p.host.split('.')[0]) || randomish((p.pat
 // Default host names of rented servers (Contabo, AWS EC2, Hetzner, Linode, OVH, Hostinger).
 const VPS_NAME = /^(vmi\d+\.contaboserver\.net|ec2-\d+-\d+-\d+-\d+\.([a-z0-9-]+\.)?compute(-1)?\.amazonaws\.com|static\.\d+\.\d+\.\d+\.\d+\.clients\.your-server\.de|li\d+-\d+\.members\.linode\.com|\d+-\d+-\d+-\d+\.ip\.linodeusercontent\.com|vps-[0-9a-f]{6,}\.vps\.ovh\.net|srv\d+\.hstgr\.cloud)$/;
 
-const page = (ctx) => ctx.research && ctx.research.http && ctx.research.http.page;
+// A page that came back blank is no page: there was nothing on it to read.
+const page = (ctx) => {
+  const pg = ctx.research && ctx.research.http && ctx.research.http.page;
+  return pg && (pg.htmlLower || pg.text || '').trim() ? pg : null;
+};
 const needsResearch = (ctx) => (ctx.research ? null : skip(ctx.researchSkipReason || 'Research is not part of this scan'));
 
 // U24's word-alike note, settled by registration age (lite research, which the desktop app runs). A name held this
@@ -693,7 +697,7 @@ const KNOWLEDGE_CHECKS = [
 
   { id: 'U43', group: 'Wording', threat: 'scam', title: 'Address is not a stack of bait words',
     run: ({ p, words, brand }) => {
-      if (brand.owner || p.isIp) return pass('Not applicable');
+      if (brand.owner || p.isIp) return skip('Not applicable');
       // One bait word is a business name. Three or more, hyphenated together
       // ("account-verify-center", "your-pc-is-infected-call-now"), is a lure built to be clicked.
       const PRESSURE = ['call', 'now', 'urgent', 'locked', 'suspended', 'virus', 'm365', 'o365', 'office365'];
@@ -709,7 +713,7 @@ const KNOWLEDGE_CHECKS = [
 
   { id: 'U44', group: 'Address', threat: 'scam', title: 'Name does not imitate a country ending',
     run: ({ p, brand }) => {
-      if (brand.owner || p.isIp || !p.subdomains || !p.subdomains.length) return pass('Not applicable');
+      if (brand.owner || p.isIp || !p.subdomains || !p.subdomains.length) return skip('Not applicable');
       // A cloud region ("my-bucket.s3.us-east-1.amazonaws.com") is the provider's name for a data centre.
       if (/^(us|eu|ap|sa|ca|me|af|il|mx)-(gov-)?(east|west|north|south|central|northeast|northwest|southeast|southwest)-\d$/.test(p.sld) && p.hosting === 'amazonaws.com') return pass('A cloud region');
       // "allegrolokalnie.pl-65445.lol" is read as "allegrolokalnie.pl". The real name is "pl-65445".
@@ -721,7 +725,7 @@ const KNOWLEDGE_CHECKS = [
 
   { id: 'U45', group: 'Address', threat: 'scam', title: 'Name is more than a long number',
     run: ({ p, brand }) => {
-      if (brand.owner || p.isIp) return pass('Not applicable');
+      if (brand.owner || p.isIp) return skip('Not applicable');
       // Short numeric names are ordinary in some countries (163.com, 12306.cn). Seven digits and up is a serial number.
       if (/^\d{7,}$/.test(p.sld)) return fail(24, 'The name is only a long number, the mark of domains registered in bulk');
       // The same with a letter or two in front ("id84359388.shop"): a serial number with a prefix is still a serial number.
@@ -741,7 +745,7 @@ const KNOWLEDGE_CHECKS = [
 
   { id: 'U46', group: 'Address', threat: 'scam', title: 'Not a help desk, sign-in or wallet page on free hosting',
     run: ({ p, brand }) => {
-      if (!p.hosting || brand.owner) return pass('Not applicable');
+      if (!p.hosting || brand.owner) return skip('Not applicable');
       // Whoever made the page chose this name. No real company keeps its sign-in
       // page, help centre or wallet on a free subdomain of somebody else's service.
       const STEMS = ['helpcenter', 'helpcentre', 'helpdesk', 'support', 'verif', 'login', 'loggin', 'logon', 'signin', 'secure', 'account',
@@ -769,14 +773,14 @@ const KNOWLEDGE_CHECKS = [
 
   { id: 'U47', group: 'Address', threat: 'scam', title: 'No domain ending buried inside the subdomains',
     run: ({ p, brand }) => {
-      if (brand.owner || p.isIp) return pass('Not applicable');
+      if (brand.owner || p.isIp) return skip('Not applicable');
       // "s.team-rf.com" begins with s.team, Steam's own short address, and carries on with a hyphen: the eye reads
       // s.team. The site is team-rf.com.
       for (const b of L.PROTECTED_BRANDS) {
         const own = b.domains.find((d) => d.includes('.') && d.length >= 6 && (p.host.startsWith(`${d}-`) || p.host.replace(/^www\./, '').startsWith(`${d}-`)));
         if (own) return fail(40, `Made to be read as "${own}"; the real site is ${p.registrable}`);
       }
-      if (p.subdomains.length < 2) return pass('Not applicable');
+      if (p.subdomains.length < 2) return skip('Not applicable');
       // "ebay.item.co.uk.login.example.com": the eye stops at ".co.uk". The site is example.com.
       // Only whole endings count (".com", ".co.uk", ".com.br"): a lone "co" or "us" is how
       // American county and state sites are really named (www.co.washington.or.us).
@@ -787,12 +791,12 @@ const KNOWLEDGE_CHECKS = [
 
   { id: 'U48', group: 'Address', threat: 'scam', title: 'Name on a cheap ending can be pronounced',
     run: ({ p, brand }) => {
-      if (brand.owner || p.isIp || !L.RISKY_TLDS[p.suffix] || p.hosting) return pass('Not applicable');
+      if (brand.owner || p.isIp || !L.RISKY_TLDS[p.suffix] || p.hosting) return skip('Not applicable');
       // A server's numbered name inside it ("tokanlmq-cdn0-ffd.lat"): dressed as a content network's machine. Real
       // networks do not buy their names on endings sold in bulk.
       const server = p.sld.toLowerCase().split('-').find((x) => /^(cdn|static|img|edge)\d+$/.test(x));
       if (server && p.sld.split('-').length >= 3) return fail(24, `"${p.sld}" poses as a numbered server ("${server}") on an ending sold in bulk`);
-      if (p.sld.length < 5 || p.sld.length > 11 || /[-\d]/.test(p.sld)) return pass('Not applicable');
+      if (p.sld.length < 5 || p.sld.length > 11 || /[-\d]/.test(p.sld)) return skip('Not applicable');
       // Not one vowel in six letters or more ("lclsqjjg"): nothing anyone could say, let alone remember.
       if (p.sld.length >= 6 && !/[aeiouy]/.test(p.sld.toLowerCase())) return fail(28, `"${p.sld}" has no vowels at all: a string of letters, not a name, on an ending sold in bulk`);
       // Six consonants in a row ("uwsqsqqpui") is a keyboard, not a word in any language the lists are full of.
@@ -805,7 +809,7 @@ const KNOWLEDGE_CHECKS = [
 
   { id: 'U49', group: 'Address', threat: 'scam', title: 'No brand name glued to a lure word',
     run: ({ p, brand }) => {
-      if (brand.owner || brand.inDomain || p.isIp) return pass('Not applicable');
+      if (brand.owner || brand.inDomain || p.isIp) return skip('Not applicable');
       // Short brand names only count as whole words ("apple" is also in "pineapple"). But glued to nothing
       // except lure words, in any of the languages the lists are full of, the name is borrowed:
       // "applesoporte", "appleidmapa", "wwapplecloud".
@@ -838,7 +842,7 @@ const KNOWLEDGE_CHECKS = [
 
   { id: 'U50', group: 'Address', threat: 'scam', title: 'Path is not dressed up as another site\'s address',
     run: ({ p, brand }) => {
-      if (brand.owner || !p.path || p.path.includes('://') || aboutPage(p)) return pass('Not applicable');
+      if (brand.owner || !p.path || p.path.includes('://') || aboutPage(p)) return skip('Not applicable');
       // "s4w.in/roblox-com-users-...-profile", "gurl.pro/wwwrobloxcom-users-...": the eye reads roblox.com. The site is s4w.in.
       const path = p.path.toLowerCase();
       // A folder named as a brand's own server ("/grp01.id.rakuten.co.jp/", "/login.microsoftonline.com/"): the
@@ -867,7 +871,7 @@ const KNOWLEDGE_CHECKS = [
 
   { id: 'U58', group: 'Address', threat: 'scam', title: 'Path does not hold another company\'s sign-in page',
     run: ({ p, brand }) => {
-      if (brand.owner || !p.path || aboutPage(p)) return pass('Not applicable');
+      if (brand.owner || !p.path || aboutPage(p)) return skip('Not applicable');
       // "securitynotifications.org/login/chasebank/...": a folder named for a brand glued to the way into its
       // account ("chasebank", "paypallogin"), beside a sign-in folder. Sites name folders for what they hold; this
       // one holds a bank's sign-in.
@@ -883,7 +887,7 @@ const KNOWLEDGE_CHECKS = [
 
   { id: 'U51', group: 'Address', threat: 'scam', title: 'Page is not a known phishing kit\'s file',
     run: ({ p, brand }) => {
-      if (brand.owner) return pass('Not applicable');
+      if (brand.owner) return skip('Not applicable');
       // File names counted across the public phishing lists: each recurs on many unrelated domains, which is
       // what a kit copied from site to site looks like. The second group are ordinary names that kits also use.
       const name = (p.path.split('/').filter(Boolean).pop() || '').toLowerCase();
@@ -895,7 +899,7 @@ const KNOWLEDGE_CHECKS = [
 
   { id: 'U52', group: 'Address', threat: 'scam', title: "Not a lure page in a hosting account's home folder",
     run: ({ p, brand }) => {
-      if (brand.owner || p.isIp) return pass('Not applicable');
+      if (brand.owner || p.isIp) return skip('Not applicable');
       // "/~account/admin", "/~account/tax/index.html": a page served from a shared-hosting account's personal folder.
       // Universities still use these for home pages; a sign-in or payment page in one is a hijacked account.
       const m = /^\/~([a-z0-9_.-]+)\/(.*)$/i.exec(p.path);
@@ -990,7 +994,7 @@ const KNOWLEDGE_CHECKS = [
 
   { id: 'U53', group: 'Address', threat: 'scam', title: 'Host name is a real website name',
     run: ({ p }) => {
-      if (p.isIp) return pass('Not applicable');
+      if (p.isIp) return skip('Not applicable');
       // An underscore is not allowed in a website's host name. Labels like "_dc-mx" belong to mail and service
       // records; a page served from one is using a record that was never meant to be visited.
       const bad = p.subdomains.find((l) => l.includes('_'));
@@ -1005,7 +1009,7 @@ const KNOWLEDGE_CHECKS = [
     run: ({ knowledge, p }) => matchCheck(knowledge, 'virus', 'virus', p) },
   { id: 'K04', group: 'Known threats', threat: 'scam', title: 'Not reported by the Sentinel community',
     run: ({ knowledge }) => {
-      if (!knowledge.reports) return pass('No reports');
+      if (!knowledge.reports) return knowledge.community ? pass('No reports') : skip('There are no shared reports to look in');
       const counts = knowledge.reportCounts || { scam: knowledge.reports, malware: 0 };
       const points = n => n >= 3 ? 100 : 16 * n;
       const detail = `${counts.scam} scam and ${counts.malware} malware report(s) from Sentinel accounts`;
@@ -1046,7 +1050,8 @@ function matchCheck(knowledge, threat, noun, p) {
   }
   const likely = knowledge.matches.filter((m) => m.threat === threat && m.strength === 'likely');
   if (likely.length) return fail(45, `Several known ${noun} links are hosted here`);
-  return pass(`No ${noun} record`);
+  // An empty list has no record of anything.
+  return knowledge.covers && !knowledge.covers[threat] ? skip(`No list of ${{ scam: 'scams', malware: 'malware', virus: 'viruses' }[threat]} has loaded yet`) : pass(`No ${noun} record`);
 }
 
 /* ======================================================================
@@ -1132,8 +1137,10 @@ const INFRA_CHECKS = [
   { id: 'R03', group: 'Registration', threat: 'scam', title: 'Registrar has not suspended the domain', research: true,
     run: (ctx) => {
       const r = needsResearch(ctx); if (r) return r;
-      const status = (ctx.research.registration.status || []).join(' ').toLowerCase();
-      return /hold|pending delete|redemption/.test(status) ? fail(26, `Registry status: ${status}`) : pass('No suspension');
+      const reg = ctx.research.registration;
+      const status = (reg.status || []).join(' ').toLowerCase();
+      if (/hold|pending delete|redemption/.test(status)) return fail(26, `Registry status: ${status}`);
+      return reg.available && reg.registered ? pass('No suspension') : skip('The registry gave no record');
     } },
 
   { id: 'R04', group: 'Registration', threat: 'scam', title: 'Domain is actually registered', research: true,
@@ -1143,7 +1150,7 @@ const INFRA_CHECKS = [
       // Some registries (.edu among them) answer "not found" for domains they do hold. A domain that resolves to a
       // server is owned by someone, whatever its registry says.
       if (reg.available && reg.registered === false && ctx.research.dns && ctx.research.dns.resolves) return pass('Resolves to a server (its registry did not answer for it)');
-      return reg.available && reg.registered === false ? fail(20, 'Nobody owns this domain: the link is fake or already taken down') : pass(reg.available ? 'Registered' : 'Registry not reachable');
+      return reg.available && reg.registered === false ? fail(20, 'Nobody owns this domain: the link is fake or already taken down') : reg.available ? pass('Registered') : skip('The registry did not answer');
     } },
 
   { id: 'R05', group: 'Network', threat: 'scam', title: 'Domain resolves to a server', research: true,
@@ -1156,7 +1163,10 @@ const INFRA_CHECKS = [
   { id: 'R06', group: 'Network', threat: 'malware', title: 'Does not point at a private network address', research: true,
     run: (ctx) => {
       const r = needsResearch(ctx); if (r) return r;
-      return ctx.research.dns.privateAddress ? fail(30, 'Public domain resolving to a private/internal address') : pass('Public address');
+      const { dns } = ctx.research;
+      if (dns.privateAddress) return fail(30, 'Public domain resolving to a private/internal address');
+      if (dns.unavailable) return skip('DNS did not answer in time');
+      return (dns.addresses || []).length ? pass('Public address') : skip('No address to look at');
     } },
 
   { id: 'R07', group: 'Network', threat: 'scam', title: 'Brand-style domain can receive email', research: true,
@@ -1199,14 +1209,15 @@ const INFRA_CHECKS = [
       const domains = [...new Set(chain.map((c) => (analyze(c.url) || {}).registrable).filter(Boolean))];
       if (domains.length >= 3) return fail(14, `Bounces through ${domains.join(' → ')}`);
       if (domains.length === 2) return warn(8, `Redirects to ${domains[1]}`);
-      return pass(chain.length > 1 ? 'Redirects within the same site' : 'No redirects');
+      if (chain.length > 1) return pass('Redirects within the same site');
+      return ctx.research.http.ok ? pass('No redirects') : skip('The page was not opened');
     } },
 
   { id: 'R11', group: 'Redirects', threat: 'scam', title: 'Redirect chain contains no known threats', research: true,
     run: (ctx) => {
       const r = needsResearch(ctx); if (r) return r;
       const fk = ctx.finalKnowledge;
-      if (!fk) return pass('Lands on the same site');
+      if (!fk) return ctx.research.http.ok ? pass('Lands on the same site') : skip('The page was not opened');
       const matches = fk.matches.filter((x) => x.strength === 'confirmed');
       if (!matches.length) return pass('Redirect destinations have no threat record');
       const threats = new Set(matches.map(m => m.threat));
@@ -1302,7 +1313,8 @@ const CONTENT_CHECKS = [
       const pg = page(ctx);
       if (!pg) return skip('No page content');
       const leaking = pg.forms.find((f) => f.external && f.inputs.some((i) => i.type === 'password'));
-      return leaking ? fail(26, `Password form sends to ${leaking.actionHost}`) : pass('Forms submit to this site');
+      if (leaking) return fail(26, `Password form sends to ${leaking.actionHost}`);
+      return pg.forms.length ? pass('Forms submit to this site') : skip('No form on the page');
     } },
 
   { id: 'P04', group: 'Page content', threat: 'scam', title: 'Does not ship data to a Telegram bot or mail script', research: true,
@@ -1407,7 +1419,7 @@ const CONTENT_CHECKS = [
       if (/_0x[0-9a-f]{4,}/.test(js)) signals += 1;
       if (signals >= 3) return fail(30, 'Heavily obfuscated inline scripts');
       if (signals >= 2) return warn(14, 'Obfuscated inline scripts');
-      return pass('Readable scripts');
+      return (js || '').trim() ? pass('Readable scripts') : skip('No scripts written into the page');
     } },
 
   { id: 'P14', group: 'Page behaviour', threat: 'malware', title: 'No hidden cryptocurrency miner', research: true,
@@ -1553,6 +1565,28 @@ const CONTENT_CHECKS = [
 
 const ALL_CHECKS = [...KNOWLEDGE_CHECKS, ...URL_CHECKS, ...COMPARE_CHECKS, ...INFRA_CHECKS, ...CONTENT_CHECKS];
 
+// What a check looks at beyond the site's name, when that is all it looks at. An address without that part gave it
+// nothing to look at, so it is skipped, never passed ("Not a macro document" says nothing about a bare domain).
+// tests/honestpass.test.js finds a check missing here.
+const PARTS = {
+  name: { has: (c) => !c.p.isIp, skip: 'The address is a number, with no name to read' },
+  path: { has: (c) => c.p.path.length > 1, skip: 'The address has no page or folder in it' },
+  file: { has: (c) => Boolean(c.p.ext), skip: 'The address does not name a file' },
+  query: { has: (c) => c.p.query.length > 1, skip: 'The address carries no parameters' },
+  after: { has: (c) => c.p.path.length > 1 || c.p.query.length > 1, skip: 'Nothing follows the site\'s name in the address' },
+  sub: { has: (c) => c.p.subdomains.length > 0, skip: 'Nothing stands in front of the site\'s name' },
+  label: { has: (c) => c.p.subdomains.length > 0 || Boolean(c.p.hosting), skip: 'Nothing stands in front of the site\'s name' },
+  end: { has: (c) => c.p.url.includes('#'), skip: 'Nothing is tucked into the end of the address' },
+  known: { has: (c) => c.compare.compared !== 0, skip: 'No known scam names to compare with' }
+};
+const READS = {
+  U02: 'name', U05: 'name', U06: 'name', U07: 'name', U10: 'name', U11: 'name', U22: 'name', U24: 'name', U25: 'name', U26: 'name', U27: 'name',
+  U28: 'name', U29: 'name', U31: 'name', U32: 'name', U33: 'name', U37: 'name', U54: 'name', U57: 'name', U23: 'label', U61: 'sub',
+  U04: 'sub', U13: 'query', U14: 'file', U15: 'file', U16: 'file', U17: 'file', U19: 'query', U30: 'after', U34: 'path', U39: 'after',
+  U40: 'path', U41: 'path', U42: 'label', U50: 'path', U51: 'path', U52: 'path', U53: 'sub', U58: 'path', U59: 'path', U60: 'query', U62: 'query', U63: 'after', U64: 'end',
+  C01: 'known', C02: 'known'
+};
+
 /** Run every check against a scan context. Exceptions in one check never break the scan. */
 function runChecklist(ctx) {
   const results = [];
@@ -1567,6 +1601,8 @@ function runChecklist(ctx) {
       if (!reported.has(check.id)) { reported.add(check.id); console.error(`[checklist] ${check.id} crashed:`, err); }
       out = skip('Check could not run');
     }
+    const part = out.status === 'pass' && !out.points && PARTS[READS[check.id]];
+    if (part && !part.has(ctx)) out = skip(part.skip);
     results.push({ id: check.id, group: check.group, threat: check.threat, title: check.title, research: Boolean(check.research), ...out });
   }
   // A finding that is only a note while it stands alone (U22, otherReading): any other check with points against the
