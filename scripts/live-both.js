@@ -151,10 +151,11 @@ async function main() {
       await goto(browser, page.id, url);
       const was = await front(chrome, page);
       const a = await follow(page, 40000, steady());
-      const end = await look(page, `${name}-app-alone`);
-      alone[name] = end.rows;
       const moving = await follow(page, 8000, null, true);
       console.log(`INFO  ${name}: the app alone while the pointer moves: ${moving.log.filter((x) => x.app < x.rows).length} times without its marks in 8 s ${JSON.stringify(moving.log)}`);
+      await follow(page, 20000, steady());
+      const end = await look(page, `${name}-app-alone`);
+      alone[name] = end.rows;
       result(`${name}: the app alone marks every row (so this check can see the app's marks)`, end.of > 4 && end.app === end.of && end.ours === 0, { was, log: a.log, pixels: end.rows.map((r) => r.n) });
 
       await set({ enabled: true });
