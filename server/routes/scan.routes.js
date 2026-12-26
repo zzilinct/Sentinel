@@ -501,6 +501,7 @@ function register(router) {
   /**
    * A new file on this computer: is its hash a known threat? On every plan, not metered. Only the comparison: watching
    * Downloads with its list and source check (desktop/src/downloads.js restart) stays with liveScanning.
+   * list: false says there is no list to compare with (not downloaded yet), so the answer is no answer.
    */
   router.post('/api/v1/live/file-hash', async (req, res) => {
     const user = A.requireAgreedUser(req);
@@ -509,7 +510,7 @@ function register(router) {
     const { sha256 } = await readJson(req);
     if (!/^[a-f0-9]{64}$/i.test(String(sha256 || ''))) throw new HttpError(400, 'bad_hash', 'Provide a SHA-256 hex digest');
     const row = q.fileHash.get(String(sha256).toLowerCase());
-    sendJson(res, 200, { known: Boolean(row), threat: row ? row.threat : null, name: row ? row.name : null });
+    sendJson(res, 200, { known: Boolean(row), threat: row ? row.threat : null, name: row ? row.name : null, list: feeds.hasFiles() });
   });
 
   /**
@@ -523,7 +524,7 @@ function register(router) {
     const { sha256 } = await readJson(req);
     if (!/^[a-f0-9]{64}$/i.test(String(sha256 || ''))) throw new HttpError(400, 'bad_hash', 'Provide a SHA-256 hex digest');
     const row = q.fileHash.get(String(sha256).toLowerCase());
-    sendJson(res, 200, { known: Boolean(row), threat: row ? row.threat : null, name: row ? row.name : null });
+    sendJson(res, 200, { known: Boolean(row), threat: row ? row.threat : null, name: row ? row.name : null, list: feeds.hasFiles() });
   });
 
   // Only the device's own server can look up member hashes. This accepts
@@ -542,7 +543,7 @@ function register(router) {
       const row = q.fileHash.get(hash);
       if (row) return sendJson(res, 200, { known: true, threat: row.threat, name: row.name });
     }
-    sendJson(res, 200, { known: false });
+    sendJson(res, 200, { known: false, list: feeds.hasFiles() });
   });
 
   /* ------------------------------------------------ reports and overrides */

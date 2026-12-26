@@ -33,3 +33,47 @@ jobs:
           name: known-files
           path: known-files.txt
           retention-days: 14
+
+  honest:
+    needs: list
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - run: npm ci --ignore-scripts || npm install --ignore-scripts
+        shell: bash
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: known-files
+      - name: Common honest installers, from their makers (downloaded, never started)
+        shell: bash
+        run: |
+          mkdir installers && cd installers
+          get() { curl -fsSL --retry 2 --max-time 180 -o "$1" "$2" && echo "$1 $(stat -c %s "$1")" || { rm -f "$1"; echo "::warning::$1 was not downloaded"; }; }
+          get firefox.exe 'https://download.mozilla.org/?product=firefox-latest-ssl&os=win64&lang=en-US'
+          get chrome.msi https://dl.google.com/dl/chrome/install/googlechromestandaloneenterprise64.msi
+          get steam.exe https://cdn.cloudflare.steamstatic.com/client/installer/SteamSetup.exe
+          get discord.exe 'https://discord.com/api/downloads/distributions/app/installers/latest?channel=stable&platform=win&arch=x64'
+          get zoom.exe https://zoom.us/client/latest/ZoomInstallerFull.exe
+          get spotify.exe https://download.scdn.co/SpotifySetup.exe
+          get vscode.exe 'https://code.visualstudio.com/sha/download?build=stable&os=win32-x64-user'
+          get teamviewer.exe https://download.teamviewer.com/download/TeamViewer_Setup_x64.exe
+          get anydesk.exe https://download.anydesk.com/AnyDesk.exe
+          get sysinternals.zip https://download.sysinternals.com/files/SysinternalsSuite.zip
+          get 7zip.exe https://www.7-zip.org/a/7z2409-x64.exe
+          get putty.msi https://the.earth.li/~sgtatham/putty/latest/w64/putty-64bit-installer.msi
+          get python.exe https://www.python.org/ftp/python/3.13.1/python-3.13.1-amd64.exe
+          get epic.msi https://launcher-public-service-prod06.ol.epicgames.com/launcher/api/installer/download/EpicGamesLauncherInstaller.msi
+          mkdir sysinternals && 7z x -y -osysinternals sysinternals.zip > /dev/null || true
+          ls | wc -l
+      - name: Windows' own files, installed programs and the installers against the real list, and what it costs
+        shell: bash
+        run: node scripts/known-files-proof.js known-files.txt "C:/Windows/System32" "C:/Windows/SysWOW64" "C:/Program Files" "C:/Program Files (x86)" installers
+      - name: Tests
+        shell: bash
+        run: |
+          for t in known-files file-precision desktop detection feeds-import privacy-map runguard startupentry plain filescan; do node --test --test-reporter=dot "tests/$t.test.js" > out.txt 2>&1 && echo "$t ok" || { echo "$t FAILED"; tail -60 out.txt; bad=1; }; done
+          [ -z "$bad" ]

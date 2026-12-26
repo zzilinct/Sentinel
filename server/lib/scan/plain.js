@@ -331,6 +331,7 @@ function listGaps(know) {
 
 const noResearchHere = () => ({ what: 'research', text: 'the site itself, because this copy of Sentinel does not open sites', retry: false });
 const unreadableFile = () => ({ what: 'contents', text: 'some or all of the contents of this archive', retry: false });
+const noFileList = () => ({ what: 'file-list', text: 'the list of known harmful files, which has not been downloaded yet', retry: true });
 
 /** Every kind of scan says what it covered in the same shape. */
 function coverage(gaps, extra = {}) {
@@ -338,4 +339,4 @@ function coverage(gaps, extra = {}) {
   return { ...extra, complete: !missing.length, missing };
 }
 
-module.exports = { SENTENCES, plainFor, cluesOf, withPlain, researchGaps, listGaps, noResearchHere, unreadableFile, coverage };
+module.exports = { SENTENCES, plainFor, cluesOf, withPlain, researchGaps, listGaps, noResearchHere, unreadableFile, noFileList, coverage };

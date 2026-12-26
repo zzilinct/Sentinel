@@ -11,9 +11,10 @@
  * Research lists also name honest files (a signed program an attacker loads its own code with, a remote-help tool), and
  * a listed file can be moved away or stopped. So a fingerprint is left out when its line says the file is honest, and
  * when CIRCL hashlookup (NIST NSRL, Windows and Linux builds; CC-BY, www.circl.lu/services/hashlookup) knows the file
- * as distributed software. No answer from hashlookup, no list: an unchecked one is never written.
+ * as distributed software. No answer from hashlookup, no list: an unchecked one is never written. Nor is one that is
+ * half or one and a half times the size of the list before it: a person has to look first.
  *
- *   node scripts/build-known-files.js <folder with the three clones, with history> <out-file>
+ *   node scripts/build-known-files.js <folder with the three clones, with history> <out-file> [the list before]
  */
 const fs = require('fs');
 const path = require('path');
@@ -88,29 +89,33 @@ async function isDistributed(sha256) {
 }
 
 async function main() {
-  const [root, out] = process.argv.slice(2);
+  const [root, out, before] = process.argv.slice(2);
   const { rows, dropped } = gather(root);
   const list = [...rows.values()].sort((a, b) => (a.sha256 < b.sha256 ? -1 : 1));
   // The control: the service has to know a file it must know, or "not known" means nothing.
   const control = await isDistributed('301c9ec7a9aadee4d745e8fd4fa659dafbbcc6b75b9ff491d14cbbdd840814e9').catch(() => null);
-  console.log(`hashlookup control: ${control ? 'known' : 'NOT KNOWN'}`);
+  if (!control) throw new Error('hashlookup does not know a file it has to know');
   const queue = [...list];
   await Promise.all(Array.from({ length: 12 }, async () => {
     for (let r; (r = queue.pop());) {
       const hit = await isDistributed(r.sha256);
-      if (!hit) continue;
+      // Known there only from a malware collection, with no name and no maker: that is agreement, not an objection.
+      if (!hit || (hit.KnownMalicious && !hit.FileName && !(hit['hashlookup:trust'] >= 50))) continue;
       rows.delete(r.sha256);
       dropped.push({ ...r, why: `hashlookup: ${hit.FileName || hit.source || '?'} trust ${hit['hashlookup:trust']}${hit.KnownMalicious ? ' KnownMalicious ' + hit.KnownMalicious : ''}` });
     }
   }));
   const kept = [...rows.values()].sort((a, b) => (a.sha256 < b.sha256 ? -1 : 1));
+  const had = before && fs.existsSync(before) ? Number((/^# entries (\d+)$/m.exec(fs.readFileSync(before, 'utf8')) || [])[1]) : 0;
+  if (had && (kept.length > had * 1.5 || kept.length < had / 2)) throw new Error(`changed too much at once: ${had} to ${kept.length} entries`);
+  const newest = kept.map((r) => r.day).sort().pop();
   const notices = SOURCES.map((s) => `# ${s.name}: ${s.repo}\n${fs.readFileSync(path.join(root, s.dir, fs.readdirSync(path.join(root, s.dir)).find((f) => /^licen[cs]e/i.test(f)) || 'README.adoc'), 'utf8').split('\n').slice(0, 60).map((l) => `#   ${l}`).join('\n')}`);
-  fs.writeFileSync(out, `# Sentinel: fingerprints of known harmful files\n# built ${new Date().toISOString().slice(0, 10)}\n# entries ${kept.length}\n${notices.join('\n')}\n${kept.map((r) => `${r.sha256} ${r.day} ${r.name}`).join('\n')}\n`);
+  fs.writeFileSync(out, `# Sentinel: fingerprints of known harmful files\n# newest ${newest}\n# entries ${kept.length}\n${notices.join('\n')}\n${kept.map((r) => `${r.sha256} ${r.day} ${r.name}`).join('\n')}\n`);
   fs.writeFileSync(`${out}.dropped.json`, JSON.stringify(dropped.map((d) => ({ ...d, line: undefined })), null, 1));
   const byYear = {};
   for (const r of kept) byYear[r.day.slice(0, 4)] = (byYear[r.day.slice(0, 4)] || 0) + 1;
   const ago = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10);
-  console.log(JSON.stringify({ kept: kept.length, dropped: dropped.length, byYear, last30: kept.filter((r) => r.day >= ago(30)).length, last90: kept.filter((r) => r.day >= ago(90)).length, last365: kept.filter((r) => r.day >= ago(365)).length, newest: kept.map((r) => r.day).sort().pop(), bytes: fs.statSync(out).size }));
+  console.log(JSON.stringify({ kept: kept.length, dropped: dropped.length, byYear, last30: kept.filter((r) => r.day >= ago(30)).length, last90: kept.filter((r) => r.day >= ago(90)).length, last365: kept.filter((r) => r.day >= ago(365)).length, newest, bytes: fs.statSync(out).size }));
 }
 
 if (require.main === module) main().catch((err) => { console.error(err.message); process.exit(1); });
