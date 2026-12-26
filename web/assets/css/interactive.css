@@ -51,9 +51,6 @@
 .example__meter .bar__track { height: 6px; }
 .example__meter .bar__fill { background: var(--c); }
 .example__meter b { font: 500 var(--t-note) var(--mono); }
-.mask-card .example__why { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; }
-.mask-card .example__why li { display: block; position: relative; padding-left: 13px; font-size: var(--t-note); color: var(--text-2); line-height: 1.45; }
-.mask-card .example__why li::before { content: ""; position: absolute; margin: 0; left: 0; top: 8px; width: 5px; height: 5px; border-radius: 50%; background: var(--c); }
 .example__tag { display: inline-flex; margin-top: 12px; font: 500 var(--t-label) var(--sans); color: var(--c-ink, var(--c)); }
 .severity button:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 2px; }
 

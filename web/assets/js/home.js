@@ -209,7 +209,38 @@
 
   /* ============================================================== mask explorer */
 
-  for (const card of $$('[data-trio]')) {
+  // One mask at a time, chosen by tabs: the arrows, Home and End move and choose at once. What is not chosen is out of
+  // sight and out of reach (home.css), and its mask stops being drawn.
+  const trio = $('[data-trio]');
+  if (trio) {
+    const tabs = $$('[role="tab"]', trio);
+    const plateOf = (t) => document.getElementById(t.getAttribute('aria-controls'));
+    const open = (i) => {
+      tabs.forEach((t, k) => {
+        t.setAttribute('aria-selected', String(k === i));
+        t.tabIndex = k === i ? 0 : -1;
+        plateOf(t).toggleAttribute('data-away', k !== i);
+      });
+      trio.style.setProperty('--tab', i);
+      trio.dataset.switched = '';
+    };
+    tabs.forEach((t, i) => {
+      const plate = plateOf(t);
+      plate.setAttribute('role', 'tabpanel');
+      plate.setAttribute('aria-labelledby', t.id);
+      plate.tabIndex = 0;
+      t.addEventListener('click', () => { if (t.getAttribute('aria-selected') !== 'true') open(i); });
+      t.addEventListener('keydown', (ev) => {
+        const to = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[ev.key];
+        if (to === undefined) return;
+        ev.preventDefault();
+        if (to !== i) open(to);
+        tabs[to].focus();
+      });
+    });
+  }
+
+  for (const card of $$('[data-trio] [data-threat]')) {
     const threat = card.dataset.threat;
     const buttons = $$('[data-sev]', card);
     const slot = $('[data-example]', card);

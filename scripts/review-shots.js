@@ -406,7 +406,7 @@ async function main() {
         await sleep(2500);
         await move(plate.x + plate.w / 2, plate.y + plate.h / 2, 10);
         await sleep(700); await shoot('plate-spin', pad(plate, 30));
-        await send('Runtime.evaluate', { expression: "document.querySelector('.plate').closest('[data-trio]').querySelector('[data-sev=\"yellow\"]').click()" }, sessionId);
+        await send('Runtime.evaluate', { expression: "document.querySelector('.plate').querySelector('[data-sev=\"yellow\"]').click()" }, sessionId);
         const t0 = Date.now();
         for (const ms of [400, 900, 1300, 1700, 2200, 2700, 3200, 3700, 4300, 5200]) {
           await sleep(Math.max(0, ms - (Date.now() - t0)));

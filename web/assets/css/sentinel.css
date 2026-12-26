@@ -504,19 +504,7 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 .section__head p { margin-top: 20px; font-size: var(--t-lead); color: var(--text-2); max-width: 58ch; }
 .section__head--center p { margin-inline: auto; }
 
-/* ------------------------------------------------------------ three masks */
-
-/* The three masks as one list, a row each: the face beside what it means. */
-.trio { display: grid; grid-template-columns: 1fr; gap: 1px; background: var(--line); border-radius: var(--r-xl); overflow: hidden; box-shadow: 0 0 0 1px var(--line); }
-.mask-card { position: relative; background: var(--bg-2); padding: 36px 40px; overflow: hidden; display: grid; grid-template-columns: 112px minmax(0, 1fr); column-gap: 40px; align-items: start; }
-.mask-card > * { grid-column: 2; }
-.mask-card > h3 { margin-top: 0 !important; }
-@media (max-width: 640px) { .mask-card { grid-template-columns: 1fr; padding: 28px 22px; } .mask-card > * { grid-column: 1; grid-row: auto; } .mask-card > h3 { margin-top: 20px !important; } }
-.mask-card h3 { margin-top: 28px; font-size: var(--t-title-l); }
-.mask-card p { margin-top: 10px; color: var(--text-2); font-size: var(--t-text); }
-.mask-card ul { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 8px; font-size: var(--t-ui); color: var(--muted); }
-.mask-card li { display: flex; gap: 10px; }
-.mask-card li::before { content: ''; flex: none; width: 4px; height: 4px; margin-top: 10px; border-radius: 50%; background: var(--c); }
+/* ----------------------------------------------- how sure: three levels */
 
 .severity { margin-top: 26px; display: flex; flex-wrap: wrap; gap: 6px; }
 .severity button {
@@ -820,13 +808,10 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 /* ------------------------------------------------------------ soft relief */
 
 /* Raised: cards and panels stand up from the page, lit from the top left. */
-.tile, .card, .cta, .trio, .window, .float {
+.tile, .card, .cta, .window, .float {
   background: var(--relief), var(--surface);
   box-shadow: var(--raise);
 }
-.trio { gap: 0; }
-.mask-card { background: transparent; }
-.trio > * + * { border-top: 1px solid var(--line); }
 .float { box-shadow: var(--raise), inset 0 0 0 1px var(--glass-edge), 0 40px 90px -30px rgb(0 0 0 / .55); }
 .theme-toggle, .logo__mark { background: var(--relief), var(--surface); box-shadow: var(--raise-sm); }
 .theme-toggle:active { box-shadow: var(--press); }
