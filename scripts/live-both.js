@@ -5,8 +5,9 @@
  * installed app, on a stand-in results page and a stand-in inbox.
  *
  * The add-on's marks are in the page, so the page says where they are. The app's are on a window above it, so they are
- * found by looking: for one picture the page hides the add-on's marks, and what is then left in a row's own empty
- * space on the screen can only be the app's.
+ * found by looking: the test page draws the add-on's marks as nothing (clipped away, in place and still there for
+ * every rule of the add-on), so whatever stands in a row's own empty space on the screen can only be the app's. Always,
+ * and not only for the picture: a page that repaints makes the app's marks step aside (run 52003188010).
  */
 const fs = require('fs');
 const path = require('path');
@@ -26,7 +27,7 @@ const RESULTS = [
   ['https://www.w3.org/', 'W3C'], ['https://www.debian.org/', 'Debian'], ['https://www.eff.org/', 'EFF'], ['https://go.dev/', 'Go'], ['https://www.sqlite.org/', 'SQLite'], ['https://archive.org/', 'Internet Archive'], ['https://www.gnu.org/', 'GNU']
 ];
 // The corner says where the page is on the screen.
-const CORNER = '<i style="position:fixed;z-index:9;left:0;top:0;width:12px;height:12px;background:#f0f"></i><i style="position:fixed;z-index:9;left:12px;top:0;width:12px;height:12px;background:#0ff"></i>';
+const CORNER = '<style id="hide-ours">.sentinel-masks{clip-path:inset(0 100% 0 0)!important;animation:none!important}</style><i style="position:fixed;z-index:9;left:0;top:0;width:12px;height:12px;background:#f0f"></i><i style="position:fixed;z-index:9;left:12px;top:0;width:12px;height:12px;background:#0ff"></i>';
 const serp = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>paypal login - Google Search</title>
   <style>body{font:14px/1.5 Arial,sans-serif;margin:0;background:#fff}#bar{position:sticky;top:0;height:70px;z-index:1;background:#dde}#rso{padding:20px 40px 900px}.g{height:96px}h3{display:inline-block;font-size:20px;line-height:26px;margin:4px 0}</style></head>
   <body>${CORNER}<div id="bar"></div><div id="search"><div id="rso">${RESULTS.map(([u, t]) => `<div class="g"><a href="${u}"><h3>${t}</h3></a></div>`).join('')}</div></div></body></html>`;
@@ -47,7 +48,7 @@ const ROWS = `(() => {
   for (const el of document.querySelectorAll(mail ? 'tr.zA' : '#rso h3')) {
     const q = el.getBoundingClientRect(), mid = q.top + q.height / 2;
     if (mid < top + 14 || mid > innerHeight - 24) continue;
-    const g = [...el.querySelectorAll('.sentinel-masks')].filter((x) => getComputedStyle(x).visibility !== 'hidden');
+    const g = [...el.querySelectorAll('.sentinel-masks')];
     const m = g[0] && g[0].getBoundingClientRect(), mask = g[0] && g[0].querySelector('.sentinel-mask');
     let text = q.right;
     if (!mail) { const r = document.createRange(); const t = [...el.childNodes].find((n) => n.nodeType === 3); if (t) { r.selectNodeContents(t); text = r.getBoundingClientRect().right; } }
@@ -59,7 +60,7 @@ const ROWS = `(() => {
 })()`;
 
 async function main() {
-  const sites = await tlsServer([HOST, GMAIL], (req, res, host) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(host === HOST ? serp : inbox(true).replace('<header>', `${CORNER}<header>`)); });
+  const sites = await tlsServer([HOST, GMAIL], (req, res, host) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(host === HOST ? serp : inbox(true).replace('<header>', `${CORNER}<header>`).replace('</body>', `<script>rows.forEach((r, i) => { const m = mail(i); r.setAttribute('aria-label', [m.name, m.subject, m.when, m.text].join(', ')); });</script></body>`)); });
   const args = [`--host-resolver-rules=${sites.rules}`, '--ignore-certificate-errors', '--test-type', '--disable-search-engine-choice-screen'];
   const hand = hands();
   const chrome = await launch(args);
@@ -73,14 +74,15 @@ async function main() {
   }
   /** One picture: per row, the add-on's mark (from the page) and the app's (from the screen), and the search bar. */
   async function look(s, keep) {
-    const seen = await evalIn(s.b, s.id, `(async () => { const r = ${ROWS};
-      const st = document.createElement('style'); st.id = 'hide-ours'; st.textContent = '.sentinel-masks{visibility:hidden!important}'; document.head.append(st);
-      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return r; })()`);
-    await sleep(60);
+    const seen = await evalIn(s.b, s.id, ROWS);
     const file = path.join(OUT, `look-${String(++shots).padStart(3, '0')}${keep ? `-${keep}` : ''}.png`);
     await hand(`shot ${file}`);
-    await evalIn(s.b, s.id, "document.getElementById('hide-ours').remove(), true");
-    if (keep) { await sleep(120); await hand(`shot ${file.replace('.png', '-as-seen.png')}`); }
+    if (keep) {   // for the eye: what a person sees, with the add-on's marks drawn
+      await evalIn(s.b, s.id, "document.getElementById('hide-ours').disabled = true");
+      await sleep(150); await hand(`shot ${file.replace('.png', '-as-seen.png')}`);
+      await evalIn(s.b, s.id, "document.getElementById('hide-ours').disabled = false");
+      await sleep(4000);
+    }
     const pic = readPng(fs.readFileSync(file));
     if (!keep) fs.unlinkSync(file);
     const px = (x, y) => { const i = (y * pic.w + x) * pic.bpp; return [pic.px[i], pic.px[i + 1], pic.px[i + 2]]; };
@@ -124,6 +126,8 @@ async function main() {
     }
     return { log, end: l };
   }
+  /** The app's marks are all there, three looks in a row (they step aside while its own opening sweep crosses the page). */
+  const steady = () => { let n = 0; return (l) => (n = l.of > 4 && l.app === l.of ? n + 1 : 0) >= 3; };
   const settled = (l) => l.of > 4 && l.ours === l.of;
   const oneEach = (l) => l.of > 4 && l.both === 0 && l.none === 0 && l.twice === 0;
 
@@ -145,7 +149,7 @@ async function main() {
       await set({ enabled: false });
       await goto(browser, page.id, url);
       const was = await front(chrome, page);
-      const a = await follow(page, 40000, (l) => l.of > 4 && l.app === l.of);
+      const a = await follow(page, 40000, steady());
       const end = await look(page, `${name}-app-alone`);
       alone[name] = end.rows;
       result(`${name}: the app alone marks every row (so this check can see the app's marks)`, end.of > 4 && end.app === end.of && end.ours === 0, { was, log: a.log, pixels: end.rows.map((r) => r.n) });
@@ -154,7 +158,7 @@ async function main() {
       await goto(browser, page.id, `${url}${name === 'search' ? '&' : '?'}again=1`);
       const both = await follow(page, 20000);
       const l = await look(page, `${name}-both`);
-      result(`${name}: both running, at rest: every row has one mark, the add-on's`, settled(l) && oneEach(l) && l.app === 0, { log: both.log, doubled: l.rows.filter((r) => r.app && r.ours).map((r) => `${r.name}: app ${r.appLevel}, add-on ${r.level}`) });
+      result(`${name}: both running, at rest: every row has one mark, the add-on's`, settled(l) && oneEach(l) && l.app === 0, { log: both.log, asLong: both.log.filter((x) => x.both).length, doubled: l.rows.filter((r) => r.app && r.ours).map((r) => `${r.name}: app ${r.appLevel}, add-on ${r.level}`) });
       const tone = { red: 'red', orange: 'amber', yellow: 'amber', clear: 'green' };
       const differ = end.rows.map((r, i) => ({ name: r.name, app: r.appLevel, addon: l.rows[i] && l.rows[i].level })).filter((r) => tone[r.addon] !== r.app && !(r.app === 'other'));
       result(`${name}: the two say the same about every row`, differ.length === 0, { differ, app: end.rows.map((r) => r.appLevel).join(), addon: l.rows.map((r) => r.level).join() });
@@ -179,7 +183,7 @@ async function main() {
     const other = { b: second.browser, id: await open(second.browser) };
     await goto(second.browser, other.id, pages[0][1]);
     const who = await front(second, other);
-    const silent = await follow(other, 25000, (l) => l.of > 4 && l.app === l.of);
+    const silent = await follow(other, 25000, steady());
     const stay = await follow(other, 8000);
     result('two profiles: in front of a page the add-on had marked, the same address in a browser without the add-on keeps the app\'s marks', before.end.app === 0 && silent.end.app === silent.end.of && stay.log.every((x) => x.app === x.rows), { who, before: before.log, log: silent.log, stay: stay.log });
     await second.close();
