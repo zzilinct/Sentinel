@@ -195,8 +195,8 @@ function State($name) { $wsh = New-Object -ComObject WScript.Shell; [void][K]::S
 function MenuItem($re, $tag) {
   $b = Find '^Sentinel( -| pinned)' | Select-Object -First 1; if (-not $b) { Say "PROBE $tag no button"; return }
   ClickAt $b 8 16; Start-Sleep 3; Shot "$tag-menu"
-  $m = Find $re | Select-Object -First 1; Say "PROBE $tag menu: $((Find '[Pp]in ') -join ' ; ')"
-  if ($m) { ClickAt $m 2 4; Start-Sleep 4 } else { [K]::Tap(0x1B); Say "PROBE $tag NOT CLICKED" }
+  # UI Automation does not see this menu; Pin or Unpin is the row above Close window, 87 px over the button's middle.
+  ClickAt "x|x|$(($b -split '\|')[2])|657" 2 4; Start-Sleep 4
 }
 State 'start'
 MenuItem '^Pin to taskbar' 'pin-1'; State 'pinned-1'
