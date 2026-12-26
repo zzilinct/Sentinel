@@ -892,7 +892,7 @@ ${pass.replace("$root = $A::FromHandle($h)", "$script:walks++; $script:off = $fa
 });
 
 test('a page that stands is asked about once, so the browser says its links\' places sooner', WINDOWS, () => {
-  const from = script.indexOf('      if (($owed -or [Glide]::Unsure -or'), ask = script.slice(from, script.indexOf('    } catch { }\n', from));
+  const from = script.indexOf('      if ([Environment]::TickCount - [Glide]::LastMove -lt 700 -and'), ask = script.slice(from, script.indexOf('    } catch { }\n', from));
   const out = reader(`
     Add-Type -AssemblyName WindowsBase
     Add-Type -ReferencedAssemblies WindowsBase 'public static class Asks { public static int N; public static object FromPoint(System.Windows.Point p) { if (p.X == 500 && p.Y == 380) N++; return null; } }'
@@ -904,7 +904,27 @@ test('a page that stands is asked about once, so the browser says its links\' pl
     $said -join ' '
     $rows = [int[]](1..600 | ForEach-Object { ($_ * 7919) % 60000 }); $other = [int[]](1..600 | ForEach-Object { ($_ * 104729) % 60000 })
     [Glide]::Look($rows, 10, 80); [Glide]::Drawn = 5; [Glide]::Look($rows, 10, 80); [Glide]::Drawn
-    [Glide]::Look($other, 10, 80); [Glide]::Drawn -ne 5; [Glide]::Drawn = 5; [Glide]::Look($other, 10, 80); [Glide]::Drawn`);
+    [Glide]::Look($other, 10, 80); [Glide]::Drawn -ne 5; [Glide]::Drawn = 5; [Glide]::Look($other, 10, 80); [Glide]::Drawn`).filter((l) => !l.startsWith('{'));   // whether a key was just used here changes what else is said
   assert.deepEqual(out, ['0 1 1 2 2 2', '5', 'True', '5'],
     'not while it moves, once a stop, never when the browser has said its place or the page has long rested; and a page that jumped out of reach stands as soon as its picture does');
+});
+
+test('on a page at rest nothing is worked out that cannot have changed', WINDOWS, () => {
+  // New since 1.23.2, and with the rows read ahead most of what a still page had come to cost more (run 51993310762: 0.56% of one core, 0.52% before).
+  assert.match(script, /if \(\[Glide\]::Word -ne \$readP \+ \$dy -or \[Glide\]::OneJump\) \{\n +if \(Jumped \$dy\)/, 'a jump is looked for when there is one, or a new word of the browser\'s');
+  const from = script.indexOf('      $stale = $staleRead; $cx ='), loop = script.slice(from, script.indexOf('      if (-not $still) { $staleRead = $stale }', from));
+  const out = reader(`
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+    $A = [System.Windows.Automation.AutomationElement]; $VP = [System.Windows.Automation.ValuePattern]; $r = New-Object System.Windows.Rect 0, 100, 1000, 600
+    ${fn('Next').replace('function Next', 'function RealNext')}
+    function Next($b, $x) { $script:asked++; RealNext $b $x }
+    function TitleReach { 0 }
+    function Link($x, $y) { $l = New-Object psobject -Property @{ b = (New-Object System.Windows.Rect $x, $y, 300, 20); u = "https://a.test/$x/$y" }
+      $l | Add-Member ScriptMethod GetUpdatedCache { param($c) $this }
+      $l | Add-Member ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $VP::ValueProperty) { $this.u } elseif ($p -eq $A::NameProperty) { 'n' } else { $this.b } } -PassThru }
+    $off = @(); foreach ($y in 710, 750, 790, 830) { $off += Link 10 $y; foreach ($x in 200, 400, 600, 800) { $off += Link $x $y } }
+    $column = @(@{ x = 10 }); $ahead = New-Object System.Collections.ArrayList; $script:asked = 0
+${loop}
+    "$($ahead.Count) of $($off.Count), calls $script:asked"`);
+  assert.deepEqual(out, ['4 of 20, calls 8'], 'the links of other columns cost no call; those of the results\' own are asked as before');
 });

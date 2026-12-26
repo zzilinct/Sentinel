@@ -179,18 +179,24 @@ Search 'https://duckduckgo.com/?q=paypal+login+help' 'ddg' @(978, 119)
 Search 'https://www.bing.com/search?q=cheap+airpods+pro+outlet' 'bing'
 Search 'https://www.google.com/search?q=paypal+login+help&hl=en' 'google' @(871, 131)
 
-# 3a. The results page left open while someone reads it: marks on screen, nobody touching anything for a minute after
+# 3a. The results page left open while someone reads it: marks on screen, nobody touching anything for a minute and a half after
 # fifteen seconds of rest. What live scanning costs while nothing moves is held to the idle limit (1.5% of one core).
 # The server is left out of the limit here: a still page asks nothing of it, and in this run it is still importing
 # the threat lists of a fresh install (2.5% of one core during this minute in run 44401842122, its reader 1.1%).
 # Its cost at rest is the idle minute's.
 [K]::Tap(0x24); [K]::SetCursorPos(500, 420) | Out-Null; Start-Sleep 15
-$s0 = RoleCpu; Start-Sleep 60; $s1 = RoleCpu
-$still = CpuLine $s0 $s1 60
-$scan = [math]::Round($still.total - ([double]$s1['server'] - [double]$s0['server']) / 60 * 100, 2)
+# As long as it can be: Sentinel rests altogether two minutes after the last input. Windows adds these figures up in ticks
+# of 15.6 ms, so over 60 s the same work read 0.91 in one run and 1.25 in the next (51720193649).
+$stillSecs = 90
+$s0 = RoleCpu; Start-Sleep $stillSecs; $s1 = RoleCpu
+$still = CpuLine $s0 $s1 $stillSecs
+$scan = [math]::Round($still.total - ([double]$s1['server'] - [double]$s0['server']) / $stillSecs * 100, 2)
 Say "still page: $($still.text); live scanning (all but the server) $scan%; the reader went quiet $(@(Select-String -Path "$data\logs\watch.log" -Pattern 'looking less often' -SimpleMatch -ErrorAction SilentlyContinue).Count) time(s) so far"
 $stillFailed = $scan -gt 1.5
 Shot 'google-still'
+# The reader's own account of that minute and a half, in processor cycles: said once the first key ends the quiet.
+[K]::Tap(0x11); Start-Sleep 2
+Say (Select-String -Path "$data\logs\watch.log" -Pattern 'still page, millions of cycles' -SimpleMatch -ErrorAction SilentlyContinue | Select-Object -Last 1).Line
 
 # 3b. The first scroll after a rest: nobody has touched anything for 13 s, so the reader is resting (watch.js quiet),
 # then Down arrow (a step the follower can line up, unlike a Page Down jump). The page's pixels must say it moved within WAKE_MS of the key (scripts/marks-at-rest.js --wake).

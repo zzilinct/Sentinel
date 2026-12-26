@@ -1008,7 +1008,8 @@ while ($true) {
     # live-e2e runs (tests/live-715d32b-frames.txt is one) the browser's positions caught up at most 516 ms after it.
     # Longer only kept the marks where a repaint that looked like a scroll had sent them (1.5 s until 1.20.2).
     try {
-      if (($owed -or [Glide]::Unsure -or [Math]::Abs($readP + $lastDy - [Glide]::Total) -gt 2) -and [Environment]::TickCount - [Glide]::LastMove -lt 700) {
+      # The clock first: on a page at rest it answers alone, four times a second.
+      if ([Environment]::TickCount - [Glide]::LastMove -lt 700 -and ($owed -or [Glide]::Unsure -or [Math]::Abs($readP + $lastDy - [Glide]::Total) -gt 2)) {
         $stillAt = [Environment]::TickCount + 120
         if ($until -lt $stillAt -and $stillAt - $loopStart -lt 5000) { $until = $stillAt }
         # The page stands on the screen and the browser has not said so yet: ask it what is in the middle of the page, once a
@@ -1072,7 +1073,10 @@ while ($true) {
               Shifted $(if ((Resting) -and -not [Glide]::Unsure -and [Math]::Abs($readP + $lastDy - [Glide]::Total) -le 2) { 'settle' })
             }
           }
-          if (Jumped $dy) { [Glide]::Right($readP + $dy); Shifted 'sure' }
+          # The browser's word as before and no jump to explain: nothing to ask.
+          if ([Glide]::Word -ne $readP + $dy -or [Glide]::OneJump) {
+            if (Jumped $dy) { [Glide]::Right($readP + $dy); Shifted 'sure' }
+          }
           # The page has moved and new rows have come in: read them now, so they get their marks on the way. The marks on
           # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most,
           # or half of it while what was read ahead runs out.
@@ -1368,10 +1372,12 @@ while ($true) {
     if ($mid) { $firstEl = $mid.el; $fx = $mid.x; $fy = $mid.y; $fn = $mid.n }
     # Then the results just out of view, by the same column; their titles are measured while the read has time left for it.
     if ($column.Count) {
-      $stale = $staleRead
+      $stale = $staleRead; $cx = $column[0].x
       foreach ($l in $off) {
         if ($ahead.Count -ge 60) { break }
-        if (-not (Next $l.GetCachedPropertyValue($A::BoundingRectangleProperty) $column[0].x)) { continue }
+        $b = $l.GetCachedPropertyValue($A::BoundingRectangleProperty)
+        # Most links out of view are in another column: told apart here, without a call each.
+        if ([Math]::Abs($b.X - $cx) -gt 2 -or -not (Next $b $cx)) { continue }
         try { $c = $l.GetUpdatedCache($linkCache) } catch { continue }
         $u = $c.GetCachedPropertyValue($VP::ValueProperty); $b = $c.GetCachedPropertyValue($A::BoundingRectangleProperty)
         if (-not ($u -is [string]) -or $u -notmatch '^https?://' -or -not (Next $b $column[0].x)) { continue }
