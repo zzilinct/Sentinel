@@ -220,7 +220,10 @@ test('privacy: the strip that measures scrolling is copied where and as often as
   // The pace and the places. If one changes, so must the sentences below.
   assert.match(code, /int rest = \(woken \? 10 : Quiet \? 1000 : 120\) - /);
   assert.equal(code.match(/\[Glide\]::Region\(/g).length, 2, 'a results page and an inbox');
-  assert.equal(code.match(/\[int\]\[Math\]::Min\(160, \$r\.Right - \$bx\)|\[int\]\$clipTop, 160, /g).length, 2);
+  // 160 at the start of a page, and only ever less from there (Strip).
+  assert.equal(code.match(/\[int\]\[Math\]::Min\(\$strip, \$r\.Right - \$bx\)|\[int\]\$clipTop, 160, /g).length, 2);
+  assert.deepEqual(code.match(/\$strip = .*/g), ['$strip = 160 }', '$strip = Strip (@($list) + @($ahead)) $bx $strip']);
+  assert.match(code, /function Strip\(\$rows, \$x, \$w\) \{\n[^\n]*\$w = \[Math\]::Min\(\$w, [^\n]*\n  return \[int\]\[Math\]::Max\(30, \$w\)\n\}/);
   for (const text of [read('web/privacy.html'), read('docs/privacy-map.md')].map((t) => t.replace(/&rsquo;/g, "'").replace(/\s+/g, ' '))) {
     assert.match(text, /senders' side of the/);
     assert.match(text, /about (eight|8) times a second, once a second when nobody touches the mouse or keyboard, and up to about 100 times a second/);
