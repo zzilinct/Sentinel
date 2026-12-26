@@ -757,7 +757,8 @@
   function setClip(c) {
     if (c ? clip && c.top === clip.top && c.bottom === clip.bottom : !clip) return;
     clip = c || null;
-    document.documentElement.style.setProperty('--clip', c ? 'inset(' + Math.max(0, snap(c.top)) + 'px 0 ' + Math.max(0, snap(window.innerHeight - c.bottom)) + 'px 0)' : 'none');
+    // One pixel under the bar's edge: a mark's round top once showed on the last row of the bar for 32 ms (run 52019548485).
+    document.documentElement.style.setProperty('--clip', c ? 'inset(' + (snap(c.top) > 0 ? snap(c.top) + 1 : 0) + 'px 0 ' + Math.max(0, snap(window.innerHeight - c.bottom)) + 'px 0)' : 'none');
   }
   function shows(y) { return !clip || (y >= clip.top && y <= clip.bottom); }
   // A message counts once its row shows, and so does a result that was read before it was in view.

@@ -973,6 +973,23 @@ function Scroller($el) {
   try { for ($i = 0; $el -and $i -lt 15; $i++) { $sp = $null; if ($el.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$sp) -and $sp.Current.VerticallyScrollable) { return $el }; $el = $walker.GetParent($el) } } catch { }
   return $null
 }
+# The same where the browser names no scroller. Firefox says nothing about a list that scrolls in a box of its own: the
+# marks were cut by the rows, a row half under the toolbar gives its whole box, and they lay over the search box (24 and 32
+# pictures of five slow notches, runs 52019507360 and 52019548485); nor were rows read ahead. So: the nearest part of the
+# page around a row that is wholly in view, lower than the page, and holds something that reaches out of it.
+function Frame($el) {
+  try {
+    $in = $el.Current.BoundingRectangle
+    for ($i = 0; $i -lt 15; $i++) {
+      $el = $walker.GetParent($el); if (-not $el) { return $null }
+      $b = $el.Current.BoundingRectangle
+      if ([double]::IsInfinity($b.Height) -or $b.Height -lt 1) { continue }
+      if ($b.Height -ge 120 -and $b.Height -lt $r.Height - 20 -and $b.Top -ge $r.Top - 1 -and $b.Bottom -le $r.Bottom + 1 -and $in.Height -gt $b.Height -and ($in.Top -lt $b.Top - 1 -or $in.Bottom -gt $b.Bottom + 1)) { return $el }
+      if ($b.Height -gt $in.Height) { $in = $b }
+    }
+  } catch { }
+  return $null
+}
 # How far the page (or list) can still go, in pixels: up and down from here. The marks never go past either end, so a
 # wheel turned where nothing is left to scroll moves nothing. Nothing when the browser does not say.
 function Room($el) {
@@ -1546,6 +1563,7 @@ while ($true) {
     $room = $null; $box = $null
     if ($firstEl) {
       if (-not $scrollEl) { $scrollEl = Scroller $walker.GetParent($firstEl) }
+      if (-not $scrollEl) { $scrollEl = Frame $firstEl }
       if ($scrollEl) { try { $box = $scrollEl.Current.BoundingRectangle; $room = Room $scrollEl } catch { $scrollEl = $null; $box = $null } }
     }
     PlaceBar $scrollEl $box $room
