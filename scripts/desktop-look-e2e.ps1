@@ -5,8 +5,8 @@
 #   What a photograph reads: the pixels of a part (its box from the page, or from UI Automation for the taskbar and the
 #   tray), the ones that carry a colour (saturated, not near black or white), and how many of those are gold's hue.
 #   Gold: nearly all of them. Another colour: almost none, and some of its own.
-#   The taskbar's button is drawn by Windows from Sentinel's window icon (live) and its shortcut (which the app re-casts
-#   for the new colour): read live, and again after the app is started once more.
+#   The taskbar's button is drawn by Windows from Sentinel's shortcut (which the app re-casts for the new colour) once Windows
+#   knows it, and from the window's icon before that: read live, and again after the app is started once more.
 #   Signed in as a person would be (a new free account on the app's own server), the colour is pressed on the Overview's colour coins,
 #   the way a person presses it; the page, the app and the window follow.
 # Results go to $Out\results.txt; the script exits 1 when a check failed.
@@ -158,7 +158,9 @@ $exe = "$env:LOCALAPPDATA\Programs\Sentinel\Sentinel.exe"
 Say "installed -> $((Get-Item $exe).VersionInfo.ProductVersion)"
 New-Item -ItemType Directory -Force $data | Out-Null
 [IO.File]::WriteAllText("$data\settings.json", '{"openAtLogin":false}')
-Start-Sleep 30   # PROBE (temporary): Windows has time to learn the new shortcut before the first start
+# Started within a few seconds of the install, the button is drawn from the window's icon and follows any colour; a person's
+# later starts are drawn from the shortcut, which is the case to check (runs 52003399905 and 52003431882: without and with this).
+Start-Sleep 30
 $started = StartSentinel
 Check 'start' $started 'the installed app started and its window answers'
 if (-not $started) { Shot 'not-started'; exit 1 }
@@ -181,6 +183,8 @@ foreach ($accent in 'sapphire', 'rose', 'teal', 'gold') {
   Check "chosen-$accent" ($said -eq $accent) "the page's colour is $said"
   PhotographWindow $accent
   TrayImage $accent
+  # The button is made again 5 s after the choice (main.js remakeButton): read once that is done.
+  Start-Sleep 6
   # The taskbar's button first (the tray's flyout covers the bar while it is open), then the tray's icon.
   $live = $null
   [void](Until 10 { $script:live = SentinelButton @('Shell_TrayWnd'); [bool]$script:live })
@@ -188,31 +192,6 @@ foreach ($accent in 'sapphire', 'rose', 'teal', 'gold') {
   $tb = TrayButton
   if ($tb) { Judge 'tray-on-screen' $accent (ReadButton $tb "tray-$accent" $accent -Dim); [K]::Tap(0x1B) } else { Say "  the tray icon is not reachable on this screen (UI Automation); its image above is what stands for it"; DumpTaskbar }
 }
-
-# PROBE (temporary): signed in, the button gold and bound at the first start; what moves it.
-function Probe($name) { $b = SentinelButton @('Shell_TrayWnd'); if (-not $b) { Say "PROBE $name : no button"; return }; $r = ReadButton $b "probe-$name" ''; Say "PROBE $name : $($r[0]) coloured, $($r[1]) gold; page $((Cdp '127.0.0.1:4782' "document.documentElement.dataset.accent || 'gold'").value)" }
-Add-Type 'using System; using System.Runtime.InteropServices; public static class Sh { [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern void SHChangeNotify(int e, uint f, string a, IntPtr b); }'
-[void](Choose 'sapphire')
-Probe 'sapphire-3s'
-Start-Sleep 60
-Probe 'sapphire-63s'
-[Sh]::SHChangeNotify(0x2000, 0x1005, "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Sentinel.lnk", [IntPtr]::Zero)
-Start-Sleep 10
-Probe 'sapphire-item-notice'
-[void](Cdp 'main' "(process.mainModule.require('electron').BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('127.0.0.1:4782')).hide(), 1)")
-Start-Sleep 5
-[void](Cdp 'main' "(process.mainModule.require('electron').BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('127.0.0.1:4782')).show(), 1)")
-Start-Sleep 5
-Probe 'sapphire-hidden-and-shown'
-[void](Choose 'rose')
-Probe 'rose-same-id'
-[void](Cdp 'main' "(process.mainModule.require('electron').BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('127.0.0.1:4782')).setAppDetails({ appId: 'com.usesentinel.probe' }), 1)")
-Start-Sleep 5
-Probe 'rose-own-id'
-[void](Choose 'teal')
-Probe 'teal-own-id'
-[void](Choose 'gold')
-Probe 'gold-own-id'
 
 # 3. The taskbar's button after the app is started again in a colour: Windows draws it from the shortcut, which was re-cast.
 [void](Choose 'sapphire')

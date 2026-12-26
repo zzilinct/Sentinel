@@ -272,11 +272,11 @@ foreach ($t in @(@{ mode = 'dark'; accent = 'sapphire' }, @{ mode = 'light'; acc
   $wsh = New-Object -ComObject WScript.Shell
   $icons = @($links | ForEach-Object { "$($wsh.CreateShortcut($_).IconLocation) <- $($wsh.CreateShortcut($_).TargetPath)" }) -join '; '
   $want = $(if ($t.accent -eq 'gold') { '\.exe,0 <-' } else { "shortcut-$($t.accent)\.ico,0 <-" })
-  # Read for the record: an open window's button is not redrawn from inside the app (see tests/look.test.js), so it is not a check.
+  # Read for the record: the button is being made again just now (main.js remakeButton); desktop-look-e2e.ps1 checks it.
   Start-Sleep 2
   Shot "$name-taskbar"
   $tb = TaskbarGold
-  Say "gold pixels in Sentinel's taskbar button now: $tb (an open window's button keeps its colour until Sentinel next starts; the shortcuts below carry the new one)"
+  Say "gold pixels in Sentinel's taskbar button now: $tb (the shortcuts below carry the new colour)"
   Check "$name-shortcuts" ($links.Count -gt 0 -and @($links | Where-Object { $wsh.CreateShortcut($_).IconLocation -notmatch ($want -replace ' <-$', '') }).Count -eq 0) "Sentinel's shortcuts: $icons"
 }
 [void](Cdp '127.0.0.1:4782' "window.SentinelLook.set({ mode: 'auto', accent: 'gold' }).then(() => 1)")

@@ -593,23 +593,43 @@ test('1.21.1: the taskbar, Start menu and desktop Sentinel in the colour, throug
   assert.deepEqual([f[22], f[23], f.readUInt32LE(30), f.readUInt32LE(34)], [0, 0, b.length, 38 + a.length], '256 is written as 0');
   assert.equal(f.subarray(38).toString(), 'png-onepng-number-two');
   const main = read('desktop', 'src', 'main.js');
-  const fn = main.slice(main.indexOf('function shortcutIcons('), main.indexOf('function applyLook('));
+  const fn = main.slice(main.indexOf('function shortcutIcons('), main.indexOf('const REMAKE_MS'));
   // Only when the accent changed; only a shortcut whose target is this program; only its icon.
-  assert.match(fn, /store\.get\('shortcutAccent', 'gold'\) === accent\) return;/);
+  assert.match(fn, /store\.get\('shortcutAccent', 'gold'\) === accent\) return false;/);
   assert.match(fn, /if \(shell\.readShortcutLink\(lnk\)\.target\.toLowerCase\(\) !== exe\) continue;\s+shell\.writeShortcutLink\(lnk, 'update', \{ icon, iconIndex: 0 \}\);/);
   assert.equal((fn.match(/writeShortcutLink/g) || []).length, 1, 'no other write');
   assert.match(fn, /let icon = process\.execPath;/, 'gold: the program\'s own icon back');
   assert.match(fn, /`shortcut-\$\{accent\}\.ico`/, 'a new file name per accent');
   assert.match(fn, /catch \{ \/\* missing, someone else's or read-only: left as it is \*\/ \}/);
   assert.doesNotMatch(fn, /setInterval|setTimeout|watch\(/, 'no polling');
-  assert.match(main, /function applyLook\(l\) \{\s+shortcutIcons\(l\.accent\);/);
-  // 1.21.2: nothing inside the app makes Windows redraw an open window's taskbar button (CI tried a user task list, app details,
-  // the taskbar tab, hiding, minimising and the system icon refresh, reading the button through Windows' accessibility tree:
-  // none moved it), and the system-wide refresh is not Sentinel's to run. The button takes the colour when Sentinel next starts.
-  assert.doesNotMatch(main, /setSkipTaskbar|ie4uinit|setAppDetails|setUserTasks|SHChangeNotify/);
+  assert.match(main, /function applyLook\(l\) \{\s+const recast = shortcutIcons\(l\.accent\);/);
+  // 1.21.2: a user task list, a relaunch icon, the taskbar tab, minimising and the system icon refresh do not move an open
+  // window's button (tried in CI), and the system-wide refresh is not Sentinel's to run. A change of the window's ID does.
+  assert.doesNotMatch(main, /setSkipTaskbar|ie4uinit|setUserTasks|SHChangeNotify/);
   const sc = main.slice(main.indexOf('function shortcutPaths('), main.indexOf('function shortcutIcons('));
   assert.equal((sc.match(/'Sentinel\.lnk'/g) || []).length, 1);
   assert.match(read('scripts', 'desktop-qa.ps1'), /Check "\$name-shortcuts"/, 'proved on a real Windows in CI');
+});
+
+test('an open window\'s taskbar button is made again when the shortcuts changed colour, and ends under Sentinel\'s own ID', () => {
+  const main = read('desktop', 'src', 'main.js');
+  const src = main.slice(main.indexOf('const REMAKE_MS'), main.indexOf('/** The tray\'s update line'));
+  const ids = [], timers = new Map();
+  let recast = true, n = 0;
+  const applyLook = new Function('win', 'shortcutIcons', 'setTimeout', 'clearTimeout', `
+    const APP_ID = 'com.usesentinel.desktop', process = { platform: 'win32' }, nativeTheme = {}, overlay = { setLook() {} }, tray = null;
+    const windowIcon = () => '', frameButtons = () => '', require = () => ({ writeFileSync() {} }), path = { join: () => '' }, app = { getPath: () => '' };
+    ${src}; return applyLook;`)(
+    { isDestroyed: () => false, setIcon() {}, setTitleBarOverlay() {}, setAppDetails: (d) => ids.push(d.appId) },
+    () => recast, (fn) => { timers.set(++n, fn); return n; }, (id) => timers.delete(id));
+  applyLook({ mode: 'auto', accent: 'rose' });
+  applyLook({ mode: 'auto', accent: 'teal' });
+  assert.equal(timers.size, 1, 'a second choice takes the place of the first');
+  for (const fn of timers.values()) fn();
+  assert.deepEqual(ids, ['com.usesentinel.desktop.recolour', 'com.usesentinel.desktop.recolour', 'com.usesentinel.desktop']);
+  recast = false;
+  applyLook({ mode: 'dark', accent: 'teal' });
+  assert.equal(ids.length, 3, 'the same colour leaves the button alone');
 });
 
 test('1.21.2: boot.js never paints a set kept by an older Sentinel, and still names the colour', () => {
