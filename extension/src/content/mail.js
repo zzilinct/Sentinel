@@ -313,15 +313,17 @@
     let any = false;
     for (const row of document.querySelectorAll(ROWS)) {
       if (row.parentElement.closest(ROWS)) continue;   // Outlook: one message can match twice, one inside the other
+      const at = marked.get(row);
+      const there = Boolean(at) && at.state.free && SentinelHandover.seen(at.state.mark);
+      // Those out of view count too: scrolled in, the app would otherwise flag more than was said, and draw its own.
+      if (there && at.state.mark.dataset.level in marks) marks[at.state.mark.dataset.level]++;
       const box = row.getBoundingClientRect();
       if (!box.width || box.bottom <= 0 || box.top >= innerHeight) continue;
-      const at = marked.get(row);
       if (!at) return null;
       const { state } = at;
       if (state.quiet) continue;   // left out by Marks beside links
-      if (!state.free || !SentinelHandover.seen(state.mark)) return null;
+      if (!there) return null;
       any = true;
-      if (state.mark.dataset.level in marks) marks[state.mark.dataset.level]++;
     }
     return any ? { marks, level: Masks.level('marks', mailSettings.marksLevel) } : null;
   }
@@ -433,11 +435,22 @@
     for (const node of document.querySelectorAll('.sentinel-masks--mail')) if (ours.has(node)) node.remove();
     done = new WeakMap();
   }
+  /** Switched off, signed out or out of plan: nothing more is read, and the marks go once the Windows app's are back (handover.js). */
+  function endMail() {
+    generation++;
+    locked = true;
+    dirty = busy = false;
+    clearTimeout(timer);
+    timer = null;
+    SentinelHandover.stop(resetMail);
+  }
   async function refreshSettings() {
-    resetMail();
+    endMail();
     const run = generation;
     const settings = await SentinelStore.get({ enabled: true, emailProtection: false, marksLevel: 'all' }).catch(() => null);
     if (generation !== run || !settings?.enabled || !settings.emailProtection) return;
+    SentinelHandover.stop(null);
+    resetMail();
     mailSettings.marksLevel = settings.marksLevel;
     locked = false;
     schedule(120);
@@ -516,12 +529,12 @@
         bytes += size;
       }
       layOut();
-      SentinelHandover.drawn(drawn);
+      SentinelHandover.drawn(drawn, resetMail);
       if (!pending.size) return;
       const res = await send({ type: 'live-email', emails: [...pending.values()].map((p) => p.email) });
       if (run !== generation) return;
       if (res.locked) {
-        if (res.locked !== 'hours' && res.locked !== 'inactive') resetMail();
+        if (res.locked !== 'hours' && res.locked !== 'inactive') endMail();
         return;
       }
       let received = 0;

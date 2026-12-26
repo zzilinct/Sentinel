@@ -68,13 +68,14 @@ async function launch(extraArgs = []) {
   const rules = extraArgs.findIndex((a) => a.startsWith('--host-resolver-rules='));
   if (rules >= 0) extraArgs = extraArgs.map((a, i) => (i === rules ? `${a},${NO_LIST}` : a)); else extraArgs = [...extraArgs, `--host-resolver-rules=${NO_LIST}`];
   const child = spawn(exe, [
-    '--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
+    // SENTINEL_HEADED: a window on the screen, for scripts/live-both.js on a GitHub desktop (never a person's computer).
+    process.env.SENTINEL_HEADED ? '--start-maximized' : '--headless=new', `--user-data-dir=${profile}`, '--remote-debugging-pipe', '--enable-unsafe-extension-debugging',
     '--no-first-run', '--no-default-browser-check', '--window-size=1366,900', ...extraArgs, 'about:blank'
   ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   const browser = cdpPipe(child);
   const version = await Promise.race([browser.send('Browser.getVersion'), sleep(90000).then(() => { throw new Error('Chrome did not answer on its DevTools pipe'); })]);
   const close = async () => { child.kill(); await sleep(800); try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* still letting go */ } };
-  return { browser, version: version.product, close, profile };
+  return { browser, version: version.product, close, profile, pid: child.pid };
 }
 
 async function evalIn(browser, sessionId, expression, opts = {}) {
