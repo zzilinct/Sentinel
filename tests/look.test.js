@@ -648,6 +648,23 @@ test('an open window\'s taskbar button is made again when the shortcuts changed 
   assert.deepEqual(ids, [], 'the same colour leaves the button alone');
 });
 
+test('the colour setting says a pinned taskbar icon keeps its colour, only when Sentinel is pinned', async () => {
+  const app = read('web', 'assets', 'js', 'look-app.js');
+  const line = app.match(/<p class="look__note" data-look-pinned hidden>([^<]+)<\/p>/);
+  assert.ok(line, 'hidden until the app says it is pinned');
+  assert.match(line[1], /unpin it and pin it again/);
+  assert.match(app, /if \(pinned\) pinNote\(pinned\);/);
+  assert.match(read('desktop', 'src', 'main.js'), /taskbarPinned: process\.platform === 'win32' && pinnedToTaskbar\(\),/);
+  const src = app.slice(app.indexOf('function pinNote('), app.indexOf('/**\n   * The picker'.replace(/\n/g, app.includes('\r\n') ? '\r\n' : '\n')));
+  const hidden = async (desktop, was = true) => { const el = { hidden: was }; new Function('desktop', `${src}; return pinNote;`)(desktop)(el); await new Promise(setImmediate); return el.hidden; };
+  const says = (v) => ({ info: async () => v });
+  assert.equal(await hidden(says({ taskbarPinned: true })), false, 'pinned: shown');
+  assert.equal(await hidden(says({ taskbarPinned: false }), false), true, 'unpinned since: hidden again');
+  assert.equal(await hidden(says({})), true, 'an older app');
+  assert.equal(await hidden(null), true, 'the website');
+  assert.equal(await hidden({ info: async () => { throw new Error('no'); } }), true, 'no answer');
+});
+
 test('1.21.2: boot.js never paints a set kept by an older Sentinel, and still names the colour', () => {
   const vm = require('vm');
   const boot = read('web', 'assets', 'js', 'boot.js');

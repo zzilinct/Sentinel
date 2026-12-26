@@ -1884,6 +1884,7 @@ function registerBridge() {
     deviceProtection: Boolean(store.getSecret('deviceToken')) && !store.getSecret('token'),
     browsers: browserState,
     update: updater.status(),
+    taskbarPinned: process.platform === 'win32' && pinnedToTaskbar(),
     platform: process.platform
   }));
 
