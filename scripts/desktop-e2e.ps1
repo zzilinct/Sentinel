@@ -1057,6 +1057,9 @@ Check 'signout-open' (Until 20 { -not (Info 'info()').pairedUserId }) 'with the 
 # computer and its verdict shown in a small window of its own within seconds, nothing handed to the account's scan,
 # and the log names neither the file nor its folder.
 $handed = ([regex]::Matches((AppLog), 'right-click menu: a file was handed over')).Count
+# The list of known harmful files, as on a computer that has downloaded it: with none, the answer is "Partly checked".
+$standIn = Join-Path $env:TEMP 'listed stand-in.txt'; [IO.File]::WriteAllText($standIn, 'harmless')
+Say (node (Join-Path $PSScriptRoot 'e2e-fingerprint.js') "$data\sentinel.db" $standIn)
 $outFile = Join-Path $env:RUNNER_TEMP 'signed out e2e\Packing list.txt'
 New-Item -ItemType Directory -Force (Split-Path $outFile) | Out-Null
 [IO.File]::WriteAllText($outFile, "Socks`r`nToothbrush`r`nCharger`r`n")
