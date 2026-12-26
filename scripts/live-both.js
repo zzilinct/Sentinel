@@ -113,15 +113,16 @@ async function main() {
     return { rows, onBar, both: rows.filter((r) => r.app && r.ours).length, none: rows.filter((r) => !r.app && !r.ours).length, app: rows.filter((r) => r.app).length, ours: rows.filter((r) => r.ours).length, twice: rows.filter((r) => r.ours > 1).length, of: rows.length };
   }
   const brief = (l) => ({ rows: l.of, app: l.app, addon: l.ours, both: l.both, none: l.none });
+  // The pointer lies still unless `nudge`: while it moves, the app's marks beside short titles blink (see below).
   /** Looks again and again for `ms`: how it went, in seconds since the start, written only when it changed. */
-  async function follow(s, ms, until) {
+  async function follow(s, ms, until, nudge) {
     const t0 = Date.now(), log = []; let last = '', l;
     while (Date.now() - t0 < ms) {
       l = await look(s);
       const b = brief(l), k = JSON.stringify(b);
       if (k !== last) { log.push({ s: Math.round((Date.now() - t0) / 100) / 10, ...b }); last = k; }
       if (until && until(l)) break;
-      await hand('point 6 500');
+      if (nudge) await hand(`point ${6 + (log.length % 2)} 500`);
       await sleep(150);
     }
     return { log, end: l };
@@ -152,6 +153,8 @@ async function main() {
       const a = await follow(page, 40000, steady());
       const end = await look(page, `${name}-app-alone`);
       alone[name] = end.rows;
+      const moving = await follow(page, 8000, null, true);
+      console.log(`INFO  ${name}: the app alone while the pointer moves: ${moving.log.filter((x) => x.app < x.rows).length} times without its marks in 8 s ${JSON.stringify(moving.log)}`);
       result(`${name}: the app alone marks every row (so this check can see the app's marks)`, end.of > 4 && end.app === end.of && end.ours === 0, { was, log: a.log, pixels: end.rows.map((r) => r.n) });
 
       await set({ enabled: true });
@@ -161,7 +164,9 @@ async function main() {
       result(`${name}: both running, at rest: every row has one mark, the add-on's`, settled(l) && oneEach(l) && l.app === 0, { log: both.log, asLong: both.log.filter((x) => x.both).length, doubled: l.rows.filter((r) => r.app && r.ours).map((r) => `${r.name}: app ${r.appLevel}, add-on ${r.level}`) });
       const tone = { red: 'red', orange: 'amber', yellow: 'amber', clear: 'green' };
       const differ = end.rows.map((r, i) => ({ name: r.name, app: r.appLevel, addon: l.rows[i] && l.rows[i].level })).filter((r) => tone[r.addon] !== r.app && !(r.app === 'other'));
-      result(`${name}: the two say the same about every row`, differ.length === 0, { differ, app: end.rows.map((r) => r.appLevel).join(), addon: l.rows.map((r) => r.level).join() });
+      // The app sees an inbox row and never the sender's address, so the add-on may say more there. Never less.
+      const rank = { green: 0, amber: 1, red: 2 };
+      result(`${name}: the add-on, whose marks show, never says less than the app`, differ.every((r) => rank[tone[r.addon]] > rank[r.app]), { differ, app: end.rows.map((r) => r.appLevel).join(), addon: l.rows.map((r) => r.level).join() });
 
       await hand('point 500 420'); await hand('wheel 4');
       const moved = await follow(page, 9000);
