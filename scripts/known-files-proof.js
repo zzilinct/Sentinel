@@ -27,7 +27,7 @@ const rss = process.memoryUsage().rss - before.rss;
 const look = db.prepare('SELECT name FROM file_hashes WHERE sha256 = ?');
 t = process.hrtime.bigint();
 for (let i = 0; i < 10000; i++) look.get(crypto.createHash('sha256').update(String(i)).digest('hex'));
-const each = Number(process.hrtime.bigint() - t) / 1e7;
+const each = Number(process.hrtime.bigint() - t) / 1e10;
 console.log(`entries ${count}, download ${text.length} bytes, import ${ms.toFixed(0)} ms, memory during import +${(rss / 1048576).toFixed(1)} MB, database +${((onDisk() - before.disk) / 1048576).toFixed(2)} MB, one lookup with its hash ${each.toFixed(4)} ms`);
 
 let files = 0;
