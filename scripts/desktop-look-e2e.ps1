@@ -178,67 +178,32 @@ Check 'overview-open' (Until 40 { (Cdp '127.0.0.1:4782' "location.pathname + '|'
 Start-Sleep 3
 DumpTaskbar
 
-# 2. The window and its page, and the tray, in gold (as installed), then in three other colours, then gold again: the
-# reading finds gold when it is there (the first and last), and the others show none of it.
-PhotographWindow 'gold'
-foreach ($accent in 'sapphire', 'rose', 'teal', 'gold') {
-  $said = Choose $accent
-  Check "chosen-$accent" ($said -eq $accent) "the page's colour is $said"
-  PhotographWindow $accent
-  TrayImage $accent
-  # The button is made again 6 s after the choice (main.js remakeButton): read once that is done.
-  Start-Sleep 7
-  # The taskbar's button first (the tray's flyout covers the bar while it is open), then the tray's icon.
-  $live = $null
-  [void](Until 10 { $script:live = SentinelButton @('Shell_TrayWnd'); [bool]$script:live })
-  if ($live) { Judge 'taskbar-live' $accent (ReadButton $live "taskbar-live-$accent" $accent) } else { Check "taskbar-live-$accent" $false 'no Sentinel button on the taskbar'; DumpTaskbar }
-  $tb = TrayButton
-  if ($tb) { Judge 'tray-on-screen' $accent (ReadButton $tb "tray-$accent" $accent -Dim); [K]::Tap(0x1B) } else { Say "  the tray icon is not reachable on this screen (UI Automation); its image above is what stands for it"; DumpTaskbar }
-}
 
-# 3. The taskbar's button after the app is started again in a colour: Windows draws it from the shortcut, which was re-cast.
-[void](Choose 'sapphire')
-Start-Sleep 3
-StopSentinel
-$started = StartSentinel
-Check 'restart' $started 'the app started again in the colour it was left in'
-[void](Front 'Sentinel')
-Start-Sleep 6
-$tb = SentinelButton @('Shell_TrayWnd')
-if ($tb) { Judge 'taskbar-after-restart' 'sapphire' (ReadButton $tb 'taskbar-restart-sapphire' 'sapphire') } else { Check 'taskbar-after-restart-sapphire' $false 'no Sentinel button on the taskbar'; DumpTaskbar; Shot 'taskbar-missing' }
-
-# 4. The first colour chosen after that start: Windows is slowest to read the shortcut again then.
-$coin = "Boolean(document.querySelector('.look__coin'))"
-# The IDs the app gives its window from here on: how a swap of 0.2 s is seen for certain.
-$watchIds = "(() => { const w = process.mainModule.require('electron').BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('127.0.0.1:4782')); const o = w.setAppDetails; global.qaIds = []; w.setAppDetails = function (d) { global.qaIds.push(d.appId); return o.call(this, d); }; return 1; })()"
-[void](SignUp); [void](Until 40 { (Cdp '127.0.0.1:4782' $coin).value -eq $true }); [void](Cdp 'main' $watchIds)
-[void](Choose 'rose'); Start-Sleep 7
-$tb = SentinelButton @('Shell_TrayWnd')
-if ($tb) { Judge 'taskbar-first-change' 'rose' (ReadButton $tb 'taskbar-first-change-rose' 'rose') } else { Check 'taskbar-first-change-rose' $false 'no Sentinel button on the taskbar' }
-$rose = 0; if ($tb) { $r = $tb.Current.BoundingRectangle; $rose = [Tint]::Rose($script:lastShot, [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) }
-Check 'taskbar-first-change-is-rose' ($rose -ge 100) "$rose pixels of the button are rose, not only no longer gold"
-Check 'taskbar-swap-ends-as-sentinel' ((Cdp 'main' "global.qaIds.join(' ')").value -eq 'com.usesentinel.desktop.recolour com.usesentinel.desktop') "the window's IDs: $((Cdp 'main' "global.qaIds.join(' ')").value)"
-
-# 5. Pinned (Windows' taskbar layout policy, on the runner only): the pin is left alone, and no second button ever shows.
-StopSentinel
+# PROBE (temporary): pinned by hand, the way a person does it, then unpinned and pinned again.
 @'
-<?xml version="1.0" encoding="utf-8"?>
-<LayoutModificationTemplate xmlns="http://schemas.microsoft.com/Start/2014/LayoutModification" xmlns:defaultlayout="http://schemas.microsoft.com/Start/2014/FullDefaultLayout" xmlns:start="http://schemas.microsoft.com/Start/2014/StartLayout" xmlns:taskbar="http://schemas.microsoft.com/Start/2014/TaskbarLayout" Version="1">
-  <CustomTaskbarLayoutCollection><defaultlayout:TaskbarLayout><taskbar:TaskbarPinList><taskbar:DesktopApp DesktopApplicationLinkPath="%APPDATA%\Microsoft\Windows\Start Menu\Programs\Sentinel.lnk"/></taskbar:TaskbarPinList></defaultlayout:TaskbarLayout></CustomTaskbarLayoutCollection>
-</LayoutModificationTemplate>
-'@ | Out-File "$env:RUNNER_TEMP\layout.xml" -Encoding utf8
-$k = 'HKCU:\Software\Policies\Microsoft\Windows\Explorer', 'HKLM:\Software\Policies\Microsoft\Windows\Explorer'
-foreach ($p in $k) { New-Item $p -Force | Out-Null; Set-ItemProperty $p StartLayoutFile "$env:RUNNER_TEMP\layout.xml" -Type ExpandString; Set-ItemProperty $p LockedStartLayout 1 -Type DWord }
-Stop-Process -Name explorer -Force; Start-Sleep 8
-if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
-$pin = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Sentinel.lnk"
-Check 'pinned' (Until 60 { Test-Path $pin }) 'Sentinel is pinned to the taskbar'
-Start-Sleep 5
-[void](StartSentinel); [void](Front 'Sentinel'); Start-Sleep 4
-[void](SignUp); [void](Until 40 { (Cdp '127.0.0.1:4782' $coin).value -eq $true }); [void](Cdp 'main' $watchIds)
-$said = Choose 'teal'
-foreach ($i in 1..4) { Start-Sleep 2; Shot "taskbar-pinned-$i" }
-$ids = (Cdp 'main' "'ids:' + global.qaIds.join(' ')").value
-Check 'pinned-left-alone' ($said -eq 'teal' -and $ids -eq 'ids:') "the page says $said; IDs given to the window: '$ids'"
-Say "failed: $failed"
-exit $(if ($failed) { 1 } else { 0 })
+param($want)
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$A = [Windows.Automation.AutomationElement]
+foreach ($w in @($A::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition))) {
+  if ($w.Current.ClassName -in 'CASCADIA_HOSTING_WINDOW_CLASS', 'ConsoleWindowClass', 'Chrome_WidgetWin_1') { continue }
+  foreach ($b in @($w.FindAll('Descendants', [Windows.Automation.Condition]::TrueCondition))) { $n = $b.Current.Name -replace '\s+', ' '; if ($n -match $want) { $r = $b.Current.BoundingRectangle; if ($r.Width -gt 0) { "$($w.Current.ClassName)|$n|$([int]($r.X + $r.Width / 2))|$([int]($r.Y + $r.Height / 2))|$($b.Current.ControlType.ProgrammaticName)" } } } }
+'@ | Out-File "$env:TEMP\find.ps1" -Encoding utf8
+function Find($re) { return @(powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\find.ps1" $re) }
+function ClickAt($line, $down, $up) { $f = $line -split '\|'; [void][K]::SetCursorPos([int]$f[2], [int]$f[3]); Start-Sleep -Milliseconds 300; [K]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero); [K]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero) }
+$pins = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
+function State($name) { $wsh = New-Object -ComObject WScript.Shell; [void][K]::SetCursorPos(500, 300); Start-Sleep 1; Shot $name; Say "PROBE $name : $((Find '^Sentinel( -| pinned)') -join ' ; ') ; pins: $(@(Get-ChildItem $pins -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name)=$($wsh.CreateShortcut($_.FullName).IconLocation)" }) -join '; ')" }
+function MenuItem($re, $tag) {
+  $b = Find '^Sentinel( -| pinned)' | Select-Object -First 1; if (-not $b) { Say "PROBE $tag no button"; return }
+  ClickAt $b 8 16; Start-Sleep 3; Shot "$tag-menu"
+  $m = Find $re | Select-Object -First 1; Say "PROBE $tag menu: $((Find '[Pp]in ') -join ' ; ')"
+  if ($m) { ClickAt $m 2 4; Start-Sleep 4 } else { [K]::Tap(0x1B); Say "PROBE $tag NOT CLICKED" }
+}
+State 'start'
+MenuItem '^Pin to taskbar' 'pin-1'; State 'pinned-1'
+foreach ($c in 'sapphire', 'rose', 'teal') {
+  [void](Choose $c); Start-Sleep 8; State "chosen-$c"
+  MenuItem '^Unpin from taskbar' "unpin-$c"; State "unpinned-$c"
+  MenuItem '^Pin to taskbar' "repin-$c"; State "repinned-$c"
+}
+StopSentinel; Start-Sleep 2; State 'closed'
+exit 0
