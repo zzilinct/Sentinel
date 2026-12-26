@@ -285,7 +285,7 @@ public class Glide {
   static int total;
   public static int Total { get { return System.Threading.Thread.VolatileRead(ref total); } }
   public static volatile int LastMove = Environment.TickCount - 1000;
-  public static void Right(int p) { if (p > Total + 2) Up(); word = wordWas = p; fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; jumps = 0; }
+  public static void Right(int p) { headAt += p - Total; if (p > Total + 2) Up(); word = wordWas = p; fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; jumps = 0; }
   // Nobody has touched the mouse or keyboard for a while and the page has not moved (the reader decides): nothing can
   // scroll it, so the band is looked at once a second. A wheel turning (Poke) wakes the look at once.
   public static volatile bool Quiet;
@@ -332,21 +332,26 @@ public class Glide {
   // slides away or a header scrolls up to where it sticks (8 to 20 pictures a glue run with marks over the search box).
   // So the marks are cut at once where the bar can be, and let up again late. keep: that edge, a row of the screen.
   // stays: the edge of the tallest bar that has stood while this page moved. lowAt: since when the pixels tell less.
-  static volatile int keep, stays, lowAt; static int told, headAt; static volatile bool upSeen;
+  static volatile int keep, stays, lowAt; static int told; static volatile bool upSeen;
+  // headEnd: where the bar ended when the browser last said so, with the page at headAt. A header goes up with the page from
+  // there: what is left of it ends at Head. A step that did not show it going counts for nothing (headAt goes along).
+  static volatile int headEnd, headAt;
+  static int Head() { return Math.Min(headEnd, headEnd - headAt + Total); }
   // A bar slides away in 200 ms (the glue page's, as most), and the first picture of that is told at once.
   const int LATE = 300;
   // The page is going up, or a wheel says it will: a bar that hides on the way down comes back now, over the results.
   // Once for each way up: where none came, the marks under its place are not taken away again at the next notch.
   public static void Up() {
-    if (upSeen || !learn || stays <= atY) return;
+    int top = stays > atY ? stays : Head() > atY ? headEnd : 0;
+    if (upSeen || !learn || top <= atY) return;
     upSeen = true;
-    if (keep >= stays) return;
-    int was = Top; keep = stays; lowAt = Environment.TickCount | 1; SayTop(was);
+    if (keep >= top) return;
+    int was = Top; keep = top; lowAt = Environment.TickCount | 1; SayTop(was);
   }
   // Told by the browser at rest: the bar ends here, or there is none on the screen (0).
   // Said at once: the read that found it says nothing where the results stand as before, and the first pixels of the next
   // scroll were not cut (2 pictures in run 52022376772, 1 in 52022415283).
-  public static void Rests(int bottom) { int was = Top; keep = bottom; lowAt = 0; headAt = Total; SayTop(was); }
+  public static void Rests(int bottom) { int was = Top; keep = headEnd = bottom; if (bottom > atY && bottom < stays) stays = bottom; lowAt = 0; headAt = Total; SayTop(was); }
   static void Hold(int rows) {
     int row = atY + rows;
     // It stood twice at the same height, or as tall as the page's own header.
@@ -356,10 +361,13 @@ public class Glide {
     else if (keep > atY && lowAt == 0) lowAt = Environment.TickCount | 1;
   }
   // At every look: has less been told for long enough? A header nobody has seen stick yet can still do so until the page
-  // has gone its whole height.
+  // has gone its whole height; once the page stands, the marks are cut at what is left of it, and no lower.
   static void LetUp() {
-    if (lowAt == 0 || Environment.TickCount - lowAt < LATE || stays <= atY && headAt - Total < keep - atY) return;
-    int was = Top; keep = 0; lowAt = 0; SayTop(was);
+    int now = Environment.TickCount, left = 0;
+    bool late = lowAt != 0 && now - lowAt >= LATE;
+    if (stays <= atY && Head() > atY) { left = Head(); late = keep < left || now - LastMove >= LATE && (lowAt == 0 || late); }
+    if (!late || keep == left) return;
+    int was = Top; keep = left; lowAt = 0; SayTop(was);
   }
   static void SayTop(int was) { if (Top != was) { Console.Out.WriteLine("{\"px\":{\"top\":" + Math.Max(Top, atY) + "}}"); Console.Out.Flush(); } }
   // A bar that comes back slides in over several pictures. It counts as whole from the first of them: taken only as far as
@@ -370,7 +378,7 @@ public class Glide {
   // Told at every read of a page at rest: a header that shrinks to a bar as the page leaves its top is no taller than that
   // when it is next asked.
   public static void Whole(int bottom) { whole = bottom; }
-  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; lowAt = 0; told = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
+  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
   // up: the page is on its way up, which is when a bar comes back. On the way down the first look at a bar is only the first
   // look: Google's header is 139 px at the page's top and a bar of 73 px from the first notch on.
   public static void Learn(int rows, bool jumped, bool up) {
@@ -596,6 +604,8 @@ public class Glide {
       if (s != 0) {
         // Content moved up by s rows: the page's links moved by -s, as the anchor reports them.
         Sent++; System.Threading.Interlocked.Add(ref total, -s); LastMove = now;
+        if (s > 0 && told != 0) headAt -= s;
+        if (s < 0) LetUp();   // a header on its way back is cut for in the same picture
         // Still moving on its own after what set it going (a touchpad's glide), or with nothing behind it: watch every
         // frame for a moment more.
         if (caused) Poke(400); else { lone = true; Watch(400); }
