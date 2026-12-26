@@ -181,7 +181,7 @@ test('privacy page: no third-party script, style or font on the website', () => 
 
 // The policy's own words and the date at its top move together: section 11 promises the date changes with the policy.
 // Changed privacy.html? Set "last updated" to today, then put the new date and fingerprint (printed below) here.
-const POLICY = { date: '24 December 2026', fingerprint: 'd551c335b6784e8f' };
+const POLICY = { date: '26 December 2026', fingerprint: 'f13205ab204037f4' };
 test('privacy page: its "last updated" date was set the last time its words changed', () => {
   const html = read('web/privacy.html').replace(/\r\n/g, '\n');
   const date = (/last updated (\d{1,2} [A-Z][a-z]+ \d{4})/.exec(html) || [])[1];
@@ -241,4 +241,13 @@ test('privacy: the results read outside the screen are the ones the policy, the 
     assert.match(text, /no registry is asked about/, f);
   }
   assert.match(read('web/assets/js/app/settings.js'), /for the results on screen and those already loaded just above and below/);
+});
+
+test('privacy: the question about the middle of a page that has stopped is in the map and the policy, and its answer goes nowhere', () => {
+  const asks = read('desktop/src/watch.js').split('\n').filter((l) => /FromPoint\(\(New-Object System\.Windows\.Point\(\$mx, \$my\)\)\)/.test(l));
+  assert.equal(asks.length, 1);
+  assert.match(asks[0], /\{ \[void\]\$A::FromPoint\(/, 'thrown away where it is asked');
+  for (const f of ['docs/privacy-map.md', 'web/privacy.html']) {
+    assert.match(read(f).replace(/\s+/g, ' '), /When a results page or an inbox has just stopped moving, [^.]* what is at the middle of the page, [^.]*the answer is not used, kept or sent\./, f);
+  }
 });

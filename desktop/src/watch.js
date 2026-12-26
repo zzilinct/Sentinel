@@ -88,6 +88,10 @@ public static class SW {
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
   // The browser's own window, not a menu or popup it opened (those are owned by it).
   public static IntPtr Owner(IntPtr h) { IntPtr r = GetAncestor(h, 3); return r == IntPtr.Zero ? h : r; }
+  // Is this browser's window, or a menu it opened, the one on top at this place? Sentinel's own marks are passed over: they let
+  // clicks through. Windows answers by itself: no program is asked, so none can keep the answer waiting.
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPhysicalPoint(PT p);
+  public static bool OnTop(IntPtr browser, int x, int y) { PT p; p.X = x; p.Y = y; IntPtr w = WindowFromPhysicalPoint(p); return w != IntPtr.Zero && Owner(w) == browser; }
   // Put the overlay directly above the browser, and no higher: whatever is already above the browser (its menus,
   // another program's window, a notification) stays above the overlay. Does nothing when it is already above.
   public static bool Above(IntPtr overlay, IntPtr browser) {
@@ -659,6 +663,7 @@ $docCache.Add($A::BoundingRectangleProperty); $docCache.Add($A::IsOffscreenPrope
 # What the page in front is asked on every pass: its address, its box, whether it is on screen. In one question.
 $pageCache = New-Object System.Windows.Automation.CacheRequest
 $pageCache.Add($VP::ValueProperty); $pageCache.Add($A::BoundingRectangleProperty); $pageCache.Add($A::IsOffscreenProperty)
+$pageCache.Add($A::IsValuePatternAvailableProperty)
 $pageCache.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::None
 # The anchor: one result link whose position is followed between full reads, so marks move WITH the page. readP: the
 # page's place (Glide's running count) at the last read; readP + lastDy is where the browser itself says the page is.
@@ -1015,8 +1020,12 @@ while ($true) {
         # The page stands on the screen and the browser has not said so yet: ask it what is in the middle of the page, once a
         # stop. It looks at its page to answer, and says the links' new places sooner (0.18 s after a Page Down at most in run
         # 51993449959, 0.4 to 2.5 s without). The answer is not used, and no word counts sooner or with less agreement.
+        # Only the browser is asked: another program's window over the middle of the page is left alone.
         $stood = [Glide]::Drawn
-        if ($r -and $stood -ne $askedAt -and [Environment]::TickCount - $stood -ge 60) { $askedAt = $stood; [void]$A::FromPoint((New-Object System.Windows.Point(($r.X + $r.Width / 2), ($r.Y + $r.Height / 2)))) }
+        if ($r -and $stood -ne $askedAt -and [Environment]::TickCount - $stood -ge 60) {
+          $askedAt = $stood; $mx = [int]($r.X + $r.Width / 2); $my = [int]($r.Y + $r.Height / 2)
+          if ([SW]::OnTop($browserH, $mx, $my)) { [void]$A::FromPoint((New-Object System.Windows.Point($mx, $my))) }
+        }
       }
     } catch { }
     # A page someone is reading, not scrolling, is looked at less and less often: every call costs the browser too.
@@ -1190,6 +1199,8 @@ while ($true) {
       $cachedDoc = $best; $cachedFor = $h; $cachedTitle = $title; $cachedAt = $tick
       if ($doc) { $said = $doc.GetUpdatedCache($pageCache) }
     }
+    # One that has no address to give is not the page: looked for again on the next pass.
+    if ($doc -and -not $said.GetCachedPropertyValue($A::IsValuePatternAvailableProperty)) { throw 'no address' }
     if ($doc) { $url = [string]$said.GetCachedPropertyValue($VP::ValueProperty); $r = $said.GetCachedPropertyValue($A::BoundingRectangleProperty) }
   } catch { $url = $null; $cachedDoc = $null }
   if ([Glide]::Trace) { [Glide]::Mark(1) }
