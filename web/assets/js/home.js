@@ -286,6 +286,7 @@
       // The mask itself takes the colour: each card carries a render in every severity colour, and in 3D the model
       // changes: the old mask breaks into its particles, which fall and rise as the new one (mask3d.js).
       $$('[data-tint]', card).forEach((img) => img.classList.toggle('is-on', img.dataset.tint === sev));
+      delete trio.dataset.switched;   // from here the example settles in by its own entrance, not the card's
       const before = shown;
       shown = sev;
       if (sev !== before) {
