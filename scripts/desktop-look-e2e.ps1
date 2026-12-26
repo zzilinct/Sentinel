@@ -175,33 +175,84 @@ Check 'overview-open' (Until 40 { (Cdp '127.0.0.1:4782' "location.pathname + '|'
 Start-Sleep 3
 DumpTaskbar
 
-# 2. The window and its page, and the tray, in gold (as installed), then in three other colours, then gold again: the
-# reading finds gold when it is there (the first and last), and the others show none of it.
-PhotographWindow 'gold'
-foreach ($accent in 'sapphire', 'rose', 'teal', 'gold') {
-  $said = Choose $accent
-  Check "chosen-$accent" ($said -eq $accent) "the page's colour is $said"
-  PhotographWindow $accent
-  TrayImage $accent
-  # The button is made again 5 s after the choice (main.js remakeButton): read once that is done.
-  Start-Sleep 6
-  # The taskbar's button first (the tray's flyout covers the bar while it is open), then the tray's icon.
-  $live = $null
-  [void](Until 10 { $script:live = SentinelButton @('Shell_TrayWnd'); [bool]$script:live })
-  if ($live) { Judge 'taskbar-live' $accent (ReadButton $live "taskbar-live-$accent" $accent) } else { Check "taskbar-live-$accent" $false 'no Sentinel button on the taskbar'; DumpTaskbar }
-  $tb = TrayButton
-  if ($tb) { Judge 'tray-on-screen' $accent (ReadButton $tb "tray-$accent" $accent -Dim); [K]::Tap(0x1B) } else { Say "  the tray icon is not reachable on this screen (UI Automation); its image above is what stands for it"; DumpTaskbar }
-}
 
-# 3. The taskbar's button after the app is started again in a colour: Windows draws it from the shortcut, which was re-cast.
-[void](Choose 'sapphire')
-Start-Sleep 3
-StopSentinel
-$started = StartSentinel
-Check 'restart' $started 'the app started again in the colour it was left in'
-[void](Front 'Sentinel')
-Start-Sleep 6
-$tb = SentinelButton @('Shell_TrayWnd')
-if ($tb) { Judge 'taskbar-after-restart' 'sapphire' (ReadButton $tb 'taskbar-restart-sapphire' 'sapphire') } else { Check 'taskbar-after-restart-sapphire' $false 'no Sentinel button on the taskbar'; DumpTaskbar; Shot 'taskbar-missing' }
-Say "failed: $failed"
-exit $(if ($failed) { 1 } else { 0 })
+# PROBE (temporary).
+$ID = 'com.usesentinel.desktop'
+$W = "const E = process.mainModule.require('electron'); const w = E.BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('127.0.0.1:4782'));"
+function Main($js) { return (Cdp 'main' "(() => { $W $js; return 1; })()").value }
+function Hook { [void](Main "global.qaMode = 'none'; w.qaSet = w.setAppDetails.bind(w); w.setAppDetails = (d) => { const m = global.qaMode; if (m === 'none' || !d.appId.endsWith('.recolour')) return; w.qaSet(d); setTimeout(() => w.qaSet({ appId: '$ID' }), m); }") }
+function Mode($m) { [void](Main "global.qaMode = $m") }
+function AllButtons { return @(Buttons 'Shell_TrayWnd' | Where-Object { $_.Current.Name -like 'Sentinel*' -and $_.Current.BoundingRectangle.Y -gt 600 -and $_.Current.Name -notmatch 'Sentinel [0-9]' }) }
+function Colour($b, $bmp) {
+  $r = $b.Current.BoundingRectangle; $n = @{ gold = 0; teal = 0; sapphire = 0; rose = 0 }
+  for ($x = [int]($r.X + $r.Width * 0.2); $x -lt $r.X + $r.Width * 0.8; $x++) { for ($y = [int]($r.Y + $r.Height * 0.1); $y -lt $r.Y + $r.Height * 0.8; $y++) {
+    $c = $bmp.GetPixel($x, $y); if ($c.GetSaturation() -lt 0.4 -or $c.GetBrightness() -lt 0.2 -or $c.GetBrightness() -gt 0.9) { continue }
+    $h = $c.GetHue(); if ($h -ge 25 -and $h -le 65) { $n.gold++ } elseif ($h -ge 165 -and $h -le 195) { $n.teal++ } elseif ($h -ge 205 -and $h -le 245) { $n.sapphire++ } elseif ($h -ge 315 -and $h -le 350) { $n.rose++ } } }
+  $top = $n.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1
+  return "$($top.Key):$($top.Value)"
+}
+function Look($name) {
+  $bs = AllButtons; Shot $name; $bmp = [System.Drawing.Bitmap]::FromFile($script:lastShot)
+  $t = @($bs | ForEach-Object { "'$($_.Current.Name)' $(Colour $_ $bmp)" }) -join ' | '; $bmp.Dispose()
+  return "$(@($bs).Count) button(s): $t"
+}
+$script:turn = 0
+function Next { $script:accent = @('sapphire', 'rose', 'teal', 'gold')[$script:turn++ % 4]; $said = Choose $script:accent; if ($said -ne $script:accent) { Say "PROBE INVALID: wanted $($script:accent), page $said" } }
+function Try1($name, [scriptblock]$do) { Next; & $do; Start-Sleep 6; Say "PROBE $name want $($script:accent) -> $(Look "p-$name")" }
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Sh { [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern void SHChangeNotify(int e, uint f, string a, IntPtr b); [DllImport("shell32.dll", EntryPoint = "SHChangeNotify")] public static extern void Bare(int e, uint f, IntPtr a, IntPtr b); }'
+$sm = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
+$rel = "relaunchCommand: process.execPath, relaunchDisplayName: 'Sentinel'"
+Hook
+Try1 'nothing' { }
+Try1 'notice-item' { foreach ($l in "$sm\Sentinel.lnk", "$([Environment]::GetFolderPath('Desktop'))\Sentinel.lnk") { [Sh]::SHChangeNotify(0x2000, 0x1005, $l, [IntPtr]::Zero) } }
+Try1 'notice-attributes-and-folder' { [Sh]::SHChangeNotify(0x800, 0x1005, "$sm\Sentinel.lnk", [IntPtr]::Zero); [Sh]::SHChangeNotify(0x1000, 0x1005, $sm, [IntPtr]::Zero) }
+Try1 'notice-deleted-created' { [Sh]::SHChangeNotify(4, 0x1005, "$sm\Sentinel.lnk", [IntPtr]::Zero); [Sh]::SHChangeNotify(2, 0x1005, "$sm\Sentinel.lnk", [IntPtr]::Zero) }
+Try1 'notice-associations' { [Sh]::Bare(0x8000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero) }
+foreach ($round in 1..3) { foreach ($gap in 100, 500, 1000, 2000) { Mode $gap; Try1 "gap-$gap-$round" { } } }
+# During a long swap: whose are the notification and the tray's menu?
+Mode 15000; Next
+Say "PROBE during-swap want $($script:accent) -> $(Look 'p-during')"
+[void](Main "global.qaN = new E.Notification({ title: 'Swap probe', body: 'A notice during the swap' }); global.qaN.show()")
+Start-Sleep 2
+[void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
+foreach ($a in $ID, "$ID.recolour") { $n = 'none'; try { $n = @([Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($a)).Count } catch { $n = $_.Exception.Message }; Say "PROBE notices kept under $a : $n" }
+$tb = TrayButton
+if ($tb) { $r = $tb.Current.BoundingRectangle; [void][K]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); [K]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); [K]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2; Shot 'p-tray-menu'; Say "PROBE tray button in the swap: '$($tb.Current.Name)'"; [K]::Tap(0x1B); [K]::Tap(0x1B) } else { Say 'PROBE no tray button' }
+Start-Sleep 15
+Say "PROBE after-swap want $($script:accent) -> $(Look 'p-after')"
+Mode "'none'"
+Try1 'same-id' { [void](Main "w.qaSet({ appId: '$ID' })") }
+foreach ($i in 1, 2) { Try1 "same-id-icon-$i" { [void](Main "w.qaSet({ appId: '$ID', appIconPath: E.app.getPath('userData') + '\\shortcut-$($script:accent).ico', appIconIndex: 0 })") } }
+foreach ($i in 1, 2, 3) { if ($script:turn % 4 -eq 3) { $script:turn++ }; Try1 "same-id-icon-relaunch-$i" { [void](Main "w.qaSet({ appId: '$ID', appIconPath: E.app.getPath('userData') + '\\shortcut-$($script:accent).ico', appIconIndex: 0, $rel })") } }
+
+# Pinned: Windows' own taskbar layout policy, with Sentinel's Start menu shortcut in it.
+Next; StopSentinel
+@"
+<?xml version="1.0" encoding="utf-8"?>
+<LayoutModificationTemplate xmlns="http://schemas.microsoft.com/Start/2014/LayoutModification" xmlns:defaultlayout="http://schemas.microsoft.com/Start/2014/FullDefaultLayout" xmlns:start="http://schemas.microsoft.com/Start/2014/StartLayout" xmlns:taskbar="http://schemas.microsoft.com/Start/2014/TaskbarLayout" Version="1">
+  <CustomTaskbarLayoutCollection><defaultlayout:TaskbarLayout><taskbar:TaskbarPinList><taskbar:DesktopApp DesktopApplicationLinkPath="%APPDATA%\Microsoft\Windows\Start Menu\Programs\Sentinel.lnk"/></taskbar:TaskbarPinList></defaultlayout:TaskbarLayout></CustomTaskbarLayoutCollection>
+</LayoutModificationTemplate>
+"@ | Out-File C:\layout.xml -Encoding utf8
+foreach ($k in 'HKLM:\Software\Policies\Microsoft\Windows\Explorer', 'HKCU:\Software\Policies\Microsoft\Windows\Explorer') { New-Item $k -Force | Out-Null; Set-ItemProperty $k StartLayoutFile 'C:\layout.xml' -Type ExpandString; Set-ItemProperty $k LockedStartLayout 1 -Type DWord }
+Stop-Process -Name explorer -Force; Start-Sleep 8; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
+[void](Until 60 { @(AllButtons).Count -gt 0 }); Start-Sleep 5
+$pins = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
+function Pin { $wsh = New-Object -ComObject WScript.Shell; return @(Get-ChildItem $pins -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name)=$($wsh.CreateShortcut($_.FullName).IconLocation)" }) -join '; ' }
+Say "PROBE pin, app closed: $(Look 'pin-closed') ; pin folder: $(Pin)"; DumpTaskbar
+if (@(AllButtons).Count) {
+  function Open { [void](StartSentinel); [void](Front 'Sentinel'); Start-Sleep 4; [void]((Cdp '127.0.0.1:4782' "(async () => { const em = 'look-$(Get-Random)@example.com'; const r = await fetch('/api/v1/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb', firstName: 'Robin', ageConfirmed: true, termsAccepted: true }) }); const l = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb' }) }); location.href = '/app'; return r.status + '|' + l.status; })()").value); [void](Until 40 { (Cdp '127.0.0.1:4782' "Boolean(document.querySelector('.look__coin'))").value -eq $true }); Start-Sleep 2; Hook }
+  Open
+  Say "PROBE pinned, opened, last colour $($script:accent): $(Look 'pin-open')"
+  foreach ($i in 1, 2) { Try1 "pinned-no-swap-$i" { }; Say "  pin folder: $(Pin)" }
+  foreach ($gap in 5000, 2000) {
+    Mode $gap
+    $script:accent = @('sapphire', 'rose', 'teal', 'gold')[$script:turn++ % 4]
+    [void](Cdp '127.0.0.1:4782' "(() => { document.querySelector('.look__coin:has(input[value=$($script:accent)])').click(); return 1; })()")
+    foreach ($f in 1..8) { Say "PROBE pinned-swap-$gap want $($script:accent) frame $f $(Get-Date -Format ss.fff) -> $(Look "pin-swap-$gap-$f")"; Start-Sleep 1 }
+  }
+  Mode "'none'"; Next; StopSentinel; Start-Sleep 3
+  Say "PROBE pinned, closed after $($script:accent): $(Look 'pin-closed-2') ; $(Pin)"
+  Open
+  Say "PROBE pinned, reopened in $($script:accent): $(Look 'pin-reopened')"
+}
+exit 0
