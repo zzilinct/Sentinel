@@ -11,6 +11,7 @@ public static class Rec {
   [DllImport("msvcrt.dll", CallingConvention = CallingConvention.Cdecl)] static extern int memcmp(byte[] a, byte[] b, UIntPtr n);
   static List<byte[]> pics; static StringBuilder seen; static Thread thread; static volatile bool stop; static int W, H;
   public static int Copies; public static double CopyMs;
+  static double began;   // when the recording began, on the clock of the reader's own trace (frames.txt)
   // Desktop Duplication: every picture Windows puts on the screen, once, with the moment it was shown. Copying the screen
   // the old way (below, the fallback) waited 25-33 ms a copy on GitHub's desktop and saw one picture in four.
   [DllImport("dxgi.dll")] static extern int CreateDXGIFactory1(ref Guid id, out IntPtr factory);
@@ -49,7 +50,7 @@ public static class Rec {
   }
   // Every picture shown until stopped. seen's times are when Windows showed it.
   static void Follow(int x, int y, int w, int h) {
-    long start = Stopwatch.GetTimestamp(); double per = Stopwatch.Frequency / 1000.0;
+    long start = Stopwatch.GetTimestamp(); double per = Stopwatch.Frequency / 1000.0; began = start / per;
     var next = F<Next_>(dup, 8); var free = F<Free_>(dup, 14); var part = F<Part_>(context, 46); var map = F<Map_>(context, 14); var unmap = F<Unmap_>(context, 15);
     IntPtr info = Marshal.AllocHGlobal(64), mapped = Marshal.AllocHGlobal(16);
     byte[] now = new byte[w * h * 4], last = null;
@@ -91,7 +92,7 @@ public static class Rec {
     thread = new Thread(() => {
       if (all) { try { Follow(x, y, w, h); } catch (Exception e) { How = "stopped early: " + e.Message; } return; }
       using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppRgb)) using (var g = Graphics.FromImage(bmp)) {
-        var clock = Stopwatch.StartNew();
+        var clock = Stopwatch.StartNew(); began = Stopwatch.GetTimestamp() * 1000.0 / Stopwatch.Frequency;
         byte[] now = new byte[w * h * 4], last = null;
         while (!stop && pics.Count < 700) {
           double t = clock.Elapsed.TotalMilliseconds;
@@ -109,7 +110,7 @@ public static class Rec {
   public static string Save(string dir, string file, string page, string name) {
     stop = true; thread.Join();
     using (var z = new GZipStream(File.Create(Path.Combine(dir, file + ".bgra.gz")), CompressionLevel.Fastest)) foreach (var p in pics) z.Write(p, 0, p.Length);
-    File.WriteAllText(Path.Combine(dir, file + ".json"), "{\"page\":\"" + page + "\",\"name\":\"" + name + "\",\"w\":" + W + ",\"h\":" + H + ",\"seen\":[" + seen + "]}");
+    File.WriteAllText(Path.Combine(dir, file + ".json"), "{\"page\":\"" + page + "\",\"name\":\"" + name + "\",\"w\":" + W + ",\"h\":" + H + ",\"began\":" + began.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + ",\"seen\":[" + seen + "]}");
     string s = How + ": " + pics.Count + " pictures of " + Copies + " copies (" + Skipped + " more were shown while one was being copied), " + (CopyMs / Math.Max(1, Copies)).ToString("0.0") + " ms a copy";
     pics = null; GC.Collect();
     return s;
