@@ -90,6 +90,28 @@ test('with the list, a listed file is caught, another is clean, and a signed pro
   assert.equal(both.summary.listOnly, undefined);
 });
 
+test('the right-click scan compares with the list signed out too, and asks only this computer', async () => {
+  const { look } = require('../desktop/src/scanmenu');
+  const f = put('Right click.exe', LISTED);
+  const listed = await look(f, { signedIn: false, embedded: true, api });
+  assert.deepEqual([listed.summary.badge, listed.summary.reason, listed.asked], ['red', 'Test: stand-in', true]);
+  const clean = await look(put('Right click.txt', 'milk'), { signedIn: false, embedded: true, api });
+  assert.deepEqual([clean.summary.label, clean.asked], ['No threats found', true]);
+  // Another server is set and nobody is signed in: it is not asked.
+  let asked = 0;
+  const away = await look(f, { signedIn: false, embedded: false, api: async () => { asked++; } });
+  assert.deepEqual([asked, away.asked, away.report.checks.find((c) => c.id === 'F01').status], [0, false, 'skip']);
+  // No list yet.
+  const kept = db.prepare("SELECT * FROM file_hashes WHERE source = 'known_files'").all();
+  db.exec("DELETE FROM file_hashes WHERE source = 'known_files'");
+  const none = await look(f, { signedIn: false, embedded: true, api });
+  assert.deepEqual([none.summary.label, none.asked], ['Partly checked', false]);
+  for (const r of kept) db.prepare('INSERT INTO file_hashes (sha256, threat, name, source, added_at) VALUES (?, ?, ?, ?, ?)').run(r.sha256, r.threat, r.name, r.source, r.added_at);
+  const main = fs.readFileSync(path.join(__dirname, '../desktop/src/main.js'), 'utf8');
+  assert.match(main, /scanmenu\.look\(file, \{ signedIn, embedded: embedded \|\| !ORIGIN, api: apiCall,/);
+  assert.doesNotMatch(fs.readFileSync(path.join(__dirname, '../desktop/src/pages/filescan.html'), 'utf8'), /sign in/i);
+});
+
 test('the builder leaves out what its own source calls honest, addresses and longer strings', () => {
   const { hashesIn, SOURCES } = require('../scripts/build-known-files');
   const [a, b, c, d] = ['a', 'b', 'c', 'd'].map(sha256);
