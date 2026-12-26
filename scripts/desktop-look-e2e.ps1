@@ -210,26 +210,25 @@ Add-Type 'using System; using System.Runtime.InteropServices; public static clas
 $sm = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
 $rel = "relaunchCommand: process.execPath, relaunchDisplayName: 'Sentinel'"
 Hook
+function Open { [void](StartSentinel); [void](Front 'Sentinel'); Start-Sleep 4; [void]((Cdp '127.0.0.1:4782' "(async () => { const em = 'look-$(Get-Random)@example.com'; const r = await fetch('/api/v1/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb', firstName: 'Robin', ageConfirmed: true, termsAccepted: true }) }); const l = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb' }) }); location.href = '/app'; return r.status + '|' + l.status; })()").value); [void](Until 40 { (Cdp '127.0.0.1:4782' "Boolean(document.querySelector('.look__coin'))").value -eq $true }); Start-Sleep 2; Hook }
+function Notice { [void](Main "global.qaN = new E.Notification({ title: 'Swap probe', body: 'A notice' }); global.qaN.show()") }
+$assoc = { [Sh]::Bare(0x8000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero) }
 Try1 'nothing' { }
-foreach ($gap in 100, 500, 1000, 2000, 5000, 15000) { foreach ($i in 1, 2) { Mode $gap; Try1 "gap-$gap-$i" { Start-Sleep ([int]($gap / 1000)) }; Mode "'none'"; Try1 "gap-$gap-$i-then-nothing" { } } }
-# During a long swap: whose are the notification and the tray's menu?
-Mode 30000; Next
-Say "PROBE during-swap want $($script:accent) -> $(Look 'p-during')"
-[void](Main "global.qaN = new E.Notification({ title: 'Swap probe', body: 'A notice during the swap' }); global.qaN.show()")
-Start-Sleep 2
-[void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
-foreach ($a in $ID, "$ID.recolour") { $n = 'none'; try { $n = @([Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($a)).Count } catch { $n = $_.Exception.Message }; Say "PROBE notices kept under $a : $n" }
-$u = Ui; $chev = $u | Where-Object { $_.Name -like '*hidden icons*' } | Select-Object -First 1
-function Click($b, $down, $up) { [void][K]::SetCursorPos([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)); Start-Sleep -Milliseconds 200; [K]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero); [K]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero) }
-if ($chev) { Click $chev 2 4; Start-Sleep 2 }
-$tb = Ui | Where-Object { $_.Name -match 'Sentinel [0-9]' } | Select-Object -First 1
-if ($tb) { Click $tb 8 16; Start-Sleep 2; Shot 'p-tray-menu'; Say "PROBE tray button in the swap: '$($tb.Name)'"; [K]::Tap(0x1B); [K]::Tap(0x1B) } else { Say "PROBE no tray button; chevron $([bool]$chev)" }
-Start-Sleep 30
-Say "PROBE after-swap want $($script:accent) -> $(Look 'p-after')"
+foreach ($i in 1, 2) { Try1 "associations-$i" $assoc }
+Mode 500; foreach ($i in 1, 2) { Try1 "gap-500-$i" { } }
+Mode 30000; Try1 'gap-30000-no-notice' { Start-Sleep 30 }
+Mode 500; Try1 'gap-500-after-long' { }
+Notice; Start-Sleep 4
+foreach ($i in 1, 2, 3) { Try1 "gap-500-after-notice-$i" { } }
+Mode 5000; foreach ($i in 1, 2) { Try1 "gap-5000-after-notice-$i" { Start-Sleep 5 } }
+Mode 6000; Try1 'notice-in-the-swap' { Notice; Start-Sleep 5 }
+Mode "'none'"; Try1 'associations-after-notice' $assoc
+Next; StopSentinel; Open
+Say "PROBE restarted-after-notice want $($script:accent) -> $(Look 'p-restarted')"
+Mode 500; foreach ($i in 1, 2) { Try1 "gap-500-after-restart-$i" { } }
+Notice; Start-Sleep 4
+foreach ($i in 1, 2) { Try1 "gap-500-second-life-after-notice-$i" { } }
 Mode "'none'"
-Try1 'same-id' { [void](Main "w.qaSet({ appId: '$ID' })") }
-foreach ($i in 1, 2) { Try1 "same-id-icon-$i" { [void](Main "w.qaSet({ appId: '$ID', appIconPath: E.app.getPath('userData') + '\\shortcut-$($script:accent).ico', appIconIndex: 0 })") } }
-foreach ($i in 1, 2, 3) { if ($script:turn % 4 -eq 3) { $script:turn++ }; Try1 "same-id-icon-relaunch-$i" { [void](Main "w.qaSet({ appId: '$ID', appIconPath: E.app.getPath('userData') + '\\shortcut-$($script:accent).ico', appIconIndex: 0, $rel })") } }
 
 # Pinned: Windows' own taskbar layout policy, with Sentinel's Start menu shortcut in it.
 Next; StopSentinel
@@ -246,24 +245,12 @@ $pins = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskB
 function Pin { $wsh = New-Object -ComObject WScript.Shell; return @(Get-ChildItem $pins -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name)=$($wsh.CreateShortcut($_.FullName).IconLocation)" }) -join '; ' }
 Say "PROBE pin, app closed: $(Look 'pin-closed') ; pin folder: $(Pin)"
 if (@(AllButtons).Count) {
-  function Open { [void](StartSentinel); [void](Front 'Sentinel'); Start-Sleep 4; [void]((Cdp '127.0.0.1:4782' "(async () => { const em = 'look-$(Get-Random)@example.com'; const r = await fetch('/api/v1/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb', firstName: 'Robin', ageConfirmed: true, termsAccepted: true }) }); const l = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb' }) }); location.href = '/app'; return r.status + '|' + l.status; })()").value); [void](Until 40 { (Cdp '127.0.0.1:4782' "Boolean(document.querySelector('.look__coin'))").value -eq $true }); Start-Sleep 2; Hook }
   Open
   Say "PROBE pinned, opened, last colour $($script:accent): $(Look 'pin-open')"
-  foreach ($i in 1, 2) { Try1 "pinned-no-swap-$i" { }; Say "  pin folder: $(Pin)" }
-  foreach ($gap in 5000, 1000, 100) {
-    Mode $gap
-    $script:accent = @('sapphire', 'rose', 'teal', 'gold')[$script:turn++ % 4]
-    [void](Cdp '127.0.0.1:4782' "(() => { document.querySelector('.look__coin:has(input[value=$($script:accent)])').click(); return 1; })()")
-    foreach ($f in 1..6) { Shot "pin-swap-$gap-$f"; Start-Sleep -Milliseconds 250 }
-    if ($gap -eq 5000) { Say "PROBE pinned, in the swap, want $($script:accent) -> $(Look 'pin-in-swap')" }
-    Start-Sleep 7
-    Say "PROBE pinned, after swap $gap, want $($script:accent) -> $(Look "pin-after-swap-$gap")"
-  }
-  Mode "'none'"; Next; StopSentinel; Start-Sleep 3
-  Say "PROBE pinned, closed after $($script:accent): $(Look 'pin-closed-2') ; $(Pin)"
-  Open
-  Say "PROBE pinned, reopened in $($script:accent): $(Look 'pin-reopened')"
-  foreach ($i in 1, 2) { Try1 "pinned-notice-associations-$i" { [Sh]::Bare(0x8000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero) } }
+  Try1 'pinned-nothing' { }
+  Try1 'pinned-notice-on-the-pin' { [Sh]::SHChangeNotify(0x2000, 0x1005, "$pins\Sentinel.lnk", [IntPtr]::Zero); [Sh]::SHChangeNotify(0x1000, 0x1005, $pins, [IntPtr]::Zero) }
+  foreach ($i in 1, 2) { if ($script:turn % 4 -eq 3) { $script:turn++ }; Try1 "pinned-relaunch-icon-$i" { [void](Main "w.qaSet({ appId: '$ID', appIconPath: E.app.getPath('userData') + '\\shortcut-$($script:accent).ico', appIconIndex: 0, $rel })") } }
+  Try1 'pinned-associations' $assoc
 }
 Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1002 } -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'explorer' } | ForEach-Object { Say "PROBE event $($_.TimeCreated.ToString('HH:mm:ss')) $($_.Message.Substring(0, 160) -replace '\s+', ' ')" }
 exit 0
