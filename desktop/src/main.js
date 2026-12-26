@@ -1027,16 +1027,31 @@ function shortcutIcons(accent) {
 }
 /**
  * Windows reads the shortcut's icon when it makes a window's taskbar button, and not again while the button stands: the
- * open window kept the old colour until Sentinel was restarted. Under an ID no shortcut has, the button is drawn from the
- * window's own icon (already in the new colour); back under Sentinel's ID it is made again, from the shortcut just
- * written. The window never moves or loses the front.
+ * open window kept the old colour until Sentinel was restarted. So a few seconds after the shortcut is written, the
+ * window goes under an ID no shortcut has and straight back: its button is made again, from the new icon. The window
+ * never moves or loses the front. The wait is Windows' own: on the first change after a start, going at once or after
+ * 1 s brought the old icon back every time, after 3 s never (runs 52012739425, 52012742416).
+ * Pinned, the button is the pin's: Windows would show a second one meanwhile and keep the pin's icon all the same, so
+ * it is left alone.
  */
-const REMAKE_MS = 5000;   // Windows needs a moment to read the shortcut again: hidden for 0.4 s was too short, 5 s was enough (CI)
+const REMAKE_MS = 6000, SWAP_MS = 200;
 let remakeTimer = null;
+function pinnedToTaskbar() {
+  const dir = path.join(process.env.APPDATA || '', 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar');
+  let names = [];
+  try { names = require('fs').readdirSync(dir); } catch { /* nothing was ever pinned */ }
+  return names.some((f) => {
+    try { return /\.lnk$/i.test(f) && shell.readShortcutLink(path.join(dir, f)).target.toLowerCase() === process.execPath.toLowerCase(); } catch { return false; }
+  });
+}
 function remakeButton() {
+  const id = (appId) => { if (win && !win.isDestroyed()) win.setAppDetails({ appId }); };
   clearTimeout(remakeTimer);
-  win.setAppDetails({ appId: `${APP_ID}.recolour` });
-  remakeTimer = setTimeout(() => { if (win && !win.isDestroyed()) win.setAppDetails({ appId: APP_ID }); }, REMAKE_MS);
+  remakeTimer = setTimeout(() => {
+    if (pinnedToTaskbar()) return;
+    id(`${APP_ID}.recolour`);
+    setTimeout(() => id(APP_ID), SWAP_MS);   // never cancelled: the window always ends under Sentinel's own ID
+  }, REMAKE_MS);
 }
 function applyLook(l) {
   const recast = shortcutIcons(l.accent);

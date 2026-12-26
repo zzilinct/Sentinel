@@ -19,6 +19,8 @@ Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
 Add-Type -ReferencedAssemblies System.Drawing -TypeDefinition @"
 using System; using System.Drawing;
 public static class Tint {
+  // How many pixels of a taskbar button are rose's hue: another colour than gold is not yet the right one.
+  public static int Rose(string file, int x0, int y0, int w, int h) { using (var b = new Bitmap(file)) { int n = 0; for (int y = y0; y < y0 + h; y++) for (int x = x0; x < x0 + w; x++) { Color c = b.GetPixel(x, y); if (c.GetSaturation() >= 0.4f && c.GetHue() >= 315 && c.GetHue() <= 350) n++; } return n; } }
   // { pixels that carry a colour, of those how many are gold's hue (25 to 65 degrees) } inside a box of a picture.
   static int[] Count(Func<int, int, Color> at, int w, int h, int x0, int y0, int bw, int bh, float minS, float minL, int minA, float maxL) {
     int coloured = 0, gold = 0;
@@ -169,56 +171,74 @@ Start-Sleep 4
 [void](Cdp 'main' $trayHook)
 Say "the window shows: $((Cdp '127.0.0.1:4782' 'location.pathname').value)"
 # A new free account on the app's own server (signing up signs in), then the Overview, where the colour coins are.
-$made = (Cdp '127.0.0.1:4782' "(async () => { const em = 'look-$(Get-Random)@example.com'; const r = await fetch('/api/v1/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb', firstName: 'Robin', ageConfirmed: true, termsAccepted: true }) }); const l = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb' }) }); location.href = '/app'; return r.status + '|' + l.status; })()").value
+function SignUp { return (Cdp '127.0.0.1:4782' "(async () => { const em = 'look-$(Get-Random)@example.com'; const r = await fetch('/api/v1/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb', firstName: 'Robin', ageConfirmed: true, termsAccepted: true }) }); const l = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb' }) }); location.href = '/app'; return r.status + '|' + l.status; })()").value }
+$made = SignUp
 Say "an account made: $made"
 Check 'overview-open' (Until 40 { (Cdp '127.0.0.1:4782' "location.pathname + '|' + Boolean(document.querySelector('.look__coin')) + '|' + Boolean(document.querySelector('.scanbox .btn--gold'))").value -eq '/app|True|True' }) "the Overview with its colour coins is in the window: $((Cdp '127.0.0.1:4782' 'location.pathname').value)"
 Start-Sleep 3
 DumpTaskbar
 
+# 2. The window and its page, and the tray, in gold (as installed), then in three other colours, then gold again: the
+# reading finds gold when it is there (the first and last), and the others show none of it.
+PhotographWindow 'gold'
+foreach ($accent in 'sapphire', 'rose', 'teal', 'gold') {
+  $said = Choose $accent
+  Check "chosen-$accent" ($said -eq $accent) "the page's colour is $said"
+  PhotographWindow $accent
+  TrayImage $accent
+  # The button is made again 6 s after the choice (main.js remakeButton): read once that is done.
+  Start-Sleep 7
+  # The taskbar's button first (the tray's flyout covers the bar while it is open), then the tray's icon.
+  $live = $null
+  [void](Until 10 { $script:live = SentinelButton @('Shell_TrayWnd'); [bool]$script:live })
+  if ($live) { Judge 'taskbar-live' $accent (ReadButton $live "taskbar-live-$accent" $accent) } else { Check "taskbar-live-$accent" $false 'no Sentinel button on the taskbar'; DumpTaskbar }
+  $tb = TrayButton
+  if ($tb) { Judge 'tray-on-screen' $accent (ReadButton $tb "tray-$accent" $accent -Dim); [K]::Tap(0x1B) } else { Say "  the tray icon is not reachable on this screen (UI Automation); its image above is what stands for it"; DumpTaskbar }
+}
 
-# PROBE (temporary).
-$ID = 'com.usesentinel.desktop'
-$W = "const E = process.mainModule.require('electron'); const w = E.BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('127.0.0.1:4782'));"
-function Main($js) { return (Cdp 'main' "(() => { $W $js; return 1; })()").value }
-function Hook { [void](Main "global.qaMode = 'none'; w.qaSet = w.setAppDetails.bind(w); w.setAppDetails = (d) => { const m = global.qaMode; if (m === 'none' || !d.appId.endsWith('.recolour')) return; setTimeout(() => { w.qaSet(d); setTimeout(() => w.qaSet({ appId: '$ID' }), m[1]); }, m[0]); }") }
-function Mode($m) { [void](Main "global.qaMode = $m") }
-# Asked from a new process each time: this one's view of the taskbar goes blank once Explorer has been restarted.
+# 3. The taskbar's button after the app is started again in a colour: Windows draws it from the shortcut, which was re-cast.
+[void](Choose 'sapphire')
+Start-Sleep 3
+StopSentinel
+$started = StartSentinel
+Check 'restart' $started 'the app started again in the colour it was left in'
+[void](Front 'Sentinel')
+Start-Sleep 6
+$tb = SentinelButton @('Shell_TrayWnd')
+if ($tb) { Judge 'taskbar-after-restart' 'sapphire' (ReadButton $tb 'taskbar-restart-sapphire' 'sapphire') } else { Check 'taskbar-after-restart-sapphire' $false 'no Sentinel button on the taskbar'; DumpTaskbar; Shot 'taskbar-missing' }
+
+# 4. The first colour chosen after that start: Windows is slowest to read the shortcut again then.
+$coin = "Boolean(document.querySelector('.look__coin'))"
+# The IDs the app gives its window from here on: how a swap of 0.2 s is seen for certain.
+$watchIds = "(() => { const w = process.mainModule.require('electron').BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('127.0.0.1:4782')); const o = w.setAppDetails; global.qaIds = []; w.setAppDetails = function (d) { global.qaIds.push(d.appId); return o.call(this, d); }; return 1; })()"
+[void](SignUp); [void](Until 40 { (Cdp '127.0.0.1:4782' $coin).value -eq $true }); [void](Cdp 'main' $watchIds)
+[void](Choose 'rose'); Start-Sleep 7
+$tb = SentinelButton @('Shell_TrayWnd')
+if ($tb) { Judge 'taskbar-first-change' 'rose' (ReadButton $tb 'taskbar-first-change-rose' 'rose') } else { Check 'taskbar-first-change-rose' $false 'no Sentinel button on the taskbar' }
+$rose = 0; if ($tb) { $r = $tb.Current.BoundingRectangle; $rose = [Tint]::Rose($script:lastShot, [int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) }
+Check 'taskbar-first-change-is-rose' ($rose -ge 100) "$rose pixels of the button are rose, not only no longer gold"
+Check 'taskbar-swap-ends-as-sentinel' ((Cdp 'main' "global.qaIds.join(' ')").value -eq 'com.usesentinel.desktop.recolour com.usesentinel.desktop') "the window's IDs: $((Cdp 'main' "global.qaIds.join(' ')").value)"
+
+# 5. Pinned (Windows' taskbar layout policy, on the runner only): the pin is left alone, and no second button ever shows.
+StopSentinel
 @'
-Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
-$A = [Windows.Automation.AutomationElement]
-foreach ($c in 'Shell_TrayWnd', 'TopLevelWindowForOverflowXamlIsland') { foreach ($w in @($A::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition($A::ClassNameProperty, $c))))) { foreach ($b in @($w.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button))))) { $r = $b.Current.BoundingRectangle; "$c|$(($b.Current.Name -replace '\s+', ' '))|$([int]$r.X)|$([int]$r.Y)|$([int]$r.Width)|$([int]$r.Height)" } } }
-'@ | Out-File "$env:TEMP\ui.ps1" -Encoding utf8
-function Ui { return @(powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\ui.ps1" | ForEach-Object { $f = $_ -split '\|'; if ($f.Count -ge 6) { [pscustomobject]@{ Bar = $f[0]; Name = $f[1]; X = [int]$f[2]; Y = [int]$f[3]; Width = [int]$f[4]; Height = [int]$f[5] } } }) }
-function AllButtons { return @(Ui | Where-Object { $_.Bar -eq 'Shell_TrayWnd' -and $_.Name -like 'Sentinel*' -and $_.Name -notmatch 'Sentinel [0-9]' }) }
-function Colour($b, $bmp) {
-  $r = $b; $n = @{ gold = 0; teal = 0; sapphire = 0; rose = 0 }
-  for ($x = [int]($r.X + $r.Width * 0.2); $x -lt $r.X + $r.Width * 0.8; $x++) { for ($y = [int]($r.Y + $r.Height * 0.1); $y -lt $r.Y + $r.Height * 0.8; $y++) {
-    $c = $bmp.GetPixel($x, $y); if ($c.GetSaturation() -lt 0.4 -or $c.GetBrightness() -lt 0.2 -or $c.GetBrightness() -gt 0.9) { continue }
-    $h = $c.GetHue(); if ($h -ge 25 -and $h -le 65) { $n.gold++ } elseif ($h -ge 165 -and $h -le 195) { $n.teal++ } elseif ($h -ge 205 -and $h -le 245) { $n.sapphire++ } elseif ($h -ge 315 -and $h -le 350) { $n.rose++ } } }
-  $top = $n.GetEnumerator() | Sort-Object Value -Descending | Select-Object -First 1
-  return "$($top.Key):$($top.Value)"
-}
-function Look($name) {
-  $bs = AllButtons; Shot $name; $bmp = [System.Drawing.Bitmap]::FromFile($script:lastShot)
-  $t = @($bs | ForEach-Object { "'$($_.Name)' x$($_.X) $(Colour $_ $bmp)" }) -join ' | '; $bmp.Dispose()
-  return "$(@($bs).Count) button(s): $t [explorer $((Get-Process explorer -ErrorAction SilentlyContinue).Id -join ',')]"
-}
-$script:turn = 0
-function Next { $script:accent = @('sapphire', 'rose', 'teal', 'gold')[$script:turn++ % 4]; $said = Choose $script:accent; if ($said -ne $script:accent) { Say "PROBE INVALID: wanted $($script:accent), page $said" } }
-function Try1($name, [scriptblock]$do) { Next; & $do; Start-Sleep 6; Say "PROBE $name want $($script:accent) -> $(Look "p-$name")" }
-Add-Type 'using System; using System.Runtime.InteropServices; public static class Sh { [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern void SHChangeNotify(int e, uint f, string a, IntPtr b); [DllImport("shell32.dll", EntryPoint = "SHChangeNotify")] public static extern void Bare(int e, uint f, IntPtr a, IntPtr b); }'
-$sm = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
-$rel = "relaunchCommand: process.execPath, relaunchDisplayName: 'Sentinel'"
-Hook
-function Open { [void](StartSentinel); [void](Front 'Sentinel'); Start-Sleep 4; [void]((Cdp '127.0.0.1:4782' "(async () => { const em = 'look-$(Get-Random)@example.com'; const r = await fetch('/api/v1/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb', firstName: 'Robin', ageConfirmed: true, termsAccepted: true }) }); const l = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb' }) }); location.href = '/app'; return r.status + '|' + l.status; })()").value); [void](Until 40 { (Cdp '127.0.0.1:4782' "Boolean(document.querySelector('.look__coin'))").value -eq $true }); Start-Sleep 2; Hook }
-function Notice { [void](Main "global.qaN = new E.Notification({ title: 'Swap probe', body: 'A notice' }); global.qaN.show()") }
-# The first change after a start, then a second: [wait after the shortcut is written, length of the swap].
-foreach ($round in 1, 2, 3) { foreach ($m in '[0, 5000]', '[0, 200]', '[1000, 200]', '[3000, 200]', '[6000, 200]') {
-  StopSentinel; Open; Mode $m; $wait = $(if ($m -match '6000|5000') { 5 } else { 2 })
-  Try1 "first-$m-$round" { Start-Sleep $wait }
-  Try1 "second-$m-$round" { Start-Sleep $wait }
-} }
-Notice; Start-Sleep 3
-Mode '[3000, 200]'; foreach ($i in 1, 2) { Try1 "after-notice-$i" { Start-Sleep 2 } }
-Try1 'notice-while-waiting' { Notice; Start-Sleep 2 }
-exit 0
+<?xml version="1.0" encoding="utf-8"?>
+<LayoutModificationTemplate xmlns="http://schemas.microsoft.com/Start/2014/LayoutModification" xmlns:defaultlayout="http://schemas.microsoft.com/Start/2014/FullDefaultLayout" xmlns:start="http://schemas.microsoft.com/Start/2014/StartLayout" xmlns:taskbar="http://schemas.microsoft.com/Start/2014/TaskbarLayout" Version="1">
+  <CustomTaskbarLayoutCollection><defaultlayout:TaskbarLayout><taskbar:TaskbarPinList><taskbar:DesktopApp DesktopApplicationLinkPath="%APPDATA%\Microsoft\Windows\Start Menu\Programs\Sentinel.lnk"/></taskbar:TaskbarPinList></defaultlayout:TaskbarLayout></CustomTaskbarLayoutCollection>
+</LayoutModificationTemplate>
+'@ | Out-File "$env:RUNNER_TEMP\layout.xml" -Encoding utf8
+$k = 'HKCU:\Software\Policies\Microsoft\Windows\Explorer', 'HKLM:\Software\Policies\Microsoft\Windows\Explorer'
+foreach ($p in $k) { New-Item $p -Force | Out-Null; Set-ItemProperty $p StartLayoutFile "$env:RUNNER_TEMP\layout.xml" -Type ExpandString; Set-ItemProperty $p LockedStartLayout 1 -Type DWord }
+Stop-Process -Name explorer -Force; Start-Sleep 8
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
+$pin = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\Sentinel.lnk"
+Check 'pinned' (Until 60 { Test-Path $pin }) 'Sentinel is pinned to the taskbar'
+Start-Sleep 5
+[void](StartSentinel); [void](Front 'Sentinel'); Start-Sleep 4
+[void](SignUp); [void](Until 40 { (Cdp '127.0.0.1:4782' $coin).value -eq $true }); [void](Cdp 'main' $watchIds)
+$said = Choose 'teal'
+foreach ($i in 1..4) { Start-Sleep 2; Shot "taskbar-pinned-$i" }
+$ids = (Cdp 'main' "'ids:' + global.qaIds.join(' ')").value
+Check 'pinned-left-alone' ($said -eq 'teal' -and $ids -eq 'ids:') "the page says $said; IDs given to the window: '$ids'"
+Say "failed: $failed"
+exit $(if ($failed) { 1 } else { 0 })
