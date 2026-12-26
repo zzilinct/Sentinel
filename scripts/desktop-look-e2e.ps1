@@ -198,5 +198,21 @@ Check 'restart' $started 'the app started again in the colour it was left in'
 Start-Sleep 6
 $tb = SentinelButton @('Shell_TrayWnd')
 if ($tb) { Judge 'taskbar-after-restart' 'sapphire' (ReadButton $tb 'taskbar-restart-sapphire' 'sapphire') } else { Check 'taskbar-after-restart-sapphire' $false 'no Sentinel button on the taskbar'; DumpTaskbar; Shot 'taskbar-missing' }
+# PROBE (temporary): what the button is drawn from, once Windows knows the Start menu's shortcut.
+function Probe($name) { $b = SentinelButton @('Shell_TrayWnd'); if (-not $b) { Say "PROBE $name : no button"; return }; $r = ReadButton $b "probe-$name" ''; Say "PROBE $name : $($r[0]) coloured, $($r[1]) gold; start apps: $((Get-StartApps | Where-Object { $_.Name -eq 'Sentinel' } | ForEach-Object { $_.AppID }) -join ',')" }
+Add-Type 'using System; using System.Runtime.InteropServices; public static class Sh { [DllImport("shell32.dll", CharSet = CharSet.Unicode)] public static extern void SHChangeNotify(int e, uint f, string a, IntPtr b); }'
+Probe 'before'
+[void](Choose 'gold')
+Probe 'gold-3s'
+Start-Sleep 30
+Probe 'gold-33s'
+[Sh]::SHChangeNotify(0x2000, 0x1005, "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Sentinel.lnk", [IntPtr]::Zero)
+Start-Sleep 10
+Probe 'gold-after-item-notice'
+[void](Cdp 'main' "(process.mainModule.require('electron').BrowserWindow.getAllWindows().find((w) => w.webContents.getURL().includes('127.0.0.1:4782')).setAppDetails({ appId: 'com.usesentinel.probe' }), 1)")
+Start-Sleep 5
+Probe 'gold-own-id'
+[void](Choose 'rose')
+Probe 'rose-own-id'
 Say "failed: $failed"
 exit $(if ($failed) { 1 } else { 0 })
