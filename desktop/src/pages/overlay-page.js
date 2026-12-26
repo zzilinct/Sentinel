@@ -705,6 +705,11 @@
     else if (s) { if (turned && Math.abs(p.p - (model.goal() - s.by)) > 2) { turned.confirmed = true; turned.at = p.p; } }
     else if (now - pxAt < PX_TRUST_MS) {
       // The pixels are ahead of this word: it only confirms them, later.
+    } else if (held.some(function (w) { return w.notches * (p.p - model.goal()) > 0; })) {
+      // Notches held back because nobody could say whether the page scrolls (Firefox says it of no page): the browser's first
+      // word of it comes before the first picture that shows it.
+      held.splice(0).forEach(function (w) { if (w.notches * (p.p - model.goal()) > 0) turn(w.t, w.notches); });
+      if (turned) { turned.confirmed = true; turned.at = p.p; }
     } else {
       if (Math.abs(p.dx - shiftX) + Math.abs(p.p - shiftY) > MOVING_PX) setMoving(true);
       setShift(p.dx, shiftY);

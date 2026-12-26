@@ -912,6 +912,21 @@ test('a wheel turned after a read at rest was made is not undone by it, and one 
   assert.ok(Math.max(...next) - Math.min(...next) < 12, `three notches of the last page: ${Math.max(...next) - Math.min(...next)} px`);
 });
 
+test('where the browser does not say whether the page scrolls (Firefox), its first word of movement lets the notch go', () => {
+  const at = (word) => {
+    const o = overlaySandbox();
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0) });
+    return o.run(208, (t) => {
+      if (t === 96) o.send('overlay:wheel', { delta: -120, t: 96 });
+      if (t === 144) o.send('overlay:shift', { dx: 0, p: word, t: 144 });
+    });
+  };
+  const down = at(-3);
+  assert.equal(down[8], 0, 'nothing is guessed before it');
+  assert.ok(down[13] < -20, `on the curve at once: ${down[13]} px 112 ms after the notch`);
+  assert.ok(Math.min(...at(3)) >= 0, 'a page that went the other way did not follow this notch');
+});
+
 test('a wheel turned beside the message list or the page is not taken for a scroll of it', WINDOWS, () => {
   const at = (x, y) => `[Wheel]::Turns(${x}, ${y})`;
   const out = reader(`
