@@ -14,7 +14,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const { Worker } = require('worker_threads');
-const { END_BYTES } = require('../shared/filescan');
+const { END_BYTES, NOT_ON_LIST } = require('../shared/filescan');
 const { plainFor } = require('../shared/plain');
 const source = require('./source');
 const arrival = require('./arrival');
@@ -285,9 +285,9 @@ async function assess(file, stat, sha256, options) {
     Object.assign(check, { threat: known.threat, status: 'fail', points: 100, detail: known.name });
     report.evidence[known.threat] = known.name;
   }
-  // Not compared is not "not on the list", in the breakdown too.
-  const listed = report && !known && outer.offline && report.checks.find((c) => c.id === 'F01');
-  if (listed) Object.assign(listed, { status: 'skip', points: 0, detail: 'Not compared with the list of known harmful files' });
+  // The analysis leaves the list's line as skipped; only an answer from a list there is makes it a pass.
+  const listed = report && options.api && !outer.offline && !outer.known && report.checks.find((c) => c.id === 'F01' && c.status === 'skip');
+  if (listed) Object.assign(listed, { status: 'pass', detail: NOT_ON_LIST });
   const summary = summarize(report, known, { failure, offline: outer.offline, noList: outer.noList, system, missingMembers });
   if (listOnly) summary.listOnly = true;
   return { report, known, summary, asked: Boolean(options.api) && !outer.offline, changed: false };
@@ -303,7 +303,8 @@ function hashStream(file) {
 const READ_ENDS = 'Sentinel read the start and end of this file, not the middle.';
 const NOT_LISTED = 'Sentinel read all of it, but could not reach its list of known threats.';
 const NOT_LISTED_EITHER = 'It could not reach its list of known threats either.';
-const NO_LIST = 'Its list of known harmful files has not been downloaded yet, so this file was not compared with it.';
+const NO_LIST = 'Sentinel read all of it and found nothing, but its list of known harmful files has not been downloaded yet, so the file was not compared with it.';
+const NO_LIST_EITHER = 'Its list of known harmful files has not been downloaded yet either, so the file was not compared with it.';
 const NOT_INSIDE = 'Sentinel could not see what is inside this archive.';
 const WINDOWS_OFF = 'Windows\' own virus check was not available, so only Sentinel\'s checks ran.';
 
@@ -359,9 +360,9 @@ function summarize(report, known, { failure = null, offline = false, noList = fa
       : failure && failure.timedOut ? 'The check took too long and was stopped.' : 'Sentinel could not open this file. It may have been moved, or another program may be using it.';
   } else if (looked === 'part') {
     label = 'Partly checked';
-    reason = [report.part && READ_ENDS, offline && (noList ? NO_LIST : report.part ? NOT_LISTED_EITHER : NOT_LISTED),
+    reason = [report.part && READ_ENDS, offline && (noList ? (report.part ? NO_LIST_EITHER : NO_LIST) : report.part ? NOT_LISTED_EITHER : NOT_LISTED),
       sealed && (report.archive?.checked ? 'Some files inside this archive could not be checked.' : NOT_INSIDE),
-      missingMembers && 'Sentinel could not compare files inside this archive with a local list of known threats.',
+      missingMembers && !noList && 'Sentinel could not compare files inside this archive with a local list of known threats.',
       missingSystem && (system === 'policy' ? 'A Windows policy restricted this file.' : 'The Windows antimalware check did not return a conclusive result.'),
       systemOff && WINDOWS_OFF].filter(Boolean).join(' ');
   } else if (report.size === 0) {

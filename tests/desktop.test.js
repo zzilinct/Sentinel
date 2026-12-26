@@ -744,7 +744,7 @@ test('download analysis runs on a worker thread and reports what an in-place sca
       w.once('error', reject);
     });
     assert.equal(got.error, undefined, got.error);
-    const direct = scanFile(fs.readFileSync(file), 'list.txt', { lookupHash: () => null });
+    const direct = scanFile(fs.readFileSync(file), 'list.txt', { lookupHash: () => undefined });
     assert.equal(got.report.sha256, direct.sha256);
     assert.deepEqual(got.report.checks.map((c) => [c.id, c.status]), direct.checks.map((c) => [c.id, c.status]));
   } finally { fs.rmSync(file, { force: true }); }

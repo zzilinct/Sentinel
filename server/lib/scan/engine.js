@@ -453,11 +453,7 @@ async function scanEmail(mail, opts = {}) {
 function scanUpload(buffer, name, opts = {}) {
   const report = scanFile(buffer, name);
   const gaps = report.archive?.complete === false ? [unreadableFile()] : [];
-  if (!feeds.hasFiles()) {
-    gaps.push(noFileList());
-    const listed = report.checks.find((c) => c.id === 'F01' && c.status === 'pass');
-    if (listed) Object.assign(listed, { status: 'skip', detail: 'Not compared with the list of known harmful files' });
-  }
+  if (!feeds.hasFiles()) gaps.push(noFileList());
   const checks = withPlain(report.checks);
   const known = Boolean(report.evidence.virus || report.evidence.malware);
   const { threats } = score(checks, { known, matches: known ? [{}] : [] }, { scam: null, ...report.evidence });

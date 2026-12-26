@@ -44,6 +44,12 @@ test('no list: nothing was compared, and every answer says so', async () => {
   assert.equal(r.report.checks.find((c) => c.id === 'F01').status, 'skip');
   const up = engine.scanUpload(Buffer.from('milk, eggs'), 'notes.txt');
   assert.deepEqual([up.overall.label, up.coverage.complete], ['Partly checked', false]);
+  assert.equal(up.checklist.items.find((c) => c.id === 'F01').status, 'skip');
+  // A download that fails leaves it that way.
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response('gone', { status: 404 });
+  try { assert.equal((await feeds._test.refreshFeed(feeds.FEEDS.find((f) => f.id === 'known_files'))).ok, false); } finally { globalThis.fetch = realFetch; }
+  assert.equal(feeds.hasFiles(), false);
   // A row an operator wrote is not the list.
   db.prepare("INSERT INTO file_hashes (sha256, threat, name, source, added_at) VALUES (?, 'malware', 'Operator', 'operator', 1)").run(sha256('operator'));
   assert.equal(feeds.hasFiles(), false);
@@ -65,7 +71,10 @@ test('a broken, emptied, cut or suddenly different download is refused and the l
 });
 
 test('with the list, a listed file is caught, another is clean, and a signed program is left to the person', async (t) => {
-  assert.equal((await assess(put('other.txt', 'milk, eggs'))).summary.label, 'No threats found');
+  const other = await assess(put('other.txt', 'milk, eggs'));
+  assert.deepEqual([other.summary.label, other.report.checks.find((c) => c.id === 'F01').status], ['No threats found', 'pass']);
+  const signedOut = await downloads.assess(put('out.txt', 'milk'), fs.statSync(path.join(root, 'out.txt')), sha256('milk'), {});
+  assert.equal(signedOut.report.checks.find((c) => c.id === 'F01').status, 'skip', 'signed out, nothing is compared');
   const f = put('Tool.exe', LISTED);
   const r = await assess(f);
   assert.deepEqual([r.summary.badge, r.summary.reason, r.summary.listOnly], ['red', 'Test: stand-in', true]);
