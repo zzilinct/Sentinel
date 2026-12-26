@@ -194,7 +194,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   if (exts.length >= 2 && L.DOC_EXT.has(exts[exts.length - 2]) && ((L.EXECUTABLE_EXT.has(ext) && !['dll', 'sys', 'ocx', 'drv', 'cpl'].includes(ext)) || L.ARCHIVE_EXT.has(ext))) {
     add('F05', 'virus', 'No disguised double extension', fail(45, `"${name}" hides a .${ext} behind .${exts[exts.length - 2]}`));
   } else {
-    add('F05', 'virus', 'No disguised double extension', pass('Single, honest extension'));
+    add('F05', 'virus', 'No disguised double extension', exts.length ? pass('Single, honest extension') : skip('The file name has no ending'));
   }
 
   // F06 - packed executable
@@ -244,7 +244,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   } else if (droppers.size) {
     add('F08', 'malware', 'Does not download and run hidden code', warn(scriptFile ? 12 : 8, 'Script references command or download APIs, but does not do both'));
   } else {
-    add('F08', 'malware', 'Does not download and run hidden code', pass('No dropper commands'));
+    add('F08', 'malware', 'Does not download and run hidden code', active && source.trim() ? pass('No dropper commands') : skip('Not a script or a file that can carry one'));
   }
 
   // F09 - Office macros
@@ -273,7 +273,8 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
       ? fail(55, 'Contains macros set to run as soon as the document opens')
       : fail(36, 'Contains VBA macros: only enable them for documents you expected'));
   } else {
-    add('F09', 'malware', 'Document has no auto-running macros', ['zip', 'ole'].includes(type) ? pass('No macros') : skip('Not an Office document'));
+    add('F09', 'malware', 'Document has no auto-running macros', type === 'ole' || (entries.length && zip.complete) ? pass('No macros')
+      : skip(type === 'zip' ? 'The archive directory is incomplete or unreadable' : 'Not an Office document'));
   }
 
   // F10 - weaponised PDF
@@ -314,7 +315,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
     } else if (!coverage.complete) {
       add('F11', 'virus', 'Archive holds no programs', skip('Some archive contents could not be checked'));
     } else {
-      add('F11', 'virus', 'Archive holds no programs', pass(`${entries.length} entries, none executable`));
+      add('F11', 'virus', 'Archive holds no programs', entries.length ? pass(`${entries.length} entries, none executable`) : skip('The archive is empty'));
     }
 
     // F12 - Android banking-trojan permissions
@@ -339,7 +340,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   } else if (type === 'iso') {
     add('F13', 'malware', 'Not a disk image used to bypass security warnings', warn(20, 'Disk images skip Windows "downloaded from the internet" protections'));
   } else {
-    add('F13', 'malware', 'Not a shortcut or disk-image delivery trick', pass('Not applicable'));
+    add('F13', 'malware', 'Not a shortcut or disk-image delivery trick', skip('Not a shortcut or a disk image'));
   }
 
   // F14 - HTML attachments (phishing pages and smuggled payloads)
@@ -364,10 +365,13 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
       : points && best.points >= 35 ? fail(points, 'A file inside the archive shows warning signs')
       : points ? warn(points, 'A file inside the archive requires care')
       : !coverage.complete ? skip('Some archive contents could not be checked')
-      : pass(`Checked ${coverage.checked} files inside the archive`);
+      : coverage.checked ? pass(`Checked ${coverage.checked} files inside the archive`) : skip('No files inside to check');
     if (threat === 'virus') add('F15', threat, 'Files inside the archive show no virus indicators', result);
     else add('F16', threat, 'Files inside the archive show no malware indicators', result);
   }
+
+  // A file with nothing in it was not looked at: only what its name says stands. F01 still knows the empty file's hash.
+  if (!buf.length) for (const c of checks) if (c.status === 'pass' && !['F01', 'F05'].includes(c.id)) Object.assign(c, skip('The file is empty'));
 
   return { sha256, size: part ? part.size : buf.length, type, name, checks, evidence, ...(part && { part: true }),
     ...(coverage && { archive: coverage }) };

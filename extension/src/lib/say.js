@@ -35,7 +35,7 @@
       if (v.overall.level === 'caution' && reasonOf(v)) {
         return { tone: 'clear', mask: 'onyx', title: 'Nothing conclusive', line: 'Something stood out, but it does not prove a problem.', reason: reasonOf(v), action: { kind: 'check', text: 'Check again' } };
       }
-      return { tone: 'clear', mask: 'onyx', title: 'No warning signs', line: 'Live scanning found no warning signs on this page.', reason: '', action: { kind: 'check', text: 'Check again' } };
+      return { tone: 'clear', mask: 'onyx', title: 'No warning signs', line: v.pageOpened ? 'Sentinel checked the address and read the page, and found no warning signs.' : 'Sentinel checked this page’s address and found no warning signs. It did not check the page itself.', reason: '', action: { kind: 'check', text: 'Check again' } };
     }
     const threat = worst(v);
     const severe = badge === 'red' || badge === 'orange';

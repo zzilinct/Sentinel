@@ -489,8 +489,8 @@
     // says what stood out and never "nothing found".
     tip.querySelector('b').textContent = hit.badge ? (M.SEVERITY[hit.badge] || 'Caution') + ': ' + hit.label : hit.reason ? hit.label : 'Nothing found';
     tip.querySelector('span').textContent = hit.badge || hit.reason ? (hit.reason || 'Open it with care.') : hit.row
-      ? 'No warning signs in the visible preview. Links and attachments may need a separate check.'
-      : 'Sentinel checked this address and found no warning signs.';
+      ? 'Sentinel read the sender’s name, the subject and the first line. The sender’s address, links and attachments were not checked.'
+      : 'Sentinel checked this address and found no warning signs. It did not open the page.';
     // What to do, after what is wrong. A caution without a reason of its own already says "Open it with care."
     var todo = tip.querySelector('em');
     todo.textContent = !hit.badge || !hit.reason || hit.reason === 'Open it with care.' ? '' : hit.badge === 'yellow' ? 'Open it with care.' : hit.row ? 'Do not reply or open its links.' : 'Do not open it.';

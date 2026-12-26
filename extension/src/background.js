@@ -1206,7 +1206,7 @@ ext.contextMenus.onClicked.addListener(async (info, tab) => {
   try {
     const { verdict, usage } = await deepScan(info.linkUrl);
     title = `Sentinel: ${verdict.overall.label}`;
-    message = `${verdict.host}\n${verdict.reasons.slice(0, 2).map((r) => r.text).join('\n') || 'Nothing suspicious found.'}\n${usage.linkScans.limit - usage.linkScans.used} scans left this week`;
+    message = `${verdict.host}\n${verdict.reasons.slice(0, 2).map((r) => r.text).join('\n') || (verdict.pageOpened ? 'Nothing suspicious found.' : 'Nothing suspicious in its address. The page itself was not opened.')}\n${usage.linkScans.limit - usage.linkScans.used} scans left this week`;
     if (tab) paint(tab.id, verdict);
   } catch (err) {
     title = 'Sentinel could not scan that link';

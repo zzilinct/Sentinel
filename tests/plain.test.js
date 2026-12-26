@@ -127,7 +127,8 @@ test('research that finished leaves no gap; each part that did not is named', ()
   assert.deepEqual(what({ ...FACTS, http: { ok: false, status: 403 } }), ['page'], 'a site that blocks Sentinel');
   assert.deepEqual(what({ ...FACTS, http: { ok: false } }), ['page'], 'a site that does not answer');
   assert.deepEqual(what({ ...FACTS, http: { ok: true, status: 200, truncated: true } }), ['page']);
-  assert.deepEqual(what({ ...FACTS, lite: true, http: { ok: false } }), [], 'registry-only research never opens the page');
+  assert.deepEqual(what({ ...FACTS, lite: true, http: { ok: false } }), ['page'], 'registry-only research never opens the page, and says so');
+  assert.equal(coverage(researchGaps({ ...FACTS, lite: true, http: { ok: false } })).complete, true, 'left closed on purpose, not a part that failed');
 });
 
 test('a listed address names the list that has it, so it never contradicts "Not checked: 14 of 14 outside threat lists"', () => {
@@ -155,7 +156,7 @@ win.window = win;
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'web', 'assets', 'js', 'ui.js'), 'utf8'), win);
 
 const safe = (t) => ({ level: 'safe', badge: null, label: `No ${t} signs`, score: 0, evidence: null });
-const skip = (id, group) => ({ id, group, threat: 'scam', title: `Title of ${id}`, status: 'skip', points: 0, detail: 'Research is included with Pro, Max and Ultimate scans' });
+const skip = (id, group) => ({ id, group, threat: 'scam', title: `Title of ${id}`, status: 'skip', research: true, points: 0, detail: 'Research is included with Pro, Max and Ultimate scans' });
 const pass = (id, group) => ({ id, group, threat: 'scam', title: `Title of ${id}`, status: 'pass', points: 0, detail: 'Fine' });
 const result = (over = {}) => {
   const items = over.items || [pass('U01', 'Address'), skip('R01', 'Registration'), skip('R02', 'Registration'), skip('P01', 'Page content')];
@@ -228,12 +229,12 @@ test('checks that did not run are one quiet line, never grey rows', () => {
   assert.match(words(html), /3 checks did not run\. Research is included with Pro, Max and Ultimate scans\./);
   assert.equal((html.match(/data-not-run/g) || []).length, 1);
   assert.doesNotMatch(win.UI.verdict(result({ items: [pass('U01', 'Address')] })), /data-not-run/, 'nothing skipped, no line');
-  const one = result({ items: [skip('R01', 'Registration')], researched: true });
+  const one = result({ items: [skip('R01', 'Registration')], researched: true, pageOpened: true });
   assert.match(words(win.UI.verdict(one)), /1 check did not run\. It did not apply/);
 });
 
 test('a list that has not loaded is not blamed for what the plan left out, and is not counted as checked', () => {
-  const v = result({ coverage: { complete: false, missing: [LISTS] }, knowledge: { sources: new Array(16).fill('x'), feeds: { ready: 13, total: 15 }, known: false, trusted: false } });
+  const v = result({ coverage: { complete: false, missing: [LISTS] }, knowledge: { sources: new Array(14).fill('x'), feeds: { ready: 13, total: 15 }, known: false, trusted: false } });
   const html = words(win.UI.verdict(v));
   assert.match(html, /3 checks did not run\. Research is included/);
   assert.doesNotMatch(html, /depend on what could not/);

@@ -500,8 +500,18 @@ function readiness() {
   return { ready: wanted.filter((f) => ok.has(f.id)).length, total: wanted.length };
 }
 
+/**
+ * Which kinds of threat the loaded lists can speak to. "No scam record" means something only when a scam list was
+ * there to look in. Malware addresses that end in a program are filed as viruses (importLines).
+ */
+function covers() {
+  const loaded = new Set(q.allStatus.all().filter((r) => r.entries > 0).map((r) => r.source));
+  const any = (test) => FEEDS.some((f) => loaded.has(f.id) && test(f));
+  return { scam: any((f) => f.threat === 'scam'), malware: any((f) => f.threat === 'malware'), virus: any((f) => f.threat === 'malware' && f.kind === 'urls') };
+}
+
 module.exports = {
   revision: () => revision,
-  FEEDS, extract, importLines, refreshAll, rebuildTokens, start, readiness, _test: { refreshFeed, isStale, dropRetired, refreshInBackground },
+  FEEDS, extract, importLines, refreshAll, rebuildTokens, start, readiness, covers, _test: { refreshFeed, isStale, dropRetired, refreshInBackground },
   status: () => q.allStatus.all().filter((r) => !r.source.startsWith('_'))
 };
