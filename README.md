@@ -301,18 +301,20 @@ and bakes today's demo verdicts in, so the search demo, mask explorer and
 Spot-the-scam game still run against real scan results. Anything that needs the
 API - sign-in, live scans, the app - links back to the full site instead.
 
-The public site is served from `wyattbombara/sentinel` (GitHub Pages at
-wyattbombara.github.io/sentinel). That repository only ever holds build output:
+The public site is <https://zzilinct.github.io/Sentinel/> (the capital S matters).
+`.github/workflows/pages.yml` is the only thing that publishes it: on every push
+to `main` that touches the site, it runs the tests, loads the public threat lists,
+builds `web/` and deploys the result. Nothing is published if a test fails or the
+lists did not load. A release needs no separate step, because its release note is
+part of `web/`. To publish again without a change, run **Publish site** from the
+Actions tab.
 
-```bash
-npm run publish:site
-```
+**Settings -> Pages -> Source** must be **GitHub Actions**. With "Deploy from a
+branch", GitHub also publishes this repository's own files over the site on every
+push, whatever the tests say.
 
-builds `web/` for that address and pushes one commit there, using the git
-credentials already on this machine. `.github/workflows/pages.yml` also
-publishes a copy to this repository's own Pages site on every push that touches `web/`.
-Turn it on once under **Settings -> Pages -> Source: GitHub Actions**. Keeping
-the static copy as a build output is what stops it drifting from the real site.
+The site used to be served from `wyattbombara/sentinel`. The pages that send
+visitors of that address here are in [deploy/old-site](deploy/old-site/README.md).
 
 ## Deploy to www.usesentinel.technology
 

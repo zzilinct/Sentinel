@@ -22,7 +22,6 @@
     "build:ext": "node scripts/build-extension.js",
     "build": "node scripts/make-icons.js && node scripts/build-extension.js",
     "build:static": "node scripts/build-static.js",
-    "build:note": "node scripts/release-note.js",
-    "publish:site": "node scripts/publish-site.js"
+    "build:note": "node scripts/release-note.js"
   }
 }
