@@ -182,9 +182,16 @@ $W = "const E = process.mainModule.require('electron'); const w = E.BrowserWindo
 function Main($js) { return (Cdp 'main' "(() => { $W $js; return 1; })()").value }
 function Hook { [void](Main "global.qaMode = 'none'; w.qaSet = w.setAppDetails.bind(w); w.setAppDetails = (d) => { const m = global.qaMode; if (m === 'none' || !d.appId.endsWith('.recolour')) return; w.qaSet(d); setTimeout(() => w.qaSet({ appId: '$ID' }), m); }") }
 function Mode($m) { [void](Main "global.qaMode = $m") }
-function AllButtons { return @(Buttons 'Shell_TrayWnd' | Where-Object { $_.Current.Name -like 'Sentinel*' -and $_.Current.BoundingRectangle.Y -gt 600 -and $_.Current.Name -notmatch 'Sentinel [0-9]' }) }
+# Asked from a new process each time: this one's view of the taskbar goes blank once Explorer has been restarted.
+@'
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes
+$A = [Windows.Automation.AutomationElement]
+foreach ($c in 'Shell_TrayWnd', 'TopLevelWindowForOverflowXamlIsland') { foreach ($w in @($A::RootElement.FindAll('Children', (New-Object Windows.Automation.PropertyCondition($A::ClassNameProperty, $c))))) { foreach ($b in @($w.FindAll('Descendants', (New-Object Windows.Automation.PropertyCondition($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button))))) { $r = $b.Current.BoundingRectangle; "$c|$(($b.Current.Name -replace '\s+', ' '))|$([int]$r.X)|$([int]$r.Y)|$([int]$r.Width)|$([int]$r.Height)" } } }
+'@ | Out-File "$env:TEMP\ui.ps1" -Encoding utf8
+function Ui { return @(powershell -NoProfile -ExecutionPolicy Bypass -File "$env:TEMP\ui.ps1" | ForEach-Object { $f = $_ -split '\|'; if ($f.Count -ge 6) { [pscustomobject]@{ Bar = $f[0]; Name = $f[1]; X = [int]$f[2]; Y = [int]$f[3]; Width = [int]$f[4]; Height = [int]$f[5] } } }) }
+function AllButtons { return @(Ui | Where-Object { $_.Bar -eq 'Shell_TrayWnd' -and $_.Name -like 'Sentinel*' -and $_.Name -notmatch 'Sentinel [0-9]' }) }
 function Colour($b, $bmp) {
-  $r = $b.Current.BoundingRectangle; $n = @{ gold = 0; teal = 0; sapphire = 0; rose = 0 }
+  $r = $b; $n = @{ gold = 0; teal = 0; sapphire = 0; rose = 0 }
   for ($x = [int]($r.X + $r.Width * 0.2); $x -lt $r.X + $r.Width * 0.8; $x++) { for ($y = [int]($r.Y + $r.Height * 0.1); $y -lt $r.Y + $r.Height * 0.8; $y++) {
     $c = $bmp.GetPixel($x, $y); if ($c.GetSaturation() -lt 0.4 -or $c.GetBrightness() -lt 0.2 -or $c.GetBrightness() -gt 0.9) { continue }
     $h = $c.GetHue(); if ($h -ge 25 -and $h -le 65) { $n.gold++ } elseif ($h -ge 165 -and $h -le 195) { $n.teal++ } elseif ($h -ge 205 -and $h -le 245) { $n.sapphire++ } elseif ($h -ge 315 -and $h -le 350) { $n.rose++ } } }
@@ -193,8 +200,8 @@ function Colour($b, $bmp) {
 }
 function Look($name) {
   $bs = AllButtons; Shot $name; $bmp = [System.Drawing.Bitmap]::FromFile($script:lastShot)
-  $t = @($bs | ForEach-Object { "'$($_.Current.Name)' $(Colour $_ $bmp)" }) -join ' | '; $bmp.Dispose()
-  return "$(@($bs).Count) button(s): $t"
+  $t = @($bs | ForEach-Object { "'$($_.Name)' x$($_.X) $(Colour $_ $bmp)" }) -join ' | '; $bmp.Dispose()
+  return "$(@($bs).Count) button(s): $t [explorer $((Get-Process explorer -ErrorAction SilentlyContinue).Id -join ',')]"
 }
 $script:turn = 0
 function Next { $script:accent = @('sapphire', 'rose', 'teal', 'gold')[$script:turn++ % 4]; $said = Choose $script:accent; if ($said -ne $script:accent) { Say "PROBE INVALID: wanted $($script:accent), page $said" } }
@@ -204,21 +211,20 @@ $sm = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"
 $rel = "relaunchCommand: process.execPath, relaunchDisplayName: 'Sentinel'"
 Hook
 Try1 'nothing' { }
-Try1 'notice-item' { foreach ($l in "$sm\Sentinel.lnk", "$([Environment]::GetFolderPath('Desktop'))\Sentinel.lnk") { [Sh]::SHChangeNotify(0x2000, 0x1005, $l, [IntPtr]::Zero) } }
-Try1 'notice-attributes-and-folder' { [Sh]::SHChangeNotify(0x800, 0x1005, "$sm\Sentinel.lnk", [IntPtr]::Zero); [Sh]::SHChangeNotify(0x1000, 0x1005, $sm, [IntPtr]::Zero) }
-Try1 'notice-deleted-created' { [Sh]::SHChangeNotify(4, 0x1005, "$sm\Sentinel.lnk", [IntPtr]::Zero); [Sh]::SHChangeNotify(2, 0x1005, "$sm\Sentinel.lnk", [IntPtr]::Zero) }
-Try1 'notice-associations' { [Sh]::Bare(0x8000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero) }
-foreach ($round in 1..3) { foreach ($gap in 100, 500, 1000, 2000) { Mode $gap; Try1 "gap-$gap-$round" { } } }
+foreach ($gap in 100, 500, 1000, 2000, 5000, 15000) { foreach ($i in 1, 2) { Mode $gap; Try1 "gap-$gap-$i" { Start-Sleep ([int]($gap / 1000)) }; Mode "'none'"; Try1 "gap-$gap-$i-then-nothing" { } } }
 # During a long swap: whose are the notification and the tray's menu?
-Mode 15000; Next
+Mode 30000; Next
 Say "PROBE during-swap want $($script:accent) -> $(Look 'p-during')"
 [void](Main "global.qaN = new E.Notification({ title: 'Swap probe', body: 'A notice during the swap' }); global.qaN.show()")
 Start-Sleep 2
 [void][Windows.UI.Notifications.ToastNotificationManager, Windows.UI.Notifications, ContentType = WindowsRuntime]
 foreach ($a in $ID, "$ID.recolour") { $n = 'none'; try { $n = @([Windows.UI.Notifications.ToastNotificationManager]::History.GetHistory($a)).Count } catch { $n = $_.Exception.Message }; Say "PROBE notices kept under $a : $n" }
-$tb = TrayButton
-if ($tb) { $r = $tb.Current.BoundingRectangle; [void][K]::SetCursorPos([int]($r.X + $r.Width / 2), [int]($r.Y + $r.Height / 2)); [K]::mouse_event(8, 0, 0, 0, [UIntPtr]::Zero); [K]::mouse_event(16, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep 2; Shot 'p-tray-menu'; Say "PROBE tray button in the swap: '$($tb.Current.Name)'"; [K]::Tap(0x1B); [K]::Tap(0x1B) } else { Say 'PROBE no tray button' }
-Start-Sleep 15
+$u = Ui; $chev = $u | Where-Object { $_.Name -like '*hidden icons*' } | Select-Object -First 1
+function Click($b, $down, $up) { [void][K]::SetCursorPos([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)); Start-Sleep -Milliseconds 200; [K]::mouse_event($down, 0, 0, 0, [UIntPtr]::Zero); [K]::mouse_event($up, 0, 0, 0, [UIntPtr]::Zero) }
+if ($chev) { Click $chev 2 4; Start-Sleep 2 }
+$tb = Ui | Where-Object { $_.Name -match 'Sentinel [0-9]' } | Select-Object -First 1
+if ($tb) { Click $tb 8 16; Start-Sleep 2; Shot 'p-tray-menu'; Say "PROBE tray button in the swap: '$($tb.Name)'"; [K]::Tap(0x1B); [K]::Tap(0x1B) } else { Say "PROBE no tray button; chevron $([bool]$chev)" }
+Start-Sleep 30
 Say "PROBE after-swap want $($script:accent) -> $(Look 'p-after')"
 Mode "'none'"
 Try1 'same-id' { [void](Main "w.qaSet({ appId: '$ID' })") }
@@ -238,21 +244,26 @@ Stop-Process -Name explorer -Force; Start-Sleep 8; if (-not (Get-Process explore
 [void](Until 60 { @(AllButtons).Count -gt 0 }); Start-Sleep 5
 $pins = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
 function Pin { $wsh = New-Object -ComObject WScript.Shell; return @(Get-ChildItem $pins -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name)=$($wsh.CreateShortcut($_.FullName).IconLocation)" }) -join '; ' }
-Say "PROBE pin, app closed: $(Look 'pin-closed') ; pin folder: $(Pin)"; DumpTaskbar
+Say "PROBE pin, app closed: $(Look 'pin-closed') ; pin folder: $(Pin)"
 if (@(AllButtons).Count) {
   function Open { [void](StartSentinel); [void](Front 'Sentinel'); Start-Sleep 4; [void]((Cdp '127.0.0.1:4782' "(async () => { const em = 'look-$(Get-Random)@example.com'; const r = await fetch('/api/v1/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb', firstName: 'Robin', ageConfirmed: true, termsAccepted: true }) }); const l = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb' }) }); location.href = '/app'; return r.status + '|' + l.status; })()").value); [void](Until 40 { (Cdp '127.0.0.1:4782' "Boolean(document.querySelector('.look__coin'))").value -eq $true }); Start-Sleep 2; Hook }
   Open
   Say "PROBE pinned, opened, last colour $($script:accent): $(Look 'pin-open')"
   foreach ($i in 1, 2) { Try1 "pinned-no-swap-$i" { }; Say "  pin folder: $(Pin)" }
-  foreach ($gap in 5000, 2000) {
+  foreach ($gap in 5000, 1000, 100) {
     Mode $gap
     $script:accent = @('sapphire', 'rose', 'teal', 'gold')[$script:turn++ % 4]
     [void](Cdp '127.0.0.1:4782' "(() => { document.querySelector('.look__coin:has(input[value=$($script:accent)])').click(); return 1; })()")
-    foreach ($f in 1..8) { Say "PROBE pinned-swap-$gap want $($script:accent) frame $f $(Get-Date -Format ss.fff) -> $(Look "pin-swap-$gap-$f")"; Start-Sleep 1 }
+    foreach ($f in 1..6) { Shot "pin-swap-$gap-$f"; Start-Sleep -Milliseconds 250 }
+    if ($gap -eq 5000) { Say "PROBE pinned, in the swap, want $($script:accent) -> $(Look 'pin-in-swap')" }
+    Start-Sleep 7
+    Say "PROBE pinned, after swap $gap, want $($script:accent) -> $(Look "pin-after-swap-$gap")"
   }
   Mode "'none'"; Next; StopSentinel; Start-Sleep 3
   Say "PROBE pinned, closed after $($script:accent): $(Look 'pin-closed-2') ; $(Pin)"
   Open
   Say "PROBE pinned, reopened in $($script:accent): $(Look 'pin-reopened')"
+  foreach ($i in 1, 2) { Try1 "pinned-notice-associations-$i" { [Sh]::Bare(0x8000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero) } }
 }
+Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1002 } -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'explorer' } | ForEach-Object { Say "PROBE event $($_.TimeCreated.ToString('HH:mm:ss')) $($_.Message.Substring(0, 160) -replace '\s+', ' ')" }
 exit 0
