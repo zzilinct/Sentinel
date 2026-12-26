@@ -383,6 +383,7 @@ public class Glide {
   // look: Google's header is 139 px at the page's top and a bar of 73 px from the first notch on.
   public static void Learn(int rows, bool jumped, bool up) {
     if (holeBar && rows < hole1) rows = hole1;
+    if (rows < 0) told = -1;
     if (rows < 0 || rows < bar && jumped) return;
     if (!jumped) Hold(rows);
     bool coming = up && rows >= was + 6;
@@ -549,16 +550,21 @@ public class Glide {
   // picture (or still of the last). They are not where the page went, but all of them went the same other way, which rows
   // of a bar that stands do not. In Firefox, 12 px down and 22 above it, a bar of 134 rows was told as 190 and marks beside
   // rows in full view went (run 51709820680). With no bar known yet it may be a header on its way to where it sticks.
-  // Once a bar has stood here (stays), a few such rows are enough: Firefox showed 36 px down above 24, on 5 rows that tell,
-  // a bar of 73 was told as 141, and the first result had no mark for 341 ms (run 52015326068). Of 13 bars told too tall
-  // that way in 18 runs, this finds 10. A page 1 or 2 px on, with rows that stood (k 0), is the same: the part not drawn yet.
+  // Once a bar has stood here (stays), a taller one has to stand as well: most of its further rows are where they were a
+  // picture ago. In a busy Firefox a copy is torn every few pictures, and one told as a bar of 161 made every later one of
+  // 190 look right: rows in full view had no mark for up to 2.7 s (run 52025252469).
   static bool Torn(int[] a, int[] b, int moved, int edge) {
     int n = Math.Min(a.Length, b.Length), from = bar, need = 12, of = 9;
-    if (stays > atY) { from = Math.Max(from, stays - atY); need = 5; of = 8; }
-    if (moved <= 0 || from <= 0 || edge - from < 12) return false;
+    bool stood = stays > atY; if (stood) from = stays - atY;
+    if (moved <= 0 && !stood || from <= 0 || edge - from < 12) return false;
     long lo = long.MaxValue, hi = 0; for (int i = 0; i < n; i += 4) { lo = Math.Min(lo, b[i]); hi = Math.Max(hi, b[i]); }
     long near = 60 + (hi - lo) / 50;
-    for (int k = need == 5 && moved <= 2 ? 0 : 1; k <= n / 4; k++) {
+    if (stood) {
+      int all = 0, still = 0;
+      for (int i = from + 1; i < edge; i++) if (!Out(i) && !Out(i - 1) && Math.Abs(b[i] - b[i - 1]) > near) { all++; if (Math.Abs(b[i] - a[i]) <= near) still++; }
+      return Math.Abs(moved) <= 2 || all < 3 || still * 10 < all * 8;
+    }
+    for (int k = 1; k <= n / 4; k++) {
       if (k == moved) continue;
       int rows = 0, found = 0;
       // Only rows unlike the one above them tell one place from another.

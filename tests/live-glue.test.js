@@ -286,6 +286,9 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
     New 73; Look 100 73 73; Look 124 73 73; Look 148 73 73
     $a = [int[]]$page[172..806]; for ($i = 0; $i -lt 73; $i++) { $a[$i] = $head[$i] }; for ($i = 73; $i -lt 95; $i++) { $a[$i] = $page[184 + $i] }
     [Glide]::Look($a, 10, 80); Top 'a torn copy'
+    # The part of a busy Firefox's copy that was not the next picture has too few lines to say how far on it is.
+    $a = [int[]]$page[172..806]; for ($i = 0; $i -lt 73; $i++) { $a[$i] = $head[$i] }; for ($i = 73; $i -lt 161; $i++) { $a[$i] = $(if ($i % 40 -lt 9) { 150000 } else { 204000 }) }
+    New 73; Look 100 73 73; Look 124 73 73; Look 148 73 73; [Glide]::Look($a, 10, 80); Top 'a few lines'
     New 73; Look 100 73 73; Look 124 73 73; Look 148 73 73; Look 172 100 100; Look 196 100 100; Top 'a taller one'
     # A header of 105 that goes away with the page, and nothing found where it was at rest.
     New 105; Look 0 105 105; Look 40 65 105; Wait; Look 80 25 105; Top 'half way'; Look 120 0 105; Look 140 0 105; Wait; Look 150 0 105; Top 'past it'
@@ -304,7 +307,7 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
   out.splice(out.indexOf('again'));
   const said = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px).filter((p) => p.dy === undefined);
   assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['stands 64', 'slides away 64', 'gone 0', 'a wheel up 64', 'comes back 64', 'back 64', 'up by touch 64', 'none came 0', 'not again 0',
-    'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'a torn copy 73', 'a taller one 100', 'half way 65', 'past it 0', 'no bar to come back 0',
+    'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'a torn copy 73', 'a few lines 73', 'a taller one 100', 'half way 65', 'past it 0', 'no bar to come back 0',
     'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'at rest, none -81']);
   assert.ok(said.some((p) => p.top === 144) && said.some((p) => p.top === 80), 'and the overlay is told without waiting for the page to move');
 });
