@@ -523,6 +523,9 @@ public class Glide {
   static int[] prev; static int atX, atY; static int unsureAt; static bool rolled;
   static string copied;   // when the copy looked at was made: a movement is said with the time it was on the screen
   static int took;        // and how long making it took (for the trace)
+  // A band of another size is compared with nothing from before, the last copy looked at included: put right after a jump
+  // by the read that also made the band narrower, that copy came back and was one more jump.
+  static void Anew() { prev = null; seen = null; }
   public static void Look(int[] cur, int x, int y) {
     // Put right after a jump: what is compared from now on is the page as it stood since, not as it was before.
     if (fresh) { fresh = false; if (seen != null) { prev = seen; unsureAt = 0; } }
@@ -613,7 +616,7 @@ public class Glide {
           hole0 = top; hole1 = end;
           if (g != null) g.Dispose(); if (bmp != null) bmp.Dispose();
           bmp = new System.Drawing.Bitmap(w, h, System.Drawing.Imaging.PixelFormat.Format32bppRgb); g = System.Drawing.Graphics.FromImage(bmp);
-          if (bw != w || bh != h) prev = null;
+          if (bw != w || bh != h) Anew();
           bw = w; bh = h;
         }
         Look(Profile(bmp, g, x, y, w, h), x, y);
