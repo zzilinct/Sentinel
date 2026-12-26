@@ -890,3 +890,21 @@ ${pass.replace("$root = $A::FromHandle($h)", "$script:walks++; $script:off = $fa
   assert.deepEqual(out, ['https://a.test/kept 80 asked 1 walks 0', 'https://a.test/found 80 asked 2 walks 1', 'https://a.test/found 80 asked 2 walks 2'],
     'one while it is still the page in front; hidden, or gone, it is looked for again in the same pass');
 });
+
+test('a page that stands is asked about once, so the browser says its links\' places sooner', WINDOWS, () => {
+  const from = script.indexOf('      if (($owed -or [Glide]::Unsure -or'), ask = script.slice(from, script.indexOf('    } catch { }\n', from));
+  const out = reader(`
+    Add-Type -AssemblyName WindowsBase
+    Add-Type -ReferencedAssemblies WindowsBase 'public static class Asks { public static int N; public static object FromPoint(System.Windows.Point p) { if (p.X == 500 && p.Y == 380) N++; return null; } }'
+    $A = [Asks]; $r = New-Object System.Windows.Rect 0, 80, 1000, 600; $readP = 0; $lastDy = 0; $askedAt = 0; $until = 0; $loopStart = 0
+    function Loop($drawn, $move) { $n = [Environment]::TickCount; [Glide]::LastMove = $n - $move; if ($drawn -ge 0) { [Glide]::Drawn = $n - $drawn }; . { ${ask} }; [Asks]::N }
+    $owed = $true
+    $said = @(); $said += . Loop 20 20; $said += . Loop 90 90; $said += . Loop -1 150; $said += . Loop 100 100
+    $owed = $false; $said += . Loop 110 110; $owed = $true; $said += . Loop 900 900
+    $said -join ' '
+    $rows = [int[]](1..600 | ForEach-Object { ($_ * 7919) % 60000 }); $other = [int[]](1..600 | ForEach-Object { ($_ * 104729) % 60000 })
+    [Glide]::Look($rows, 10, 80); [Glide]::Drawn = 5; [Glide]::Look($rows, 10, 80); [Glide]::Drawn
+    [Glide]::Look($other, 10, 80); [Glide]::Drawn -ne 5; [Glide]::Drawn = 5; [Glide]::Look($other, 10, 80); [Glide]::Drawn`);
+  assert.deepEqual(out, ['0 1 1 2 2 2', '5', 'True', '5'],
+    'not while it moves, once a stop, never when the browser has said its place or the page has long rested; and a page that jumped out of reach stands as soon as its picture does');
+});

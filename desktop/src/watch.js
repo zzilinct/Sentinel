@@ -501,6 +501,8 @@ public class Glide {
   // One look at the band: how far the page moved since the last copy it could be lined up with. A copy taken at another
   // place on the screen is no comparison (a band moved by a row once read as a scroll the page never made). A look that
   // cannot be lined up keeps the older copy, so the next one still counts the whole distance.
+  // When two copies in a row last differed (TickCount): the page has stood on the screen since.
+  public static volatile int Drawn = Environment.TickCount;
   static int[] prev; static int atX, atY; static int unsureAt; static bool rolled;
   static string copied;   // when the copy looked at was made: a movement is said with the time it was on the screen
   static int took;        // and how long making it took (for the trace)
@@ -508,6 +510,7 @@ public class Glide {
     // Put right after a jump: what is compared from now on is the page as it stood since, not as it was before.
     if (fresh) { fresh = false; if (seen != null) { prev = seen; unsureAt = 0; } }
     int[] before = seen; seen = cur;
+    if (before == null || before.Length != cur.Length || Diff(before, cur, 0, cur.Length) >= 40) Drawn = Environment.TickCount;
     if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; atX = x; atY = y; unsureAt = 0; jumps = 0; said = Old(); return; }
     int now = Environment.TickCount;
     bool caused = cause - now > 0;
@@ -664,7 +667,7 @@ $anchor = $null; $anchorX = 0; $anchorY = 0; $anchorName = ''; $lastDx = 0; $las
 # once it rests. Until then the marks go on with the pixels.
 $owed = $false; $banded = $false; $pageStep = 0; $farEnds = $null; $ready = $null
 # What the last read took, the list's own scroller (mail), and the results something lay over at the last read at rest.
-$readMs = 0; $scrollEl = $null; $hidden = @{}
+$readMs = 0; $scrollEl = $null; $hidden = @{}; $askedAt = 0
 # Where each message of the last read stands on the page (Matched).
 $known = @{}
 $appCheckFor = [IntPtr]::Zero; $isApp = $false
@@ -1008,6 +1011,11 @@ while ($true) {
       if (($owed -or [Glide]::Unsure -or [Math]::Abs($readP + $lastDy - [Glide]::Total) -gt 2) -and [Environment]::TickCount - [Glide]::LastMove -lt 700) {
         $stillAt = [Environment]::TickCount + 120
         if ($until -lt $stillAt -and $stillAt - $loopStart -lt 5000) { $until = $stillAt }
+        # The page stands on the screen and the browser has not said so yet: ask it what is in the middle of the page, once a
+        # stop. It looks at its page to answer, and says the links' new places sooner (0.18 s after a Page Down at most in run
+        # 51993449959, 0.4 to 2.5 s without). The answer is not used, and no word counts sooner or with less agreement.
+        $stood = [Glide]::Drawn
+        if ($r -and $stood -ne $askedAt -and [Environment]::TickCount - $stood -ge 60) { $askedAt = $stood; [void]$A::FromPoint((New-Object System.Windows.Point(($r.X + $r.Width / 2), ($r.Y + $r.Height / 2)))) }
       }
     } catch { }
     # A page someone is reading, not scrolling, is looked at less and less often: every call costs the browser too.
