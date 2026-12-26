@@ -290,6 +290,13 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
     # A header of 105 that goes away with the page, and nothing found where it was at rest.
     New 105; Look 0 105 105; Look 40 65 105; Wait; Look 80 25 105; Top 'half way'; Look 120 0 105; Look 140 0 105; Wait; Look 150 0 105; Top 'past it'
     [Glide]::Up(); Look 140 0 105; Top 'no bar to come back'
+    # A header of 139 that goes up with the page, which stops with 39 of it left; then up again. Then 73 of it stick in the
+    # middle of a step: that step does not count until the browser is asked (89, not 39 with 73 there).
+    New 139; Look 0 139 139; Look 40 99 139; Look 100 39 139; Top 'on its way'; Wait; Look 100 39 139; Top 'what is left'
+    [Glide]::Up(); Top 'up again'; Look 90 49 139; Look 80 59 139; Wait; Look 80 59 139; Top 'and stands'; Look 60 79 139; Look 58 81 139; Top 'up by hand'
+    New 139; Look 0 139 139; Look 50 89 139; Look 100 73 139; Wait; Look 100 73 139; Top 'stops as it sticks'
+    # The page zoomed out: the bar is no longer as tall as it was.
+    New 64; Look 100 64 64; Look 110 64 64; [Glide]::Rests(130); Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; [Glide]::Up(); Top 'zoomed out'
     New 105; [Glide]::Rests(0); Look 500 0 0; Top 'at rest, none'
     # The bar let up after a jump, and found again by a read at rest that has nothing else to say.
     New 64; Look 100 64 64; Look 110 64 64; Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; 'again'; [Glide]::Rests(144)`);
@@ -297,7 +304,8 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
   out.splice(out.indexOf('again'));
   const said = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px).filter((p) => p.dy === undefined);
   assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['stands 64', 'slides away 64', 'gone 0', 'a wheel up 64', 'comes back 64', 'back 64', 'up by touch 64', 'none came 0', 'not again 0',
-    'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'a torn copy 73', 'a taller one 100', 'half way 105', 'past it 0', 'no bar to come back 0', 'at rest, none -81']);
+    'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'a torn copy 73', 'a taller one 100', 'half way 65', 'past it 0', 'no bar to come back 0',
+    'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'at rest, none -81']);
   assert.ok(said.some((p) => p.top === 144) && said.some((p) => p.top === 80), 'and the overlay is told without waiting for the page to move');
 });
 
