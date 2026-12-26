@@ -158,6 +158,7 @@ $exe = "$env:LOCALAPPDATA\Programs\Sentinel\Sentinel.exe"
 Say "installed -> $((Get-Item $exe).VersionInfo.ProductVersion)"
 New-Item -ItemType Directory -Force $data | Out-Null
 [IO.File]::WriteAllText("$data\settings.json", '{"openAtLogin":false}')
+Start-Sleep 30   # PROBE (temporary): Windows has time to learn the new shortcut before the first start
 $started = StartSentinel
 Check 'start' $started 'the installed app started and its window answers'
 if (-not $started) { Shot 'not-started'; exit 1 }
