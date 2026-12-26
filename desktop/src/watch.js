@@ -484,7 +484,7 @@ public class Glide {
   // Whether the page stood still between two copies that no movement lines up, and only something on it changed: a page
   // drawing part of itself again, or our own marks and sweep over it. Everything above the first change was then taken for
   // the bar, and the result in it had no mark until the page next moved (run 52007872114: 119 rows for a bar of 70; on
-  // Google and Bing about once a run). Of the rows below that are unlike the one above them, a jump leaves few as they
+  // the real pages 159 to 186 rows were told that way in 3 of 11 runs). Of the rows below that are unlike the one above them, a jump leaves few as they
   // were (22% at most in 11 runs of the real pages), a change in place most.
   static bool Stood(int[] a, int[] b, int first, long near) {
     int rows = 0, same = 0;
