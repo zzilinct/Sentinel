@@ -180,7 +180,7 @@ DumpTaskbar
 $ID = 'com.usesentinel.desktop'
 $W = "const E = process.mainModule.require('electron'); const w = E.BrowserWindow.getAllWindows().find((x) => x.webContents.getURL().includes('127.0.0.1:4782'));"
 function Main($js) { return (Cdp 'main' "(() => { $W $js; return 1; })()").value }
-function Hook { [void](Main "global.qaMode = 'none'; w.qaSet = w.setAppDetails.bind(w); w.setAppDetails = (d) => { const m = global.qaMode; if (m === 'none' || !d.appId.endsWith('.recolour')) return; w.qaSet(d); setTimeout(() => w.qaSet({ appId: '$ID' }), m); }") }
+function Hook { [void](Main "global.qaMode = 'none'; w.qaSet = w.setAppDetails.bind(w); w.setAppDetails = (d) => { const m = global.qaMode; if (m === 'none' || !d.appId.endsWith('.recolour')) return; setTimeout(() => { w.qaSet(d); setTimeout(() => w.qaSet({ appId: '$ID' }), m[1]); }, m[0]); }") }
 function Mode($m) { [void](Main "global.qaMode = $m") }
 # Asked from a new process each time: this one's view of the taskbar goes blank once Explorer has been restarted.
 @'
@@ -212,45 +212,13 @@ $rel = "relaunchCommand: process.execPath, relaunchDisplayName: 'Sentinel'"
 Hook
 function Open { [void](StartSentinel); [void](Front 'Sentinel'); Start-Sleep 4; [void]((Cdp '127.0.0.1:4782' "(async () => { const em = 'look-$(Get-Random)@example.com'; const r = await fetch('/api/v1/auth/signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb', firstName: 'Robin', ageConfirmed: true, termsAccepted: true }) }); const l = await fetch('/api/v1/auth/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: em, password: 'Lantern-orchard-62Wb' }) }); location.href = '/app'; return r.status + '|' + l.status; })()").value); [void](Until 40 { (Cdp '127.0.0.1:4782' "Boolean(document.querySelector('.look__coin'))").value -eq $true }); Start-Sleep 2; Hook }
 function Notice { [void](Main "global.qaN = new E.Notification({ title: 'Swap probe', body: 'A notice' }); global.qaN.show()") }
-$assoc = { [Sh]::Bare(0x8000000, 0x1000, [IntPtr]::Zero, [IntPtr]::Zero) }
-Try1 'nothing' { }
-foreach ($i in 1, 2) { Try1 "associations-$i" $assoc }
-Mode 500; foreach ($i in 1, 2) { Try1 "gap-500-$i" { } }
-Mode 30000; Try1 'gap-30000-no-notice' { Start-Sleep 30 }
-Mode 500; Try1 'gap-500-after-long' { }
-Notice; Start-Sleep 4
-foreach ($i in 1, 2, 3) { Try1 "gap-500-after-notice-$i" { } }
-Mode 5000; foreach ($i in 1, 2) { Try1 "gap-5000-after-notice-$i" { Start-Sleep 5 } }
-Mode 6000; Try1 'notice-in-the-swap' { Notice; Start-Sleep 5 }
-Mode "'none'"; Try1 'associations-after-notice' $assoc
-Next; StopSentinel; Open
-Say "PROBE restarted-after-notice want $($script:accent) -> $(Look 'p-restarted')"
-Mode 500; foreach ($i in 1, 2) { Try1 "gap-500-after-restart-$i" { } }
-Notice; Start-Sleep 4
-foreach ($i in 1, 2) { Try1 "gap-500-second-life-after-notice-$i" { } }
-Mode "'none'"
-
-# Pinned: Windows' own taskbar layout policy, with Sentinel's Start menu shortcut in it.
-Next; StopSentinel
-@"
-<?xml version="1.0" encoding="utf-8"?>
-<LayoutModificationTemplate xmlns="http://schemas.microsoft.com/Start/2014/LayoutModification" xmlns:defaultlayout="http://schemas.microsoft.com/Start/2014/FullDefaultLayout" xmlns:start="http://schemas.microsoft.com/Start/2014/StartLayout" xmlns:taskbar="http://schemas.microsoft.com/Start/2014/TaskbarLayout" Version="1">
-  <CustomTaskbarLayoutCollection><defaultlayout:TaskbarLayout><taskbar:TaskbarPinList><taskbar:DesktopApp DesktopApplicationLinkPath="%APPDATA%\Microsoft\Windows\Start Menu\Programs\Sentinel.lnk"/></taskbar:TaskbarPinList></defaultlayout:TaskbarLayout></CustomTaskbarLayoutCollection>
-</LayoutModificationTemplate>
-"@ | Out-File C:\layout.xml -Encoding utf8
-foreach ($k in 'HKLM:\Software\Policies\Microsoft\Windows\Explorer', 'HKCU:\Software\Policies\Microsoft\Windows\Explorer') { New-Item $k -Force | Out-Null; Set-ItemProperty $k StartLayoutFile 'C:\layout.xml' -Type ExpandString; Set-ItemProperty $k LockedStartLayout 1 -Type DWord }
-Stop-Process -Name explorer -Force; Start-Sleep 8; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer.exe }
-[void](Until 60 { @(AllButtons).Count -gt 0 }); Start-Sleep 5
-$pins = "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar"
-function Pin { $wsh = New-Object -ComObject WScript.Shell; return @(Get-ChildItem $pins -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { "$($_.Name)=$($wsh.CreateShortcut($_.FullName).IconLocation)" }) -join '; ' }
-Say "PROBE pin, app closed: $(Look 'pin-closed') ; pin folder: $(Pin)"
-if (@(AllButtons).Count) {
-  Open
-  Say "PROBE pinned, opened, last colour $($script:accent): $(Look 'pin-open')"
-  Try1 'pinned-nothing' { }
-  Try1 'pinned-notice-on-the-pin' { [Sh]::SHChangeNotify(0x2000, 0x1005, "$pins\Sentinel.lnk", [IntPtr]::Zero); [Sh]::SHChangeNotify(0x1000, 0x1005, $pins, [IntPtr]::Zero) }
-  foreach ($i in 1, 2) { if ($script:turn % 4 -eq 3) { $script:turn++ }; Try1 "pinned-relaunch-icon-$i" { [void](Main "w.qaSet({ appId: '$ID', appIconPath: E.app.getPath('userData') + '\\shortcut-$($script:accent).ico', appIconIndex: 0, $rel })") } }
-  Try1 'pinned-associations' $assoc
-}
-Get-WinEvent -FilterHashtable @{ LogName = 'Application'; Id = 1000, 1002 } -ErrorAction SilentlyContinue | Where-Object { $_.Message -match 'explorer' } | ForEach-Object { Say "PROBE event $($_.TimeCreated.ToString('HH:mm:ss')) $($_.Message.Substring(0, 160) -replace '\s+', ' ')" }
+# The first change after a start, then a second: [wait after the shortcut is written, length of the swap].
+foreach ($round in 1, 2, 3) { foreach ($m in '[0, 5000]', '[0, 200]', '[1000, 200]', '[3000, 200]', '[6000, 200]') {
+  StopSentinel; Open; Mode $m; $wait = $(if ($m -match '6000|5000') { 5 } else { 2 })
+  Try1 "first-$m-$round" { Start-Sleep $wait }
+  Try1 "second-$m-$round" { Start-Sleep $wait }
+} }
+Notice; Start-Sleep 3
+Mode '[3000, 200]'; foreach ($i in 1, 2) { Try1 "after-notice-$i" { Start-Sleep 2 } }
+Try1 'notice-while-waiting' { Notice; Start-Sleep 2 }
 exit 0
