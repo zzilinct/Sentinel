@@ -9,7 +9,7 @@ on:
         description: 'Released version to test instead of building this commit (empty: build this commit)'
         required: false
       mode:
-        description: 'Only one part. glue: whether marks stay glued to their links while scrolling (scripts/live-glue.ps1). motion: whether everything Sentinel draws can still be seen when animation effects are switched while it runs (scripts/live-motion.ps1)'
+        description: 'Only one part. glue: whether marks stay glued to their links while scrolling (scripts/live-glue.ps1). motion: whether everything Sentinel draws can still be seen when animation effects are switched while it runs (scripts/live-motion.ps1). still: only what the reader uses while a results page stands still, this commit and v1.23.2 in turns (scripts/still-cost.js), without the app'
         required: false
   push:
     branches: ['work/e2e**']
@@ -34,12 +34,22 @@ jobs:
           cache: npm
           cache-dependency-path: desktop/package-lock.json
       - name: Build the Windows installer from this commit
-        if: ${{ !github.event.inputs.version }}
+        if: ${{ !github.event.inputs.version && github.event.inputs.mode != 'still' }}
         working-directory: desktop
         run: |
           npm ci
           npm run dist:win
+      - name: The reader's processor use on a still page, beside v1.23.2's
+        if: ${{ github.event.inputs.mode == 'still' }}
+        shell: powershell
+        run: |
+          git fetch --depth 1 origin tag v1.23.2
+          git worktree add ../older v1.23.2
+          Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n127.0.0.1 www.google.test"
+          Start-Process python -ArgumentList '-m', 'http.server', '80', '--bind', '127.0.0.1', '--directory', 'scripts/e2e-inbox' -WindowStyle Hidden
+          node scripts/still-cost.js ../older/desktop/src/watch.js desktop/src/watch.js e2e 'http://www.google.test/search/?q=library&bar=sticky' 'https://www.google.com/search?q=paypal+login+help&hl=en'
       - shell: powershell
+        if: ${{ github.event.inputs.mode != 'still' }}
         run: |
           $installer = if ("${{ github.event.inputs.version }}") { '' } else { (Get-ChildItem desktop/dist/Sentinel-Setup-*.exe | Select-Object -First 1).FullName }
           ./scripts/live-e2e.ps1 -Version "${{ github.event.inputs.version }}" -Installer $installer -Out e2e -Mode "${{ github.event.inputs.mode }}"

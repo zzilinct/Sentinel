@@ -657,7 +657,7 @@ test('the end-to-end run is told what made the bar\'s edge change, with the rows
   let told;
   try { told = notes(reader(body + rest)); } finally { if (was === undefined) delete process.env.SENTINEL_OVERLAY_TRACE; else process.env.SENTINEL_OVERLAY_TRACE = was; }
   assert.equal(told.length, 2, 'only when it changes');
-  const spent = /^rest [\d.]+ all (\d+) pixels 0\/0 follow (\d+)\/1 page 0\/0 due 0\/0 read (\d+)\/1 other 0\/0$/.exec(told[1]);
+  const spent = /^rest [\d.]+ all (\d+) pixels 0\/0 follow (\d+)\/1 page 0\/0 due 0\/0 read (\d+)\/1 other 0\/0 find 0\/0 box 0\/0 links 0\/0 ahead 0\/0$/.exec(told[1]);
   assert.ok(spent && Number(spent[3]) > 10 * Number(spent[2]) && Number(spent[1]) >= Number(spent[3]), `where the time at rest went: ${told[1]}`);
   const m = /^bar [\d.]+ -1>73 told 73 moved 20 at 80 whole 153 out 0-0 of 600 a ([\d,]+) b ([\d,]+)$/.exec(told[0]);
   assert.ok(m, told[0].slice(0, 200));

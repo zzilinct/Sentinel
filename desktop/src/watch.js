@@ -423,18 +423,18 @@ public class Glide {
   [DllImport("kernel32.dll")] static extern bool QueryProcessCycleTime(IntPtr process, out ulong cycles);
   [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
   [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
-  static ulong markAt, allAt, lookSpent, lookAt; static readonly ulong[] spent = new ulong[5]; static readonly int[] times = new int[5]; static int looks, looksAt;
+  static ulong markAt, allAt, lookSpent, lookAt; static readonly ulong[] spent = new ulong[9]; static readonly int[] times = new int[9]; static int looks, looksAt;
   public static void Mark(int part) { if (!Trace) return; ulong c; QueryThreadCycleTime(GetCurrentThread(), out c); if (markAt != 0) { spent[part] += c - markAt; times[part]++; } markAt = c; }
   public static void Rested(bool starts) {
     if (!Trace) return;
     ulong all; QueryProcessCycleTime(GetCurrentProcess(), out all);
     if (!starts && allAt != 0) {
       var s = "rest " + SW.Now() + " all " + (all - allAt) / 1000000 + " pixels " + (lookSpent - lookAt) / 1000000 + "/" + (looks - looksAt);
-      var names = new[] { "follow", "page", "due", "read", "other" };
-      for (int i = 0; i < 5; i++) s += " " + names[i] + " " + spent[i] / 1000000 + "/" + times[i];
+      var names = new[] { "follow", "page", "due", "read", "other", "find", "box", "links", "ahead" };
+      for (int i = 0; i < 9; i++) s += " " + names[i] + " " + spent[i] / 1000000 + "/" + times[i];
       Note(s);
     }
-    allAt = all; lookAt = lookSpent; looksAt = looks; Array.Clear(spent, 0, 5); Array.Clear(times, 0, 5);
+    allAt = all; lookAt = lookSpent; looksAt = looks; Array.Clear(spent, 0, 9); Array.Clear(times, 0, 9);
   }
   static void Edge(int[] a, int[] b, int s, bool jumped) {
     int rows = Bar(a, b, s), old = bar;
@@ -1315,8 +1315,10 @@ while ($true) {
     $still = Resting; $seenOver = @{}
     $firstEl = $null; $covered = 0; $staleRead = $false; $hitBudget = $sw.ElapsedMilliseconds + 150; $reachLeft = $(if ($still) { 120 } else { 30 }); $midY = $r.Top + $r.Height / 2
     $cand = New-Object System.Collections.ArrayList; $off = New-Object System.Collections.ArrayList; $ahead = New-Object System.Collections.ArrayList
+    [Glide]::Mark(5)
     # Where the results show from. While the page moves, only the pixels are asked; they cost nothing.
     $top = if ($still -or -not $banded) { BarBottom } else { [Math]::Max([int]$r.Top, [Glide]::Top) }
+    [Glide]::Mark(6)
     if ($found) {
       foreach ($l in $found) {
         if ($l.GetCachedPropertyValue($A::IsOffscreenProperty)) { [void]$off.Add($l); continue }
@@ -1344,6 +1346,7 @@ while ($true) {
       }
     }
     if ($still) { $hidden = $seenOver }
+    [Glide]::Mark(7)
     # The anchor the page's movement is measured by: the link nearest the middle of the page, of the results' own column.
     # The first one was often a header link (DuckDuckGo's logo) in a bar that hides and comes back while scrolling, so the
     # anchor moved by itself and threw every mark off.
@@ -1367,6 +1370,7 @@ while ($true) {
       if (-not $still) { $staleRead = $stale }
     }
     $sw.Stop(); $readMs = $sw.ElapsedMilliseconds
+    [Glide]::Mark(8)
     $lastCount = $list.Count
     # Whether the page can still scroll up and down ("11"; "01" at its top, "10" at its end, "" when it does not say):
     # a wheel turned toward an end the page has reached moves nothing, and the marks must not move either.
@@ -1753,7 +1757,7 @@ function onLine(line) {
   if (msg.first) { log(`first look: ${msg.first} ms, ${Number(msg.cpu) || 0} ms of it processor time`); return; }
   if (msg.idle) { log('nobody at the keyboard: paused'); return; }
   if (msg.awake) { log('in use again'); return; }
-  if (msg.note) { if (process.env.SENTINEL_OVERLAY_TRACE) try { fs.appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `B ${msg.note}\n`); } catch { /* best effort */ } return; }
+  if (msg.note) { if (/^rest /.test(msg.note)) log(`still page, millions of cycles by kind of work: ${msg.note.slice(5)}`); if (process.env.SENTINEL_OVERLAY_TRACE) try { fs.appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `B ${msg.note}\n`); } catch { /* best effort */ } return; }
   if (msg.quiet) { log('page still and nobody at the mouse or keyboard: looking less often'); return; }
   if (msg.woke) { log('the first touch of the mouse or keyboard after the rest: looking at the page at once'); return; }
   if ('win' in msg) {
