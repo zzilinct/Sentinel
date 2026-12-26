@@ -88,6 +88,10 @@ public static class SW {
   [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
   // The browser's own window, not a menu or popup it opened (those are owned by it).
   public static IntPtr Owner(IntPtr h) { IntPtr r = GetAncestor(h, 3); return r == IntPtr.Zero ? h : r; }
+  // Is this browser's window, or a menu it opened, the one on top at this place? Sentinel's own marks are passed over: they let
+  // clicks through. Windows answers by itself: no program is asked, so none can keep the answer waiting.
+  [DllImport("user32.dll")] static extern IntPtr WindowFromPhysicalPoint(PT p);
+  public static bool OnTop(IntPtr browser, int x, int y) { PT p; p.X = x; p.Y = y; IntPtr w = WindowFromPhysicalPoint(p); return w != IntPtr.Zero && Owner(w) == browser; }
   // Put the overlay directly above the browser, and no higher: whatever is already above the browser (its menus,
   // another program's window, a notification) stays above the overlay. Does nothing when it is already above.
   public static bool Above(IntPtr overlay, IntPtr browser) {
@@ -423,18 +427,18 @@ public class Glide {
   [DllImport("kernel32.dll")] static extern bool QueryProcessCycleTime(IntPtr process, out ulong cycles);
   [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
   [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
-  static ulong markAt, allAt, lookSpent, lookAt; static readonly ulong[] spent = new ulong[5]; static readonly int[] times = new int[5]; static int looks, looksAt;
+  static ulong markAt, allAt, lookSpent, lookAt; static readonly ulong[] spent = new ulong[9]; static readonly int[] times = new int[9]; static int looks, looksAt;
   public static void Mark(int part) { if (!Trace) return; ulong c; QueryThreadCycleTime(GetCurrentThread(), out c); if (markAt != 0) { spent[part] += c - markAt; times[part]++; } markAt = c; }
   public static void Rested(bool starts) {
     if (!Trace) return;
     ulong all; QueryProcessCycleTime(GetCurrentProcess(), out all);
     if (!starts && allAt != 0) {
       var s = "rest " + SW.Now() + " all " + (all - allAt) / 1000000 + " pixels " + (lookSpent - lookAt) / 1000000 + "/" + (looks - looksAt);
-      var names = new[] { "follow", "page", "due", "read", "other" };
-      for (int i = 0; i < 5; i++) s += " " + names[i] + " " + spent[i] / 1000000 + "/" + times[i];
+      var names = new[] { "follow", "page", "due", "read", "other", "find", "box", "links", "ahead" };
+      for (int i = 0; i < 9; i++) s += " " + names[i] + " " + spent[i] / 1000000 + "/" + times[i];
       Note(s);
     }
-    allAt = all; lookAt = lookSpent; looksAt = looks; Array.Clear(spent, 0, 5); Array.Clear(times, 0, 5);
+    allAt = all; lookAt = lookSpent; looksAt = looks; Array.Clear(spent, 0, 9); Array.Clear(times, 0, 9);
   }
   static void Edge(int[] a, int[] b, int s, bool jumped) {
     int rows = Bar(a, b, s), old = bar;
@@ -501,6 +505,8 @@ public class Glide {
   // One look at the band: how far the page moved since the last copy it could be lined up with. A copy taken at another
   // place on the screen is no comparison (a band moved by a row once read as a scroll the page never made). A look that
   // cannot be lined up keeps the older copy, so the next one still counts the whole distance.
+  // When two copies in a row last differed (TickCount): the page has stood on the screen since.
+  public static volatile int Drawn = Environment.TickCount;
   static int[] prev; static int atX, atY; static int unsureAt; static bool rolled;
   static string copied;   // when the copy looked at was made: a movement is said with the time it was on the screen
   static int took;        // and how long making it took (for the trace)
@@ -508,6 +514,7 @@ public class Glide {
     // Put right after a jump: what is compared from now on is the page as it stood since, not as it was before.
     if (fresh) { fresh = false; if (seen != null) { prev = seen; unsureAt = 0; } }
     int[] before = seen; seen = cur;
+    if (before == null || before.Length != cur.Length || Diff(before, cur, 0, cur.Length) >= 40) Drawn = Environment.TickCount;
     if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; atX = x; atY = y; unsureAt = 0; jumps = 0; said = Old(); return; }
     int now = Environment.TickCount;
     bool caused = cause - now > 0;
@@ -653,6 +660,11 @@ $linkCache.Add($VP::ValueProperty); $linkCache.Add($A::NameProperty); $linkCache
 $linkCache.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::None
 $docCache = New-Object System.Windows.Automation.CacheRequest
 $docCache.Add($A::BoundingRectangleProperty); $docCache.Add($A::IsOffscreenProperty)
+# What the page in front is asked on every pass: its address, its box, whether it is on screen. In one question.
+$pageCache = New-Object System.Windows.Automation.CacheRequest
+$pageCache.Add($VP::ValueProperty); $pageCache.Add($A::BoundingRectangleProperty); $pageCache.Add($A::IsOffscreenProperty)
+$pageCache.Add($A::IsValuePatternAvailableProperty)
+$pageCache.AutomationElementMode = [System.Windows.Automation.AutomationElementMode]::None
 # The anchor: one result link whose position is followed between full reads, so marks move WITH the page. readP: the
 # page's place (Glide's running count) at the last read; readP + lastDy is where the browser itself says the page is.
 $anchor = $null; $anchorX = 0; $anchorY = 0; $anchorName = ''; $lastDx = 0; $lastDy = 0; $readP = 0; $moved = $false; $confirmedWheel = [Wheel]::LastWheel
@@ -660,7 +672,7 @@ $anchor = $null; $anchorX = 0; $anchorY = 0; $anchorName = ''; $lastDx = 0; $las
 # once it rests. Until then the marks go on with the pixels.
 $owed = $false; $banded = $false; $pageStep = 0; $farEnds = $null; $ready = $null
 # What the last read took, the list's own scroller (mail), and the results something lay over at the last read at rest.
-$readMs = 0; $scrollEl = $null; $hidden = @{}
+$readMs = 0; $scrollEl = $null; $hidden = @{}; $askedAt = 0
 # Where each message of the last read stands on the page (Matched).
 $known = @{}
 $appCheckFor = [IntPtr]::Zero; $isApp = $false
@@ -1001,9 +1013,19 @@ while ($true) {
     # live-e2e runs (tests/live-715d32b-frames.txt is one) the browser's positions caught up at most 516 ms after it.
     # Longer only kept the marks where a repaint that looked like a scroll had sent them (1.5 s until 1.20.2).
     try {
-      if (($owed -or [Glide]::Unsure -or [Math]::Abs($readP + $lastDy - [Glide]::Total) -gt 2) -and [Environment]::TickCount - [Glide]::LastMove -lt 700) {
+      # The clock first: on a page at rest it answers alone, four times a second.
+      if ([Environment]::TickCount - [Glide]::LastMove -lt 700 -and ($owed -or [Glide]::Unsure -or [Math]::Abs($readP + $lastDy - [Glide]::Total) -gt 2)) {
         $stillAt = [Environment]::TickCount + 120
         if ($until -lt $stillAt -and $stillAt - $loopStart -lt 5000) { $until = $stillAt }
+        # The page stands on the screen and the browser has not said so yet: ask it what is in the middle of the page, once a
+        # stop. It looks at its page to answer, and says the links' new places sooner (0.18 s after a Page Down at most in run
+        # 51993449959, up to 0.47 s in the two before it). The answer is not used, and no word counts sooner or with less agreement.
+        # Only the browser is asked: another program's window over the middle of the page is left alone.
+        $stood = [Glide]::Drawn
+        if ($r -and $stood -ne $askedAt -and [Environment]::TickCount - $stood -ge 60) {
+          $askedAt = $stood; $mx = [int]($r.X + $r.Width / 2); $my = [int]($r.Y + $r.Height / 2)
+          if ([SW]::OnTop($browserH, $mx, $my)) { [void]$A::FromPoint((New-Object System.Windows.Point($mx, $my))) }
+        }
       }
     } catch { }
     # A page someone is reading, not scrolling, is looked at less and less often: every call costs the browser too.
@@ -1060,7 +1082,10 @@ while ($true) {
               Shifted $(if ((Resting) -and -not [Glide]::Unsure -and [Math]::Abs($readP + $lastDy - [Glide]::Total) -le 2) { 'settle' })
             }
           }
-          if (Jumped $dy) { [Glide]::Right($readP + $dy); Shifted 'sure' }
+          # The browser's word as before and no jump to explain: nothing to ask.
+          if ([Glide]::Word -ne $readP + $dy -or [Glide]::OneJump) {
+            if (Jumped $dy) { [Glide]::Right($readP + $dy); Shifted 'sure' }
+          }
           # The page has moved and new rows have come in: read them now, so they get their marks on the way. The marks on
           # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most,
           # or half of it while what was read ahead runs out.
@@ -1153,7 +1178,7 @@ while ($true) {
   $title = [SW]::Title($h)
   $tick = [Environment]::TickCount
   $reuse = $cachedDoc -and $h -eq $cachedFor -and $title -eq $cachedTitle -and ($tick - $cachedAt) -lt $(if ($quiet) { 15000 } else { 3000 })
-  if ($reuse) { try { if ($cachedDoc.Current.IsOffscreen) { $reuse = $false } } catch { $reuse = $false } }
+  if ($reuse) { try { $said = $cachedDoc.GetUpdatedCache($pageCache); if ($said.GetCachedPropertyValue($A::IsOffscreenProperty)) { $reuse = $false } } catch { $reuse = $false } }
   if ($reuse) { $doc = $cachedDoc }
   try {
     if (-not $reuse) {
@@ -1172,8 +1197,11 @@ while ($true) {
       }
       $doc = $best
       $cachedDoc = $best; $cachedFor = $h; $cachedTitle = $title; $cachedAt = $tick
+      if ($doc) { $said = $doc.GetUpdatedCache($pageCache) }
     }
-    if ($doc) { $url = $doc.GetCurrentPattern($VP::Pattern).Current.Value; $r = $doc.Current.BoundingRectangle }
+    # One that has no address to give is not the page: looked for again on the next pass.
+    if ($doc -and -not $said.GetCachedPropertyValue($A::IsValuePatternAvailableProperty)) { throw 'no address' }
+    if ($doc) { $url = [string]$said.GetCachedPropertyValue($VP::ValueProperty); $r = $said.GetCachedPropertyValue($A::BoundingRectangleProperty) }
   } catch { $url = $null; $cachedDoc = $null }
   if ([Glide]::Trace) { [Glide]::Mark(1) }
   Step 'pages'
@@ -1315,8 +1343,10 @@ while ($true) {
     $still = Resting; $seenOver = @{}
     $firstEl = $null; $covered = 0; $staleRead = $false; $hitBudget = $sw.ElapsedMilliseconds + 150; $reachLeft = $(if ($still) { 120 } else { 30 }); $midY = $r.Top + $r.Height / 2
     $cand = New-Object System.Collections.ArrayList; $off = New-Object System.Collections.ArrayList; $ahead = New-Object System.Collections.ArrayList
+    [Glide]::Mark(5)
     # Where the results show from. While the page moves, only the pixels are asked; they cost nothing.
     $top = if ($still -or -not $banded) { BarBottom } else { [Math]::Max([int]$r.Top, [Glide]::Top) }
+    [Glide]::Mark(6)
     if ($found) {
       foreach ($l in $found) {
         if ($l.GetCachedPropertyValue($A::IsOffscreenProperty)) { [void]$off.Add($l); continue }
@@ -1344,6 +1374,7 @@ while ($true) {
       }
     }
     if ($still) { $hidden = $seenOver }
+    [Glide]::Mark(7)
     # The anchor the page's movement is measured by: the link nearest the middle of the page, of the results' own column.
     # The first one was often a header link (DuckDuckGo's logo) in a bar that hides and comes back while scrolling, so the
     # anchor moved by itself and threw every mark off.
@@ -1352,10 +1383,12 @@ while ($true) {
     if ($mid) { $firstEl = $mid.el; $fx = $mid.x; $fy = $mid.y; $fn = $mid.n }
     # Then the results just out of view, by the same column; their titles are measured while the read has time left for it.
     if ($column.Count) {
-      $stale = $staleRead
+      $stale = $staleRead; $cx = $column[0].x
       foreach ($l in $off) {
         if ($ahead.Count -ge 60) { break }
-        if (-not (Next $l.GetCachedPropertyValue($A::BoundingRectangleProperty) $column[0].x)) { continue }
+        $b = $l.GetCachedPropertyValue($A::BoundingRectangleProperty)
+        # Most links out of view are in another column: told apart here, without a call each.
+        if ([Math]::Abs($b.X - $cx) -gt 2 -or -not (Next $b $cx)) { continue }
         try { $c = $l.GetUpdatedCache($linkCache) } catch { continue }
         $u = $c.GetCachedPropertyValue($VP::ValueProperty); $b = $c.GetCachedPropertyValue($A::BoundingRectangleProperty)
         if (-not ($u -is [string]) -or $u -notmatch '^https?://' -or -not (Next $b $column[0].x)) { continue }
@@ -1367,6 +1400,7 @@ while ($true) {
       if (-not $still) { $staleRead = $stale }
     }
     $sw.Stop(); $readMs = $sw.ElapsedMilliseconds
+    [Glide]::Mark(8)
     $lastCount = $list.Count
     # Whether the page can still scroll up and down ("11"; "01" at its top, "10" at its end, "" when it does not say):
     # a wheel turned toward an end the page has reached moves nothing, and the marks must not move either.
@@ -1753,7 +1787,7 @@ function onLine(line) {
   if (msg.first) { log(`first look: ${msg.first} ms, ${Number(msg.cpu) || 0} ms of it processor time`); return; }
   if (msg.idle) { log('nobody at the keyboard: paused'); return; }
   if (msg.awake) { log('in use again'); return; }
-  if (msg.note) { if (process.env.SENTINEL_OVERLAY_TRACE) try { fs.appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `B ${msg.note}\n`); } catch { /* best effort */ } return; }
+  if (msg.note) { if (/^rest /.test(msg.note)) log(`still page, millions of cycles by kind of work: ${msg.note.slice(5)}`); if (process.env.SENTINEL_OVERLAY_TRACE) try { fs.appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `B ${msg.note}\n`); } catch { /* best effort */ } return; }
   if (msg.quiet) { log('page still and nobody at the mouse or keyboard: looking less often'); return; }
   if (msg.woke) { log('the first touch of the mouse or keyboard after the rest: looking at the page at once'); return; }
   if ('win' in msg) {

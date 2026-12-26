@@ -9,7 +9,7 @@ on:
         description: 'Released version to test instead of building this commit (empty: build this commit)'
         required: false
       mode:
-        description: 'Only one part. glue: whether marks stay glued to their links while scrolling (scripts/live-glue.ps1). motion: whether everything Sentinel draws can still be seen when animation effects are switched while it runs (scripts/live-motion.ps1)'
+        description: 'Only one part. glue: whether marks stay glued to their links while scrolling (scripts/live-glue.ps1). motion: whether everything Sentinel draws can still be seen when animation effects are switched while it runs (scripts/live-motion.ps1). still: only what the reader uses while a results page stands still, this commit, v1.23.2 and v1.23.4 in turns (scripts/still-cost.js), without the app'
         required: false
   push:
     branches: ['work/e2e**']
@@ -34,12 +34,21 @@ jobs:
           cache: npm
           cache-dependency-path: desktop/package-lock.json
       - name: Build the Windows installer from this commit
-        if: ${{ !github.event.inputs.version }}
+        if: ${{ !github.event.inputs.version && github.event.inputs.mode != 'still' }}
         working-directory: desktop
         run: |
           npm ci
           npm run dist:win
+      - name: The reader's processor use on a still page, beside released ones
+        if: ${{ github.event.inputs.mode == 'still' }}
+        shell: powershell
+        run: |
+          git fetch --depth 1 origin tag v1.23.2 tag v1.23.4
+          git worktree add ../v2 v1.23.2; git worktree add ../v4 v1.23.4
+          foreach ($d in '.', '../v2', '../v4') { node "$d/desktop/scripts/sync-shared.js" }
+          node scripts/still-cost.js e2e 'https://www.google.com/search?q=paypal+login+help&hl=en' 1.23.2=../v2/desktop/src/watch.js 1.23.4=../v4/desktop/src/watch.js this=desktop/src/watch.js
       - shell: powershell
+        if: ${{ github.event.inputs.mode != 'still' }}
         run: |
           $installer = if ("${{ github.event.inputs.version }}") { '' } else { (Get-ChildItem desktop/dist/Sentinel-Setup-*.exe | Select-Object -First 1).FullName }
           ./scripts/live-e2e.ps1 -Version "${{ github.event.inputs.version }}" -Installer $installer -Out e2e -Mode "${{ github.event.inputs.mode }}"

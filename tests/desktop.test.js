@@ -874,7 +874,7 @@ test('marks move with the wheel the moment it turns, and only while there are ma
   assert.ok(s.includes('if (!Enabled || w < 16 || h < 120)'), 'the follower copies nothing unless a results page with marks is in front');
   assert.ok(s.includes('int rest = (woken ? 10 : Quiet ? 1000 : 120)'), 'a few times a second between scrolls (once a second on a quiet page), every picture only while something scrolls');
   // A full read waits for the browser's positions to catch up with the movement the pixels saw.
-  assert.ok(s.includes('if (($owed -or [Glide]::Unsure -or [Math]::Abs($readP + $lastDy - [Glide]::Total) -gt 2) -and'));
+  assert.ok(s.includes('if ([Environment]::TickCount - [Glide]::LastMove -lt 700 -and ($owed -or [Glide]::Unsure -or [Math]::Abs($readP + $lastDy - [Glide]::Total) -gt 2)) {'));
   assert.ok(s.includes('p[i] = s;'), 'each row of the band is reduced to one brightness number');
   assert.match((read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js')), /api\.on\('overlay:px', function \(p\) \{ if \(current\.length && p && typeof p\.p === 'number'\) onPixels\(p\); \}\);/);
   const html = (read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js'));
@@ -907,7 +907,7 @@ test('a movement only the pixels saw is undone: once the page is still, the mark
 });
 
 test('the reader waits for the browser to confirm a scroll only as long as a browser takes (the 715d32b trace, replayed)', () => {
-  const hold = Number(/\[Environment\]::TickCount - \[Glide\]::LastMove -lt (\d+)\)/.exec(watch._test.SCRIPT)[1]);
+  const hold = Number(/\[Environment\]::TickCount - \[Glide\]::LastMove -lt (\d+) -and/.exec(watch._test.SCRIPT)[1]);
   // live-e2e on 715d32b (run 43544707405): the pixels the follower saw (P: tick, dy) and where the browser said the
   // links went (S), counted as the reader counts them, from zero at each read (M). Each time the pixels ran ahead,
   // how long after their last move the browser's positions caught up.
@@ -1230,7 +1230,7 @@ test('hover a link: the link under the resting pointer gets one mark, through re
   // results page or an inbox (their links have marks already).
   assert.match(SCRIPT, /if \(\$url -notmatch \$search -and \$url -notmatch \$mail\) \{\s+\$cp = New-Object SW\+PT/);
   assert.match(SCRIPT, /-not \$hoverEl -and \$cur -eq \$lastCur -and \$cur -ne \$hoverTried/);
-  assert.equal((SCRIPT.match(/FromPoint\(/g) || []).length, 2, 'one hit test for covered results, one for hover');
+  assert.equal((SCRIPT.match(/FromPoint\(/g) || []).length, 3, 'one hit test for covered results, one for hover, one for a page that has just stopped');
   assert.match(SCRIPT, /GetPhysicalCursorPos/);
 
   // Its words (the link's name) go along, capped at 120, for a link that shows one site and opens another (X02);
@@ -1668,4 +1668,16 @@ test('run guard windows: every finding that can open one is said in one everyday
   assert.equal(s.plain, 'This program refers to several places where passwords or wallet data are stored.');
   const main = read('desktop/src/main.js');
   assert.equal((main.match(/why: String\(item\.plain \|\| item\.reason/g) || []).length, 2, 'both windows use it');
+});
+
+test('the still page\'s limit lets every run of this code pass and fails a steady rise of half', () => {
+  const ps = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'live-e2e.ps1'), 'utf8');
+  assert.match(ps, /\$scan = \[math\]::Round\(\(\$s1\.cycles - \$s0\.cycles\) \/ \[K\]::Rate\(\) \/ \(\$s1\.at - \$s0\.at\) \* 100, 2\)/, 'judged by cycles, not by ticks of 15.6 ms');
+  const limit = Number(/\$stillFailed = \$scan -gt ([\d.]+)/.exec(ps)[1]);
+  assert.ok(limit <= 1.5, 'never looser than it was');
+  // Runs 52003736864, 52007236874, 52007266604 and 52007295816, 1.23.5's code: percent of one core, the server left out.
+  for (const run of [0.9, 0.8, 0.9, 0.85]) {
+    assert.ok(run * 1.2 < limit, `${run} passes, with room`);
+    assert.ok(run * 1.5 > limit, `half as much again as ${run} does not`);
+  }
 });

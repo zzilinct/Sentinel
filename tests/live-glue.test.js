@@ -657,7 +657,7 @@ test('the end-to-end run is told what made the bar\'s edge change, with the rows
   let told;
   try { told = notes(reader(body + rest)); } finally { if (was === undefined) delete process.env.SENTINEL_OVERLAY_TRACE; else process.env.SENTINEL_OVERLAY_TRACE = was; }
   assert.equal(told.length, 2, 'only when it changes');
-  const spent = /^rest [\d.]+ all (\d+) pixels 0\/0 follow (\d+)\/1 page 0\/0 due 0\/0 read (\d+)\/1 other 0\/0$/.exec(told[1]);
+  const spent = /^rest [\d.]+ all (\d+) pixels 0\/0 follow (\d+)\/1 page 0\/0 due 0\/0 read (\d+)\/1 other 0\/0 find 0\/0 box 0\/0 links 0\/0 ahead 0\/0$/.exec(told[1]);
   assert.ok(spent && Number(spent[3]) > 10 * Number(spent[2]) && Number(spent[1]) >= Number(spent[3]), `where the time at rest went: ${told[1]}`);
   const m = /^bar [\d.]+ -1>73 told 73 moved 20 at 80 whole 153 out 0-0 of 600 a ([\d,]+) b ([\d,]+)$/.exec(told[0]);
   assert.ok(m, told[0].slice(0, 200));
@@ -863,4 +863,71 @@ test('a dragged scrollbar reaches the marks from the mouse, and the button is on
   off.sort((a, b) => a - b);
   assert.ok(off[off.length >> 1] <= 12, `${off[off.length >> 1]} px off in the middle case`);
   assert.match(script, /if \(m\.Msg == 0x00FF && Enabled\)[\s\S]*if \(\(flags & 0x0001\) != 0 \|\| pulling\) Pull\(\(flags & 0x0002\) == 0\);/);
+});
+
+test('the page in front is asked for its address, its box and whether it is on screen in one question a pass', WINDOWS, () => {
+  // Four until 1.23.5, each waking the browser and the reader once more, every second of a page nobody touches.
+  const from = script.indexOf('  $reuse = $cachedDoc -and'), pass = script.slice(from, script.indexOf("  if ([Glide]::Trace) { [Glide]::Mark(1) }", from));
+  const out = reader(`
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+    $A = [System.Windows.Automation.AutomationElement]; $VP = [System.Windows.Automation.ValuePattern]
+    $script:asked = 0; $script:off = $false; $script:gone = $false; $script:has = $true
+    function Page($name) {
+      $p = New-Object psobject -Property @{ name = $name }
+      $p | Add-Member ScriptProperty Current { $script:asked++; New-Object psobject -Property @{ IsOffscreen = $script:off; BoundingRectangle = (New-Object System.Windows.Rect 0, 80, 1000, 600) } }
+      $p | Add-Member ScriptMethod GetCurrentPattern { param($x) $script:asked++; New-Object psobject -Property @{ Current = (New-Object psobject -Property @{ Value = 'https://a.test/' + $this.name }) } }
+      $p | Add-Member ScriptMethod GetUpdatedCache { param($c) $script:asked++; if ($script:gone) { throw 'gone' }; $a = New-Object psobject -Property @{ name = $this.name; off = $script:off; has = $script:has }
+        $a | Add-Member ScriptMethod GetCachedPropertyValue { param($x) if ($x -eq $VP::ValueProperty) { 'https://a.test/' + $this.name } elseif ($x -eq $A::IsOffscreenProperty) { $this.off } elseif ($x -eq $A::IsValuePatternAvailableProperty) { $this.has } else { New-Object System.Windows.Rect 0, 80, 1000, 600 } } -PassThru }
+      return $p
+    }
+    $h = 5; $cachedFor = 5; $title = 't'; $cachedTitle = 't'; $quiet = $true; $tick = 9000; $cachedAt = 8000
+    function Pass { $url = $null; $r = $null; $doc = $null
+${pass.replace("$root = $A::FromHandle($h)", "$script:walks++; $script:off = $false; $script:gone = $false").replace(/      \$dscope = [\s\S]*?\n      \}\n(?=      \$doc = \$best)/, "      $best = Page 'found'\n")}
+      "$url $($r.Y) asked $script:asked walks $script:walks"; $script:asked = 0; Set-Variable cachedDoc $cachedDoc -Scope Script }
+    $script:walks = 0; $cachedDoc = Page 'kept'; Pass
+    $script:off = $true; Pass
+    $script:gone = $true; Pass
+    $script:has = $false; Pass; "kept: $([bool]$cachedDoc)"; $script:has = $true; Pass`);
+  assert.deepEqual(out, ['https://a.test/kept 80 asked 1 walks 0', 'https://a.test/found 80 asked 2 walks 1', 'https://a.test/found 80 asked 2 walks 2',
+    '  asked 1 walks 2', 'kept: False', 'https://a.test/found 80 asked 1 walks 3'],
+  'one while it is still the page in front; hidden, or gone, it is looked for again in the same pass; with no address to give, on the next');
+});
+
+test('a page that stands is asked about once, so the browser says its links\' places sooner', WINDOWS, () => {
+  const from = script.indexOf('      if ([Environment]::TickCount - [Glide]::LastMove -lt 700 -and'), ask = script.slice(from, script.indexOf('    } catch { }\n', from));
+  const out = reader(`
+    Add-Type -AssemblyName WindowsBase
+    Add-Type -ReferencedAssemblies WindowsBase 'public static class Asks { public static int N; public static bool Top = true; public static bool OnTop(System.IntPtr h, int x, int y) { return Top && h == (System.IntPtr)7 && x == 500 && y == 380; } public static object FromPoint(System.Windows.Point p) { if (p.X == 500 && p.Y == 380) N++; return null; } }'
+    $A = [Asks]; $browserH = [IntPtr]7; $r = New-Object System.Windows.Rect 0, 80, 1000, 600; $readP = 0; $lastDy = 0; $askedAt = 0; $until = 0; $loopStart = 0
+    function Loop($drawn, $move) { $n = [Environment]::TickCount; [Glide]::LastMove = $n - $move; if ($drawn -ge 0) { [Glide]::Drawn = $n - $drawn }; . { ${ask.replace('[SW]::OnTop(', '[Asks]::OnTop(')} }; [Asks]::N }
+    $owed = $true
+    $said = @(); $said += . Loop 20 20; $said += . Loop 90 90; $said += . Loop -1 150; $said += . Loop 100 100
+    $owed = $false; $said += . Loop 110 110; $owed = $true; $said += . Loop 900 900
+    [Asks]::Top = $false; $said += . Loop 120 120; $said += [SW]::OnTop([IntPtr]7, 500, 380); $said += [SW]::OnTop([IntPtr]::Zero, -32000, -32000)
+    $said -join ' '
+    $rows = [int[]](1..600 | ForEach-Object { ($_ * 7919) % 60000 }); $other = [int[]](1..600 | ForEach-Object { ($_ * 104729) % 60000 })
+    [Glide]::Look($rows, 10, 80); [Glide]::Drawn = 5; [Glide]::Look($rows, 10, 80); [Glide]::Drawn
+    [Glide]::Look($other, 10, 80); [Glide]::Drawn -ne 5; [Glide]::Drawn = 5; [Glide]::Look($other, 10, 80); [Glide]::Drawn`).filter((l) => !l.startsWith('{'));   // whether a key was just used here changes what else is said
+  assert.deepEqual(out, ['0 1 1 2 2 2 2 False False', '5', 'True', '5'],
+    'not while it moves, once a stop, never with another program\'s window there, nor when the browser has said its place or the page has long rested; and a page that jumped out of reach stands as soon as its picture does');
+});
+
+test('on a page at rest nothing is worked out that cannot have changed', WINDOWS, () => {
+  // New since 1.23.2, and with the rows read ahead most of what a still page had come to cost more (run 51993310762: 0.56% of one core, 0.52% before).
+  assert.match(script, /if \(\[Glide\]::Word -ne \$readP \+ \$dy -or \[Glide\]::OneJump\) \{\n +if \(Jumped \$dy\)/, 'a jump is looked for when there is one, or a new word of the browser\'s');
+  const from = script.indexOf('      $stale = $staleRead; $cx ='), loop = script.slice(from, script.indexOf('      if (-not $still) { $staleRead = $stale }', from));
+  const out = reader(`
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+    $A = [System.Windows.Automation.AutomationElement]; $VP = [System.Windows.Automation.ValuePattern]; $r = New-Object System.Windows.Rect 0, 100, 1000, 600
+    ${fn('Next').replace('function Next', 'function RealNext')}
+    function Next($b, $x) { $script:asked++; RealNext $b $x }
+    function TitleReach { 0 }
+    function Link($x, $y) { $l = New-Object psobject -Property @{ b = (New-Object System.Windows.Rect $x, $y, 300, 20); u = "https://a.test/$x/$y" }
+      $l | Add-Member ScriptMethod GetUpdatedCache { param($c) $this }
+      $l | Add-Member ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $VP::ValueProperty) { $this.u } elseif ($p -eq $A::NameProperty) { 'n' } else { $this.b } } -PassThru }
+    $off = @(); foreach ($y in 710, 750, 790, 830) { $off += Link 10 $y; foreach ($x in 200, 400, 600, 800) { $off += Link $x $y } }
+    $column = @(@{ x = 10 }); $ahead = New-Object System.Collections.ArrayList; $script:asked = 0
+${loop}
+    "$($ahead.Count) of $($off.Count), calls $script:asked"`);
+  assert.deepEqual(out, ['4 of 20, calls 8'], 'the links of other columns cost no call; those of the results\' own are asked as before');
 });

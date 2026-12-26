@@ -49,7 +49,8 @@ how far the page moved. The rows the results page's search box stands in are lef
 when the page stands still, so a box that moves with the page can cross the strip during a scroll. Suggestions that open
 under the search box are not cut from the strip, and nothing is cut when the browser does not tell Sentinel where the
 box is; whatever the strip takes in then is, as above, only compared in memory and never kept or sent (`Glide` in
-`desktop/src/watch.js`).
+`desktop/src/watch.js`). When a results page or an inbox has just stopped moving, the browser is also asked what is at
+the middle of the page, only so that it says its links' new places sooner: the answer is not used, kept or sent.
 
 Never sent from the Windows app: page contents, what you type, chat messages, texts, emails, screenshots, file
 contents, clipboard text, your history, the addresses you visit (outside delicate scanning's site name), crash

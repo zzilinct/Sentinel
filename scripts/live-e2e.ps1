@@ -30,6 +30,15 @@ public static class K {
   public static void SetAnimations(bool on) { SpiSet(0x1043, 0, (IntPtr)(on ? 1 : 0), 3); }
   public static void Combo(byte mod, byte vk) { keybd_event(mod, 0, 0, UIntPtr.Zero); Tap(vk); keybd_event(mod, 0, 2, UIntPtr.Zero); }
   public static void Click(int x, int y) { SetCursorPos(x, y); mouse_event(0x2, 0, 0, 0, UIntPtr.Zero); mouse_event(0x4, 0, 0, 0, UIntPtr.Zero); }
+  // Processor time in cycles, and how many of them a second of one core is: exact, where Windows' own figure (CPU) is
+  // added up in ticks of 15.6 ms.
+  [DllImport("kernel32.dll")] static extern bool QueryProcessCycleTime(IntPtr process, out ulong cycles);
+  public static double Cycles(IntPtr process) { ulong c; return QueryProcessCycleTime(process, out c) ? c : 0; }
+  public static double Rate() {
+    IntPtr me = System.Diagnostics.Process.GetCurrentProcess().Handle; double best = 0;
+    for (int i = 0; i < 5; i++) { double a = Cycles(me); var w = System.Diagnostics.Stopwatch.StartNew(); while (w.ElapsedMilliseconds < 200) { } best = Math.Max(best, (Cycles(me) - a) / w.Elapsed.TotalSeconds); }
+    return best;
+  }
   public static void Tap(byte vk) { keybd_event(vk, 0, 0, UIntPtr.Zero); keybd_event(vk, 0, 2, UIntPtr.Zero); }
 }
 "@
@@ -119,18 +128,19 @@ Footprint 'after start'
 function RoleCpu {
   $cmd = @{}
   Get-CimInstance Win32_Process -ErrorAction SilentlyContinue | Where-Object { $_.Name -match '^(Sentinel|powershell)\.exe$' } | ForEach-Object { $cmd[[int]$_.ProcessId] = [string]$_.CommandLine }
-  $r = @{ total = 0.0; edge = [double](@(Get-Process msedge -ErrorAction SilentlyContinue) | Measure-Object CPU -Sum).Sum }
+  $r = @{ total = 0.0; cycles = 0.0; at = [Diagnostics.Stopwatch]::GetTimestamp() / [Diagnostics.Stopwatch]::Frequency; edge = [double](@(Get-Process msedge -ErrorAction SilentlyContinue) | Measure-Object CPU -Sum).Sum }
   foreach ($p in SentinelProcesses) {
     $c = $cmd[[int]$p.Id]
     $role = if ($p.ProcessName -eq 'powershell') { 'reader' } elseif ($c -match '--utility-sub-type=node') { 'server' } elseif ($c -match '--type=([a-z-]+)') { $Matches[1] } else { 'main' }
     $r[$role] = [double]$r[$role] + $p.CPU; $r.total += $p.CPU
+    if ($role -ne 'server') { $r.cycles += [K]::Cycles($p.Handle) }
   }
   return $r
 }
 # Percent of one core each role used over a window, from two RoleCpu readings.
 function CpuLine($a, $b, $secs) {
   $pct = { param($k) [math]::Round(([double]$b[$k] - [double]$a[$k]) / $secs * 100, 2) }
-  $roles = @($b.Keys | Where-Object { $_ -notin 'total', 'edge' } | Sort-Object | ForEach-Object { "$_ $(& $pct $_)%" }) -join ', '
+  $roles = @($b.Keys | Where-Object { $_ -notin 'total', 'edge', 'cycles', 'at' } | Sort-Object | ForEach-Object { "$_ $(& $pct $_)%" }) -join ', '
   return @{ total = (& $pct 'total'); edge = (& $pct 'edge'); text = "Sentinel $(& $pct 'total')% of one core ($roles); Edge $(& $pct 'edge')%" }
 }
 
@@ -179,18 +189,27 @@ Search 'https://duckduckgo.com/?q=paypal+login+help' 'ddg' @(978, 119)
 Search 'https://www.bing.com/search?q=cheap+airpods+pro+outlet' 'bing'
 Search 'https://www.google.com/search?q=paypal+login+help&hl=en' 'google' @(871, 131)
 
-# 3a. The results page left open while someone reads it: marks on screen, nobody touching anything for a minute after
-# fifteen seconds of rest. What live scanning costs while nothing moves is held to the idle limit (1.5% of one core).
+# 3a. The results page left open while someone reads it: marks on screen, nobody touching anything for a minute and a half after
+# fifteen seconds of rest. What live scanning costs while nothing moves is held to a limit of its own (1.15% of one core).
 # The server is left out of the limit here: a still page asks nothing of it, and in this run it is still importing
 # the threat lists of a fresh install (2.5% of one core during this minute in run 44401842122, its reader 1.1%).
 # Its cost at rest is the idle minute's.
 [K]::Tap(0x24); [K]::SetCursorPos(500, 420) | Out-Null; Start-Sleep 15
-$s0 = RoleCpu; Start-Sleep 60; $s1 = RoleCpu
-$still = CpuLine $s0 $s1 60
-$scan = [math]::Round($still.total - ([double]$s1['server'] - [double]$s0['server']) / 60 * 100, 2)
-Say "still page: $($still.text); live scanning (all but the server) $scan%; the reader went quiet $(@(Select-String -Path "$data\logs\watch.log" -Pattern 'looking less often' -SimpleMatch -ErrorAction SilentlyContinue).Count) time(s) so far"
-$stillFailed = $scan -gt 1.5
+# As long as it can be: Sentinel rests altogether two minutes after the last input.
+# Judged by processor cycles. By Windows' own figure, added up in ticks of 15.6 ms, the same work of the reader (1377 and
+# 1386 million cycles) read 0.91 in one run and 1.25 in the next (51720193649). The limit was 1.5 of those ticks. By cycles
+# the four runs of 1.23.5 (52003736864, 52007236874, 52007266604, 52007295816) read 0.90, 0.80, 0.90 and 0.85: at 1.15 all
+# of them pass, and even the lowest fails with half as much again (tests/desktop.test.js).
+$stillSecs = 90
+$s0 = RoleCpu; Start-Sleep $stillSecs; $s1 = RoleCpu
+$still = CpuLine $s0 $s1 $stillSecs
+$scan = [math]::Round(($s1.cycles - $s0.cycles) / [K]::Rate() / ($s1.at - $s0.at) * 100, 2)
+Say "still page: $($still.text); live scanning (all but the server) by cycles $scan%; the reader went quiet $(@(Select-String -Path "$data\logs\watch.log" -Pattern 'looking less often' -SimpleMatch -ErrorAction SilentlyContinue).Count) time(s) so far"
+$stillFailed = $scan -gt 1.15
 Shot 'google-still'
+# The reader's own account of that minute and a half, in processor cycles: said once the first key ends the quiet.
+[K]::Tap(0x11); Start-Sleep 2
+Say (Select-String -Path "$data\logs\watch.log" -Pattern 'still page, millions of cycles' -SimpleMatch -ErrorAction SilentlyContinue | Select-Object -Last 1).Line
 
 # 3b. The first scroll after a rest: nobody has touched anything for 13 s, so the reader is resting (watch.js quiet),
 # then Down arrow (a step the follower can line up, unlike a Page Down jump). The page's pixels must say it moved within WAKE_MS of the key (scripts/marks-at-rest.js --wake).
@@ -423,4 +442,4 @@ if ($idleFailed) { Say "FAILED: Sentinel at rest, the import over, costs more th
 if ($wakeFailed) { Say "FAILED: $wake"; exit 1 }
 if ($jumpFailed) { Say "FAILED: $jump"; exit 1 }
 if ($barsFailed) { Say 'FAILED: marks are drawn over a search page''s own bar'; exit 1 }
-if ($stillFailed) { Say "FAILED: live scanning on a results page left still costs more than the idle limit: $scan% ($($still.text))"; exit 1 }
+if ($stillFailed) { Say "FAILED: live scanning on a results page left still costs more than its limit: $scan% by cycles ($($still.text))"; exit 1 }
