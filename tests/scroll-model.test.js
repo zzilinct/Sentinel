@@ -7,10 +7,11 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const ScrollModel = require('../desktop/src/pages/scroll-model.js');
-const { chromium, FRAME } = require('./overlay-sandbox');
+const overlaySandbox = require('./overlay-sandbox');
+const { chromium, firefox, FRAME } = overlaySandbox;
 
 /** Runs a scroll; answers each frame's { t, drawn, page } with the page as it is when that frame shows. */
-function scroll(m, page, { notches = [], px = -100, look = 16, end = 1500, from = 0, watched = true, within } = {}) {
+function scroll(m, page, { notches = [], px = -100, look = 16, end = 1500, from = 0, watched = true, within, frame: FRAME = 1000 / 60 } = {}) {
   const shown = (t) => page(Math.floor(t / FRAME) * FRAME);
   const due = notches.map((n) => [n + 1, () => m.wheel(from + n, px, within)]);
   let last = 0, going = false;
@@ -46,6 +47,33 @@ test('scrolling by wheel, the marks stay with the page and never turn back', () 
       if (i === 2) assert.ok(middle(errors(rows)) <= most, `${what}: ${middle(errors(rows)).toFixed(1)} px off in the middle case`);
     }
   }
+});
+
+test('Firefox has a curve of its own: the marks stay with its page at 60 and at 144 pictures a second', () => {
+  const off = (browser, frame, notches) => {
+    const m = ScrollModel({ browser }), page = firefox(notches, -114, 34), end = notches[notches.length - 1] + 900;
+    let rows;
+    for (let i = 0; i < 3; i++) { m.jump(0); rows = scroll(m, page, { notches, px: -114, look: 32, end, from: i * 1e5, frame }); assert.equal(back(rows), 0, 'turned back'); }
+    assert.equal(rows[rows.length - 1].drawn, -114 * notches.length);
+    return middle(errors(rows));
+  };
+  for (const frame of [1000 / 60, 1000 / 144]) for (const [name, notches, most] of [['one notch', [10], 2], ['slow', every(4, 500), 2], ['quick', every(4, 150), 2.5], ['fast', every(14, 45), 8]]) {
+    const own = off('firefox', frame, notches);
+    assert.ok(own <= most, `${name}, ${frame.toFixed(1)} ms a picture: ${own.toFixed(1)} px off in the middle case`);
+  }
+});
+
+test('the overlay follows each browser on its own curve', () => {
+  const at = (...browsers) => {
+    const o = overlaySandbox();
+    for (const browser of browsers) o.send('overlay:watching', { browser });
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }], ends: '11' });
+    return o.run(80, (t) => { if (t === 16) o.send('overlay:wheel', { delta: -120, t }); }).pop();
+  };
+  // 57 ms into a notch of 100 px: Firefox is off at once, Chromium eases in.
+  assert.ok(at('firefox') < at('msedge') - 10, `${at('firefox')} and ${at('msedge')}`);
+  assert.equal(at('librewolf'), at('firefox'));
+  assert.equal(at('firefox', 'msedge'), at('msedge'));
 });
 
 test('a page that scrolls without animation, or moves another distance, is learned from its own pixels', () => {

@@ -518,6 +518,7 @@
     restTimer = setTimeout(function () { corner.classList.add('is-rested'); if (!panelOpen) fit(); }, 4200);
   }
   api.on('overlay:watching', function (s) {
+    model.browser(s.browser);
     corner.classList.add('is-on');
     wake();
     corner.classList.toggle('is-quiet', Boolean(s.fullscreen));
