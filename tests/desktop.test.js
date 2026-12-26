@@ -710,6 +710,7 @@ test('the overlay sits just above the browser, never above everything: menus and
   const { SCRIPT } = watch._test;
   assert.ok(SCRIPT.includes('public static bool Above(IntPtr overlay, IntPtr browser)'));
   assert.ok(SCRIPT.includes('[void][SW]::Above($overlayH, $h)'), 'kept above the browser on every look');
+  assert.ok(SCRIPT.includes('if (woken) SW.Again();'), 'and at every picture while the mouse is at work: a press lifts the browser over it');
   assert.ok(SCRIPT.includes('$h = [SW]::Owner([SW]::GetForegroundWindow())'), 'a browser menu in front still means the browser');
 });
 

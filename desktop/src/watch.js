@@ -94,14 +94,20 @@ public static class SW {
   public static bool OnTop(IntPtr browser, int x, int y) { PT p; p.X = x; p.Y = y; IntPtr w = WindowFromPhysicalPoint(p); return w != IntPtr.Zero && Owner(w) == browser; }
   // Put the overlay directly above the browser, and no higher: whatever is already above the browser (its menus,
   // another program's window, a notification) stays above the overlay. Does nothing when it is already above.
+  // A press of a mouse button lifts the browser over the overlay, and the reader comes by here once a round: the marks were
+  // gone for 31 to 527 ms at the start of every drag of the scrollbar. So the look at the pixels asks again (Again).
+  static IntPtr lastOverlay, lastBrowser;
+  public static void Again() { Above(lastOverlay, lastBrowser); }
   public static bool Above(IntPtr overlay, IntPtr browser) {
+    lastOverlay = overlay; lastBrowser = browser;
     if (overlay == IntPtr.Zero || browser == IntPtr.Zero) return false;
     IntPtr w = GetWindow(browser, 3);
     for (int n = 0; w != IntPtr.Zero && n < 400; n++) { if (w == overlay) return false; w = GetWindow(w, 3); }
     IntPtr prev = GetWindow(browser, 3);
     // Below a topmost window would make the overlay topmost too: then it goes to the top of the ordinary windows.
     IntPtr after = (prev == IntPtr.Zero || (GetWindowLong(prev, -20) & 0x8) != 0) ? IntPtr.Zero : prev;
-    return SetWindowPos(overlay, after, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200);
+    // 0x4000: asked, not waited for. The overlay's own program may be busy, and the pixels are looked at by this thread.
+    return SetWindowPos(overlay, after, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200 | 0x4000);
   }
   // Where the pointer is, in the same screen pixels UI Automation uses (hover a link: the link under it).
   [StructLayout(LayoutKind.Sequential)] public struct PT { public int X; public int Y; }
@@ -533,12 +539,16 @@ public class Glide {
   // picture (or still of the last). They are not where the page went, but all of them went the same other way, which rows
   // of a bar that stands do not. In Firefox, 12 px down and 22 above it, a bar of 134 rows was told as 190 and marks beside
   // rows in full view went (run 51709820680). With no bar known yet it may be a header on its way to where it sticks.
+  // Once a bar has stood here (stays), a few such rows are enough: Firefox showed 36 px down above 24, on 5 rows that tell,
+  // a bar of 73 was told as 141, and the first result had no mark for 341 ms (run 52015326068). Of 13 bars told too tall
+  // that way in 18 runs, this finds 10. A page 1 or 2 px on, with rows that stood (k 0), is the same: the part not drawn yet.
   static bool Torn(int[] a, int[] b, int moved, int edge) {
-    int n = Math.Min(a.Length, b.Length), from = bar;
+    int n = Math.Min(a.Length, b.Length), from = bar, need = 12, of = 9;
+    if (stays > atY) { from = Math.Max(from, stays - atY); need = 5; of = 8; }
     if (moved <= 0 || from <= 0 || edge - from < 12) return false;
     long lo = long.MaxValue, hi = 0; for (int i = 0; i < n; i += 4) { lo = Math.Min(lo, b[i]); hi = Math.Max(hi, b[i]); }
     long near = 60 + (hi - lo) / 50;
-    for (int k = 1; k <= n / 4; k++) {
+    for (int k = need == 5 && moved <= 2 ? 0 : 1; k <= n / 4; k++) {
       if (k == moved) continue;
       int rows = 0, found = 0;
       // Only rows unlike the one above them tell one place from another.
@@ -546,7 +556,7 @@ public class Glide {
         if (Out(i) || Out(i - 1) || Out(i + k) || Math.Abs(b[i] - b[i - 1]) <= near) continue;
         rows++; if (Math.Abs(b[i] - a[i + k]) <= near) found++;
       }
-      if (rows >= 12 && found * 10 >= rows * 9) return true;
+      if (rows >= need && found * 10 >= rows * of) return true;
     }
     return false;
   }
@@ -644,6 +654,7 @@ public class Glide {
         bool woken = Environment.TickCount - Until <= 0;
         if (woken && !fast) { timeBeginPeriod(1); fast = true; }
         if (!woken && fast) { timeEndPeriod(1); fast = false; }
+        if (woken) SW.Again();
         long t0 = clock.ElapsedMilliseconds;
         // Another place for the box: a new bitmap, which has nothing in it. What was seen goes on: a page that jumped at that
         // moment was taken for one that had stood there all along (Page Down 0.9 s after another, runs 51680939978 and

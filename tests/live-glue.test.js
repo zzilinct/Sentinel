@@ -267,13 +267,18 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
     # A header of 139 that goes up with the page until its last 73 stay.
     New 139; Look 0 139 139; Look 20 119 139; Look 50 89 139; Top 'a header that may stick'
     Look 80 73 139; Look 100 73 139; Look 120 73 139; Top 'stuck'; Look 119 0 139; Look 121 0 139; Top 'a wrong word'
+    # A copy whose upper part had gone on 12 px further than the rest makes no taller bar; one that stands does.
+    New 73; Look 100 73 73; Look 124 73 73; Look 148 73 73
+    $a = [int[]]$page[172..806]; for ($i = 0; $i -lt 73; $i++) { $a[$i] = $head[$i] }; for ($i = 73; $i -lt 95; $i++) { $a[$i] = $page[184 + $i] }
+    [Glide]::Look($a, 10, 80); Top 'a torn copy'
+    New 73; Look 100 73 73; Look 124 73 73; Look 148 73 73; Look 172 100 100; Look 196 100 100; Top 'a taller one'
     # A header of 105 that goes away with the page, and nothing found where it was at rest.
     New 105; Look 0 105 105; Look 40 65 105; Wait; Look 80 25 105; Top 'half way'; Look 120 0 105; Look 140 0 105; Wait; Look 150 0 105; Top 'past it'
     [Glide]::Up(); Look 140 0 105; Top 'no bar to come back'
     New 105; [Glide]::Rests(0); Look 500 0 0; Top 'at rest, none'`);
   const said = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px).filter((p) => p.dy === undefined);
   assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['stands 64', 'slides away 64', 'gone 0', 'a wheel up 64', 'comes back 64', 'back 64', 'up by touch 64', 'none came 0', 'not again 0',
-    'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'half way 105', 'past it 0', 'no bar to come back 0', 'at rest, none -81']);
+    'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'a torn copy 73', 'a taller one 100', 'half way 105', 'past it 0', 'no bar to come back 0', 'at rest, none -81']);
   assert.ok(said.some((p) => p.top === 144) && said.some((p) => p.top === 80), 'and the overlay is told without waiting for the page to move');
 });
 
