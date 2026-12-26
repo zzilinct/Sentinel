@@ -132,7 +132,7 @@ test('an add-on connected to the app on this computer stays connected', { skip }
     const w = worker({ sync: saved, local: { authToken: 'paired' } });
     await w.on.installed({ reason: 'update' });
     const s = await w.state();
-    assert.deepEqual([w.sync.apiBase, s.settings.apiBase, s.account.signedIn, w.local.authToken], [app, app, true, 'paired']);
+    assert.deepEqual([w.sync.apiBase, s.settings.apiBase, s.account.signedIn, w.local.authToken], [saved.apiBase === app ? app : undefined, app, true, 'paired']);
     assert.deepEqual(w.asked.filter((u) => u.includes(NAME)), []);
   }
   const { safeBase } = worker({}).ctx;

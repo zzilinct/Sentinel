@@ -9,6 +9,9 @@ import './store.js';
 // `chrome` (promises too, in Manifest V3). One name, promise style everywhere.
 export const ext = globalThis.browser && globalThis.browser.runtime ? globalThis.browser : globalThis.chrome;
 
+/** The Windows app on this computer. */
+export const APP_ORIGIN = 'http://127.0.0.1:47821';
+
 export const DEFAULTS = {
   apiBase: BRAND.origin,   // Empty until Sentinel has a server of its own: not connected to the app, nothing is asked
   enabled: true,
@@ -58,7 +61,9 @@ export function safeBase(base) {
 
 export async function getSettings() {
   const s = { ...DEFAULTS, ...(await globalThis.SentinelStore.get(DEFAULTS)) };
-  return { ...s, apiBase: safeBase(s.apiBase) };
+  // While Sentinel has no server of its own, a sign-in kept here can only have come from the Windows app: with no
+  // address it may use, the add-on stays connected to that.
+  return { ...s, apiBase: safeBase(s.apiBase) || ((await getToken()) ? APP_ORIGIN : '') };
 }
 
 async function getToken() {
