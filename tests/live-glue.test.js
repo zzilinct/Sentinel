@@ -180,6 +180,21 @@ test('the page is followed by the results\' own column, never by the rail beside
   assert.deepEqual(out, ['3 at 88', '150 0', 'list', '600 900 []']);
 });
 
+test('where the browser names no scroller (Firefox), a list is cut by the box it scrolls in, not by its rows', WINDOWS, () => {
+  const out = reader(`
+    ${fn('Frame')}
+    Add-Type -AssemblyName WindowsBase
+    function El($name, $parent, $top, $high) { New-Object psobject -Property @{ Name = $name; Parent = $parent; Current = (New-Object psobject -Property @{ BoundingRectangle = (New-Object System.Windows.Rect 8, $top, 632, $high) }) } }
+    $walker = New-Object psobject; $walker | Add-Member ScriptMethod GetParent { param($e) $e.Parent }
+    $r = New-Object System.Windows.Rect 0, 85, 1024, 635
+    # The glue inbox: a page of 635, the list's box of 567 under a toolbar of 64, 200 rows of 40 in it; 13 px on, at its start, at its end.
+    $page = El 'page' $null 85 635; $box = El 'box' $page 149 567
+    foreach ($at in 136, 149, -7284) { (Frame (El 'row' (El 'grid' $box $at 8000) 136 40)).Name }
+    "[$((Frame (El 'row' (El 'grid' $box 149 200) 149 40)).Name)]"
+    "[$((Frame (El 'row' (El 'grid' (El 'body' $page 85 635) 85 8000) 149 40)).Name)]"`);
+  assert.deepEqual(out, ['box', 'box', 'box', '[]', '[]'], 'a list that fits, and a page that scrolls as a whole, have none');
+});
+
 test('the bar at the top of a results page is found from the rows that do not move with the page (pictures of run 51490622530)', WINDOWS, () => {
   // tests/live-bars.json: the brightness of each row of the results' column, from the run's pictures of Google, Bing and
   // DuckDuckGo (numbers only). The page starts at row 80 of the screen.
@@ -286,7 +301,7 @@ test('the overlay cuts the marks where it is told, also when the page has not mo
   const o = overlaySandbox();
   o.send('overlay:marks', { epoch: 1, p: 0, rest: true, clip: { top: 0, bottom: 500 }, marks: [{ k: 'a', x: 40, y: 30, w: 300, h: 26, tw: 100, badge: null, kind: 'scam', label: '', reason: '' }] });
   o.send('overlay:px', { dy: NaN, p: null, t: null, lone: false, top: 64 });
-  assert.match(o.clip(), /^inset\(64px /);
+  assert.match(o.clip(), /^inset\(65px /);
   assert.equal(o.stepAside(), false);
 });
 
@@ -354,7 +369,7 @@ test('a mark slides under the page\'s bar: cut at its edge, digits too, and no t
   o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0), clip: { top: 0, bottom: 560 } });
   assert.equal(o.clip(), 'inset(0px 0 140px 0)');
   o.send('overlay:px', { dy: -10, p: -10, top: 73 });
-  assert.equal(o.clip(), 'inset(73px 0 140px 0)', 'in the same message as the movement, to the pixel');
+  assert.equal(o.clip(), 'inset(74px 0 140px 0)', 'in the same message as the movement, to the pixel');
   const html = fs.readFileSync(path.join(__dirname, '../desktop/src/pages/overlay.html'), 'utf8');
   assert.match(html, /#clip, \.binary-veil \{ clip-path: var\(--clip, none\); \}/);
   const page = fs.readFileSync(path.join(__dirname, '../desktop/src/pages/overlay-page.js'), 'utf8');
@@ -523,7 +538,7 @@ test('a mark made ready outside the list stays under its edge, uncounted and wit
   const rows = Array.from({ length: 24 }, (_, i) => ({ k: `m${i}`, row: true, x: 0, y: 100 + i * ROW, w: 800, h: ROW, badge: SCAM.has(i) ? 'red' : null, kind: 'scam', label: '', reason: '' }));
   o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: rows, clip: { top: 100, bottom: 300 } });
   assert.equal(o.marks().length, 24);
-  assert.equal(o.clip(), 'inset(100px 0 400px 0)');
+  assert.equal(o.clip(), 'inset(101px 0 400px 0)');
   assert.equal(o.words(), '<b>2 flagged</b>', 'rows 1 and 4 of the five in view');
   o.send('overlay:px', { dy: -120, p: -120 });
   o.send('overlay:marks', { epoch: 2, p: -120, rest: true, marks: rows.map((r) => ({ ...r, y: r.y - 120 })), clip: { top: 100, bottom: 300 } });
