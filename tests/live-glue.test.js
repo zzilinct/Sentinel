@@ -489,6 +489,35 @@ test('a result read before it is in view is not counted in the corner until it s
   assert.match(o.words(), /1 flagged/);
 });
 
+test('a read made on the way marks only rows whose place is sure: known, or found there twice (Firefox answers over two pictures, run 52023276344)', WINDOWS, () => {
+  const place = (start) => { const from = script.indexOf('    $at = PageAt $before (AnchorDy)\n', script.indexOf(start)); return script.slice(from, script.indexOf('    $rest = Resting\n', from)); };
+  for (const [by, code] of [['u', place('    $sig = ((@($list)')], ['t', place('    $sig = (@($list)')]]) {
+    const out = reader(`
+      ${fn('Matched')}${fn('Known')}${fn('Sure')}
+      function PageAt { $null }; function AnchorDy { 1 }
+      $column = @(@{ x = 10 }); $torn = $false; $maybe = @{}; $probe = 'p'; $probeB = @{ X = 10; Y = 0 }; $probeT = ''
+      function Row($n, $y) { @{ '${by}' = "row $n"; x = 10; y = $y } }
+      function Read($rows, $next, $follow) { $script:list = $rows; $script:ahead = $next; $script:sig = 'all'; $script:fy = $follow; $script:probeB.Y = $rows[0].y }
+      function Said($what) { "$what $at $sig " + ((@($list) + @($ahead) | ForEach-Object { $_['${by}'] -replace 'row ' }) -join ',') }
+      Known @((Row 1 100), (Row 2 200), (Row 3 300)) 0
+      # 40 px further on, and the two new rows were told a step of 27 px later.
+      Read @((Row 1 60), (Row 2 160), (Row 3 260)) @((Row 4 333), (Row 5 433)) 60
+      ${code}
+      Said 'torn'; Known (@($list) + @($ahead)) $at
+      # The next read has them where they are, which is not where the last one did; the one after agrees with it.
+      Read @((Row 1 30), (Row 2 130), (Row 3 230)) @((Row 4 330), (Row 5 430)) 30
+      ${code}
+      Said 'other'; Known (@($list) + @($ahead)) $at
+      Read @((Row 1 10), (Row 2 110), (Row 3 210)) @((Row 4 310), (Row 5 410)) 10
+      ${code}
+      Said 'twice'; Known (@($list) + @($ahead)) $at
+      Read @((Row 5 300), (Row 4 200)) @((Row 6 400)) 400
+      ${code}
+      Said 'followed'`.replace(/Known (.*?)(?=\n|;|$)/g, `Known $1 '${by}'`));
+    assert.deepEqual(out, ['torn -40 all|some 1,2,3', 'other -70 all|some 1,2,3', 'twice -90 all 1,2,3,4,5', by === 't' ? 'followed -200 all|some 5,4' : 'followed  all|some 5,4'], by);
+  }
+});
+
 test('results: only links in view, or in the results\' column up to one screen away, are asked for their address and words', WINDOWS, () => {
   const from = script.indexOf('    $list = New-Object System.Collections.ArrayList\n    # While the page moves, what lies over');
   const loops = script.slice(from, script.indexOf('    $sw.Stop(); $readMs', from));
@@ -519,7 +548,6 @@ test('results: only links in view, or in the results\' column up to one screen a
     ${loops}
     "$(Matched (@($list) + @($ahead)) 'u') $(($list | ForEach-Object { $_.y }) -join ',')"`);
   assert.equal(out.pop(), '-60 140,240,340,440,540,640', 'placed by its results, each where it was with all the others');
-  assert.match(script, /if \(\$null -eq \$at -and \$column\.Count\) \{ \$at = Matched .* 'u' \}/, 'where the link that is followed has moved during the read');
   assert.deepEqual(out, ['30,31,32,33,34,35 | 24,25,26,27,28,29,36,37,38,39,40,41', '30,31,32,33,34,35,24,25,26,27,28,29,36,37,38,39,40,41', 'Title 33 12'],
     'those in view first, six above and six below of 65, and the page is followed by one in view');
   assert.doesNotMatch(script, /\$cache\.Add\(\$(VP|A)::(Value|Name)Property\)/);

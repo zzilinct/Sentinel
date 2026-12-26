@@ -744,8 +744,8 @@ $anchor = $null; $anchorX = 0; $anchorY = 0; $anchorName = ''; $lastDx = 0; $las
 $owed = $false; $banded = $false; $pageStep = 0; $farEnds = $null; $ready = $null
 # What the last read took, the list's own scroller (mail), and the results something lay over at the last read at rest.
 $readMs = 0; $scrollEl = $null; $hidden = @{}; $askedAt = 0
-# Where each message of the last read stands on the page (Matched).
-$known = @{}
+# Where each message of the last read stands on the page (Matched); and the ones seen there once, in a read made on the way (Sure).
+$known = @{}; $maybe = @{}
 $appCheckFor = [IntPtr]::Zero; $isApp = $false
 $browsers = @('chrome', 'msedge', 'brave', 'opera', 'vivaldi', 'duckduckgo', 'firefox', 'librewolf')
 # A private window, by the words each browser puts in its title, in the languages most people use (English, German,
@@ -904,6 +904,16 @@ function Matched($rows, $by = 't') {
   }
   if ($n -ge 2) { return [int]$p }
   return $null
+}
+# Of a read made while the page moved, only the rows whose place is sure: known from before, or found there by two reads.
+# Firefox answers one question over two pictures of a scroll (half the reads of run 52023276344: some rows a step of 26 to
+# 30 px behind the rest). Rows known before show it, new ones do not, and one's mark would stand beside another row.
+function Sure($rows, $at, $by, $once) {
+  foreach ($it in $rows) {
+    $k = $it[$by].GetHashCode(); $y = $it.y - $at
+    if (($null -ne $script:known[$k] -and [Math]::Abs($script:known[$k] - $y) -le 1) -or ($null -ne $once[$k] -and [Math]::Abs($once[$k] - $y) -le 1)) { $it }
+    else { $script:maybe[$k] = $y }
+  }
 }
 # What the next read is placed by: where each row stands on the page. One that is there twice says nothing.
 function Known($rows, $at, $by = 't') {
@@ -1352,7 +1362,7 @@ while ($true) {
   if ($winKey -ne $lastWin) {
     # The marks went with the old page area (overlay.js setWindow). The last read is forgotten with them, or results that
     # stand where they stood count as already told, and no mark comes back until the page moves (run 52011231244: 32 s).
-    $lastWin = $winKey; $lastLinks = ''; $forceRead = $true; $banded = $false; $known = @{}; $ready = $null; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); $changedAt = $tick
+    $lastWin = $winKey; $lastLinks = ''; $forceRead = $true; $banded = $false; $known = @{}; $maybe = @{}; $ready = $null; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); $changedAt = $tick
     Write-Output (@{ win = @{ browser = $fname; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; private = [bool]$isPrivate } } | ConvertTo-Json -Compress)
   }
 
@@ -1362,7 +1372,7 @@ while ($true) {
   $payKind = if ($title -match $payCrypto) { 'crypto' } elseif ($title -match $payGift -and $title -notmatch $payNotGift) { 'gift' } else { '' }
   $key = $fname + '|' + $url + '|' + $pay + '|' + $payKind
   if ($key -ne $last) {
-    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $ready = $null; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); $hidden = @{}; $known = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
+    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $ready = $null; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); $hidden = @{}; $known = @{}; $maybe = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
     Write-Output (@{ browser = $fname; url = $url; private = [bool]$isPrivate; search = [bool]($url -match $search); pay = $pay; paykind = $payKind } | ConvertTo-Json -Compress)
   }
 
@@ -1517,7 +1527,14 @@ while ($true) {
     PlaceBar $doc $r $room
     $sig = ((@($list) + @($ahead) | ForEach-Object { "$($_.u)|$($_.x)|$($_.y)|$($_.c)|$($_.tw)" }) -join ';') + "|$ends|$top"
     $at = PageAt $before (AnchorDy)
-    if ($null -eq $at -and $column.Count) { $at = Matched (@($list | Where-Object { [Math]::Abs($_.x - $column[0].x) -le 2 }) + @($ahead)) 'u' }
+    if ($null -eq $at -and $column.Count) { $at = Matched (@($list | Where-Object { [Math]::Abs($_.x - $column[0].x) -le 2 }) + @($ahead)) 'u'
+      if ($null -ne $at) {
+        $once = $maybe; $maybe = @{}; $n = $list.Count + $ahead.Count
+        $list = @(Sure $list $at 'u' $once); $ahead = @(Sure $ahead $at 'u' $once)
+        if ($list.Count + $ahead.Count -lt $n) { $sig += '|some' }   # the rest are told by the next read, wherever they are then
+        if (-not @(@($list) + @($ahead) | Where-Object { $_.y -eq $fy }).Count) { $at = $null }   # nor is a link followed whose own place is not sure
+      }
+    }
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
     if ($null -eq $at) { $forceRead = $true }   # not placed: the marks on screen go on with the page, and it is read again
@@ -1610,7 +1627,17 @@ while ($true) {
       "$tag|$($_.x)|$($_.y)|$($_.w)|$($_.h)"
     }) -join ';'
     $at = PageAt $before (AnchorDy)
-    if ($null -eq $at) { $at = Matched (@($list) + @($ahead)) }
+    if ($null -eq $at -and -not $torn) {
+      $at = Matched (@($list) + @($ahead))
+      if ($null -ne $at) {
+        $once = $maybe; $maybe = @{}; $n = $list.Count + $ahead.Count
+        $list = @(Sure $list $at 't' $once); $ahead = @(Sure $ahead $at 't' $once)
+        if ($list.Count + $ahead.Count -lt $n) { $sig += '|some' }
+        # The message followed has a sure place, or the one in the middle is followed, or none is.
+        if ($probe -and -not @(@($list) + @($ahead) | Where-Object { $_.y -eq $fy }).Count) { $firstEl = $probe; $fx = [int]$probeB.X; $fy = [int]$probeB.Y; $fn = $probeT }
+        if (-not @(@($list) + @($ahead) | Where-Object { $_.y -eq $fy }).Count) { $at = $null }
+      }
+    }
     if ($torn) { $at = $null }
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
