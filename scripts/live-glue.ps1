@@ -168,12 +168,19 @@ function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
   if ($browser -eq 'firefox') { $exe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"; $open = @('-profile', $ffGlue, '-no-remote', '-new-window', $url) }
   Start-Process $exe -ArgumentList $open
   Start-Sleep 14
-  $p = Get-Process $browser -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+  # Firefox takes its time on some runners (no window after 24 s in run 52003657898): waited for, 60 s more at most.
+  for ($n = 0; $n -le 60; $n++) {
+    $p = Get-Process $browser -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
+    if ($p) { break }
+    Start-Sleep 1
+  }
+  if ($n) { Say "${page}: $browser had its window $n s later than usual" | Out-Null }
   if ($p) { [K]::ShowWindow($p.MainWindowHandle, 3) | Out-Null; [K]::SetForegroundWindow($p.MainWindowHandle) | Out-Null }
   [K]::Tap(0x11); [K]::SetCursorPos(300, 420) | Out-Null
   Start-Sleep 10
   Shot "glue-$page"
   $at = [Rec]::Find()
+  for ($n = 0; -not $at -and $n -lt 30; $n++) { Start-Sleep 1; $at = [Rec]::Find() }
   if (-not $at) { Say "FAILED ${page}: the page was not found on the screen" | Out-Null; $script:glueFailed = $true; return }
   $inbox = $page -like 'inbox*'
   $x = $at[0]; $x -= $(if ($inbox) { 48 } else { 552 })
