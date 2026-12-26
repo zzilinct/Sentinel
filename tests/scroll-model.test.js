@@ -63,6 +63,26 @@ test('Firefox has a curve of its own: the marks stay with its page at 60 and at 
   }
 });
 
+test('how far a notch goes is learned for each page and browser, from its first scroll', () => {
+  const o = overlaySandbox({ trace: true });
+  let from = 0;
+  const visit = (browser, host, px) => {
+    o.send('overlay:watching', { browser });
+    o.send('overlay:page', { host, search: true });
+    o.send('overlay:marks', { epoch: from + 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }], ends: '11' });
+    const start = from += 2000, page = (t) => firefox([start], px, 34)(t);
+    let last = 0;
+    o.run(start + 1000, (t) => {
+      if (t >= start && t < start + 16) o.send('overlay:wheel', { delta: -120, t: start });
+      if (t > start && page(t) !== last) { o.send('overlay:px', { dy: page(t) - last, p: page(t), t }); last = page(t); }
+    });
+    return Number(o.log.filter((l) => l.startsWith('W ')).pop().split(' ')[3]);
+  };
+  assert.deepEqual([visit('firefox', 'a.example', -114), visit('firefox', 'a.example', -114)], [100, 114]);
+  visit('firefox', 'b.example', -102); visit('msedge', 'a.example', -100);
+  assert.deepEqual([visit('firefox', 'a.example', -114), visit('firefox', 'b.example', -102), visit('msedge', 'a.example', -100)], [114, 102, 100]);
+});
+
 test('the overlay follows each browser on its own curve', () => {
   const at = (...browsers) => {
     const o = overlaySandbox();
