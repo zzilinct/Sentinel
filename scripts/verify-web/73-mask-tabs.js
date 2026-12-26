@@ -68,7 +68,7 @@ module.exports = async function checkMaskTabs() {
         for (const name of NAMES) {
           await clickSel(browser, s, `#tab-${name}`);
           await drawn();
-          await ev("document.activeElement.blur(); true");
+          await ev(`document.activeElement.blur(); document.querySelector('.trio').scrollIntoView({ block: '${x.phone ? 'start' : 'center'}', behavior: 'instant' }); ${x.phone ? "scrollBy({ top: -100, behavior: 'instant' });" : ''} true`);
           await sleep(1500);
           await shot(browser, s, `mask-tabs-${x.id}-${name}`);
           if (x.phone) {
@@ -110,7 +110,7 @@ module.exports = async function checkMaskTabs() {
         // Half way through a change, held still for the picture.
         await clickSel(browser, s, '#tab-scam');
         await sleep(1200);
-        await ev("document.querySelector('#tab-virus').click(); document.querySelector('.trio').getAnimations({ subtree: true }).filter((a) => a.effect.getTiming().iterations === 1).forEach((a) => { a.pause(); a.currentTime = 150; }); true");
+        await ev("document.querySelector('#tab-virus').click(); document.querySelector('.trio').getAnimations({ subtree: true }).filter((a) => a.effect.getTiming().iterations === 1).forEach((a) => { a.pause(); a.currentTime = 75; }); true");
         await sleep(200);
         await shot(browser, s, 'mask-tabs-halfway');
       }

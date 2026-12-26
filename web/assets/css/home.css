@@ -73,6 +73,7 @@
 
 /* One mask at a time, and a tab for each: all three lie in the same place, so the section is as tall as the tallest and
    never moves. The cards are out in the open, one under the other, when no script runs. */
+.sec-masks .section__head { margin-bottom: 40px; }
 .trio { display: grid; gap: 56px; }
 .trio__tabs { display: none; }
 .plate { display: grid; grid-template-columns: minmax(0, 460px) minmax(0, 1fr); gap: 22px 5vw; align-items: center; border-radius: 30px; }
@@ -84,16 +85,18 @@
 .trio__tabs button:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 2px; }
 .trio__tabs span { width: 20px; height: 20px; }
 .trio__tabs svg { display: block; width: 100%; height: 100%; }
-/* The new card arrives over the old one, which is taken away once it is covered. The old mask is not drawn at all then:
-   with display: none it leaves the screen for mask3d.js, which stops. */
+/* The new card lies on the old one at once, so only its words fade in and two texts are never read through each other. The
+   old mask leaves quicker than the new one arrives, and then is not drawn at all: display: none takes it off the screen
+   for mask3d.js, which stops. */
 .js:not(.no-io) .plate { position: relative; z-index: 1; grid-area: 1 / 1 / 3 / 3; grid-template: subgrid / subgrid; align-items: stretch; }
-.js:not(.no-io) .plate[data-away] { z-index: 0; visibility: hidden; pointer-events: none; transition: visibility 0s var(--dur-panel); }
-.js:not(.no-io) .plate__art { grid-area: 1 / 1 / 3 / 2; align-self: center; transition: opacity var(--dur-panel) var(--ease-in-out), display var(--dur-panel) allow-discrete; }
-.js:not(.no-io) [data-away] .plate__art { display: none; opacity: 0; }
+.js:not(.no-io) .plate[data-away] { z-index: 0; visibility: hidden; pointer-events: none; transition: visibility 0s var(--dur-tap); }
+.js:not(.no-io) .plate__art { grid-area: 1 / 1 / 3 / 2; align-self: center; transition: opacity var(--dur-panel) var(--ease-in-out); }
+.js:not(.no-io) [data-away] .plate__art { display: none; opacity: 0; transition: opacity var(--dur-tap) ease-in, display var(--dur-tap) allow-discrete; }
 @starting-style { .js:not(.no-io) .plate__art { opacity: 0; } }
 .js:not(.no-io) .plate__info { grid-area: 2 / 2; }
-.trio[data-switched] .plate:not([data-away]) .plate__info { animation: plate-over var(--dur-panel) var(--ease-in-out); }
-@keyframes plate-over { from { opacity: 0; } }
+.trio[data-switched] .plate:not([data-away]) .plate__info > * { animation: plate-words var(--dur-panel) var(--ease-in-out); }
+@keyframes plate-words { from { opacity: 0; } }
+:root[data-motion="off"] { .plate, .plate__art { transition: none !important; } .trio .plate__info > * { animation: none !important; } }
 .plate:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 8px; }
 .plate__art { position: relative; aspect-ratio: 1; display: grid; place-items: center; }
 .plate__glow { position: absolute; width: 62%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, var(--c), transparent); filter: blur(34px); opacity: .5; transition: background var(--dur-panel); }
@@ -101,17 +104,18 @@
 .plate__art img { position: absolute; width: 50%; height: auto; filter: drop-shadow(0 50px 40px rgb(0 0 0 / .7)); opacity: 0; transition: opacity var(--dur-panel); }
 .plate__art img.is-on { opacity: 1; }
 .plate__info { position: relative; display: flex; flex-direction: column; padding: 38px 42px 36px; border-radius: 30px; background: var(--relief), var(--surface); box-shadow: var(--raise); }
-.plate__seal { position: absolute; right: 40px; top: 40px; width: 28px; height: 28px; color: var(--c-ink, var(--c)); transition: color var(--dur-panel); }
-.plate__seal svg { width: 100%; height: 100%; }
 .plate h3 { font-size: var(--t-d3); }
 .plate h3 + p { margin-top: 12px; font: 400 var(--t-lead)/var(--lh-lead) var(--sans); color: var(--text-2); }
 .example__why { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 10px; font-size: var(--t-note); line-height: 1.45; color: var(--text-2); }
 .example__why li { display: grid; grid-template-columns: 22px 1fr; }
+/* At the foot of the box, whatever the number of reasons, so it does not jump about from one level to the next. */
+.plate .example__tag { gap: 7px; align-items: flex-start; margin-top: auto; padding-top: 14px; }
+.plate .example__tag svg { flex: none; margin: 1px 0 0; }
 .example__why li::before { content: '\2766' / ''; color: var(--c-ink, var(--c)); }
 .plate .severity { margin-top: 28px; padding: 6px; border-radius: 16px; background: transparent; box-shadow: var(--press); }
 .plate .severity button { height: 42px; border-radius: 11px; font-size: var(--t-note); }
 .plate .severity button[aria-pressed="true"] { box-shadow: var(--raise-sm), 0 0 26px -4px var(--sc); }
-.plate .example { flex: 1; border-radius: 16px; background: transparent; box-shadow: var(--press); }
+.plate .example:not([hidden]) { flex: 1; display: flex; flex-direction: column; border-radius: 16px; background: transparent; box-shadow: var(--press); }
 
 /* --------------------------------------------------- the catalogue */
 
@@ -224,6 +228,7 @@
   .plate { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .js:not(.no-io) .trio { grid-template: auto auto 1fr / minmax(0, 1fr); gap: 10px; }
   .js:not(.no-io) .trio__tabs { grid-area: 1 / 1; }
+  .trio__tabs button { gap: 7px; }
   .js:not(.no-io) .plate { grid-area: 2 / 1 / 4 / 2; }
   .js:not(.no-io) .plate__art { grid-area: 1 / 1; }
   .js:not(.no-io) .plate__info { grid-area: 2 / 1; }
