@@ -349,7 +349,8 @@ if (!primary) {
   });
 }
 
-app.setAppUserModelId('com.usesentinel.desktop');
+const APP_ID = 'com.usesentinel.desktop';
+app.setAppUserModelId(APP_ID);
 // Chromium's own fade of transparent windows runs only while Windows' animation effects are on: switched off while the
 // overlay was hidden, it was left at opacity 0 and no mark or warning in it could be seen again.
 app.commandLine.appendSwitch('wm-window-animations-disabled');
@@ -981,11 +982,11 @@ function frameButtons(l) {
 }
 /**
  * The taskbar's button, the Start menu's and the desktop's Sentinel: Windows draws all three from Sentinel's own
- * shortcuts, never from the window. When the accent changes, only those shortcuts that open this very Sentinel (their
+ * shortcuts, and an open window's button keeps the icon it was made with (remakeButton). When the accent changes, only those shortcuts that open this very Sentinel (their
  * target is this program) are given an icon in it: an .ico cast like the window's mark, one file per accent in the
  * app's folder (a new name, so Windows' icon cache cannot keep the old one). Gold points them back at the program's
  * own icon. Target, arguments and the app's ID are left as they are; a shortcut that is missing, someone else's, or
- * cannot be written is passed over without a word. Nothing runs unless the accent changed.
+ * cannot be written is passed over without a word. Nothing runs unless the accent changed; true when the shortcuts were done.
  */
 function shortcutPaths() {
   const env = process.env, name = 'Sentinel.lnk';
@@ -998,7 +999,7 @@ function shortcutPaths() {
   ];
 }
 function shortcutIcons(accent) {
-  if (process.platform !== 'win32' || !app.isPackaged || store.get('shortcutAccent', 'gold') === accent) return;
+  if (process.platform !== 'win32' || !app.isPackaged || store.get('shortcutAccent', 'gold') === accent) return false;
   const fs = require('fs'), dir = app.getPath('userData');
   let icon = process.execPath;
   try {
@@ -1007,7 +1008,7 @@ function shortcutIcons(accent) {
         const base = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', file));
         return base.isEmpty() ? null : { size, png: nativeImage.createFromBitmap(Look.tintBitmap(base.toBitmap(), accent), base.getSize()).toPNG() };
       }).filter(Boolean);
-      if (!images.length) return;
+      if (!images.length) return false;
       icon = path.join(dir, `shortcut-${accent}.ico`);
       fs.writeFileSync(icon, require('./ico').ico(images));
     }
@@ -1021,15 +1022,45 @@ function shortcutIcons(accent) {
     // The other accents' files go: only the one in use is kept.
     for (const f of fs.readdirSync(dir)) if (/^shortcut-[a-z]+\.ico$/.test(f) && path.join(dir, f) !== icon) try { fs.unlinkSync(path.join(dir, f)); } catch { /* in use */ }
     store.set('shortcutAccent', accent);
-  } catch (err) { appLog(`shortcut icons: ${err.message}`); }
+    return true;
+  } catch (err) { appLog(`shortcut icons: ${err.message}`); return false; }
+}
+/**
+ * Windows reads the shortcut's icon when it makes a window's taskbar button, and not again while the button stands: the
+ * open window kept the old colour until Sentinel was restarted. So a few seconds after the shortcut is written, the
+ * window goes under an ID no shortcut has and straight back: its button is made again, from the new icon. The window
+ * never moves or loses the front. The wait is Windows' own: on the first change after a start, going at once or after
+ * 1 s brought the old icon back every time, after 3 s never (runs 52012739425, 52012742416).
+ * Pinned, the button is the pin's: Windows would show a second one meanwhile and keep the pin's icon all the same, so
+ * it is left alone.
+ */
+const REMAKE_MS = 6000, SWAP_MS = 200;
+let remakeTimer = null;
+function pinnedToTaskbar() {
+  const dir = path.join(process.env.APPDATA || '', 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar');
+  let names = [];
+  try { names = require('fs').readdirSync(dir); } catch { /* nothing was ever pinned */ }
+  return names.some((f) => {
+    try { return /\.lnk$/i.test(f) && shell.readShortcutLink(path.join(dir, f)).target.toLowerCase() === process.execPath.toLowerCase(); } catch { return false; }
+  });
+}
+function remakeButton() {
+  const id = (appId) => { if (win && !win.isDestroyed()) win.setAppDetails({ appId }); };
+  clearTimeout(remakeTimer);
+  remakeTimer = setTimeout(() => {
+    if (pinnedToTaskbar()) return;
+    id(`${APP_ID}.recolour`);
+    setTimeout(() => id(APP_ID), SWAP_MS);   // never cancelled: the window always ends under Sentinel's own ID
+  }, REMAKE_MS);
 }
 function applyLook(l) {
-  shortcutIcons(l.accent);
+  const recast = shortcutIcons(l.accent);
   nativeTheme.themeSource = l.mode === 'auto' ? 'system' : l.mode;
   overlay.setLook(l);
   if (tray) refreshTray();
   if (win && !win.isDestroyed()) {
     win.setIcon(windowIcon(l.accent));
+    if (recast) remakeButton();
     if (process.platform === 'win32') win.setTitleBarOverlay(frameButtons(l));
   }
   try { require('fs').writeFileSync(path.join(app.getPath('userData'), 'look.json'), JSON.stringify(l)); } catch { /* the companion keeps the look it has */ }
@@ -1853,6 +1884,7 @@ function registerBridge() {
     deviceProtection: Boolean(store.getSecret('deviceToken')) && !store.getSecret('token'),
     browsers: browserState,
     update: updater.status(),
+    taskbarPinned: process.platform === 'win32' && pinnedToTaskbar(),
     platform: process.platform
   }));
 
