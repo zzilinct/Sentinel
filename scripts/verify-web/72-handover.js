@@ -254,4 +254,4 @@ async function checkHandover() {
   }
 }
 
-module.exports = checkHandover;
+module.exports = Object.assign(checkHandover, { inbox });
