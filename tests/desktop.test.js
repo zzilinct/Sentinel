@@ -1648,25 +1648,18 @@ test('1.21.3: the wallet look-alike note is photographed in the notification cen
   assert.match(e2e, /Check 'wallet-lookalike-notification' \(\$listed\.Count -eq 2\)/);
 });
 
-test('a list the plan does not include is not called out of reach, and one that is out of reach still is', async (t) => {
-  const file = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'plan-')), 'notes.txt');
-  t.after(() => fs.rmSync(path.dirname(file), { recursive: true, force: true }));
-  fs.writeFileSync(file, 'harmless words');
-  const sha256 = require('crypto').createHash('sha256').update('harmless words').digest('hex');
-  const say = async (err, system) => {
-    const r = await require('../desktop/src/downloads.js').assess(file, fs.lstatSync(file), sha256, { api: async () => { throw err; }, systemScan: async () => system });
-    assert.equal(r.summary.looked, 'part', 'neither counts as fully checked');
-    assert.equal(r.asked, false);
-    return r.summary.reason;
-  };
-  const refused = Object.assign(new Error('not in this plan'), { status: 403, code: 'plan_required' });
-  assert.equal(await say(refused, 'clear'), 'Sentinel\'s own checks and Windows\' antivirus ran and found nothing. Comparing new files with the list of known threats is not in the Free plan.');
-  assert.doesNotMatch(await say(refused, 'off'), /antivirus ran|could not reach/, 'Windows\' antivirus is only said to have run when it did');
-  for (const err of [new Error('offline'), Object.assign(new Error('no'), { status: 403, code: 'forbidden' })]) {
-    const reason = await say(err, 'clear');
-    assert.match(reason, /could not reach its list of known threats/);
-    assert.doesNotMatch(reason, /plan/);
+test('no text says a plan leaves out the comparison with known threats, and what does come with Pro is said to, as the plans have it', () => {
+  const [free, pro] = require('../server/lib/plans').publicPlans();
+  assert.deepEqual([free.features.liveScanning, pro.features.liveScanning], [false, true]);
+  assert.doesNotMatch(read('desktop/src/downloads.js'), /not in the Free plan|plan_required/);
+  const routes = read('server/routes/scan.routes.js');
+  for (const name of ['file-hash', 'archive-hashes', 'running-hash']) {
+    const at = routes.indexOf(`router.post('/api/v1/live/${name}'`);
+    assert.ok(at > 0, name);
+    assert.doesNotMatch(routes.slice(at, routes.indexOf('\n  });', at)), /plan_required|features\./, `${name} is on every plan`);
   }
+  assert.match(read('web/download.html'), /Download protection \(Pro &amp; up\)/);
+  assert.match(read('web/assets/js/app/settings.js'), /Download protection comes with Pro, Max and Ultimate\./);
 });
 
 test('run guard windows: every finding that can open one is said in one everyday sentence, and the log keeps the exact words', () => {

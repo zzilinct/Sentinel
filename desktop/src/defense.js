@@ -505,7 +505,7 @@ async function checkRunning(full, signedByWho = null) {
   const key = fileKey(stat, sha256);
   const prior = seen.get(full);
   if (vouched(sha256) || (prior?.key === key && (prior.restored || prior.until > Date.now()))) return base;
-  // Asked where every plan is answered: the paid download protection's own address would refuse the Free plan.
+  // Asked where the answer does not wait for new terms to be accepted, as the address for new files does.
   const api = opts.api && ((url, body) => opts.api(opts.embedded && url === '/api/v1/live/file-hash' ? '/api/v1/live/running-hash' : url, body));
   const quick = api ? await lookUp(sha256, api) : { known: null, offline: false };
   const say = (s) => ({ ...base, badge: s.badge, label: s.label, threat: s.threat || null, reason: s.reason, plain: s.plain, looked: s.looked, evidence: s.badge === 'red' });

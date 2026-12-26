@@ -271,7 +271,7 @@ test('live and pasted mail routes retain the attachment limit and any upstream o
   assert.equal(manual.data.verdict.coverage.attachmentsTruncated, true);
 });
 
-test('a known threat that is running is recognised signed out, on Free and before new terms are accepted; downloads stay paid', async (t) => {
+test('a known threat that is running is recognised signed out, on Free and before new terms are accepted', async (t) => {
   const plans = require('../server/lib/plans');
   const A = require('../server/lib/auth');
   const config = require('../server/config');
@@ -296,12 +296,43 @@ test('a known threat that is running is recognised signed out, on Free and befor
       assert.deepEqual([item.badge, item.evidence, item.offline], ['red', true, undefined], who);
       const clean = await defense.checkRunning(sample('Fine.exe', 'MZ fine ' + who));
       assert.deepEqual([clean.badge, clean.offline], [null, undefined], `${who}: the list answered, so it is not asked about again`);
-      await assert.rejects(as(token)('/api/v1/live/file-hash', { sha256: sha256(knownBadSample()) }), { status: 403 }, `${who}: checking downloads is not opened`);
     }
     assert.equal((await c.post('/api/v1/live/running-hash', { sha256: sha256(knownBadSample()) })).status, 401);
     config.deviceAccounts = false;
     await assert.rejects(as(person.token)('/api/v1/live/running-hash', { sha256: sha256(knownBadSample()) }), { status: 404 }, 'not on the hosted service');
   } finally { config.deviceAccounts = true; plans.setPlan(device.user.id, 'pro'); }
+});
+
+test('on Free a new file, and a file inside a new archive, is compared with known threats; paid protections stay paid', async (t) => {
+  const plans = require('../server/lib/plans');
+  const A = require('../server/lib/auth');
+  const c = client(app.base);
+  const { id } = await A.createUser({ email: 'free-files@example.com', password: null, firstName: 'Free', lastName: null, ageConfirmed: true, termsAccepted: true });
+  const user = A.uq.byId.get(id);
+  assert.equal(plans.planFor(user).id, 'free');
+  const headers = { Authorization: 'Bearer ' + A.createSession(id, null, { kind: 'desktop' }).token, 'X-Sentinel-Client': 'desktop' };
+  const api = async (url, body) => {
+    const r = body ? await c.post(url, body, { headers }) : await c.get(url, { headers });
+    if (r.status !== 200) throw Object.assign(new Error(String(r.status)), { status: r.status, code: r.data.error.code });
+    return r.data;
+  };
+  setup(t, api, { embedded: true });
+  // Defense, which every plan has, on a file that just arrived.
+  const bad = await defense.inspect(sample('Free arrival.exe', knownBadSample()), 'startup entry fixture');
+  assert.deepEqual([bad.badge, bad.reason], ['red', 'Test.KnownSample']);
+  const fine = await defense.inspect(sample('Free fine.exe', 'MZ fine on free'), 'startup entry fixture');
+  assert.deepEqual([fine.badge, fine.looked, fine.label], [null, 'all', 'No threats found'], 'the list answered: fully checked');
+  const archive = zip([['readme.txt', knownBadSample()]]);
+  const file = sample('Free.zip', archive);
+  assert.equal((await downloads.assess(file, fs.statSync(file), sha256(archive), { api, embedded: true })).summary.badge, 'red');
+  // Still paid: marks on emails, the week's delicate scanning, and Download protection's own watch over Downloads.
+  await assert.rejects(api('/api/v1/live/email', { emails: [] }), { code: 'plan_required' });
+  assert.throws(() => plans.consume(user, 'deepScans'), { code: 'plan_required' });
+  assert.equal(plans.trackLive(user, 'delicate').fellBack, 'delicate_needs_pro');
+  downloads.init({ api, enabled: () => true, getToken: () => 'free', folder: root });
+  t.after(() => downloads.stop(null, true));
+  for (let i = 0; i < 100 && !downloads.status().reason?.includes('Pro'); i++) await new Promise((r) => setTimeout(r, 20));
+  assert.deepEqual([downloads.status().active, downloads.status().reason], [false, 'Download protection is part of Pro, Max and Ultimate']);
 });
 
 test('file lookups have no hourly limit on a person\'s own computer, and keep it on the hosted service', async () => {
