@@ -1004,7 +1004,8 @@ test('a page that stands is asked about once, so the browser says its links\' pl
     Add-Type -ReferencedAssemblies WindowsBase 'public static class Asks { public static int N; public static bool Top = true; public static bool OnTop(System.IntPtr h, int x, int y) { return Top && h == (System.IntPtr)7 && x == 500 && y == 380; } public static object FromPoint(System.Windows.Point p) { if (p.X == 500 && p.Y == 380) N++; return null; } }'
     $A = [Asks]; $browserH = [IntPtr]7; $r = New-Object System.Windows.Rect 0, 80, 1000, 600; $readP = 0; $lastDy = 0; $askedAt = 0; $until = 0; $loopStart = 0
     function Loop($drawn, $move) { $n = [Environment]::TickCount; [Glide]::LastMove = $n - $move; if ($drawn -ge 0) { [Glide]::Drawn = $n - $drawn }; . { ${ask.replace('[SW]::OnTop(', '[Asks]::OnTop(')} }; [Asks]::N }
-    $owed = $true
+    # Once for nothing: PowerShell makes the block ready on its first call, which took longer than the times asked about here.
+    $owed = $false; $null = . Loop 900 900; $owed = $true
     $said = @(); $said += . Loop 20 20; $said += . Loop 90 90; $said += . Loop -1 150; $said += . Loop 100 100
     $owed = $false; $said += . Loop 110 110; $owed = $true; $said += . Loop 900 900
     [Asks]::Top = $false; $said += . Loop 120 120; $said += [SW]::OnTop([IntPtr]7, 500, 380); $said += [SW]::OnTop([IntPtr]::Zero, -32000, -32000)
