@@ -165,7 +165,7 @@ $moves = [ordered]@{
 $n = 0
 function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
   $exe = $browser; $open = @('--no-first-run', '--start-maximized', '--hide-crash-restore-bubble', $url)
-  if ($browser -eq 'firefox') { $exe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"; $open = @('-profile', $ffGlue, '-no-remote', '-new-window', $url) }
+  if ($browser -eq 'firefox') { $exe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"; $open = @('-profile', $ffGlue, '-new-tab', $url) }
   Start-Process $exe -ArgumentList $open
   Start-Sleep 14
   # Firefox takes its time on some runners (no window after 24 s in run 52003657898): waited for, 60 s more at most.
@@ -209,18 +209,24 @@ function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
   # The same burst with nothing recording: what copying the screen costs the page.
   if ($control) { [K]::Tap(0x24); Start-Sleep 3; Add-Content "$Out\frames.txt" "# $page, recorder off"; Notches 12 30; Start-Sleep 2; Say "${page}, fast burst with the recorder off: $(PageFrames)" | Out-Null }
 }
+# What a mouse wheel does: measured the same in both browsers, so they can be compared.
+$wheel = 'fast burst', 'one notch', 'slow notches', 'slow notches up', 'turn mid scroll', 'after a rest', 'long scroll'
 $usual = 'fast burst', 'one notch', 'slow notches', 'slow notches up', 'turn mid scroll', 'scrollbar drag', 'Page Down', 'touchpad steps', 'after a rest'
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
-GluePage 'results, sticky bar' 'http://www.google.test/search/?q=library&bar=sticky' $usual 'msedge' $true
-GluePage 'results, hiding bar' 'http://www.google.test/search/?q=library&bar=hide' $usual
+GluePage 'results, sticky bar' 'http://www.google.test/search/?q=library&bar=sticky' ($usual + 'long scroll') 'msedge' $true
+GluePage 'results, hiding bar' 'http://www.google.test/search/?q=library&bar=hide' ($usual + 'long scroll')
 GluePage 'inbox' 'http://127.0.0.1:47900/mail/glue.html' ($usual + 'long scroll')
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
-# Firefox scrolls by a curve of its own.
+# Firefox scrolls by a curve and a distance of its own. Nothing about scrolling is set in this profile: its defaults are
+# what is measured. One window, a tab for each page: a second start with the same profile would only show an error.
+Say "Firefox $((Get-Item "$env:ProgramFiles\Mozilla Firefox\firefox.exe").VersionInfo.ProductVersion), Windows scrolls $([System.Windows.Forms.SystemInformation]::MouseWheelScrollLines) lines a notch" | Out-Null
 $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Force $ffGlue | Out-Null
 @('user_pref("browser.aboutwelcome.enabled", false);', 'user_pref("trailhead.firstrun.didSeeAboutWelcome", true);', 'user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);',
   'user_pref("browser.startup.homepage_override.mstone", "ignore");', 'user_pref("browser.shell.checkDefaultBrowser", false);', 'user_pref("browser.termsofuse.prompt.enabled", false);',
   'user_pref("termsofuse.acceptedDate", "1735689600000");', 'user_pref("termsofuse.acceptedVersion", 999);', 'user_pref("dom.security.https_first", false);') | Set-Content -Path (Join-Path $ffGlue 'user.js') -Encoding ascii
-GluePage 'results, Firefox' 'http://www.google.test/search/?q=library&bar=sticky' @('fast burst', 'one notch', 'slow notches') 'firefox'
+GluePage 'results, sticky bar, Firefox' 'http://www.google.test/search/?q=library&bar=sticky' $wheel 'firefox' $true
+GluePage 'results, hiding bar, Firefox' 'http://www.google.test/search/?q=library&bar=hide' $wheel 'firefox'
+GluePage 'inbox, Firefox' 'http://127.0.0.1:47900/mail/glue.html' $wheel 'firefox'
 Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
 # Some people switch Windows' animation effects off: the browser then jumps a whole notch at once. Sentinel starts again
 # as it would on their computer: switched off under a running Sentinel (runs 51655296871 and 51656971006), the whole
