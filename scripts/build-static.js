@@ -29,7 +29,8 @@ const argOf = (name, fallback) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
 const OUT = path.resolve(ROOT, argOf('--out', 'dist-static'));
-const LAUNCHED = args.includes('--launched') || JSON.parse(fs.readFileSync(path.join(ROOT, 'brand.json'), 'utf8')).launched === true;
+const brand = require('../server/lib/brand');
+const LAUNCHED = args.includes('--launched') || brand.launched;
 
 // Pages the static build ships. The app needs accounts and the scan API, so it
 // is not exported: its links point at the real site instead.
@@ -235,10 +236,9 @@ window.SentinelEngine = {
 /* ------------------------------------------------------------- build */
 
 async function main() {
-  const brand = JSON.parse(fs.readFileSync(path.join(ROOT, 'brand.json'), 'utf8'));
-  const origin = argOf('--origin', brand.origin).replace(/\/$/, '');
+  const origin = argOf('--origin', LAUNCHED ? brand.origin : brand.site).replace(/\/$/, '');
   // --launched forces the live wiring even while brand.json says otherwise.
-  const launched = args.includes('--launched') || brand.launched === true;
+  const launched = LAUNCHED;
 
   require('./release-note').assertInStep();
 
@@ -256,7 +256,7 @@ async function main() {
   // For search engines and AI crawlers, pointed at wherever this build lands.
   for (const extra of ['robots.txt', 'sitemap.xml', 'llms.txt']) {
     const from = path.join(WEB, extra);
-    if (fs.existsSync(from)) fs.writeFileSync(path.join(OUT, extra), fs.readFileSync(from, 'utf8').split(brand.origin).join(origin));
+    if (fs.existsSync(from)) fs.writeFileSync(path.join(OUT, extra), brand.toSite(fs.readFileSync(from, 'utf8'), origin));
   }
   // GitHub Pages otherwise treats leading-underscore paths as Jekyll sources.
   fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
@@ -285,7 +285,7 @@ async function main() {
     if (!fs.existsSync(file)) continue;
     let html = expandIncludes(file);
     // Absolute brand URLs (og:url, og:image) point wherever this build lands.
-    if (origin !== brand.origin) html = html.split(brand.origin).join(origin);
+    html = brand.toSite(html, origin);
     html = rewriteLinks(html, origin, launched);
     if (!launched) html = prelaunch(html);
 

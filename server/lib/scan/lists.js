@@ -282,8 +282,7 @@ const DEFAULT_ALLOWLIST = [
   'nytimes.com', 'bbc.co.uk', 'bbc.com', 'cnn.com', 'theguardian.com', 'imdb.com', 'spotify.com',
   'dropbox.com', 'zoom.us', 'slack.com', 'notion.so', 'figma.com', 'stripe.com',
   'cloudflare.com', 'mozilla.org', 'w3.org', 'npmjs.com', 'python.org', 'nodejs.org',
-  'developer.mozilla.org', 'gov.uk', 'usa.gov', 'irs.gov', 'nhs.uk', 'who.int', 'europa.eu',
-  'usesentinel.technology'
+  'developer.mozilla.org', 'gov.uk', 'usa.gov', 'irs.gov', 'nhs.uk', 'who.int', 'europa.eu'
 ];
 
 // Seed threat data so every mask works on day one, before feeds are refreshed.

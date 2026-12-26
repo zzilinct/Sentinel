@@ -9,8 +9,9 @@ Two set-ups matter:
 - **Windows app (default).** The app starts its own copy of the Sentinel server on `127.0.0.1` (ports 47821 to
   47825). The app window, live scanning, download protection and a paired companion all talk to that copy. Anything
   that goes to it stays on the computer. Only the requests marked "internet" below leave it.
-- **Hosted service** (`www.usesentinel.technology`, not live yet). The web app, and a companion that is not paired
-  with the Windows app, talk to Sentinel's servers instead.
+- **Hosted service** (not live yet; `launched` in `brand.json`). Once it is, the web app, and a companion that is not
+  paired with the Windows app, talk to Sentinel's servers instead. Until then such a companion has no server at all:
+  it checks with what is on the device and asks nobody.
 
 ## 1. Requests that leave the computer: Windows app
 
@@ -61,7 +62,7 @@ reports or analytics. There are none of the last two. The app never opens a susp
 
 | What is sent | Where | Why | When | Can it be turned off |
 |---|---|---|---|---|
-| The site and path of each page you open. The part after `?` only when local signs say the site may not be what it seems (a raw IP, a punycode name, a name and password in the address, another address in the query, or an earlier flagged verdict for the site), never from a private window. The part after `#` never (`sendable()` and `looksOff()` in `extension/src/background.js`) | Your scanner: the Windows app on `127.0.0.1` once paired, otherwise Sentinel's servers | Check the page | Signed in, live scanning on | Live scanning switch in the companion |
+| The site and path of each page you open. The part after `?` only when local signs say the site may not be what it seems (a raw IP, a punycode name, a name and password in the address, another address in the query, or an earlier flagged verdict for the site), never from a private window. The part after `#` never (`sendable()` and `looksOff()` in `extension/src/background.js`) | Your scanner: the Windows app on `127.0.0.1` once paired; before that, nobody (Sentinel's servers once they are live) | Check the page | Signed in, live scanning on | Live scanning switch in the companion |
 | The addresses of search results, links in web chats, a link your pointer rests on, trimmed the same way. For the link your pointer rests on, also the words shown on that link (up to 120 characters), never from a private window | Your scanner | Marks beside them; a link whose words name a different site gets a warning | Signed in, live scanning on | Live scanning switch |
 | For a page whose address already looks suspect (on a free hosting service, or scored 8 or more), after it has loaded: four facts read on your computer, namely whether the page has a password box, whether the form holding it sends it to another site, whether the page is one window-sized frame, and the name of the protected brand its title says (one of Sentinel's own list of company names, or none). Only when the page shows at least one of them, never from a private window | Your scanner | A page that asks for a password under another company's name on a free service gets a warning; the server never opens the page | Signed in, live scanning on | Live scanning switch |
 | `mode: fast` or `mode: delicate` | Your scanner | Which checks to run | Every check | Fast is the default; Delicate is a choice in Settings |
@@ -179,7 +180,7 @@ table and the tables above say where it goes.
 | `desktop/src/updater.js` | `check` | `autoUpdater.checkForUpdates` | `(none)` | GitHub Releases: update checks, every 2 hours |
 | `extension/src/background.js` | `appLook` | `fetch` | `${APP_ORIGIN}/api/v1/look` | 127.0.0.1:47821, the Windows app (the look, and whether the app is here for the companion's sign-in links) |
 | `extension/src/lib/device.js` | `refreshList` | `fetch` | `listUrl` | `raw.githubusercontent.com`: the public threat list file, hourly, only whether it changed (the companion keeps the file in the browser's cache) |
-| `extension/src/lib/api.js` | `apiFetch` | `fetch` | `${apiBase}${path}` | The companion's scanner: 127.0.0.1 paired, or Sentinel's servers |
+| `extension/src/lib/api.js` | `apiFetch` | `fetch` | `${apiBase}${path}` | The companion's scanner: 127.0.0.1 once paired; none before that until Sentinel's servers are live |
 | `server/lib/auth.js` | `googleExchange` | `fetch` | `https://oauth2.googleapis.com/token` | Google (only "Continue with Google") |
 | `server/lib/mailer.js` | `send` | `fetch` | `https://api.resend.com/emails` | Resend (hosted account emails) |
 | `server/lib/models.js` | `refresh` | `fetch` | `https://api.github.com/repos/` | GitHub API: releases list, at most every 6 hours |

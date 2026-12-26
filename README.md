@@ -1,7 +1,7 @@
 # Sentinel
 
 **Unmask the internet.** Real-time scam, virus and malware protection for search results, email and downloads.
-Brand domain: **[www.usesentinel.technology](https://www.usesentinel.technology)** (configured in [brand.json](brand.json)).
+Website: **[zzilinct.github.io/Sentinel](https://zzilinct.github.io/Sentinel/)** (`site` in [brand.json](brand.json)). The planned domain in that file is not Sentinel's yet: nothing shipped trusts, asks or links it until `launched` is true.
 
 Sentinel marks risky links with three masks, each coloured by severity:
 
@@ -411,7 +411,7 @@ What was deliberately not done: no confirmed-malicious URL was fetched, no malwa
 
 ## Known limits
 
-- **No hosted server until launch.** The desktop app runs its own copy; the static site cannot sign people up. `brand.json` drives the origin the extension and hosted app will talk to once `www.usesentinel.technology` resolves.
+- **No hosted server until launch.** The desktop app runs its own copy; the static site cannot sign people up. The add-on has no server until it is paired with the app. Once Sentinel owns its domain and the server answers there, set `launched` to true in `brand.json`, then run `node scripts/build-extension.js`.
 - **No payment processing yet.** Production defaults to `BILLING_MODE=disabled` (upgrade buttons explain plans are coming). Stripe or similar must be added before charging.
 - **The desktop app does not research.** Its embedded server runs with `RESEARCH_ENABLED=0`, so a person's computer never opens a suspicious page; scans say so in place of the research section. Research needs the hosted service.
 - **Email verification needs a mail provider.** Without `RESEND_API_KEY` the server records the account and tells the person verification is unavailable; it never pretends to have sent anything.

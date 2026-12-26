@@ -99,7 +99,7 @@ function worker({ tabs = {} } = {}) {
   const rules = [];
   const ext = {
     runtime: { id: 'me', getURL: (p) => `chrome-extension://me/${p}`, getManifest: () => ({ content_scripts: [], version: '1' }), onMessage: listener('message'), onMessageExternal: listener('external'), onInstalled: listener('installed'), onStartup: listener('startup'), lastError: null },
-    storage: { local: area(store), session: area(session), sync: { get: async (d) => ({ ...d }), set: async () => {} }, onChanged: listener('changed') },
+    storage: { local: area(store), session: area(session), sync: { get: async () => ({ apiBase: 'http://127.0.0.1:47821' }), set: async () => {} }, onChanged: listener('changed') },
     tabs: {
       // A page answers the question when its content script is there (an ordinary web page).
       sendMessage: async (tabId, msg, opts) => { sent.push({ tabId, msg, opts }); return msg.type === 'sentinel:typed-ask' && /^https?:/.test((tabs[tabId] || {}).url || '') ? { shown: true } : undefined; },

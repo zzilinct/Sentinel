@@ -17,7 +17,7 @@ if (fs.existsSync(envPath) && process.env.NODE_ENV !== 'test') {
   }
 }
 
-const brand = JSON.parse(fs.readFileSync(path.join(root, 'brand.json'), 'utf8'));
+const brand = require('./lib/brand');
 const env = process.env.NODE_ENV || 'development';
 const isProd = env === 'production';
 const isTest = env === 'test';
@@ -38,7 +38,8 @@ if (!secret) {
 }
 if (isProd && secret.length < 32) throw new Error('SESSION_SECRET must be at least 32 characters');
 
-const publicOrigin = (process.env.PUBLIC_ORIGIN || (isProd ? brand.origin : `http://localhost:${port}`)).replace(/\/$/, '');
+// Sign-in and password-reset links lead to publicOrigin, so it is never the planned domain before that is Sentinel's.
+const publicOrigin = (process.env.PUBLIC_ORIGIN || (isProd && brand.launched ? brand.origin : `http://localhost:${port}`)).replace(/\/$/, '');
 
 function resolveDbPath() {
   if (isTest) return ':memory:';
@@ -87,9 +88,9 @@ module.exports = {
   researchAllowPrivate: isTest && process.env.RESEARCH_ALLOW_PRIVATE === '1',
   trustProxy: process.env.TRUST_PROXY === '1',
   // Whether this server can actually deliver email. Development prints messages
-  // to the console; production needs a provider key. The self-contained desktop
+  // to the console; production needs a provider key and an address to send from (MAIL_FROM, or the brand's own once launched). The self-contained desktop
   // app has neither, and says so instead of pretending a message was sent.
-  mailConfigured: Boolean(process.env.RESEND_API_KEY) || !isProd,
+  mailConfigured: Boolean(process.env.RESEND_API_KEY && (process.env.MAIL_FROM || brand.launched)) || !isProd,
   sessionTtlMs: 30 * 24 * 60 * 60 * 1000,
   webDir: path.join(root, 'web')
 };

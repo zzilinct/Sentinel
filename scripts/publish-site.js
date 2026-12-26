@@ -69,7 +69,7 @@ function main() {
   git(clone, 'add', '-A');
   if (!git(clone, 'status', '--porcelain')) { console.log('  nothing to publish: the site is already current'); return; }
 
-  git(clone, '-c', 'user.name=Sentinel publish', '-c', 'user.email=publish@usesentinel.technology',
+  git(clone, '-c', 'user.name=Sentinel publish', '-c', 'user.email=publish@sentinel.invalid',
     'commit', '--quiet', '-m', `Publish site from zzilinct/Sentinel@${source}`);
   git(clone, 'push', '--quiet', 'origin', BRANCH);
   console.log(`  pushed to ${REPO}:${BRANCH} (source ${source})`);

@@ -9,7 +9,7 @@
  * Plans with delicate scanning (Pro and up) get a second, researched pass: masks
  * appear instantly from the checklist, then upgrade once research finishes.
  */
-import { ext, apiFetch, getSettings, setToken, siteUrl, wantsConnectTab, COLORS, ApiError, keepLook, warns, levelsFrom, OLD_LEVEL_KEYS, DEFAULTS, reach } from './lib/api.js';
+import { ext, apiFetch, getSettings, setToken, siteUrl, wantsConnectTab, COLORS, ApiError, keepLook, warns, levelsFrom, OLD_LEVEL_KEYS, DEFAULTS, reach, safeBase } from './lib/api.js';
 import { BRAND } from './lib/brand.js';
 import { listed, lookalike, linkSignal, listInfo } from './lib/engine.js';
 import { recallList, refreshList } from './lib/device.js';
@@ -18,6 +18,8 @@ const Store = globalThis.SentinelStore;
 import './lib/say.js';
 import { PRESETS, MIN_LENGTH, KEEP, bankDomain, newSalt, hashPassword, sameHash, homeAccount, guardedHere, hashesOf } from './lib/pwalarm.js';
 
+/** The Windows app on this computer. */
+const APP_ORIGIN = 'http://127.0.0.1:47821';
 const TTL = { quick: 15 * 60 * 1000, research: 60 * 60 * 1000 };
 const cache = new Map();                  // `${phase}|${url}` -> { verdict, at }
 let account = { signedIn: false, user: null, plan: null, usage: null, checkedAt: 0 };
@@ -208,8 +210,21 @@ async function syncIntel() {
 }
 const hostMap = (rows) => new Map(rows.map((r) => [r.host.replace(/^www\./, ''), r.threat]));
 
+/**
+ * A saved server address that may not be used (lib/api.js safeBase) is dropped. While Sentinel has no server of its own,
+ * a sign-in kept here can only have come from the Windows app, so it stays connected to that.
+ */
+async function dropOldServer() {
+  const { apiBase } = await Store.get(['apiBase']);
+  if (apiBase && safeBase(apiBase) === apiBase) return;
+  const { authToken } = await ext.storage.local.get('authToken');
+  if (authToken && !DEFAULTS.apiBase) await Store.set({ apiBase: APP_ORIGIN });
+  else if (apiBase) await Store.remove(['apiBase']);
+}
+
 /** What this worker knew before it was stopped. Everything that reads the account or the list waits for this. */
 async function recall() {
+  await dropOldServer().catch(() => { /* never used meanwhile (safeBase); tried again at the next start */ });
   const stored = await ext.storage.local.get(['account', 'live', 'intel']);
   if (stored.account) account = { ...stored.account, checkedAt: 0 };
   if (stored.live) live = stored.live;
@@ -400,7 +415,7 @@ async function onNavigate(details) {
   if (!settings.enabled || (blocked && blocked !== 'signed_out')) return;
   // Sentinel's own site is never judged as a visit: its check page carries the address being checked in ?url=, and
   // a look-alike sign-in there reads as a forwarded one (U62). A local copy is not on the verified list to stop that.
-  if (new URL(details.url).origin === new URL(settings.apiBase).origin) return;
+  if (settings.apiBase && new URL(details.url).origin === new URL(settings.apiBase).origin) return;
 
   const tab = await ext.tabs.get(details.tabId).catch(() => null);
   const isPrivate = !tab || Boolean(tab.incognito);
@@ -821,7 +836,6 @@ async function pageHash(url) {
 }
 
 /** The Windows app on this computer, asked for its look: its answer in a moment, or null without the app. */
-const APP_ORIGIN = 'http://127.0.0.1:47821';
 async function appLook() {
   try {
     const res = await fetch(`${APP_ORIGIN}/api/v1/look`, { credentials: 'omit', signal: AbortSignal.timeout(1500) });
@@ -1101,7 +1115,7 @@ ext.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 if (ext.runtime.onMessageExternal) ext.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
   const origin = sender.origin || (sender.url ? new URL(sender.url).origin : '');
   getSettings().then(async (settings) => {
-    if (origin !== new URL(settings.apiBase).origin) { sendResponse({ ok: false }); return; }
+    if (!settings.apiBase || origin !== new URL(settings.apiBase).origin) { sendResponse({ ok: false }); return; }
     if (msg && msg.type === 'sentinel:ping') {
       sendResponse({ ok: true, version: ext.runtime.getManifest().version, signedIn: account.signedIn });
       return;

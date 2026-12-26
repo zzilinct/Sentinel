@@ -51,7 +51,7 @@ function isExtensionOrigin(origin) {
 
 function allowedOrigin(origin) {
   if (!origin) return false;
-  if (origin === config.publicOrigin || origin === config.brand.origin) return true;
+  if (origin === config.publicOrigin || (config.brand.launched && origin === config.brand.origin)) return true;
   if (isExtensionOrigin(origin)) return true;
   if (!config.isProd && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
   return false;
