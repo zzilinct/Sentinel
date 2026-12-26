@@ -1316,34 +1316,23 @@ async function takeMenuFile() {
   return { name, size: stat.size, data: await fs.promises.readFile(m.file) };
 }
 /**
- * The file is checked by download protection's on-device scanner. Signed out, without the known-threat lookup (that
- * asks the account). Windows uses its configured antimalware provider.
+ * The file is checked by download protection's on-device scanner and compared with the list of known harmful files on
+ * this computer, signed in or not (scanmenu.look). Windows uses its configured antimalware provider.
  * The log says only the verdict, never the file.
  */
-let menuResultFile = null;     // the file the result window is about, for "Sign in for a deeper check"
 async function scanHere(file) {
-  const fs = require('fs');
   const signedIn = Boolean(store.getSecret('token'));
   appLog(`right-click menu: a file was checked on this computer (signed ${signedIn ? 'in' : 'out'})`);
-  let size = 0;
-  let report = null;
-  let summary;
-  let asked = false;     // the file's hash did reach the list of known threats
-  try {
-    const stat = await fs.promises.stat(file);
-    size = stat.size;
-    if (!stat.isFile()) throw new Error('not a file');
-    const sha256 = await downloads.hashStream(file);
-    ({ report, summary, asked } = await downloads.assess(file, stat, sha256, {
-      api: signedIn ? apiCall : null, embedded, systemScan: windowsScan.check
-    }));
-  } catch (failure) { summary = downloads.summarize(null, null, { failure }); }
+  // Started by this very right-click, the scanner that holds the list is still coming up: it is waited for, briefly. One
+  // that did not come up answers nothing, and the result says the file was not compared.
+  await new Promise((r) => setImmediate(r));
+  for (const until = Date.now() + 8000; booting && Date.now() < until;) await new Promise((r) => setTimeout(r, 100));
+  const { size, report, summary, asked } = await scanmenu.look(file, { signedIn, embedded: embedded || !ORIGIN, api: apiCall, systemScan: windowsScan.check });
   appLog(`right-click menu: ${summary.label}`);
-  menuResultFile = file;
-  const query = { ...scanmenu.offlineResult(file, size, summary, report), account: signedIn ? '1' : '', asked: asked ? '1' : '', ...lookQuery() };
+  const query = { ...scanmenu.offlineResult(file, size, summary, report), asked: asked ? '1' : '', ...lookQuery() };
   if (!menuWin || menuWin.isDestroyed()) {
     menuWin = cardWindow();
-    menuWin.on('closed', () => { menuWin = null; menuResultFile = null; });
+    menuWin.on('closed', () => { menuWin = null; });
     menuWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     menuWin.webContents.on('will-navigate', (e) => e.preventDefault());
     // As tall as the answer, in the middle of the screen. Asked for with a right-click, so it comes to the front with
@@ -1357,14 +1346,9 @@ async function scanHere(file) {
   menuWin.loadFile(path.join(__dirname, 'pages', 'filescan.html'), { query });
   if (menuWin.isVisible()) { menuWin.moveTop(); menuWin.focus(); }
 }
-/** The result window's buttons. "Sign in" hands the file to the app's account scan, the way a signed-in right-click does. */
-function menuResultAction(action) {
-  const file = menuResultFile;
+/** The result window's button: Done. */
+function menuResultAction() {
   if (menuWin && !menuWin.isDestroyed()) menuWin.close();
-  if (action === 'signin' && file) {
-    menuFile = { file, at: Date.now() };
-    showWindow('/app/threats');
-  }
   return { ok: true };
 }
 
@@ -2082,7 +2066,7 @@ function registerBridge() {
     return { ok: true };
   });
   handle('sentinel:guard-action', (action, arg) => guardAction(String(action), String(arg || '')), trustedLocal);
-  handle('sentinel:menu-result-action', (action) => menuResultAction(String(action)), trustedLocal);
+  handle('sentinel:menu-result-action', () => menuResultAction(), trustedLocal);
   // The call check answered "Hang up" (only that, never what was ticked): a sign for the pay pause.
   handle('sentinel:call-hangup', () => { pause.sign('call'); return { ok: true }; });
 }

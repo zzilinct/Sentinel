@@ -16,8 +16,6 @@
     const where = document.getElementById('where');
     if (q.get('asked') === '1') where.textContent = 'The file stayed on this computer. Only its fingerprint was compared with the list of known harmful files.';
     else if (why && badge !== 'green') where.textContent = 'Nothing about the file left this computer.';
-    // Signing in compares the file with the list, when there is one. Signed in already, or with nothing to compare, it cannot help.
-    if (q.get('account') === '1' || badge === 'none') { document.getElementById('deeper').hidden = true; document.getElementById('signin').hidden = true; }
     if (badge === 'green') {
       lead.textContent = ['Sentinel found nothing harmful in this file.', why].filter(Boolean).join(' ');
     } else if (why) {
@@ -35,6 +33,5 @@
       ul.appendChild(li);
     }
     document.getElementById('close').onclick = () => window.sentinelDesktop.menuResultAction('close');
-    document.getElementById('signin').onclick = () => window.sentinelDesktop.menuResultAction('signin');
     document.getElementById('close').focus();
   
