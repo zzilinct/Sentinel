@@ -655,7 +655,6 @@
   function kick() { if (!raf) { frameAt = performance.now() - 8; raf = requestAnimationFrame(frame); } }
   function onPixels(p) {
     var now = performance.now(), t = here(p.t);
-    if (clip && typeof p.top === 'number') setClip({ top: p.top, bottom: clip.bottom });   // the bar came, went or grew
     // Pixels that moved with nothing behind them yet (a page repainting in place looks like a scroll; so does the
     // keyboard), or further than they can say: the marks step aside, and come back on the browser's word or the
     // reader's settle.
@@ -758,7 +757,8 @@
   function setClip(c) {
     if (c ? clip && c.top === clip.top && c.bottom === clip.bottom : !clip) return;
     clip = c || null;
-    document.documentElement.style.setProperty('--clip', c ? 'inset(' + Math.max(0, snap(c.top)) + 'px 0 ' + Math.max(0, snap(window.innerHeight - c.bottom)) + 'px 0)' : 'none');
+    // One pixel under the bar's edge: a mark's round top once showed on the last row of the bar for 32 ms (run 52019548485).
+    document.documentElement.style.setProperty('--clip', c ? 'inset(' + (snap(c.top) > 0 ? snap(c.top) + 1 : 0) + 'px 0 ' + Math.max(0, snap(window.innerHeight - c.bottom)) + 'px 0)' : 'none');
   }
   function shows(y) { return !clip || (y >= clip.top && y <= clip.bottom); }
   // A message counts once its row shows, and so does a result that was read before it was in view.
@@ -797,7 +797,10 @@
   });
   api.on('overlay:grab', function (p) { if (current.length && p) onGrab(p); });
   api.on('overlay:wheel', function (p) { if (current.length && p) onWheel(p); });
-  api.on('overlay:px', function (p) { if (current.length && p && typeof p.p === 'number') onPixels(p); });
+  api.on('overlay:px', function (p) {
+    if (p && clip && typeof p.top === 'number') setClip({ top: p.top, bottom: clip.bottom });   // the bar came, went or grew; told alone too
+    if (current.length && p && typeof p.p === 'number') onPixels(p);
+  });
   // Before you pay: the words come from the scanner (plain text), or null when the page in front is not such a checkout.
   api.on('overlay:pay', function (p) {
     document.getElementById('payText').textContent = p && p.text ? String(p.text) : '';

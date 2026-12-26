@@ -94,14 +94,20 @@ public static class SW {
   public static bool OnTop(IntPtr browser, int x, int y) { PT p; p.X = x; p.Y = y; IntPtr w = WindowFromPhysicalPoint(p); return w != IntPtr.Zero && Owner(w) == browser; }
   // Put the overlay directly above the browser, and no higher: whatever is already above the browser (its menus,
   // another program's window, a notification) stays above the overlay. Does nothing when it is already above.
+  // A press of a mouse button lifts the browser over the overlay, and the reader comes by here once a round: the marks were
+  // gone for 31 to 527 ms at the start of every drag of the scrollbar. So the look at the pixels asks again (Again).
+  static IntPtr lastOverlay, lastBrowser;
+  public static void Again() { Above(lastOverlay, lastBrowser); }
   public static bool Above(IntPtr overlay, IntPtr browser) {
+    lastOverlay = overlay; lastBrowser = browser;
     if (overlay == IntPtr.Zero || browser == IntPtr.Zero) return false;
     IntPtr w = GetWindow(browser, 3);
     for (int n = 0; w != IntPtr.Zero && n < 400; n++) { if (w == overlay) return false; w = GetWindow(w, 3); }
     IntPtr prev = GetWindow(browser, 3);
     // Below a topmost window would make the overlay topmost too: then it goes to the top of the ordinary windows.
     IntPtr after = (prev == IntPtr.Zero || (GetWindowLong(prev, -20) & 0x8) != 0) ? IntPtr.Zero : prev;
-    return SetWindowPos(overlay, after, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200);
+    // 0x4000: asked, not waited for. The overlay's own program may be busy, and the pixels are looked at by this thread.
+    return SetWindowPos(overlay, after, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200 | 0x4000);
   }
   // Where the pointer is, in the same screen pixels UI Automation uses (hover a link: the link under it).
   [StructLayout(LayoutKind.Sequential)] public struct PT { public int X; public int Y; }
@@ -197,6 +203,7 @@ public class Wheel : System.Windows.Forms.NativeWindow {
     if (!pulling && (!down || !OnBar(p.X, p.Y))) return;
     // A fast mouse reports a thousand times a second: every 4 ms is plenty.
     if (pulling && down && (p.X == pullX && p.Y == pullY || now - pullAt < System.Diagnostics.Stopwatch.Frequency / 250)) return;
+    if (pulling && p.Y < pullY) Glide.Up();
     pulling = down; pullX = p.X; pullY = p.Y; pullAt = now;
     Console.Out.WriteLine("{\"grab\":[" + p.X + "," + p.Y + "],\"t\":" + SW.Now() + (down ? "" : ",\"up\":1") + "}"); Console.Out.Flush();
   }
@@ -223,6 +230,7 @@ public class Wheel : System.Windows.Forms.NativeWindow {
               short delta = Marshal.ReadInt16(buf, (int)header + 6);
               LastWheel = Environment.TickCount;
               Glide.Poke(700);
+              if (delta > 0) Glide.Up();
               Console.Out.WriteLine("{\"wheel\":" + delta + ",\"t\":" + SW.Now() + "}");
               Console.Out.Flush();
             }
@@ -277,7 +285,7 @@ public class Glide {
   static int total;
   public static int Total { get { return System.Threading.Thread.VolatileRead(ref total); } }
   public static volatile int LastMove = Environment.TickCount - 1000;
-  public static void Right(int p) { word = wordWas = p; fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; jumps = 0; }
+  public static void Right(int p) { if (p > Total + 2) Up(); word = wordWas = p; fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; jumps = 0; }
   // Nobody has touched the mouse or keyboard for a while and the page has not moved (the reader decides): nothing can
   // scroll it, so the band is looked at once a second. A wheel turning (Poke) wakes the look at once.
   public static volatile bool Quiet;
@@ -319,7 +327,41 @@ public class Glide {
   // moved yet to tell it by, or when it is not to be learned (a message list has its own box). A bar that comes or grows
   // counts at once; one that goes, when two copies in a row say so: a mark a frame late is better than one over the bar.
   static volatile int bar = -1; static int less; static volatile bool learn;
-  public static int Top { get { int b = bar; return learn && b >= 0 ? atY + b : -1; } }
+  public static int Top { get { int b = bar, k = keep; return !learn || b < 0 && k <= atY ? -1 : Math.Max(atY + Math.Max(b, 0), k); } }
+  // Nothing of ours over the bar: what is told above comes a picture or two after the bar does, and says no bar while one
+  // slides away or a header scrolls up to where it sticks (8 to 20 pictures a glue run with marks over the search box).
+  // So the marks are cut at once where the bar can be, and let up again late. keep: that edge, a row of the screen.
+  // stays: the edge of the tallest bar that has stood while this page moved. lowAt: since when the pixels tell less.
+  static volatile int keep, stays, lowAt; static int told, headAt; static volatile bool upSeen;
+  // A bar slides away in 200 ms (the glue page's, as most), and the first picture of that is told at once.
+  const int LATE = 300;
+  // The page is going up, or a wheel says it will: a bar that hides on the way down comes back now, over the results.
+  // Once for each way up: where none came, the marks under its place are not taken away again at the next notch.
+  public static void Up() {
+    if (upSeen || !learn || stays <= atY) return;
+    upSeen = true;
+    if (keep >= stays) return;
+    int was = Top; keep = stays; lowAt = Environment.TickCount | 1; SayTop(was);
+  }
+  // Told by the browser at rest: the bar ends here, or there is none on the screen (0).
+  // Said at once: the read that found it says nothing where the results stand as before, and the first pixels of the next
+  // scroll were not cut (2 pictures in run 52022376772, 1 in 52022415283).
+  public static void Rests(int bottom) { int was = Top; keep = bottom; lowAt = 0; headAt = Total; SayTop(was); }
+  static void Hold(int rows) {
+    int row = atY + rows;
+    // It stood twice at the same height, or as tall as the page's own header.
+    if (rows > 0 && row > stays && (rows == told || Math.Abs(row - whole) <= 8)) stays = row;
+    told = rows;
+    if (stays > atY && row >= stays - 8) { keep = stays; lowAt = 0; upSeen = false; }
+    else if (keep > atY && lowAt == 0) lowAt = Environment.TickCount | 1;
+  }
+  // At every look: has less been told for long enough? A header nobody has seen stick yet can still do so until the page
+  // has gone its whole height.
+  static void LetUp() {
+    if (lowAt == 0 || Environment.TickCount - lowAt < LATE || stays <= atY && headAt - Total < keep - atY) return;
+    int was = Top; keep = 0; lowAt = 0; SayTop(was);
+  }
+  static void SayTop(int was) { if (Top != was) { Console.Out.WriteLine("{\"px\":{\"top\":" + Math.Max(Top, atY) + "}}"); Console.Out.Flush(); } }
   // A bar that comes back slides in over several pictures. It counts as whole from the first of them: taken only as far as
   // it had come, a mark lay on it all the way in (9 pictures of a scroll up in runs 51665663974 and 51665674131).
   // Kept as a row of the screen: it is told before the band has its place, and counted from the band's top it came out as
@@ -328,12 +370,13 @@ public class Glide {
   // Told at every read of a page at rest: a header that shrinks to a bar as the page leaves its top is no taller than that
   // when it is next asked.
   public static void Whole(int bottom) { whole = bottom; }
-  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
+  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; lowAt = 0; told = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
   // up: the page is on its way up, which is when a bar comes back. On the way down the first look at a bar is only the first
   // look: Google's header is 139 px at the page's top and a bar of 73 px from the first notch on.
   public static void Learn(int rows, bool jumped, bool up) {
     if (holeBar && rows < hole1) rows = hole1;
     if (rows < 0 || rows < bar && jumped) return;
+    if (!jumped) Hold(rows);
     bool coming = up && rows >= was + 6;
     was = rows;
     int full = whole - atY;
@@ -498,12 +541,16 @@ public class Glide {
   // picture (or still of the last). They are not where the page went, but all of them went the same other way, which rows
   // of a bar that stands do not. In Firefox, 12 px down and 22 above it, a bar of 134 rows was told as 190 and marks beside
   // rows in full view went (run 51709820680). With no bar known yet it may be a header on its way to where it sticks.
+  // Once a bar has stood here (stays), a few such rows are enough: Firefox showed 36 px down above 24, on 5 rows that tell,
+  // a bar of 73 was told as 141, and the first result had no mark for 341 ms (run 52015326068). Of 13 bars told too tall
+  // that way in 18 runs, this finds 10. A page 1 or 2 px on, with rows that stood (k 0), is the same: the part not drawn yet.
   static bool Torn(int[] a, int[] b, int moved, int edge) {
-    int n = Math.Min(a.Length, b.Length), from = bar;
+    int n = Math.Min(a.Length, b.Length), from = bar, need = 12, of = 9;
+    if (stays > atY) { from = Math.Max(from, stays - atY); need = 5; of = 8; }
     if (moved <= 0 || from <= 0 || edge - from < 12) return false;
     long lo = long.MaxValue, hi = 0; for (int i = 0; i < n; i += 4) { lo = Math.Min(lo, b[i]); hi = Math.Max(hi, b[i]); }
     long near = 60 + (hi - lo) / 50;
-    for (int k = 1; k <= n / 4; k++) {
+    for (int k = need == 5 && moved <= 2 ? 0 : 1; k <= n / 4; k++) {
       if (k == moved) continue;
       int rows = 0, found = 0;
       // Only rows unlike the one above them tell one place from another.
@@ -511,7 +558,7 @@ public class Glide {
         if (Out(i) || Out(i - 1) || Out(i + k) || Math.Abs(b[i] - b[i - 1]) <= near) continue;
         rows++; if (Math.Abs(b[i] - a[i + k]) <= near) found++;
       }
-      if (rows >= 12 && found * 10 >= rows * 9) return true;
+      if (rows >= need && found * 10 >= rows * of) return true;
     }
     return false;
   }
@@ -529,6 +576,7 @@ public class Glide {
   public static void Look(int[] cur, int x, int y) {
     // Put right after a jump: what is compared from now on is the page as it stood since, not as it was before.
     if (fresh) { fresh = false; if (seen != null) { prev = seen; unsureAt = 0; } }
+    LetUp();
     int[] before = seen; seen = cur;
     if (before == null || before.Length != cur.Length || Diff(before, cur, 0, cur.Length) >= 40) Drawn = Environment.TickCount;
     if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; atX = x; atY = y; unsureAt = 0; jumps = 0; said = Old(); return; }
@@ -537,7 +585,7 @@ public class Glide {
     bool sure;
     int s = Shift(prev, cur, Math.Min(400, cur.Length / 2), out sure);
     if (sure) {
-      if (s != 0) Edge(prev, cur, s, false);
+      if (s != 0) { if (s < 0) Up(); else upSeen = false; Edge(prev, cur, s, false); }
       bool found = lost && unsureAt != 0;
       if (found) lost = false;
       prev = cur; unsureAt = 0; jumps = 0;
@@ -608,6 +656,7 @@ public class Glide {
         bool woken = Environment.TickCount - Until <= 0;
         if (woken && !fast) { timeBeginPeriod(1); fast = true; }
         if (!woken && fast) { timeEndPeriod(1); fast = false; }
+        if (woken) SW.Again();
         long t0 = clock.ElapsedMilliseconds;
         // Another place for the box: a new bitmap, which has nothing in it. What was seen goes on: a page that jumped at that
         // moment was taken for one that had stood there all along (Page Down 0.9 s after another, runs 51680939978 and
@@ -908,7 +957,7 @@ function BarBottom {
   $bar = Stands $script:barEl
   if ($bar -and $bar.Bottom -le $third) { $script:barLow = [int]$bar.Bottom }
   # The bar and the box in it both gone, and three looks found no other: this page has none now.
-  elseif (-not $bar -and -not $box -and $script:barTries -ge 3) { $script:barLow = 0 }
+  elseif (-not $bar -and -not $box -and $script:barTries -ge 3) { if ($script:barLow) { [Glide]::Rests(0) }; $script:barLow = 0 }
   if ($box) {
     if ($box.Bottom -gt $r.Top -and $box.Top -lt $r.Bottom) { [Glide]::Without([int][Math]::Floor($box.Top), [int][Math]::Ceiling($box.Bottom)) } else { [Glide]::Without(0, 0) }
   } elseif ($script:barLow -gt $r.Top) {
@@ -916,13 +965,31 @@ function BarBottom {
     # Marks under that bar are away: not until the next read of a quiet page, 30 s later. Three looks say whether it is gone.
     if ($script:barTries -lt 3) { $script:recheckAt = $tick + 450 }
   } else { [Glide]::Without(0, 0) }
-  if ($bar -and $bar.Bottom -gt $r.Top -and $bar.Bottom -le $third) { $low = [int]$bar.Bottom; [Glide]::Whole($low) }
+  if ($bar -and $bar.Bottom -gt $r.Top -and $bar.Bottom -le $third) { $low = [int]$bar.Bottom; [Glide]::Whole($low); [Glide]::Rests($low) }
+  elseif ($bar -and $bar.Bottom -le $r.Top) { [Glide]::Rests(0) }
   if ([Glide]::Trace) { [Glide]::Note("edge $([SW]::Now()) page $([int]$r.Top) box $(if ($box) { "$([int]$box.Top)-$([int]$box.Bottom)" }) bar $(if ($bar) { "$([int]$bar.Top)-$([int]$bar.Bottom)" }) low $low pixels $([Glide]::Top)") }
   return [Math]::Max($low, [Glide]::Top)
 }
 # What scrolls the message list: the nearest part of the page around a row that can scroll up and down.
 function Scroller($el) {
   try { for ($i = 0; $el -and $i -lt 15; $i++) { $sp = $null; if ($el.TryGetCurrentPattern([System.Windows.Automation.ScrollPattern]::Pattern, [ref]$sp) -and $sp.Current.VerticallyScrollable) { return $el }; $el = $walker.GetParent($el) } } catch { }
+  return $null
+}
+# The same where the browser names no scroller. Firefox says nothing about a list that scrolls in a box of its own: the
+# marks were cut by the rows, a row half under the toolbar gives its whole box, and they lay over the search box (24 and 32
+# pictures of five slow notches, runs 52019507360 and 52019548485); nor were rows read ahead. So: the nearest part of the
+# page around a row that is wholly in view, lower than the page, and holds something that reaches out of it.
+function Frame($el) {
+  try {
+    $in = $el.Current.BoundingRectangle
+    for ($i = 0; $i -lt 15; $i++) {
+      $el = $walker.GetParent($el); if (-not $el) { return $null }
+      $b = $el.Current.BoundingRectangle
+      if ([double]::IsInfinity($b.Height) -or $b.Height -lt 1) { continue }
+      if ($b.Height -ge 120 -and $b.Height -lt $r.Height - 20 -and $b.Top -ge $r.Top - 1 -and $b.Bottom -le $r.Bottom + 1 -and $in.Height -gt $b.Height -and ($in.Top -lt $b.Top - 1 -or $in.Bottom -gt $b.Bottom + 1)) { return $el }
+      if ($b.Height -gt $in.Height) { $in = $b }
+    }
+  } catch { }
   return $null
 }
 # How far the page (or list) can still go, in pixels: up and down from here. The marks never go past either end, so a
@@ -1443,7 +1510,7 @@ while ($true) {
     elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
       if ($rest) { [Glide]::Right($at) }
-      Write-Output (@{ links = @($list) + @($ahead); p = $at; rest = [int]$rest; covered = $covered; for = $url; ends = $ends; room = $room; clip = @{ top = $top; bottom = [int]$r.Bottom }; ms = [int]$sw.ElapsedMilliseconds; wheel = "$([Wheel]::Registered)/$([Wheel]::Seen)/$([Wheel]::Enabled)/$([Wheel]::Msgs)" } | ConvertTo-Json -Compress -Depth 4)
+      Write-Output (@{ links = @($list) + @($ahead); p = $at; rest = [int]$rest; covered = $covered; for = $url; ends = $ends; room = $room; clip = @{ top = [Math]::Max($top, [Glide]::Top); bottom = [int]$r.Bottom }; ms = [int]$sw.ElapsedMilliseconds; wheel = "$([Wheel]::Registered)/$([Wheel]::Seen)/$([Wheel]::Enabled)/$([Wheel]::Msgs)" } | ConvertTo-Json -Compress -Depth 4)
       # New positions: the anchor starts again from here. The page's own count goes on.
       $anchor = $firstEl; $anchorX = $fx; $anchorY = $fy; $anchorName = $fn; $lastDx = 0; $lastDy = 0; $readP = $at; $farEnds = $room; $ready = Ahead $ahead ([int]$r.Top) ([int]$r.Bottom)
       try { [Wheel]::Over([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) } catch { }
@@ -1498,6 +1565,7 @@ while ($true) {
     $room = $null; $box = $null
     if ($firstEl) {
       if (-not $scrollEl) { $scrollEl = Scroller $walker.GetParent($firstEl) }
+      if (-not $scrollEl) { $scrollEl = Frame $firstEl }
       if ($scrollEl) { try { $box = $scrollEl.Current.BoundingRectangle; $room = Room $scrollEl } catch { $scrollEl = $null; $box = $null } }
     }
     PlaceBar $scrollEl $box $room
