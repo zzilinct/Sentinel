@@ -386,15 +386,21 @@ public class Glide {
   // is where it has stood. Untold, the first pictures of a scroll from the page's top were not cut (run 52047020068).
   // But no lower than the bar the pixels show: of a header of 139 only 73 stick, and a result between the two had no mark for
   // as long as the page stood (2.3 to 5.2 s in five runs of five). What has stood is kept for the way up to the page's top.
+  // Nor lower than what was told twice in a row: the last copy of a scroll up can be torn, and nothing after it puts it right (a
+  // bar of 73 told as 120 and taken for one of 151 coming back: a result without its mark for 2.3 s, run 52185505731). Not where
+  // that was no bar at all: one still coming in as the page stops is told once.
+  static volatile int stood;
   public static void Astray() {
     if (stays <= atY) return;
     int was = Top;
+    if (stood > 0 && bar > stood) { bar = stood; less = 0; }
     keep = headEnd = bar > 0 ? Math.Min(stays, atY + bar) : stays; lowAt = 0; headAt = Total; restMove = LastMove; upSeen = false;
     SayTop(was);
   }
   static void Hold(int rows) {
     int row = atY + rows;
     // It stood twice at the same height, or as tall as the page's own header.
+    if (rows == told) stood = rows;
     if (rows > 0 && row > stays && (rows == told || Math.Abs(row - whole) <= 8)) stays = row;
     told = rows;
     if (stays > atY && row >= stays - 8) { keep = stays; lowAt = 0; upSeen = false; }
@@ -421,7 +427,7 @@ public class Glide {
   // Told at every read of a page at rest: a header that shrinks to a bar as the page leaves its top is no taller than that
   // when it is next asked.
   public static void Whole(int bottom) { whole = bottom; }
-  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; rested.Clear(); lastRest = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
+  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; stood = 0; rested.Clear(); lastRest = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
   // up: the page is on its way up, which is when a bar comes back. On the way down the first look at a bar is only the first
   // look: Google's header is 139 px at the page's top and a bar of 73 px from the first notch on.
   public static void Learn(int rows, bool jumped, bool up) {
