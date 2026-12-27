@@ -43,7 +43,7 @@ function run(draw, opts) {
   return judge(frames, 60 * STEP + 1000, kinds, rest);
 }
 const failed = (r) => verdicts([{ page: 'p', name: 'm', r }]).map((l, i) => (l.startsWith('FAIL') ? i : -1)).filter((i) => i >= 0);
-const [, ERROR, AGAINST, WRONG, GONE, OVER, REMOVED, LATE] = [0, 1, 2, 3, 4, 5, 6, 7];
+const [, ERROR, AGAINST, WRONG, GONE, OVER, REMOVED, LATE, BARE] = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 
 test('a picture reads back as it was drawn', () => {
   const f = readFrame(picture(30), W, H, page);
@@ -103,17 +103,26 @@ test('a mark that jumps back while the page goes on fails', () => {
 test('new rows without a mark for long fail, however the recording ends', () => {
   const late = LIMITS.arrivalMs + 100;
   const first = (n) => { for (let i = 0; i < 60; i++) if (BAR + n * 40 + 20 - where(i) < H - 14) return i; return 60; };
-  assert.deepEqual(failed(run((n, y, i) => ((i - first(n)) * STEP < late && first(n) > 0 ? null : y))), [LATE]);
+  assert.deepEqual(failed(run((n, y, i) => ((i - first(n)) * STEP < late && first(n) > 0 ? null : y))), [LATE, BARE], 'the last of them stay so on the recording\'s last picture');
   const never = run((n, y) => (n === 20 ? null : y));
-  assert.deepEqual(failed(never), [LATE]);
+  assert.deepEqual(failed(never), [LATE, BARE]);
   assert.equal(never.never, 1);
+});
+
+test('a row in full view without its mark for a second after a scroll has ended fails, a scam told apart', () => {
+  assert.deepEqual(failed(run((n, y) => (n === 22 ? null : y))), [LATE, BARE]);
+  const scams = run((n, y) => (n === 22 ? null : y)).bare, honest = run((n, y) => (n === 20 ? null : y)).bare;
+  assert.deepEqual([scams.scams.some((ms) => ms > 1200), scams.rows.some(Boolean), honest.scams.some(Boolean), honest.rows.some((ms) => ms > 1200)], [true, false, false, true]);
+  // Marked while the page moved, and let go when it stood.
+  assert.deepEqual(failed(run((n, y, i) => (n === 18 && i >= 45 ? null : y))), [GONE, BARE]);
+  assert.deepEqual([...run().bare.scams, ...run().bare.rows].filter(Boolean), []);
 });
 
 test('a recording that proves nothing is a failure, not a pass', () => {
   assert.equal(judge([{ i: 0, t: 0, f: null }], 100, new Map(), {}).problem, 'the page was never seen');
   const still = [0, 1].map((i) => ({ i, t: i * STEP, f: readFrame(picture(0), W, H, page) }));
   assert.equal(judge(still, 100, new Map(), {}).problem, 'the page did not move');
-  assert.deepEqual(failed(run(() => null)), [0, 1, 2, 3, 4, 5, 6, 7], 'no marks at all: nothing passes');
+  assert.deepEqual(failed(run(() => null)), [0, 1, 2, 3, 4, 5, 6, 7, 8], 'no marks at all: nothing passes');
 });
 
 test('a recording on disk is judged end to end, with its contact sheet', (t) => {
