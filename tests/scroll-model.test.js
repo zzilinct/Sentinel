@@ -53,17 +53,27 @@ test('scrolling by wheel, the marks stay with the page and never turn back', () 
 });
 
 test('Firefox has a curve of its own: the marks stay with its page at 60 and at 144 pictures a second', () => {
-  const off = (browser, frame, notches) => {
-    const m = ScrollModel({ browser }), page = firefox(notches, -114, 34), end = notches[notches.length - 1] + 900;
+  const off = (browser, frame, notches, late) => {
+    const m = ScrollModel({ browser }), page = firefox(notches, -114, late), end = notches[notches.length - 1] + 900;
     let rows;
+    // How late the page follows is learned from the first scrolls.
     for (let i = 0; i < 3; i++) { m.jump(0); rows = scroll(m, page, { notches, px: -114, look: 32, end, from: i * 1e5, frame }); assert.equal(back(rows), 0, 'turned back'); }
     assert.equal(rows[rows.length - 1].drawn, -114 * notches.length);
     return middle(errors(rows));
   };
   for (const frame of [1000 / 60, 1000 / 144]) for (const [name, notches, most] of [['one notch', [10], 2], ['slow', every(4, 500), 2], ['quick', every(4, 150), 2.5], ['fast', every(14, 45), 8]]) {
-    const own = off('firefox', frame, notches);
-    assert.ok(own <= most, `${name}, ${frame.toFixed(1)} ms a picture: ${own.toFixed(1)} px off in the middle case`);
+    for (const late of [34, 66]) {
+      const own = off('firefox', frame, notches, late);
+      assert.ok(own <= most, `${name}, ${late} ms after the wheel, ${frame.toFixed(1)} ms a picture: ${own.toFixed(1)} px off in the middle case`);
+    }
   }
+});
+
+test('Firefox shows the first notch of a scroll late: the marks do not leave before its page', () => {
+  const m = ScrollModel({ browser: 'firefox' }), notches = every(3, 700);
+  const rows = scroll(m, firefox(notches, -114, 66), { notches, px: -114, look: 32, end: 2600 });
+  const ahead = Math.max(...rows.map((r) => r.page - r.drawn));
+  assert.ok(ahead <= 16, `${ahead.toFixed(0)} px ahead (25 to 60 in runs 52034895320 and 52029110534)`);
 });
 
 test('how far a notch goes is learned for each page and browser, from its first scroll', () => {
@@ -107,12 +117,12 @@ test('a wheel set to other lines is followed after two scrolls, one odd scroll n
 
 test('the overlay follows each browser on its own curve', () => {
   const at = (...browsers) => {
-    const o = overlaySandbox();
+    const o = overlaySandbox(), last = browsers[browsers.length - 1] === 'msedge' ? 80 : 118;
     for (const browser of browsers) o.send('overlay:watching', { browser });
     o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }], ends: '11' });
-    return o.run(80, (t) => { if (t === 16) o.send('overlay:wheel', { delta: -120, t }); }).pop();
+    return o.run(last, (t) => { if (t === 16) o.send('overlay:wheel', { delta: -120, t }); }).pop();
   };
-  // 57 ms into a notch of 100 px: Firefox is off at once, Chromium eases in.
+  // As far into a notch of 100 px, which Firefox shows 38 ms later: it is off at once, Chromium eases in.
   assert.ok(at('firefox') < at('msedge') - 10, `${at('firefox')} and ${at('msedge')}`);
   assert.equal(at('librewolf'), at('firefox'));
   assert.equal(at('firefox', 'msedge'), at('msedge'));

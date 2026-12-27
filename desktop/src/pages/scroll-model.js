@@ -23,7 +23,9 @@
   // Firefox's (layout/generic/ScrollAnimationBezierPhysics.cpp, with the preferences it comes with): off at once and slowly
   // to its end; as long as twice the notches are apart, over the last three, 50 to 200 ms; a new notch starts it afresh from
   // where it is, at the speed it has.
-  var FIREFOX = { least: 50, most: 200, start: 0.25, end: 0.6 };
+  // late: a page that stood shows its first notch this long after the wheel turned, by the copies: 64 to 76 ms in eight of ten
+  // scrolls of nine runs (108 scrolls; Edge 27 to 56). Taken for 32, the marks were 25 to 60 px ahead of the page at its start.
+  var FIREFOX = { least: 50, most: 200, start: 0.25, end: 0.6, late: 70 };
   function geckos(name) { return name === 'firefox' || name === 'librewolf'; }
   function bezier(X1, y1, X2, x) {
     if (x <= 0) return 0;
@@ -56,6 +58,7 @@
     var lead = opts.lead === undefined ? LEAD : opts.lead;
     var delay = DELAY, jumps = Boolean(opts.jumps);
     var firefox = geckos(opts.browser), turns = null;   // turns: when the last three notches of this scroll came, for Firefox's curve
+    var late = FIREFOX.late;   // as last learned here
     var legs = [];        // the wheel's curve, in the time the notches turned
     var fix = 0, fixTo = 0;    // what the pixels add to the curve, and where that is going
     var seen = [];        // the last copies: [t, y]
@@ -153,14 +156,14 @@
       /** Which browser is followed: its own curve, and what was learned of the last one is not its. */
       browser: function (name) {
         if (firefox === geckos(name)) return;
-        firefox = !firefox; delay = DELAY; jumps = Boolean(opts.jumps);
+        firefox = !firefox; delay = DELAY; late = FIREFOX.late; jumps = Boolean(opts.jumps);
       },
       wheel: function (t, px, within) {
         // The copies are behind the page: until they show it standing, it goes on from where the last notch sends it, not
         // from the last copy (a notch back the other way ends in a few frames, and the next came up 65 px short).
         drag = null;
         var now = curve(t), v = 0, l = legs[legs.length - 1], going = l && (rolling(t) || !finished() && t < l.t + l.ms + SEEN_BY);
-        if (!going) { drop(); now = goal; first = { t: t, y: goal, px: 0, delay: delay }; } else v = curve(t) - curve(t - 1);
+        if (!going) { drop(); now = goal; if (firefox) delay = late; first = { t: t, y: goal, px: 0, delay: delay }; } else v = curve(t) - curve(t - 1);
         // The browser stops at the end of the page, so its curve ends there too.
         var aim = (going ? l.to : now) + px, to = within ? within(aim) : aim;
         first.px += px; if (to !== aim) first.cut = true;
@@ -188,12 +191,14 @@
         // nothing is left to correct.
         if (jumps) for (var i = legs.length - 1; i >= 0; i--) if (Math.abs(legs[i].to - y) < 3) { if (y !== was) delay = Math.min(DELAY_MAX, Math.max(DELAY_MIN, t - legs[i].t)); fixTo = 0; return; }
         // How long after the wheel the page shows it: the delay that fits this copy best, near the one known so far.
-        var best = delay, off = Infinity;
-        for (var d = Math.max(DELAY_MIN, delay - 12); d <= Math.min(DELAY_MAX, delay + 12); d += 2) {
+        // Firefox's first copy of a scroll may be far from what was thought.
+        var starts = firefox && was === first.y && y !== was, by = starts ? DELAY_MAX : 12, best = delay, off = Infinity;
+        for (var d = Math.max(DELAY_MIN, delay - by); d <= Math.min(DELAY_MAX, delay + by); d += 2) {
           var e = Math.abs(curve(t - d) + fixTo - y) + Math.abs(d - delay) * 0.05;
           if (e < off) { off = e; best = d; }
         }
         delay += (best - delay) * 0.4;
+        if (firefox && y !== was && t - first.t < FIREFOX.most) late = delay;   // no single copy: each may be a picture old
         // What is left is the page's own difference, less what one frame of the screen explains (a copy shows a frame up to
         // that old): taking that for a distance made the marks overrun the end and come back.
         var u = t - delay, miss = y - curve(u), slack = Math.abs(curve(u + FRAME / 2) - curve(u - FRAME / 2));
