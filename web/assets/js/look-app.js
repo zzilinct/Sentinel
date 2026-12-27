@@ -177,6 +177,10 @@
     set({ mode: order[(order.indexOf(current.mode) + 1) % 3] }, { x: r.left + r.width / 2, y: r.top + r.height / 2 });
   });
 
+  // Windows keeps a pinned icon as it was pinned (desktop/src/main.js remakeButton): said only where the app says it is pinned.
+  function pinNote(el) {
+    if (desktop && desktop.info) desktop.info().then(function (i) { el.hidden = !(i && i.taskbarPinned); }, function () { /* the app did not answer: nothing is said */ });
+  }
   /**
    * The picker: Theme (Auto, Light, Dark) and Colour (a coin for each accent), as two groups of radio buttons, so the
    * arrow keys move the choice and a screen reader says the group, the name and which is on. Changing it changes
@@ -202,11 +206,13 @@
     var legend = only ? '<legend class="sr-only">' : '<legend>';
     box.innerHTML = (only === 'accent' ? '' : '<fieldset class="look__group" ' + rowId('theme') + '>' + legend + 'Theme</legend><div class="look__modes">' + modes + '</div></fieldset>') +
       (only === 'mode' ? '' : '<fieldset class="look__group" ' + rowId('accent') + '>' + legend + 'Colour</legend><div class="look__coins">' + coins + '</div>' +
-      '<p class="look__note">Red, orange, yellow and green are kept for warnings, so they are never a colour here.</p></fieldset>') +
+      '<p class="look__note">Red, orange, yellow and green are kept for warnings, so they are never a colour here.</p>' +
+      '<p class="look__note" data-look-pinned hidden>When you change the colour, the Sentinel icon pinned to your taskbar keeps the old one. To update it, unpin it and pin it again.</p></fieldset>') +
       '<p class="look__sync" role="status"' + (only === 'mode' ? ' hidden' : '') + '></p>' +
       '<p class="look__sync" data-look-lost role="status" hidden></p>';
     var said = box.querySelector('.look__sync');
     var lostSaid = box.querySelector('[data-look-lost]');
+    var pinned = box.querySelector('[data-look-pinned]');
     var placed = false;
     var sync = function () {
       // A view drawn again leaves its old picker behind: it stops listening.
@@ -216,6 +222,7 @@
       for (var i = 0; i < inputs.length; i++) inputs[i].checked = inputs[i].value === (inputs[i].name.indexOf('mode') > 0 ? current.mode : current.accent);
       said.textContent = SAID[state];
       said.dataset.state = state;
+      if (pinned) pinNote(pinned);
       if (placed && only !== 'mode' && lostSaid.hidden) { var n = note(); if (n) { lostSaid.textContent = n; lostSaid.hidden = false; } }
     };
     box.addEventListener('change', function (ev) {
