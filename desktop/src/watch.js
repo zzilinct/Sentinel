@@ -285,7 +285,9 @@ public class Glide {
   static int total;
   public static int Total { get { return System.Threading.Thread.VolatileRead(ref total); } }
   public static volatile int LastMove = Environment.TickCount - 1000;
-  public static void Right(int p) { headAt += p - Total; if (p > Total + 2) Up(); word = wordWas = p; fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; jumps = 0; }
+  // Put right further up than was counted, the way up is still to come: taken for it, the next wheel up was not cut for, and
+  // a mark lay on the bar that came back (run 52165289484).
+  public static void Right(int p) { headAt += p - Total; if (p > Total + 2) { Up(); upSeen = false; } word = wordWas = p; fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; jumps = 0; }
   // Nobody has touched the mouse or keyboard for a while and the page has not moved (the reader decides): nothing can
   // scroll it, so the band is looked at once a second. A wheel turning (Poke) wakes the look at once.
   public static volatile bool Quiet;
