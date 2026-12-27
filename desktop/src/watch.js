@@ -772,7 +772,7 @@ function Words($row, $b) {
     $far = $n.Y - $b.Y
     $gone = if (Gecko) { [Math]::Abs($far - $script:went) -gt $r.Height / 3 } else { [Math]::Abs($far) -gt 1 }
     $name9 = [string]$c.GetCachedPropertyValue($A::NameProperty)
-    if ([Glide]::Trace -and $script:all9 -ne $null) { [void]$script:all9.Add("$(if ($name9 -match '\((\d+)\)') { [int]$matches[1] - 1 }):$([int]$b.Y):$([int]$far)$(if ($gone) { '!' })") }
+    if ([Glide]::Trace -and $null -ne $script:all9) { [void]$script:all9.Add("$(if ($name9 -match '\((\d+)\)') { [int]$matches[1] - 1 }):$([int]$b.Y):$([int]$far)$(if ($gone) { '!' })") }
     if ($gone -or [Math]::Abs($n.X - $b.X) -gt 1) { if ([Glide]::Trace -and (Gecko)) { $script:torn9 = $true } else { $script:torn = $true }; return '' }
     $script:went = $far
     return $name9
