@@ -34,7 +34,7 @@
   }
   function along(leg, t) { return leg.ms ? leg.from + (leg.to - leg.from) * bezier(leg.x1, leg.y1, leg.x2, (t - leg.t) / leg.ms) : t < leg.t ? leg.from : leg.to; }
 
-  var LEAD = 25;          // a frame of the marks reaches the screen about this long after its time (calibration)
+  var LEAD = 30;          // a frame of the marks reaches the screen about this long after its time (calibration: at 25 they were 3 to 7 ms behind in every long scroll of runs 52027145400, 52029095870 and 52029110534, in Edge and in Firefox)
   var DELAY = 32;         // a notch shows on the page about this long after it turned; learned from the pixels as it goes
   var DELAY_MIN = 8, DELAY_MAX = 80;
   var REACH = 45;         // movement without a wheel is drawn on at its present speed for at most this long

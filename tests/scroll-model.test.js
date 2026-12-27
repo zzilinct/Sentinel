@@ -10,6 +10,8 @@ const ScrollModel = require('../desktop/src/pages/scroll-model.js');
 const overlaySandbox = require('./overlay-sandbox');
 const { chromium, firefox, FRAME } = overlaySandbox;
 
+// A frame of the marks is on the screen this long after its time, as measured in runs 52027145400, 52029095870 and 52029110534.
+const SHOWN = 30;
 /** Runs a scroll; answers each frame's { t, drawn, page } with the page as it is when that frame shows. */
 function scroll(m, page, { notches = [], px = -100, look = 16, end = 1500, from = 0, watched = true, within, frame: FRAME = 1000 / 60 } = {}) {
   const shown = (t) => page(Math.floor(t / FRAME) * FRAME);
@@ -18,7 +20,7 @@ function scroll(m, page, { notches = [], px = -100, look = 16, end = 1500, from 
   for (let t = 5; watched && t < end; t += look) { const y = shown(t); if (y !== last || going) due.push([t + 3, () => m.sample(from + t, y)]); going = y !== last; last = y; }
   due.sort((a, b) => a[0] - b[0]);
   const rows = [];
-  for (let k = 0; k * FRAME < end; k++) { const t = k * FRAME; while (due.length && due[0][0] <= t) due.shift()[1](); rows.push({ t, drawn: m.at(from + t), page: shown(t + 25) }); }
+  for (let k = 0; k * FRAME < end; k++) { const t = k * FRAME; while (due.length && due[0][0] <= t) due.shift()[1](); rows.push({ t, drawn: m.at(from + t), page: shown(t + SHOWN) }); }
   return rows;
 }
 const errors = (rows) => rows.map((r) => Math.abs(r.drawn - r.page)).filter((e, i) => e || rows[i].page !== (rows[i - 1] || rows[i]).page).sort((a, b) => a - b);
@@ -127,7 +129,7 @@ test('a page that scrolls without animation, or moves another distance, is learn
   const google = ScrollModel(), waits = [52, 11, 41, 41], turns = [5, 144, 305, 433];
   const shown = scroll(google, (t) => -100 * turns.filter((n, i) => n + waits[i] <= t).length, { notches: turns });
   assert.equal(back(shown), 0);
-  assert.ok(shown.every((r) => r.drawn >= -100 * turns.filter((n) => n <= r.t + 25).length), 'never past the notches turned');
+  assert.ok(shown.every((r) => r.drawn >= -100 * turns.filter((n) => n <= r.t + SHOWN).length), 'never past the notches turned');
   // Firefox moves 53 px where 100 were expected.
   const other = ScrollModel(), seen = scroll(other, chromium([10], -53, 30), { notches: [10] });
   assert.equal(seen[seen.length - 1].drawn, -53);
@@ -198,7 +200,7 @@ function pullAlong(m, pull, page, { end, held = end, late = 30, old = 16, x = ()
   let last = 0, going = false;
   for (let t = 5; t < end + 500; t += 31) { const y = shown(t - old); if (y !== last || going) events.push([t + 3, () => m.sample(t, y)]); going = y !== last; last = y; }
   events.sort((a, b) => a[0] - b[0]);
-  for (let t = 0; t < end + 500; t += FRAME) { while (events.length && events[0][0] <= t) events.shift()[1](); rows.push({ t, drawn: m.at(t), page: shown(t + 25) }); }
+  for (let t = 0; t < end + 500; t += FRAME) { while (events.length && events[0][0] <= t) events.shift()[1](); rows.push({ t, drawn: m.at(t), page: shown(t + SHOWN) }); }
   return rows;
 }
 const hand = (t) => (t < 0 ? 0 : t > 1200 ? 120 : 60 * (1 - Math.cos(t / 1200 * Math.PI)));
