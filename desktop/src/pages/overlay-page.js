@@ -625,11 +625,11 @@
   function rolling() { return moving || !model.still(performance.now()); }
   // Overlay pixels one wheel notch moves this page in this browser (learned in learn). Firefox goes by the page's own text:
   // 102 px on one, 114 on the next. By site only in memory: what is kept names the browser and no page.
-  var perNotch = 100, follows = '', stepOf = '', steps = {};
+  var perNotch = 100, follows = '', stepOf = '', steps = {}, odd = 0;
   function notchHere() {
     var key = follows + '|' + (site ? site.host + '|' + site.search : ''), saved = 0;
     if (key === stepOf) return;
-    stepOf = key; turned = null;
+    stepOf = key; turned = null; odd = 0;
     try { saved = Number(localStorage.getItem('sentinel.perNotch.' + follows)); } catch (e) { /* not stored */ }
     perNotch = steps[key] || (saved >= 30 && saved <= 400 ? saved : 100);
   }
@@ -737,8 +737,13 @@
     // Never seen by the pixels: the browser's last word is all there is.
     if (w && !s.moved && w.confirmed) model.rest(w.at);
     if (!w || w.mixed || s.cut || !s.moved || Math.abs(w.notches) < 1 || s.by * w.notches < 0 || !(each >= 30 && each <= 400)) return;
-    // The first scroll of a page is taken whole, unless it was so short that the page may have come to its end.
-    if (!steps[stepOf] && each > perNotch * 0.8) perNotch = each; else perNotch = perNotch * 0.5 + each * 0.5;
+    // Far from what is known: another wheel setting, or a scroll whose first notches nobody counted (three taken for one made
+    // 139 px of 114, and the marks ran a row and more ahead in runs 52022415283, 52025208619 and 52026807994). Two scrolls that
+    // agree say which, and count whole; so does a page's first.
+    var far = Math.abs(each / perNotch - 1) > 0.2;
+    if (far && !(odd && Math.abs(each / odd - 1) <= 0.1)) { odd = each; return; }
+    odd = 0;
+    if (far || !steps[stepOf]) perNotch = each; else perNotch = perNotch * 0.5 + each * 0.5;
     if (Object.keys(steps).length > 200) steps = {};
     steps[stepOf] = perNotch;
     try { localStorage.setItem('sentinel.perNotch.' + follows, String(Math.round(perNotch))); } catch (e) { /* not stored */ }

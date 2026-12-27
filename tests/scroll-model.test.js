@@ -81,6 +81,25 @@ test('how far a notch goes is learned for each page and browser, from its first 
   assert.deepEqual([visit('firefox', 'a.example', -114), visit('firefox', 'a.example', -114)], [100, 114]);
   visit('firefox', 'b.example', -102); visit('msedge', 'a.example', -100);
   assert.deepEqual([visit('firefox', 'a.example', -114), visit('firefox', 'b.example', -102), visit('msedge', 'a.example', -100)], [114, 102, 100]);
+  // One scroll that says something far off changes nothing; a wheel set to twice the lines is followed after two scrolls.
+  assert.deepEqual([visit('firefox', 'a.example', -300), visit('firefox', 'a.example', -114), visit('firefox', 'a.example', -114)], [114, 114, 114]);
+});
+
+test('a wheel set to other lines is followed after two scrolls, one odd scroll never', () => {
+  const o = overlaySandbox({ trace: true });
+  let from = 0, end = 0;
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }], ends: '11' });
+  const turn = (px) => {
+    const start = from += 2000, page = firefox([start], px, 34), at = end;
+    let last = 0;
+    o.run(start + 1000, (t) => {
+      if (t >= start && t < start + 16) o.send('overlay:wheel', { delta: -120, t: start });
+      if (t > start && page(t) !== last) { o.send('overlay:px', { dy: page(t) - last, p: at + page(t), t }); last = page(t); }
+    });
+    end += last;
+    return Number(o.log.filter((l) => l.startsWith('W ')).pop().split(' ')[3]);
+  };
+  assert.deepEqual([-114, -114, -300, -114, -228, -228, -228].map(turn), [100, 114, 114, 114, 114, 114, 228]);
 });
 
 test('the overlay follows each browser on its own curve', () => {
