@@ -29,14 +29,14 @@
     el.innerHTML = `
       ${title('Live protection', 'Sentinel watching in real time: on search results, in your inbox and on every download.')}
       ${planLocked ? lockedCard({ tag: 'Not in this plan', heading: 'Turn on live protection', body: 'Live scanning is not part of this plan.', actions: '<a class="btn btn--gold" href="/app/plan">See plans</a>' })
-        : needsApp ? lockedCard({ tag: 'Unlocked by the Sentinel app', heading: 'Download Sentinel to switch these on', body: f.liveScanning ? 'Your plan includes live protection. It runs through the Sentinel app on your computer, so it can watch downloads and draw its masks over your browser.' : `The Free plan checks the sites you open for ${us.fastMinutes.limit} minutes a week, through the Sentinel app on a Windows computer. Download protection comes with Pro, Max and Ultimate.`, actions: `<a class="btn btn--gold" href="/download">${ICON.download}Download Sentinel</a>` })
+        : needsApp ? lockedCard({ tag: 'Unlocked by the Sentinel app', heading: 'Download Sentinel to switch these on', body: f.liveScanning ? 'Your plan includes live protection. It runs through the Sentinel app on your computer, so it can watch downloads and draw its masks over your browser.' : `The Free plan checks the sites you open for ${us.fastMinutes.limit} minutes a week, through the Sentinel app on a Windows computer. It also compares new downloads with a list of known harmful files. Download protection comes with Pro, Max and Ultimate.`, actions: `<a class="btn btn--gold" href="/download">${ICON.download}Download Sentinel</a>` })
         : ''}
 
       <div class="feature-grid">
         ${feature(Masks.svg('scam'), 'Page warnings', 'While a browser is in front, Sentinel checks the address of the page it shows and warns you before a dangerous one gets your details. No add-on.', st(!lock && liveOn, lock || 'Off'))}
         ${feature(ICON.search, 'Search result masks', `A line of light crosses the page when you search, then a mask appears beside every result. Google, Bing, DuckDuckGo, Brave, Yahoo, Ecosia and more. Sentinel reads only what the page shows for each result, for the results on screen and those already loaded just above and below.${f.liveResearch ? ' Delicate also looks up how old each site is.' : ''}`, st(!lock && liveOn, lock || 'Off'))}
         ${feature(ICON.mail, 'Email masks', 'Gmail and Outlook on the web: the messages in your inbox list get a green mask or a warning mask before you open them. Sentinel reads only what the list shows (sender, subject, first line), for the rows on screen and those already loaded just above and below, and never opens a message.', f.emailLive && !planLocked ? '<span class="status">Optional add-on</span>' : st(false, 'Pro & up'))}
-        ${feature(ICON.download, 'Download protection', 'Every new file in your Downloads folder is inspected on your computer.', st(!lock && f.liveScanning && desktop && state.desktopInfo && state.desktopInfo.downloads.active, f.liveScanning ? lock || 'Off' : 'Pro & up'))}
+        ${feature(ICON.download, 'Download protection', `Sentinel looks inside every new file in your Downloads folder, on your computer, and asks the antivirus in Windows about it.${f.liveScanning ? '' : ' Your plan only compares each new file with a list of known harmful files.'}`, st(!lock && f.liveScanning && desktop && state.desktopInfo && state.desktopInfo.downloads.active, f.liveScanning ? lock || 'Off' : 'Pro & up'))}
       </div>
 
       ${!planLocked ? `<div class="panel u-mt">
@@ -403,7 +403,7 @@
 
       <div class="panel u-mt" id="downloads">
         <h2 class="u-mb">Recent downloads</h2>
-        ${recent.length ? `<ul class="list">${[...recent].sort((a, b) => downloadRank(b) - downloadRank(a)).slice(0, 8).map(downloadRow).join('')}</ul>` : stateBlock('waiting', 'New downloads will appear here once they are scanned.')}
+        ${recent.length ? `<ul class="list">${[...recent].sort((a, b) => downloadRank(b) - downloadRank(a)).slice(0, 8).map(downloadRow).join('')}</ul>` : stateBlock('waiting', plan().features.liveScanning ? 'New downloads will appear here once they are scanned.' : 'A new download that is on the list of known harmful files will appear here. Your plan does not look inside the others.')}
       </div>`;
 
     if (focusKey) {
@@ -557,10 +557,11 @@
     appSwitch({ id: 'auto-scan', group: 'protection', label: 'Auto scanning', hint: 'Starts fast scanning by itself whenever you open a browser, and stops when every browser is closed.',
       words: ['automatic', 'browser', 'start', 'live'], method: 'setAutoScan', hook: 'auto-scan', on: (i) => i.autoScan, off: (i) => onWindows(liveOf(i).supported),
       said: (on) => (on ? 'Auto scanning is on. Open a browser and Sentinel starts scanning it.' : 'Auto scanning is off.') }),
-    appSwitch({ id: 'download-protection', group: 'protection', label: 'Download protection', hint: 'Every new file in your Downloads folder is inspected on your computer.',
+    appSwitch({ id: 'download-protection', group: 'protection', label: 'Check new downloads', hint: 'Compares every new file in your Downloads folder with a list of known harmful files, on your computer. With Pro, Max and Ultimate, download protection also looks inside each one and asks the antivirus in Windows.',
       words: ['downloads', 'files', 'folder', 'virus', 'malware'], method: 'setDownloadProtection', hook: 'dl', on: (i) => i.downloads && i.downloads.active,
-      state: (i) => (i.downloads && i.downloads.active ? `Watching ${i.downloads.folder || 'Downloads'}.` : (i.downloads && i.downloads.reason) || ''),
-      said: (on, r) => (on ? 'Download protection is on.' : (r && r.reason) || 'Download protection is off.') }),
+      state: (i) => (i.downloads && i.downloads.compareOnly ? (i.downloads.noList ? 'Waiting for the list of known harmful files. Nothing is compared until it is here.' : `Comparing new files in ${i.downloads.folder || 'Downloads'} with the list. Looking inside every one is not in your plan.`)
+        : i.downloads && i.downloads.active ? `Watching ${i.downloads.folder || 'Downloads'}.` : (i.downloads && i.downloads.reason) || ''),
+      said: (on) => (on ? 'Sentinel is watching for new downloads.' : 'New downloads are no longer checked or compared here.') }),
     appSwitch({ id: 'defense-watch', group: 'protection', label: 'Defense', hint: 'Watches new files and startup entries. A dangerous new program is moved to quarantine. What starts with Windows is only changed when you say so.',
       words: ['startup', 'quarantine', 'malware', 'program', 'virus', 'stop'], method: 'setDefense', hook: 'defense', on: (i) => i.defense && i.defense.active, off: (i) => onWindows(i.defense && i.defense.supported),
       state: (i) => (i.defense.active ? `Watching ${(i.defense.watched || []).join(', ')} and startup entries.` : i.defense.reason || ''),

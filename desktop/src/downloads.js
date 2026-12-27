@@ -7,6 +7,8 @@
  * asks the Sentinel service whether its hash is a known threat. Files never
  * leave the machine - only the SHA-256 is sent.
  *
+ * On Free the same watch runs, and a new file is only compared with the list of known harmful files (compare below).
+ *
  * Nothing is moved or deleted automatically: the user decides, from the app,
  * whether to quarantine a flagged file.
  */
@@ -31,6 +33,8 @@ let state = { active: false, reason: 'Starting' };
 const timers = new Map();
 const recent = [];           // newest first, max 50
 const seenHashes = new Map();
+let compareOnly = false;     // Free: only the comparison with the list, on this computer
+let noList = true;           // no list has answered yet: the app says it compares nothing
 
 function status() { return { ...state, folder: opts ? opts.folder : null }; }
 
@@ -45,19 +49,22 @@ const api = (pathname, body) => opts.api(pathname, body);
 let generation = 0;
 async function restart() {
   stop(null, true);
-  const mine = ++generation;   // overlapping restarts: only the newest may open a watcher
+  const mine = generation;   // overlapping restarts: only the newest may open a watcher
   if (!opts.enabled()) return setState(false, 'Download protection: off');
   if (!opts.getToken()) return setState(false, 'Sign in to turn on download protection');
   try {
-    const me = await api('/api/v1/auth/me');
-    if (!me.plan.features.liveScanning) return setState(false, 'Download protection is part of Pro, Max and Ultimate');
+    const free = await onFree();
+    if (mine !== generation) return;
+    compareOnly = free;
+    // The comparison is this computer's own. Another server would be sent the fingerprint of every new file.
+    if (compareOnly && !opts.embedded) return setState(false, 'Download protection is part of Pro, Max and Ultimate');
   } catch (err) {
+    if (mine !== generation) return;
     if (err.status === 401) return setState(false, 'Sign in to turn on download protection');
     // "Will retry" has to be true: a scanner that is still starting answers a minute later.
     retryTimer = setTimeout(() => restart(), 30000);
     return setState(false, 'Sentinel is offline. Trying again shortly.');
   }
-  if (mine !== generation) return;
   try {
     releases.push(arrival.watch(opts.folder, true, schedule, () => setState(false, 'Cannot watch the Downloads folder')));
     setState(true, null);
@@ -69,10 +76,40 @@ async function restart() {
   for (const dir of (opts.extraFolders && opts.extraFolders()) || []) {
     try { releases.push(arrival.watch(dir, true, schedule)); } catch { /* gone: Downloads is still watched */ }
   }
+  if (compareOnly) await checkList();
 }
+
+const onFree = async () => !(await api('/api/v1/auth/me')).plan.features.liveScanning;
+
+/** The plan may have changed (here, or in a browser): asked again without closing the watch, so no file is missed. */
+async function checkPlan() {
+  if (!releases.length) return restart();
+  const mine = generation;
+  let free;
+  try { free = await onFree(); } catch { return; }   // no answer: the plan last known stands
+  if (mine !== generation || free === compareOnly) return;
+  if (free && !opts.embedded) return restart();
+  compareOnly = free;
+  setState(true, null);
+  if (free) await checkList();
+}
+
+/** Free: is there a list to compare with? Asked until there is (it is downloaded after the first start), then no more. */
+async function checkList() {
+  const mine = generation;
+  clearTimeout(retryTimer);
+  const { offline } = await lookUp('0'.repeat(64), localList);
+  if (mine !== generation || !compareOnly) return;
+  if (offline !== noList) { noList = offline; setState(true, null); }
+  if (offline) retryTimer = setTimeout(checkList, 60000);
+}
+
+/** This computer's own list, at the address that does not wait for new terms to be accepted (as Defense asks it). */
+const localList = (pathname, body) => api('/api/v1/live/running-hash', body);
 
 let retryTimer = null;
 function stop(reason, silent) {
+  generation++;   // a start still under way must not open a watch after this
   clearTimeout(retryTimer);
   for (const release of releases) release();
   releases = [];
@@ -82,7 +119,7 @@ function stop(reason, silent) {
 }
 
 function setState(active, reason) {
-  state = { active, reason };
+  state = { active, reason, ...(active && compareOnly ? { compareOnly, noList } : {}) };
   if (opts && opts.onChange) opts.onChange();
 }
 
@@ -104,9 +141,15 @@ function settle(full, lastSize) {
     return;
   }
   // One file at a time: unpacking hundreds of files into Downloads must not start hundreds of scans at once.
-  queue = queue.then(() => scan(full, stat)).catch(() => { /* file vanished or unreadable */ });
+  queue = queue.then(() => check(full, stat)).catch(() => { /* file vanished or unreadable */ });
 }
 let queue = Promise.resolve();
+
+/** What the plan gives a new file, as the plan is now. Switched off while the file waited its turn: nothing. */
+async function check(full, stat) {
+  if (opts.enabled()) await checkPlan();
+  if (opts.enabled()) await (compareOnly ? compare(full, stat) : scan(full, stat));
+}
 
 /**
  * The file's analysis, on a worker thread. Falls back to this thread only if a worker cannot start (and says so in
@@ -134,6 +177,24 @@ function analyze(file, name, known) {
 }
 
 function log(text) { if (opts && opts.log) opts.log(text); }
+
+/**
+ * Free: the new file's fingerprint against the list, on this computer, and nothing else. A match is told and listed as
+ * on every plan (Defense, on every plan, is what moves a program aside). Anything else says nothing: it was not checked.
+ */
+async function compare(full, stat) {
+  if (stat.size === 0) return;
+  const started = Date.now();
+  const sha256 = await hashStream(full);
+  const key = `compared|${fileKey(stat, sha256)}`;
+  if (seenHashes.get(full) === key) return;
+  const { known, offline } = await lookUp(sha256, localList);
+  if (offline) return checkList();
+  if (!unchanged(full, stat)) return;   // the change has its own turn
+  if (seenHashes.size > 2000) seenHashes.clear();
+  seenHashes.set(full, key);
+  if (known) rememberDownload(full, stat, sha256, { ...summarize(null, known), looked: 'all', listOnly: true }, started);
+}
 
 async function scan(full, stat) {
   const name = path.basename(full);
@@ -395,4 +456,4 @@ async function quarantine(id) {
   return { ok: true, movedTo: target };
 }
 
-module.exports = { init, restart, stop, status, recent: () => recent.map(({ path: p, ...rest }) => ({ ...rest, folder: path.dirname(p) })), quarantine, summarize, analyze, lookUp, hashStream, assess, fileKey, unchanged, _test: { scan, checkSource, configure: (o) => { opts = o; } } };
+module.exports = { init, restart, checkPlan, stop, status, recent: () => recent.map(({ path: p, ...rest }) => ({ ...rest, folder: path.dirname(p) })), quarantine, summarize, analyze, lookUp, hashStream, assess, fileKey, unchanged, _test: { scan, compare, checkSource, configure: (o) => { opts = o; } } };

@@ -325,7 +325,7 @@ test('on Free a new file, and a file inside a new archive, is compared with know
   const archive = zip([['readme.txt', knownBadSample()]]);
   const file = sample('Free.zip', archive);
   assert.equal((await downloads.assess(file, fs.statSync(file), sha256(archive), { api, embedded: true })).summary.badge, 'red');
-  // Still paid: marks on emails, the week's delicate scanning, and Download protection's own watch over Downloads.
+  // Still paid: marks on emails, the week's delicate scanning, and Download protection, when the app uses another server.
   await assert.rejects(api('/api/v1/live/email', { emails: [] }), { code: 'plan_required' });
   assert.throws(() => plans.consume(user, 'deepScans'), { code: 'plan_required' });
   assert.equal(plans.trackLive(user, 'delicate').fellBack, 'delicate_needs_pro');
@@ -333,6 +333,84 @@ test('on Free a new file, and a file inside a new archive, is compared with know
   t.after(() => downloads.stop(null, true));
   for (let i = 0; i < 100 && !downloads.status().reason?.includes('Pro'); i++) await new Promise((r) => setTimeout(r, 20));
   assert.deepEqual([downloads.status().active, downloads.status().reason], [false, 'Download protection is part of Pro, Max and Ultimate']);
+});
+
+test('on Free, and signed out on Free, the Downloads watch only compares: a match is told, nothing else is looked at, and the plan and the switch count at once', async (t) => {
+  const plans = require('../server/lib/plans');
+  const { db } = require('../server/lib/db');
+  const c = client(app.base);
+  const device = (await c.post('/api/v1/auth/device', {})).data;   // signed out, the app asks as this computer
+  const headers = { Authorization: 'Bearer ' + device.token, 'X-Sentinel-Client': 'desktop' };
+  plans.setPlan(device.user.id, 'free');
+  const kept = db.prepare('SELECT * FROM file_hashes').all();
+  const used = () => JSON.stringify(plans.usageSummary({ id: device.user.id, plan: 'free' }).usage);
+  const before = used();
+  const dir = path.join(root, 'free-watch');
+  fs.mkdirSync(dir);
+  let on = true, asked = [], windows = 0;
+  const told = [];
+  const api = async (url, body) => {
+    asked.push(url);
+    const r = body ? await c.post(url, body, { headers }) : await c.get(url, { headers });
+    if (r.status !== 200) throw Object.assign(new Error(String(r.status)), { status: r.status });
+    return r.data;
+  };
+  const until = async (ok) => { for (let i = 0; i < 400 && !ok(); i++) await new Promise((r) => setTimeout(r, 50)); return ok(); };
+  const start = (over = {}) => downloads.init({ api, embedded: true, enabled: () => on, getToken: () => 'token', folder: dir, quarantineDir: path.join(root, 'isolated'),
+    systemScan: async () => { windows++; return 'clear'; }, onThreat: (i) => told.push(i), ...over });
+  t.after(() => {
+    downloads.stop(null, true);
+    plans.setPlan(device.user.id, 'pro');
+    const put = db.prepare('INSERT OR REPLACE INTO file_hashes (sha256, threat, name, source, added_at) VALUES (?, ?, ?, ?, ?)');
+    for (const r of kept) put.run(r.sha256, r.threat, r.name, r.source, r.added_at);
+  });
+  start();
+  assert.ok(await until(() => downloads.status().noList === false), 'the list is there');
+  assert.deepEqual([downloads.status().active, downloads.status().compareOnly], [true, true]);
+
+  // A file that would be flagged for what is in it, and one that is on the list (of a kind Defense does not look at).
+  asked = [];
+  fs.writeFileSync(path.join(dir, 'Looks bad.exe'), fakeStealerExe());
+  fs.writeFileSync(path.join(dir, 'listed.bin'), knownBadSample());
+  assert.ok(await until(() => told.length), 'a match is told');
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.deepEqual(told.map((i) => [i.name, i.badge, i.reason]), [['listed.bin', 'red', 'Test.KnownSample']]);
+  assert.deepEqual(downloads.recent().filter((i) => i.folder === dir).map((i) => i.name), ['listed.bin'], 'nothing is said about the other');
+  assert.equal(windows, 0, 'Windows is not asked');
+  assert.deepEqual([...new Set(asked)].sort(), ['/api/v1/auth/me', '/api/v1/live/running-hash'], 'only the plan and this computer\'s list');
+  assert.equal(used(), before, 'no allowance is used');
+
+  // No list: nothing is claimed.
+  db.exec('DELETE FROM file_hashes');
+  downloads.restart();
+  assert.ok(await until(() => downloads.status().noList === true), 'without a list the app says it waits for one');
+
+  // Pro, with no restart: the next file is looked inside. Free again: only compared.
+  for (const r of kept) db.prepare('INSERT INTO file_hashes (sha256, threat, name, source, added_at) VALUES (?, ?, ?, ?, ?)').run(r.sha256, r.threat, r.name, r.source, r.added_at);
+  plans.setPlan(device.user.id, 'pro');
+  await downloads.checkPlan();
+  assert.deepEqual([downloads.status().active, downloads.status().compareOnly], [true, undefined]);
+  fs.writeFileSync(path.join(dir, 'notes.txt'), 'milk and eggs');
+  assert.ok(await until(() => downloads.recent().some((i) => i.name === 'notes.txt')));
+  assert.equal(windows, 1);
+  plans.setPlan(device.user.id, 'free');
+  fs.writeFileSync(path.join(dir, 'more notes.txt'), 'bread');
+  assert.ok(await until(() => downloads.status().compareOnly), 'a plan changed elsewhere is noticed with the next file');
+
+  // Off is off, also for a start that is under way.
+  downloads.restart();
+  on = false;
+  downloads.stop('Turned off');
+  told.length = 0;
+  fs.writeFileSync(path.join(dir, 'listed again.bin'), knownBadSample());
+  await new Promise((r) => setTimeout(r, 6000));
+  assert.deepEqual([downloads.status().active, told.length], [false, 0]);
+
+  // Another server would be sent each file's fingerprint: there it stays off.
+  on = true;
+  start({ embedded: false });
+  assert.ok(await until(() => /part of Pro/.test(downloads.status().reason || '')));
+  assert.equal(downloads.status().active, false);
 });
 
 test('file lookups have no hourly limit on a person\'s own computer, and keep it on the hosted service', async () => {

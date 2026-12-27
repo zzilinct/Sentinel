@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('sentinelDesktop', {
   setToken: (token, userId) => ipcRenderer.invoke('sentinel:set-token', token, userId),
   clearToken: () => ipcRenderer.invoke('sentinel:clear-token'),
   setDownloadProtection: (enabled) => ipcRenderer.invoke('sentinel:set-download-protection', Boolean(enabled)),
+  planChanged: () => ipcRenderer.invoke('sentinel:plan-changed'),
   setOpenAtLogin: (enabled) => ipcRenderer.invoke('sentinel:set-open-at-login', Boolean(enabled)),
   setClipboardCheck: (enabled) => ipcRenderer.invoke('sentinel:set-clipboard-check', Boolean(enabled)),
   setCommandShield: (enabled) => ipcRenderer.invoke('sentinel:set-command-shield', Boolean(enabled)),
