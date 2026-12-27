@@ -817,7 +817,7 @@ $owed = $false; $banded = $false; $pageStep = 0; $farEnds = $null; $ready = $nul
 # What the last read took, the list's own scroller (mail), and the results something lay over at the last read at rest.
 $readMs = 0; $scrollEl = $null; $hidden = @{}; $askedAt = 0
 # Where each message of the last read stands on the page (Matched); and the ones seen there once, in a read made on the way (Sure).
-$known = @{}; $maybe = @{}; $spots = @{}
+$known = @{}; $maybe = @{}; $spots = @{}; $stoodSig = ''; $stoodAt = 0
 $appCheckFor = [IntPtr]::Zero; $isApp = $false
 $browsers = @('chrome', 'msedge', 'brave', 'opera', 'vivaldi', 'duckduckgo', 'firefox', 'librewolf')
 # A private window, by the words each browser puts in its title, in the languages most people use (English, German,
@@ -1670,7 +1670,7 @@ while ($true) {
   # displays in its list; nothing is opened, clicked, scrolled, loaded or marked as read.
   if ($needRead -and $url -match $mail) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    $before = AnchorDy
+    $before = AnchorDy; $drawn = [Glide]::Drawn
     $rows = $null
     $scope = $rowCache.Activate()
     try { $rows = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $rowCond) } catch { $rows = $null } finally { $scope.Dispose() }
@@ -1725,6 +1725,14 @@ while ($true) {
       "$tag|$($_.x)|$($_.y)|$($_.w)|$($_.h)"
     }) -join ';'
     $at = PageAt $before (AnchorDy)
+    # A long scroll gives the row that was followed another message, and only a page at rest for 700 ms could be placed then. In
+    # Firefox two whole reads in a row that found the same, with not one new picture of the list from before the first until
+    # after the second, say the same sooner (in 15 stops of 15 the places the read at rest found, 0.3 to 0.8 s later). That read
+    # still comes (owed).
+    $sure = Resting; $agreed = $false
+    $whole = (Gecko) -and -not $torn -and -not $went -and $list.Count -and [Glide]::Drawn -eq $drawn
+    if ($null -eq $at -and $owed -and $whole -and $sig -eq $stoodSig -and $drawn -eq $stoodAt) { $at = [Glide]::Total; $agreed = $true }
+    $stoodSig = $(if ($whole) { $sig } else { '' }); $stoodAt = $drawn
     if ($null -eq $at -and -not $torn) {
       $at = Matched (@($list) + @($ahead))
       # Which rows are sure is asked in Firefox only: Edge drops a read at the first row that moved, and with this and the
@@ -1739,8 +1747,8 @@ while ($true) {
       }
     }
     if ($torn) { $at = $null }
-    $rest = Resting
-    $wasOwed = $owed; $owed = -not $rest
+    $rest = $sure -or $agreed
+    $wasOwed = $owed; $owed = -not $sure
     # Not placed: in Firefox again soon, not after the usual pause, or a fast scroll is over before the next try.
     if ($null -eq $at) { $forceRead = $true; if (-not $rest -and (Gecko)) { $pause = 60 } }
     elseif ($sig -ne $lastLinks) {

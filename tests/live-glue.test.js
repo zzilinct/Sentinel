@@ -530,7 +530,7 @@ test('a result read before it is in view is not counted in the corner until it s
 });
 
 test('a read made on the way marks only rows whose place is sure: known, or found there twice (Firefox answers over two pictures, run 52023276344)', WINDOWS, () => {
-  const place = (start, first = '    $at = PageAt $before (AnchorDy)\n') => { const from = script.indexOf(first, script.indexOf(start)); return script.slice(from, script.indexOf('    $rest = Resting\n', from)); };
+  const place = (start, first = '    $at = PageAt $before (AnchorDy)\n') => { const from = script.indexOf(first, script.indexOf(start)); return script.slice(from, script.indexOf('    $wasOwed = $owed', from)); };
   for (const [by, code] of [['u', place('    $sig = ((@($list)', '    $dyNow = AnchorDy\n')], ['t', place('    $sig = (@($list)')]]) {
     const out = reader(`
       ${fn('Gecko')}${fn('Matched')}${fn('Known')}${fn('Sure')}
@@ -597,6 +597,42 @@ test('a jump that falls into a read of resting results is left to the follower t
     Case 'moved and seen' 556 556 556 $true
     Case 'on the way' 0 0 556 $false`);
   assert.deepEqual(out, ['jumped during it []', 'jumped just before it []', 'stood [100]', 'moved and seen [656]', 'on the way [656]']);
+});
+
+test('a Firefox inbox is placed by two reads that agree with nothing drawn between them, before the page counts as at rest', WINDOWS, () => {
+  const from = script.indexOf('    $at = PageAt $before (AnchorDy)\n', script.indexOf('$url -match $mail) {\n    $sw'));
+  const end = '$owed = -not $sure\n';
+  assert.ok(from > 0 && script.indexOf(end, from) > from);
+  const code = script.slice(from, script.indexOf(end, from) + end.length);
+  const out = reader(`
+    ${fn('Gecko')}${fn('Matched')}${fn('Known')}${fn('Sure')}
+    function PageAt { if (Resting) { [Glide]::Total } }; function AnchorDy { }; function Resting { $script:resting }
+    [Glide]::Right(-900); $column = @(); $readP = 0; $known = @{}; $maybe = @{}; $spots = @{}; $fname = 'firefox'; $owed = $true; $stoodSig = ''; $stoodAt = 0; $script:resting = $false
+    # One read: what it found, whether the list was drawn while it went on, and whether it came out torn.
+    function Read($name, $sig, $drew, $torn, $went) {
+      $before = $null; $list = @(@{ t = $sig; x = 0; y = 5 }); $ahead = @(); $probe = $null; $fy = 5
+      $drawn = [Glide]::Drawn; if ($drew) { [Glide]::Drawn = $drawn + 30 }
+      . { ${code} } | Out-Null
+      foreach ($n in 'stoodSig', 'stoodAt', 'owed') { Set-Variable $n (Get-Variable $n -ValueOnly) -Scope Script }
+      "$name [$at] $rest $owed"
+    }
+    Read 'first' 'a' $false $false 0
+    Read 'agrees' 'a' $false $false 0
+    Read 'other rows' 'b' $false $false 0
+    [Glide]::Drawn += 30
+    Read 'drawn since' 'b' $false $false 0
+    Read 'drawn meanwhile' 'b' $true $false 0
+    Read 'the first again' 'b' $false $false 0
+    Read 'torn' 'b' $false $true 0
+    Read 'after a torn one' 'b' $false $false 0
+    Read 'moved in it' 'b' $false $false 4
+    $fname = 'msedge'
+    Read 'Edge' 'b' $false $false 0
+    Read 'Edge again' 'b' $false $false 0
+    $script:resting = $true
+    Read 'at rest' 'b' $false $false 0`);
+  assert.deepEqual(out, ['first [] False True', 'agrees [-900] True True', 'other rows [] False True', 'drawn since [] False True', 'drawn meanwhile [] False True',
+    'the first again [] False True', 'torn [] False True', 'after a torn one [] False True', 'moved in it [] False True', 'Edge [] False True', 'Edge again [] False True', 'at rest [-900] True False']);
 });
 
 test('the list box is guessed only in Firefox, which names no scroller', WINDOWS, () => {
