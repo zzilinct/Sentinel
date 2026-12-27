@@ -352,16 +352,22 @@ public class Glide {
   // Said at once: the read that found it says nothing where the results stand as before, and the first pixels of the next
   // scroll were not cut (2 pictures in run 52022376772, 1 in 52022415283).
   // The same bar at rest with the page more than its height away stands or comes back: no header does. Not seen to stand by
-  // the pixels, it was not cut for at the turn of the wheel (runs 52028202167, 52029110534 and 52031798553).
-  static int restBar, restAt;
+  // the pixels, it was not cut for at the turn of the wheel (runs 52028202167, 52029110534 and 52031798553). Every height keeps
+  // the place it was first told at: asked half way in, the bar was told as 89, and 149 before it was forgotten (runs
+  // 52034895320 and 52046979859).
+  static readonly System.Collections.Generic.Dictionary<int, int> rested = new System.Collections.Generic.Dictionary<int, int>();
   public static void Rests(int bottom) {
     int was = Top; keep = headEnd = bottom; lowAt = 0; headAt = Total;
     if (bottom > atY) {
-      if (bottom < stays || bottom == restBar && Math.Abs(Total - restAt) > bottom - atY) stays = bottom;
-      if (bottom != restBar) { restBar = bottom; restAt = Total; }
+      int at; bool known = rested.TryGetValue(bottom, out at);
+      if (bottom < stays || known && Math.Abs(Total - at) > bottom - atY) stays = bottom;
+      if (!known) rested[bottom] = Total;
     }
     SayTop(was);
   }
+  // Told by the browser in the middle of the page, where no bar at the top can be: Firefox says it of one that sticks. So it
+  // is where it has stood. Untold, the first pictures of a scroll from the page's top were not cut (run 52047020068).
+  public static void Astray() { if (stays > atY) Rests(stays); }
   static void Hold(int rows) {
     int row = atY + rows;
     // It stood twice at the same height, or as tall as the page's own header.
@@ -388,7 +394,7 @@ public class Glide {
   // Told at every read of a page at rest: a header that shrinks to a bar as the page leaves its top is no taller than that
   // when it is next asked.
   public static void Whole(int bottom) { whole = bottom; }
-  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; restBar = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
+  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; rested.Clear(); upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
   // up: the page is on its way up, which is when a bar comes back. On the way down the first look at a bar is only the first
   // look: Google's header is 139 px at the page's top and a bar of 73 px from the first notch on.
   public static void Learn(int rows, bool jumped, bool up) {
@@ -529,7 +535,9 @@ public class Glide {
           // One of the two was not looked at. Told the other way round: a bar's row stood still, and is not where the page
           // went. (The header stuck 66 px higher than the box was left out at, and hid the bar's edge: marks drew over it.)
           int k = i - up, q = moved > 0 ? k - moved : k - up;
-          if (Out(k) || Out(q) || q < 0) { last = i; continue; }
+          // A row of the bar that is known stays its row while it stands still: a bar of 73 was told as 37, 33 and 18 where
+          // Firefox had said the box was at 113, and the marks were let up over it (run 52047007017).
+          if (Out(k) || Out(q) || q < 0) { last = i; if (k < bar && !Out(k) && Math.Abs(b[k] - a[k]) <= near) edge = k + 1; continue; }
           if (Math.Abs(b[k] - a[k]) > near || Math.Abs(moved > 0 ? b[q] - a[k] : a[q] - b[k]) <= near) continue;
         }
         else if (Math.Abs(b[i] - a[i + moved]) <= near) continue;
@@ -1029,6 +1037,7 @@ function BarBottom {
   } else { [Glide]::Without(0, 0) }
   if ($bar -and $bar.Bottom -gt $r.Top -and $bar.Bottom -le $third) { $low = [int]$bar.Bottom; [Glide]::Whole($low); [Glide]::Rests($low) }
   elseif ($bar -and $bar.Bottom -le $r.Top) { [Glide]::Rests(0) }
+  elseif ($bar) { [Glide]::Astray() }
   if ([Glide]::Trace) { [Glide]::Note("edge $([SW]::Now()) page $([int]$r.Top) box $(if ($box) { "$([int]$box.Top)-$([int]$box.Bottom)" }) bar $(if ($bar) { "$([int]$bar.Top)-$([int]$bar.Bottom)" }) low $low pixels $([Glide]::Top)") }
   return [Math]::Max($low, [Glide]::Top)
 }

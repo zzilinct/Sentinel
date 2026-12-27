@@ -305,6 +305,10 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
     function Away { Look 330 0 64; Look 360 0 64; Look 390 0 64; Wait; Look 400 0 64; [Glide]::Up() }
     New 64; Look 270 64 64; Look 300 0 64; [Glide]::Rests(144); Away; Top 'told near'
     New 64; Look 100 64 64; Look 200 0 64; Look 300 0 64; [Glide]::Rests(144); Away; Top 'told far'
+    New 64; Look 100 64 64; Look 200 0 64; [Glide]::Rests(90); Look 300 0 64; [Glide]::Rests(144); Away; Top 'half way in between'
+    # Told in the middle of the page: where it has stood, or nowhere when none has.
+    New 73; Look 100 73 73; Look 124 73 73; Look 100 73 73; Look 60 0 73; Look 20 0 73; Look 0 0 73; Wait; Look 0 0 73; Top 'gone at the top'; [Glide]::Astray(); Top 'astray'
+    [Glide]::NewPage($true); [Glide]::Astray(); Top 'astray, none known'
     # The bar let up after a jump, and found again by a read at rest that has nothing else to say.
     New 64; Look 100 64 64; Look 110 64 64; Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; 'again'; [Glide]::Rests(144)`);
   assert.equal(out.slice(out.indexOf('again') + 1).join(), '{"px":{"top":144}}', 'a bar found at rest is told at once');
@@ -312,7 +316,8 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
   const said = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px).filter((p) => p.dy === undefined);
   assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['stands 64', 'slides away 64', 'gone 0', 'a wheel up 64', 'comes back 64', 'back 64', 'up by touch 64', 'none came 0', 'not again 0',
     'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'a torn copy 73', 'a few lines 73', 'a taller one 100', 'half way 65', 'past it 0', 'no bar to come back 0',
-    'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'at rest, none -81', 'told near 0', 'told far 64']);
+    'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'at rest, none -81', 'told near 0', 'told far 64',
+    'half way in between 64', 'gone at the top 0', 'astray 73', 'astray, none known -81']);
   assert.ok(said.some((p) => p.top === 144) && said.some((p) => p.top === 80), 'and the overlay is told without waiting for the page to move');
 });
 
@@ -813,11 +818,17 @@ test('a header that shrinks to a bar is only as tall as it still is, and its edg
     }
     $edges = foreach ($d in 3, 8, 15, 26, 40, 60, -8, -26, -60) { [Glide]::Bar((At 200), (At (200 + $d)), $d) }
     "$edges"
+    # The box left out further down, below the bar that is known: what the page went over it says nothing of the bar's rows.
+    [Glide].GetField('hole0', $n).SetValue($null, 113); [Glide].GetField('hole1', $n).SetValue($null, 159); [Glide].GetField('bar', $n).SetValue($null, 73)
+    function Low($y) { $a = At $y; for ($i = 80; $i -lt 124; $i++) { $a[$i] = $page[$y + $i] }; for ($i = 113; $i -lt 159; $i++) { $a[$i] = $a[112] }; return $a }
+    "$(foreach ($d in 60, 76, 80, 95) { [Glide]::Bar((Low 200), (Low (200 + $d)), $d) })"
+    [Glide].GetField('hole0', $n).SetValue($null, 80); [Glide].GetField('hole1', $n).SetValue($null, 124)
     [Glide]::NewPage($true); [Glide]::Whole(219); [Glide]::Look((At 200), 10, 80); [Glide]::Learn(73, $false, $false); "$([Glide]::Top)"
     [Glide]::Whole(153); [Glide]::Learn(0, $true, $false); [Glide]::Learn(0, $false, $true); [Glide]::Learn(0, $false, $true); [Glide]::Learn(20, $false, $true); "$([Glide]::Top)"`);
   // Blank rows of the page just under it can pass for its own; its line can look like the page's text (one row too few).
   assert.ok(out[0].split(' ').every((e) => e >= 72 && e <= 80), out[0]);
-  assert.deepEqual(out.slice(1), ['153', '153'], 'not 219, where it ended at the page\'s top');
+  assert.ok(out[1].split(' ').every((e) => e >= 72 && e <= 80), out[1]);
+  assert.deepEqual(out.slice(2), ['153', '153'], 'not 219, where it ended at the page\'s top');
   assert.match(script, /-and \$bar\.Bottom -gt \$r\.Top -and \$bar\.Bottom -le \$third\) \{ \$low = \[int\]\$bar\.Bottom; \[Glide\]::Whole\(\$low\); \[Glide\]::Rests\(\$low\) \}/, 'and it is asked again where its top has gone');
 });
 
