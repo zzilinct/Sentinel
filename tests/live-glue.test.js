@@ -618,16 +618,17 @@ test('a moving page that could not be placed is read again soon, a resting one a
 });
 
 test('the search box of a bar that ends higher up covers no result, whatever the browser says is there', WINDOWS, () => {
-  const covered = fn('Covered').replace('$A::FromPoint(', '(FromPoint ').replace(/\[System\.Windows\.Automation\.Automation\]::Compare\(([^)]*)\)/g, '($1 -join "," | ForEach-Object { $z = $_ -split ","; $z[0] -eq $z[1] })').replace(/\[Glide\]::Top/g, '$edge');
+  const covered = (fn('Stands') + fn('Within') + fn('Covered')).replace('$A::FromPoint(', '(FromPoint ').replace(/\[System\.Windows\.Automation\.Automation\]::Compare\(([^)]*)\)/g, '(@($1) -join "," | ForEach-Object { $z = $_ -split ","; $z[0] -eq $z[1] })').replace(/\[Glide\]::Top/g, '$edge');
   const out = reader(`
     Add-Type -AssemblyName WindowsBase, UIAutomationClient, UIAutomationTypes
     function Thing($name, $y, $h) { $o = New-Object PSObject -Property @{ Name = $name; Current = (New-Object PSObject -Property @{ BoundingRectangle = (New-Object System.Windows.Rect 84, $y, 322, $h); ProcessId = 7; ClassName = ''; ControlType = @{ ProgrammaticName = $name } }) }; $o | Add-Member -Force ScriptMethod ToString { $this.Name }; $o }
-    $fp = 7; $r = New-Object System.Windows.Rect 0, 85, 1000, 600; $boxEl = Thing 'box' 313 46; $barEl = Thing 'header' 232 139; $menu = Thing 'menu' 200 300; $link = Thing 'link' 257 70
-    $walker = New-Object PSObject; $walker | Add-Member ScriptMethod GetParent { $null }
+    $fp = 7; $r = New-Object System.Windows.Rect 0, 85, 1000, 600; $boxEl = Thing 'box' 313 46; $barEl = Thing 'header' 232 139; $menu = Thing 'menu' 200 300; $link = Thing 'link' 257 70; $tab = Thing 'tab' 300 40; $apps = Thing 'apps' 300 200
+    $walker = New-Object PSObject; $walker | Add-Member ScriptMethod GetParent { param($e) if ("$e" -in 'tab', 'apps') { $barEl } }
     function FromPoint($p) { $script:over }
     ${covered}
-    foreach ($edge in 158, -1, 340) { foreach ($over in $boxEl, $barEl, $menu) { "$edge $over $(Covered $link $link.Current.BoundingRectangle)" } }`);
-  assert.deepEqual(out, ['158 box False', '158 header False', '158 menu True', '-1 box True', '-1 header True', '-1 menu True', '340 box True', '340 header True', '340 menu True']);
+    foreach ($edge in 158, -1, 340) { foreach ($over in $boxEl, $barEl, $menu, $tab, $apps) { "$edge $over $(Covered $link $link.Current.BoundingRectangle)" } }`);
+  assert.deepEqual(out, ['158 box False', '158 header False', '158 menu True', '158 tab False', '158 apps True', '-1 box True', '-1 header True', '-1 menu True', '-1 tab True', '-1 apps True',
+    '340 box True', '340 header True', '340 menu True', '340 tab True', '340 apps True'], 'a link of the misplaced header covers nothing, a menu hung from it does');
 });
 
 test('results: only links in view, or in the results\' column up to one screen away, are asked for their address and words', WINDOWS, () => {

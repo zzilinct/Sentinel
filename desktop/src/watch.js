@@ -867,6 +867,13 @@ $pendingLine = $stdin.ReadLineAsync()
 # its text) means it shows. Something containing the link might be its own container (the point fell in a gap) or a
 # panel over it; only a panel that is not one of the link's ancestors covers it.
 $walker = [System.Windows.Automation.TreeWalker]::RawViewWalker
+# Whether this is that part of the page, or inside it and its box.
+function Within($el, $part) {
+  $o = Stands $part; $b = Stands $el
+  if (-not $o -or -not $b -or $b.Top -lt $o.Top - 2 -or $b.Bottom -gt $o.Bottom + 2) { return $false }
+  for ($i = 0; $el -and $i -lt 8; $i++) { if ([System.Windows.Automation.Automation]::Compare($el, $part)) { return $true }; $el = $walker.GetParent($el) }
+  return $false
+}
 function Covered($el, $b) {
   # The page must be where it was read: if the link has moved since (the page was still scrolling), what is at its
   # old place says nothing. Measured on a real desktop, nearly every "covered" link was one of those. Judge nothing
@@ -883,8 +890,9 @@ function Covered($el, $b) {
     if (-not $hit -or $hit.Current.ProcessId -ne $fp) { return $false }
     # Firefox says of a search box that stays at the top that it is as far down the page as if it had scrolled along, and
     # answers for it there: a scam's result had no warning until the page moved again (five of six runs, 1.23.5 as well).
-    # Where the pixels have the bar end above here, the box is not here, nor the header around it.
-    if ([Glide]::Top -gt $r.Top -and $py -gt [Glide]::Top -and (($boxEl -and [System.Windows.Automation.Automation]::Compare($hit, $boxEl)) -or ($barEl -and [System.Windows.Automation.Automation]::Compare($hit, $barEl)))) { return $false }
+    # Where the pixels have the bar end above here, the box is not here, nor the header around it, nor a link in that header
+    # (its tabs, runs 52185490490 and 52185510554). A menu hung from the header reaches out of it, and does cover.
+    if ([Glide]::Top -gt $r.Top -and $py -gt [Glide]::Top -and (($boxEl -and [System.Windows.Automation.Automation]::Compare($hit, $boxEl)) -or (Within $hit $barEl))) { return $false }
     # The browser's own interface over the page (its menus, the link preview at the bottom, the address bar) is a
     # window above the page, and the overlay already sits under it (see Above). Only the page's own panels count.
     if ($hit.Current.ClassName -cmatch '^(Label|[A-Z][A-Za-z]*Views?|MenuSeparator|Chrome_WidgetWin_\d+)$') { return $false }
