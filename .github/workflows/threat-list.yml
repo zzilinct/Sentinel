@@ -30,9 +30,10 @@ jobs:
         run: |
           mkdir "$RUNNER_TEMP/src" "$RUNNER_TEMP/files"
           last="$RUNNER_TEMP/last.txt"
-          code=$(curl -sSL --retry 3 -o "$last" -w '%{http_code}' "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/threat-list/known-files.txt")
-          # 404: none was published yet. Any other failure stops here, or the branch would be replaced without the file.
-          if [ "$code" = 404 ]; then rm -f "$last"; elif [ "$code" != 200 ]; then exit 1; fi
+          # Read with git, not from raw.githubusercontent.com, which turns runners away at times. A fetch that fails stops
+          # here, or the branch would be replaced without the file. No such file on it: none was published yet.
+          git fetch -q --depth 1 origin threat-list
+          git show FETCH_HEAD:known-files.txt > "$last" 2>/dev/null || rm -f "$last"
           for r in eset/malware-ioc Cisco-Talos/IOCs Neo23x0/signature-base; do git clone -q "https://github.com/$r.git" "$RUNNER_TEMP/src/${r#*/}" || true; done
           if ! node scripts/build-known-files.js "$RUNNER_TEMP/src" "$RUNNER_TEMP/files/known-files.txt" "$last"; then
             echo '::warning::The list of known harmful files was not made; the one from before is kept'
