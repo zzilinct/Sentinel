@@ -361,7 +361,9 @@ public class Glide {
   // And a lower one takes the place of the one that stood only when it is told twice in a row (a page zoomed out): that 89
   // was the edge the marks were cut at from then on, with the bar on its way to 149 (runs 52050050947 and 52050091992).
   static int lastRest;
-  public static void Rests(int bottom) {
+  public static void Rests(int bottom) { Rests(bottom, 9999); }
+  // tall: how high the browser says the bar is, wherever it says it is. Firefox says of one that sticks that it has gone.
+  public static void Rests(int bottom, int tall) {
     int was = Top; keep = headEnd = bottom; lowAt = 0; headAt = Total;
     if (bottom > atY) {
       int at; bool known = rested.TryGetValue(bottom, out at);
@@ -369,9 +371,10 @@ public class Glide {
       if (!known) rested[bottom] = Total;
     }
     lastRest = bottom;
-    // Taller by the pixels than the browser says and than any that stood: a torn copy, whose upper part was still of the last
-    // picture. Nothing else says so while the page rests, and results in full view had no mark (2.4 s in run 52050078771).
-    int most = Math.Max(Math.Max(bottom, stays), atY);
+    // Taller by the pixels than the browser's bar is and than any that stood: a torn copy, whose upper part was still of the
+    // last picture. Nothing else says so while the page rests, and results in full view had no mark (2.4 s in run 52050078771).
+    // Not by where the browser says it ends: a bar of 73 was let go, and a mark lay on it (7 pictures in run 52168454346).
+    int most = Math.Max(Math.Max(bottom, stays), atY + tall);
     if (bar > most - atY) { bar = most - atY; less = 0; if (whole > most) whole = most > atY ? most : -1; }
     SayTop(was);
   }
@@ -1046,7 +1049,7 @@ function BarBottom {
     if ($script:barTries -lt 3) { $script:recheckAt = $tick + 450 }
   } else { [Glide]::Without(0, 0) }
   if ($bar -and $bar.Bottom -gt $r.Top -and $bar.Bottom -le $third) { $low = [int]$bar.Bottom; [Glide]::Whole($low); [Glide]::Rests($low) }
-  elseif ($bar -and $bar.Bottom -le $r.Top) { [Glide]::Rests(0) }
+  elseif ($bar -and $bar.Bottom -le $r.Top) { [Glide]::Rests(0, [int]$bar.Height) }
   elseif ($bar) { [Glide]::Astray() }
   if ([Glide]::Trace) { [Glide]::Note("edge $([SW]::Now()) page $([int]$r.Top) box $(if ($box) { "$([int]$box.Top)-$([int]$box.Bottom)" }) bar $(if ($bar) { "$([int]$bar.Top)-$([int]$bar.Bottom)" }) low $low pixels $([Glide]::Top)") }
   return [Math]::Max($low, [Glide]::Top)

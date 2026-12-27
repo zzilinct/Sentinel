@@ -305,7 +305,9 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
     # The page's place put right at rest, further up than was counted: the wheel up after it is still the first.
     New 64; Look 100 64 64; Look 110 64 64; Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; [Glide]::Right([Glide]::Total + 9); Wait; Look 160 0 64; Look 160 0 64; Top 'put right'; [Glide]::Up(); Top 'then up'
     # A torn copy told a bar of 188 with none on the screen: put right when the browser is asked.
-    New 64; [Glide]::Rests(0); [Glide].GetField('bar', $n).SetValue($null, 188); [Glide].GetField('whole', $n).SetValue($null, 268); Top 'torn'; [Glide]::Rests(0); Top 'torn, asked'
+    New 64; [Glide]::Rests(0); [Glide].GetField('bar', $n).SetValue($null, 188); [Glide].GetField('whole', $n).SetValue($null, 268); Top 'torn'; [Glide]::Rests(0, 64); Top 'torn, asked'
+    # A bar of 73 that sticks, of a header of 139 that the browser says has gone: it stays.
+    New 139; [Glide].GetField('bar', $n).SetValue($null, 73); [Glide]::Rests(0, 139); Top 'said gone'
     New 105; [Glide]::Rests(0); Look 500 0 0; Top 'at rest, none'
     # A bar that hides at the first step down: the browser alone has told it, at rest, near and then far from there.
     function Away { Look 330 0 64; Look 360 0 64; Look 390 0 64; Wait; Look 400 0 64; [Glide]::Up() }
@@ -322,7 +324,7 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
   const said = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px).filter((p) => p.dy === undefined);
   assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['stands 64', 'slides away 64', 'gone 0', 'a wheel up 64', 'comes back 64', 'back 64', 'up by touch 64', 'none came 0', 'not again 0',
     'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'a torn copy 73', 'a few lines 73', 'a taller one 100', 'half way 65', 'past it 0', 'no bar to come back 0',
-    'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'once half way 64', 'put right 0', 'then up 64', 'torn 188', 'torn, asked 0', 'at rest, none -81', 'told near 0', 'told far 64',
+    'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'once half way 64', 'put right 0', 'then up 64', 'torn 188', 'torn, asked 64', 'said gone 73', 'at rest, none -81', 'told near 0', 'told far 64',
     'half way in between 64', 'gone at the top 0', 'astray 73', 'astray, none known -81']);
   assert.ok(said.some((p) => p.top === 144) && said.some((p) => p.top === 80), 'and the overlay is told without waiting for the page to move');
 });
