@@ -1,32 +1,55 @@
-<!-- Generated from changelog/1.23.5.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.23.5">
+<!-- Generated from changelog/1.23.6.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.23.6">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.23.5 Argus</h2>
-    <p class="relnote__lead">Marks stay when the window changes size, and Page Down keeps them on screen.</p>
+    <h2 id="relnote-title">New in Sentinel 1.23.6 Argus</h2>
+    <p class="relnote__lead">Files are compared with a list of known harmful ones, and the words say only what Sentinel does.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
       <div class="relnote__groups">
         <section>
-          <h3>Live scanning</h3>
+          <h3>Files</h3>
           <ul>
-            <li>Making the browser window narrower no longer removes the marks.</li>
-            <li>After a Page Down, marks come back sooner.</li>
-            <li>Marks no longer keep blinking beside very short titles while the mouse moves.</li>
-            <li>The first result no longer loses its mark when a page redraws itself.</li>
-            <li>A page left open uses a little less of the processor.</li>
+            <li>New downloads and files you scan are now compared with a list of about 14,000 known harmful files, on your computer. This is for every plan, Free too, and the right-click scan does it without signing in.</li>
+            <li>The list comes from ESET, Cisco Talos and signature-base. It is made of files from attacks that researchers studied, so it misses most everyday viruses. Windows' antivirus stays your main protection.</li>
+            <li>While the list is not there yet, a result says "Partly checked".</li>
+            <li>A signed program that is only on the list is reported, not moved.</li>
           </ul>
         </section>
         <section>
-          <h3>Browser add-on 1.6.1</h3>
+          <h3>Honest results</h3>
           <ul>
-            <li>When the add-on is switched off or removed while Sentinel runs, its marks stay until Sentinel's own are back. The add-on has to be installed again by hand to get this.</li>
+            <li>A check with nothing to look at is no longer shown as passed.</li>
+            <li>Marks say when the page itself was not opened, and when only the sender, subject and first line of an email were read.</li>
           </ul>
         </section>
         <section>
-          <h3>Privacy page</h3>
+          <h3>Honest words, in the app and on the website</h3>
           <ul>
-            <li>It now says that Sentinel asks the browser what is at the middle of the page after a scroll. The answer is not kept or sent.</li>
+            <li>The number of checks and kinds of threat are counted from the code: 81 and 19. They were 117 and 24.</li>
+            <li>The number of known threats is counted when the site is built, and shown with its date.</li>
+            <li>The website no longer says that Sentinel opens sites for you. It can look up how old a site is.</li>
+            <li>A report you make is kept on this computer. The page says how to tell us too.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Taskbar</h3>
+          <ul>
+            <li>When you change the app's colour, the icon in the taskbar changes as well. A pinned icon keeps the old colour until you unpin it and pin it again.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Browser add-on 1.6.2</h3>
+          <ul>
+            <li>This closes a security weakness, so please install the new add-on by hand. The add-on does not update itself.</li>
+            <li>An add-on that is not paired with the app now checks sites on your computer only, and says so. It asks no server.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Website</h3>
+          <ul>
+            <li>The home page shows one mask at a time, with a button for each.</li>
+            <li>The website is now at https://zzilinct.github.io/Sentinel/. Old links lead there.</li>
           </ul>
         </section>
       </div>
