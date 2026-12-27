@@ -384,7 +384,14 @@ public class Glide {
   }
   // Told by the browser in the middle of the page, where no bar at the top can be: Firefox says it of one that sticks. So it
   // is where it has stood. Untold, the first pictures of a scroll from the page's top were not cut (run 52047020068).
-  public static void Astray() { if (stays > atY) Rests(stays); }
+  // But no lower than the bar the pixels show: of a header of 139 only 73 stick, and a result between the two had no mark for
+  // as long as the page stood (2.3 to 5.2 s in five runs of five). What has stood is kept for the way up to the page's top.
+  public static void Astray() {
+    if (stays <= atY) return;
+    int was = Top;
+    keep = headEnd = bar > 0 ? Math.Min(stays, atY + bar) : stays; lowAt = 0; headAt = Total; restMove = LastMove; upSeen = false;
+    SayTop(was);
+  }
   static void Hold(int rows) {
     int row = atY + rows;
     // It stood twice at the same height, or as tall as the page's own header.
