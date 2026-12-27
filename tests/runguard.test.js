@@ -77,6 +77,33 @@ test('run guard: while the list does not answer, one program asks again for all 
   g.done();
 });
 
+test('run guard: a program that starts while the list is asked again does not break the asking, and a doubt without the list is not remembered', windows, async () => {
+  let answers = false;
+  const wrong = [];
+  const caught = (err) => wrong.push(err);
+  process.on('unhandledRejection', caught);
+  const g = guard(async (f) => {
+    const said = answers;
+    if (/a\.exe/.test(f) && said) await new Promise((r) => setTimeout(r, 40));   // the answer comes while b starts
+    return said ? { badge: null, looked: 'all' } : { path: f, badge: /doubt/.test(f) ? 'yellow' : null, looked: 'part', offline: true, size: /a\.exe/.test(f) ? 1 : 9 };
+  });
+  g.start({ held: false }); await tick();
+  answers = true;
+  await new Promise((r) => setTimeout(r, 30));
+  answers = false;
+  g.start({ pid: 70, path: 'C:\\Users\\x\\Downloads\\b.exe', held: false });
+  await tick();
+  answers = true;
+  await new Promise((r) => setTimeout(r, 200));
+  assert.deepEqual(wrong, []);
+  assert.ok(g.told.includes('guard release 70 1000 clear'), 'b is looked at once the list answers');
+  answers = false;
+  g.start({ pid: 71, path: 'C:\\Users\\x\\Downloads\\doubt.exe', held: false }); await tick();
+  assert.ok(g.told.includes('guard release 71 1000'), 'let go, but not as clear');
+  process.off('unhandledRejection', caught);
+  g.done();
+});
+
 test('run guard: whatever goes wrong in a check, the program is let go', windows, async () => {
   const g = guard((f) => { if (/a\.exe/.test(f)) throw new Error('no'); return null; });
   g.start(); g.start({ pid: 50, path: 'C:\\Users\\x\\Downloads\\b.exe' }); await tick();

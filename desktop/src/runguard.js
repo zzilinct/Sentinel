@@ -28,8 +28,9 @@ const HOLD_MS = 3000;            // a program waits this long at most when nothi
 const ASK_S = 45;                // and this long while the person is being asked
 const OLD_AFTER_MS = 75 * 1000;  // what already ran when Sentinel started: not while the computer is still starting up
 const REMEMBER_DAYS = 60;
-const AGAIN_MS = 15 * 1000;      // the list of known threats did not answer: one program asks again this often, AGAIN_TIMES at most
+const AGAIN_MS = 15 * 1000;      // the list of known threats did not answer: one program asks again this often, AGAIN_TIMES over,
 const AGAIN_TIMES = 20;
+const SELDOM_MS = 10 * 60 * 1000;  // then this often, for a list that comes much later
 
 let opts = null;
 let state = { active: false, holds: false, reason: 'Starting' };
@@ -130,9 +131,10 @@ async function lookAtOld() {
  * again four times a minute: 24% of a processor core on a page left still (run 52036348486).
  */
 function askAgain() {
-  if (againTimer || !unanswered.size || againTimes >= AGAIN_TIMES) return;
+  if (againTimer || !unanswered.size) return;
   againTimer = setTimeout(async () => {
     againTimer = null;
+    if (!unanswered.size) return;   // looked at meanwhile
     againTimes++;
     const [k, first] = [...unanswered].reduce((a, b) => (b[1].size < a[1].size ? b : a));
     unanswered.delete(k);
@@ -143,7 +145,7 @@ function askAgain() {
     unanswered.clear();
     for (const { p } of rest) { if (!state.active) return; await look(p, true); }
     askAgain();
-  }, opts.againMs || AGAIN_MS);
+  }, againTimes < AGAIN_TIMES ? opts.againMs || AGAIN_MS : opts.seldomMs || SELDOM_MS);
   if (againTimer.unref) againTimer.unref();
 }
 
@@ -166,6 +168,7 @@ async function look(p, again = false) {
       unanswered.set(k, { p: { ...p, held: false }, size: item.size || 0 });
       if (again) return;   // askAgain goes on from here
       if (unanswered.size === 1) log('the list of known threats did not answer; asked again shortly');
+      if (againTimes >= AGAIN_TIMES) { clearTimeout(againTimer); againTimer = null; }   // asked seldom by now: soon again
       againTimes = 0;
       askAgain();
       return;
@@ -181,8 +184,8 @@ async function look(p, again = false) {
     if (item.evidence && !item.signedBy) { await opts.stop(which); return; }
     // A few signs, or a program that is installed or already ran unharmed before this start of Sentinel: written down.
     if (item.badge === 'yellow' || (!item.evidence && !p.hot)) {
-      let_go(p, true);
-      remember(k);
+      let_go(p, !item.offline);
+      if (!item.offline) remember(k);   // the list may still have proof
       opts.note({ kind: 'noted', ...item, actions: [{ did: 'noted', detail: 'Warning signs, no proof; nothing was touched' }] });
       return;
     }
