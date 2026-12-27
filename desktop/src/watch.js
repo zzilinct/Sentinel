@@ -726,11 +726,14 @@ $wordCache.AutomationElementMode = [System.Windows.Automation.AutomationElementM
 # moment they were asked at, and the page's place then is told by the rows known already (Matched). went: how far the last row
 # had gone since. One that goes another way than the row before it, by a third of the page, was taken for another message.
 $torn = $false; $went = 0
+# In an inbox on the move, may the page's place be told by most of the messages (Most), or only by all of them? The one switch.
+$most = $true
 function Words($row, $b) {
   try {
     $c = $row.GetUpdatedCache($wordCache); $n = $c.GetCachedPropertyValue($A::BoundingRectangleProperty)
     $far = $n.Y - $b.Y
-    if ([Math]::Abs($n.X - $b.X) -gt 1 -or [Math]::Abs($far - $script:went) -gt $r.Height / 3) { $script:torn = $true; return '' }
+    if ([Math]::Abs($n.X - $b.X) -gt 1) { $script:torn = $true; return '' }
+    if ([Math]::Abs($far - $script:went) -gt $r.Height / 3) { $script:torn = $true; if (-not $script:most) { return '' } }
     $script:went = $far
     return [string]$c.GetCachedPropertyValue($A::NameProperty)
   } catch { $script:torn = $true; return '' }
@@ -921,14 +924,45 @@ function Matched($rows, $by = 't') {
   if ($n -ge 2) { return [int]$p }
   return $null
 }
+# The same where not all agree, for messages on the way. In nearly every read of a scrolling inbox in Firefox some rows are a
+# picture behind, or hold the words of the message that was there before (run 52023276344), and once a screen had passed
+# without a good read nothing could be placed until the page rested, 2.5 to 3 s. Two thirds of the known messages, and four at
+# least, have to say the same. What the others say counts for nothing (Sure).
+function Most($rows) {
+  $n = 0; $votes = @{}
+  foreach ($it in $rows) {
+    $was = $script:known[$it.t.GetHashCode()]
+    if ($null -eq $was -or [double]::IsNaN($was)) { continue }
+    $n++; $votes[[int]($it.y - $was)] += 1
+  }
+  $best = $null; $c = 0
+  foreach ($d in $votes.Keys) { $v = $votes[$d] + $votes[$d - 1] + $votes[$d + 1]; if ($v -gt $c -or ($v -eq $c -and $votes[$d] -gt $votes[$best])) { $best = $d; $c = $v } }
+  if ($c -ge 4 -and $c * 3 -ge $n * 2) { return $best }
+  return $null
+}
+# The grid the sure messages stand on: a new one stands on it too, or it was read at another moment. Rows of unlike heights
+# make none, and their new ones wait for the page to rest.
+function Grid($rows, $at) {
+  $ys = @($rows | Where-Object { $k = $_.t.GetHashCode(); $w = $script:known[$k]; $null -ne $w -and [Math]::Abs($w - ($_.y - $at)) -le 1 } | ForEach-Object { $_.y - $at } | Sort-Object -Unique)
+  $step = [double]::MaxValue; for ($i = 1; $i -lt $ys.Count; $i++) { $step = [Math]::Min($step, $ys[$i] - $ys[$i - 1]) }
+  if ($ys.Count -lt 2 -or $step -lt 16) { return @{ step = 0 } }
+  $span = $ys[-1] - $ys[0]; $step = $span / [Math]::Round($span / $step)
+  foreach ($y in $ys) { if ([Math]::Abs($y - $ys[0] - $step * [Math]::Round(($y - $ys[0]) / $step)) -gt 2) { return @{ step = 0 } } }
+  return @{ step = $step; first = $ys[0] }
+}
 # Of a read made while the page moved, only the rows whose place is sure: known from before, or found there by two reads.
 # Firefox answers one question over two pictures of a scroll (half the reads of run 52023276344: some rows a step of 26 to
 # 30 px behind the rest). Rows known before show it, new ones do not, and one's mark would stand beside another row.
 # once: what the read before found so; the page has gone on since, or a second answer would only be the first again.
-function Sure($rows, $at, $by, $once) {
+# A message known at another place than it says now is not moved there: it has no mark until it is back or the page rests, and
+# what was known of it stays (hid).
+$hid = @{}
+function Sure($rows, $at, $by, $once, $grid) {
   foreach ($it in $rows) {
     $k = $it[$by].GetHashCode(); $y = [int]($it.y - $at); $o = $once[$k]
     if ($script:spots.ContainsKey("$k $y") -or $script:spots.ContainsKey("$k $($y - 1)") -or $script:spots.ContainsKey("$k $($y + 1)")) { $it }
+    elseif ($grid -and $null -ne $script:known[$k] -and -not [double]::IsNaN($script:known[$k])) { $script:hid[$k] = $script:known[$k] }
+    elseif ($grid -and ($grid.step -eq 0 -or [Math]::Abs($y - $grid.first - $grid.step * [Math]::Round(($y - $grid.first) / $grid.step)) -gt 2)) { }
     elseif ($o -and [Math]::Abs($o.y - $y) -le 1 -and [Math]::Abs($o.at - $at) -gt 2) { $it }
     else { $script:maybe[$k] = @{ y = $y; at = $at } }
   }
@@ -941,6 +975,8 @@ function Known($rows, $at, $by = 't') {
     $k = $it[$by].GetHashCode(); $script:spots["$k $([int]($it.y - $at))"] = 1
     $script:known[$k] = if ($script:known.ContainsKey($k)) { [double]::NaN } else { $it.y - $at }
   }
+  foreach ($k in $script:hid.Keys) { if (-not $script:known.ContainsKey($k)) { $script:known[$k] = $script:hid[$k]; $script:spots["$k $([int]$script:hid[$k])"] = 1 } }
+  $script:hid = @{}
 }
 # The page is still and the browser has had time to say where everything is (at most 516 ms after the last movement in
 # eleven live-e2e runs): from here on its word outranks the pixels' count.
@@ -1599,10 +1635,10 @@ while ($true) {
     $scope = $rowCache.Activate()
     try { $rows = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $rowCond) } catch { $rows = $null } finally { $scope.Dispose() }
     $list = New-Object System.Collections.ArrayList; $off = New-Object System.Collections.ArrayList
-    $firstEl = $null; $midY = $r.Top + $r.Height / 2; $torn = $false; $went = 0
+    $firstEl = $null; $midY = $r.Top + $r.Height / 2; $torn = $false; $went = 0; $at4 = @{}; $hid = @{}   # at4: the row at each place
     if ($rows) {
       foreach ($row in $rows) {
-        if ($list.Count -ge 40 -or $torn) { break }
+        if ($list.Count -ge 40 -or $torn -and -not $most) { break }
         if ($row.GetCachedPropertyValue($A::IsOffscreenProperty)) { [void]$off.Add($row); continue }
         $b = $row.GetCachedPropertyValue($A::BoundingRectangleProperty)
         if ([double]::IsInfinity($b.Width) -or $b.Width -lt 300 -or $b.Height -lt 16 -or $b.Height -gt 220) { continue }
@@ -1611,6 +1647,7 @@ while ($true) {
         if ($t.Length -lt 20) { continue }
         # A middle row stays on screen through more of a scroll in either direction.
         if (-not $firstEl -or [Math]::Abs($b.Y - $midY) -lt [Math]::Abs($fy - $midY)) { $firstEl = $row; $fb = $b; $fx = [int]$b.X; $fy = [int]$b.Y; $fn = $t }
+        $at4[[int]$b.Y] = $row, $t
         [void]$list.Add(@{ t = $t.Substring(0, [Math]::Min(600, $t.Length)); x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height })
       }
     }
@@ -1627,11 +1664,12 @@ while ($true) {
     $ahead = New-Object System.Collections.ArrayList; $probe = $firstEl; $probeB = $fb; $probeT = $fn
     if ($box -and -not [double]::IsInfinity($box.Height) -and $box.Height -ge 120) {
       foreach ($row in $off) {
-        if ($ahead.Count -ge 80 -or $torn) { break }
+        if ($ahead.Count -ge 80 -or $torn -and -not $most) { break }
         $b = $row.GetCachedPropertyValue($A::BoundingRectangleProperty)
         if ([double]::IsInfinity($b.Width) -or -not (Near $b $fb $box)) { continue }
         $t = Words $row $b
         if ($t.Length -ge 20) {
+          $at4[[int]$b.Y] = $row, $t
           # While the list scrolls, the row followed is the last one still to pass: it is reused latest.
           if ($lastDy -and ($b.Y - $fy) * $lastDy -lt 0) { $firstEl = $row; $fx = [int]$b.X; $fy = [int]$b.Y; $fn = $t }
           [void]$ahead.Add(@{ t = $t.Substring(0, [Math]::Min(600, $t.Length)); x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height; a = 1 })
@@ -1649,21 +1687,24 @@ while ($true) {
       "$tag|$($_.x)|$($_.y)|$($_.w)|$($_.h)"
     }) -join ';'
     $at = PageAt $before (AnchorDy)
-    if ($null -eq $at -and -not $torn) {
-      $at = Matched (@($list) + @($ahead))
+    if ($torn) { $at = $null }
+    if ($null -eq $at) {
+      if (-not $torn) { $at = Matched (@($list) + @($ahead)) }
+      if ($null -eq $at -and $most -and -not (Resting)) { $at = Most (@($list) + @($ahead)) }
       if ($null -ne $at) {
-        $once = $maybe; $maybe = @{}; $n = $list.Count + $ahead.Count
-        $list = @(Sure $list $at 't' $once); $ahead = @(Sure $ahead $at 't' $once)
+        $once = $maybe; $maybe = @{}; $n = $list.Count + $ahead.Count; $grid = Grid (@($list) + @($ahead)) $at
+        $list = @(Sure $list $at 't' $once $grid); $ahead = @(Sure $ahead $at 't' $once $grid)
         if ($list.Count + $ahead.Count -lt $n) { $sig += '|some' }
-        # The message followed has a sure place, or the one in the middle is followed, or none is.
-        if ($probe -and -not @(@($list) + @($ahead) | Where-Object { $_.y -eq $fy }).Count) { $firstEl = $probe; $fx = [int]$probeB.X; $fy = [int]$probeB.Y; $fn = $probeT }
-        if (-not @(@($list) + @($ahead) | Where-Object { $_.y -eq $fy }).Count) { $at = $null }
+        # The message followed is one whose place is sure: the one meant, or the nearest to it.
+        $to = @($list) + @($ahead) | Sort-Object { [Math]::Abs($_.y - $fy) } | Select-Object -First 1
+        if ($to.y -ne $fy) { $firstEl, $fn = $at4[$to.y]; $fx = $to.x; $fy = $to.y }
       }
     }
-    if ($torn) { $at = $null }
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
-    if ($null -eq $at) { $forceRead = $true }
+    # Not placed: again soon, not after the usual pause. With no message to follow that was every 355 ms, and a scrolling
+    # list is a screen further in as long (run 52023276344).
+    if ($null -eq $at) { $forceRead = $true; if (-not $rest) { $pause = 60 } }
     elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
       if ($rest) { [Glide]::Right($at) }
