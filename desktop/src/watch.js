@@ -761,7 +761,7 @@ $owed = $false; $banded = $false; $pageStep = 0; $farEnds = $null; $ready = $nul
 # What the last read took, the list's own scroller (mail), and the results something lay over at the last read at rest.
 $readMs = 0; $scrollEl = $null; $hidden = @{}; $askedAt = 0
 # Where each message of the last read stands on the page (Matched); and the ones seen there once, in a read made on the way (Sure).
-$known = @{}; $maybe = @{}
+$known = @{}; $maybe = @{}; $spots = @{}
 $appCheckFor = [IntPtr]::Zero; $isApp = $false
 $browsers = @('chrome', 'msedge', 'brave', 'opera', 'vivaldi', 'duckduckgo', 'firefox', 'librewolf')
 # A private window, by the words each browser puts in its title, in the languages most people use (English, German,
@@ -924,17 +924,23 @@ function Matched($rows, $by = 't') {
 # Of a read made while the page moved, only the rows whose place is sure: known from before, or found there by two reads.
 # Firefox answers one question over two pictures of a scroll (half the reads of run 52023276344: some rows a step of 26 to
 # 30 px behind the rest). Rows known before show it, new ones do not, and one's mark would stand beside another row.
+# once: what the read before found so; the page has gone on since, or a second answer would only be the first again.
 function Sure($rows, $at, $by, $once) {
   foreach ($it in $rows) {
-    $k = $it[$by].GetHashCode(); $y = $it.y - $at
-    if (($null -ne $script:known[$k] -and [Math]::Abs($script:known[$k] - $y) -le 1) -or ($null -ne $once[$k] -and [Math]::Abs($once[$k] - $y) -le 1)) { $it }
-    else { $script:maybe[$k] = $y }
+    $k = $it[$by].GetHashCode(); $y = [int]($it.y - $at); $o = $once[$k]
+    if ($script:spots.ContainsKey("$k $y") -or $script:spots.ContainsKey("$k $($y - 1)") -or $script:spots.ContainsKey("$k $($y + 1)")) { $it }
+    elseif ($o -and [Math]::Abs($o.y - $y) -le 1 -and [Math]::Abs($o.at - $at) -gt 2) { $it }
+    else { $script:maybe[$k] = @{ y = $y; at = $at } }
   }
 }
-# What the next read is placed by: where each row stands on the page. One that is there twice says nothing.
+# What the next read is placed by: where each row stands on the page. One that is there twice says nothing about that, but
+# is known at both its places (spots).
 function Known($rows, $at, $by = 't') {
-  $script:known = @{}
-  foreach ($it in $rows) { $k = $it[$by].GetHashCode(); $script:known[$k] = if ($script:known.ContainsKey($k)) { [double]::NaN } else { $it.y - $at } }
+  $script:known = @{}; $script:spots = @{}
+  foreach ($it in $rows) {
+    $k = $it[$by].GetHashCode(); $script:spots["$k $([int]($it.y - $at))"] = 1
+    $script:known[$k] = if ($script:known.ContainsKey($k)) { [double]::NaN } else { $it.y - $at }
+  }
 }
 # The page is still and the browser has had time to say where everything is (at most 516 ms after the last movement in
 # eleven live-e2e runs): from here on its word outranks the pixels' count.

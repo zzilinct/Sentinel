@@ -519,13 +519,22 @@ test('a read made on the way marks only rows whose place is sure: known, or foun
       Read @((Row 1 30), (Row 2 130), (Row 3 230)) @((Row 4 330), (Row 5 430)) 30
       ${code}
       Said 'other'; Known (@($list) + @($ahead)) $at
+      # The same again with the page where it was says nothing new. A row that is there twice keeps both its marks.
+      Read @((Row 1 30), (Row 2 130), (Row 3 230)) @((Row 4 330), (Row 5 430)) 30
+      ${code}
+      Said 'the same'; Known (@($list) + @($ahead)) $at
       Read @((Row 1 10), (Row 2 110), (Row 3 210)) @((Row 4 310), (Row 5 410)) 10
       ${code}
       Said 'twice'; Known (@($list) + @($ahead)) $at
       Read @((Row 5 300), (Row 4 200)) @((Row 6 400)) 400
       ${code}
-      Said 'followed'`.replace(/Known (.*?)(?=\n|;|$)/g, `Known $1 '${by}'`));
-    assert.deepEqual(out, ['torn -40 all|some 1,2,3', 'other -70 all|some 1,2,3', 'twice -90 all 1,2,3,4,5', by === 't' ? 'followed -200 all|some 5,4' : 'followed  all|some 5,4'], by);
+      Said 'followed'
+      Known @((Row 1 100), (Row 2 200), (Row 3 300), (Row 3 400)) 0
+      Read @((Row 1 60), (Row 2 160), (Row 3 260), (Row 3 360)) @() 60
+      ${code}
+      Said 'two alike'`.replace(/Known (.*?)(?=\n|;|$)/g, `Known $1 '${by}'`));
+    assert.deepEqual(out, ['torn -40 all|some 1,2,3', 'other -70 all|some 1,2,3', 'the same -70 all|some 1,2,3', 'twice -90 all 1,2,3,4,5',
+      by === 't' ? 'followed -200 all|some 5,4' : 'followed  all|some 5,4', 'two alike -40 all 1,2,3,3'], by);
   }
 });
 
