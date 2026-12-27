@@ -93,7 +93,7 @@
 .js:not(.no-io) .plate__art { grid-area: 1 / 1 / 3 / 2; align-self: center; }
 .js:not(.no-io) [data-away] .plate__art { display: none; }
 .js:not(.no-io) .plate__info { grid-area: 2 / 2; }
-.trio[data-switched] .plate:not([data-away]) :is(.plate__info > *, .plate__art > :not(.cartouche)) { animation: plate-in var(--dur-panel) var(--ease-in-out); }
+.trio[data-switched] .plate:not([data-away]) :is(.plate__info > *, .plate__art > :not(.cartouche)) { animation: plate-in var(--dur-panel) var(--ease-out); }
 @keyframes plate-in { from { opacity: 0; } }
 :root[data-motion="off"] .trio { .plate { transition: none !important; } :is(.plate__info, .plate__art) > * { animation: none !important; } }
 .plate:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 8px; }
