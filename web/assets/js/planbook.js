@@ -43,7 +43,7 @@
       ['Delicate live scanning', 'Also looks up how old each site is', (p) => time(p.limits.liveMinutes)],
       ['Masks on links', '', masksCell],
       ['Marks in Gmail and Outlook', 'Windows app, or the browser add-on', (p) => yes(p.features.emailLive)],
-      ['Download protection', 'In the Sentinel app', (p) => yes(p.features.liveScanning)]
+      ['Download protection', 'Looks inside new files. Free only compares them with known harmful ones', (p) => yes(p.features.liveScanning)]
     ] },
     { ask: 'Which version can it run?', hint: 'Only in the Windows app, where you choose the version of Sentinel.', rows: [
       ['Newest versions', '', modelCell]

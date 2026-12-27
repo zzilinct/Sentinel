@@ -322,9 +322,22 @@ $e = Ledger | Where-Object { $_.path -eq $p } | Select-Object -First 1
 Check 'new-file-on-free' ($moved -and -not (Test-Path $p) -and $e.how -eq 'arrived' -and $e.badge -eq 'red') "moved to quarantine: $moved; how '$($e.how)', $($e.label), $($e.reason)"
 $q = Join-Path $downloads 'Free harmless file.exe'; Variant $q 'free-harmless'; Start-Sleep 20
 Check 'harmless-new-file-on-free' (Test-Path $q) "a new file that is not on the list was left where it is: $(Test-Path $q)"
+# The Downloads watch on Free: a listed file of a kind Defense does not look at is told and listed; a harmless one is not.
+$w = [string](Cdp 'main' "JSON.stringify(process.mainModule.require('./downloads').status())").value
+Check 'free-watch-compares' ($w -match '"active":true' -and $w -match '"compareOnly":true' -and $w -match '"noList":false') "the watch on Free: $w"
+$made = Join-Path $work 'free\made.bin'; Variant $made 'free-bin'; Bad $made
+$b = Join-Path $downloads 'Free listed.bin'; Copy-Item $made $b
+$names = "JSON.stringify(process.mainModule.require('./downloads').recent().map((d) => d.name + '|' + d.badge))"
+$told = Until 60 { [string](Cdp 'main' $names).value -match 'Free listed\.bin\|red' }
+$all = [string](Cdp 'main' $names).value
+Check 'free-watch-match' ($told -and $all -notmatch 'Free harmless file') "in the list of recent downloads: $all"
 $p = Join-Path $work 'free\free-plan.exe'; Variant $p 'free'; Bad $p
 Start-Process $p -ArgumentList "$logs\free.log", '60'
 [void](Stopped 'on-free-plan' $p "$logs\free.log" 3000); CloseCard
+# Pro, with no restart: the next file is looked inside.
+Say (node (Join-Path $PSScriptRoot 'e2e-pro.js') "$data\sentinel.db")
+Set-Content (Join-Path $downloads 'Pro notes.txt') 'Milk and eggs'
+Check 'plan-change-counts' (Until 60 { [string](Cdp 'main' $names).value -match 'Pro notes\.txt' }) "after the plan changed to Pro: $([string](Cdp 'main' $names).value)"
 
 Say ('stop times: ' + (($times | ForEach-Object { "$($_.Case) $($_.EndedAfterMs) ms (ran $($_.RanMs))" }) -join '; '))
 $times | Format-Table -AutoSize | Out-String | Set-Content "$Out\times.txt"

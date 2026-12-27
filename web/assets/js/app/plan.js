@@ -43,6 +43,8 @@
         const data = await api('/billing/plan', { method: 'POST', body: { plan: b.dataset.plan } });
         state.me = { ...state.me, user: data.user, plan: data.plan, usage: data.usage, week: data.week };
         paintAccount();
+        const app = window.sentinelDesktop;
+        if (app && app.planChanged) app.planChanged().catch(() => {});
         toast(`You are now on ${data.plan.name}.`, 'success');
         render();
       } catch (err) { toast(err.message, 'info', 6000); }

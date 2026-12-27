@@ -97,6 +97,9 @@ test('the plan each part comes with, on the download page, is the server\'s', ()
   const row = (start) => Object.entries(rows).find(([k]) => k.startsWith(start))[1];
   assert.equal(row('Masks on scam emails'), from((p) => p.features.emailLive));
   assert.equal(row('Download protection'), from((p) => p.features.liveScanning));
+  assert.equal(row('New downloads compared'), 'Every plan');
+  assert.match(words(planbook.ledger(plans, { billingMode: 'disabled' })), /Free only compares them with known harmful ones/);
+  assert.match(words(read('web/index.html')), /With Pro, Max or Ultimate the Sentinel app looks inside each new download/);
   assert.equal(row('Scan a pasted email'), from((p) => p.features.emailManual));
   assert.equal(row('Look up how old'), from((p) => p.limits.deepScans !== 0));
   assert.equal(row('Marks on every search result'), from((p) => p.features.liveFast));

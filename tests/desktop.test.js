@@ -674,7 +674,7 @@ test('a window whose page process ends comes back; a run that did not quit is lo
   assert.match(main, /contents\.on\('render-process-gone'[\s\S]*if \(w === win\) \{ contents\.reload\(\); return; \}[\s\S]*if \(overlay\.revive\(\)\) watch\.keepAbove\(overlay\.handle\(\)\)/);
   assert.match(main, /the last run did not quit normally/);
   assert.match(main, /app\.on\('before-quit'[^\n]*unlinkSync\(runningFile\(\)\)/);
-  assert.equal((main.match(/push\('sentinel:settings'/g) || []).length, 3, 'Start with my computer, Auto scanning, and a program the ransomware guard paused');
+  assert.equal((main.match(/push\('sentinel:settings'/g) || []).length, 4, 'Start with my computer, Auto scanning, what new downloads get, and a program the ransomware guard paused');
   assert.match(read('desktop/src/preload.js'), /onSettings: \(callback\) => on\('sentinel:settings', callback\)/);
   assert.match(require('./fixtures').appScript(), /'onDownloadThreat', 'onSettings'\]/);
   const host = read('desktop/src/server-host.js');
@@ -750,7 +750,7 @@ test('download analysis runs on a worker thread and reports what an in-place sca
     assert.deepEqual(got.report.checks.map((c) => [c.id, c.status]), direct.checks.map((c) => [c.id, c.status]));
   } finally { fs.rmSync(file, { force: true }); }
   const d = read('desktop/src/downloads.js');
-  assert.match(d, /queue = queue\.then\(\(\) => scan\(full, stat\)\)/, 'one download at a time');
+  assert.match(d, /queue = queue\.then\(\(\) => check\(full, stat\)\)/, 'one download at a time');
   assert.doesNotMatch(d, /buf = fs\.readFileSync\(full\)/, 'the main thread never reads a whole download');
 });
 
@@ -1659,7 +1659,7 @@ test('no text says a plan leaves out the comparison with known threats, and what
     assert.ok(at > 0, name);
     assert.doesNotMatch(routes.slice(at, routes.indexOf('\n  });', at)), /plan_required|features\./, `${name} is on every plan`);
   }
-  assert.match(read('web/download.html'), /<td>Download protection<\/td><td>Pro and up<\/td>/);
+  assert.match(read('web/download.html'), /<td>Download protection: [^<]+<\/td><td>Pro and up<\/td>/);
   assert.match(read('web/assets/js/app/settings.js'), /Download protection comes with Pro, Max and Ultimate\./);
 });
 

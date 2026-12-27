@@ -1088,7 +1088,7 @@ function refreshTray() {
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Sentinel', click: () => showWindow() },
     { type: 'separator' },
-    { label: status.active ? 'Download protection: on' : status.reason || 'Download protection: off', enabled: false },
+    { label: status.compareOnly ? (status.noList ? 'New downloads: waiting for the list of harmful files' : 'New downloads: compared with known harmful files') : status.active ? 'Download protection: on' : status.reason || 'Download protection: off', enabled: false },
     { label: pw.active ? (pw.window ? 'Live scanning: watching the browser in front' : 'Live scanning: ready') : pw.reason || 'Live scanning is off', enabled: false },
     { label: 'Check a link or file...', click: () => showWindow('/app/check') },
     { label: 'Is this call a scam?', click: () => showWindow('/call') },
@@ -2040,6 +2040,9 @@ function registerBridge() {
 
   handle('sentinel:set-open-at-login', (enabled) => { lock.guard('starting with the computer off', !enabled); setOpenAtLogin(Boolean(enabled)); return { ok: true }; });
 
+  // The plan was changed on the Plan page: what a new download gets follows at once.
+  handle('sentinel:plan-changed', () => downloads.checkPlan());
+
   handle('sentinel:recent-downloads', () => downloads.recent());
 
   handle('sentinel:quarantine', async (id) => { const r = await downloads.quarantine(String(id)); tally('files_quarantined'); return r; });
@@ -2212,7 +2215,7 @@ async function boot() {
     // A program named for a product but from another site: its maker's signature still vouches for it.
     signedBy: (file) => defense.signedBy(file),
     log: appLog,
-    onChange: refreshTray,
+    onChange: () => { refreshTray(); push('sentinel:settings'); },
     onChecked: fileChecked,
     onThreat: (item) => {
       // To the list of recent downloads, where the file's Quarantine button is (not the file scanner's drop zone).
