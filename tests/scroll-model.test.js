@@ -76,6 +76,19 @@ test('Firefox shows the first notch of a scroll late: the marks do not leave bef
   assert.ok(ahead <= 16, `${ahead.toFixed(0)} px ahead (25 to 60 in runs 52034895320 and 52029110534)`);
 });
 
+test('an inbox that Firefox scrolls too fast to say which row is which has no marks until it slows down', () => {
+  const during = (browser, row, apart, n = 8) => {
+    const o = overlaySandbox(), seen = [];
+    o.send('overlay:watching', { browser });
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28, row }], ends: '11' });
+    const turns = every(n, apart);
+    o.run(turns[n - 1] + 500, (t) => { for (const x of turns) if (t >= x && t < x + 16) o.send('overlay:wheel', { delta: -120, t: x }); }, () => seen.push(o.tooFast()));
+    assert.equal(seen.pop(), false, 'and they are back when it stands');
+    return seen.includes(true);
+  };
+  assert.deepEqual([during('firefox', true, 40), during('firefox', true, 400), during('firefox', false, 40), during('msedge', true, 40)], [true, false, false, false]);
+});
+
 test('how far a notch goes is learned for each page and browser, from its first scroll', () => {
   const o = overlaySandbox({ trace: true });
   let from = 0;

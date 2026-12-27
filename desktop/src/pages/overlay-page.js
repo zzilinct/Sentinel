@@ -617,6 +617,17 @@
     marksEl.classList.toggle('is-moving', on);
     if (on) tip.classList.remove('is-on');
   }
+  // An inbox that Firefox scrolls fast has no marks for as long. Its pages come 32 ms apart on a runner, and in one run of
+  // three or four the marks lay a picture behind: at 1.5 px a ms half a row, and 12 of 14 such pictures of run 52034895320
+  // had a scam mark beside an honest row. Edge does not do that. One place to change it: Infinity never hides them.
+  var FAST = 1.5, fast = false;
+  function setFast(v) {
+    var on = v > (fast ? FAST * 0.7 : FAST) && (follows === 'firefox' || follows === 'librewolf') && current.some(function (m) { return m.row; });
+    if (on === fast) return;
+    fast = on;
+    marksEl.classList.toggle('is-fast', on);
+    if (on) tip.classList.remove('is-on');
+  }
   // The page stands at y: marks that stepped aside are put there out of sight, then shown.
   function settle(y) {
     if (moving) { model.jump(y); setShift(shiftX, y); setMoving(false); } else model.rest(y);
@@ -760,6 +771,7 @@
     if (s && !model.scroll()) learn(s);
     // Whole screen pixels, as the page itself is drawn.
     var still = model.still(ts);
+    setFast(still ? 0 : model.pace(ts));
     setShift(shiftX, still ? y : snap(y));
     if (tracing) console.log('F ' + ts.toFixed(1) + ' ' + (shiftY - base).toFixed(1) + ' ' + (model.scroll() ? 'wheel' : (model.goal() - base).toFixed(1)));
     raf = 0;
@@ -774,7 +786,7 @@
     if (fl) console.log('K ' + Math.round(window.screenX + fl._cx + shiftX) + ' ' + Math.round(window.screenY + fl._cy + shiftY) + ' ' + fl.reason);
   }
   // Marks on a page that had none: they start where the page is, with nothing left of another page's movement.
-  function startAt(y) { if (raf) cancelAnimationFrame(raf); raf = 0; pxAt = -1e9; stuckDir = 0; turned = null; held = []; model.jump(y); setShift(0, y); }
+  function startAt(y) { if (raf) cancelAnimationFrame(raf); raf = 0; setFast(0); pxAt = -1e9; stuckDir = 0; turned = null; held = []; model.jump(y); setShift(0, y); }
   // Where results and messages show: from under the page's bar to its foot. It stays where the screen is while the marks
   // move with the page, so a mark slides under the bar as its result does. The digits are cut by the same edge.
   var clip = null;

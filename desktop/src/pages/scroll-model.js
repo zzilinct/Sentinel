@@ -257,6 +257,8 @@
         else { drawn += (goal - drawn) * (1 - Math.exp(-step / EASE_MS)); if (Math.abs(goal - drawn) < 0.4 || Math.abs(goal - drawn) > EASE_PX) drawn = goal; }
         return drawn;
       },
+      /** How fast the wheel moves the page in the frame of ts, px a millisecond. */
+      pace: function (ts) { var t = ts + lead - delay; return legs.length ? Math.abs(curve(t + FRAME / 2) - curve(t - FRAME / 2)) / FRAME : 0; },
       still: function (ts) { return !legs.length && !(drag && drag.by && !drag.wait && drag.seen.length) && drawn === goal && !(seen.length && heading && ts - seen[seen.length - 1][0] < FRESH); },
       goal: function () { return goal; },
       /** For the traces and the tests. */
