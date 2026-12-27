@@ -455,7 +455,7 @@ public static class Ransom {
     while (when.Count > 0 && t - when.Peek() > WindowMs) { when.Dequeue(); weight--; }
     if (when.Count == 0) { weight = 0; decoyHit = false; firstAt = t; }
     // Windows gives the number of a program that ended to the next one: after a pause, who is who is asked again.
-    bool anew = when.Count == 0 && t - baseAt > 2000;
+    bool anew = Anew(when.Count, t - baseAt);
     int before = when.Count; long gap = evAt - hurtAt, span = lastAt - firstAt;   // by when it happened: a slow look is no pause
     if (anew || t - lastAt > 2000) notThese.Clear();
     when.Enqueue(t); weight++; lastAt = t;
@@ -485,6 +485,10 @@ public static class Ransom {
     else settleAt = Now + 50;                // no more after this one: decided then, with the question asked
   }
 
+  /// Is the first damaged file where the writes are counted from? Not when the list of programs (`since`: how long ago it was
+  /// made) is as good as new: the culprit's own first change may have made it. It was two seconds, and all that a busy program
+  /// had written in the second and a half before the first damage stood against it. Public for the tests.
+  public static bool Anew(int files, long since) { return files == 0 && since > 200; }
   /// Did the damage stop for a while before this file? `span`: how long the `files` before it took.
   /// A fifth of a second: a busy program writes some 11 times in it (measured, 54 a second), about as much as three times
   /// what the culprit writes until it is caught, and that is where Could() stops believing the culprit. Public for the tests.

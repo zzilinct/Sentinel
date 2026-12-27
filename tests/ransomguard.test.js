@@ -255,6 +255,8 @@ test('at full speed it is decided sooner only when one program alone fits, over 
     // One stray file half a second before the rest; three quick ones a minute before; every three seconds; at once; the first.
     foreach (int[] x in new int[][] { new int[]{1,500,0}, new int[]{3,60000,40}, new int[]{4,3000,9000}, new int[]{5,20,80}, new int[]{0,90000,0} })
       System.Console.Write(SB.Ransom.Rested(x[0], x[1], x[2]) ? "R" : "-");
+    // The first damage 1.5 s after a busy program had the list made (run 52044960071: 95 writes against 5); just made; not the first.
+    System.Console.Write(" " + (SB.Ransom.Anew(0, 1500) ? "A" : "-") + (SB.Ransom.Anew(0, 30) ? "A" : "-") + (SB.Ransom.Anew(1, 1500) ? "A" : "-"));
     // As recorded in run 52038949871, where the busy program was paused: files before, ms since the last one, how long those
     // took, writes so far. Two stray files, half a second, then the rest. Then a slow pace that stays slow: all of it counts.
     foreach (int[][] tape in new int[][][] {
@@ -268,7 +270,7 @@ test('at full speed it is decided sooner only when one program alone fits, over 
   const exe = path.join(out, 'ask.exe');
   const made = run(path.join(process.env.windir, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe'), ['/nologo', `/out:${exe}`, path.join(out, 'ask.cs'), path.join(__dirname, '..', 'desktop', 'src', 'ransomguard.cs')], { encoding: 'utf8', windowsHide: true });
   assert.equal(made.status, 0, made.stdout);
-  assert.equal(run(exe, { encoding: 'utf8', windowsHide: true }).stdout, '1000011RR--- 3,3 5,45');
+  assert.equal(run(exe, { encoding: 'utf8', windowsHide: true }).stdout, '1000011RR--- A-- 3,3 5,45');
   assert.doesNotMatch(read('desktop/src/ransomguard.cs'), /Who\(Dir\(/, 'having the folder open is no sign');
   assert.match(read('desktop/src/ransomguard.cs'), /RemoveAll\(p => !\(p\.credit >= 2 && p\.credit >= steps - 1\)/, 'one that wrote at every damaged file is never ruled out by a busier one');
   // What counts as damage and who can be paused for it are as they were.

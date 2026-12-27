@@ -113,7 +113,7 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   const beside = ['keep', 'read', 'sync'].flatMap((other) => ['noise-over', 'noise-rename', 'noise-beside'].map((mode) => ({ other, mode, wait: 200 })))
     .map((x, i) => ({ ...x, r: i + 1, dir: seed(`beside-${i}`), busy: x.other === 'sync' ? seed(`beside-busy-${i}`, 480) : null }));
   const own = seed('own', 60);
-  const again = [1, 2, 3].map((r) => ({ mode: 'noise-beside', wait: 20, r, dir: seed(`again-${r}`) }));
+  const again = [1, 2, 3, 4, 5].map((r) => ({ mode: r < 4 ? 'noise-beside' : 'noise-over', wait: r < 4 ? 20 : 10, r, dir: seed(`again-${r}`), busy: r < 4 ? null : seed(`again-busy-${r}`, 480) }));
   const pictures = path.join(base, 'Pictures');
   execFileSync(tool, ['seed', pictures, '60']);
 
@@ -224,15 +224,16 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   check('bystander', by.every((x) => x.right && x.still && !x.others.length), `the right one paused, and never an editor, a backup or a busy program beside it, ${by.filter((x) => x.right && !x.others.length).length} of ${by.length}; files changed first: ${by.map((x) => x.changed).join(', ')}`);
 
   // After a rest the guard has let go of its list of programs and makes a new one: nothing counted for the last catch may
-  // stand in the way of this one (1 and 3), nor files changed while 200 more programs make the list slow (2).
+  // stand in the way of this one (1 and 3), nor files changed while 200 more programs make the list slow (2),
+  // nor what a busy program wrote since it had the list made, a second and a half before the first damage (4 and 5).
   const rested = [];
   for (const x of again) {
     const many = Array.from({ length: x.r === 2 ? 200 : 0 }, () => spawn('ping', ['-n', '90', '127.0.0.1'], { stdio: 'ignore', windowsHide: true }));
     await sleep(22000);
-    rested.push(await caught(x, copy(`stranger-n${x.r}.exe`)));
+    rested.push(await caught(x, copy(`stranger-n${x.r}.exe`), x.busy && copy('syncer.exe')));
     many.forEach((w) => w.kill());
   }
-  check('after-a-rest', rested.every((x) => x.right && x.still && x.changed < 20), `${rested.filter((x) => x.right).length} of ${rested.length} paused 22 s after the last catch, the second with 200 more programs running; files changed first: ${rested.map((x) => x.changed).join(', ')} of ${FILES}`);
+  check('after-a-rest', rested.every((x) => x.right && x.still && !x.others.length && x.changed < 20), `${rested.filter((x) => x.right).length} of ${rested.length} paused 22 s after the last catch, the second with 200 more programs running, the last two beside a busy one; files changed first: ${rested.map((x) => x.changed).join(', ')} of ${FILES}`);
 
   // The hidden decoy comes first in the folder: scrambled with one more file, that is certain, and it is ended at once.
   asked.length = 0;
