@@ -1,55 +1,33 @@
-<!-- Generated from changelog/1.23.6.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.23.6">
+<!-- Generated from changelog/1.23.7.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.23.7">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.23.6 Argus</h2>
-    <p class="relnote__lead">Files are compared with a list of known harmful ones, and the words say only what Sentinel does.</p>
+    <h2 id="relnote-title">New in Sentinel 1.23.7 Argus</h2>
+    <p class="relnote__lead">The ransomware guard names the right program, and Free compares every new download.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
       <div class="relnote__groups">
         <section>
-          <h3>Files</h3>
+          <h3>Ransomware guard</h3>
           <ul>
-            <li>New programs, documents and archives are now compared, as they arrive, with a list of about 14,000 known harmful files, on your computer. So are files you scan, and programs when they start. This is for every plan, Free too, and the right-click scan does it without signing in.</li>
-            <li>The list comes from ESET, Cisco Talos and signature-base. It is made of files from attacks that researchers studied, so it misses most everyday viruses. Windows' antivirus stays your main protection.</li>
-            <li>While the list is not there yet, a result says "Partly checked".</li>
-            <li>A signed program that is only on the list is reported, not moved.</li>
+            <li>When another program was busy at the same moment, the guard could pause that one first, and the harmful one went on changing files. In our tests this happened most when a few files were changed slowly before the rest, or on the first attack after a quiet spell.</li>
+            <li>While testing the fix, the guard stopped the harmful program first in all 500 of these tries.</li>
+            <li>If it still pauses the wrong program first, it looks for the right one four times sooner.</li>
+            <li>A busy program that does nothing wrong is held up less often. When it happens, it lasts about half a second.</li>
           </ul>
         </section>
         <section>
-          <h3>Honest results</h3>
+          <h3>Free plan</h3>
           <ul>
-            <li>A check with nothing to look at is no longer shown as passed.</li>
-            <li>Marks say when the page itself was not opened, and when only the sender, subject and first line of an email were read.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Honest words, in the app and on the website</h3>
-          <ul>
-            <li>The number of checks and kinds of threat are counted from the code: 81 and 19. They were 117 and 24.</li>
-            <li>The number of known threats is counted when the site is built, and shown with its date.</li>
-            <li>The website no longer says that Sentinel opens sites for you. It can look up how old a site is.</li>
-            <li>A report you make is kept on this computer. The page says how to tell us too.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Taskbar</h3>
-          <ul>
-            <li>When you change the app's colour, the icon in the taskbar changes as well. A pinned icon keeps the old colour until you unpin it and pin it again.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Browser add-on 1.6.2</h3>
-          <ul>
-            <li>This closes a security weakness, so please install the new add-on by hand. The add-on does not update itself.</li>
-            <li>An add-on that is not paired with the app now checks sites on your computer only, and says so. It sends no address to any server.</li>
+            <li>Every new file in your Downloads folder is now compared with the list of known harmful files, on your computer, whatever kind of file it is. Before, Free compared new programs, documents and archives only.</li>
+            <li>Sentinel tells you when a file is on the list. It says nothing about the others, because Free does not look inside them.</li>
+            <li>You can switch this off in Settings, under "Check new downloads".</li>
           </ul>
         </section>
         <section>
           <h3>Website</h3>
           <ul>
-            <li>The home page shows one mask at a time, with a button for each.</li>
-            <li>The website is now at https://zzilinct.github.io/Sentinel/. Old links lead there.</li>
+            <li>The download, pricing and privacy pages say what Free does with new downloads, and what the paid plans add.</li>
           </ul>
         </section>
       </div>
