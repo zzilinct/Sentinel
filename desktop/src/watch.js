@@ -877,8 +877,8 @@ function Covered($el, $b) {
     if (-not $hit -or $hit.Current.ProcessId -ne $fp) { return $false }
     # Firefox says of a search box that stays at the top that it is as far down the page as if it had scrolled along, and
     # answers for it there: a scam's result had no warning until the page moved again (five of six runs, 1.23.5 as well).
-    # Where the pixels have the bar end above here, the box is not here.
-    if ([Glide]::Top -gt $r.Top -and $py -gt [Glide]::Top -and $boxEl -and [System.Windows.Automation.Automation]::Compare($hit, $boxEl)) { return $false }
+    # Where the pixels have the bar end above here, the box is not here, nor the header around it.
+    if ([Glide]::Top -gt $r.Top -and $py -gt [Glide]::Top -and (($boxEl -and [System.Windows.Automation.Automation]::Compare($hit, $boxEl)) -or ($barEl -and [System.Windows.Automation.Automation]::Compare($hit, $barEl)))) { return $false }
     # The browser's own interface over the page (its menus, the link preview at the bottom, the address bar) is a
     # window above the page, and the overlay already sits under it (see Above). Only the page's own panels count.
     if ($hit.Current.ClassName -cmatch '^(Label|[A-Z][A-Za-z]*Views?|MenuSeparator|Chrome_WidgetWin_\d+)$') { return $false }
