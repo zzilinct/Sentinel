@@ -28,7 +28,7 @@ const HOLD_MS = 3000;            // a program waits this long at most when nothi
 const ASK_S = 45;                // and this long while the person is being asked
 const OLD_AFTER_MS = 75 * 1000;  // what already ran when Sentinel started: not while the computer is still starting up
 const REMEMBER_DAYS = 60;
-const AGAIN_MS = 15 * 1000;      // the list of known threats did not answer: asked again this often, AGAIN_TIMES at most
+const AGAIN_MS = 15 * 1000;      // the list of known threats did not answer: one program asks again this often, AGAIN_TIMES at most
 const AGAIN_TIMES = 20;
 
 let opts = null;
@@ -39,6 +39,9 @@ const handling = new Set();      // files being checked, or that the person is b
 let old = [];
 let oldTimer = null;
 let vetted = null;               // "path|key" -> the day it was last checked
+const unanswered = new Map();    // "path|key" -> { p, size }: let go while the list did not answer
+let againTimer = null;
+let againTimes = 0;
 
 const b64 = (s) => Buffer.from(String(s || ''), 'utf8').toString('base64');
 const un64 = (s) => Buffer.from(s || '', 'base64').toString('utf8');
@@ -73,6 +76,9 @@ function quiet() {
   clearTimeout(oldTimer);
   oldTimer = null;
   old = [];
+  clearTimeout(againTimer);
+  againTimer = null;
+  unanswered.clear();
   handling.clear();
   for (const done of answers.values()) done(null);
   answers.clear();
@@ -118,9 +124,32 @@ async function lookAtOld() {
   for (const p of list) { const k = `${p.path}|${p.key}`; if (!state.active) return; if (!done.has(k) && !fresh(k)) { done.add(k); await look(p); } }
 }
 
+/**
+ * The list did not answer (or is not here yet, on a new install): the smallest program that waits for it asks again,
+ * and only when it gets an answer are the others looked at. Each of them asking for itself read every running program
+ * again four times a minute: 24% of a processor core on a page left still (run 52036348486).
+ */
+function askAgain() {
+  if (againTimer || !unanswered.size || againTimes >= AGAIN_TIMES) return;
+  againTimer = setTimeout(async () => {
+    againTimer = null;
+    againTimes++;
+    const [k, first] = [...unanswered].reduce((a, b) => (b[1].size < a[1].size ? b : a));
+    unanswered.delete(k);
+    await look(first.p, true);
+    if (unanswered.has(k)) return askAgain();
+    againTimes = 0;
+    const rest = [...unanswered.values()];
+    unanswered.clear();
+    for (const { p } of rest) { if (!state.active) return; await look(p, true); }
+    askAgain();
+  }, opts.againMs || AGAIN_MS);
+  if (againTimer.unref) againTimer.unref();
+}
+
 /* ------------------------------------------------------------- one program */
 
-async function look(p, turn = 0) {
+async function look(p, again = false) {
   const k = `${p.path}|${p.key}`;
   const file = p.path.toLowerCase();
   if (fresh(k)) return let_go(p, true);
@@ -133,8 +162,12 @@ async function look(p, turn = 0) {
     if (!item.badge && item.offline) {
       // It goes on, but nothing is remembered as clean until the list has answered.
       let_go(p);
-      if (turn === 0) log('the list of known threats did not answer; asked again shortly');
-      if (turn < AGAIN_TIMES) setTimeout(() => { if (state.active) look({ ...p, held: false }, turn + 1); }, opts.againMs || AGAIN_MS).unref();
+      if (!state.active) return;
+      unanswered.set(k, { p: { ...p, held: false }, size: item.size || 0 });
+      if (again) return;   // askAgain goes on from here
+      if (unanswered.size === 1) log('the list of known threats did not answer; asked again shortly');
+      againTimes = 0;
+      askAgain();
       return;
     }
     if (!item.badge) {

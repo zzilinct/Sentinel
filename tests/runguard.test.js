@@ -60,6 +60,23 @@ test('run guard: when the list of known threats does not answer, the program goe
   g.done();
 });
 
+test('run guard: while the list does not answer, one program asks again for all of them; then every one is looked at', windows, async () => {
+  let answers = false;
+  const asked = [];
+  const g = guard((f) => { asked.push(f); return answers ? { name: 'x.exe', path: f, badge: 'red', evidence: true } : { path: f, badge: null, looked: 'part', offline: true, size: /p3/.test(f) ? 1 : 500 }; });
+  for (let i = 0; i < 12; i++) g.start({ pid: 100 + i, path: `C:\\Users\\x\\Downloads\\p${i}.exe`, held: false });
+  await tick();
+  assert.equal(asked.length, 12, 'each once when it starts');
+  await new Promise((r) => setTimeout(r, 200));
+  const more = asked.slice(12);
+  assert.ok(more.length >= 2 && more.length <= 7, `asked again ${more.length} times in 200 ms at one every 30 ms`);
+  assert.ok(more.every((f) => /p3\.exe$/.test(f)), 'always the smallest program');
+  answers = true;
+  await new Promise((r) => setTimeout(r, 150));
+  assert.equal(new Set(g.stopped.map((i) => i.path)).size, 12, 'all of them, as soon as the list answers');
+  g.done();
+});
+
 test('run guard: whatever goes wrong in a check, the program is let go', windows, async () => {
   const g = guard((f) => { if (/a\.exe/.test(f)) throw new Error('no'); return null; });
   g.start(); g.start({ pid: 50, path: 'C:\\Users\\x\\Downloads\\b.exe' }); await tick();
