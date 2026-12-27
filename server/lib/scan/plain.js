@@ -333,6 +333,7 @@ function listGaps(know) {
 
 const noResearchHere = () => ({ what: 'research', text: 'the site itself, because this copy of Sentinel does not open sites', retry: false });
 const unreadableFile = () => ({ what: 'contents', text: 'some or all of the contents of this archive', retry: false });
+const noFileList = () => ({ what: 'file-list', text: 'the list of known harmful files, which has not been downloaded yet', retry: true });
 
 /** Was the page really opened and read, not only the registry and DNS asked about the site? */
 const pageOpened = (facts) => Boolean(facts && facts.http && facts.http.ok && !(facts.http.status < 200 || facts.http.status >= 300));
@@ -343,4 +344,4 @@ function coverage(gaps, extra = {}) {
   return { ...extra, complete: missing.every((g) => g.byDesign), missing };
 }
 
-module.exports = { SENTENCES, plainFor, cluesOf, withPlain, researchGaps, listGaps, noResearchHere, unreadableFile, pageOpened, coverage };
+module.exports = { SENTENCES, plainFor, cluesOf, withPlain, researchGaps, listGaps, noResearchHere, unreadableFile, noFileList, pageOpened, coverage };

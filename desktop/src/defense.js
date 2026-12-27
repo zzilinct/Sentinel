@@ -396,8 +396,13 @@ async function inspectFile(full, how, run, about) {
   // on. So nothing that already runs at startup is touched, with or without evidence (STARTUP_IS_THEIRS): the person
   // is told and decides. A new file that just arrived is moved to quarantine (it can be put back).
   const evidence = worst.badge === 'red';
-  if (startupEntry || (!PROGRAM.test(name) && !evidence)) {
-    const actions = [LEFT_ALONE];
+  // Named by the list and by nothing else, and Windows can vouch for who made it: lists also carry honest programs that
+  // attackers use, so the person is told and decides, as the run guard does for a signed program.
+  const publisher = worst.listOnly && PROGRAM.test(name) && !startupEntry ? await signer(full) : null;
+  if (run !== generation || !unchanged(full, stat)) return stale();
+  if (publisher) item.signedBy = publisher;
+  if (publisher || startupEntry || (!PROGRAM.test(name) && !evidence)) {
+    const actions = [publisher ? { did: 'left as it was', detail: `Signed by ${publisher}, and only a list names it. Quarantine it from Sentinel if you did not expect it.` } : LEFT_ALONE];
     // A doubt about what a scheduled task runs is only written down (`quiet`): updaters and hardware tools live there.
     // An entry that was already there before Sentinel looked is no news: a doubt about it goes in the log, and all such
     // doubts of one look are told together, once (checkPersistence). Proof is told at once, whenever it is found.
@@ -505,7 +510,7 @@ async function checkRunning(full, signedByWho = null) {
   const key = fileKey(stat, sha256);
   const prior = seen.get(full);
   if (vouched(sha256) || (prior?.key === key && (prior.restored || prior.until > Date.now()))) return base;
-  // Asked where every plan is answered: the paid download protection's own address would refuse the Free plan.
+  // Asked where the answer does not wait for new terms to be accepted, as the address for new files does.
   const api = opts.api && ((url, body) => opts.api(opts.embedded && url === '/api/v1/live/file-hash' ? '/api/v1/live/running-hash' : url, body));
   const quick = api ? await lookUp(sha256, api) : { known: null, offline: false };
   const say = (s) => ({ ...base, badge: s.badge, label: s.label, threat: s.threat || null, reason: s.reason, plain: s.plain, looked: s.looked, evidence: s.badge === 'red' });

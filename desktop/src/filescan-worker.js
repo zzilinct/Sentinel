@@ -14,7 +14,7 @@ function localScan({ file, name, known }) {
   // the bounded set of member digests to the local coordinator.
   const members = new Set();
   const report = scanPath(file, name, {
-    lookupHash: () => known || null,
+    lookupHash: () => known || undefined,   // nothing is compared here: downloads.assess asks the list
     lookupEntryHash: (hash) => { members.add(hash); return null; }
   });
   if (members.size) report.memberHashes = [...members];

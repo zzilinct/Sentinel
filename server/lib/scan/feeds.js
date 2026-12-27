@@ -10,6 +10,8 @@
  *                        the Polkadot.js phishing list
  *   Malware              URLhaus (URLs and hosts, through malware-filter's
  *                        keyless copies), Feodo Tracker, Blackbook
+ *   Harmful files        fingerprints from ESET, Cisco Talos and signature-base,
+ *                        made into one file by scripts/build-known-files.js
  *
  * Each feed refreshes on its own interval. Imports run in small transactions
  * with yields in between, so a million-row feed never stalls requests. The
@@ -24,7 +26,8 @@ const { analyze, urlKey, deskin, nameTokens } = require('./url');
 const exposure = require('./exposure');
 
 /**
- * kind      'urls' (exact malicious addresses) or 'hosts' (whole domains / IPs)
+ * kind      'urls' (exact malicious addresses), 'hosts' (whole domains / IPs)
+ *           or 'files' (SHA-256 fingerprints, see importFiles)
  * format    how the download is read: plain lines (default), 'hostsfile'
  *           ("0.0.0.0 domain"), 'json' (an array, or the array under `pick`),
  *           'csv' (the column at `column`, header skipped), 'abp' (ad-blocker
@@ -65,7 +68,9 @@ const FEEDS = [
   { id: 'feodotracker', name: 'Feodo Tracker (abuse.ch)', kind: 'hosts', threat: 'malware', category: 'botnet_c2', hours: 12,
     url: 'https://feodotracker.abuse.ch/downloads/ipblocklist.txt' },
   { id: 'blackbook', name: 'Blackbook malicious domains', kind: 'hosts', threat: 'malware', category: 'malware', hours: 24,
-    url: 'https://raw.githubusercontent.com/stamparm/blackbook/master/blackbook.txt' }
+    url: 'https://raw.githubusercontent.com/stamparm/blackbook/master/blackbook.txt' },
+  { id: 'known_files', name: 'Known harmful files (ESET, Cisco Talos, signature-base)', kind: 'files', threat: 'malware', category: 'malware', hours: 24,
+    url: 'https://raw.githubusercontent.com/zzilinct/Sentinel/threat-list/known-files.txt' }
 ];
 
 /** One CSV record's fields (RFC 4180 quoting), enough for the feeds above. */
@@ -255,6 +260,42 @@ async function importLines(feed, lines) {
   return { count, added, removed, exposed };
 }
 
+const files = {
+  put: db.prepare("INSERT OR IGNORE INTO file_hashes (sha256, threat, name, source, added_at) VALUES (?, 'malware', ?, 'known_files', ?)"),
+  clear: db.prepare("DELETE FROM file_hashes WHERE source = 'known_files'"),
+  count: db.prepare("SELECT COUNT(*) AS n FROM file_hashes WHERE source = 'known_files'"),
+  any: db.prepare("SELECT 1 FROM file_hashes WHERE source = 'known_files' LIMIT 1")
+};
+const FILES_MIN = 500;
+const FILES_MAX = 100000;
+
+/**
+ * The list of known harmful files. A listed file can be moved away or stopped, so the download replaces the list only
+ * when it is whole (as many entries as it says it has) and of a likely size: not nearly empty, and not half or twice
+ * what this computer has. Otherwise it is refused and the list from before stays. Rows an operator added stay.
+ */
+function importFiles(text) {
+  const said = Number((/^# entries (\d+)$/m.exec(text) || [])[1]);
+  const rows = text.split(/\r?\n/).filter((l) => l && l[0] !== '#');
+  if (!said || rows.length !== said || !text.endsWith('\n')) throw new Error(`incomplete: ${rows.length} of ${said || 'an unknown number of'} entries`);
+  const parsed = rows.map((l) => /^([a-f0-9]{64}) (\S*) (\S.*)$/.exec(l));
+  if (!parsed.every(Boolean)) throw new Error('an entry cannot be read');
+  if (said < FILES_MIN || said > FILES_MAX) throw new Error(`unlikely size: ${said} entries`);
+  const had = files.count.get().n;
+  if (had >= FILES_MIN && (said > had * 2 || said < had / 2)) throw new Error(`changed too much at once: ${had} to ${said} entries`);
+  const stamp = now();
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    files.clear.run();
+    for (const [, sha256, , name] of parsed) files.put.run(sha256, name.slice(0, 200), stamp);
+    db.exec('COMMIT');
+  } catch (err) { db.exec('ROLLBACK'); throw err; }
+  return { count: said, added: new Set(), removed: new Set() };
+}
+
+/** Is there a list to compare a file with? Without one, "not listed" says nothing. */
+const hasFiles = () => Boolean(files.any.get());
+
 /** Newly listed hosts against the sites people visited (exposure.js). A failure here never fails the import. */
 function noteExposures(listed) {
   if (!listed || !listed.length) return 0;
@@ -327,11 +368,11 @@ async function refreshFeed(feed) {
     const digest = require('crypto').createHash('sha1').update(text).digest('hex');
     const before = q.oneStatus.get(feed.id);
     const last = q.oneStatus.get(`_digest:${feed.id}`);
-    if (before && before.ok && last && last.error === digest) {
+    if (before && before.ok && last && last.error === digest && (feed.kind !== 'files' || hasFiles())) {
       q.status.run(feed.id, now(), before.entries, 1, null);
       return { source: feed.id, ok: true, entries: before.entries, unchanged: true, added: new Set(), removed: new Set() };
     }
-    const result = await importLines(feed, extract(feed, text));
+    const result = feed.kind === 'files' ? importFiles(text) : await importLines(feed, extract(feed, text));
     q.status.run(`_digest:${feed.id}`, now(), result.count, 1, digest);
     return { source: feed.id, ok: true, entries: result.count, added: result.added, removed: result.removed };
   } catch (err) {
@@ -496,7 +537,8 @@ function readiness() {
   const rows = q.allStatus.all().filter((r) => !r.source.startsWith('_'));
   const ok = new Set(rows.filter((r) => r.ok || r.entries > 0).map((r) => r.source));
   const gone = new Set(rows.filter((r) => /^gone /.test(r.error || '')).map((r) => r.source));
-  const wanted = FEEDS.filter((f) => ok.has(f.id) || !gone.has(f.id));
+  // The list of files says nothing about a site.
+  const wanted = FEEDS.filter((f) => f.kind !== 'files' && (ok.has(f.id) || !gone.has(f.id)));
   return { ready: wanted.filter((f) => ok.has(f.id)).length, total: wanted.length };
 }
 
@@ -512,6 +554,6 @@ function covers() {
 
 module.exports = {
   revision: () => revision,
-  FEEDS, extract, importLines, refreshAll, rebuildTokens, start, readiness, covers, _test: { refreshFeed, isStale, dropRetired, refreshInBackground },
+  FEEDS, extract, importLines, refreshAll, rebuildTokens, start, readiness, covers, importFiles, hasFiles, _test: { refreshFeed, isStale, dropRetired, refreshInBackground },
   status: () => q.allStatus.all().filter((r) => !r.source.startsWith('_'))
 };
