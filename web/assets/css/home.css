@@ -95,7 +95,7 @@
 .js:not(.no-io) .plate__info { grid-area: 2 / 2; }
 .trio[data-switched] .plate:not([data-away]) :is(.plate__info > *, .plate__art > :not(.cartouche)) { animation: plate-in var(--dur-panel) var(--ease-in-out); }
 @keyframes plate-in { from { opacity: 0; } }
-:root[data-motion="off"] .trio :is(.plate__info, .plate__art) > * { animation: none !important; }
+:root[data-motion="off"] .trio { .plate { transition: none !important; } :is(.plate__info, .plate__art) > * { animation: none !important; } }
 .plate:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 8px; }
 .plate__art { position: relative; aspect-ratio: 1; display: grid; place-items: center; }
 .plate__glow { position: absolute; width: 62%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(closest-side, var(--c), transparent); filter: blur(34px); opacity: .5; transition: background var(--dur-panel); }

@@ -81,6 +81,15 @@ module.exports = async function checkMaskTabs() {
       }
 
       if (x.id === 'desktop-dark') {
+        // The window made narrow and wide again (a screenshot does it for a moment too): the cards come back to their height.
+        const heights = [at[0].place.card];
+        for (const width of [420, x.w, 700, x.w]) {
+          await browser.send('Emulation.setDeviceMetricsOverride', { width, height: x.h, deviceScaleFactor: 1, mobile: false }, s);
+          await sleep(700);
+          heights.push((await ev(LOOK)).place.card);
+        }
+        result('mask-tabs: a window made narrow and wide again leaves the cards as tall as they were', heights[2] === heights[0] && heights[4] === heights[0], heights);
+
         // All three have been drawn by now, so a mask that kept going out of sight would show here.
         const a = await ev(DRAWN);
         await sleep(1500);

@@ -263,6 +263,9 @@
       if (!d || !d.masks[threat] || width === reservedAt) return;
       reservedAt = width;
       slot.style.minHeight = '';
+      // The box fills its card (home.css), and the card is as tall as the tallest of the three: measured like that, a narrow
+      // window's height was read back as this one's, and the cards never came down again.
+      slot.style.flex = 'none';
       const keep = slot.innerHTML;
       let tallest = 0;
       for (const ex of Object.values(d.masks[threat])) {
@@ -270,6 +273,7 @@
         tallest = Math.max(tallest, slot.offsetHeight);
       }
       slot.innerHTML = keep;
+      slot.style.flex = '';
       slot.style.minHeight = `${tallest}px`;
     };
     addEventListener('resize', () => { reservedAt = -1; examples.then((d) => { if (!slot.hidden) reserve(d); }); }, { passive: true });
