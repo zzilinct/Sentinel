@@ -37,7 +37,7 @@ function worker({ list = [], tabUrl = 'http://bad.test/x', fetchVerdict = null, 
   const area = (store) => ({ get: async (k) => { const keys = typeof k === 'string' ? [k] : Array.isArray(k) ? k : Object.keys(k || {}); return Object.fromEntries(keys.filter((x) => x in store).map((x) => [x, store[x]])); }, set: async (o) => { Object.assign(store, o); }, remove: async (k) => { delete store[k]; } });
   const ext = {
     runtime: { id: 'me', getURL: (p) => `chrome-extension://me/${p}`, getManifest: () => ({ content_scripts: [], version: '1' }), onMessage: listener('m'), onMessageExternal: listener('x'), onInstalled: listener('i'), onStartup: listener('s'), lastError: null },
-    storage: { local: area(local), session: area({}), sync: { get: async (d) => ({ ...d }), set: async () => {} }, onChanged: listener('c') },
+    storage: { local: area(local), session: area({}), sync: { get: async () => (signedOut ? {} : { apiBase: 'http://127.0.0.1:47821' }), set: async () => {} }, onChanged: listener('c') },
     tabs: { sendMessage: async (tabId, msg, opts) => { messages.push({ tabId, msg, opts }); return null; }, get: async () => ({ id: 7, url: tabUrl, incognito }), create: noop, query: async () => [], update: async (id, u) => { updates.push(u); }, onRemoved: listener('removed'), onActivated: listener('a') },
     action: { setBadgeText: ({ text }) => badges.push(text), setBadgeBackgroundColor: noop, setTitle: noop },
     alarms: { create: noop, onAlarm: listener('al') },

@@ -159,7 +159,7 @@ function register(router) {
     ];
     security.audit('data_exported', { userId: user.id, req });
     const day = new Date().toISOString().slice(0, 10);
-    sendJson(res, 200, { exportedAt: new Date().toISOString(), from: config.brand.name, policy: `${config.brand.origin}/privacy`, held: rows.map(([what, data]) => ({ what, data })) },
+    sendJson(res, 200, { exportedAt: new Date().toISOString(), from: config.brand.name, policy: `${config.brand.site}/privacy`, held: rows.map(([what, data]) => ({ what, data })) },
       { 'Content-Disposition': `attachment; filename="sentinel-data-${day}.json"` });
   });
 

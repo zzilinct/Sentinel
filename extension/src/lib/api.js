@@ -9,8 +9,11 @@ import './store.js';
 // `chrome` (promises too, in Manifest V3). One name, promise style everywhere.
 export const ext = globalThis.browser && globalThis.browser.runtime ? globalThis.browser : globalThis.chrome;
 
+/** The Windows app on this computer. */
+export const APP_ORIGIN = 'http://127.0.0.1:47821';
+
 export const DEFAULTS = {
-  apiBase: BRAND.origin,
+  apiBase: BRAND.origin,   // Empty until Sentinel has a server of its own: not connected to the app, nothing is asked
   enabled: true,
   liveMode: 'fast',        // Fast (lists and rules only) or delicate (also asks the domain registry about each site): a choice
   emailProtection: false,  // Off until turned on: the sender, subject and text of an email go to the scanner to be checked
@@ -46,8 +49,21 @@ export function warns(level, badge) {
   return badge === 'red' || badge === 'orange';
 }
 
+/**
+ * The server to ask, or the default when there is none. Up to 1.6.1 the default was an address on a domain Sentinel
+ * does not own yet (BRAND.retired): saved here, or synced from a browser with an older add-on, it is never used.
+ */
+export function safeBase(base) {
+  let host;
+  try { host = new URL(base).hostname.replace(/\.$/, ''); } catch { return DEFAULTS.apiBase; }
+  return BRAND.retired && `.${host}`.endsWith(`.${BRAND.retired}`) ? DEFAULTS.apiBase : base;
+}
+
 export async function getSettings() {
-  return { ...DEFAULTS, ...(await globalThis.SentinelStore.get(DEFAULTS)) };
+  const s = { ...DEFAULTS, ...(await globalThis.SentinelStore.get(DEFAULTS)) };
+  // While Sentinel has no server of its own, a sign-in kept here can only have come from the Windows app: with no
+  // address it may use, the add-on stays connected to that.
+  return { ...s, apiBase: safeBase(s.apiBase) || ((await getToken()) ? APP_ORIGIN : '') };
 }
 
 async function getToken() {
@@ -84,6 +100,7 @@ export const reach = { away: 0 };
 /** Call the API with the stored bearer token (or the site session cookie as a fallback). */
 export async function apiFetch(path, { method = 'GET', body, timeout = 20000 } = {}) {
   const { apiBase } = await getSettings();
+  if (!apiBase) throw new ApiError('Open the Sentinel app on this computer and connect this add-on to it first', 401, 'no_server');
   const token = await getToken();
   const headers = { 'X-Sentinel-Client': 'extension' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -146,6 +163,7 @@ export async function keepLook(r, rev) {
   return rec;
 }
 
+/** A page of the Sentinel this add-on is connected to, or of the public website when there is none. */
 export function siteUrl(apiBase, path) {
-  return `${apiBase}${path}`;
+  return `${apiBase || BRAND.site}${path}`;
 }

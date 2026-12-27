@@ -189,7 +189,7 @@
     // Neither the Windows app on this computer nor a live Sentinel site to sign in on: say so, and what works today.
     if (state.reachable === false) {
       view.innerHTML = `
-        ${hero({ tone: 'none', mask: 'onyx', title: 'Open the Sentinel app first', line: 'The companion signs in through the Sentinel app for Windows. Sentinel’s own website, where you could sign in instead, is not live yet.', reason: '' })}
+        ${hero({ tone: 'none', mask: 'onyx', title: 'Open the Sentinel app first', line: 'The companion signs in through the Sentinel app for Windows. Until then it checks on this device only and asks no server: it knows the public threat list and copies of well-known brands. Signing in on a website is not live yet.', reason: '' })}
         <div class="do do-row">
           <a class="btn gold" href="https://github.com/zzilinct/Sentinel/releases/latest" target="_blank" rel="noopener">Get the Windows app</a>
         </div>

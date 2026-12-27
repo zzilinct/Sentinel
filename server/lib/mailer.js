@@ -23,6 +23,13 @@ async function send({ to, subject, text, html }) {
     return { ok: true, logged: true };
   }
 
+  // Before launch the brand's own address is on a domain that is not Sentinel's: nothing is sent in its name.
+  const from = process.env.MAIL_FROM || (config.brand.launched ? `Sentinel <${config.brand.supportEmail}>` : '');
+  if (!from) {
+    console.error(`[mail] MAIL_FROM is not set, so this was not sent: "${subject}"`);
+    return { ok: false, reason: 'not_configured' };
+  }
+
   // The daily spending cap on email, across every account, so a flood of sign-ups cannot run up a bill.
   try { require('./security').rateLimit('spend:mail', config.mailDailyCap, 24 * 60 * 60 * 1000); }
   catch {
@@ -34,7 +41,7 @@ async function send({ to, subject, text, html }) {
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ from: process.env.MAIL_FROM || `Sentinel <${config.brand.supportEmail}>`, to: [to], subject, text, html }),
+      body: JSON.stringify({ from, to: [to], subject, text, html }),
       signal: AbortSignal.timeout(10000)
     });
     if (!res.ok) {
@@ -61,7 +68,7 @@ function layout(title, bodyHtml) {
     <h1 style="margin:0 0 14px;font-size:24px;font-weight:500;color:#efece5">${title}</h1>
     ${bodyHtml}
   </td></tr></table>
-  <p style="color:#8d8a82;font-size:12px;margin-top:18px">Sent by Sentinel because of something done in your account. <a href="https://www.usesentinel.technology/privacy" style="color:#c9c5bb">Privacy Policy</a></p>
+  <p style="color:#8d8a82;font-size:12px;margin-top:18px">Sent by Sentinel because of something done in your account. <a href="${config.brand.site}/privacy" style="color:#c9c5bb">Privacy Policy</a></p>
   </td></tr></table></body></html>`;
 }
 

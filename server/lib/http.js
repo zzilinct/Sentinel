@@ -182,7 +182,7 @@ function planPart(base, name) {
 
 function renderHtml(base, file) {
   const partialsDir = path.join(base, 'partials');
-  const stamps = [fs.statSync(file).mtimeMs, config.google.enabled];
+  const stamps = [fs.statSync(file).mtimeMs, config.google.enabled, config.brand.site];
   let html = fs.readFileSync(file, 'utf8');
   html = html.replace(/<!--\s*@include\s+([a-z0-9-]+)\s*-->/g, (_, name) => {
     const planned = planPart(base, name);
@@ -194,6 +194,7 @@ function renderHtml(base, file) {
     stamps.push(fs.statSync(partial).mtimeMs);
     return fs.readFileSync(partial, 'utf8');
   });
+  html = config.brand.toSite(html);
   // The first view's styles are read from the stylesheets themselves (critical.js): an edit to one is a new page.
   const firstView = html.includes(critical.MARK);
   if (firstView) for (const f of critical.inputs(base, html)) stamps.push(fs.existsSync(f) ? fs.statSync(f).mtimeMs : 0);
@@ -269,6 +270,12 @@ function serveStatic(root, urlPath, req, res, status = 200, tweak = null) {
     }
     const encoding = pick(page.buffer.length);
     return reply(`W/"${page.version}"`, encoding ? compress(`${file}|${page.version}|${encoding}`, page.buffer, encoding) : page.buffer, encoding);
+  }
+
+  // robots.txt, llms.txt and sitemap.xml name the website's address, as the pages do.
+  if (ext === '.txt' || ext === '.xml') {
+    const body = Buffer.from(config.brand.toSite(fs.readFileSync(file, 'utf8')), 'utf8');
+    return reply(`W/"${crypto.createHash('sha1').update(body).digest('hex').slice(0, 16)}"`, body, null);
   }
 
   const etag = `W/"${stat.size}-${Number(stat.mtimeMs).toString(36)}"`;
