@@ -576,7 +576,7 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 .tile__demo { margin-top: 28px; }
 .tile { display: flex; flex-direction: column; }
 
-.demo-list { display: grid; gap: 10px; }
+.demo-list { display: grid; gap: 10px; grid-template-columns: minmax(0, 1fr); }
 .demo-row {
   display: flex; align-items: center; gap: 12px;
   padding: 12px 14px; border-radius: var(--r);
@@ -586,6 +586,8 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 .demo-row .grow { flex: 1; min-width: 0; }
 .demo-row .t { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .demo-row .s { font: var(--t-label) var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* On a phone a cut line loses the very words that give the scam away. */
+@media (max-width: 600px) { .demo-row .t, .demo-row .s { white-space: normal; } }
 .demo-row .m { transform: none; opacity: 1; }
 .demo-row .file { width: 34px; height: 34px; border-radius: var(--r-sm); display: grid; place-items: center; background: var(--surface-3); font: 600 var(--t-micro) var(--mono); color: var(--text-2); flex: none; }
 

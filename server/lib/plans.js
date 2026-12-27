@@ -157,7 +157,7 @@ function consume(user, key) {
   const week = weekStart();
   const current = used(user.id, key);
   if (limit === 0 && key === 'deepScans') {
-    throw new HttpError(403, 'plan_required', 'Delicate scans, which research the site as well, come with Sentinel Pro, Max and Ultimate. A fast scan is included in your plan.', { plan: plan.id, needs: 'pro' });
+    throw new HttpError(403, 'plan_required', 'Delicate scans, which also look up how old the site is, come with Sentinel Pro, Max and Ultimate. A fast scan is included in your plan.', { plan: plan.id, needs: 'pro' });
   }
   if (!uncapped(limit) && current >= limit) {
     throw new HttpError(429, 'weekly_limit_reached',
