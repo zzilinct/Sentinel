@@ -109,11 +109,11 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   const mixed = [1, 2, 3, 4, 5, 6].map((r) => ({ mode: r % 3 === 2 ? 'noise-beside' : 'noise-over', wait: r > 3 ? 0 : 10, r, dir: seed(`mixed-${r}`), busy: seed(`busy-${r}`, 480) }));
   // At full speed beside a program writing hard, more often: where the time goes is not the same every time.
   const burst = [1, 2, 3, 4].flatMap((r) => ['noise-over', 'noise-rename', 'rename-noise', 'noise-beside'].map((mode) => ({ mode, wait: 0, r, dir: seed(`burst-${mode}-${r}`), busy: seed(`burst-busy-${mode}-${r}`, 480) })));
-  const stray = ['noise-over', 'noise-rename', 'noise-beside', 'noise-over', 'noise-rename', 'noise-beside'].map((mode, i) => ({ mode, wait: 0, r: i + 1, one: seed(`stray-one-${i}`, 1), dir: seed(`stray-${i}`), busy: seed(`stray-busy-${i}`, 480) }));
+  const stray = Array.from({ length: 9 }, (_, i) => ({ mode: ['noise-over', 'noise-rename', 'noise-beside'][i % 3], wait: 0, r: i + 1, one: seed(`stray-one-${i}`, i < 6 ? 1 : 2), dir: seed(`stray-${i}`), busy: seed(`stray-busy-${i}`, 480) }));
   const beside = ['keep', 'read', 'sync'].flatMap((other) => ['noise-over', 'noise-rename', 'noise-beside'].map((mode) => ({ other, mode, wait: 200 })))
     .map((x, i) => ({ ...x, r: i + 1, dir: seed(`beside-${i}`), busy: x.other === 'sync' ? seed(`beside-busy-${i}`, 480) : null }));
   const own = seed('own', 60);
-  const again = [1, 2, 3].map((r) => ({ mode: 'noise-beside', wait: 20, r, dir: seed(`again-${r}`) }));
+  const again = [1, 2, 3, 4, 5].map((r) => ({ mode: r < 4 ? 'noise-beside' : 'noise-over', wait: r < 4 ? 20 : 10, r, dir: seed(`again-${r}`), busy: r < 4 ? null : seed(`again-busy-${r}`, 480) }));
   const pictures = path.join(base, 'Pictures');
   execFileSync(tool, ['seed', pictures, '60']);
 
@@ -208,13 +208,14 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   check('burst', hard.every((x) => x.right && x.still), `the right one of two at full speed ${hard.filter((x) => x.right).length} of ${hard.length}; files changed first: ${hard.map((x) => x.changed).join(', ')}`);
 
   // One damaged file first, a program writing hard for 1.6 s (three rounds) or half a second (three), then the rest: all that it wrote meanwhile is no sign.
+  // In the last three, two damaged files a second apart come first: half a second after those looks like their own pace.
   const strays = [];
   for (const x of stray) {
     const one = copy('stranger-one.exe');
-    if (x.r < 4) run(one, ['noise-over', x.one]); else setTimeout(() => spawn(one, ['noise-over', x.one], { stdio: 'ignore' }), 1000);
+    if (x.r < 4) run(one, ['noise-over', x.one]); else setTimeout(() => spawn(one, ['noise-over', x.one, '1000'], { stdio: 'ignore' }), x.r < 7 ? 1000 : 0);
     strays.push(await caught(x, copy(`stranger-o${x.r}.exe`), copy('syncer.exe')));
   }
-  check('stray', strays.every((x) => x.right && x.still && !x.others.length), `one stray file, then the rest at full speed beside a busy program: the right one ${strays.filter((x) => x.right && !x.others.length).length} of ${strays.length}; files changed first: ${strays.map((x) => x.changed).join(', ')}`);
+  check('stray', strays.every((x) => x.right && x.still && !x.others.length), `one stray file or two, then the rest at full speed beside a busy program: the right one ${strays.filter((x) => x.right && !x.others.length).length} of ${strays.length}; files changed first: ${strays.map((x) => x.changed).join(', ')}`);
 
   // Beside a program that has the folder open (an editor), one that opens every file that changed (a backup), and one that
   // writes without a pause (a download): all of them give more signs than the one that writes once to each file.
@@ -223,15 +224,16 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   check('bystander', by.every((x) => x.right && x.still && !x.others.length), `the right one paused, and never an editor, a backup or a busy program beside it, ${by.filter((x) => x.right && !x.others.length).length} of ${by.length}; files changed first: ${by.map((x) => x.changed).join(', ')}`);
 
   // After a rest the guard has let go of its list of programs and makes a new one: nothing counted for the last catch may
-  // stand in the way of this one (1 and 3), nor files changed while 200 more programs make the list slow (2).
+  // stand in the way of this one (1 and 3), nor files changed while 200 more programs make the list slow (2),
+  // nor what a busy program wrote since it had the list made, a second and a half before the first damage (4 and 5).
   const rested = [];
   for (const x of again) {
     const many = Array.from({ length: x.r === 2 ? 200 : 0 }, () => spawn('ping', ['-n', '90', '127.0.0.1'], { stdio: 'ignore', windowsHide: true }));
     await sleep(22000);
-    rested.push(await caught(x, copy(`stranger-n${x.r}.exe`)));
+    rested.push(await caught(x, copy(`stranger-n${x.r}.exe`), x.busy && copy('syncer.exe')));
     many.forEach((w) => w.kill());
   }
-  check('after-a-rest', rested.every((x) => x.right && x.still && x.changed < 20), `${rested.filter((x) => x.right).length} of ${rested.length} paused 22 s after the last catch, the second with 200 more programs running; files changed first: ${rested.map((x) => x.changed).join(', ')} of ${FILES}`);
+  check('after-a-rest', rested.every((x) => x.right && x.still && !x.others.length && x.changed < 20), `${rested.filter((x) => x.right).length} of ${rested.length} paused 22 s after the last catch, the second with 200 more programs running, the last two beside a busy one; files changed first: ${rested.map((x) => x.changed).join(', ')} of ${FILES}`);
 
   // The hidden decoy comes first in the folder: scrambled with one more file, that is certain, and it is ended at once.
   asked.length = 0;
