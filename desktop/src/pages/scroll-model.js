@@ -191,7 +191,7 @@
         }
         // Without animation a copy shows some notch's end place whole: which one says how long this browser takes, and
         // nothing is left to correct.
-        if (jumps) for (var i = legs.length - 1; i >= 0; i--) if (Math.abs(legs[i].to - y) < 3) { if (y !== was) delay = Math.min(DELAY_MAX, Math.max(DELAY_MIN, t - legs[i].t)); fixTo = 0; return; }
+        if (jumps) for (var i = legs.length - 1; i >= 0; i--) if (Math.abs(legs[i].to - y) < 3) { if (y !== was) delay = late = Math.min(DELAY_MAX, Math.max(DELAY_MIN, t - legs[i].t)); fixTo = 0; return; }
         // How long after the wheel the page shows it: the delay that fits this copy best, near the one known so far.
         // Firefox's first copy of a scroll may be far from what was thought.
         var starts = firefox && was === first.y && y !== was, by = starts ? DELAY_MAX : 12, best = delay, off = Infinity;
@@ -259,8 +259,8 @@
         else { drawn += (goal - drawn) * (1 - Math.exp(-step / EASE_MS)); if (Math.abs(goal - drawn) < 0.4 || Math.abs(goal - drawn) > EASE_PX) drawn = goal; }
         return drawn;
       },
-      /** How fast the wheel moves the page in the frame of ts, px a millisecond. */
-      pace: function (ts) { var t = ts + lead - delay; return legs.length ? Math.abs(curve(t + FRAME / 2) - curve(t - FRAME / 2)) / FRAME : 0; },
+      /** How fast the wheel moves the page in the frame of ts, px a millisecond. Without animation a notch is one jump: over 100 ms. */
+      pace: function (ts) { var t = ts + lead - delay, w = jumps ? 100 : FRAME; return legs.length ? Math.abs(curve(t + w / 2) - curve(t - w / 2)) / w : 0; },
       still: function (ts) { return !legs.length && !(drag && drag.by && !drag.wait && drag.seen.length) && drawn === goal && !(seen.length && heading && ts - seen[seen.length - 1][0] < FRESH); },
       goal: function () { return goal; },
       /** For the traces and the tests. */

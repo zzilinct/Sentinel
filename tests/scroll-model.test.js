@@ -141,6 +141,20 @@ test('the overlay follows each browser on its own curve', () => {
   assert.equal(at('firefox', 'msedge'), at('msedge'));
 });
 
+test('Firefox without smooth scrolling: the time to its first notch is learned, and single notches hide no inbox marks', () => {
+  const m = ScrollModel({ browser: 'firefox' });
+  const page = (notches) => (t) => -114 * notches.filter((n) => n + 30 <= t).length;
+  const turns = every(4, 700);
+  scroll(m, page(turns), { notches: turns, px: -114, end: 3200 });
+  assert.equal(m.state().jumps, true);
+  m.jump(0); m.wheel(1e5, -114);
+  // 30 ms, and at most a picture and a look at it more.
+  assert.ok(m.state().delay >= 30 && m.state().delay <= 63, `${m.state().delay} ms, 70 when nothing was learned`);
+  const pace = (apart) => { const q = ScrollModel({ browser: 'firefox', jumps: true }); let most = 0; for (let t = 0; t < 1200; t += 16) { for (const n of every(5, apart)) if (n >= t && n < t + 16) q.wheel(n, -114); q.at(t); most = Math.max(most, q.pace(t)); } return most; };
+  assert.ok(pace(200) < 1.5, `${pace(200)} px a ms`);
+  assert.ok(pace(35) > 1.5, 'a fast burst is still fast');
+});
+
 test('an inbox outside Firefox takes half of each scroll into its notch, the first and a far one too (as in 1.23.5)', () => {
   const learned = (browser, row) => {
     const o = overlaySandbox({ trace: true });
