@@ -572,6 +572,15 @@ test('a read made on the way marks only rows whose place is sure: known, or foun
   }
 });
 
+test('the list box is guessed only in Firefox, which names no scroller', WINDOWS, () => {
+  const line = script.split('\n').find((l) => l.includes('$scrollEl = Frame $firstEl'));
+  assert.deepEqual(reader(`${fn('Gecko')}
+    function Frame { 'guessed' }; $firstEl = 1
+    foreach ($fname in 'firefox', 'librewolf', 'msedge', 'chrome') { $scrollEl = $null
+    ${line}
+    "$fname [$scrollEl]" }`), ['firefox [guessed]', 'librewolf [guessed]', 'msedge []', 'chrome []']);
+});
+
 test('a moving page that could not be placed is read again soon, a resting one after the usual pause', WINDOWS, () => {
   const lines = script.split('\n').filter((l) => l.includes('if ($null -eq $at) { $forceRead = $true'));
   assert.equal(lines.length, 2, 'the results and the inbox');

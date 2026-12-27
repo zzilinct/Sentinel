@@ -1676,7 +1676,7 @@ while ($true) {
     $room = $null; $box = $null
     if ($firstEl) {
       if (-not $scrollEl) { $scrollEl = Scroller $walker.GetParent($firstEl) }
-      if (-not $scrollEl) { $scrollEl = Frame $firstEl }
+      if (-not $scrollEl -and (Gecko)) { $scrollEl = Frame $firstEl }
       if ($scrollEl) { try { $box = $scrollEl.Current.BoundingRectangle; $room = Room $scrollEl } catch { $scrollEl = $null; $box = $null } }
     }
     PlaceBar $scrollEl $box $room
