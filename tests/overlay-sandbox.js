@@ -6,7 +6,7 @@ const path = require('path');
 const vm = require('vm');
 const pages = path.join(__dirname, '..', 'desktop', 'src', 'pages');
 
-/** @param {{ code?: string }} [opts] code: another version of the overlay's script (a replay of an older one) */
+/** @param {{ code?: string, kept?: object }} [opts] code: another version of the overlay's script (a replay of an older one); kept: gets what it stores */
 module.exports = function overlaySandbox(opts = {}) {
   const code = opts.code || fs.readFileSync(path.join(pages, 'overlay-page.js'), 'utf8');
   const classes = () => { const c = new Set(); return { add: (...k) => k.forEach((x) => c.add(x)), remove: (...k) => k.forEach((x) => c.delete(x)), toggle: (k, on) => ((on === undefined ? !c.has(k) : on) ? c.add(k) : c.delete(k)), contains: (k) => c.has(k) }; };
@@ -28,7 +28,7 @@ module.exports = function overlaySandbox(opts = {}) {
     requestAnimationFrame: (f) => { queued.push(f); return queued.length; },
     cancelAnimationFrame: () => { queued = []; },
     setTimeout: () => 0, clearTimeout: () => {}, getComputedStyle: () => ({ opacity: '1', scale: 'none' }),
-    localStorage: { getItem: () => null, setItem() {} },
+    localStorage: { getItem: () => null, setItem: (k, v) => { if (opts.kept) opts.kept[k] = v; } },
     matchMedia: () => ({ matches: Boolean(opts.jumps), addEventListener() {} }),
     location: { search: opts.trace ? '?trace=1' : '' },
     Map, Set, Math, Number, String, Boolean, console: { log: (line) => log.push(line) },

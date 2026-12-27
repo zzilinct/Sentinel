@@ -128,6 +128,24 @@ test('a wheel set to other lines is followed after two scrolls, one odd scroll n
   assert.deepEqual([-114, -114, -300, -114, -228, -228, -228].map(turn), [100, 114, 114, 114, 114, 114, 228]);
 });
 
+test('an inbox outside Firefox keeps its notch for other pages only once two scrolls agree', () => {
+  const kept = {}, o = overlaySandbox({ kept }), key = 'sentinel.perNotch.msedge';
+  o.send('overlay:watching', { browser: 'msedge' });
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28, row: true }], ends: '11' });
+  let from = 0, end = 0;
+  const after = (px) => {
+    const start = from += 2000, page = firefox([start], px, 34), at = end;
+    let last = 0;
+    o.run(start + 1000, (t) => {
+      if (t >= start && t < start + 16) o.send('overlay:wheel', { delta: -120, t: start });
+      if (t > start && page(t) !== last) { o.send('overlay:px', { dy: page(t) - last, p: at + page(t), t }); last = page(t); }
+    });
+    end += last;
+    return kept[key];
+  };
+  assert.deepEqual([-160, -100, -100, -160].map(after), [undefined, undefined, '100', '100']);
+});
+
 test('the overlay follows each browser on its own curve', () => {
   const at = (...browsers) => {
     const o = overlaySandbox(), last = browsers[browsers.length - 1] === 'msedge' ? 80 : 118;

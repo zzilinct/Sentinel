@@ -754,11 +754,14 @@
     // agree say which, and count whole; so does a page's first.
     var far = !as5 && Math.abs(each / perNotch - 1) > 0.2;
     if (far && !(odd && Math.abs(each / odd - 1) <= 0.1)) { odd = each; return; }
-    odd = 0;
+    // What an inbox outside Firefox takes in unchecked is kept for the browser's other pages only once two scrolls agree: a wrong
+    // one had the next results page start wrong for two scrolls.
+    var agreed = !as5 || Boolean(odd) && Math.abs(each / odd - 1) <= 0.1;
+    odd = as5 ? each : 0;
     if (far || !as5 && !steps[stepOf]) perNotch = each; else perNotch = perNotch * 0.5 + each * 0.5;
     if (Object.keys(steps).length > 200) steps = {};
     if (!as5) steps[stepOf] = perNotch;
-    try { localStorage.setItem('sentinel.perNotch.' + follows, String(Math.round(perNotch))); } catch (e) { /* not stored */ }
+    if (agreed) try { localStorage.setItem('sentinel.perNotch.' + follows, String(Math.round(as5 ? each : perNotch))); } catch (e) { /* not stored */ }
   }
   function frame(ts) {
     var now = performance.now(), s = model.scroll();
