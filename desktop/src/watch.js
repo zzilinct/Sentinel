@@ -1604,8 +1604,13 @@ while ($true) {
     $room = Room $doc
     PlaceBar $doc $r $room
     $sig = ((@($list) + @($ahead) | ForEach-Object { "$($_.u)|$($_.x)|$($_.y)|$($_.c)|$($_.tw)" }) -join ';') + "|$ends|$top"
-    $at = PageAt $before (AnchorDy)
-    if ($null -eq $at -and $column.Count) { $at = Matched (@($list | Where-Object { [Math]::Abs($_.x - $column[0].x) -le 2 }) + @($ahead)) 'u'
+    $dyNow = AnchorDy
+    $at = PageAt $before $dyNow
+    # The page jumped during this read, and until now it counted as at rest: not placed, the follower sees the jump first.
+    # Placed as at rest, it told the pixels' count of a jump they had not seen, and when they did, nothing was left to explain
+    # it: no marks for 1.25 s after a second Page Up (runs 52185510554 and 52185514167).
+    if ($null -ne $dyNow -and $dyNow -ne $lastDy -and (Resting)) { $at = $null }
+    elseif ($null -eq $at -and $column.Count) { $at = Matched (@($list | Where-Object { [Math]::Abs($_.x - $column[0].x) -le 2 }) + @($ahead)) 'u'
       if ($null -ne $at) {
         $once = $maybe; $maybe = @{}; $n = $list.Count + $ahead.Count
         $list = @(Sure $list $at 'u' $once); $ahead = @(Sure $ahead $at 'u' $once)

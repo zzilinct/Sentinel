@@ -527,12 +527,12 @@ test('a result read before it is in view is not counted in the corner until it s
 });
 
 test('a read made on the way marks only rows whose place is sure: known, or found there twice (Firefox answers over two pictures, run 52023276344)', WINDOWS, () => {
-  const place = (start) => { const from = script.indexOf('    $at = PageAt $before (AnchorDy)\n', script.indexOf(start)); return script.slice(from, script.indexOf('    $rest = Resting\n', from)); };
-  for (const [by, code] of [['u', place('    $sig = ((@($list)')], ['t', place('    $sig = (@($list)')]]) {
+  const place = (start, first = '    $at = PageAt $before (AnchorDy)\n') => { const from = script.indexOf(first, script.indexOf(start)); return script.slice(from, script.indexOf('    $rest = Resting\n', from)); };
+  for (const [by, code] of [['u', place('    $sig = ((@($list)', '    $dyNow = AnchorDy\n')], ['t', place('    $sig = (@($list)')]]) {
     const out = reader(`
       ${fn('Gecko')}${fn('Matched')}${fn('Known')}${fn('Sure')}
       $fname = 'firefox'
-      function PageAt { $null }; function AnchorDy { 1 }
+      function PageAt { $null }; function AnchorDy { 1 }; function Resting { $false }
       $column = @(@{ x = 10 }); $torn = $false; $maybe = @{}; $probe = 'p'; $probeB = @{ X = 10; Y = 0 }; $probeT = ''
       function Row($n, $y) { @{ '${by}' = "row $n"; x = 10; y = $y } }
       function Read($rows, $next, $follow) { $script:list = $rows; $script:ahead = $next; $script:sig = 'all'; $script:fy = $follow; $script:probeB.Y = $rows[0].y }
@@ -570,6 +570,30 @@ test('a read made on the way marks only rows whose place is sure: known, or foun
       by === 't' ? 'followed -200 all|some 5,4' : 'followed  all|some 5,4', 'two alike -40 all 1,2,3,3',
       by === 't' ? 'Edge -40 all 1,2,3,4,5' : 'Edge -40 all|some 1,2,3'], `${by}: an inbox outside Firefox is placed as in 1.23.5`);
   }
+});
+
+test('a jump that falls into a read of resting results is left to the follower to see, never settled by that read (runs 52185510554 and 52185514167)', WINDOWS, () => {
+  const from = script.indexOf('    $dyNow = AnchorDy\n');
+  assert.ok(from > 0);
+  const code = script.slice(from, script.indexOf('    $rest = Resting\n', from));
+  const out = reader(`
+    ${fn('PageAt')}${fn('Matched')}${fn('Known')}${fn('Sure')}
+    [Glide]::Right(100)
+    function AnchorDy { $script:after }; function Resting { $script:still }
+    $column = @(@{ x = 10 }); $maybe = @{}; $readP = 100; $sig = ''
+    function Case($name, $was, $before, $after, $still) {
+      Known @(@{ u = 'a'; y = 300 }, @{ u = 'b'; y = 400 }) 100 'u'
+      $lastDy = $was; $script:after = $after; $script:still = $still
+      $list = @(@{ u = 'a'; x = 10; y = 856 }, @{ u = 'b'; x = 10; y = 956 }); $ahead = @(); $fy = 856
+      ${code}
+      "$name [$at]"
+    }
+    Case 'jumped during it' 0 0 556 $true
+    Case 'jumped just before it' 0 556 556 $true
+    Case 'stood' 0 0 0 $true
+    Case 'moved and seen' 556 556 556 $true
+    Case 'on the way' 0 0 556 $false`);
+  assert.deepEqual(out, ['jumped during it []', 'jumped just before it []', 'stood [100]', 'moved and seen [656]', 'on the way [656]']);
 });
 
 test('the list box is guessed only in Firefox, which names no scroller', WINDOWS, () => {
@@ -982,7 +1006,7 @@ test('on a screen at 150% every place the reader says reaches the marks in the o
 test('a read at rest puts the count right, one in mid scroll does not, and nothing of a page or window place stays for the next', WINDOWS, () => {
   // The reader's own lines, from the count of a read to its anchor, for results and for messages.
   const part = (from, to, after = 0) => { const a = script.indexOf(from, after), b = script.indexOf(to, a); assert.ok(a > 0 && b > a, from); return script.slice(a, b + to.length); };
-  const results = part('    $at = PageAt $before (AnchorDy)', '\n    } else { SameAgain }', script.indexOf('$url -match $search) {\n    $sw'));
+  const results = part('    $dyNow = AnchorDy', '\n    } else { SameAgain }', script.indexOf('$url -match $search) {\n    $sw'));
   const mail = part('    $at = PageAt $before (AnchorDy)', '\n    } else { SameAgain }', script.indexOf('$url -match $mail) {\n    $sw'));
   assert.notEqual(results, mail);
   const run = (block) => `
@@ -994,6 +1018,7 @@ test('a read at rest puts the count right, one in mid scroll does not, and nothi
   const out = reader(`
     $sw = [Diagnostics.Stopwatch]::StartNew(); $r = New-Object PSObject -Property @{ X = 0; Y = 80; Left = 0; Right = 1000; Top = 80; Bottom = 680; Width = 1000; Height = 600 }
     $list = New-Object System.Collections.ArrayList; $ahead = @(); $column = @(); $top = 80; $box = $null; $fb = $null; $torn = $false; $url = 'x'; $room = $null
+    $lastDy = 0
     function PageAt { -300 }; function AnchorDy { 0 }; function Resting { $standing }; function SameAgain { }
     ${fn('Ahead')}${fn('Known')}${fn('Gecko')}
     ${run(results)}
