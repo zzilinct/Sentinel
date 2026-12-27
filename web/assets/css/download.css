@@ -103,7 +103,9 @@ main > .relnote { padding-top: 0; }
   .page-head--download { padding: 28px 0 56px; }
   .get__offer .page-head__mask { width: 84px; margin-bottom: 4px; }
   .get { grid-template-columns: minmax(0, 1fr); text-align: center; }
-  .get__offer { display: grid; justify-items: center; }
+  .get__offer { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  /* Two lines rather than off a narrow screen, with larger text. */
+  .get__offer .btn { flex-shrink: 1; height: auto; min-height: max(calc(var(--h) * var(--ds) * var(--ts)), min(var(--h), 36px)); padding-block: 8px; line-height: 1.25; white-space: normal; }
   .page-head--download .get__lead { margin-inline: auto; }
   .get__offer .hero__cta, .get__offer p.hero__fine { justify-content: center; }
   .get__moment { text-align: left; }

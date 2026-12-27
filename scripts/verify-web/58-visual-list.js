@@ -346,8 +346,8 @@ async function checkVisualList() {
           if (app && look.text !== x.text) bad.push(`the text size is ${look.text}, not ${x.text}`);
           status[x.scheme] = status[x.scheme] || look.status;
           if (look.status !== status[x.scheme]) bad.push(`the status colours moved in ${x.accent}: ${look.status} against ${status[x.scheme]}`);
-          // The 404 page's own 404, and GitHub's rate limit on the download page's version lookup (a site outside this one), are not faults.
-          const real = errors.filter((e) => !(name === 'not-found' && /404/.test(e)) && !/api\.github\.com/.test(e));
+          // The 404 page's own 404, and GitHub's rate limit on the download page's version lookup (a site outside this one), are not faults, nor is a browser asking for /favicon.ico before it has read the page's own icon link.
+          const real = errors.filter((e) => !(name === 'not-found' && /404/.test(e)) && !/api\.github\.com|\/favicon\.ico$/.test(e));
           if (real.length) bad.push(...real.slice(0, 4));
           await evalIn(browser, s, "scrollTo({ top: 0, behavior: 'instant' }), true");
           await sleep(200);
