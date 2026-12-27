@@ -6,7 +6,7 @@
     {
       "title": "Files",
       "items": [
-        "New downloads and files you scan are now compared with a list of about 14,000 known harmful files, on your computer. This is for every plan, Free too, and the right-click scan does it without signing in.",
+        "Files you scan, and programs when they first run, are now compared with a list of about 14,000 known harmful files, on your computer. This is for every plan, Free too, and the right-click scan does it without signing in. With download protection (Pro, Max and Ultimate), new downloads are compared as they arrive.",
         "The list comes from ESET, Cisco Talos and signature-base. It is made of files from attacks that researchers studied, so it misses most everyday viruses. Windows' antivirus stays your main protection.",
         "While the list is not there yet, a result says \"Partly checked\".",
         "A signed program that is only on the list is reported, not moved."
@@ -38,7 +38,7 @@
       "title": "Browser add-on 1.6.2",
       "items": [
         "This closes a security weakness, so please install the new add-on by hand. The add-on does not update itself.",
-        "An add-on that is not paired with the app now checks sites on your computer only, and says so. It asks no server."
+        "An add-on that is not paired with the app now checks sites on your computer only, and says so. It sends no address to any server."
       ]
     },
     {
