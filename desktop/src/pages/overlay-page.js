@@ -627,6 +627,7 @@
     if (on === fast) return;
     fast = on;
     marksEl.classList.toggle('is-fast', on);
+    if (tracing) console.log('H ' + performance.now().toFixed(1) + ' ' + (on ? 'hidden' : 'shown'));
     if (on) tip.classList.remove('is-on');
   }
   // The page stands at y: marks that stepped aside are put there out of sight, then shown.

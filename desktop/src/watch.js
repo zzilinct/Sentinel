@@ -1641,11 +1641,13 @@ while ($true) {
   # displays in its list; nothing is opened, clicked, scrolled, loaded or marked as read.
   if ($needRead -and $url -match $mail) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
+    $q0 = [int][SW]::Now(); $qw = $(if ($qe) { $q0 - $qe } else { 0 })
     $before = AnchorDy
     $rows = $null
     $scope = $rowCache.Activate()
     try { $rows = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $rowCond) } catch { $rows = $null } finally { $scope.Dispose() }
     $list = New-Object System.Collections.ArrayList; $off = New-Object System.Collections.ArrayList
+    $q1 = $sw.ElapsedMilliseconds; $qp = [Glide]::Total
     $firstEl = $null; $midY = $r.Top + $r.Height / 2; $torn = $false; $went = 0
     if ($rows) {
       foreach ($row in $rows) {
@@ -1661,6 +1663,7 @@ while ($true) {
         [void]$list.Add(@{ t = $t.Substring(0, [Math]::Min(600, $t.Length)); x = [int]$b.X; y = [int]$b.Y; w = [int]$b.Width; h = [int]$b.Height })
       }
     }
+    $q2 = $sw.ElapsedMilliseconds
     # The list's own scroller says where the list shows and how far it can go. Found once per page (a few steps up from a
     # row); none, and the rows on screen have to do.
     $room = $null; $box = $null
@@ -1671,6 +1674,7 @@ while ($true) {
     }
     PlaceBar $scrollEl $box $room
     # Rows just outside the list's box, only where the list has one: without it nothing says what is the same list.
+    $q3 = $sw.ElapsedMilliseconds
     $ahead = New-Object System.Collections.ArrayList; $probe = $firstEl; $probeB = $fb; $probeT = $fn
     if ($box -and -not [double]::IsInfinity($box.Height) -and $box.Height -ge 120) {
       foreach ($row in $off) {
@@ -1696,6 +1700,11 @@ while ($true) {
       "$tag|$($_.x)|$($_.y)|$($_.w)|$($_.h)"
     }) -join ';'
     $at = PageAt $before (AnchorDy)
+    if ([Glide]::Trace) {
+      $q4 = $sw.ElapsedMilliseconds; $qn = "$($list.Count)+$($ahead.Count)"
+      $say9 = (@($list) + @($ahead) | ForEach-Object { $w9 = $known[$_.t.GetHashCode()]; "$($_.y):" + $(if ($null -eq $w9) { $(if ($maybe[$_.t.GetHashCode()]) { 'm' } else { 'n' }) } elseif ([double]::IsNaN($w9)) { 'x' } else { [int]($_.y - $w9) }) }) -join ' '
+      $say8 = "mail $q0 wait $qw find $q1 rows $($q2 - $q1) box $($q3 - $q2) ahead $($q4 - $q3) torn $torn went $([int]$went) page $at read $qn off $($off.Count) known $($known.Count)"
+    }
     if ($null -eq $at -and -not $torn) {
       $at = Matched (@($list) + @($ahead))
       # Which rows are sure is asked in Firefox only: Edge drops a read at the first row that moved, and with this and the
@@ -1712,6 +1721,7 @@ while ($true) {
     if ($torn) { $at = $null }
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
+    if ([Glide]::Trace) { $qe = [int][SW]::Now(); [Glide]::Note("$say8 at $at put $($list.Count)+$($ahead.Count) rest $rest total $qp-$([Glide]::Total) rows $say9") }
     # Not placed: in Firefox again soon, not after the usual pause, or a fast scroll is over before the next try.
     if ($null -eq $at) { $forceRead = $true; if (-not $rest -and (Gecko)) { $pause = 60 } }
     elseif ($sig -ne $lastLinks) {
