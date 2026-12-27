@@ -107,6 +107,7 @@ function start() {
     if (!line.includes('\n')) return;
     const status = line.trim();
     if (!replies.has(status)) return failed();
+    if (!['clear', 'detected', 'off'].includes(status)) log(`windows check: answered "${status}"`);   // the window can only say it was not conclusive
     line = '';
     clearTimeout(h.timer);
     const done = h.resolve;
