@@ -47,6 +47,9 @@ public static class Ransom {
   const long AgainMs = 100;                // a file still being written, or changed again: looked at once more after this
   const long SoonMs = 5;                   // a document just given a strange name, and written to: that is one act, so no such wait
   const long PairMs = 10 * 1000;           // a new unreadable file and a vanished document this close together belong together
+  // Damage told of this soon after a pause was done before it. Measured in 407 catches: 2 ms late at most. It was 400, and
+  // whenever the wrong program was paused the right one had all that time: 254 to 342 files, five times.
+  const long LateMs = 100;
   const long YoungFile = 2L * 60 * 10000000;   // the same two minutes as `made`, by the file's own date
 
   // The kinds of file people keep and that begin in a way that can be recognised.
@@ -62,7 +65,7 @@ public static class Ransom {
   class Job { public string path, key; public int tries, r; public long at; public bool who, young; public int[] by; }   // key null: for Pair
   class Again { public string path, key; public long at, seen; public int tries; }
   class Nest { public List<string> young = new List<string>(), gone = new List<string>(); public long at; }
-  class Prog { public int pid; public IntPtr h; public string path, name; public ulong first, last; public long made; public int hits, credit; public bool sync, canPause, host; }
+  class Prog { public int pid; public IntPtr h; public string path, name; public ulong first, last, quiet; public long made, quietGap; public int hits, credit; public bool sync, canPause, host; }
   class Held { public int pid; public string path; public long made, at; public int hits; }
 
   static readonly Queue<Ev> q = new Queue<Ev>();
@@ -389,7 +392,7 @@ public static class Ransom {
   /// Every program of this person that could be the one, with its count of writes as it is now.
   static void Ready() { if (progs == null) { progs = new Dictionary<int, Prog>(); notThese.Clear(); Fill(true); baseAt = Now; steps = 0; } progsAt = Now; }   // a new list starts a new count: what the last catch counted is not this program's to answer for
   /// Counts from here. Without it an hour of ordinary work before the damage would count against every program that wrote anything.
-  static void Afresh() { foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io)) p.first = p.last = io.writeOps; p.hits = p.credit = 0; } baseAt = Now; steps = 0; }
+  static void Afresh() { foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io)) p.first = p.last = io.writeOps; p.quiet = 0; p.quietGap = 0; p.hits = p.credit = 0; } baseAt = Now; steps = 0; }
   static void Fill(bool first) {
     int[] ids = new int[4096]; int size;
     if (!EnumProcesses(ids, ids.Length * 4, out size)) return;
@@ -446,13 +449,14 @@ public static class Ransom {
       NtSuspendProcess(trying.h); foreach (Prog p in trial) { NtResumeProcess(p.h); T("resume", 0, p.name); }
       Prog it = trying; trial = null; trying = null; Convict(it); return;
     }
-    if (evAt - pausedAt < 400 || totalAt > 0) total++;
-    if (evAt - pausedAt < 400) return;          // done before the pause, heard after it
+    if (evAt - pausedAt < LateMs || totalAt > 0) total++;
+    if (evAt - pausedAt < LateMs) return;          // done before the pause, heard after it
     bool decoy = decoys.Contains(key);
     while (when.Count > 0 && t - when.Peek() > WindowMs) { when.Dequeue(); weight--; }
     if (when.Count == 0) { weight = 0; decoyHit = false; firstAt = t; }
     // Windows gives the number of a program that ended to the next one: after a pause, who is who is asked again.
-    bool anew = when.Count == 0 && t - baseAt > 2000, rested = Rested(when.Count, evAt - hurtAt, lastAt - firstAt);   // by when it happened: a slow look is no pause
+    bool anew = when.Count == 0 && t - baseAt > 2000;
+    int before = when.Count; long gap = evAt - hurtAt, span = lastAt - firstAt;   // by when it happened: a slow look is no pause
     if (anew || t - lastAt > 2000) notThese.Clear();
     when.Enqueue(t); weight++; lastAt = t;
     if (decoy && !decoyHit) { decoyHit = true; weight += Decoy - 1; }
@@ -466,7 +470,7 @@ public static class Ransom {
     if (evAt >= baseAt) steps++;
     // What was written while nothing was damaged counts as one write at most: a program that writes all day had written
     // more in that time than the culprit ever will, and was taken for it when one stray file came first and the rest later.
-    foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io) && io.writeOps > p.last) { if (rested) p.first += io.writeOps - p.last - 1; p.credit++; p.last = io.writeOps; } }
+    foreach (Prog p in progs.Values) { IO io; if (GetProcessIoCounters(p.h, out io) && Count(io.writeOps, before, gap, span, ref p.first, ref p.last, ref p.quiet, ref p.quietGap)) p.credit++; }
     T("count", s1, when.Count + "|" + steps);
     // Asking Windows who has a file open takes it a long time (22 ms, measured on a PC with 400 programs running;
     // everything else here takes 2), and a program that is done with a file in a millisecond never has it open by then:
@@ -485,6 +489,17 @@ public static class Ransom {
   /// A fifth of a second: a busy program writes some 11 times in it (measured, 54 a second), about as much as three times
   /// what the culprit writes until it is caught, and that is where Could() stops believing the culprit. Public for the tests.
   public static bool Rested(int files, long gap, long span) { return files > 0 && gap > 200 && gap * Math.Max(1, files - 1) > 5 * span; }
+  /// One program's writes at one more damaged file; true when there were any. A gap can also turn out to have been a rest
+  /// only by what comes after it: two stray files 1.5 s apart and the rest half a second later look like a slow pace until
+  /// the next file is there in 3 ms. So what was written in such a gap is remembered (`quiet`), and once the damage comes
+  /// five times quicker it counts as one write a gap as well. Public for the tests.
+  public static bool Count(ulong now, int files, long gap, long span, ref ulong first, ref ulong last, ref ulong quiet, ref long quietGap) {
+    if (quietGap > 5 * gap) { first += quiet; quiet = 0; quietGap = 0; }
+    if (now <= last) return false;
+    if (Rested(files, gap, span)) first += now - last - 1;
+    else if (files > 0 && gap > 200) { quiet += now - last - 1; quietGap = Math.Max(quietGap, gap); }
+    last = now; return true;
+  }
   /// May it be decided without asking who has the files open? Only when one program alone fits, over as many damaged files
   /// as ever. Otherwise on to twice as many, and then the question is asked all the same. Public for the tests.
   public static bool Enough(int steps, int could, int files) { return files >= 2 * Need || (could == 1 && steps >= Need - 2); }
