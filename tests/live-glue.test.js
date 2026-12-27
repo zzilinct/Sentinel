@@ -299,7 +299,11 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
     [Glide]::Up(); Top 'up again'; Look 90 49 139; Look 80 59 139; Wait; Look 80 59 139; Top 'and stands'; Look 60 79 139; Look 58 81 139; Top 'up by hand'
     New 139; Look 0 139 139; Look 50 89 139; Look 100 73 139; Wait; Look 100 73 139; Top 'stops as it sticks'
     # The page zoomed out: the bar is no longer as tall as it was.
-    New 64; Look 100 64 64; Look 110 64 64; [Glide]::Rests(130); Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; [Glide]::Up(); Top 'zoomed out'
+    New 64; Look 100 64 64; Look 110 64 64; [Glide]::Rests(130); [Glide]::Rests(130); Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; [Glide]::Up(); Top 'zoomed out'
+    # Asked once with the bar half way in, it is still the whole one that comes at the next step up.
+    New 64; Look 100 64 64; Look 110 64 64; Look 130 0 64; Look 150 0 64; [Glide]::Rests(105); [Glide]::Rests(144); [Glide]::Rests(0); Look 170 0 64; Look 190 0 64; Wait; Look 200 0 64; [Glide]::Up(); Top 'once half way'
+    # A torn copy told a bar of 188 with none on the screen: put right when the browser is asked.
+    New 64; [Glide]::Rests(0); [Glide].GetField('bar', $n).SetValue($null, 188); [Glide].GetField('whole', $n).SetValue($null, 268); Top 'torn'; [Glide]::Rests(0); Top 'torn, asked'
     New 105; [Glide]::Rests(0); Look 500 0 0; Top 'at rest, none'
     # A bar that hides at the first step down: the browser alone has told it, at rest, near and then far from there.
     function Away { Look 330 0 64; Look 360 0 64; Look 390 0 64; Wait; Look 400 0 64; [Glide]::Up() }
@@ -316,7 +320,7 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
   const said = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px).filter((p) => p.dy === undefined);
   assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['stands 64', 'slides away 64', 'gone 0', 'a wheel up 64', 'comes back 64', 'back 64', 'up by touch 64', 'none came 0', 'not again 0',
     'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'a torn copy 73', 'a few lines 73', 'a taller one 100', 'half way 65', 'past it 0', 'no bar to come back 0',
-    'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'at rest, none -81', 'told near 0', 'told far 64',
+    'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'once half way 64', 'torn 188', 'torn, asked 0', 'at rest, none -81', 'told near 0', 'told far 64',
     'half way in between 64', 'gone at the top 0', 'astray 73', 'astray, none known -81']);
   assert.ok(said.some((p) => p.top === 144) && said.some((p) => p.top === 80), 'and the overlay is told without waiting for the page to move');
 });
@@ -551,10 +555,10 @@ test('a read made on the way marks only rows whose place is sure: known, or foun
   }
 });
 
-test('a moving inbox that could not be placed is read again soon, a resting one after the usual pause', WINDOWS, () => {
-  const line = script.split('\n').find((l) => l.includes('if ($null -eq $at) { $forceRead = $true; '));
-  assert.ok(line);
-  assert.deepEqual(reader(`foreach ($at in $null, 5) { foreach ($rest in $false, $true) { $pause = 300; $forceRead = $false
+test('a moving page that could not be placed is read again soon, a resting one after the usual pause', WINDOWS, () => {
+  const lines = script.split('\n').filter((l) => l.includes('if ($null -eq $at) { $forceRead = $true'));
+  assert.equal(lines.length, 2, 'the results and the inbox');
+  for (const line of lines) assert.deepEqual(reader(`foreach ($at in $null, 5) { foreach ($rest in $false, $true) { $pause = 300; $forceRead = $false
     ${line}
     "[$at] $rest $pause $forceRead" } }`), ['[] False 60 True', '[] True 300 True', '[5] False 300 False', '[5] True 300 False']);
 });
@@ -819,7 +823,7 @@ test('a header that shrinks to a bar is only as tall as it still is, and its edg
     $edges = foreach ($d in 3, 8, 15, 26, 40, 60, -8, -26, -60) { [Glide]::Bar((At 200), (At (200 + $d)), $d) }
     "$edges"
     # The box left out further down, below the bar that is known: what the page went over it says nothing of the bar's rows.
-    [Glide].GetField('hole0', $n).SetValue($null, 113); [Glide].GetField('hole1', $n).SetValue($null, 159); [Glide].GetField('bar', $n).SetValue($null, 73)
+    [Glide].GetField('hole0', $n).SetValue($null, 113); [Glide].GetField('hole1', $n).SetValue($null, 159); [Glide].GetField('stays', $n).SetValue($null, 73 + [Glide].GetField('atY', $n).GetValue($null))
     function Low($y) { $a = At $y; for ($i = 80; $i -lt 124; $i++) { $a[$i] = $page[$y + $i] }; for ($i = 113; $i -lt 159; $i++) { $a[$i] = $a[112] }; return $a }
     "$(foreach ($d in 60, 76, 80, 95) { [Glide]::Bar((Low 200), (Low (200 + $d)), $d) })"
     [Glide].GetField('hole0', $n).SetValue($null, 80); [Glide].GetField('hole1', $n).SetValue($null, 124)

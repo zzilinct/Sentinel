@@ -356,13 +356,21 @@ public class Glide {
   // the place it was first told at: asked half way in, the bar was told as 89, and 149 before it was forgotten (runs
   // 52034895320 and 52046979859).
   static readonly System.Collections.Generic.Dictionary<int, int> rested = new System.Collections.Generic.Dictionary<int, int>();
+  // And a lower one takes the place of the one that stood only when it is told twice in a row (a page zoomed out): that 89
+  // was the edge the marks were cut at from then on, with the bar on its way to 149 (runs 52050050947 and 52050091992).
+  static int lastRest;
   public static void Rests(int bottom) {
     int was = Top; keep = headEnd = bottom; lowAt = 0; headAt = Total;
     if (bottom > atY) {
       int at; bool known = rested.TryGetValue(bottom, out at);
-      if (bottom < stays || known && Math.Abs(Total - at) > bottom - atY) stays = bottom;
+      if (bottom < stays && bottom == lastRest || known && Math.Abs(Total - at) > bottom - atY && bottom > stays) stays = bottom;
       if (!known) rested[bottom] = Total;
     }
+    lastRest = bottom;
+    // Taller by the pixels than the browser says and than any that stood: a torn copy, whose upper part was still of the last
+    // picture. Nothing else says so while the page rests, and results in full view had no mark (2.4 s in run 52050078771).
+    int most = Math.Max(Math.Max(bottom, stays), atY);
+    if (bar > most - atY) { bar = most - atY; less = 0; if (whole > most) whole = most > atY ? most : -1; }
     SayTop(was);
   }
   // Told by the browser in the middle of the page, where no bar at the top can be: Firefox says it of one that sticks. So it
@@ -394,7 +402,7 @@ public class Glide {
   // Told at every read of a page at rest: a header that shrinks to a bar as the page leaves its top is no taller than that
   // when it is next asked.
   public static void Whole(int bottom) { whole = bottom; }
-  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; rested.Clear(); upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
+  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; rested.Clear(); lastRest = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
   // up: the page is on its way up, which is when a bar comes back. On the way down the first look at a bar is only the first
   // look: Google's header is 139 px at the page's top and a bar of 73 px from the first notch on.
   public static void Learn(int rows, bool jumped, bool up) {
@@ -535,9 +543,9 @@ public class Glide {
           // One of the two was not looked at. Told the other way round: a bar's row stood still, and is not where the page
           // went. (The header stuck 66 px higher than the box was left out at, and hid the bar's edge: marks drew over it.)
           int k = i - up, q = moved > 0 ? k - moved : k - up;
-          // A row of the bar that is known stays its row while it stands still: a bar of 73 was told as 37, 33 and 18 where
+          // A row of a bar that has stood stays its row while it stands still: a bar of 73 was told as 37, 33 and 18 where
           // Firefox had said the box was at 113, and the marks were let up over it (run 52047007017).
-          if (Out(k) || Out(q) || q < 0) { last = i; if (k < bar && !Out(k) && Math.Abs(b[k] - a[k]) <= near) edge = k + 1; continue; }
+          if (Out(k) || Out(q) || q < 0) { last = i; if (k < stays - atY && !Out(k) && Math.Abs(b[k] - a[k]) <= near) edge = k + 1; continue; }
           if (Math.Abs(b[k] - a[k]) > near || Math.Abs(moved > 0 ? b[q] - a[k] : a[q] - b[k]) <= near) continue;
         }
         else if (Math.Abs(b[i] - a[i + moved]) <= near) continue;
@@ -1586,7 +1594,8 @@ while ($true) {
     }
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
-    if ($null -eq $at) { $forceRead = $true }   # not placed: the marks on screen go on with the page, and it is read again
+    # Not placed: the marks on screen go on with the page, and it is read again, soon while it moves (as in an inbox).
+    if ($null -eq $at) { $forceRead = $true; if (-not $rest) { $pause = 60 } }
     elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
       if ($rest) { [Glide]::Right($at) }
