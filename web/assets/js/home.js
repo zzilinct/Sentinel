@@ -209,7 +209,38 @@
 
   /* ============================================================== mask explorer */
 
-  for (const card of $$('[data-trio]')) {
+  // One mask at a time, chosen by tabs: the arrows, Home and End move and choose at once. What is not chosen is out of
+  // sight and out of reach (home.css), and its mask stops being drawn.
+  const trio = $('[data-trio]');
+  if (trio) {
+    const tabs = $$('[role="tab"]', trio);
+    const plateOf = (t) => document.getElementById(t.getAttribute('aria-controls'));
+    const open = (i) => {
+      tabs.forEach((t, k) => {
+        t.setAttribute('aria-selected', String(k === i));
+        t.tabIndex = k === i ? 0 : -1;
+        plateOf(t).toggleAttribute('data-away', k !== i);
+      });
+      trio.style.setProperty('--tab', i);
+      trio.dataset.switched = '';
+    };
+    tabs.forEach((t, i) => {
+      const plate = plateOf(t);
+      plate.setAttribute('role', 'tabpanel');
+      plate.setAttribute('aria-labelledby', t.id);
+      plate.tabIndex = 0;
+      t.addEventListener('click', () => { if (t.getAttribute('aria-selected') !== 'true') open(i); });
+      t.addEventListener('keydown', (ev) => {
+        const to = { ArrowRight: (i + 1) % tabs.length, ArrowLeft: (i + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[ev.key];
+        if (to === undefined) return;
+        ev.preventDefault();
+        if (to !== i) open(to);
+        tabs[to].focus();
+      });
+    });
+  }
+
+  for (const card of $$('[data-trio] [data-threat]')) {
     const threat = card.dataset.threat;
     const buttons = $$('[data-sev]', card);
     const slot = $('[data-example]', card);
@@ -222,7 +253,7 @@
         <div class="example__url">${esc(ex.url)}</div>
         <div class="example__meter"><div class="bar__track"><div class="bar__fill"></div></div><b>${t.score}/100</b></div>
         <ul class="example__why">${reasons.map((r) => `<li>${esc(r.text)}</li>`).join('')}</ul>
-        <span class="example__tag">${t.kind ? `${Masks.kindIcon(t.kind)} ${esc(t.kindShort)} · ` : ''}${esc(t.label)} · ${ex.known ? 'known threat' : `${ex.checks.failed + ex.checks.warned} of ${ex.checks.total} checks flagged`}</span>`;
+        <span class="example__tag">${t.kind ? `${Masks.kindIcon(t.kind)} ${esc(t.kindShort)} · ` : ''}${esc(t.label)} · ${ex.known ? 'known threat' : `${ex.checks.failed + ex.checks.warned} of ${ex.checks.total - (ex.checks.skipped || 0)} checks flagged`}</span>`;
     };
     // The example box keeps the height of its tallest severity, so switching never moves the buttons or the page:
     // all three are measured once (and again when the width changes).
@@ -232,6 +263,9 @@
       if (!d || !d.masks[threat] || width === reservedAt) return;
       reservedAt = width;
       slot.style.minHeight = '';
+      // The box fills its card (home.css), and the card is as tall as the tallest of the three: measured like that, a narrow
+      // window's height was read back as this one's, and the cards never came down again.
+      slot.style.flex = 'none';
       const keep = slot.innerHTML;
       let tallest = 0;
       for (const ex of Object.values(d.masks[threat])) {
@@ -239,6 +273,7 @@
         tallest = Math.max(tallest, slot.offsetHeight);
       }
       slot.innerHTML = keep;
+      slot.style.flex = '';
       slot.style.minHeight = `${tallest}px`;
     };
     addEventListener('resize', () => { reservedAt = -1; examples.then((d) => { if (!slot.hidden) reserve(d); }); }, { passive: true });
@@ -255,6 +290,7 @@
       // The mask itself takes the colour: each card carries a render in every severity colour, and in 3D the model
       // changes: the old mask breaks into its particles, which fall and rise as the new one (mask3d.js).
       $$('[data-tint]', card).forEach((img) => img.classList.toggle('is-on', img.dataset.tint === sev));
+      delete trio.dataset.switched;   // from here the example settles in by its own entrance, not the card's
       const before = shown;
       shown = sev;
       if (sev !== before) {
@@ -305,15 +341,15 @@
     const note = $('[data-try-note]');
     const NOTES = here
       ? { fast: 'Sentinel’s address checks, run here in your browser. The link is not sent anywhere.',
-        delicate: 'Research into the site runs in the Sentinel app. Here, the link gets the fast check, in your browser.' }
-      : { fast: 'Threat lists, the full checklist and known scams, in about a second.',
-        delicate: 'Also researches the site: its age, certificate, redirects and page content. Three a day without an account.' };
+        delicate: 'The Sentinel app looks up how old the site is. Here, the link gets the fast check, in your browser.' }
+      : { fast: 'Threat lists, the checklist and known scam names, in about a second.',
+        delicate: 'Also looks up how old the site is. Three a day without an account.' };
     if (here) {
       // Delicate would run the same fast check here, so the choice is not offered.
       const opts = $('.try__opts');
       if (opts) opts.hidden = true;
       const lede = $('[data-try-lede]');
-      if (lede) lede.textContent = 'Paste it here. Sentinel’s address checks run right in your browser, so the link is never sent anywhere. The Sentinel app adds the public threat lists, research into the site and live scanning.';
+      if (lede) lede.textContent = 'Paste it here. Sentinel’s address checks run right in your browser, so the link is never sent anywhere. The Sentinel app adds the public threat lists and live scanning.';
     }
     $$('[data-try-mode]').forEach((b) => b.addEventListener('click', () => {
       tryMode = b.dataset.tryMode;
@@ -388,10 +424,10 @@
           </div>
           <ul class="try__why">${v.reasons.length ? v.reasons.map((r) => `<li>${esc(r.text)}</li>`).join('') : `<li>${v.discounted ? 'No record in any threat feed and nothing in the checklist raised a concern' : 'Nothing in the checklist raised a concern'}</li>`}</ul>
           <div class="try__foot">
-            <span>${v.known ? 'Known threat' : `${ran} checks &middot; ${v.checks.failed + v.checks.warned} flagged &middot; ${v.local ? 'checked in your browser' : v.delicate ? 'site researched' : 'no research'}`}</span>
+            <span>${v.known ? 'Known threat' : `${ran} checks &middot; ${v.checks.failed + v.checks.warned} flagged &middot; ${v.local ? 'checked in your browser' : v.pageOpened ? 'page opened and read' : v.researched ? 'age and records checked, page not opened' : 'page not opened'}`}</span>
             ${v.local
-    ? '<a href="download.html">Threat lists and research come with the app &rarr;</a>'
-    : `<a href="/signup?next=${encodeURIComponent(`/app/check?url=${encodeURIComponent(v.url)}`)}">Research it with Sentinel Pro &rarr;</a>`}
+    ? '<a href="download.html">Threat lists come with the app &rarr;</a>'
+    : `<a href="/signup?next=${encodeURIComponent(`/app/check?url=${encodeURIComponent(v.url)}`)}">Look deeper with Sentinel Pro &rarr;</a>`}
           </div>
         </div>`;
     }

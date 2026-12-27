@@ -31,14 +31,12 @@ const { payCheck, payPage } = require('../lib/scan/paycheck');
 const feeds = require('../lib/scan/feeds');
 const { analyze, typedUrl } = require('../lib/scan/url');
 const { MAX_FILE_BYTES } = require('../lib/scan/filescan');
-const { KINDS } = require('../lib/scan/kinds');
 const { classify: classifyQr } = require('../lib/scan/qr');
 const texts = require('../lib/scan/texts');
 const slowscam = require('../lib/scan/slowscam');
 const week = require('../lib/week');
 // Kinds the engine can name from evidence; "blocked" is a rule the user set, not a threat kind.
-const NAMED_KINDS = Object.keys(KINDS).filter((k) => k !== 'blocked').length;
-const { ALL_CHECKS } = require('../lib/scan/checklist');
+const figures = require('../lib/figures');
 
 const ALL = ['scam', 'virus', 'malware'];
 /** Asked from this same computer (the Windows app and its own server). */
@@ -498,24 +496,25 @@ function register(router) {
     sendJson(res, 200, { results, live: liveUsage(user, plan), lookRev: lookRev(user) });
   });
 
-  /** Desktop download protection: is this file hash a known threat? (Pro/Max, not metered) */
+  /**
+   * A new file on this computer: is its hash a known threat? On every plan, not metered. Only the comparison: watching
+   * Downloads with its list and source check (desktop/src/downloads.js restart) stays with liveScanning.
+   * list: false says there is no list to compare with (not downloaded yet), so the answer is no answer.
+   */
   router.post('/api/v1/live/file-hash', async (req, res) => {
     const user = A.requireAgreedUser(req);
-    const plan = plans.planFor(user);
-    if (!plan.features.liveScanning) throw new HttpError(403, 'plan_required', 'Download protection is part of Sentinel Pro, Max and Ultimate.', { needs: 'pro' });
     // Not on a person's own computer: a folder of 300 files unpacked there would leave every program after it unchecked.
     if (!config.deviceAccounts) security.rateLimit(`file-hash:${user.id}`, 300, 60 * 60 * 1000);
     const { sha256 } = await readJson(req);
     if (!/^[a-f0-9]{64}$/i.test(String(sha256 || ''))) throw new HttpError(400, 'bad_hash', 'Provide a SHA-256 hex digest');
     const row = q.fileHash.get(String(sha256).toLowerCase());
-    sendJson(res, 200, { known: Boolean(row), threat: row ? row.threat : null, name: row ? row.name : null });
+    sendJson(res, 200, { known: Boolean(row), threat: row ? row.threat : null, name: row ? row.name : null, list: feeds.hasFiles() });
   });
 
   /**
    * The run guard: is a program that is running right now a known threat? On every plan, and with no account of one's
-   * own (the app asks as this computer): stopping a virus that already runs is not a paid extra, and does not wait for
-   * new terms to be accepted. Only the app's own server on this computer answers, with yes or no and the name; checking
-   * downloads (file-hash) stays as it is.
+   * own (the app asks as this computer): stopping a virus that already runs does not wait for new terms to be accepted,
+   * as file-hash does. Only the app's own server on this computer answers, with yes or no and the name.
    */
   router.post('/api/v1/live/running-hash', async (req, res) => {
     if (!config.deviceAccounts || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) throw new HttpError(404, 'not_found', 'Not found');
@@ -523,7 +522,7 @@ function register(router) {
     const { sha256 } = await readJson(req);
     if (!/^[a-f0-9]{64}$/i.test(String(sha256 || ''))) throw new HttpError(400, 'bad_hash', 'Provide a SHA-256 hex digest');
     const row = q.fileHash.get(String(sha256).toLowerCase());
-    sendJson(res, 200, { known: Boolean(row), threat: row ? row.threat : null, name: row ? row.name : null });
+    sendJson(res, 200, { known: Boolean(row), threat: row ? row.threat : null, name: row ? row.name : null, list: feeds.hasFiles() });
   });
 
   // Only the device's own server can look up member hashes. This accepts
@@ -532,8 +531,7 @@ function register(router) {
     if (!config.deviceAccounts || !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) {
       throw new HttpError(404, 'not_found', 'Not found');
     }
-    const user = A.requireAgreedUser(req);
-    if (!plans.planFor(user).features.liveScanning) throw new HttpError(403, 'plan_required', 'Download protection is unavailable on this plan');
+    A.requireAgreedUser(req);
     const { members } = await readJson(req, 12 * 1024);
     if (!Array.isArray(members) || !members.length || members.length > archiveLimits.members
       || members.some((hash) => typeof hash !== 'string' || !/^[a-f0-9]{64}$/.test(hash))) {
@@ -543,7 +541,7 @@ function register(router) {
       const row = q.fileHash.get(hash);
       if (row) return sendJson(res, 200, { known: true, threat: row.threat, name: row.name });
     }
-    sendJson(res, 200, { known: false });
+    sendJson(res, 200, { known: false, list: feeds.hasFiles() });
   });
 
   /* ------------------------------------------------ reports and overrides */
@@ -603,8 +601,8 @@ function register(router) {
   router.get('/api/v1/threat-stats', (req, res) => {
     sendJson(res, 200, {
       trackedThreats: q.threatCount.get().n,
-      checks: ALL_CHECKS.length,
-      kinds: NAMED_KINDS,
+      checks: figures.counts().checks,
+      kinds: figures.counts().kinds,
       feeds: feeds.status().map((f) => ({ source: f.source, entries: f.entries, ok: Boolean(f.ok), fetchedAt: f.fetched_at }))
     }, { 'Cache-Control': 'public, max-age=600' });
   });

@@ -1,7 +1,7 @@
 # Sentinel
 
 **Unmask the internet.** Real-time scam, virus and malware protection for search results, email and downloads.
-Brand domain: **[www.usesentinel.technology](https://www.usesentinel.technology)** (configured in [brand.json](brand.json)).
+Website: **[zzilinct.github.io/Sentinel](https://zzilinct.github.io/Sentinel/)** (`site` in [brand.json](brand.json)). The planned domain in that file is not Sentinel's yet: nothing shipped trusts, asks or links it until `launched` is true.
 
 Sentinel marks risky links with three masks, each coloured by severity:
 
@@ -11,14 +11,14 @@ Sentinel marks risky links with three masks, each coloured by severity:
 | Mask with spores | **Virus** | Possible virus | Likely virus | Virus detected |
 | Horned mask | **Malware** | Possible malware | Likely malware | Malware detected |
 
-Red is only ever shown with **evidence** (a threat-feed match, a known scam kit on an impersonating page, a known malicious file, or unmistakable hostile behaviour). Heuristics alone top out at orange.
+Red is only ever shown with **evidence** (a threat-feed match, unmistakable hostile behaviour, or, where a hosted server opens the page, a known scam kit on an impersonating page). Heuristics alone top out at orange.
 
 ## How a verdict is made
 
-1. **Knowledge**: Sentinel's own threat database, community reports (3 independent reports make a site confirmed), 15 live public lists (see Threat lists: about 430,000 listed hosts and addresses, each refreshed on its own interval) and optional Google Safe Browsing. **No record anywhere lowers the risk** (scam −20%, virus/malware −15%).
-2. **Checklist**: 101 named checks (look-alikes, typosquats, combosquats, abused TLDs, free-hosting throwaways, disguised downloads, bait wording in several languages...). Every check explains itself in the UI.
-3. **Compare**: domain skeleton and name-pattern matching against known scam domains; page content against 11 known scam/malware kit families and copies of confirmed scam pages.
-4. **Research** (Pro and up): RDAP registration age and status (asked of the registry IANA lists for the ending, with a User-Agent: rdap.org refuses clients without one, and until 1.6.0 that silently cost every verdict its domain age), DNS, TLS certificate, redirect chain, page forms, scripts, hidden frames, miners, ClickFix lures, forced downloads, and full file analysis of anything the link downloads.
+1. **Knowledge**: 14 live public lists (see Threat lists; each is refreshed on its own interval), a short built-in list, and, on a hosted server only, optional Google Safe Browsing. A report is kept in the database it was made in: on a hosted server, 3 reports from separate confirmed accounts confirm a site; in the desktop app it stays on that computer. **No record anywhere lowers the risk** (scam −20%, virus/malware −15%).
+2. **Checklist**: named checks (counted by `server/lib/figures.js`; look-alikes, typosquats, combosquats, abused TLDs, free-hosting throwaways, disguised downloads, bait wording in several languages...). Every check explains itself in the UI.
+3. **Compare**: domain skeleton and name-pattern matching against known scam domains. Where pages are opened (a hosted server only): page content against known scam/malware kit families and copies of confirmed scam pages.
+4. **Research** (Pro and up): RDAP registration age and status (asked of the registry IANA lists for the ending, with a User-Agent: rdap.org refuses clients without one, and until 1.6.0 that silently cost every verdict its domain age) and DNS. A hosted server also opens the page: TLS certificate, redirect chain, page forms, scripts, hidden frames, miners, ClickFix lures, forced downloads, and full file analysis of anything the link downloads.
 
 ## Plans (enforced server-side, reset Mondays 00:00 UTC)
 
@@ -170,7 +170,7 @@ add-on involved:
   file is a guess from its contents. A guess never outranks a valid publisher
   signature: Discord's updater contains "DownloadFile" because downloading is
   its job, and 1.4.x removed its startup entry over that. Now a program Windows
-  can vouch for is only ever condemned by a known-malicious file hash; "possible"
+  can vouch for is never condemned by such a guess; "possible"
   (yellow) findings are written down and nothing else (no notification, nothing
   ended, nothing removed); and every startup entry defense removes is recorded
   in full, so **Put back** in the defense log restores it exactly.
@@ -301,18 +301,20 @@ and bakes today's demo verdicts in, so the search demo, mask explorer and
 Spot-the-scam game still run against real scan results. Anything that needs the
 API - sign-in, live scans, the app - links back to the full site instead.
 
-The public site is served from `wyattbombara/sentinel` (GitHub Pages at
-wyattbombara.github.io/sentinel). That repository only ever holds build output:
+The public site is <https://zzilinct.github.io/Sentinel/> (the capital S matters).
+`.github/workflows/pages.yml` is the only thing that publishes it: on every push
+to `main` that touches the site, it runs the tests, loads the public threat lists,
+builds `web/` and deploys the result. Nothing is published if a test fails or the
+lists did not load. A release needs no separate step, because its release note is
+part of `web/`. To publish again without a change, run **Publish site** from the
+Actions tab.
 
-```bash
-npm run publish:site
-```
+**Settings -> Pages -> Source** must be **GitHub Actions**. With "Deploy from a
+branch", GitHub also publishes this repository's own files over the site on every
+push, whatever the tests say.
 
-builds `web/` for that address and pushes one commit there, using the git
-credentials already on this machine. `.github/workflows/pages.yml` also
-publishes a copy to this repository's own Pages site on every push that touches `web/`.
-Turn it on once under **Settings -> Pages -> Source: GitHub Actions**. Keeping
-the static copy as a build output is what stops it drifting from the real site.
+The site used to be served from `wyattbombara/sentinel`. The pages that send
+visitors of that address here are in [deploy/old-site](deploy/old-site/README.md).
 
 ## Deploy to www.usesentinel.technology
 
@@ -411,9 +413,9 @@ What was deliberately not done: no confirmed-malicious URL was fetched, no malwa
 
 ## Known limits
 
-- **No hosted server until launch.** The desktop app runs its own copy; the static site cannot sign people up. `brand.json` drives the origin the extension and hosted app will talk to once `www.usesentinel.technology` resolves.
+- **No hosted server until launch.** The desktop app runs its own copy; the static site cannot sign people up. The add-on has no server until it is paired with the app. Once Sentinel owns its domain and the server answers there, set `launched` to true in `brand.json`, then run `node scripts/build-extension.js`.
 - **No payment processing yet.** Production defaults to `BILLING_MODE=disabled` (upgrade buttons explain plans are coming). Stripe or similar must be added before charging.
-- **The desktop app does not research.** Its embedded server runs with `RESEARCH_ENABLED=0`, so a person's computer never opens a suspicious page; scans say so in place of the research section. Research needs the hosted service.
+- **The desktop app never opens a page.** Its embedded server runs with `RESEARCH_ENABLED=0` and `RESEARCH_LITE=1`: a delicate scan asks the site's registry and DNS, and nothing else. Reading the page needs the hosted service.
 - **Email verification needs a mail provider.** Without `RESEND_API_KEY` the server records the account and tells the person verification is unavailable; it never pretends to have sent anything.
 - **The app draws over the browser, not in it.** Marks are placed from what Windows reports about where links are, about twice a second, so while a page is scrolling they trail it by a fraction of a second and come back in beside their links when it settles. They sit beside the link text, not inside the page layout.
 - **Live scanning makes the browser do a little extra work.** Asking a browser for its accessibility tree switches that tree on inside the browser, as a screen reader does. It is only asked while the browser is in front and in use.

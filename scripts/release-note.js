@@ -7,7 +7,7 @@
  *   npm run build:note
  *
  * Nothing about the release is typed into web/download.html. `npm test` (which release.yml runs before it builds
- * anything) and scripts/build-static.js (which publish:site runs) refuse a partial that is out of step.
+ * anything) and scripts/build-static.js (which pages.yml runs) refuse a partial that is out of step.
  */
 const fs = require('fs');
 const path = require('path');

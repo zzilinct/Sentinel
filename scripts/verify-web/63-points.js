@@ -93,9 +93,9 @@ async function checkPoints() {
       const chosen = st0.points;
 
       /* A pointer, or a finger, sweeps across it. */
-      const sweep = async (passes) => {
+      const sweep = async (passes, height = 0.4) => {
         for (let k = 0; k < passes; k++) {
-          const y = box.y + box.h * (0.4 + 0.12 * k);
+          const y = box.y + box.h * (height + 0.12 * k);
           const xs = Array.from({ length: 16 }, (_, i) => box.x + box.w * (k % 2 ? 0.85 - i * 0.045 : 0.15 + i * 0.045));
           if (x.phone) {
             await browser.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: xs[0], y }] }, s);
@@ -150,7 +150,7 @@ async function checkPoints() {
         await upTo(0.3); await photo('5-breaking');
         await upTo(0.8); await photo('6-floor');
         const h0 = ((await ev(STATE)).points || {}).hits || 0;
-        await sweep(1);
+        await sweep(1, 0.84);   // where the grains lie now: at mid height it only struck them once they had risen
         floorHits = (((await ev(STATE)).points || {}).hits || 0) - h0;
         await upTo(1.4); await photo('7-rising');
       }

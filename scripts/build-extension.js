@@ -33,7 +33,7 @@ const copy = (from, to) => put(to, fs.readFileSync(from));
 
 /* ------------------------------------------- sync shared sources + brand */
 
-const brand = JSON.parse(fs.readFileSync(path.join(ROOT, 'brand.json'), 'utf8'));
+const brand = require('../server/lib/brand');
 const manifestPath = path.join(SRC, 'manifest.json');
 const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
 
@@ -69,15 +69,16 @@ for (const file of ['fonts.css', 'newsreader-opsz-16-72.woff2', 'newsreader-OFL.
 
 put(path.join(SRC, 'src', 'lib', 'brand.js'),
   '// Generated from brand.json by scripts/build-extension.js - edit brand.json instead.\n' +
-  `export const BRAND = ${JSON.stringify({ name: brand.name, origin: brand.origin, domain: brand.domain, launched: brand.launched === true }, null, 2)};\n`);
+  `export const BRAND = ${JSON.stringify({ name: brand.name, site: brand.site, origin: brand.launched ? brand.origin : '', launched: brand.launched, retired: brand.launched ? '' : brand.apexDomain }, null, 2)};\n`);
 
-const originPattern = `${brand.origin}/*`;
-manifest.homepage_url = brand.origin;
-manifest.host_permissions = [originPattern, ...manifest.host_permissions.filter((h) => !/^https:\/\/[^*]+\/\*$/.test(h))];
-manifest.externally_connectable.matches = [originPattern, ...manifest.externally_connectable.matches.filter((h) => !/^https:\/\//.test(h))];
-// The connect page content script must run on the brand origin.
+// Before launch the domain is not Sentinel's: the add-on gives it nothing.
+const own = (tail) => (brand.launched ? [`${brand.origin}${tail}`] : []);
+manifest.homepage_url = `${brand.site}/`;
+manifest.host_permissions = [...own('/*'), ...manifest.host_permissions.filter((h) => !/^https:\/\/[^*]+\/\*$/.test(h))];
+manifest.externally_connectable.matches = [...own('/*'), ...manifest.externally_connectable.matches.filter((h) => !/^https:\/\//.test(h))];
+// The connect page content script runs on the brand origin once it is live.
 const connect = manifest.content_scripts.find((c) => c.js.includes('src/content/connect.js'));
-if (connect) connect.matches = [`${brand.origin}/connect*`, ...connect.matches.filter((h) => !h.startsWith('https://'))];
+if (connect) connect.matches = [...own('/connect*'), ...connect.matches.filter((h) => !h.startsWith('https://'))];
 if (process.argv.includes('--production')) {
   // Store builds must not talk to a developer's dev server. The loopback port
   // the desktop app's embedded server uses (47821) is part of the product and stays.
@@ -119,9 +120,9 @@ function flattenBackground() {
 }
 put(path.join(SRC, 'src', 'background.firefox.js'), flattenBackground());
 
-console.log(`  brand origin  ${brand.origin}`);
+console.log(`  website       ${brand.site}`);
 console.log(`  firefox id    ${FIREFOX_ID}`);
-console.log('  reminder      the extension sends browsing data to this origin - make sure you control it before publishing');
+if (brand.launched) console.log('  reminder      the extension sends browsing data to this origin - make sure you control it before publishing');
 
 function walk(dir, base = '') {
   const out = [];

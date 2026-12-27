@@ -33,14 +33,14 @@
   // The two things a first-time visitor asks, and everything that answers them, once each.
   const GROUPS = [
     { ask: 'How much can I check?', hint: 'Each week, whenever you are unsure.', rows: [
-      ['Fast link scans', 'Threat lists, the full checklist, known scams', (p) => amount(p.limits.linkScans)],
-      ['Delicate link scans', 'The site is researched as well', (p) => amount(p.limits.deepScans)],
-      ['Virus and malware scans', 'Links and files', (p) => amount(p.limits.fileScans)],
+      ['Fast link scans', 'Threat lists, the checklist, known scam names', (p) => amount(p.limits.linkScans)],
+      ['Delicate link scans', 'Also looks up how old the site is', (p) => amount(p.limits.deepScans)],
+      ['Virus and malware scans', 'A file, or the address of a download', (p) => amount(p.limits.fileScans)],
       ['Whole emails pasted in', '', (p) => yes(p.features.emailManual)]
     ] },
     { ask: 'Does it watch while I browse?', hint: 'Yes, on every plan, for the time shown each week.', rows: [
       ['Fast live scanning', 'Results in about a second', (p) => time(p.limits.fastMinutes)],
-      ['Delicate live scanning', 'Every result researched, about five seconds', (p) => time(p.limits.liveMinutes)],
+      ['Delicate live scanning', 'Also looks up how old each site is', (p) => time(p.limits.liveMinutes)],
       ['Masks on links', '', masksCell],
       ['Marks in Gmail and Outlook', 'Windows app, or the browser add-on', (p) => yes(p.features.emailLive)],
       ['Download protection', 'In the Sentinel app', (p) => yes(p.features.liveScanning)]
@@ -130,7 +130,7 @@
     <p class="finder__answer" data-f-answer aria-live="polite"></p>
   </div>`;
 
-  const ALWAYS = 'Every plan has the known-threat lookup, the full checklist, comparison with known scams, text scans (a pasted text or phone screenshot, one fast link scan each), two-factor sign-in and device management.';
+  const ALWAYS = 'Every plan has the threat lists, the checklist, comparison with known scam names, text scans (a pasted text or phone screenshot, one fast link scan each), two-factor sign-in and device management.';
   const WEEK = 'Allowances reset every Monday at 00:00 UTC. Live time counts only minutes in which Sentinel actually checks something, and only while a browser is in front of you: not when it is minimised, in the background, or you have stepped away.';
   const NOT_SOLD = 'Paid plans are not on sale yet, and nobody is charged. While Sentinel is pre-launch, the <a href="/download">Windows app</a> lets you switch between plans for free. Before any plan is sold, its price, billing period, how to cancel and the refund terms will be shown before you pay. See the <a href="/refunds">Refund Policy</a>.';
   const FREE_HERE = 'Switching plans is free on this copy of Sentinel, and no payment is taken. See the <a href="/refunds">Refund Policy</a>.';

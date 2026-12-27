@@ -42,6 +42,9 @@ Start-Process $exe -ArgumentList '--hidden'
 Check 'start' (WaitUp) 'the installed app started and its scanner answers'
 Start-Sleep 10
 Say (node (Join-Path $PSScriptRoot 'e2e-pro.js') "$data\sentinel.db")
+# The list of known harmful files, as on a computer that has downloaded it: with none, the answer is "Partly checked".
+$standIn = Join-Path $env:TEMP 'listed stand-in.txt'; [IO.File]::WriteAllText($standIn, 'harmless')
+Say (node (Join-Path $PSScriptRoot 'e2e-fingerprint.js') "$data\sentinel.db" $standIn)
 $menuCmd = [string](Get-ItemProperty -LiteralPath 'HKCU:\Software\Classes\*\shell\SentinelScan\command' -ErrorAction SilentlyContinue).'(default)'
 Check 'menu-registered' ($menuCmd -match 'scan-file=%1') "command '$menuCmd'"
 StopSentinel
@@ -59,6 +62,7 @@ $took = [int]((Get-Date) - $t0).TotalSeconds
 Start-Sleep 20
 $ws = SentinelWindows
 Shot 'cold-signed-out'
+Check 'cold-in-the-log' ((AppLog) -match 'right-click menu: No threats found') 'started cold, it waited for the list and compared the file'
 Say "  windows 20 s later: $($ws -join ' / ')"
 Check 'cold-result-shown' ([bool]$first -and $took -le 15) "the result window appeared after $took s: $first"
 $front = $ws | Where-Object { $_ -match '^front\|' }
@@ -272,11 +276,11 @@ foreach ($t in @(@{ mode = 'dark'; accent = 'sapphire' }, @{ mode = 'light'; acc
   $wsh = New-Object -ComObject WScript.Shell
   $icons = @($links | ForEach-Object { "$($wsh.CreateShortcut($_).IconLocation) <- $($wsh.CreateShortcut($_).TargetPath)" }) -join '; '
   $want = $(if ($t.accent -eq 'gold') { '\.exe,0 <-' } else { "shortcut-$($t.accent)\.ico,0 <-" })
-  # Read for the record: an open window's button is not redrawn from inside the app (see tests/look.test.js), so it is not a check.
+  # Read for the record: the button is being made again just now (main.js remakeButton); desktop-look-e2e.ps1 checks it.
   Start-Sleep 2
   Shot "$name-taskbar"
   $tb = TaskbarGold
-  Say "gold pixels in Sentinel's taskbar button now: $tb (an open window's button keeps its colour until Sentinel next starts; the shortcuts below carry the new one)"
+  Say "gold pixels in Sentinel's taskbar button now: $tb (the shortcuts below carry the new colour)"
   Check "$name-shortcuts" ($links.Count -gt 0 -and @($links | Where-Object { $wsh.CreateShortcut($_).IconLocation -notmatch ($want -replace ' <-$', '') }).Count -eq 0) "Sentinel's shortcuts: $icons"
 }
 [void](Cdp '127.0.0.1:4782' "window.SentinelLook.set({ mode: 'auto', accent: 'gold' }).then(() => 1)")

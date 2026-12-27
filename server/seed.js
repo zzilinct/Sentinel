@@ -2,6 +2,7 @@
 /** Load shipped allow/block intelligence on boot and index it for comparison. */
 const { db, now } = require('./lib/db');
 const L = require('./lib/scan/lists');
+const brand = require('./lib/brand');
 
 const insAllow = db.prepare('INSERT INTO allowlist (host, added_at) VALUES (?, ?) ON CONFLICT(host) DO NOTHING');
 const insBlock = db.prepare(`INSERT INTO blocklist (host, category, source, note, threat, added_at)
@@ -12,6 +13,8 @@ function run({ quiet = false } = {}) {
   const t = now();
   let allowed = 0;
   for (const host of L.DEFAULT_ALLOWLIST) allowed += insAllow.run(host, t).changes;
+  // Shipped as verified up to 1.23.5: gone from existing databases too, until the domain is Sentinel's.
+  if (!brand.launched) db.prepare('DELETE FROM allowlist WHERE host = ?').run(brand.apexDomain);
   for (const entry of L.SEED_BLOCKLIST) insBlock.run(entry.host, entry.category, entry.threat, t);
 
   // Keep the comparison index usable before the first feed sync finishes.

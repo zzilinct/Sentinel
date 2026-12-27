@@ -1,6 +1,8 @@
 # The companion's threat list (scripts/build-threat-list.js): every host on the lists Sentinel reads, as one small file
 # the companion checks on the person's own device. Published to the orphan branch `threat-list` of this repository,
 # replaced each day, so it never adds history. The companion downloads that one public file; nothing goes up.
+# Beside it, known-files.txt: the fingerprints of known harmful files the Windows app compares new files with
+# (scripts/build-known-files.js). When it cannot be made, or changed too much at once, yesterday's is published again.
 name: Threat list
 
 on:
@@ -24,14 +26,27 @@ jobs:
           node-version: '24'
       - run: npm ci --ignore-scripts || npm install --ignore-scripts
       - run: node scripts/build-threat-list.js "$RUNNER_TEMP/threats.bin"
-      - name: Publish the file
+      - name: Known harmful files
+        run: |
+          mkdir "$RUNNER_TEMP/src" "$RUNNER_TEMP/files"
+          last="$RUNNER_TEMP/last.txt"
+          code=$(curl -sSL --retry 3 -o "$last" -w '%{http_code}' "https://raw.githubusercontent.com/${GITHUB_REPOSITORY}/threat-list/known-files.txt")
+          # 404: none was published yet. Any other failure stops here, or the branch would be replaced without the file.
+          if [ "$code" = 404 ]; then rm -f "$last"; elif [ "$code" != 200 ]; then exit 1; fi
+          for r in eset/malware-ioc Cisco-Talos/IOCs Neo23x0/signature-base; do git clone -q "https://github.com/$r.git" "$RUNNER_TEMP/src/${r#*/}" || true; done
+          if ! node scripts/build-known-files.js "$RUNNER_TEMP/src" "$RUNNER_TEMP/files/known-files.txt" "$last"; then
+            echo '::warning::The list of known harmful files was not made; the one from before is kept'
+            rm -f "$RUNNER_TEMP/files/known-files.txt"
+            if [ -f "$last" ]; then cp "$last" "$RUNNER_TEMP/files/known-files.txt"; fi
+          fi
+      - name: Publish the files
         run: |
           cd "$RUNNER_TEMP"
-          mkdir pub && mv threats.bin pub/ && cd pub
+          mkdir pub && mv threats.bin pub/ && { mv files/known-files.txt pub/ || true; } && cd pub
           git init -q -b threat-list
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add threats.bin
+          git add .
           git commit -q -m 'Threat list'
           git push -f "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" threat-list
         env:

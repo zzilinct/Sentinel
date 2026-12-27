@@ -74,12 +74,12 @@
 
   /** What Sentinel saw and what it will do with it, as [the kind, the check and its cost]. */
   function says(r, file) {
-    const deep = r.mode === 'delicate' ? ', and researches the site' : '';
+    const deep = r.mode === 'delicate' ? ', and looks up how old the site is' : '';
     switch (r.kind) {
       case 'link': return ['A link.', `Sentinel checks it against the threat lists, the checklist and known scams${deep}. ${spends(r.meter)}`];
       case 'download': return ['A download link.', r.path === '/scan/threat'
-        ? `Sentinel checks it for viruses and malware. ${spends(r.meter)}`
-        : `Sentinel checks it for scams, viruses and malware${deep}. ${spends(r.meter)}`];
+        ? `Sentinel checks the address it comes from, not the file. Scan the file too once you have it. ${spends(r.meter)}`
+        : `Sentinel checks the address it comes from${deep}. Scan the file too once you have it. ${spends(r.meter)}`];
       case 'message': return ['A message.', `Sentinel reads its words for known scams and checks its links by their address, without opening them. ${spends(r.meter)}`];
       case 'email': return ['An email.', r.limited
         ? `Sentinel checks its words and links as a message. Checking who really sent it is part of Max. ${spends(r.meter)}`
@@ -118,7 +118,7 @@
             <button type="button" data-example="email">an email</button> or <button type="button" data-example="file">a file</button>.
             Nothing is checked until you press Check.</p>
           <div class="ask__as" data-as role="group" aria-label="Check it as" hidden></div>
-          <button type="button" class="ask__deeper" data-deeper aria-pressed="false" hidden><i aria-hidden="true"></i>Look deeper: research the site</button>
+          <button type="button" class="ask__deeper" data-deeper aria-pressed="false" hidden><i aria-hidden="true"></i>Look deeper: how old is the site?</button>
           <div class="ask__help" data-header-help hidden>
             <p>To see who really sent it, paste the email with its headers.</p>
             <p><b>Gmail:</b> open the email, click the three dots, choose Show original, then Copy to clipboard.</p>
@@ -644,7 +644,7 @@
     const trusted = v.override === 'allow';
     const blocked = v.override === 'block';
     return `<div class="panel actions">
-      <span class="muted">${trusted ? 'You trust this site, so its masks are hidden for you.' : blocked ? 'You blocked this site, so it always shows a red mask for you.' : 'Think Sentinel got this wrong, or want to warn others?'}</span>
+      <span class="muted">${trusted ? 'You trust this site, so its masks are hidden for you.' : blocked ? 'You blocked this site, so it always shows a red mask for you.' : 'Think Sentinel got this wrong, or want to note what it is?'}</span>
       <span class="actions__btns">
         ${copy}
         <button class="btn btn--sm" data-act="report" aria-expanded="false">Report this site</button>
@@ -656,7 +656,7 @@
           <div class="field"><label for="rp-cat">What kind of site is it?</label><select class="input" id="rp-cat" name="category">${(canWarn(window.UI.headline(v).tone) ? [['false_alarm', 'It is safe: Sentinel got this wrong']] : []).concat(REPORT_CATEGORIES).map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select></div>
           <div class="field"><label for="rp-note">Anything else? <span class="opt">(optional)</span></label><input class="input" id="rp-note" name="note" maxlength="500" placeholder="How did you come across it?"></div>
         </div>
-        <div class="report__foot"><span class="muted">Three reports from different accounts confirm a site for everyone.</span><button class="btn btn--gold btn--sm" type="submit">Send report</button></div>
+        <div class="report__foot"><span class="muted">Your report is kept on this computer. To tell us too, <a href="https://github.com/zzilinct/Sentinel/issues" target="_blank" rel="noopener">write to us on GitHub</a>. What you write there is public.</span><button class="btn btn--gold btn--sm" type="submit">Save report</button></div>
       </form>
     </div>`;
   }
@@ -673,14 +673,14 @@
     });
     if (form) form.addEventListener('submit', (ev) => {
       ev.preventDefault();
-      busy($('button[type=submit]', form), 'Sending', async () => {
+      busy($('button[type=submit]', form), 'Saving', async () => {
         try {
-          const r = await api('/report', { method: 'POST', body: { url: v.url, category: form.category.value, note: form.note.value } });
-          toast(form.category.value === 'false_alarm' ? 'Sent, thank you. On its own a report changes no one’s result. Trust this site to stop its warning for you.'
-            : r.promoted ? 'Reported. This site is now confirmed for everyone.' : `Thanks. ${r.reports} report${r.reports === 1 ? '' : 's'} so far.`, 'success');
+          await api('/report', { method: 'POST', body: { url: v.url, category: form.category.value, note: form.note.value } });
+          toast(form.category.value === 'false_alarm' ? 'Saved on this computer. Trust this site to stop its warning for you.'
+            : 'Saved on this computer. Block this site to always get a red mask for it.', 'success');
           form.hidden = true;
           report.disabled = true;
-          report.textContent = 'Reported';
+          report.textContent = 'Report saved';
         } catch (err) { toast(err.message, 'error'); }
       });
     });

@@ -3,7 +3,7 @@
  * Exports web/ as a plain static site, for hosts with no Node server
  * (GitHub Pages and the like).
  *
- *   node scripts/build-static.js [--out dist-static] [--origin https://example.com] [--launched]
+ *   node scripts/build-static.js [--out dist-static] [--origin https://example.com] [--launched] [--require-lists]
  *
  * The marketing pages are the same files the server renders, so the static
  * copy can never drift from the real one:
@@ -15,6 +15,9 @@
  *     the search demo, mask explorer and Spot-the-scam game still run
  *   - anything that needs the API (sign-in, live scans, the app) is marked
  *     unavailable rather than left to fail against a host that has no API
+ *
+ * --require-lists (the published build) fails when the public threat lists did
+ * not load: the page would show the count typed in its markup as if it were live.
  */
 const fs = require('fs');
 const path = require('path');
@@ -22,6 +25,7 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const WEB = path.join(ROOT, 'web');
 const planbook = require('../web/assets/js/planbook');
+const figures = require('../server/lib/figures');
 
 const args = process.argv.slice(2);
 const argOf = (name, fallback) => {
@@ -29,7 +33,10 @@ const argOf = (name, fallback) => {
   return i >= 0 && args[i + 1] ? args[i + 1] : fallback;
 };
 const OUT = path.resolve(ROOT, argOf('--out', 'dist-static'));
-const LAUNCHED = args.includes('--launched') || JSON.parse(fs.readFileSync(path.join(ROOT, 'brand.json'), 'utf8')).launched === true;
+const brand = require('../server/lib/brand');
+const LAUNCHED = args.includes('--launched') || brand.launched;
+
+const REQUIRE_LISTS = args.includes('--require-lists');
 
 // Pages the static build ships. The app needs accounts and the scan API, so it
 // is not exported: its links point at the real site instead.
@@ -48,12 +55,13 @@ function copyDir(from, to) {
   }
 }
 
-function expandIncludes(file) {
+function expandIncludes(file, found) {
   const html = fs.readFileSync(file, 'utf8');
   return html.replace(/<!--\s*@include\s+([a-z0-9-]+)\s*-->/g, (_, name) => {
     // A static host has no billing at all, whatever this machine's server would do. Before launch it has no accounts
     // either, so the way in is the app, which is really there, not a Start free button that does nothing.
-    const planned = planbook.include(name, require('../server/lib/plans').publicPlans(), 'disabled', LAUNCHED ? undefined : { href: '/download', words: 'Get the app' });
+    const planned = planbook.include(name, require('../server/lib/plans').publicPlans(), 'disabled', LAUNCHED ? undefined : { href: '/download', words: 'Get the app' })
+      ?? figures.include(name, found);
     if (planned !== undefined) return planned;
     const partial = path.join(WEB, 'partials', `${name}.html`);
     return fs.existsSync(partial) ? fs.readFileSync(partial, 'utf8') : '';
@@ -113,15 +121,6 @@ async function demoSnapshot() {
   const demo = require('../server/routes/demo.routes');
   if (typeof demo.buildExamples !== 'function') return null;
   const data = await demo.buildExamples();
-
-  // The home page counters quote live figures; freeze today's numbers in.
-  try {
-    const { db } = require('../server/lib/db');
-    const { ALL_CHECKS } = require('../server/lib/scan/checklist');
-    const row = db.prepare('SELECT (SELECT COUNT(*) FROM feed_hosts) + (SELECT COUNT(*) FROM feed_urls) + (SELECT COUNT(*) FROM blocklist) AS n').get();
-    const { KINDS } = require('../server/lib/scan/kinds');
-    data.stats = { trackedThreats: row.n, checks: ALL_CHECKS.length, kinds: Object.keys(KINDS).filter((k) => k !== 'blocked').length };
-  } catch { /* counters fall back to the numbers written in the markup */ }
   return data;
 }
 
@@ -235,10 +234,9 @@ window.SentinelEngine = {
 /* ------------------------------------------------------------- build */
 
 async function main() {
-  const brand = JSON.parse(fs.readFileSync(path.join(ROOT, 'brand.json'), 'utf8'));
-  const origin = argOf('--origin', brand.origin).replace(/\/$/, '');
+  const origin = argOf('--origin', LAUNCHED ? brand.origin : brand.site).replace(/\/$/, '');
   // --launched forces the live wiring even while brand.json says otherwise.
-  const launched = args.includes('--launched') || brand.launched === true;
+  const launched = LAUNCHED;
 
   require('./release-note').assertInStep();
 
@@ -256,7 +254,7 @@ async function main() {
   // For search engines and AI crawlers, pointed at wherever this build lands.
   for (const extra of ['robots.txt', 'sitemap.xml', 'llms.txt']) {
     const from = path.join(WEB, extra);
-    if (fs.existsSync(from)) fs.writeFileSync(path.join(OUT, extra), fs.readFileSync(from, 'utf8').split(brand.origin).join(origin));
+    if (fs.existsSync(from)) fs.writeFileSync(path.join(OUT, extra), brand.toSite(fs.readFileSync(from, 'utf8'), origin));
   }
   // GitHub Pages otherwise treats leading-underscore paths as Jekyll sources.
   fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
@@ -266,8 +264,13 @@ async function main() {
     snapshot = await demoSnapshot();
     console.log(`  demo verdicts   ${Object.keys(snapshot.serp).length} searches, ${snapshot.game.length} game links`);
   } catch (err) {
+    if (REQUIRE_LISTS) throw err;
     console.warn(`  demo verdicts   skipped (${err.message})`);
   }
+  // At 1,000 or fewer site.js keeps the number typed in the markup. Sentinel's own list alone is a handful of names.
+  const tracked = (snapshot && snapshot.stats && snapshot.stats.trackedThreats) || 0;
+  console.log(`  known threats   ${tracked.toLocaleString('en-US')}`);
+  if (REQUIRE_LISTS && tracked <= 1000) throw new Error(`only ${tracked} known threats: the public lists did not load, so this build must not be published`);
 
   const config = `/* Generated by scripts/build-static.js - do not edit. */\n` +
     `window.SENTINEL_STATIC = ${JSON.stringify({ origin, launched, builtAt: Date.now() })};\n` +
@@ -280,12 +283,16 @@ async function main() {
   fs.writeFileSync(path.join(OUT, 'assets', 'data', 'wellknown.txt.gz'), require('zlib').gzipSync(fs.readFileSync(path.join(ROOT, 'server', 'lib', 'scan', 'wellknown.txt')), { level: 9 }));
   console.log(`  link checker    assets/js/engine.js, runs in the visitor's browser`);
 
+  // With no lists loaded the home page says how many lists there are, and quotes no count of what is on them.
+  const found = figures.measured();
+  console.log(found ? `  threat count    ${found.threats}` : '  threat count    none: the lists are not loaded (npm run feeds), so the page gives no figure');
+
   for (const page of PAGES) {
     const file = path.join(WEB, page);
     if (!fs.existsSync(file)) continue;
-    let html = expandIncludes(file);
+    let html = expandIncludes(file, found);
     // Absolute brand URLs (og:url, og:image) point wherever this build lands.
-    if (origin !== brand.origin) html = html.split(brand.origin).join(origin);
+    html = brand.toSite(html, origin);
     html = rewriteLinks(html, origin, launched);
     if (!launched) html = prelaunch(html);
 

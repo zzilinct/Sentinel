@@ -9,8 +9,9 @@ Two set-ups matter:
 - **Windows app (default).** The app starts its own copy of the Sentinel server on `127.0.0.1` (ports 47821 to
   47825). The app window, live scanning, download protection and a paired companion all talk to that copy. Anything
   that goes to it stays on the computer. Only the requests marked "internet" below leave it.
-- **Hosted service** (`www.usesentinel.technology`, not live yet). The web app, and a companion that is not paired
-  with the Windows app, talk to Sentinel's servers instead.
+- **Hosted service** (not live yet; `launched` in `brand.json`). Once it is, the web app, and a companion that is not
+  paired with the Windows app, talk to Sentinel's servers instead. Until then such a companion has no server at all:
+  it checks with what is on the device and asks nobody.
 
 ## 1. Requests that leave the computer: Windows app
 
@@ -26,6 +27,8 @@ Two set-ups matter:
 | The first 5 of the 40 characters of a password's SHA-1 hash, never the rest (k-anonymity; the answer is padded) | `api.pwnedpasswords.com` (Have I Been Pwned) | Warn when a new password is in a known breach | At sign-up, a password reset and a password change | No switch |
 | The messages you type to an assistant, with your own key | OpenAI, Anthropic, Google or DeepSeek | The optional AI assistants | Only when you connect a key and send a message | Do not connect one, or disconnect it |
 | Everything the app's own server would see | A Sentinel server you name in the app | Use a hosted Sentinel instead of the one on your computer | Only if you set a server address | Leave it unset |
+
+Sentinel downloads a list of known harmful files, made from fingerprints published by ESET, Cisco Talos and signature-base, from its own GitHub repository, and the Windows app compares files with it on your computer.
 
 Read on the computer and never sent from it: with live scanning on (Pro and up), in the Gmail or Outlook inbox in front,
 each message row as the list shows it (sender, subject, preview). That is the rows on screen and those the page has
@@ -61,7 +64,7 @@ reports or analytics. There are none of the last two. The app never opens a susp
 
 | What is sent | Where | Why | When | Can it be turned off |
 |---|---|---|---|---|
-| The site and path of each page you open. The part after `?` only when local signs say the site may not be what it seems (a raw IP, a punycode name, a name and password in the address, another address in the query, or an earlier flagged verdict for the site), never from a private window. The part after `#` never (`sendable()` and `looksOff()` in `extension/src/background.js`) | Your scanner: the Windows app on `127.0.0.1` once paired, otherwise Sentinel's servers | Check the page | Signed in, live scanning on | Live scanning switch in the companion |
+| The site and path of each page you open. The part after `?` only when local signs say the site may not be what it seems (a raw IP, a punycode name, a name and password in the address, another address in the query, or an earlier flagged verdict for the site), never from a private window. The part after `#` never (`sendable()` and `looksOff()` in `extension/src/background.js`) | Your scanner: the Windows app on `127.0.0.1` once paired; before that, nobody (Sentinel's servers once they are live) | Check the page | Signed in, live scanning on | Live scanning switch in the companion |
 | The addresses of search results, links in web chats, a link your pointer rests on, trimmed the same way. For the link your pointer rests on, also the words shown on that link (up to 120 characters), never from a private window | Your scanner | Marks beside them; a link whose words name a different site gets a warning | Signed in, live scanning on | Live scanning switch |
 | For a page whose address already looks suspect (on a free hosting service, or scored 8 or more), after it has loaded: four facts read on your computer, namely whether the page has a password box, whether the form holding it sends it to another site, whether the page is one window-sized frame, and the name of the protected brand its title says (one of Sentinel's own list of company names, or none). Only when the page shows at least one of them, never from a private window | Your scanner | A page that asks for a password under another company's name on a free service gets a warning; the server never opens the page | Signed in, live scanning on | Live scanning switch |
 | `mode: fast` or `mode: delicate` | Your scanner | Which checks to run | Every check | Fast is the default; Delicate is a choice in Settings |
@@ -116,7 +119,7 @@ On the person's own computer (Windows app, `%APPDATA%\Sentinel`), never sent:
 | `logs/app.log` (it also names the startup entries and scheduled tasks Defense looked at), the server's log | Rolling, 1 MB and 2 MB |
 | Exposure alerts: a keyed hash of each site and calendar day | 14 days; alerts 30 days. Off until turned on |
 | Your sites: a hashed day count per site, then the plain site name after three days in a month | Until removed. On by default, only on the computer's own server, never sent |
-| Run guard (`runguard-known.json`): the place, size and dates of each unknown program it checked as it started and found clean. Its fingerprint is compared with the app's own list on this computer | 60 days after it was last checked. On by default |
+| Run guard (`runguard-known.json`): the place, size and dates of each unknown program it checked as it started and found clean. | 60 days after it was last checked. On by default |
 | Week counters (numbers only) | 35 days |
 | Which minutes live scanning ran (no addresses) | 8 days |
 | Accounts file repair copies | 7 days |
@@ -135,7 +138,7 @@ On the hosted service (when live), tied to an account:
 | Exposure alert hashes | Exposure alerts (opt-in) | 14 and 30 days |
 | AI keys, encrypted | Assistants | Until disconnected |
 
-Not tied to anyone: research cache by hashed address (3 days), verdict cache by site name, file fingerprints, threat
+Not tied to anyone: research cache by hashed address (3 days), verdict cache by site name, threat
 lists.
 
 Server logs: no access log (`deploy/Caddyfile` has none). The server writes only error lines with the method and the
@@ -149,7 +152,7 @@ only; it is off by default.
 - Companion: live checks are Fast unless Delicate is chosen in its Settings (before: Delicate for every Pro plan).
 - Companion: email protection is off until turned on (before: on).
 - Companion: sends a page's site and path only; the part after `?` only when local signs say the site may not be what it seems; the part after `#` never.
-- Companion: choosing Delicate shows, while it is chosen, that Sentinel's servers open the page and the address may be checked with Google Safe Browsing.
+- Companion: choosing Delicate says, while it is chosen, that the registry is asked how old each site is and that the site is not opened. Before the hosted service goes live the note must also say that its servers open the page and may ask Google Safe Browsing.
 - Server: Google Safe Browsing is asked only in a delicate scan (before: every scan, when a key was set).
 - Server: a client that names no mode gets Fast (before: Delicate for Pro and up).
 - Server: which minutes live scanning ran is kept 8 days (before: 21).
@@ -179,7 +182,7 @@ table and the tables above say where it goes.
 | `desktop/src/updater.js` | `check` | `autoUpdater.checkForUpdates` | `(none)` | GitHub Releases: update checks, every 2 hours |
 | `extension/src/background.js` | `appLook` | `fetch` | `${APP_ORIGIN}/api/v1/look` | 127.0.0.1:47821, the Windows app (the look, and whether the app is here for the companion's sign-in links) |
 | `extension/src/lib/device.js` | `refreshList` | `fetch` | `listUrl` | `raw.githubusercontent.com`: the public threat list file, hourly, only whether it changed (the companion keeps the file in the browser's cache) |
-| `extension/src/lib/api.js` | `apiFetch` | `fetch` | `${apiBase}${path}` | The companion's scanner: 127.0.0.1 paired, or Sentinel's servers |
+| `extension/src/lib/api.js` | `apiFetch` | `fetch` | `${apiBase}${path}` | The companion's scanner: 127.0.0.1 once paired; none before that until Sentinel's servers are live |
 | `server/lib/auth.js` | `googleExchange` | `fetch` | `https://oauth2.googleapis.com/token` | Google (only "Continue with Google") |
 | `server/lib/mailer.js` | `send` | `fetch` | `https://api.resend.com/emails` | Resend (hosted account emails) |
 | `server/lib/models.js` | `refresh` | `fetch` | `https://api.github.com/repos/` | GitHub API: releases list, at most every 6 hours |
@@ -199,7 +202,6 @@ table and the tables above say where it goes.
 | `web/assets/js/home.js` | `(top level)` | `fetch` | `/api/v1/demo/scan` | The site's own /api/v1/demo |
 | `web/assets/js/look-app.js` | `sync` | `fetch` | `/api/v1/account/look` | The site's own /api/v1/account/look |
 | `web/assets/js/site.js` | `(top level)` | `fetch` | `/api/v1/auth/me` | The site's own /api/v1 |
-| `web/assets/js/site.js` | `(top level)` | `fetch` | `/api/v1/threat-stats` | The site's own /api/v1 |
 | `web/assets/js/ui.js` | `api` | `fetch` | `/api/v1` | The site's own /api/v1 |
 
 Bundles, held by their count of calls (their minified names change with each build):

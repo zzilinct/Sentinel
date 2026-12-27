@@ -31,7 +31,7 @@
       used += 1;
       left.textContent = `${Math.max(0, data.guest.limitPerDay - used)} of ${data.guest.limitPerDay} guest scans left today`;
       out.innerHTML = verdict(data.verdict, { lockedLabel: 'Account' })
-        + '<div class="panel actions"><span class="muted">Want history and live scanning? A free account adds them. Research comes with Pro.</span><span class="actions__btns"><a class="btn btn--gold btn--sm" href="/signup">Create a free account</a></span></div>';
+        + '<div class="panel actions"><span class="muted">Want history and live scanning? A free account adds them. How old a site is comes with Pro.</span><span class="actions__btns"><a class="btn btn--gold btn--sm" href="/signup">Create a free account</a></span></div>';
       wireVerdict(out, data.verdict);
     } catch (err) {
       out.innerHTML = `<div class="banner banner--error"><div><b>${err.status === 429 ? 'Guest limit reached.' : 'Scan failed.'}</b> ${esc(err.message)} ${err.status === 429 ? '<a href="/signup" style="color:var(--gold-300)">Create a free account</a>' : ''}</div></div>`;

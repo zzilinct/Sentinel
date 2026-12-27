@@ -349,7 +349,8 @@ if (!primary) {
   });
 }
 
-app.setAppUserModelId('com.usesentinel.desktop');
+const APP_ID = 'com.usesentinel.desktop';
+app.setAppUserModelId(APP_ID);
 // Chromium's own fade of transparent windows runs only while Windows' animation effects are on: switched off while the
 // overlay was hidden, it was left at opacity 0 and no mark or warning in it could be seen again.
 app.commandLine.appendSwitch('wm-window-animations-disabled');
@@ -981,11 +982,11 @@ function frameButtons(l) {
 }
 /**
  * The taskbar's button, the Start menu's and the desktop's Sentinel: Windows draws all three from Sentinel's own
- * shortcuts, never from the window. When the accent changes, only those shortcuts that open this very Sentinel (their
+ * shortcuts, and an open window's button keeps the icon it was made with (remakeButton). When the accent changes, only those shortcuts that open this very Sentinel (their
  * target is this program) are given an icon in it: an .ico cast like the window's mark, one file per accent in the
  * app's folder (a new name, so Windows' icon cache cannot keep the old one). Gold points them back at the program's
  * own icon. Target, arguments and the app's ID are left as they are; a shortcut that is missing, someone else's, or
- * cannot be written is passed over without a word. Nothing runs unless the accent changed.
+ * cannot be written is passed over without a word. Nothing runs unless the accent changed; true when the shortcuts were done.
  */
 function shortcutPaths() {
   const env = process.env, name = 'Sentinel.lnk';
@@ -998,7 +999,7 @@ function shortcutPaths() {
   ];
 }
 function shortcutIcons(accent) {
-  if (process.platform !== 'win32' || !app.isPackaged || store.get('shortcutAccent', 'gold') === accent) return;
+  if (process.platform !== 'win32' || !app.isPackaged || store.get('shortcutAccent', 'gold') === accent) return false;
   const fs = require('fs'), dir = app.getPath('userData');
   let icon = process.execPath;
   try {
@@ -1007,7 +1008,7 @@ function shortcutIcons(accent) {
         const base = nativeImage.createFromPath(path.join(__dirname, '..', 'assets', file));
         return base.isEmpty() ? null : { size, png: nativeImage.createFromBitmap(Look.tintBitmap(base.toBitmap(), accent), base.getSize()).toPNG() };
       }).filter(Boolean);
-      if (!images.length) return;
+      if (!images.length) return false;
       icon = path.join(dir, `shortcut-${accent}.ico`);
       fs.writeFileSync(icon, require('./ico').ico(images));
     }
@@ -1021,15 +1022,45 @@ function shortcutIcons(accent) {
     // The other accents' files go: only the one in use is kept.
     for (const f of fs.readdirSync(dir)) if (/^shortcut-[a-z]+\.ico$/.test(f) && path.join(dir, f) !== icon) try { fs.unlinkSync(path.join(dir, f)); } catch { /* in use */ }
     store.set('shortcutAccent', accent);
-  } catch (err) { appLog(`shortcut icons: ${err.message}`); }
+    return true;
+  } catch (err) { appLog(`shortcut icons: ${err.message}`); return false; }
+}
+/**
+ * Windows reads the shortcut's icon when it makes a window's taskbar button, and not again while the button stands: the
+ * open window kept the old colour until Sentinel was restarted. So a few seconds after the shortcut is written, the
+ * window goes under an ID no shortcut has and straight back: its button is made again, from the new icon. The window
+ * never moves or loses the front. The wait is Windows' own: on the first change after a start, going at once or after
+ * 1 s brought the old icon back every time, after 3 s never (runs 52012739425, 52012742416).
+ * Pinned, the button is the pin's: Windows would show a second one meanwhile and keep the pin's icon all the same, so
+ * it is left alone.
+ */
+const REMAKE_MS = 6000, SWAP_MS = 200;
+let remakeTimer = null;
+function pinnedToTaskbar() {
+  const dir = path.join(process.env.APPDATA || '', 'Microsoft', 'Internet Explorer', 'Quick Launch', 'User Pinned', 'TaskBar');
+  let names = [];
+  try { names = require('fs').readdirSync(dir); } catch { /* nothing was ever pinned */ }
+  return names.some((f) => {
+    try { return /\.lnk$/i.test(f) && shell.readShortcutLink(path.join(dir, f)).target.toLowerCase() === process.execPath.toLowerCase(); } catch { return false; }
+  });
+}
+function remakeButton() {
+  const id = (appId) => { if (win && !win.isDestroyed()) win.setAppDetails({ appId }); };
+  clearTimeout(remakeTimer);
+  remakeTimer = setTimeout(() => {
+    if (pinnedToTaskbar()) return;
+    id(`${APP_ID}.recolour`);
+    setTimeout(() => id(APP_ID), SWAP_MS);   // never cancelled: the window always ends under Sentinel's own ID
+  }, REMAKE_MS);
 }
 function applyLook(l) {
-  shortcutIcons(l.accent);
+  const recast = shortcutIcons(l.accent);
   nativeTheme.themeSource = l.mode === 'auto' ? 'system' : l.mode;
   overlay.setLook(l);
   if (tray) refreshTray();
   if (win && !win.isDestroyed()) {
     win.setIcon(windowIcon(l.accent));
+    if (recast) remakeButton();
     if (process.platform === 'win32') win.setTitleBarOverlay(frameButtons(l));
   }
   try { require('fs').writeFileSync(path.join(app.getPath('userData'), 'look.json'), JSON.stringify(l)); } catch { /* the companion keeps the look it has */ }
@@ -1285,34 +1316,23 @@ async function takeMenuFile() {
   return { name, size: stat.size, data: await fs.promises.readFile(m.file) };
 }
 /**
- * The file is checked by download protection's on-device scanner. Signed out, without the known-threat lookup (that
- * asks the account). Windows uses its configured antimalware provider.
+ * The file is checked by download protection's on-device scanner and compared with the list of known harmful files on
+ * this computer, signed in or not (scanmenu.look). Windows uses its configured antimalware provider.
  * The log says only the verdict, never the file.
  */
-let menuResultFile = null;     // the file the result window is about, for "Sign in for a deeper check"
 async function scanHere(file) {
-  const fs = require('fs');
   const signedIn = Boolean(store.getSecret('token'));
   appLog(`right-click menu: a file was checked on this computer (signed ${signedIn ? 'in' : 'out'})`);
-  let size = 0;
-  let report = null;
-  let summary;
-  let asked = false;     // the file's hash did reach the list of known threats
-  try {
-    const stat = await fs.promises.stat(file);
-    size = stat.size;
-    if (!stat.isFile()) throw new Error('not a file');
-    const sha256 = await downloads.hashStream(file);
-    ({ report, summary, asked } = await downloads.assess(file, stat, sha256, {
-      api: signedIn ? apiCall : null, embedded, systemScan: windowsScan.check
-    }));
-  } catch (failure) { summary = downloads.summarize(null, null, { failure }); }
+  // Started by this very right-click, the scanner that holds the list is still coming up: it is waited for, briefly. One
+  // that did not come up answers nothing, and the result says the file was not compared.
+  await new Promise((r) => setImmediate(r));
+  for (const until = Date.now() + 8000; booting && Date.now() < until;) await new Promise((r) => setTimeout(r, 100));
+  const { size, report, summary, asked } = await scanmenu.look(file, { signedIn, embedded: embedded || !ORIGIN, api: apiCall, systemScan: windowsScan.check });
   appLog(`right-click menu: ${summary.label}`);
-  menuResultFile = file;
-  const query = { ...scanmenu.offlineResult(file, size, summary, report), account: signedIn ? '1' : '', asked: asked ? '1' : '', ...lookQuery() };
+  const query = { ...scanmenu.offlineResult(file, size, summary, report), asked: asked ? '1' : '', ...lookQuery() };
   if (!menuWin || menuWin.isDestroyed()) {
     menuWin = cardWindow();
-    menuWin.on('closed', () => { menuWin = null; menuResultFile = null; });
+    menuWin.on('closed', () => { menuWin = null; });
     menuWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     menuWin.webContents.on('will-navigate', (e) => e.preventDefault());
     // As tall as the answer, in the middle of the screen. Asked for with a right-click, so it comes to the front with
@@ -1326,14 +1346,9 @@ async function scanHere(file) {
   menuWin.loadFile(path.join(__dirname, 'pages', 'filescan.html'), { query });
   if (menuWin.isVisible()) { menuWin.moveTop(); menuWin.focus(); }
 }
-/** The result window's buttons. "Sign in" hands the file to the app's account scan, the way a signed-in right-click does. */
-function menuResultAction(action) {
-  const file = menuResultFile;
+/** The result window's button: Done. */
+function menuResultAction() {
   if (menuWin && !menuWin.isDestroyed()) menuWin.close();
-  if (action === 'signin' && file) {
-    menuFile = { file, at: Date.now() };
-    showWindow('/app/threats');
-  }
   return { ok: true };
 }
 
@@ -1853,6 +1868,7 @@ function registerBridge() {
     deviceProtection: Boolean(store.getSecret('deviceToken')) && !store.getSecret('token'),
     browsers: browserState,
     update: updater.status(),
+    taskbarPinned: process.platform === 'win32' && pinnedToTaskbar(),
     platform: process.platform
   }));
 
@@ -2050,7 +2066,7 @@ function registerBridge() {
     return { ok: true };
   });
   handle('sentinel:guard-action', (action, arg) => guardAction(String(action), String(arg || '')), trustedLocal);
-  handle('sentinel:menu-result-action', (action) => menuResultAction(String(action)), trustedLocal);
+  handle('sentinel:menu-result-action', () => menuResultAction(), trustedLocal);
   // The call check answered "Hang up" (only that, never what was ticked): a sign for the pay pause.
   handle('sentinel:call-hangup', () => { pause.sign('call'); return { ok: true }; });
 }
@@ -2157,6 +2173,7 @@ async function boot() {
         lastStop = { path: item.path, name: item.name, at: Date.now() };
         if (!ransom || !ransom.ended(item)) tellStopped(item);
       }
+      else if (item.suspect && item.signedBy) notifyAboutFile(item.path, 'Sentinel: a new program is on a list of harmful files', `${item.name}\nIt is signed by ${item.signedBy}, so nothing was changed. Open Sentinel to quarantine it if you did not expect it.`, () => showWindow('/app/protection'));
       else if (item.suspect) notify(item.badge === 'red' ? `Sentinel: a ${/^startup entry Task /.test(item.how) ? 'program in a scheduled task' : 'startup program'} is dangerous` : 'Sentinel: a startup program looks suspicious', `${item.name}\nNothing was changed. Open Sentinel to quarantine it if you do not recognise it.`, () => showWindow('/app/protection'));
       else notifyAboutFile(item.path, `Sentinel stopped ${item.label}`, `${item.name}\n${did || 'Flagged'}`, () => showWindow('/app/protection'));
       push('sentinel:defense-threat', item);

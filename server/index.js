@@ -158,7 +158,7 @@ function start() {
     console.log(`  ${config.brand.name}  -  real-time scam, virus & malware protection`);
     console.log('  -------------------------------------------------------------');
     console.log(`  site      ${config.publicOrigin}`);
-    console.log(`  brand     ${config.brand.origin}`);
+    console.log(`  brand     ${config.brand.site}`);
     console.log(`  database  ${path.relative(config.root, config.dbPath)}`);
     console.log(`  google    ${config.google.enabled ? 'enabled' : 'not configured (email sign-in works)'}`);
     console.log(`  billing   ${config.billingMode}`);

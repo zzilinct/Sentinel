@@ -71,7 +71,7 @@ test('static build: --launched wires every link to the live origin', () => {
   assert.ok(!home.includes('class="prelaunch"'));
   assert.ok(hrefs(home).some((h) => h === `${brand.origin}/signup`), 'Start free reaches the live signup');
   assert.ok(!hrefs(home).some((h) => /plan=/.test(h)), 'a static site sells no plan, even launched: it has no billing');
-  assert.ok(hrefs(home).some((h) => h === `${brand.origin}/app`));
+  assert.ok(hrefs(home).some((h) => h === `${brand.origin}/login`));
 });
 
 test('static build: demo verdicts are baked in so the interactive sections work without an API', () => {
@@ -165,7 +165,7 @@ test('home masks: every rendered mask the pages point at exists', () => {
   // Each mask plate carries its mask in all three severity colours, one of them showing.
   const home = fs.readFileSync(path.join(web, 'index.html'), 'utf8');
   for (const threat of ['scam', 'virus', 'malware']) {
-    const plate = home.slice(home.indexOf(`data-threat="${threat}">`), home.indexOf('</article>', home.indexOf(`data-threat="${threat}">`)));
+    const plate = home.slice(home.indexOf(`data-threat="${threat}">`), home.indexOf('</section>', home.indexOf(`data-threat="${threat}">`)));
     for (const tint of ['yellow', 'orange', 'red']) assert.ok(plate.includes(`data-tint="${tint}"`), `${threat} has no ${tint} render`);
     assert.equal((plate.match(/data-tint="[a-z]+"[^>]*class="is-on"/g) || []).length, 1, `${threat} shows exactly one colour`);
     // Every mask's levels read as scam's do (the owner, 1.22.4: "keep the scam ones that are suspicious, likely, and confirmed").

@@ -290,7 +290,7 @@ async function clickSel(browser, sessionId, selector) {
 
 /** A key pressed and let go, as the keyboard sends it (Tab, Escape, Enter, ArrowDown, or a letter with ctrl). */
 async function pressKey(browser, sessionId, key, { ctrl = false, shift = false } = {}) {
-  const codes = { Tab: 9, Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38, ' ': 32 };
+  const codes = { Tab: 9, Enter: 13, Escape: 27, ArrowDown: 40, ArrowUp: 38, ArrowLeft: 37, ArrowRight: 39, Home: 36, End: 35, ' ': 32 };
   const code = codes[key] || key.toUpperCase().charCodeAt(0);
   const modifiers = (ctrl ? 2 : 0) | (shift ? 8 : 0);
   const text = key === 'Enter' ? '\r' : key.length === 1 && !ctrl ? key : undefined;

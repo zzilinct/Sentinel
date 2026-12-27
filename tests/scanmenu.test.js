@@ -38,7 +38,7 @@ const FILE = 'C:\\Users\\Ada Lovelace\\Documents\\Private\\Invoice 2026.pdf.exe'
 
 test('the result window is told the file name and the verdict, never where the file is', () => {
   const report = { checks: [
-    { status: 'pass', points: 0, detail: 'Hash not in any threat list' },
+    { status: 'pass', points: 0, detail: 'Not on the list of known harmful files' },
     { status: 'warn', points: 18, detail: 'PE executable: only run programs from publishers you trust' },
     { status: 'fail', points: 45, detail: '"Invoice 2026.pdf.exe" hides a .exe behind .pdf' },
     { status: 'skip', points: 0, detail: 'Not an executable' }

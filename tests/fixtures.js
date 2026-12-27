@@ -149,6 +149,9 @@ function applyFacts() {
   const { db } = require('../server/lib/db');
   db.prepare("INSERT OR REPLACE INTO file_hashes (sha256, threat, name, source, added_at) VALUES (?, 'virus', 'Test.KnownSample', 'test', ?)")
     .run(sha256(knownBadSample()), Date.now());
+  // The downloaded list of known harmful files is there (feeds.hasFiles); its one entry matches nothing.
+  db.prepare("INSERT OR REPLACE INTO file_hashes (sha256, threat, name, source, added_at) VALUES (?, 'malware', 'Test.Nothing', 'known_files', ?)")
+    .run('0'.repeat(64), Date.now());
 }
 
 /* ------------------------------------------------------------- api client */

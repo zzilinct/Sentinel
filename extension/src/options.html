@@ -35,7 +35,7 @@
       <label class="opt"><span><b>Live scanning</b><small>Masks on search results, and each page checked as it opens.</small></span><input type="checkbox" id="enabled"></label>
       <label class="opt"><span><b>How links are checked</b><small>Fast uses Sentinel's lists and rules only, and asks no one else. Delicate (Pro and up) looks each site up as well.</small></span>
         <select id="liveMode" aria-describedby="delicateNote"><option value="fast">Fast</option><option value="delicate">Delicate</option></select></label>
-      <p class="small note-row" id="delicateNote" hidden>With Delicate on, the public registry for each site's name is asked how old the site is. When Sentinel's online service does the checking, its servers also open each page you visit (without the part of its address after a question mark), and the address may be checked with Google Safe Browsing. None of them is told who you are. When the Windows app on this computer does the checking, nothing is opened: only the registry is asked.</p>
+      <p class="small note-row" id="delicateNote" hidden>With Delicate on, the public registry for each site's name is asked how old the site is. It is not told who you are, and the site itself is not opened. Delicate needs the Windows app on this computer.</p>
       <label class="opt"><span><b>Stop dangerous pages</b><small>Sites on the confirmed list never load. A page the scanner flags after it opens is closed.</small></span><input type="checkbox" id="warnOnNavigate"></label>
       <label class="opt"><span><b>Marks beside links</b><small>Sentinel checks every link either way. This only changes which ones get a mark. A warning or danger mark always shows.</small></span>
         <select id="marksLevel"><option value="all">Every link</option><option value="risky">Risky links</option><option value="danger">Serious only</option></select></label>
@@ -70,7 +70,7 @@
   <section class="group">
     <h2>Advanced</h2>
     <div class="rows">
-      <label class="opt"><span><b>Sentinel server</b><small>Only change this if you run your own Sentinel.</small></span><input type="url" id="apiBase" spellcheck="false"></label>
+      <label class="opt"><span><b>Sentinel server</b><small>The Sentinel app fills this in when you connect it. Empty, this add-on checks on this device only. Only change it if you run your own Sentinel.</small></span><input type="url" id="apiBase" spellcheck="false"></label>
       <div class="actions"><button class="btn" id="signout" type="button">Sign out</button></div>
     </div>
   </section>

@@ -309,7 +309,9 @@ function researchGaps(facts) {
   if (facts.registration.reason === 'not answered in time') gaps.push({ what: 'registration', text: 'when this site was created, because the record did not come back in time', retry: true });
   if (facts.dns.unavailable) gaps.push({ what: 'dns', text: 'where this site lives, because the lookup did not answer in time', retry: true });
   const http = facts.http;
-  if (!facts.lite && (!http.ok || http.status < 200 || http.status >= 300 || http.truncated)) {
+  // The app never opens a page, on purpose. The person is told, but it is no failure: the answer is as full as it gets.
+  if (facts.lite) gaps.push({ what: 'page', text: 'the page itself, because Sentinel does not open sites from this computer', retry: false, byDesign: true });
+  else if (!http.ok || http.status < 200 || http.status >= 300 || http.truncated) {
     gaps.push({ what: 'page', retry: true,
       text: http.truncated ? 'the whole page, because only part of it could be read'
         : http.status ? 'the page itself, because the site would not show it to Sentinel' : 'the page itself, because the site did not answer' });
@@ -331,11 +333,15 @@ function listGaps(know) {
 
 const noResearchHere = () => ({ what: 'research', text: 'the site itself, because this copy of Sentinel does not open sites', retry: false });
 const unreadableFile = () => ({ what: 'contents', text: 'some or all of the contents of this archive', retry: false });
+const noFileList = () => ({ what: 'file-list', text: 'the list of known harmful files, which has not been downloaded yet', retry: true });
 
-/** Every kind of scan says what it covered in the same shape. */
+/** Was the page really opened and read, not only the registry and DNS asked about the site? */
+const pageOpened = (facts) => Boolean(facts && facts.http && facts.http.ok && !(facts.http.status < 200 || facts.http.status >= 300));
+
+/** Every kind of scan says what it covered in the same shape. A page left closed on purpose is named, not counted as a fault. */
 function coverage(gaps, extra = {}) {
   const missing = [...new Map(gaps.map((g) => [g.what, g])).values()];
-  return { ...extra, complete: !missing.length, missing };
+  return { ...extra, complete: missing.every((g) => g.byDesign), missing };
 }
 
-module.exports = { SENTENCES, plainFor, cluesOf, withPlain, researchGaps, listGaps, noResearchHere, unreadableFile, coverage };
+module.exports = { SENTENCES, plainFor, cluesOf, withPlain, researchGaps, listGaps, noResearchHere, unreadableFile, noFileList, pageOpened, coverage };

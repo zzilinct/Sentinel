@@ -4,7 +4,7 @@
   const ext = globalThis.browser && globalThis.browser.runtime ? globalThis.browser : globalThis.chrome;
 
   const DEFAULTS = {
-    apiBase: 'https://www.usesentinel.technology',
+    apiBase: '',
     enabled: true,
     liveMode: 'fast',
     emailProtection: false,
@@ -63,6 +63,8 @@
     return state;
   }
 
+  const asked = headline();
+  let showServer = () => {};
   SentinelStore.get(DEFAULTS).then((stored) => {
     stored = stored || {};
     for (const key of Object.keys(DEFAULTS)) {
@@ -75,9 +77,12 @@
         const t = ticket();
         if (key === 'apiBase') {
           try {
-            const u = new URL(value);
-            if (u.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(u.hostname)) throw new Error('https required');
-            value = u.origin;
+            // Empty: no server of one's own.
+            if (value) {
+              const u = new URL(value);
+              if (u.protocol !== 'https:' && !['localhost', '127.0.0.1'].includes(u.hostname)) throw new Error('https required');
+              value = u.origin;
+            }
           } catch {
             say(t, 'var(--red)', 'Server must be an https:// address');
             el.value = stored.apiBase;
@@ -87,7 +92,7 @@
         SentinelStore.set({ [key]: value }).then(() => {
           stored[key] = value;
           say(t, 'var(--green)', 'Saved', 1400);
-          Promise.resolve(ext.runtime.sendMessage({ type: 'refresh' })).catch(() => {}).then(headline);
+          Promise.resolve(ext.runtime.sendMessage({ type: 'refresh' })).catch(() => {}).then(headline).then((state) => { if (key === 'apiBase' && state && state.ok) showServer(state.settings.apiBase); });
         }, () => {
           // Not kept (neither of the browser's settings storages took it): the control goes back to what is really saved.
           if (el.type === 'checkbox') el.checked = Boolean(stored[key]); else el.value = stored[key];
@@ -95,6 +100,9 @@
         });
       });
     }
+    // The server the worker really uses: an old saved address it no longer trusts is not shown as if it did.
+    showServer = (base) => { stored.apiBase = document.getElementById('apiBase').value = base || ''; };
+    asked.then((state) => { if (state && state.ok) showServer(state.settings.apiBase); });
     // Delicate says, plainly and while it is chosen, who it asks and what may be opened.
     const mode = document.getElementById('liveMode');
     const delicateNote = () => { document.getElementById('delicateNote').hidden = mode.value !== 'delicate'; };
@@ -158,7 +166,7 @@
   });
   pwSend({ type: 'pw-list' }).then(paintPw);
 
-  headline().then((state) => {
+  asked.then((state) => {
     const acc = document.getElementById('account');
     const out = document.getElementById('signout');
     if (!state || !state.ok || !state.account || !state.account.signedIn) {

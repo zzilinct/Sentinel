@@ -51,7 +51,7 @@ const PUBLIC = [
     ['hero 3D mask', '[data-hero-mask] .mask3d--ready .mask3d__canvas', { canvas: true, top: true }],
     ['demo heading', '.sec-demo h2', { text: true }], ['masked message heading', '.sec-momentum h2', { text: true }], ['masked message', '.mq [data-front="parcel"] .mq__bubble', { text: true }], ['masked message button', '[data-unmask-toggle]', { text: true }],
     ['colours 3D mask', '.flip__stage .mask3d__canvas', { canvas: true, bg: true, view: true }], ['colours words', '.flip__item.is-on', { text: true, bg: true }],
-    ['masks heading', '.sec-masks h2', { text: true }], ['masks 3D', '.plate__art .mask3d__canvas', { canvas: true, n: 3 }], ['severity buttons (they break the mask into particles and back)', '.plate [data-sev]', { n: 9, text: true }],
+    ['masks heading', '.sec-masks h2', { text: true }], ['masks 3D', '.plate__art .mask3d__canvas', { canvas: true, n: 1 }], ['mask tabs', '.trio__tabs button', { n: 3, text: true }], ['severity buttons (they break the mask into particles and back)', '.plate [data-sev]', { n: 3, text: true }],
     ['colour coins', '.colour__pick .swatch', { n: COINS }], ['colour preview', '.colour__crest', { text: true }], ['colour note', '.colour__note', { text: true }],
     ['how heading', '.sec-how h2', { text: true }], ['the figures', '.stat', { n: 4, text: true }],
     ['every surface', '.sec-everywhere .tile h3', { n: 2, text: true }], ['the sixteen tricks, closed', '.kinds > summary h3', { text: true }], ['the four promises', '.vault__item h3', { n: 4, text: true }], ['practice link', '.try__practice a', { text: true }], ['closing buttons', '.sec-cta .btn', { n: 2, text: true }], ['every plan', '.cta__plans a', { text: true }], ['try options, tucked away', '.try__opts > summary', { text: true }], ['pricing heading', '.sec-pricing h2', { text: true }],
@@ -346,8 +346,8 @@ async function checkVisualList() {
           if (app && look.text !== x.text) bad.push(`the text size is ${look.text}, not ${x.text}`);
           status[x.scheme] = status[x.scheme] || look.status;
           if (look.status !== status[x.scheme]) bad.push(`the status colours moved in ${x.accent}: ${look.status} against ${status[x.scheme]}`);
-          // The 404 page's own 404, and GitHub's rate limit on the download page's version lookup (a site outside this one), are not faults.
-          const real = errors.filter((e) => !(name === 'not-found' && /404/.test(e)) && !/api\.github\.com/.test(e));
+          // The 404 page's own 404, and GitHub's rate limit on the download page's version lookup (a site outside this one), are not faults, nor is a browser asking for /favicon.ico before it has read the page's own icon link.
+          const real = errors.filter((e) => !(name === 'not-found' && /404/.test(e)) && !/api\.github\.com|\/favicon\.ico$/.test(e));
           if (real.length) bad.push(...real.slice(0, 4));
           await evalIn(browser, s, "scrollTo({ top: 0, behavior: 'instant' }), true");
           await sleep(200);

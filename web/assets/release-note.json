@@ -1,28 +1,51 @@
 {
-  "version": "1.23.5",
+  "version": "1.23.6",
   "model": "Argus",
-  "summary": "Marks stay when the window changes size, and Page Down keeps them on screen",
+  "summary": "Files are compared with a list of known harmful ones, and the words say only what Sentinel does",
   "groups": [
     {
-      "title": "Live scanning",
+      "title": "Files",
       "items": [
-        "Making the browser window narrower no longer removes the marks.",
-        "After a Page Down, marks come back sooner.",
-        "Marks no longer keep blinking beside very short titles while the mouse moves.",
-        "The first result no longer loses its mark when a page redraws itself.",
-        "A page left open uses a little less of the processor."
+        "New programs, documents and archives are now compared, as they arrive, with a list of about 14,000 known harmful files, on your computer. So are files you scan, and programs when they start. This is for every plan, Free too, and the right-click scan does it without signing in.",
+        "The list comes from ESET, Cisco Talos and signature-base. It is made of files from attacks that researchers studied, so it misses most everyday viruses. Windows' antivirus stays your main protection.",
+        "While the list is not there yet, a result says \"Partly checked\".",
+        "A signed program that is only on the list is reported, not moved."
       ]
     },
     {
-      "title": "Browser add-on 1.6.1",
+      "title": "Honest results",
       "items": [
-        "When the add-on is switched off or removed while Sentinel runs, its marks stay until Sentinel's own are back. The add-on has to be installed again by hand to get this."
+        "A check with nothing to look at is no longer shown as passed.",
+        "Marks say when the page itself was not opened, and when only the sender, subject and first line of an email were read."
       ]
     },
     {
-      "title": "Privacy page",
+      "title": "Honest words, in the app and on the website",
       "items": [
-        "It now says that Sentinel asks the browser what is at the middle of the page after a scroll. The answer is not kept or sent."
+        "The number of checks and kinds of threat are counted from the code: 81 and 19. They were 117 and 24.",
+        "The number of known threats is counted when the site is built, and shown with its date.",
+        "The website no longer says that Sentinel opens sites for you. It can look up how old a site is.",
+        "A report you make is kept on this computer. The page says how to tell us too."
+      ]
+    },
+    {
+      "title": "Taskbar",
+      "items": [
+        "When you change the app's colour, the icon in the taskbar changes as well. A pinned icon keeps the old colour until you unpin it and pin it again."
+      ]
+    },
+    {
+      "title": "Browser add-on 1.6.2",
+      "items": [
+        "This closes a security weakness, so please install the new add-on by hand. The add-on does not update itself.",
+        "An add-on that is not paired with the app now checks sites on your computer only, and says so. It sends no address to any server."
+      ]
+    },
+    {
+      "title": "Website",
+      "items": [
+        "The home page shows one mask at a time, with a button for each.",
+        "The website is now at https://zzilinct.github.io/Sentinel/. Old links lead there."
       ]
     }
   ]
