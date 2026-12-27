@@ -32,7 +32,7 @@ function dbLookup(sha) {
   if (!defaultLookup) {
     const { db } = require('../db');
     const stmt = db.prepare('SELECT threat, name, source FROM file_hashes WHERE sha256 = ?');
-    const { hasFiles } = require('./feeds');
+    const { hasFiles } = require('../scan/feeds');   // the server only, like the database: the app is not shipped with it
     defaultLookup = (h) => stmt.get(h) || (h && hasFiles() ? null : undefined);
   }
   return defaultLookup(sha);
