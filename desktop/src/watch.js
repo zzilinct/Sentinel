@@ -771,9 +771,11 @@ function Words($row, $b) {
     $c = $row.GetUpdatedCache($wordCache); $n = $c.GetCachedPropertyValue($A::BoundingRectangleProperty)
     $far = $n.Y - $b.Y
     $gone = if (Gecko) { [Math]::Abs($far - $script:went) -gt $r.Height / 3 } else { [Math]::Abs($far) -gt 1 }
-    if ($gone -or [Math]::Abs($n.X - $b.X) -gt 1) { $script:torn = $true; return '' }
+    $name9 = [string]$c.GetCachedPropertyValue($A::NameProperty)
+    if ([Glide]::Trace -and $script:all9 -ne $null) { [void]$script:all9.Add("$(if ($name9 -match '\((\d+)\)') { [int]$matches[1] - 1 }):$([int]$b.Y):$([int]$far)$(if ($gone) { '!' })") }
+    if ($gone -or [Math]::Abs($n.X - $b.X) -gt 1) { if ([Glide]::Trace -and (Gecko)) { $script:torn9 = $true } else { $script:torn = $true }; return '' }
     $script:went = $far
-    return [string]$c.GetCachedPropertyValue($A::NameProperty)
+    return $name9
   } catch { $script:torn = $true; return '' }
 }
 $mail = '^https://(mail\.google\.com/mail/|outlook\.live\.com/mail/|outlook\.office(365)?\.com/mail/)'
@@ -1647,7 +1649,7 @@ while ($true) {
     $scope = $rowCache.Activate()
     try { $rows = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $rowCond) } catch { $rows = $null } finally { $scope.Dispose() }
     $list = New-Object System.Collections.ArrayList; $off = New-Object System.Collections.ArrayList
-    $q1 = $sw.ElapsedMilliseconds; $qp = [Glide]::Total
+    $q1 = $sw.ElapsedMilliseconds; $qp = [Glide]::Total; $all9 = New-Object System.Collections.ArrayList; $torn9 = $false
     $firstEl = $null; $midY = $r.Top + $r.Height / 2; $torn = $false; $went = 0
     if ($rows) {
       foreach ($row in $rows) {
@@ -1700,6 +1702,7 @@ while ($true) {
       "$tag|$($_.x)|$($_.y)|$($_.w)|$($_.h)"
     }) -join ';'
     $at = PageAt $before (AnchorDy)
+    if ($torn9) { $torn = $true }
     if ([Glide]::Trace) {
       $q4 = $sw.ElapsedMilliseconds; $qn = "$($list.Count)+$($ahead.Count)"
       $say9 = (@($list) + @($ahead) | ForEach-Object { $w9 = $known[$_.t.GetHashCode()]; "$($_.y):" + $(if ($null -eq $w9) { $(if ($maybe[$_.t.GetHashCode()]) { 'm' } else { 'n' }) } elseif ([double]::IsNaN($w9)) { 'x' } else { [int]($_.y - $w9) }) }) -join ' '
@@ -1721,7 +1724,7 @@ while ($true) {
     if ($torn) { $at = $null }
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
-    if ([Glide]::Trace) { $qe = [int][SW]::Now(); [Glide]::Note("$say8 at $at put $($list.Count)+$($ahead.Count) rest $rest total $qp-$([Glide]::Total) rows $say9") }
+    if ([Glide]::Trace) { $qe = [int][SW]::Now(); [Glide]::Note("$say8 at $at put $($list.Count)+$($ahead.Count) rest $rest total $qp-$([Glide]::Total) still $([Environment]::TickCount - [Glide]::LastMove) all $($all9 -join ' ')") }
     # Not placed: in Firefox again soon, not after the usual pause, or a fast scroll is over before the next try.
     if ($null -eq $at) { $forceRead = $true; if (-not $rest -and (Gecko)) { $pause = 60 } }
     elseif ($sig -ne $lastLinks) {
