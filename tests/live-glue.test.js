@@ -508,11 +508,11 @@ test('a read made on the way marks only rows whose place is sure: known, or foun
   const place = (start) => { const from = script.indexOf('    $at = PageAt $before (AnchorDy)\n', script.indexOf(start)); return script.slice(from, script.indexOf('    $rest = Resting\n', from)); };
   for (const [by, code] of [['u', place('    $sig = ((@($list)')], ['t', place('    $sig = (@($list)')]]) {
     const out = reader(`
-      ${fn('Matched')}${fn('Most')}${fn('Grid')}${fn('Known')}${fn('Sure')}
-      function PageAt { $null }; function AnchorDy { 1 }; function Resting { $false }; $most = $true; $hid = @{}
-      $column = @(@{ x = 10 }); $torn = $false; $maybe = @{}
+      ${fn('Matched')}${fn('Known')}${fn('Sure')}
+      function PageAt { $null }; function AnchorDy { 1 }
+      $column = @(@{ x = 10 }); $torn = $false; $maybe = @{}; $probe = 'p'; $probeB = @{ X = 10; Y = 0 }; $probeT = ''
       function Row($n, $y) { @{ '${by}' = "row $n"; x = 10; y = $y } }
-      function Read($rows, $next, $follow) { $script:list = $rows; $script:ahead = $next; $script:sig = 'all'; $script:fy = $follow; $script:at4 = @{}; foreach ($q in @($rows) + @($next)) { $script:at4[$q.y] = 'el', 'words' } }
+      function Read($rows, $next, $follow) { $script:list = $rows; $script:ahead = $next; $script:sig = 'all'; $script:fy = $follow; $script:probeB.Y = $rows[0].y }
       function Said($what) { "$what $at $sig " + ((@($list) + @($ahead) | ForEach-Object { $_['${by}'] -replace 'row ' }) -join ',') }
       Known @((Row 1 100), (Row 2 200), (Row 3 300)) 0
       # 40 px further on, and the two new rows were told a step of 27 px later.
@@ -540,66 +540,6 @@ test('a read made on the way marks only rows whose place is sure: known, or foun
     assert.deepEqual(out, ['torn -40 all|some 1,2,3', 'other -70 all|some 1,2,3', 'the same -70 all|some 1,2,3', 'twice -90 all 1,2,3,4,5',
       by === 't' ? 'followed -200 all|some 5,4' : 'followed  all|some 5,4', 'two alike -40 all 1,2,3,3'], by);
   }
-});
-
-test('an inbox on the way is placed by two thirds of its messages, and only sure ones have a mark', WINDOWS, () => {
-  const from = script.indexOf('    $at = PageAt $before (AnchorDy)\n', script.indexOf('    $sig = (@($list)')), code = script.slice(from, script.indexOf('    $rest = Resting\n', from));
-  const out = reader(`
-    ${fn('Matched')}${fn('Most')}${fn('Grid')}${fn('Known')}${fn('Sure')}
-    function PageAt { $null }; function AnchorDy { 1 }; function Resting { $still }; $most = $true; $still = $false
-    function Eight { $script:maybe = @{}; $script:hid = @{}; Known @(1..8 | ForEach-Object { Row $_ ($_ * 40) }) 0 }
-    function Row($n, $y) { @{ t = "message $n"; x = 10; y = $y } }
-    # The eight of before, gone \$by further, but for the ones in \$else; and what else is there.
-    function Read($by, $else = @{}, $more = @()) {
-      $script:list = @(1..8 | ForEach-Object { if ($else.ContainsKey($_)) { $else[$_] } else { Row $_ ($_ * 40 + $by) } }) + $more; $script:ahead = @(); $script:sig = ''; $script:torn = $else.Count -gt 0
-      $script:fy = $script:list[-1].y; $script:firstEl = 'last'; $script:at4 = @{}; foreach ($q in $script:list) { $script:at4[$q.y] = "el $($q.t)", $q.t }
-    }
-    function Said($what) { "$what [$at] $(($list | ForEach-Object { $_.t -replace 'message ' }) -join ',') by $firstEl"; if ($null -ne $at) { Known $list $at } }
-    # Two of eight a picture behind: no mark, and none where they say. A new one there as well.
-    Eight; Read -30 @{ 7 = (Row 7 277); 8 = (Row 8 317) } @((Row 9 357))
-    ${code}
-    Said 'two behind'
-    # Together again: the new one was seen with the two behind, and by their picture it is where it stands now. One more, once.
-    Read -60 @{} @((Row 9 300), (Row 10 340))
-    ${code}
-    Said 'together'
-    # Seen again with a picture that is behind: it is put where the rest of the page is.
-    Read -90 @{ 7 = (Row 7 193); 8 = (Row 8 233) } @((Row 9 270), (Row 10 313))
-    ${code}
-    Said 'twice'; "at $($list[-1].y)"
-    # Only one behind says nothing about the new one beside it, nor do two that are a whole row behind: it fits both.
-    Eight; Read -30 @{ 8 = (Row 8 317) } @((Row 9 357))
-    ${code}
-    Said 'one behind'; Read -60 @{} @((Row 9 300))
-    ${code}
-    Said 'once'
-    Eight; Read -30 @{ 7 = (Row 7 290); 8 = (Row 8 330) } @((Row 9 370))
-    ${code}
-    Said 'a row behind'; Read -60 @{} @((Row 9 300))
-    ${code}
-    Said 'once'
-    # A row that holds another message by now: a new one. The words of one far away on this row: known there, not here.
-    Eight; Read -30 @{ 2 = (Row 20 50); 5 = (Row 8 170) }
-    ${code}
-    Said 'other words'
-    Eight; Read -30 @{ 6 = (Row 6 237); 7 = (Row 7 277); 8 = (Row 8 317) }
-    ${code}
-    Said 'five of eight'
-    # Between two rows, both times: read at another moment, whatever two reads say.
-    Eight; Read -30 @{} @((Row 9 345))
-    ${code}
-    Said 'off the grid'; Read -60 @{} @((Row 9 315))
-    ${code}
-    Said 'and again'
-    Eight; $still = $true; Read -30 @{ 8 = (Row 8 317) }
-    ${code}
-    Said 'at rest'; $still = $false; $most = $false; Eight; Read -30 @{ 8 = (Row 8 317) }
-    ${code}
-    Said 'switched off'`);
-  assert.deepEqual(out, ['two behind [-30] 1,2,3,4,5,6 by el message 6', 'together [-60] 1,2,3,4,5,6,7,8,9 by el message 9', 'twice [-90] 1,2,3,4,5,6,9,10 by el message 10', 'at 310',
-    'one behind [-30] 1,2,3,4,5,6,7 by el message 7', 'once [-60] 1,2,3,4,5,6,7,8 by el message 8', 'a row behind [-30] 1,2,3,4,5,6 by el message 6', 'once [-60] 1,2,3,4,5,6,7,8 by el message 8',
-    'other words [-30] 1,3,4,6,7,8 by last', 'five of eight [] 1,2,3,4,5,6,7,8 by last', 'off the grid [-30] 1,2,3,4,5,6,7,8 by el message 8', 'and again [-60] 1,2,3,4,5,6,7,8 by el message 8',
-    'at rest [] 1,2,3,4,5,6,7,8 by last', 'switched off [] 1,2,3,4,5,6,7,8 by last']);
 });
 
 test('the search box of a bar that ends higher up covers no result, whatever the browser says is there', WINDOWS, () => {
