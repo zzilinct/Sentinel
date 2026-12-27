@@ -337,7 +337,8 @@ public class Glide {
   static volatile int keep, stays, lowAt; static int told; static volatile bool upSeen;
   // headEnd: where the bar ended when the browser last said so, with the page at headAt. A header goes up with the page from
   // there: what is left of it ends at Head. A step that did not show it going counts for nothing (headAt goes along).
-  static volatile int headEnd, headAt;
+  // restMove: the last movement before that word.
+  static volatile int headEnd, headAt, restMove;
   static int Head() { return Math.Min(headEnd, headEnd - headAt + Total); }
   // A bar slides away in 200 ms (the glue page's, as most), and the first picture of that is told at once.
   const int LATE = 300;
@@ -347,6 +348,7 @@ public class Glide {
     int top = stays > atY ? stays : Head() > atY ? headEnd : 0;
     if (upSeen || !learn || top <= atY) return;
     upSeen = true;
+
     if (keep >= top) return;
     int was = Top; keep = top; lowAt = Environment.TickCount | 1; SayTop(was);
   }
@@ -364,7 +366,7 @@ public class Glide {
   public static void Rests(int bottom) { Rests(bottom, 9999); }
   // tall: how high the browser says the bar is, wherever it says it is. Firefox says of one that sticks that it has gone.
   public static void Rests(int bottom, int tall) {
-    int was = Top; keep = headEnd = bottom; lowAt = 0; headAt = Total;
+    int was = Top; keep = headEnd = bottom; lowAt = 0; headAt = Total; restMove = LastMove;
     if (bottom > atY) {
       int at; bool known = rested.TryGetValue(bottom, out at);
       if (bottom < stays && bottom == lastRest || known && Math.Abs(Total - at) > bottom - atY && bottom > stays) stays = bottom;
@@ -394,6 +396,9 @@ public class Glide {
   static void LetUp() {
     int now = Environment.TickCount, left = 0;
     bool late = lowAt != 0 && now - lowAt >= LATE;
+    // A wheel up that moved nothing, or the page put right: it stands where the browser last said, bar and all. Let go whole,
+    // the marks lay on a bar in full view at the next step (3 pictures of run 52168471321).
+    if (stays > atY && LastMove == restMove) left = headEnd;
     if (stays <= atY && Head() > atY) { left = Head(); late = keep < left || now - LastMove >= LATE && (lowAt == 0 || late); }
     if (!late || keep == left) return;
     int was = Top; keep = left; lowAt = 0; SayTop(was);
@@ -760,11 +765,12 @@ $wordCache.AutomationElementMode = [System.Windows.Automation.AutomationElementM
 # begun just after, has time to end. Read to the end, no read of a fast burst counted, and its inbox had no mark for 1.1 s
 # (runs 52034908077, 52041183490, 52041196457 and 52044309367).
 $torn = $false; $went = 0
+function Gecko { return $fname -match '^(firefox|librewolf)$' }
 function Words($row, $b) {
   try {
     $c = $row.GetUpdatedCache($wordCache); $n = $c.GetCachedPropertyValue($A::BoundingRectangleProperty)
     $far = $n.Y - $b.Y
-    $gone = if ($fname -match '^(firefox|librewolf)$') { [Math]::Abs($far - $script:went) -gt $r.Height / 3 } else { [Math]::Abs($far) -gt 1 }
+    $gone = if (Gecko) { [Math]::Abs($far - $script:went) -gt $r.Height / 3 } else { [Math]::Abs($far) -gt 1 }
     if ($gone -or [Math]::Abs($n.X - $b.X) -gt 1) { $script:torn = $true; return '' }
     $script:went = $far
     return [string]$c.GetCachedPropertyValue($A::NameProperty)
@@ -1094,7 +1100,7 @@ function PlaceBar($el, $b, $room) {
   try {
     if ($room -and $b -and -not [double]::IsInfinity($b.Width)) {
       $wide = [Wheel]::BarWide($browserH); $w = $wide; $x = $b.Right - $w
-      if ($fname -match '^(firefox|librewolf)$' -and $el.Current.ControlType -eq [System.Windows.Automation.ControlType]::Document) {
+      if ((Gecko) -and $el.Current.ControlType -eq [System.Windows.Automation.ControlType]::Document) {
         $pr = $walker.GetParent($el).Current.BoundingRectangle; $gap = $pr.Right - $b.Right
         if ([Math]::Abs($pr.Left - $b.Left) -gt 2) { $w = 0 }
         elseif ($gap -ge 6 -and $gap -le 1.5 * $wide) { $x = $b.Right; $w = $gap }
@@ -1680,7 +1686,7 @@ while ($true) {
       }
     }
     # The list moved meanwhile: the row asked about first holds the same message still, or the list gave its rows others halfway.
-    if ($probe -and $went -and -not $torn -and (Words $probe $probeB) -cne $probeT) { $torn = $true }
+    if ($probe -and $went -and (Gecko) -and -not $torn -and (Words $probe $probeB) -cne $probeT) { $torn = $true }
     $sw.Stop(); $readMs = $sw.ElapsedMilliseconds
     $lastCount = $list.Count
     # Equal-length previews are common when Gmail recycles a row. The digest
@@ -1692,7 +1698,9 @@ while ($true) {
     $at = PageAt $before (AnchorDy)
     if ($null -eq $at -and -not $torn) {
       $at = Matched (@($list) + @($ahead))
-      if ($null -ne $at) {
+      # Which rows are sure is asked in Firefox only: Edge drops a read at the first row that moved, and with this and the
+      # sooner next read its inbox had more scam marks beside honest rows than 1.23.5 (232 pictures of four runs, 180 before).
+      if ($null -ne $at -and (Gecko)) {
         $once = $maybe; $maybe = @{}; $n = $list.Count + $ahead.Count
         $list = @(Sure $list $at 't' $once); $ahead = @(Sure $ahead $at 't' $once)
         if ($list.Count + $ahead.Count -lt $n) { $sig += '|some' }
@@ -1704,9 +1712,8 @@ while ($true) {
     if ($torn) { $at = $null }
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
-    # Not placed: again soon, not after the usual pause, or a fast scroll is over before the next try. Without this Edge's inbox
-    # had no mark for 1.0 and 1.1 s of a fast burst (runs 52041183490 and 52041196457).
-    if ($null -eq $at) { $forceRead = $true; if (-not $rest) { $pause = 60 } }
+    # Not placed: in Firefox again soon, not after the usual pause, or a fast scroll is over before the next try.
+    if ($null -eq $at) { $forceRead = $true; if (-not $rest -and (Gecko)) { $pause = 60 } }
     elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
       if ($rest) { [Glide]::Right($at) }

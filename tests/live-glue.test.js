@@ -304,6 +304,8 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
     New 64; Look 100 64 64; Look 110 64 64; Look 130 0 64; Look 150 0 64; [Glide]::Rests(105); [Glide]::Rests(144); [Glide]::Rests(0); Look 170 0 64; Look 190 0 64; Wait; Look 200 0 64; [Glide]::Up(); Top 'once half way'
     # The page's place put right at rest, further up than was counted: the wheel up after it is still the first.
     New 64; Look 100 64 64; Look 110 64 64; Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; [Glide]::Right([Glide]::Total + 9); Wait; Look 160 0 64; Look 160 0 64; Top 'put right'; [Glide]::Up(); Top 'then up'
+    # A bar that came back at rest, told by the browser as 61: the page's place put right after it lets it stand.
+    New 64; Look 100 64 64; Look 110 64 64; Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; [Glide]::Rests(141); [Glide]::Right([Glide]::Total + 9); Wait; Look 160 64 64; Top 'put right with a bar'
     # A torn copy told a bar of 188 with none on the screen: put right when the browser is asked.
     New 64; [Glide]::Rests(0); [Glide].GetField('bar', $n).SetValue($null, 188); [Glide].GetField('whole', $n).SetValue($null, 268); Top 'torn'; [Glide]::Rests(0, 64); Top 'torn, asked'
     # A bar of 73 that sticks, of a header of 139 that the browser says has gone: it stays.
@@ -315,7 +317,7 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
     New 64; Look 100 64 64; Look 200 0 64; Look 300 0 64; [Glide]::Rests(144); Away; Top 'told far'
     New 64; Look 100 64 64; Look 200 0 64; [Glide]::Rests(90); Look 300 0 64; [Glide]::Rests(144); Away; Top 'half way in between'
     # Told in the middle of the page: where it has stood, or nowhere when none has.
-    New 73; Look 100 73 73; Look 124 73 73; Look 100 73 73; Look 60 0 73; Look 20 0 73; Look 0 0 73; Wait; Look 0 0 73; Top 'gone at the top'; [Glide]::Astray(); Top 'astray'
+    Wait; New 73; Look 100 73 73; Look 124 73 73; Look 100 73 73; Look 60 0 73; Look 20 0 73; Look 0 0 73; Wait; Look 0 0 73; Top 'gone at the top'; [Glide]::Astray(); Top 'astray'
     [Glide]::NewPage($true); [Glide]::Astray(); Top 'astray, none known'
     # The bar let up after a jump, and found again by a read at rest that has nothing else to say.
     New 64; Look 100 64 64; Look 110 64 64; Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; 'again'; [Glide]::Rests(144)`);
@@ -324,7 +326,7 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
   const said = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px).filter((p) => p.dy === undefined);
   assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['stands 64', 'slides away 64', 'gone 0', 'a wheel up 64', 'comes back 64', 'back 64', 'up by touch 64', 'none came 0', 'not again 0',
     'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'a torn copy 73', 'a few lines 73', 'a taller one 100', 'half way 65', 'past it 0', 'no bar to come back 0',
-    'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'once half way 64', 'put right 0', 'then up 64', 'torn 188', 'torn, asked 64', 'said gone 73', 'at rest, none -81', 'told near 0', 'told far 64',
+    'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'once half way 64', 'put right 0', 'then up 64', 'put right with a bar 61', 'torn 188', 'torn, asked 64', 'said gone 73', 'at rest, none -81', 'told near 0', 'told far 64',
     'half way in between 64', 'gone at the top 0', 'astray 73', 'astray, none known -81']);
   assert.ok(said.some((p) => p.top === 144) && said.some((p) => p.top === 80), 'and the overlay is told without waiting for the page to move');
 });
@@ -430,7 +432,7 @@ test('only the rows to check are asked for their words: on screen, or one screen
     $A = [System.Windows.Automation.AutomationElement]
     $asked = New-Object System.Collections.ArrayList; $moveBy = 0; $step = 0; $jumps = -1; $swapAt = 999
     $wordCache = 'words'
-    ${fn('Words')}
+    ${fn('Gecko')}${fn('Words')}
     ${fn('Near')}${fn('Matched')}${fn('Known')}
     function Scroller { 'the list' | Add-Member -PassThru NoteProperty Current (New-Object PSObject -Property @{ BoundingRectangle = (New-Object System.Windows.Rect 184, 144, 820, 560) }) }
     function Room { @(0, 5000) }; function PlaceBar { }
@@ -525,7 +527,8 @@ test('a read made on the way marks only rows whose place is sure: known, or foun
   const place = (start) => { const from = script.indexOf('    $at = PageAt $before (AnchorDy)\n', script.indexOf(start)); return script.slice(from, script.indexOf('    $rest = Resting\n', from)); };
   for (const [by, code] of [['u', place('    $sig = ((@($list)')], ['t', place('    $sig = (@($list)')]]) {
     const out = reader(`
-      ${fn('Matched')}${fn('Known')}${fn('Sure')}
+      ${fn('Gecko')}${fn('Matched')}${fn('Known')}${fn('Sure')}
+      $fname = 'firefox'
       function PageAt { $null }; function AnchorDy { 1 }
       $column = @(@{ x = 10 }); $torn = $false; $maybe = @{}; $probe = 'p'; $probeB = @{ X = 10; Y = 0 }; $probeT = ''
       function Row($n, $y) { @{ '${by}' = "row $n"; x = 10; y = $y } }
@@ -553,18 +556,26 @@ test('a read made on the way marks only rows whose place is sure: known, or foun
       Known @((Row 1 100), (Row 2 200), (Row 3 300), (Row 3 400)) 0
       Read @((Row 1 60), (Row 2 160), (Row 3 260), (Row 3 360)) @() 60
       ${code}
-      Said 'two alike'`.replace(/Known (.*?)(?=\n|;|$)/g, `Known $1 '${by}'`));
+      Said 'two alike'
+      # The torn one again, in Edge.
+      $fname = 'msedge'; $maybe = @{}
+      Known @((Row 1 100), (Row 2 200), (Row 3 300)) 0
+      Read @((Row 1 60), (Row 2 160), (Row 3 260)) @((Row 4 333), (Row 5 433)) 60
+      ${code}
+      Said 'Edge'`.replace(/Known (.*?)(?=\n|;|$)/g, `Known $1 '${by}'`));
     assert.deepEqual(out, ['torn -40 all|some 1,2,3', 'other -70 all|some 1,2,3', 'the same -70 all|some 1,2,3', 'twice -90 all 1,2,3,4,5',
-      by === 't' ? 'followed -200 all|some 5,4' : 'followed  all|some 5,4', 'two alike -40 all 1,2,3,3'], by);
+      by === 't' ? 'followed -200 all|some 5,4' : 'followed  all|some 5,4', 'two alike -40 all 1,2,3,3',
+      by === 't' ? 'Edge -40 all 1,2,3,4,5' : 'Edge -40 all|some 1,2,3'], `${by}: an inbox outside Firefox is placed as in 1.23.5`);
   }
 });
 
 test('a moving page that could not be placed is read again soon, a resting one after the usual pause', WINDOWS, () => {
   const lines = script.split('\n').filter((l) => l.includes('if ($null -eq $at) { $forceRead = $true'));
   assert.equal(lines.length, 2, 'the results and the inbox');
-  for (const line of lines) assert.deepEqual(reader(`foreach ($at in $null, 5) { foreach ($rest in $false, $true) { $pause = 300; $forceRead = $false
+  for (const [i, line] of lines.entries()) for (const browser of ['firefox', 'msedge']) assert.deepEqual(reader(`${fn('Gecko')}
+    $fname = '${browser}'; foreach ($at in $null, 5) { foreach ($rest in $false, $true) { $pause = 300; $forceRead = $false
     ${line}
-    "[$at] $rest $pause $forceRead" } }`), ['[] False 60 True', '[] True 300 True', '[5] False 300 False', '[5] True 300 False']);
+    "[$at] $rest $pause $forceRead" } }`), [`[] False ${i && browser === 'msedge' ? 300 : 60} True`, '[] True 300 True', '[5] False 300 False', '[5] True 300 False']);
 });
 
 test('the search box of a bar that ends higher up covers no result, whatever the browser says is there', WINDOWS, () => {
@@ -1071,7 +1082,7 @@ test('a read in the middle of a scroll comes sooner when what was read ahead run
 
 test('only a press on the scrollbar itself is followed: not one that selects text past the lower edge, nor where the bar is not known', WINDOWS, () => {
   const out = reader(`
-    ${fn('PlaceBar')}
+    ${fn('Gecko')}${fn('PlaceBar')}
     Add-Type -AssemblyName UIAutomationTypes, UIAutomationClient, WindowsBase
     $pull = [Wheel].GetMethod('Pull', [Reflection.BindingFlags]'NonPublic,Static', $null, @([bool], [SW+PT]), $null)
     function Press($what) { $was = [Console]::Out; $to = New-Object IO.StringWriter; [Console]::SetOut($to); foreach ($down in $true, $false) { [void]$pull.Invoke($null, @($down, $p)) }; [Console]::SetOut($was); "$what $(([regex]::Matches($to.ToString(), 'grab')).Count)" }

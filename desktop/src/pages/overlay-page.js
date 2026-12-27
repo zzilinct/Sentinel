@@ -621,8 +621,9 @@
   // three or four the marks lay a picture behind: at 1.5 px a ms half a row, and 12 of 14 such pictures of run 52034895320
   // had a scam mark beside an honest row. Edge does not do that. One place to change it: Infinity never hides them.
   var FAST = 1.5, fast = false;
+  function gecko() { return follows === 'firefox' || follows === 'librewolf'; }
   function setFast(v) {
-    var on = v > (fast ? FAST * 0.7 : FAST) && (follows === 'firefox' || follows === 'librewolf') && current.some(function (m) { return m.row; });
+    var on = v > (fast ? FAST * 0.7 : FAST) && gecko() && current.some(function (m) { return m.row; });
     if (on === fast) return;
     fast = on;
     marksEl.classList.toggle('is-fast', on);
@@ -808,6 +809,8 @@
     var list = (p && p.marks) || [];
     var fresh = !p || p.epoch !== epoch;
     var known = p && typeof p.p === 'number';
+    // In an inbox outside Firefox the marks are drawn for 25 ms on, as in 1.23.5.
+    if (list.length) model.lead(!gecko() && list[0].row ? 25 : 0);
     if (fresh) {
       epoch = p ? p.epoch : 0;
       base = known ? p.p : shiftY;

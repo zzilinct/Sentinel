@@ -158,6 +158,8 @@
         if (firefox === geckos(name)) return;
         firefox = !firefox; delay = DELAY; late = FIREFOX.late; jumps = Boolean(opts.jumps);
       },
+      /** How long before its time a frame is drawn for: LEAD, when nothing else is said. */
+      lead: function (ms) { lead = ms || LEAD; },
       wheel: function (t, px, within) {
         // The copies are behind the page: until they show it standing, it goes on from where the last notch sends it, not
         // from the last copy (a notch back the other way ends in a few frames, and the next came up 65 px short).

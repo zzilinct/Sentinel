@@ -141,6 +141,17 @@ test('the overlay follows each browser on its own curve', () => {
   assert.equal(at('firefox', 'msedge'), at('msedge'));
 });
 
+test('outside Firefox an inbox is drawn 5 ms less far ahead than results (as in 1.23.5)', () => {
+  const at = (browser, row, until) => {
+    const o = overlaySandbox();
+    o.send('overlay:watching', { browser });
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28, row }], ends: '11' });
+    return o.run(until, (t) => { if (t === 16) o.send('overlay:wheel', { delta: -480, t }); }).pop();
+  };
+  assert.ok(at('msedge', true, 96) > at('msedge', false, 96) + 5, `${at('msedge', true, 96)} and ${at('msedge', false, 96)}`);
+  assert.equal(at('firefox', true, 96), at('firefox', false, 96));
+});
+
 test('a page that scrolls without animation, or moves another distance, is learned from its own pixels', () => {
   const m = ScrollModel();
   const step = (notches, px, late) => (t) => px * notches.filter((n) => n + late <= t).length;
