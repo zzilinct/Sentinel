@@ -1615,8 +1615,8 @@ while ($true) {
     }
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
-    # Not placed: the marks on screen go on with the page, and it is read again, soon while it moves (as in an inbox).
-    if ($null -eq $at) { $forceRead = $true; if (-not $rest) { $pause = 60 } }
+    # Not placed: the marks on screen go on with the page, and it is read again, in Firefox soon while it moves (as in an inbox).
+    if ($null -eq $at) { $forceRead = $true; if (-not $rest -and (Gecko)) { $pause = 60 } }
     elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
       if ($rest) { [Glide]::Right($at) }

@@ -584,10 +584,10 @@ test('the list box is guessed only in Firefox, which names no scroller', WINDOWS
 test('a moving page that could not be placed is read again soon, a resting one after the usual pause', WINDOWS, () => {
   const lines = script.split('\n').filter((l) => l.includes('if ($null -eq $at) { $forceRead = $true'));
   assert.equal(lines.length, 2, 'the results and the inbox');
-  for (const [i, line] of lines.entries()) for (const browser of ['firefox', 'msedge']) assert.deepEqual(reader(`${fn('Gecko')}
+  for (const line of lines) for (const browser of ['firefox', 'msedge']) assert.deepEqual(reader(`${fn('Gecko')}
     $fname = '${browser}'; foreach ($at in $null, 5) { foreach ($rest in $false, $true) { $pause = 300; $forceRead = $false
     ${line}
-    "[$at] $rest $pause $forceRead" } }`), [`[] False ${i && browser === 'msedge' ? 300 : 60} True`, '[] True 300 True', '[5] False 300 False', '[5] True 300 False']);
+    "[$at] $rest $pause $forceRead" } }`), [`[] False ${browser === 'msedge' ? 300 : 60} True`, '[] True 300 True', '[5] False 300 False', '[5] True 300 False']);
 });
 
 test('the search box of a bar that ends higher up covers no result, whatever the browser says is there', WINDOWS, () => {
