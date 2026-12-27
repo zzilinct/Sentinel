@@ -386,7 +386,7 @@ public class Glide {
     if (rows < 0) told = -1;
     if (rows < 0 || rows < bar && jumped) return;
     if (!jumped) Hold(rows);
-    bool coming = up && rows >= was + 6;
+    bool coming = up && rows >= was + 3;   // the first picture of one: 4 rows in run 52028202167, and the next was told when it stood
     was = rows;
     int full = whole - atY;
     if (rows < full && (coming || rows >= full - 8)) rows = full;

@@ -783,8 +783,10 @@ test('a bar that slides back in counts as whole from its first picture, and goes
     See 24, 43, 54, 60, 58
     See 0, 0; Late
     [Glide]::NewPage($true)
-    See 24, 43`).filter((l) => !l.startsWith('{'));
-  assert.deepEqual(out, ['64 64', '64 64 64 64', '0', '64 64 64 64 64', '64 64', '0', '24 43'], 'nothing is guessed on a page whose bar has not been seen whole');
+    See 24, 43
+    # Told by the browser alone, and its first picture shows four rows.
+    [Glide]::NewPage($true); [Glide]::Whole(64); See 1, 4, 4`).filter((l) => !l.startsWith('{'));
+  assert.deepEqual(out, ['64 64', '64 64 64 64', '0', '64 64 64 64 64', '64 64', '0', '24 43', '1 64 64'], 'nothing is guessed on a page whose bar has not been seen whole');
 });
 
 test('the rows the search box stands in are never copied, and say nothing about the bar around them', WINDOWS, () => {
