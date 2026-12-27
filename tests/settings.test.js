@@ -105,12 +105,15 @@ return guardSays;`)();
   assert.equal(tone({ live: off.live }), 'warn');
   assert.equal(tone({ live: { supported: true, enabled: true, active: false, reason: 'Live hours for this week are used up' } }), 'warn', 'on, but not running, is not green');
   assert.deepEqual(says(off).slice(0, 2), ['off', 'You are not protected right now']);
-  // Free, from the server's own plan: no download protection (downloads.js never starts), and minutes that run out.
+  // Free, from the server's own plan: no download protection (downloads.js only compares), and minutes that run out.
   const plansFree = planFor({ plan: 'free' });
   assert.equal(plansFree.features.liveScanning, false, 'when Free gets download protection, the card may say so');
   const none = { active: false, reason: 'Download protection is part of Pro, Max and Ultimate' };
   const free = (over, used = 0) => ask({ ...on, downloads: none, ...over }, plansFree, used);
   assert.deepEqual(free({}).slice(0, 4), ['part', 'Sentinel is on, within the Free plan', 'It checks the sites you open for 15 minutes a week, and watches new programs. Download protection is not in this plan.', 'Manage']);
+  const comparing = { active: true, compareOnly: true, noList: false };
+  assert.equal(free({ downloads: comparing })[2], 'It checks the sites you open for 15 minutes a week, and watches new programs. It compares new downloads with a list of known harmful files. Download protection is not in this plan.');
+  assert.deepEqual(free({ downloads: { ...comparing, noList: true } }), free({}), 'without a list, nothing is claimed');
   const spent = ['warn', 'Sites are not being checked', "This week's 15 minutes of site checks are used. Sentinel is still watching new programs."];
   assert.deepEqual(free({}, 15).slice(0, 3), spent);
   assert.deepEqual(free({ live: { supported: true, enabled: true, active: false, reason: 'Live hours for this week are used up' } }).slice(0, 3), spent);

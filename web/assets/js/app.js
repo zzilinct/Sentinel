@@ -1060,13 +1060,14 @@
   }
 
   /** "Am I protected right now?", answered from what the Windows app says is running, never from what a plan includes. A plan
-   * only takes away: without download protection (Free) the answer is never "You are protected", names no downloads, says
+   * only takes away: without download protection (Free) the answer is never "You are protected", says new downloads are only compared, says
    * how long sites are checked for, and offers no switch that would refuse. usedFast is this week's fast minutes. */
   function guardSays(info, plan, usedFast) {
     if (!info) return ['unknown', 'The Sentinel app did not answer', 'It could not say what it is watching. Open Live protection to try again.', 'Open', '/app/protection'];
     const live = info.live || {};
     const downloads = plan.features.liveScanning;
     const weekly = plan.limits.fastMinutes;
+    const compares = !downloads && info.downloads && info.downloads.compareOnly && !info.downloads.noList;
     const watched = [downloads && info.downloads && info.downloads.active && 'new downloads', info.defense && info.defense.active && 'new programs'].filter(Boolean);
     const list = (words) => words.join(', ').replace(/, ([^,]*)$/, ' and $1');
     const also = list(watched);
@@ -1078,7 +1079,7 @@
       return ['warn', 'Live scanning is not running', `${live.reason.replace(/\.?$/, '.')}${also ? ` Sentinel is still watching ${also}.` : ''}`, 'See why', '/app/protection'];
     }
     if (!downloads && live.enabled && !missing.length) {
-      return ['part', 'Sentinel is on, within the Free plan', `It checks the sites you open for ${weekly} minutes a week${also ? `, and watches ${also}` : ''}. Download protection is not in this plan.`, 'Manage', '/app/protection'];
+      return ['part', 'Sentinel is on, within the Free plan', `It checks the sites you open for ${weekly} minutes a week${also ? `, and watches ${also}` : ''}.${compares ? ' It compares new downloads with a list of known harmful files.' : ''} Download protection is not in this plan.`, 'Manage', '/app/protection'];
     }
     if (live.enabled && !missing.length) return ['ok', 'You are protected', `Sentinel is watching ${list(['the sites you open', ...watched])}.`, 'Manage', '/app/protection'];
     if (live.enabled) return ['warn', `${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} off`, downloads ? `Sentinel is still watching ${list(['the sites you open', ...watched])}.` : `Sentinel still checks the sites you open, for ${weekly} minutes a week.`, 'Turn on', '/app/settings#protection'];
