@@ -1486,7 +1486,7 @@ test('nobody said the page can scroll: the marks wait for it to move, and then g
   });
   assert.equal(ys[3], 0, 'nothing is guessed');
   assert.ok(ys.every((y, i) => !i || y <= ys[i - 1]), 'and nothing turns back');
-  assert.ok(ys.every((y, i) => i < 6 || Math.abs(y - page(i * 16 + 25)) <= 4), 'on the page all the way');
+  assert.ok(ys.every((y, i) => i < 6 || Math.abs(y - page(i * 16 + 30)) <= 4), 'on the page all the way');
   assert.equal(ys[ys.length - 1], -400);
 });
 

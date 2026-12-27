@@ -10,17 +10,18 @@ const ScrollModel = require('../desktop/src/pages/scroll-model.js');
 const overlaySandbox = require('./overlay-sandbox');
 const { chromium, firefox, FRAME } = overlaySandbox;
 
-// A frame of the marks is on the screen this long after its time, as measured in runs 52027145400, 52029095870 and 52029110534.
-const SHOWN = 30;
+// A frame of the marks is on the screen SHOWN after its time. The page it then lies on is LATER further than its last picture
+// on this grid of 60 a second: the marks were that far behind in runs 52027145400, 52029095870 and 52029110534.
+const SHOWN = 30, LATER = 5;
 /** Runs a scroll; answers each frame's { t, drawn, page } with the page as it is when that frame shows. */
 function scroll(m, page, { notches = [], px = -100, look = 16, end = 1500, from = 0, watched = true, within, frame: FRAME = 1000 / 60 } = {}) {
-  const shown = (t) => page(Math.floor(t / FRAME) * FRAME);
+  const shown = (t, on = 0) => page(Math.floor((t - on) / FRAME) * FRAME + on);
   const due = notches.map((n) => [n + 1, () => m.wheel(from + n, px, within)]);
   let last = 0, going = false;
   for (let t = 5; watched && t < end; t += look) { const y = shown(t); if (y !== last || going) due.push([t + 3, () => m.sample(from + t, y)]); going = y !== last; last = y; }
   due.sort((a, b) => a[0] - b[0]);
   const rows = [];
-  for (let k = 0; k * FRAME < end; k++) { const t = k * FRAME; while (due.length && due[0][0] <= t) due.shift()[1](); rows.push({ t, drawn: m.at(from + t), page: shown(t + SHOWN) }); }
+  for (let k = 0; k * FRAME < end; k++) { const t = k * FRAME; while (due.length && due[0][0] <= t) due.shift()[1](); rows.push({ t, drawn: m.at(from + t), page: shown(t + SHOWN, LATER) }); }
   return rows;
 }
 const errors = (rows) => rows.map((r) => Math.abs(r.drawn - r.page)).filter((e, i) => e || rows[i].page !== (rows[i - 1] || rows[i]).page).sort((a, b) => a - b);
@@ -194,13 +195,13 @@ test('turning back: a copy made on the way down does not throw the marks up (run
 // A page 60 times a second that follows a pointer `late` ms after it, looked at every 31 ms; each copy is `old` ms behind
 // the screen, as measured in the drags of runs 51677008167 and 51677020618 (15 to 22 ms). pull(t): where the pointer is; page(y): where that puts the page.
 function pullAlong(m, pull, page, { end, held = end, late = 30, old = 16, x = () => 0 }) {
-  const events = [], rows = [], shown = (t) => Math.round(page(pull(Math.floor(t / FRAME) * FRAME - late), Math.floor(t / FRAME) * FRAME));
+  const events = [], rows = [], at = (t) => Math.round(page(pull(t - late), t)), shown = (t, on = 0) => at(Math.floor((t - on) / FRAME) * FRAME + on);
   for (let t = 0; t <= held; t += 8) events.push([t + 1, () => m.grab(t, x(t), Math.round(pull(t)))]);
   events.push([held + 2, () => m.release(held)]);
   let last = 0, going = false;
   for (let t = 5; t < end + 500; t += 31) { const y = shown(t - old); if (y !== last || going) events.push([t + 3, () => m.sample(t, y)]); going = y !== last; last = y; }
   events.sort((a, b) => a[0] - b[0]);
-  for (let t = 0; t < end + 500; t += FRAME) { while (events.length && events[0][0] <= t) events.shift()[1](); rows.push({ t, drawn: m.at(t), page: shown(t + SHOWN) }); }
+  for (let t = 0; t < end + 500; t += FRAME) { while (events.length && events[0][0] <= t) events.shift()[1](); rows.push({ t, drawn: m.at(t), page: shown(t + SHOWN, LATER) }); }
   return rows;
 }
 const hand = (t) => (t < 0 ? 0 : t > 1200 ? 120 : 60 * (1 - Math.cos(t / 1200 * Math.PI)));
