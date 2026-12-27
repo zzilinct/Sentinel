@@ -301,6 +301,10 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
     # The page zoomed out: the bar is no longer as tall as it was.
     New 64; Look 100 64 64; Look 110 64 64; [Glide]::Rests(130); Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; [Glide]::Up(); Top 'zoomed out'
     New 105; [Glide]::Rests(0); Look 500 0 0; Top 'at rest, none'
+    # A bar that hides at the first step down: the browser alone has told it, at rest, near and then far from there.
+    function Away { Look 330 0 64; Look 360 0 64; Look 390 0 64; Wait; Look 400 0 64; [Glide]::Up() }
+    New 64; Look 270 64 64; Look 300 0 64; [Glide]::Rests(144); Away; Top 'told near'
+    New 64; Look 100 64 64; Look 200 0 64; Look 300 0 64; [Glide]::Rests(144); Away; Top 'told far'
     # The bar let up after a jump, and found again by a read at rest that has nothing else to say.
     New 64; Look 100 64 64; Look 110 64 64; Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; 'again'; [Glide]::Rests(144)`);
   assert.equal(out.slice(out.indexOf('again') + 1).join(), '{"px":{"top":144}}', 'a bar found at rest is told at once');
@@ -308,7 +312,7 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
   const said = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px).filter((p) => p.dy === undefined);
   assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['stands 64', 'slides away 64', 'gone 0', 'a wheel up 64', 'comes back 64', 'back 64', 'up by touch 64', 'none came 0', 'not again 0',
     'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'a torn copy 73', 'a few lines 73', 'a taller one 100', 'half way 65', 'past it 0', 'no bar to come back 0',
-    'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'at rest, none -81']);
+    'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'at rest, none -81', 'told near 0', 'told far 64']);
   assert.ok(said.some((p) => p.top === 144) && said.some((p) => p.top === 80), 'and the overlay is told without waiting for the page to move');
 });
 
@@ -555,13 +559,25 @@ test('an inbox on the way is placed by two thirds of its messages, and only sure
     Eight; Read -30 @{ 7 = (Row 7 277); 8 = (Row 8 317) } @((Row 9 357))
     ${code}
     Said 'two behind'
-    # Together again, and the new one at its own place, which is not where it was: once is not enough.
-    Read -60 @{} @((Row 9 300))
+    # Together again: the new one was seen with the two behind, and by their picture it is where it stands now. One more, once.
+    Read -60 @{} @((Row 9 300), (Row 10 340))
     ${code}
     Said 'together'
-    Read -90 @{} @((Row 9 270))
+    # Seen again with a picture that is behind: it is put where the rest of the page is.
+    Read -90 @{ 7 = (Row 7 193); 8 = (Row 8 233) } @((Row 9 270), (Row 10 313))
     ${code}
-    Said 'twice'
+    Said 'twice'; "at $($list[-1].y)"
+    # Only one behind says nothing about the new one beside it, nor do two that are a whole row behind: it fits both.
+    Eight; Read -30 @{ 8 = (Row 8 317) } @((Row 9 357))
+    ${code}
+    Said 'one behind'; Read -60 @{} @((Row 9 300))
+    ${code}
+    Said 'once'
+    Eight; Read -30 @{ 7 = (Row 7 290); 8 = (Row 8 330) } @((Row 9 370))
+    ${code}
+    Said 'a row behind'; Read -60 @{} @((Row 9 300))
+    ${code}
+    Said 'once'
     # A row that holds another message by now: a new one. The words of one far away on this row: known there, not here.
     Eight; Read -30 @{ 2 = (Row 20 50); 5 = (Row 8 170) }
     ${code}
@@ -580,7 +596,8 @@ test('an inbox on the way is placed by two thirds of its messages, and only sure
     Said 'at rest'; $still = $false; $most = $false; Eight; Read -30 @{ 8 = (Row 8 317) }
     ${code}
     Said 'switched off'`);
-  assert.deepEqual(out, ['two behind [-30] 1,2,3,4,5,6 by el message 6', 'together [-60] 1,2,3,4,5,6,7,8 by el message 8', 'twice [-90] 1,2,3,4,5,6,7,8,9 by last',
+  assert.deepEqual(out, ['two behind [-30] 1,2,3,4,5,6 by el message 6', 'together [-60] 1,2,3,4,5,6,7,8,9 by el message 9', 'twice [-90] 1,2,3,4,5,6,9,10 by el message 10', 'at 310',
+    'one behind [-30] 1,2,3,4,5,6,7 by el message 7', 'once [-60] 1,2,3,4,5,6,7,8 by el message 8', 'a row behind [-30] 1,2,3,4,5,6 by el message 6', 'once [-60] 1,2,3,4,5,6,7,8 by el message 8',
     'other words [-30] 1,3,4,6,7,8 by last', 'five of eight [] 1,2,3,4,5,6,7,8 by last', 'off the grid [-30] 1,2,3,4,5,6,7,8 by el message 8', 'and again [-60] 1,2,3,4,5,6,7,8 by el message 8',
     'at rest [] 1,2,3,4,5,6,7,8 by last', 'switched off [] 1,2,3,4,5,6,7,8 by last']);
 });

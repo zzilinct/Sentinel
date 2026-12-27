@@ -351,7 +351,17 @@ public class Glide {
   // Told by the browser at rest: the bar ends here, or there is none on the screen (0).
   // Said at once: the read that found it says nothing where the results stand as before, and the first pixels of the next
   // scroll were not cut (2 pictures in run 52022376772, 1 in 52022415283).
-  public static void Rests(int bottom) { int was = Top; keep = headEnd = bottom; if (bottom > atY && bottom < stays) stays = bottom; lowAt = 0; headAt = Total; SayTop(was); }
+  // The same bar at rest with the page more than its height away stands or comes back: no header does. Not seen to stand by
+  // the pixels, it was not cut for at the turn of the wheel (runs 52028202167, 52029110534 and 52031798553).
+  static int restBar, restAt;
+  public static void Rests(int bottom) {
+    int was = Top; keep = headEnd = bottom; lowAt = 0; headAt = Total;
+    if (bottom > atY) {
+      if (bottom < stays || bottom == restBar && Math.Abs(Total - restAt) > bottom - atY) stays = bottom;
+      if (bottom != restBar) { restBar = bottom; restAt = Total; }
+    }
+    SayTop(was);
+  }
   static void Hold(int rows) {
     int row = atY + rows;
     // It stood twice at the same height, or as tall as the page's own header.
@@ -378,7 +388,7 @@ public class Glide {
   // Told at every read of a page at rest: a header that shrinks to a bar as the page leaves its top is no taller than that
   // when it is next asked.
   public static void Whole(int bottom) { whole = bottom; }
-  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
+  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; restBar = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
   // up: the page is on its way up, which is when a bar comes back. On the way down the first look at a bar is only the first
   // look: Google's header is 139 px at the page's top and a bar of 73 px from the first notch on.
   public static void Learn(int rows, bool jumped, bool up) {
@@ -927,7 +937,9 @@ function Matched($rows, $by = 't') {
 # The same where not all agree, for messages on the way. In nearly every read of a scrolling inbox in Firefox some rows are a
 # picture behind, or hold the words of the message that was there before (run 52023276344), and once a screen had passed
 # without a good read nothing could be placed until the page rested, 2.5 to 3 s. Two thirds of the known messages, and four at
-# least, have to say the same. What the others say counts for nothing (Sure).
+# least, have to say the same. What the others say counts for nothing (Sure), but where two or more of them say the same it is
+# the other picture: also, for the new messages that came with it.
+$also = @()
 function Most($rows) {
   $n = 0; $votes = @{}
   foreach ($it in $rows) {
@@ -937,8 +949,9 @@ function Most($rows) {
   }
   $best = $null; $c = 0
   foreach ($d in $votes.Keys) { $v = $votes[$d] + $votes[$d - 1] + $votes[$d + 1]; if ($v -gt $c -or ($v -eq $c -and $votes[$d] -gt $votes[$best])) { $best = $d; $c = $v } }
-  if ($c -ge 4 -and $c * 3 -ge $n * 2) { return $best }
-  return $null
+  if ($c -lt 4 -or $c * 3 -lt $n * 2) { return $null }
+  $script:also = @($votes.Keys | Where-Object { [Math]::Abs($_ - $best) -gt 1 -and [Math]::Abs($_ - $best) -le 100 -and $votes[$_] -ge 2 })
+  return $best
 }
 # The grid the sure messages stand on: a new one stands on it too, or it was read at another moment. Rows of unlike heights
 # make none, and their new ones wait for the page to rest.
@@ -962,9 +975,20 @@ function Sure($rows, $at, $by, $once, $grid) {
     $k = $it[$by].GetHashCode(); $y = [int]($it.y - $at); $o = $once[$k]
     if ($script:spots.ContainsKey("$k $y") -or $script:spots.ContainsKey("$k $($y - 1)") -or $script:spots.ContainsKey("$k $($y + 1)")) { $it }
     elseif ($grid -and $null -ne $script:known[$k] -and -not [double]::IsNaN($script:known[$k])) { $script:hid[$k] = $script:known[$k] }
-    elseif ($grid -and ($grid.step -eq 0 -or [Math]::Abs($y - $grid.first - $grid.step * [Math]::Round(($y - $grid.first) / $grid.step)) -gt 2)) { }
-    elseif ($o -and [Math]::Abs($o.y - $y) -le 1 -and [Math]::Abs($o.at - $at) -gt 2) { $it }
-    else { $script:maybe[$k] = @{ y = $y; at = $at } }
+    else {
+      # Which of the read's two pictures it came with, the grid says: it stands on it by one of them only.
+      $from = $at
+      if ($grid) {
+        if ($grid.step -eq 0) { continue }
+        $fit = @(@($at) + $script:also | Where-Object { $o1 = $it.y - $_ - $grid.first; [Math]::Abs($o1 - $grid.step * [Math]::Round($o1 / $grid.step)) -le 2 })
+        if ($fit.Count -ne 1) { continue }
+        $from = $fit[0]; $y = [int]($it.y - $from)
+      }
+      if ($o -and [Math]::Abs($o.y - $y) -le 1 -and [Math]::Abs($o.at - $from) -gt 2) {
+        if ($from -ne $at) { $script:at4[[int]($y + $at)] = $script:at4[$it.y]; $it.y = [int]($y + $at) }
+        $it
+      } else { $script:maybe[$k] = @{ y = $y; at = $from } }
+    }
   }
 }
 # What the next read is placed by: where each row stands on the page. One that is there twice says nothing about that, but
@@ -1689,10 +1713,12 @@ while ($true) {
     $at = PageAt $before (AnchorDy)
     if ($torn) { $at = $null }
     if ($null -eq $at) {
+      $also = @()
       if (-not $torn) { $at = Matched (@($list) + @($ahead)) }
       if ($null -eq $at -and $most -and -not (Resting)) { $at = Most (@($list) + @($ahead)) }
       if ($null -ne $at) {
         $once = $maybe; $maybe = @{}; $n = $list.Count + $ahead.Count; $grid = Grid (@($list) + @($ahead)) $at
+
         $list = @(Sure $list $at 't' $once $grid); $ahead = @(Sure $ahead $at 't' $once $grid)
         if ($list.Count + $ahead.Count -lt $n) { $sig += '|some' }
         # The message followed is one whose place is sure: the one meant, or the nearest to it.
