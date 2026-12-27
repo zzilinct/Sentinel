@@ -49,7 +49,7 @@ const lines = [];
 // The guard's own times of every step, written down only here: the app compiles this part away.
 const trace = path.join(out, 'trace.txt');
 process.env.RANSOM_TRACE = trace;
-const helper = { ...browsers, ransomListen: (x) => browsers.ransomListen(x && { ...x, code: `#define BENCH\n${process.env.GUARD_CS ? fs.readFileSync(process.env.GUARD_CS, 'utf8') : x.code}` }) };
+const helper = { ...browsers, ransomListen: (x) => browsers.ransomListen(x && { ...x, code: `#define BENCH\n${x.code}` }) };
 const g = guard.create({
   helper, store, me: 'C:\\none\\Sentinel.exe', log: (t) => { lines.push(t); say(`  log: ${t}`); },
   dirs: () => ({ watch: [docs, path.join(base, 'Pictures')], decoys: [docs, path.join(base, 'Pictures')] }),
@@ -109,7 +109,7 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   const mixed = [1, 2, 3, 4, 5, 6].map((r) => ({ mode: r % 3 === 2 ? 'noise-beside' : 'noise-over', wait: r > 3 ? 0 : 10, r, dir: seed(`mixed-${r}`), busy: seed(`busy-${r}`, 480) }));
   // At full speed beside a program writing hard, more often: where the time goes is not the same every time.
   const burst = [1, 2, 3, 4].flatMap((r) => ['noise-over', 'noise-rename', 'rename-noise', 'noise-beside'].map((mode) => ({ mode, wait: 0, r, dir: seed(`burst-${mode}-${r}`), busy: seed(`burst-busy-${mode}-${r}`, 480) })));
-  const stray = Array.from({ length: 63 }, (_, i) => ({ mode: ['noise-over', 'noise-rename', 'noise-beside'][i % 3], wait: 0, r: i + 1, k: i % 9 + 1, one: seed(`stray-one-${i}`, i % 9 < 6 ? 1 : 2), dir: seed(`stray-${i}`), busy: seed(`stray-busy-${i}`, 480) }));
+  const stray = Array.from({ length: 9 }, (_, i) => ({ mode: ['noise-over', 'noise-rename', 'noise-beside'][i % 3], wait: 0, r: i + 1, one: seed(`stray-one-${i}`, i < 6 ? 1 : 2), dir: seed(`stray-${i}`), busy: seed(`stray-busy-${i}`, 480) }));
   const beside = ['keep', 'read', 'sync'].flatMap((other) => ['noise-over', 'noise-rename', 'noise-beside'].map((mode) => ({ other, mode, wait: 200 })))
     .map((x, i) => ({ ...x, r: i + 1, dir: seed(`beside-${i}`), busy: x.other === 'sync' ? seed(`beside-busy-${i}`, 480) : null }));
   const own = seed('own', 60);
@@ -146,7 +146,6 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   }
   const mode = (m, d) => () => { const r = run(tool, [m, d]); return r.status ? `exit ${r.status}` : ''; };
   const ok = (r, max = 0) => (r.status > max || r.status === null ? `exit ${r.status}` : '');
-  if (!process.env.LOOP) {
   await ordinary('photo-export', `${FILES} files, every photo saved again in place`, mode('photos', work.photos));
   await ordinary('cloud-sync', `${FILES} files, each new version put in place of the old one`, mode('sync', work.sync));
   await ordinary('office-saves', `${FILES} documents saved the way Word does`, mode('office', work.office));
@@ -162,7 +161,6 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   await ordinary('clean-up', `${FILES} files deleted`, mode('delete', work.delete));
   await ordinary('compress-folder', 'Windows compresses the folder (compact)', () => ok(run('compact', ['/c', '/s:' + work.compact, '/i', '/q'])));
   await ordinary('npm-install', 'npm installs two large packages', () => { const d = path.join(docs, 'project'); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'package.json'), '{}'); return ok(run('cmd', ['/c', 'npm', 'install', '--no-audit', '--no-fund', 'typescript', 'date-fns'], { cwd: d })); });
-  }
 
   async function caught({ mode: m, wait, r, dir, busy }, exe, other, by) {
     asked.length = 0;
@@ -196,8 +194,8 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
     return row;
   }
   const rows = [];
-  for (const x of []) rows.push(await caught(x, copy(`stranger-${rows.length}.exe`)));
-  for (const [m, wait] of []) {
+  for (const x of rounds) rows.push(await caught(x, copy(`stranger-${rows.length}.exe`)));
+  for (const [m, wait] of styles) {
     const of = rows.filter((x) => x.mode === m && x.wait === wait);
     check(`caught-${m}-${wait}`, of.every((x) => x.right && x.still), `${of.filter((x) => x.right).length} of ${of.length} paused or named; files changed first: ${of.map((x) => x.changed).join(', ')} of ${FILES}`);
   }
@@ -214,7 +212,7 @@ spawn('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', pa
   const strays = [];
   for (const x of stray) {
     const one = copy('stranger-one.exe');
-    if (x.k < 4) run(one, ['noise-over', x.one]); else setTimeout(() => spawn(one, ['noise-over', x.one, '1000'], { stdio: 'ignore' }), x.k < 7 ? 1000 : 0);
+    if (x.r < 4) run(one, ['noise-over', x.one]); else setTimeout(() => spawn(one, ['noise-over', x.one, '1000'], { stdio: 'ignore' }), x.r < 7 ? 1000 : 0);
     strays.push(await caught(x, copy(`stranger-o${x.r}.exe`), copy('syncer.exe')));
   }
   check('stray', strays.every((x) => x.right && x.still && !x.others.length), `one stray file or two, then the rest at full speed beside a busy program: the right one ${strays.filter((x) => x.right && !x.others.length).length} of ${strays.length}; files changed first: ${strays.map((x) => x.changed).join(', ')}`);
