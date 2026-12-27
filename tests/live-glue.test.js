@@ -542,6 +542,14 @@ test('a read made on the way marks only rows whose place is sure: known, or foun
   }
 });
 
+test('a moving inbox that could not be placed is read again soon, a resting one after the usual pause', WINDOWS, () => {
+  const line = script.split('\n').find((l) => l.includes('if ($null -eq $at) { $forceRead = $true; '));
+  assert.ok(line);
+  assert.deepEqual(reader(`foreach ($at in $null, 5) { foreach ($rest in $false, $true) { $pause = 300; $forceRead = $false
+    ${line}
+    "[$at] $rest $pause $forceRead" } }`), ['[] False 60 True', '[] True 300 True', '[5] False 300 False', '[5] True 300 False']);
+});
+
 test('the search box of a bar that ends higher up covers no result, whatever the browser says is there', WINDOWS, () => {
   const covered = fn('Covered').replace('$A::FromPoint(', '(FromPoint ').replace(/\[System\.Windows\.Automation\.Automation\]::Compare\(([^)]*)\)/g, '($1 -join "," | ForEach-Object { $z = $_ -split ","; $z[0] -eq $z[1] })').replace(/\[Glide\]::Top/g, '$edge');
   const out = reader(`

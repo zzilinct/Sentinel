@@ -1677,7 +1677,9 @@ while ($true) {
     if ($torn) { $at = $null }
     $rest = Resting
     $wasOwed = $owed; $owed = -not $rest
-    if ($null -eq $at) { $forceRead = $true }
+    # Not placed: again soon, not after the usual pause, or a fast scroll is over before the next try. Without this Edge's inbox
+    # had no mark for 1.0 and 1.1 s of a fast burst (runs 52041183490 and 52041196457).
+    if ($null -eq $at) { $forceRead = $true; if (-not $rest) { $pause = 60 } }
     elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
       if ($rest) { [Glide]::Right($at) }
