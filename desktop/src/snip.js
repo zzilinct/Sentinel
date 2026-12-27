@@ -59,7 +59,7 @@ function linkFinding(url, from, v, why) {
   if (badge === 'red') return { level: 'danger', kind: 'link', title: `${where} a dangerous site: ${v.host || host}`, detail: reason || 'Flagged by Sentinel.' };
   if (badge === 'orange') return { level: 'warn', kind: 'link', title: `${where} a risky site: ${v.host || host}`, detail: reason || 'Flagged by Sentinel.' };
   if (badge === 'yellow') return { level: 'info', kind: 'link', title: `${where} ${v.host || host}`, detail: reason || 'Nothing clear either way.' };
-  return { level: 'safe', kind: 'link', title: `${where} ${v.host || host}`, detail: 'Sentinel found nothing wrong with this link.' };
+  return { level: 'safe', kind: 'link', title: `${where} ${v.host || host}`, detail: 'Sentinel checked its address and found nothing wrong. It did not open the page.' };
 }
 
 /**

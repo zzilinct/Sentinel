@@ -91,7 +91,9 @@ function summarize(v, extra = {}) {
     overall: v.overall,
     reasons: (v.reasons || []).slice(0, 5).map((r) => ({ threat: r.threat, text: r.text, plain: r.plain })),
     known: Boolean(v.knowledge && v.knowledge.known),
-    discounted: Boolean(v.knowledge && v.knowledge.discountApplied),
+    discounted: Boolean(v.knowledge && v.knowledge.discountApplied && v.knowledge.feeds.ready),
+    researched: v.researched,
+    pageOpened: v.pageOpened,
     checks: { total: v.checklist.total, failed: v.checklist.failed, warned: v.checklist.warned, passed: v.checklist.passed, skipped: v.checklist.skipped || 0 }
   };
 }

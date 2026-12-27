@@ -7,6 +7,7 @@
  * A match is evidence. No match anywhere is also information: it lowers the odds
  * that the site is a scam, which the engine applies as a discount.
  */
+const config = require('../../config');
 const { db, now } = require('../db');
 const safeBrowsing = require('./safebrowsing');
 const feeds = require('./feeds');
@@ -27,6 +28,7 @@ const q = {
     COUNT(DISTINCT r.user_id) AS n FROM reports r JOIN users u ON u.id = r.user_id
     WHERE r.host = ? AND r.category != 'false_alarm' AND u.email_verified_at IS NOT NULL
       AND u.created_at <= ? GROUP BY threat`),
+  anyReport: db.prepare('SELECT 1 FROM reports LIMIT 1'),
   sources: db.prepare("SELECT source, entries FROM feed_status WHERE ok = 1 AND substr(source, 1, 1) != '_'")
 };
 
@@ -48,12 +50,16 @@ const SOURCE_NAMES = {
 let sourcesCache = { at: 0, names: [] };
 function checkedSources() {
   if (Date.now() - sourcesCache.at < 60_000) return sourcesCache.names;
-  const names = ['Sentinel threat database', 'Sentinel community reports'];
+  const names = ['Sentinel threat database'];
   for (const row of q.sources.all()) names.push(SOURCE_NAMES[row.source] || row.source);
   if (safeBrowsing.enabled()) names.push('Google Safe Browsing');
   sourcesCache = { at: Date.now(), names: [...new Set(names)] };
   return sourcesCache.names;
 }
+
+// Reports are shared only on the hosted service. In the desktop app they stay on the computer, so there is no community
+// to have asked; nor is there one while nobody has reported anything.
+const hasCommunity = () => !config.deviceAccounts && Boolean(q.anyReport.get());
 
 /**
  * @param {object} p parsed URL from url.analyze
@@ -117,9 +123,11 @@ async function lookup(p, { useSafeBrowsing = true } = {}) {
   }
 
   let unreached = null;
+  const covers = feeds.covers();
   if (useSafeBrowsing) {
     const gsb = await safeBrowsing.lookup(p.url);
     if (gsb.error) unreached = 'Google Safe Browsing';
+    else if (!gsb.skipped) covers.scam = covers.malware = true;
     if (gsb.hit) {
       const threat = /MALWARE|UNWANTED|HARMFUL/.test(gsb.threatType) ? 'malware' : 'scam';
       add('google_safe_browsing', threat, gsb.threatType.toLowerCase());
@@ -127,6 +135,7 @@ async function lookup(p, { useSafeBrowsing = true } = {}) {
   }
 
   const trusted = !matches.length && verified;
+  const community = hasCommunity();
   // Exposed so scoring can skip the unknown-site discount for uploaded pages.
   return {
     known: matches.some((m) => m.strength === 'confirmed'),
@@ -136,7 +145,10 @@ async function lookup(p, { useSafeBrowsing = true } = {}) {
     matches: dedupe(matches),
     reports,
     reportCounts,
-    sources: checkedSources(),
+    // What there was to look in: whether any reports are shared, and which threats the loaded lists cover.
+    community,
+    covers,
+    sources: community ? [...checkedSources(), SOURCE_NAMES.community] : checkedSources(),
     feeds: feeds.readiness(),
     unreached
   };

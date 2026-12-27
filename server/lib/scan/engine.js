@@ -28,7 +28,7 @@ const mySites = require('./mysites');
 const { scanFile, MAX_FILE_BYTES } = require('./filescan');
 const { analyzeEmail, markHost, ATTACHMENT_LIMIT, NAME_LIMIT } = require('./email');
 const { THREATS, LABELS, FILE_LABELS, SEVERITY, score, evidenceFrom, trustedChecks, tallyOf, reasonsOf: checkReasons } = require('./verdict');
-const { plainFor, cluesOf, withPlain, researchGaps, listGaps, noResearchHere, unreadableFile, coverage } = require('./plain');
+const { plainFor, cluesOf, withPlain, researchGaps, listGaps, noResearchHere, unreadableFile, pageOpened, coverage } = require('./plain');
 
 // Each reason also in the plain words a person reads (plain.js), for the tip beside a mark; `text` stays the detail.
 // Here, not in verdict.js, so the website's in-browser check does not carry every sentence.
@@ -155,6 +155,8 @@ async function coreScan(p, { research: wanted, budgetMs, hint, onStage = () => {
       host: p.host,
       domain: p.registrable,
       researched: Boolean(ctx.research),
+      // Researched is not opened: the app asks the registry and DNS about a site and never opens its page.
+      pageOpened: pageOpened(ctx.research),
       researchSkipReason: ctx.research ? null : ctx.researchSkipReason,
       threats,
       knowledge: {
@@ -179,7 +181,7 @@ async function coreScan(p, { research: wanted, budgetMs, hint, onStage = () => {
       // One test for "this research finished": what is kept and what the person is told cannot drift apart.
       gaps: [...researchGaps(ctx.research), ...(fileReport?.archive?.complete === false ? [unreadableFile()] : [])]
     };
-    if (!result.gaps.length) cacheSet(key, result);
+    if (result.gaps.every((g) => g.byDesign)) cacheSet(key, result);
     return result;
   })();
 
@@ -216,7 +218,7 @@ function summarizeResearch(r) {
     reachable: Boolean(http.ok),
     status: http.status || null,
     finalUrl: http.finalUrl || null,
-    redirects: Math.max(0, (http.chain || []).length - 1),
+    redirects: http.ok ? Math.max(0, (http.chain || []).length - 1) : null,
     certificateIssuer: http.tls && http.tls.issuer ? http.tls.issuer : null,
     pageTitle: http.page ? http.page.title : null,
     cached: Boolean(r.cached)
@@ -273,6 +275,7 @@ function shape(core, { threats: visible, userId, mode, detail = 'full', planId, 
     plan: planId,
     override,
     researched: core.researched,
+    pageOpened: core.pageOpened,
     researchSkipReason: core.researchSkipReason || null,
     threats,
     overall: { level: worst.level, badge: worst.badge, label: worst.label },
@@ -391,9 +394,11 @@ async function scanEmail(mail, opts = {}) {
   }
   const linkCheck = (t, title) => {
     const w = worstLink[t];
+    // The sender's own site is no link: with no links in the message, nothing is known about where they lead.
+    const looked = t === 'scam' ? linkVerdicts.length : analysis.links.length;
     if (!w || SEVERITY[w.threat.level] < SEVERITY.suspicious) return { id: `EL-${t}`, group: 'Email links', threat: t, title,
-      status: incomplete || !linkVerdicts.length ? 'skip' : 'pass', points: 0,
-      detail: incomplete ? `${linkVerdicts.length - failedLinks} address(es) checked; ${failedLinks} failed${analysis.linksTruncated ? '; additional links exceed the 60-link limit' : ''}` : `${linkVerdicts.length} address(es) checked` };
+      status: incomplete || !looked ? 'skip' : 'pass', points: 0,
+      detail: !looked ? 'No links' : incomplete ? `${linkVerdicts.length - failedLinks} address(es) checked; ${failedLinks} failed${analysis.linksTruncated ? '; additional links exceed the 60-link limit' : ''}` : `${linkVerdicts.length} address(es) checked` };
     if (w.threat.level === 'confirmed') evidence[t] = `${w.v.host}: ${w.threat.evidence || w.threat.label}`;
     return { id: `EL-${t}`, group: 'Email links', threat: t, title, status: 'fail', points: Math.round(w.threat.score * 0.8), detail: `${w.v.host}: ${w.threat.label}`, marks: markHost(mail, w.v.host) };
   };
@@ -421,7 +426,8 @@ async function scanEmail(mail, opts = {}) {
     text: analysis.linksTruncated ? 'every link, because the email has more than Sentinel checks at once' : `${failedLinks} of its links, because the check did not finish` }] : []),
     ...(analysis.attachmentsTruncated ? [{ what: 'attachments', retry: false, text: `attachment names after the first ${ATTACHMENT_LIMIT}` }] : []),
     ...(analysis.attachmentNamesShortened ? [{ what: 'filenames', retry: false, text: `the middle of attachment names longer than ${NAME_LIMIT} characters` }] : []),
-    ...linkVerdicts.flatMap((v) => (v.ok ? v.coverage.missing : []))];
+    ...linkVerdicts.flatMap((v) => (v.ok ? v.coverage.missing : [])).flatMap((g) => (!g.byDesign ? [g]
+      : analysis.links.length ? [{ ...g, text: 'the pages its links lead to, because Sentinel does not open sites from this computer' }] : []))];
 
   if (opts.record && opts.userId) record(opts.userId, 'email',`${analysis.sender.address || 'unknown sender'}: ${String(mail.subject || '').slice(0, 80)}`, opts.mode || 'manual', shown);
 
