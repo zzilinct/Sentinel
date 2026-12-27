@@ -7,8 +7,8 @@
  * Choosing it starts Sentinel.exe with --scan-file=<the file>; a Sentinel already running gets that as a second
  * instance, and the app's Virus & malware scan checks the file with the scanner on this computer.
  * Signed out, there is no account to scan with: the file is checked by the on-device file scanner (the one download
- * protection uses) and the verdict shown in a small window of its own (pages/filescan.html). Nothing about the file
- * leaves the computer then.
+ * protection uses), compared with the list of known harmful files the app keeps here, and the verdict shown in a small
+ * window of its own (pages/filescan.html). Nothing about the file leaves the computer then.
  */
 const path = require('path');
 const { execFile } = require('child_process');
@@ -42,6 +42,24 @@ async function register(exe) {
 function unregister() { return reg(['delete', KEY, '/f']); }
 
 /**
+ * Check a file here: download protection's checks, and its question to the list of known harmful files, signed in or
+ * not. Signed out, only the app's own server on this computer is asked (as this computer, like background protection);
+ * with another server set, nothing is asked. Resolves { size, report, summary, asked }.
+ */
+async function look(file, { signedIn, embedded, api, systemScan }) {
+  const fs = require('fs');
+  const downloads = require('./downloads');
+  let size = 0;
+  try {
+    const stat = await fs.promises.stat(file);
+    size = stat.size;
+    if (!stat.isFile()) throw new Error('not a file');
+    const sha256 = await downloads.hashStream(file);
+    return { size, ...await downloads.assess(file, stat, sha256, { api: signedIn || embedded ? api : null, embedded, systemScan }) };
+  } catch (failure) { return { size, report: null, summary: downloads.summarize(null, null, { failure }), asked: false }; }
+}
+
+/**
  * What the small result window shows for a file checked on this computer: its name (never its folder), the verdict in
  * download protection's words (downloads.summarize), and up to four things found when it is not clean. Only "No threats
  * found" is green; why says what stands between a file and that answer.
@@ -63,4 +81,4 @@ function offlineResult(file, size, summary, report) {
   };
 }
 
-module.exports = { KEY, LABEL, command, fileFrom, register, unregister, offlineResult };
+module.exports = { KEY, LABEL, command, fileFrom, register, unregister, look, offlineResult };

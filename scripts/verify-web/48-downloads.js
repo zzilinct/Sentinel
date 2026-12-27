@@ -113,10 +113,10 @@ async function checkDownloads() {
     const lum = (rgb) => { const [r, g, b] = rgb.match(/[\d.]+/g).slice(0, 3).map((v) => { const c = v / 255; return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
     const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
     const pages = {
-      part: { name: 'ZoomInstallerFull.exe', size: '197132288', badge: 'part', label: 'Partly checked', why: by(LONG).reason, account: '1', asked: '1' },
-      none: { name: 'Budget.xlsx', size: '0', badge: 'none', label: 'Not checked', why: by('Budget.xlsx').reason, account: '', asked: '' },
-      empty: { name: 'Empty notes.txt', size: '0', badge: 'none', label: 'Empty file', why: 'There is nothing in this file to check.', account: '', asked: '' },
-      signedout: { name: 'ZoomInstallerFull.exe', size: '197132288', badge: 'part', label: 'Partly checked', why: by(LONG).reason, account: '', asked: '' }
+      part: { name: 'ZoomInstallerFull.exe', size: '197132288', badge: 'part', label: 'Partly checked', why: by(LONG).reason, asked: '1' },
+      none: { name: 'Budget.xlsx', size: '0', badge: 'none', label: 'Not checked', why: by('Budget.xlsx').reason, asked: '' },
+      empty: { name: 'Empty notes.txt', size: '0', badge: 'none', label: 'Empty file', why: 'There is nothing in this file to check.', asked: '' },
+      nolist: { name: 'ZoomInstallerFull.exe', size: '197132288', badge: 'part', label: 'Partly checked', why: by(LONG).reason, asked: '' }
     };
     await browser.send('Emulation.setDeviceMetricsOverride', { width: 460, height: 420, deviceScaleFactor: 1, mobile: false }, s);
     await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: 'window.sentinelDesktop = { menuResultAction: async () => ({}), cardFit: async () => ({}) };' }, s);
@@ -132,8 +132,8 @@ async function checkDownloads() {
         const chosen = await evalIn(browser, s, 'document.documentElement.dataset.theme');
         result(`downloads: the theme chosen in the app wins over Windows (${state}, ${theme})`, chosen !== theme, chosen);
       }
-      const seen = await evalIn(browser, s, "({ label: document.getElementById('label').textContent, lead: document.getElementById('lead').textContent, where: document.getElementById('where').textContent, signin: document.getElementById('signin').hidden, deeper: document.getElementById('deeper').hidden })");
-      result(`downloads: the right-click answer for ${state} is plain`, seen.label === query.label && seen.lead === query.why && !/nothing harmful/.test(seen.lead) && seen.signin === (query.badge === 'none' || query.account === '1') && seen.deeper === seen.signin && (query.asked ? /fingerprint/.test(seen.where) : /Nothing about the file left this computer/.test(seen.where)), seen);
+      const seen = await evalIn(browser, s, "({ label: document.getElementById('label').textContent, lead: document.getElementById('lead').textContent, where: document.getElementById('where').textContent, buttons: document.querySelectorAll('button').length })");
+      result(`downloads: the right-click answer for ${state} is plain`, seen.label === query.label && seen.lead === query.why && !/nothing harmful/.test(seen.lead) && seen.buttons === 1 && (query.asked ? /fingerprint/.test(seen.where) : /Nothing about the file left this computer/.test(seen.where)), seen);
     }
   } finally {
     await close();
