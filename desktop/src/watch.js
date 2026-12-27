@@ -735,12 +735,16 @@ $wordCache.AutomationElementMode = [System.Windows.Automation.AutomationElementM
 # thrown away, so a long scroll had no marks for up to 3.2 s (runs 52018150648 and 52020374971). The places are all of the one
 # moment they were asked at, and the page's place then is told by the rows known already (Matched). went: how far the last row
 # had gone since. One that goes another way than the row before it, by a third of the page, was taken for another message.
+# In Firefox only. Edge says it a few times a second: there a read is dropped at the first row that has moved, and the next,
+# begun just after, has time to end. Read to the end, no read of a fast burst counted, and its inbox had no mark for 1.1 s
+# (runs 52034908077, 52041183490, 52041196457 and 52044309367).
 $torn = $false; $went = 0
 function Words($row, $b) {
   try {
     $c = $row.GetUpdatedCache($wordCache); $n = $c.GetCachedPropertyValue($A::BoundingRectangleProperty)
     $far = $n.Y - $b.Y
-    if ([Math]::Abs($n.X - $b.X) -gt 1 -or [Math]::Abs($far - $script:went) -gt $r.Height / 3) { $script:torn = $true; return '' }
+    $gone = if ($fname -match '^(firefox|librewolf)$') { [Math]::Abs($far - $script:went) -gt $r.Height / 3 } else { [Math]::Abs($far) -gt 1 }
+    if ($gone -or [Math]::Abs($n.X - $b.X) -gt 1) { $script:torn = $true; return '' }
     $script:went = $far
     return [string]$c.GetCachedPropertyValue($A::NameProperty)
   } catch { $script:torn = $true; return '' }

@@ -439,7 +439,11 @@ test('only the rows to check are asked for their words: on screen, or one screen
     # The next reads, with the list on its way: 80 px further on when the places are asked, and 5 more at every row after that.
     Known (@($list) + @($ahead)) 0
     function Again { $script:asked.Clear(); $script:moveBy = 0; $script:lastDy = 0 }
-    $rows = Rows -80; $step = -5; Again
+    # Edge drops such a read at the first row that has moved.
+    $rows = Rows -80; $step = -5; $fname = 'msedge'; Again
+    ${loops}
+    "$($asked.Count) $torn"
+    $fname = 'firefox'; Again
     ${loops}
     "$($asked.Count) $torn $(Matched (@($list) + @($ahead)))"
     $jumps = 70; Again
@@ -452,7 +456,7 @@ test('only the rows to check are asked for their words: on screen, or one screen
     foreach ($q in $rows) { if ($q.i -ge 66) { $q.at = New-Object System.Windows.Rect $q.at.X, ($q.at.Y - 16), 800, 40 } }
     ${loops}
     "$torn [$(Matched (@($list) + @($ahead)))]"`);
-  assert.deepEqual(out, ['14 28 46-87 42 False', '43 False -80', 'True', '43 True', 'False []'],
+  assert.deepEqual(out, ['14 28 46-87 42 False', '1 True', '43 False -80', 'True', '43 True', 'False []'],
     '14 in view and 14 each way of 210; a list on its way is placed by its messages; a row given another message, messages changed halfway, and places of two moments are not');
   assert.doesNotMatch(script, /\$rowCache\.Add\(\$A::NameProperty\)/);
   assert.match(script, /if \(\$torn\) \{ \$at = \$null \}\n/, 'and such a read is not used');
