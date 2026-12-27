@@ -141,6 +141,28 @@ test('the overlay follows each browser on its own curve', () => {
   assert.equal(at('firefox', 'msedge'), at('msedge'));
 });
 
+test('an inbox outside Firefox takes half of each scroll into its notch, the first and a far one too (as in 1.23.5)', () => {
+  const learned = (browser, row) => {
+    const o = overlaySandbox({ trace: true });
+    let from = 0, end = 0;
+    o.send('overlay:watching', { browser });
+    o.send('overlay:page', { host: 'a.example', search: !row });
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28, row }], ends: '11' });
+    return [-120, -200, -200, -200].map((px) => {
+      const start = from += 2000, page = chromium([start], px, 34), at = end;
+      let last = 0;
+      o.run(start + 1000, (t) => {
+        if (t >= start && t < start + 16) o.send('overlay:wheel', { delta: -120, t: start });
+        if (t > start && page(t) !== last) { o.send('overlay:px', { dy: page(t) - last, p: at + page(t), t }); last = page(t); }
+      });
+      end += last;
+      return Number(o.log.filter((l) => l.startsWith('W ')).pop().split(' ')[3]);
+    });
+  };
+  assert.deepEqual(learned('msedge', true), [100, 110, 155, 178]);
+  assert.deepEqual(learned('msedge', false), [100, 120, 120, 200]);
+});
+
 test('outside Firefox an inbox is drawn 5 ms less far ahead than results (as in 1.23.5)', () => {
   const at = (browser, row, until) => {
     const o = overlaySandbox();

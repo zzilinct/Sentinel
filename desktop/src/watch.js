@@ -96,6 +96,8 @@ public static class SW {
   // another program's window, a notification) stays above the overlay. Does nothing when it is already above.
   // A press of a mouse button lifts the browser over the overlay, and the reader comes by here once a round: the marks were
   // gone for 31 to 527 ms at the start of every drag of the scrollbar. So the look at the pixels asks again (Again).
+  // Lifts: not in an inbox outside Firefox, which is followed as in 1.23.5.
+  public static volatile bool Lifts = true;
   static IntPtr lastOverlay, lastBrowser;
   public static void Again() { Above(lastOverlay, lastBrowser); }
   public static bool Above(IntPtr overlay, IntPtr browser) {
@@ -107,7 +109,7 @@ public static class SW {
     // Below a topmost window would make the overlay topmost too: then it goes to the top of the ordinary windows.
     IntPtr after = (prev == IntPtr.Zero || (GetWindowLong(prev, -20) & 0x8) != 0) ? IntPtr.Zero : prev;
     // 0x4000: asked, not waited for. The overlay's own program may be busy, and the pixels are looked at by this thread.
-    return SetWindowPos(overlay, after, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200 | 0x4000);
+    return SetWindowPos(overlay, after, 0, 0, 0, 0, 0x1 | 0x2 | 0x10 | 0x200 | (Lifts ? 0x4000u : 0u));
   }
   // Where the pointer is, in the same screen pixels UI Automation uses (hover a link: the link under it).
   [StructLayout(LayoutKind.Sequential)] public struct PT { public int X; public int Y; }
@@ -708,7 +710,7 @@ public class Glide {
         bool woken = Environment.TickCount - Until <= 0;
         if (woken && !fast) { timeBeginPeriod(1); fast = true; }
         if (!woken && fast) { timeEndPeriod(1); fast = false; }
-        if (woken) SW.Again();
+        if (woken && SW.Lifts) SW.Again();
         long t0 = clock.ElapsedMilliseconds;
         // Another place for the box: a new bitmap, which has nothing in it. What was seen goes on: a page that jumped at that
         // moment was taken for one that had stood there all along (Page Down 0.9 s after another, runs 51680939978 and
@@ -1440,6 +1442,7 @@ while ($true) {
   $payKind = if ($title -match $payCrypto) { 'crypto' } elseif ($title -match $payGift -and $title -notmatch $payNotGift) { 'gift' } else { '' }
   $key = $fname + '|' + $url + '|' + $pay + '|' + $payKind
   if ($key -ne $last) {
+    [SW]::Lifts = (Gecko) -or $url -notmatch $mail
     $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $ready = $null; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); $hidden = @{}; $known = @{}; $maybe = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
     Write-Output (@{ browser = $fname; url = $url; private = [bool]$isPrivate; search = [bool]($url -match $search); pay = $pay; paykind = $payKind } | ConvertTo-Json -Compress)
   }

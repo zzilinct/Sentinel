@@ -983,7 +983,7 @@ test('a read at rest puts the count right, one in mid scroll does not, and nothi
     $sw = [Diagnostics.Stopwatch]::StartNew(); $r = New-Object PSObject -Property @{ X = 0; Y = 80; Left = 0; Right = 1000; Top = 80; Bottom = 680; Width = 1000; Height = 600 }
     $list = New-Object System.Collections.ArrayList; $ahead = @(); $column = @(); $top = 80; $box = $null; $fb = $null; $torn = $false; $url = 'x'; $room = $null
     function PageAt { -300 }; function AnchorDy { 0 }; function Resting { $standing }; function SameAgain { }
-    ${fn('Ahead')}${fn('Known')}
+    ${fn('Ahead')}${fn('Known')}${fn('Gecko')}
     ${run(results)}
     ${run(mail)}
     function Reset {
@@ -991,13 +991,16 @@ test('a read at rest puts the count right, one in mid scroll does not, and nothi
       foreach ($n in 'scrollEl', 'barEl', 'boxEl') { Set-Variable $n 'the old one' -Scope Script }
       $script:barTries = 3; $script:banded = $true; [Glide]::Whole(500); [Wheel]::Over(1, 1, 1, 1)
     }
+    foreach ($q in @('msedge', 'm'), @('msedge', 's'), @('firefox', 'm')) { $fname = $q[0]; $url = $q[1]; $mail = 'm'; $search = 's'; $key = "$q"; $last = ''
+      [void]$(${'\n'}${part('  if ($key -ne $last) {', '\n  }\n')}${'\n'}); "lifts $([SW]::Lifts)" }
+    $url = 'x'
     function State { "$($known.Count) $($hidden.Count) [$scrollEl$barEl$boxEl] $barTries $banded $([Wheel]::Turns(900, 900))" }
     $search = 'x'; $tick = 1
     $winKey = 'moved'; $lastWin = 'before'; Reset
     [void]$(${'\n'}${part('  if ($winKey -ne $lastWin) {', '\n  }\n')}${'\n'}); State
     $key = 'new'; $last = 'old'; Reset
     [void]$(${'\n'}${part('  if ($key -ne $last) {', '\n  }\n')}${'\n'}); State`);
-  assert.deepEqual(out, ['-300', '0', '-300', '0', '0 1 [] 0 False True', '0 0 [] 0 False True'], 'covered results are kept when only the window moved');
+  assert.deepEqual(out, ['-300', '0', '-300', '0', 'lifts False', 'lifts True', 'lifts True', '0 1 [] 0 False True', '0 0 [] 0 False True'], 'covered results are kept when only the window moved');
 });
 
 test('a wheel turned after a read at rest was made is not undone by it, and one from the page before moves nothing', () => {
@@ -1027,7 +1030,7 @@ test('a wheel turned after a read at rest was made is not undone by it, and one 
 
 test('where the browser does not say whether the page scrolls (Firefox), its first word of movement lets the notch go', () => {
   const at = (word) => {
-    const o = overlaySandbox();
+    const o = overlaySandbox(); o.send('overlay:watching', { browser: 'firefox' });
     o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0) });
     return o.run(208, (t) => {
       if (t === 96) o.send('overlay:wheel', { delta: -120, t: 96 });

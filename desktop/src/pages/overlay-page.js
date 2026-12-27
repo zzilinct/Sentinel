@@ -637,7 +637,7 @@
   function rolling() { return moving || !model.still(performance.now()); }
   // Overlay pixels one wheel notch moves this page in this browser (learned in learn). Firefox goes by the page's own text:
   // 102 px on one, 114 on the next. By site only in memory: what is kept names the browser and no page.
-  var perNotch = 100, follows = '', stepOf = '', steps = {}, odd = 0;
+  var perNotch = 100, follows = '', stepOf = '', steps = {}, odd = 0, as5 = false;
   function notchHere() {
     var key = follows + '|' + (site ? site.host + '|' + site.search : ''), saved = 0;
     if (key === stepOf) return;
@@ -728,7 +728,7 @@
     else if (s) { if (turned && Math.abs(p.p - (model.goal() - s.by)) > 2) { turned.confirmed = true; turned.at = p.p; } }
     else if (now - pxAt < PX_TRUST_MS) {
       // The pixels are ahead of this word: it only confirms them, later.
-    } else if (held.some(function (w) { return w.notches * (p.p - model.goal()) > 0; })) {
+    } else if (!as5 && held.some(function (w) { return w.notches * (p.p - model.goal()) > 0; })) {
       // Notches held back because nobody could say whether the page scrolls (Firefox says it of no page): the browser's first
       // word of it comes before the first picture that shows it.
       held.splice(0).forEach(function (w) { if (w.notches * (p.p - model.goal()) > 0) turn(w.t, w.notches); });
@@ -752,12 +752,12 @@
     // Far from what is known: another wheel setting, or a scroll whose first notches nobody counted (three taken for one made
     // 139 px of 114, and the marks ran a row and more ahead in runs 52022415283, 52025208619 and 52026807994). Two scrolls that
     // agree say which, and count whole; so does a page's first.
-    var far = Math.abs(each / perNotch - 1) > 0.2;
+    var far = !as5 && Math.abs(each / perNotch - 1) > 0.2;
     if (far && !(odd && Math.abs(each / odd - 1) <= 0.1)) { odd = each; return; }
     odd = 0;
-    if (far || !steps[stepOf]) perNotch = each; else perNotch = perNotch * 0.5 + each * 0.5;
+    if (far || !as5 && !steps[stepOf]) perNotch = each; else perNotch = perNotch * 0.5 + each * 0.5;
     if (Object.keys(steps).length > 200) steps = {};
-    steps[stepOf] = perNotch;
+    if (!as5) steps[stepOf] = perNotch;
     try { localStorage.setItem('sentinel.perNotch.' + follows, String(Math.round(perNotch))); } catch (e) { /* not stored */ }
   }
   function frame(ts) {
@@ -809,8 +809,8 @@
     var list = (p && p.marks) || [];
     var fresh = !p || p.epoch !== epoch;
     var known = p && typeof p.p === 'number';
-    // In an inbox outside Firefox the marks are drawn for 25 ms on, as in 1.23.5.
-    if (list.length) model.lead(!gecko() && list[0].row ? 25 : 0);
+    // An inbox outside Firefox is followed as in 1.23.5: drawn for 25 ms on, every scroll taken into the notch by half.
+    if (list.length) { as5 = !gecko() && Boolean(list[0].row); model.lead(as5 ? 25 : 0); }
     if (fresh) {
       epoch = p ? p.epoch : 0;
       base = known ? p.p : shiftY;
