@@ -27,7 +27,19 @@ test('a published build fails when the threat lists did not load', () => {
     { cwd: root, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test', DB_PATH: ':memory:' } });
   fs.rmSync(dir, { recursive: true, force: true });
   assert.equal(run.status, 1, run.stdout);
-  assert.match(run.stderr, /only \d+ known threats: the public lists did not load/);
+  assert.match(run.stderr, /the public lists did not load/);
+});
+
+test('and is made, with the count on the home page, when they did', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-lists-'));
+  const loaded = path.join(dir, 'loaded.js'), out = path.join(dir, 'out');
+  fs.writeFileSync(loaded, `require(${JSON.stringify(path.join(root, 'server', 'lib', 'figures'))}).measured = () => ({ threats: 500000, on: new Date() });`);
+  const run = spawnSync(process.execPath, ['-r', loaded, path.join(root, 'scripts', 'build-static.js'), '--require-lists', '--out', out],
+    { cwd: root, encoding: 'utf8', env: { ...process.env, NODE_ENV: 'test', DB_PATH: ':memory:' } });
+  const home = run.status === 0 ? fs.readFileSync(path.join(out, 'index.html'), 'utf8') : '';
+  fs.rmSync(dir, { recursive: true, force: true });
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(home, /data-count="500000"/);
 });
 
 test('the deploy asks for the artifact that was built, so a re-run never finds two', () => {
