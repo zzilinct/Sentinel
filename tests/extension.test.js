@@ -296,3 +296,48 @@ test('1.21.3: marks never add a line to a title of two or more lines either: it 
   assert.match(js, /--sentinel-lines/);
   assert.match(css, /\.sentinel-fit--lines \{[^}]*-webkit-line-clamp: var\(--sentinel-lines\)/);
 });
+
+test('an Outlook row is ticked only when its sender\'s real address was read, never for a displayed name', async () => {
+  const engine = require('../server/lib/scan/engine');
+  // One row through mail.js as a browser runs it, answered by the real scanner: what was sent, and the mark's level.
+  const outlook = async (shown, title, more = []) => {
+    const timers = [], sent = [], made = [];
+    const el = (attrs = {}, find = () => []) => ({
+      attrs, dataset: {}, style: { setProperty() {} }, classList: { add() {} }, tagName: 'DIV', textContent: attrs.text || '', isConnected: true, offsetHeight: 40, offsetWidth: 800,
+      parentElement: { closest: () => null }, getAttribute: (k) => (k in attrs ? attrs[k] : null), setAttribute() {}, addEventListener() {},
+      appendChild() {}, append() {}, prepend() {}, remove() {}, contains: () => true, closest: () => null,
+      querySelectorAll: find, querySelector: (s) => find(s)[0] || null, getBoundingClientRect: () => ({ left: 0, right: 800, top: 0, bottom: 40, width: 800, height: 40 })
+    });
+    const spans = [[shown, title], ...more].map(([text, t]) => el({ text, title: t }));
+    const row = el({ 'aria-label': `${shown} Choir practice moved to Thursday 9:14 AM Same room as last week, bring the green folder` },
+      (s) => (/title\*="@"/.test(s) ? spans.filter((x) => x.attrs.title.includes('@') || /span\[title\]/.test(s)) : s === 'span[title]' ? spans : []));
+    const ctx = {
+      window: { addEventListener() {} }, location: { hostname: 'outlook.live.com' }, innerWidth: 1200, innerHeight: 800,
+      document: { visibilityState: 'visible', hasFocus: () => true, body: {}, querySelector: () => null, querySelectorAll: (s) => (/data-convid/.test(s) ? [row] : []), addEventListener() {},
+        createElement: () => { const e = el(); made.push(e); return e; }, createTreeWalker: () => ({ nextNode: () => null }), createRange: () => ({}) },
+      NodeFilter: {}, getComputedStyle: () => ({ position: 'relative' }), MutationObserver: class { observe() {} }, IntersectionObserver: class { observe() {} disconnect() {} },
+      setTimeout: (f) => { timers.push(f); return timers.length; }, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
+      SentinelMasks: { shows: () => true, level: () => 'all', tick: () => '', tile: () => '', reasonLine: () => '', SEVERITY: {} },
+      SentinelHandover: { drawn() {}, stop() {}, seen: () => true },
+      SentinelStore: { get: async (d) => ({ ...d, emailProtection: true }), changed: () => null },
+      chrome: { storage: { onChanged: { addListener() {} } }, runtime: { id: 'companion', sendMessage: async (m) => {
+        if (m.type !== 'live-email') return { ok: true };
+        const emails = JSON.parse(JSON.stringify(m.emails));
+        sent.push(...emails);
+        return { ok: true, results: await Promise.all(emails.map(async (e) => ({ key: e.key, verdict: await engine.scanEmail(e, { mode: 'live', detail: 'compact', research: false, preview: true }) }))) };
+      } } }
+    };
+    ctx.globalThis = ctx;
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(SRC, 'content', 'mail.js'), 'utf8'), ctx);
+    for (let i = 0; i < 40; i++) { if (timers.length) timers.shift()(); await new Promise((r) => setTimeout(r, 5)); }
+    assert.ok(sent.length, 'the row was checked');
+    return { address: sent[0].fromAddress, mark: made.map((e) => e.dataset.level).find(Boolean) || null };
+  };
+  assert.deepEqual(await outlook('Hill Choir', 'news@hillchoir.example'), { address: 'news@hillchoir.example', mark: 'clear' }, 'its address was read: ticked as before');
+  assert.deepEqual(await outlook('Hill Choir', 'Hill Choir'), { address: '', mark: null }, 'no address in the row');
+  assert.deepEqual(await outlook('Choir @ Hill', 'Choir @ Hill'), { address: '', mark: null }, 'a name with an at sign');
+  assert.deepEqual(await outlook('Hill Choir', 'Choir practice, ask news@hillchoir.example'), { address: '', mark: null }, 'a title that only holds an address');
+  assert.deepEqual(await outlook('news@hillchoir.example', 'news@hillchoir.example'), { address: '', mark: null }, 'the title repeats what is shown: it may be a name the sender chose');
+  assert.deepEqual(await outlook('Hill Choir', 'news@hillchoir.example', [['Choir practice', 'other@elsewhere.example']]), { address: '', mark: null }, 'two different addresses: neither is known to be the sender\'s');
+});

@@ -543,8 +543,7 @@ test('the app draws no tick from a verdict that is only partial', async () => {
   const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   assert.match(src('desktop/src/watch.js'), /partial: v\.overall\.partial === true/);
   assert.match(src('desktop/src/overlay.js'), /partial: Boolean\(m\.partial\)/);
-  assert.match(src('extension/src/content/mail.js'), /const clear = row && !found\.length && !partial && !verdict\.overall\?\.partial;/);
-});
+});   // The companion's own rows: tests/extension.test.js runs its script.
 
 test('a result read before it is in view is not counted in the corner until it scrolls in', () => {
   const o = overlaySandbox();
