@@ -683,6 +683,18 @@ function unwrapLink(href) {
 const FILE_ENDING = /^(pdf|docx?|xlsx?|pptx?|txt|csv|md|js|mjs|cjs|ts|tsx|jsx|json|py|rb|rs|sh|php|html?|css|xml|ya?ml|ini|log|exe|msi|zip|rar|png|jpe?g|gif|svg|webp|mp[34]|mov)$/;
 
 /**
+ * Sites a line of plain text names without https:// ("Update your card at example.top"), as addresses. Not the domain of
+ * an email address, not a file name, and nothing with a capital in it ("Inc.Next", "Booking.com"): a sentence that ran on.
+ */
+function bareSites(text) {
+  const out = [];
+  for (const [site, host] of String(text || '').matchAll(/(?<![\w@.:/%+-])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24})(?![\w@-]|\.\w)(?:\/[^\s<>"']*)?/g)) {
+    if (!FILE_ENDING.test(host.split('.').pop()) && analyze(site)) out.push(`https://${site.replace(/[.,;:!?)\]]+$/, '')}`);
+  }
+  return [...new Set(out)].slice(0, 5);
+}
+
+/**
  * A link whose words show one site and which opens another: { shown, real, brand }, or null. Words count only when
  * they are themselves an address ("https://www.paypal.com/...", "www.paypal.com", or "paypal.com" written in lower
  * case, so "ASP.NET" and "Node.js" stay names), name a protected brand that the address imitates (brandInfo), or
@@ -748,5 +760,5 @@ const CLAIM_WORDS = new Set(['log', 'in', 'login', 'logon', 'sign', 'signin', 'o
 
 module.exports = {
   analyze, typedUrl, urlKey, deskin, levenshtein, entropy, hostWords, nameTokens, brandInfo, isUserContent, isRealWords, ordinaryWords, isWellKnown,
-  decodeLabel, shownHost, skeleton, scriptsOf, popularSites, unwrapLink, shownVersusReal
+  decodeLabel, shownHost, bareSites, skeleton, scriptsOf, popularSites, unwrapLink, shownVersusReal
 };

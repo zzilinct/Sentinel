@@ -5,7 +5,7 @@
  * full URL pipeline separately; this module covers the message itself.
  */
 const L = require('./lists');
-const { analyze, brandInfo, hostWords, shownVersusReal } = require('./url');
+const { analyze, brandInfo, bareSites, hostWords, shownVersusReal } = require('./url');
 const { classify: classifyQr } = require('./qr');
 const { senderProof } = require('./sender');
 
@@ -185,6 +185,12 @@ function analyzeEmail(mail, how = {}) {
   const codes = (Array.isArray(mail.qr) ? mail.qr : []).slice(0, 5).map((t) => classifyQr(String(t)));
   for (const c of codes) if (c.url) links.push({ href: c.url, text: 'QR code' });
   const targets = [...new Set(links.map(l => analyze(String(l.href || ''))?.url).filter(Boolean))];
+  // An inbox row has no links to read, but its line of text often names the site: that site is judged as a link to it
+  // would be, on this device's own list and rules.
+  if (how.preview) for (const site of bareSites(`${subject} ${body}`)) {
+    const url = analyze(site).url;
+    if (!targets.includes(url)) targets.push(url);
+  }
   const { attachments, attachmentsTruncated, attachmentNamesShortened } = attachmentList(mail);
   const checks = [];
   // `where` says where a finding is in the message (see span), asked only of a check that failed or warned.
