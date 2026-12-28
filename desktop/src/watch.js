@@ -380,6 +380,7 @@ public class Glide {
     // Not by where the browser says it ends: a bar of 73 was let go, and a mark lay on it (7 pictures in run 52168454346).
     int most = Math.Max(Math.Max(bottom, stays), atY + tall);
     if (bar > most - atY) { bar = most - atY; less = 0; if (whole > most) whole = most > atY ? most : -1; }
+    Calm();
     SayTop(was);
   }
   // Told by the browser in the middle of the page, where no bar at the top can be: Firefox says it of one that sticks. So it
@@ -389,11 +390,14 @@ public class Glide {
   // Nor lower than what was told twice in a row: the last copy of a scroll up can be torn, and nothing after it puts it right (a
   // bar of 73 told as 120 and taken for one of 151 coming back: a result without its mark for 2.3 s, run 52185505731). Not where
   // that was no bar at all: one still coming in as the page stops is told once.
+  // The same where the browser says the header has gone (73 told as 185, a scam's result without its mark for 2.6 s, run
+  // 52190260961).
   static volatile int stood;
+  static void Calm() { if (stood > 0 && bar > stood) { bar = stood; less = 0; } }
   public static void Astray() {
     if (stays <= atY) return;
     int was = Top;
-    if (stood > 0 && bar > stood) { bar = stood; less = 0; }
+    Calm();
     keep = headEnd = bar > 0 ? Math.Min(stays, atY + bar) : stays; lowAt = 0; headAt = Total; restMove = LastMove; upSeen = false;
     SayTop(was);
   }
