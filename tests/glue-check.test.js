@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { readFrame, learn, judge, verdicts, main, png, unpng, PAGES, CELLS, LIMITS } = require('../scripts/glue-check');
+const { readFrame, learn, judge, verdicts, blocks, main, png, unpng, PAGES, CELLS, LIMITS } = require('../scripts/glue-check');
 
 const W = 560, H = 500, BAR = 64, STEP = 16;
 const page = PAGES.inbox;
@@ -123,6 +123,24 @@ test('a recording that proves nothing is a failure, not a pass', () => {
   const still = [0, 1].map((i) => ({ i, t: i * STEP, f: readFrame(picture(0), W, H, page) }));
   assert.equal(judge(still, 100, new Map(), {}).problem, 'the page did not move');
   assert.deepEqual(failed(run(() => null)), [0, 1, 2, 3, 4, 5, 6, 7, 8], 'no marks at all: nothing passes');
+});
+
+test('a browser that gives no answer for two seconds has a line of its own, and fails the run only for a bare scam', () => {
+  const [b, ...more] = blocks('B slow 9000.0 follow 5000 ms\nB slow 11000.0 find 1500 ms\r\nB slow 12000.5 due 900 ms\nB slow 20000.0 find 1900 ms\n');
+  assert.deepEqual([b.from, b.till, b.parts, more.length], [9500, 12000.5, ['find', 'due'], 0], 'waiting is not counted, nor a call of 1.9 s');
+  const told = (r, page, began) => verdicts([{ page, name: 'm', r, began, end: 2000 }], [b]);
+  const fails = (l) => l.filter((x) => x.startsWith('FAIL')).length;
+  const late = run(), scamBare = run(), wrong = run();
+  late.missingMs = 1500; late.bare.rows.push(1500);
+  scamBare.bare.scams.push(1500); wrong.wrong = 1;
+  assert.equal(fails(told(late, 'p', 10000)), 0);
+  assert.match(told(late, 'p', 10000).pop(), /^BLOCKED .* no answer for 2\.5 s \(find, due\): p, m: .*longest 1500 ms/);
+  assert.equal(fails(told(late, 'p', 13000)), 2, 'late marks with no block in the recording are faults as before');
+  assert.match(told(late, 'p', 13000).pop(), /^BLOCKED .* between two recordings/);
+  assert.match(told(scamBare, 'p', 10000).pop(), /^FAIL the browser gave/);
+  assert.equal(fails(told(wrong, 'p', 10000)), 1, 'a mark in a wrong place is a fault all the same');
+  const early = told(scamBare, 'results, first minute, Firefox', 10000).concat(told(wrong, 'results, first minute, Firefox', 13000));
+  assert.ok(!fails(early) && early.some((l) => l.startsWith('REPORT')), 'the first minute only reports');
 });
 
 test('a recording on disk is judged end to end, with its contact sheet', (t) => {
