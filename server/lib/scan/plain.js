@@ -24,7 +24,8 @@ const listed = (what) => ['listed', `Threat lists name this address as ${what}.`
   /this is not one of them$/, 'A different page on this site is on a threat list, but this address is not.',
   /this (?:one|address) is not$/, 'Other pages on this site are on a threat list, though this address is not.',
   /^Several known/, 'Threat lists name several bad links on this site.'];
-const emailLink = ['links', 'A link in this email goes somewhere Sentinel flagged.', /^(\S+): (.+)$/, 'A link in this email goes to $1, rated: $2.'];
+const emailLink = ['links', 'A link in this email goes somewhere Sentinel flagged.', /^(\S+), named in it: (.+)$/, 'This email names the site $1, rated: $2.',
+  /^(\S+), its sender: (.+)$/, 'This email was sent from $1, rated: $2.', /^(\S+): (.+)$/, 'A link in this email goes to $1, rated: $2.'];
 
 const SENTENCES = {
   /* The address */

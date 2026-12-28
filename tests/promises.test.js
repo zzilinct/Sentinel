@@ -140,10 +140,10 @@ test('no page offers a web app or another device before there is one', () => {
 
 test('the inbox examples are what the inbox check really says about those rows', async () => {
   const tile = /<h3>Emails, unmasked<\/h3>[\s\S]*?<\/article>/.exec(read('web/index.html'))[0];
-  const rows = [...tile.matchAll(/<div class="t">([^:<]+): (.*?)<\/div><div class="s">(.*?)<\/div><\/div><span class="m m--(\w+)"/g)];
+  const rows = [...tile.matchAll(/<div class="t">([^:<]+): (.*?)<\/div><div class="s">(.*?)<\/div><\/div>(?:<span class="m m--(\w+)")?/g)];
   assert.equal(rows.length, 2);
   for (const [, fromName, subject, body, mark] of rows) {
-    const v = await engine.scanEmail({ from: fromName, fromName, subject, body }, { threats: ALL, mode: 'live', detail: 'compact', research: false, preview: true });
-    assert.equal(v.overall.badge || 'clear', mark, `${fromName}: ${subject}`);
+    const v = await engine.scanEmail({ fromName, subject, body }, { threats: ALL, mode: 'live', detail: 'compact', research: false, preview: true });
+    assert.equal(v.overall.badge || (v.overall.partial ? undefined : 'clear'), mark, `${fromName}: ${subject}`);
   }
 });

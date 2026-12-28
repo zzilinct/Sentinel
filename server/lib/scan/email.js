@@ -129,6 +129,22 @@ function parseAddress(raw) {
   return { name, address, domain };
 }
 
+const ONE_ADDRESS = /^[^\s@<>"(),;:]+@[^\s@<>"(),;:]+$/;
+/**
+ * Who sent it: { name, address, domain }. A displayed name (fromName) is the sender's own choice, so an address written
+ * in it is a name like any other and never the address, and neither is an inbox row's `from` without its <address>.
+ */
+function senderOf(mail, preview) {
+  if (mail.from && mail.from !== mail.fromName) {
+    const s = String(mail.from);
+    return preview && !/<[^>]*@[^>]*>\s*$/.test(s) ? { name: s.trim(), address: '', domain: '' } : parseAddress(s);
+  }
+  const given = String(mail.fromAddress || '').trim();
+  if (!mail.fromName && !preview) return parseAddress(given);
+  const address = ONE_ADDRESS.test(given) ? given.toLowerCase() : '';
+  return { name: String(mail.fromName || '').replace(/^["'\s]+|["'\s]+$/g, ''), address, domain: address.split('@')[1] || '' };
+}
+
 /**
  * A brand named in a sender name or subject: as a word, or at the start of one ("PayPalSupport"), never inside
  * another word ("purchase" is not Chase, "pineapple" is not Apple). In a subject the name must also be written as a
@@ -164,7 +180,7 @@ const NOTHING = { address: 'No sender address', subject: 'No subject', body: 'No
  * @returns {{checks: object[], links: string[], sender: object}}
  */
 function analyzeEmail(mail, how = {}) {
-  const from = parseAddress(mail.from || (mail.fromName ? `${mail.fromName} <${mail.fromAddress || ''}>` : mail.fromAddress));
+  const from = senderOf(mail, how.preview);
   const replyTo = mail.replyTo ? parseAddress(mail.replyTo) : null;
   const subject = String(mail.subject || '').slice(0, 500);
   const body = String(mail.body || '').slice(0, 20000);
@@ -186,10 +202,13 @@ function analyzeEmail(mail, how = {}) {
   for (const c of codes) if (c.url) links.push({ href: c.url, text: 'QR code' });
   const targets = [...new Set(links.map(l => analyze(String(l.href || ''))?.url).filter(Boolean))];
   // An inbox row has no links to read, but its line of text often names the site: that site is judged as a link to it
-  // would be, on this device's own list and rules.
-  if (how.preview) for (const site of bareSites(`${subject} ${body}`)) {
-    const url = analyze(site).url;
-    if (!targets.includes(url)) targets.push(url);
+  // would be, on this device's own list and rules. So is the site of an address shown as the sender's name while the
+  // real one is not known: it can only add a warning.
+  const named = [];
+  const shownAs = from.domain ? [] : [...from.name.matchAll(/@((?:[\p{L}\p{N}-]+\.)+[a-z]{2,24})/giu)].map((m) => `https://${m[1]}`);
+  for (const site of [...(how.preview ? bareSites(`${subject} ${body}`) : []), ...shownAs]) {
+    const url = analyze(site)?.url;
+    if (url && !targets.includes(url)) { targets.push(url); named.push(url); }
   }
   const { attachments, attachmentsTruncated, attachmentNamesShortened } = attachmentList(mail);
   const checks = [];
@@ -419,6 +438,7 @@ function analyzeEmail(mail, how = {}) {
     checks,
     sender: { name: from.name, address: from.address, domain: from.domain, ...(proof ? { proof: { status: proof.status, text: proof.text } } : {}) },
     links: targets.slice(0, 60),
+    named,
     attachmentsChecked: attachments.length, attachmentsTruncated, attachmentNamesShortened,
     linksTruncated: targets.length > 60 || (Array.isArray(mail.links) && mail.links.length > 60) || mail.linksTruncated === true,
     senderUrl: senderUrl ? senderUrl.url : null

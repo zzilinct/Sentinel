@@ -400,7 +400,7 @@ async function scanEmail(mail, opts = {}) {
       status: incomplete || !looked ? 'skip' : 'pass', points: 0,
       detail: !looked ? 'No links' : incomplete ? `${linkVerdicts.length - failedLinks} address(es) checked; ${failedLinks} failed${analysis.linksTruncated ? '; additional links exceed the 60-link limit' : ''}` : `${linkVerdicts.length} address(es) checked` };
     if (w.threat.level === 'confirmed') evidence[t] = `${w.v.host}: ${w.threat.evidence || w.threat.label}`;
-    return { id: `EL-${t}`, group: 'Email links', threat: t, title, status: 'fail', points: Math.round(w.threat.score * 0.8), detail: `${w.v.host}: ${w.threat.label}`, marks: markHost(mail, w.v.host) };
+    return { id: `EL-${t}`, group: 'Email links', threat: t, title, status: 'fail', points: Math.round(w.threat.score * 0.8), detail: `${w.v.host}${analysis.named.includes(w.v.requested) ? ', named in it' : analysis.links.includes(w.v.requested) ? '' : ', its sender'}: ${w.threat.label}`, marks: markHost(mail, w.v.host) };
   };
   checks.push(linkCheck('scam', 'Links and sender domain are not scams'));
   checks.push(linkCheck('malware', 'Links do not lead to malware'));

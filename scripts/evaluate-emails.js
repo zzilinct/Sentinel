@@ -26,6 +26,7 @@ const displayName = (from) => {
   const m = /^\s*"?([^"<]*?)"?\s*<[^>]*>\s*$/.exec(from);
   return m ? m[1] : from;
 };
+const address = (from) => (/<([^>]*)>\s*$/.exec(from) || [])[1] || from;
 const previewBody = (body) => body.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
 
 const failing = (v) => v.checklist.items.filter((c) => c.status === 'fail' || c.status === 'warn')
@@ -39,8 +40,8 @@ async function main() {
 
   const modes = {
     full: (m) => engine.scanEmail({ from: m.from, replyTo: m.replyTo, subject: m.subject, body: m.body, attachments: m.attachments }, base),
-    gmail: (m) => engine.scanEmail({ from: m.from, subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true }),
-    preview: (m) => engine.scanEmail({ from: displayName(m.from), subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true }),
+    gmail: (m) => engine.scanEmail({ fromName: displayName(m.from), fromAddress: address(m.from), subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true }),
+    preview: (m) => engine.scanEmail({ fromName: displayName(m.from), subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true }),
     row: (m) => engine.scanEmail(mailFromRow(`${displayName(m.from)} ${m.subject} - ${previewBody(m.body)} 9:14`), { ...base, preview: true })
   };
 

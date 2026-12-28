@@ -684,11 +684,11 @@ const FILE_ENDING = /^(pdf|docx?|xlsx?|pptx?|txt|csv|md|js|mjs|cjs|ts|tsx|jsx|js
 
 /**
  * Sites a line of plain text names without https:// ("Update your card at example.top"), as addresses. Not the domain of
- * an email address, not a file name, and nothing with a capital in it ("Inc.Next", "Booking.com"): a sentence that ran on.
+ * an email address, never the tail of a longer name in any script (the whole of it is looked up), not a file name, and nothing with a capital in it ("Inc.Next", "Booking.com"): a sentence that ran on.
  */
 function bareSites(text) {
   const out = [];
-  for (const [site, host] of String(text || '').matchAll(/(?<![\w@.:/%+-])((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,24})(?![\w@-]|\.\w)(?:\/[^\s<>"']*)?/g)) {
+  for (const [site, host] of String(text || '').matchAll(/(?<![\p{L}\p{M}\p{N}_@.:/%+-])((?:[\p{Ll}\p{M}\p{N}](?:[\p{Ll}\p{M}\p{N}-]*[\p{Ll}\p{M}\p{N}])?\.)+[a-z]{2,24})(?![\p{L}\p{M}\p{N}_@-]|\.[\p{L}\p{N}_])(?:\/[^\s<>"']*)?/gu)) {
     if (!FILE_ENDING.test(host.split('.').pop()) && analyze(site)) out.push(`https://${site.replace(/[.,;:!?)\]]+$/, '')}`);
   }
   return [...new Set(out)].slice(0, 5);

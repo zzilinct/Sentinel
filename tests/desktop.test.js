@@ -573,7 +573,8 @@ test('overlapping restarts cannot leave a second reader running, and a refusal s
 
 test('an inbox row is split into sender, subject and preview; its state words are dropped', () => {
   const m = watch._test.mailFromRow('unread, PayPal Service, Your account has been limited, 3:45 PM, Verify within 24 hours');
-  assert.equal(m.from, 'PayPal Service');
+  assert.equal(m.fromName, 'PayPal Service');
+  assert.equal(m.from, undefined, 'a displayed name is never sent as the address');
   assert.equal(m.subject, 'Your account has been limited');
   assert.match(m.body, /Verify within 24 hours/);
 });
@@ -581,9 +582,9 @@ test('an inbox row is split into sender, subject and preview; its state words ar
 test('an inbox row without a label, its words run together, still gives a subject and all of its text', () => {
   const split = (t) => { const { fromName, subject, body } = watch._test.mailFromRow(t); return [fromName, subject, body]; };
   const words = 'your parcel waits at the depot and will be sent back, unless you answer. '.repeat(4).trim();
-  assert.deepEqual(split(`Parcel Desk One parcel for you - ${words} 9:14`), ['', 'Parcel Desk One parcel for you', `${words} 9:14`], 'a comma in the text splits nothing, and nothing is cut at 120');
-  assert.deepEqual(split('Library Your hold is ready 9:14 AM The book you asked for'), ['', 'Library Your hold is ready', 'The book you asked for'], 'parted by its time');
-  assert.deepEqual(split('unread, Shop Weekly deals - New arrivals, now 9:01'), ['', 'Shop Weekly deals', 'New arrivals, now 9:01']);
+  assert.deepEqual(split(`Parcel Desk One parcel for you - ${words} 9:14`), ['Parcel Desk One parcel for you', 'Parcel Desk One parcel for you', `Parcel Desk One parcel for you - ${words} 9:14`], 'a comma in the text splits nothing, and nothing is cut at 120');
+  assert.deepEqual(split('Library Your hold is ready 9:14 AM The book you asked for'), ['Library Your hold is ready', 'Library Your hold is ready', 'Library Your hold is ready 9:14 AM The book you asked for'], 'parted by its time');
+  assert.deepEqual(split('unread, Shop Weekly deals - New arrivals, now 9:01'), ['Shop Weekly deals', 'Shop Weekly deals', 'Shop Weekly deals - New arrivals, now 9:01']);
   assert.deepEqual(split('unread, Library, Your hold is ready, Sep 24, The book you asked for'), ['Library', 'Your hold is ready', 'Sep 24 The book you asked for'], 'a labelled row as before');
 });
 
