@@ -228,6 +228,7 @@ $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Fo
 GluePage 'results, sticky bar, Firefox' 'http://www.google.test/search/?q=library&bar=sticky' $wheel 'firefox' $true
 GluePage 'results, hiding bar, Firefox' 'http://www.google.test/search/?q=library&bar=hide' $wheel 'firefox'
 GluePage 'inbox, Firefox' 'http://127.0.0.1:47900/mail/glue.html' $wheel 'firefox'
+GluePage 'inbox that jams, Firefox' 'http://127.0.0.1:47900/mail/glue.html?jam=1' @('fast burst', 'turn mid scroll', 'long scroll') 'firefox'
 Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
 # Some people switch Windows' animation effects off: the browser then jumps a whole notch at once. Sentinel starts again
 # as it would on their computer: switched off under a running Sentinel (runs 51655296871 and 51656971006), the whole

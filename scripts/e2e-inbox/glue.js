@@ -14,6 +14,19 @@ function glueBlock(id) {
   gluePaint(el, id);
   return el;
 }
+// A page that is busy for half a second while it scrolls: 300 ms into every scroll, and every 900 ms of a longer one. The browser
+// draws the scroll on without it, but what it says of the page's rows can be from before.
+function glueJam(target) {
+  var last = 0, due = 0;
+  target.addEventListener('scroll', function () {
+    var now = performance.now();
+    if (now - last > 600) due = now + 300;
+    last = now;
+    if (now < due) return;
+    while (performance.now() - now < 500);
+    last = performance.now(); due = now + 900;
+  }, { passive: true });
+}
 // How many frames the page itself drew during each scroll, told to the test's own web server (its log), so the cost of
 // recording the screen can be seen: the same burst is made once with the recorder off.
 function glueWatch(target) {

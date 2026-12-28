@@ -64,6 +64,7 @@
     box.addEventListener('scroll', draw, { passive: true });
     draw();
     glueWatch(box);
+    if (/[?&]jam=1/.test(location.search)) glueJam(box);
   });
 </script>
 </body>
