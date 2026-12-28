@@ -41,7 +41,9 @@
   // The same words as the inbox of scripts/verify-web/72-handover.js.
   var SCAM = [['PayPal Security', 'security@paypa1-secure-login.com', 'Your account is limited', 'Verify your account within 24 hours at paypa1-secure-login.com or it will be closed.'],
     ['Netflix Billing', 'billing@netflix-billing-update.top', 'Payment declined', 'Update your card now at netflix-billing-update.top to keep watching.']];
-  function mail(n) { return n % 5 === 4 ? SCAM[n % 2] : ['Shop ' + n, 'news@garden-shop.example', 'Weekly deals', 'New arrivals this week.']; }
+  // A scam by its sender's address alone: the add-on warns of it, the app can say nothing, so it must not tick it either.
+  var QUIET = ['Larkfield Credit Union', 'statement@netflix-billing-update.top', 'Your December statement is ready', 'Sign in to see your balance.'];
+  function mail(n) { return n % 25 === 2 ? QUIET : n % 5 === 4 ? SCAM[n % 2] : ['Shop ' + n, 'news@garden-shop.example', 'Weekly deals', 'New arrivals this week.']; }
   tall.style.height = COUNT * ROW + 'px';
   for (var i = 0; i < POOL; i++) {
     var tr = document.createElement('tr');
