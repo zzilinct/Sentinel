@@ -710,6 +710,7 @@ test('the overlay sits just above the browser, never above everything: menus and
   const { SCRIPT } = watch._test;
   assert.ok(SCRIPT.includes('public static bool Above(IntPtr overlay, IntPtr browser)'));
   assert.ok(SCRIPT.includes('[void][SW]::Above($overlayH, $h)'), 'kept above the browser on every look');
+  assert.ok(SCRIPT.includes('if (woken && SW.Lifts) SW.Again();'), 'and at every picture while the mouse is at work: a press lifts the browser over it');
   assert.ok(SCRIPT.includes('$h = [SW]::Owner([SW]::GetForegroundWindow())'), 'a browser menu in front still means the browser');
 });
 
@@ -876,7 +877,7 @@ test('marks move with the wheel the moment it turns, and only while there are ma
   // A full read waits for the browser's positions to catch up with the movement the pixels saw.
   assert.ok(s.includes('if ([Environment]::TickCount - [Glide]::LastMove -lt 700 -and ($owed -or [Glide]::Unsure -or [Math]::Abs($readP + $lastDy - [Glide]::Total) -gt 2)) {'));
   assert.ok(s.includes('p[i] = s;'), 'each row of the band is reduced to one brightness number');
-  assert.match((read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js')), /api\.on\('overlay:px', function \(p\) \{ if \(current\.length && p && typeof p\.p === 'number'\) onPixels\(p\); \}\);/);
+  assert.match((read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js')), /api\.on\('overlay:px', function \(p\) \{\s+if \(p && clip && typeof p\.top === 'number'\) setClip\([^\n]*\s+if \(current\.length && p && typeof p\.p === 'number'\) onPixels\(p\);\s+\}\);/);
   const html = (read('desktop/src/pages/overlay.html') + read('desktop/src/pages/overlay-page.js'));
   assert.match(html, /api\.on\('overlay:wheel', function \(p\) \{ if \(current\.length && p\) onWheel\(p\); \}\);/);
   assert.match(html, /perNotch = perNotch \* 0\.5 \+ each \* 0\.5/, 'how far a notch moves this browser is learned from its scrolls');
@@ -1485,7 +1486,7 @@ test('nobody said the page can scroll: the marks wait for it to move, and then g
   });
   assert.equal(ys[3], 0, 'nothing is guessed');
   assert.ok(ys.every((y, i) => !i || y <= ys[i - 1]), 'and nothing turns back');
-  assert.ok(ys.every((y, i) => i < 6 || Math.abs(y - page(i * 16 + 25)) <= 4), 'on the page all the way');
+  assert.ok(ys.every((y, i) => i < 6 || Math.abs(y - page(i * 16 + 30)) <= 4), 'on the page all the way');
   assert.equal(ys[ys.length - 1], -400);
 });
 

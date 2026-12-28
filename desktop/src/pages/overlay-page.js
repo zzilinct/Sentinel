@@ -518,6 +518,8 @@
     restTimer = setTimeout(function () { corner.classList.add('is-rested'); if (!panelOpen) fit(); }, 4200);
   }
   api.on('overlay:watching', function (s) {
+    model.browser(s.browser);
+    follows = s.browser || ''; notchHere();
     corner.classList.add('is-on');
     wake();
     corner.classList.toggle('is-quiet', Boolean(s.fullscreen));
@@ -529,6 +531,7 @@
   // A new page (or none): everything known about the last one is gone.
   api.on('overlay:page', function (p) {
     site = p ? newSite(p) : null;
+    notchHere();
     seenLinks.clear();
     toldFlagged = 0;
     lockedNote = false;
@@ -614,14 +617,34 @@
     marksEl.classList.toggle('is-moving', on);
     if (on) tip.classList.remove('is-on');
   }
+  // An inbox that Firefox scrolls fast has no marks for as long. Its pages come 32 ms apart on a runner, and in one run of
+  // three or four the marks lay a picture behind: at 1.5 px a ms half a row, and 12 of 14 such pictures of run 52034895320
+  // had a scam mark beside an honest row. Edge does not do that. One place to change it: Infinity never hides them.
+  var FAST = 1.5, fast = false;
+  function gecko() { return follows === 'firefox' || follows === 'librewolf'; }
+  function setFast(v) {
+    var on = v > (fast ? FAST * 0.7 : FAST) && gecko() && current.some(function (m) { return m.row; });
+    if (on === fast) return;
+    fast = on;
+    marksEl.classList.toggle('is-fast', on);
+    if (on) tip.classList.remove('is-on');
+  }
   // The page stands at y: marks that stepped aside are put there out of sight, then shown.
   function settle(y) {
     if (moving) { model.jump(y); setShift(shiftX, y); setMoving(false); } else model.rest(y);
     turned = null; held = [];
   }
   function rolling() { return moving || !model.still(performance.now()); }
-  var perNotch = 100;      // overlay pixels one wheel notch moves the page in this browser (learned in learn)
-  try { var saved = Number(localStorage.getItem('sentinel.perNotch')); if (saved >= 30 && saved <= 400) perNotch = saved; } catch (e) { /* not stored */ }
+  // Overlay pixels one wheel notch moves this page in this browser (learned in learn). Firefox goes by the page's own text:
+  // 102 px on one, 114 on the next. By site only in memory: what is kept names the browser and no page.
+  var perNotch = 100, follows = '', stepOf = '', steps = {}, odd = 0, as5 = false;
+  function notchHere() {
+    var key = follows + '|' + (site ? site.host + '|' + site.search : ''), saved = 0;
+    if (key === stepOf) return;
+    stepOf = key; turned = null; odd = 0;
+    try { saved = Number(localStorage.getItem('sentinel.perNotch.' + follows)); } catch (e) { /* not stored */ }
+    perNotch = steps[key] || (saved >= 30 && saved <= 400 ? saved : 100);
+  }
   var frameAt = 0;
   var raf = 0;
   var pxAt = -1e9;         // when the pixels last moved; -1e9: never on this page
@@ -655,7 +678,6 @@
   function kick() { if (!raf) { frameAt = performance.now() - 8; raf = requestAnimationFrame(frame); } }
   function onPixels(p) {
     var now = performance.now(), t = here(p.t);
-    if (clip && typeof p.top === 'number') setClip({ top: p.top, bottom: clip.bottom });   // the bar came, went or grew
     // Pixels that moved with nothing behind them yet (a page repainting in place looks like a scroll; so does the
     // keyboard), or further than they can say: the marks step aside, and come back on the browser's word or the
     // reader's settle.
@@ -706,6 +728,11 @@
     else if (s) { if (turned && Math.abs(p.p - (model.goal() - s.by)) > 2) { turned.confirmed = true; turned.at = p.p; } }
     else if (now - pxAt < PX_TRUST_MS) {
       // The pixels are ahead of this word: it only confirms them, later.
+    } else if (!as5 && held.some(function (w) { return w.notches * (p.p - model.goal()) > 0; })) {
+      // Notches held back because nobody could say whether the page scrolls (Firefox says it of no page): the browser's first
+      // word of it comes before the first picture that shows it.
+      held.splice(0).forEach(function (w) { if (w.notches * (p.p - model.goal()) > 0) turn(w.t, w.notches); });
+      if (turned) { turned.confirmed = true; turned.at = p.p; }
     } else {
       if (Math.abs(p.dx - shiftX) + Math.abs(p.p - shiftY) > MOVING_PX) setMoving(true);
       setShift(p.dx, shiftY);
@@ -722,8 +749,19 @@
     // Never seen by the pixels: the browser's last word is all there is.
     if (w && !s.moved && w.confirmed) model.rest(w.at);
     if (!w || w.mixed || s.cut || !s.moved || Math.abs(w.notches) < 1 || s.by * w.notches < 0 || !(each >= 30 && each <= 400)) return;
-    perNotch = perNotch * 0.5 + each * 0.5;
-    try { localStorage.setItem('sentinel.perNotch', String(Math.round(perNotch))); } catch (e) { /* not stored */ }
+    // Far from what is known: another wheel setting, or a scroll whose first notches nobody counted (three taken for one made
+    // 139 px of 114, and the marks ran a row and more ahead in runs 52022415283, 52025208619 and 52026807994). Two scrolls that
+    // agree say which, and count whole; so does a page's first.
+    var far = !as5 && Math.abs(each / perNotch - 1) > 0.2;
+    if (far && !(odd && Math.abs(each / odd - 1) <= 0.1)) { odd = each; return; }
+    // What an inbox outside Firefox takes in unchecked is kept for the browser's other pages only once two scrolls agree: a wrong
+    // one had the next results page start wrong for two scrolls.
+    var agreed = !as5 || Boolean(odd) && Math.abs(each / odd - 1) <= 0.1;
+    odd = as5 ? each : 0;
+    if (far || !as5 && !steps[stepOf]) perNotch = each; else perNotch = perNotch * 0.5 + each * 0.5;
+    if (Object.keys(steps).length > 200) steps = {};
+    if (!as5) steps[stepOf] = perNotch;
+    if (agreed) try { localStorage.setItem('sentinel.perNotch.' + follows, String(Math.round(as5 ? each : perNotch))); } catch (e) { /* not stored */ }
   }
   function frame(ts) {
     var now = performance.now(), s = model.scroll();
@@ -737,6 +775,7 @@
     if (s && !model.scroll()) learn(s);
     // Whole screen pixels, as the page itself is drawn.
     var still = model.still(ts);
+    setFast(still ? 0 : model.pace(ts));
     setShift(shiftX, still ? y : snap(y));
     if (tracing) console.log('F ' + ts.toFixed(1) + ' ' + (shiftY - base).toFixed(1) + ' ' + (model.scroll() ? 'wheel' : (model.goal() - base).toFixed(1)));
     raf = 0;
@@ -751,14 +790,15 @@
     if (fl) console.log('K ' + Math.round(window.screenX + fl._cx + shiftX) + ' ' + Math.round(window.screenY + fl._cy + shiftY) + ' ' + fl.reason);
   }
   // Marks on a page that had none: they start where the page is, with nothing left of another page's movement.
-  function startAt(y) { if (raf) cancelAnimationFrame(raf); raf = 0; pxAt = -1e9; stuckDir = 0; turned = null; held = []; model.jump(y); setShift(0, y); }
+  function startAt(y) { if (raf) cancelAnimationFrame(raf); raf = 0; setFast(0); pxAt = -1e9; stuckDir = 0; turned = null; held = []; model.jump(y); setShift(0, y); }
   // Where results and messages show: from under the page's bar to its foot. It stays where the screen is while the marks
   // move with the page, so a mark slides under the bar as its result does. The digits are cut by the same edge.
   var clip = null;
   function setClip(c) {
     if (c ? clip && c.top === clip.top && c.bottom === clip.bottom : !clip) return;
     clip = c || null;
-    document.documentElement.style.setProperty('--clip', c ? 'inset(' + Math.max(0, snap(c.top)) + 'px 0 ' + Math.max(0, snap(window.innerHeight - c.bottom)) + 'px 0)' : 'none');
+    // One pixel under the bar's edge: a mark's round top once showed on the last row of the bar for 32 ms (run 52019548485).
+    document.documentElement.style.setProperty('--clip', c ? 'inset(' + (snap(c.top) > 0 ? snap(c.top) + 1 : 0) + 'px 0 ' + Math.max(0, snap(window.innerHeight - c.bottom)) + 'px 0)' : 'none');
   }
   function shows(y) { return !clip || (y >= clip.top && y <= clip.bottom); }
   // A message counts once its row shows, and so does a result that was read before it was in view.
@@ -772,6 +812,8 @@
     var list = (p && p.marks) || [];
     var fresh = !p || p.epoch !== epoch;
     var known = p && typeof p.p === 'number';
+    // An inbox outside Firefox is followed as in 1.23.5: drawn for 25 ms on, every scroll taken into the notch by half.
+    if (list.length) { as5 = !gecko() && Boolean(list[0].row); model.lead(as5 ? 25 : 0); }
     if (fresh) {
       epoch = p ? p.epoch : 0;
       base = known ? p.p : shiftY;
@@ -797,7 +839,10 @@
   });
   api.on('overlay:grab', function (p) { if (current.length && p) onGrab(p); });
   api.on('overlay:wheel', function (p) { if (current.length && p) onWheel(p); });
-  api.on('overlay:px', function (p) { if (current.length && p && typeof p.p === 'number') onPixels(p); });
+  api.on('overlay:px', function (p) {
+    if (p && clip && typeof p.top === 'number') setClip({ top: p.top, bottom: clip.bottom });   // the bar came, went or grew; told alone too
+    if (current.length && p && typeof p.p === 'number') onPixels(p);
+  });
   // Before you pay: the words come from the scanner (plain text), or null when the page in front is not such a checkout.
   api.on('overlay:pay', function (p) {
     document.getElementById('payText').textContent = p && p.text ? String(p.text) : '';

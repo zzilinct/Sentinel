@@ -180,6 +180,21 @@ test('the page is followed by the results\' own column, never by the rail beside
   assert.deepEqual(out, ['3 at 88', '150 0', 'list', '600 900 []']);
 });
 
+test('where the browser names no scroller (Firefox), a list is cut by the box it scrolls in, not by its rows', WINDOWS, () => {
+  const out = reader(`
+    ${fn('Frame')}
+    Add-Type -AssemblyName WindowsBase
+    function El($name, $parent, $top, $high) { New-Object psobject -Property @{ Name = $name; Parent = $parent; Current = (New-Object psobject -Property @{ BoundingRectangle = (New-Object System.Windows.Rect 8, $top, 632, $high) }) } }
+    $walker = New-Object psobject; $walker | Add-Member ScriptMethod GetParent { param($e) $e.Parent }
+    $r = New-Object System.Windows.Rect 0, 85, 1024, 635
+    # The glue inbox: a page of 635, the list's box of 567 under a toolbar of 64, 200 rows of 40 in it; 13 px on, at its start, at its end.
+    $page = El 'page' $null 85 635; $box = El 'box' $page 149 567
+    foreach ($at in 136, 149, -7284) { (Frame (El 'row' (El 'grid' $box $at 8000) 136 40)).Name }
+    "[$((Frame (El 'row' (El 'grid' $box 149 200) 149 40)).Name)]"
+    "[$((Frame (El 'row' (El 'grid' (El 'body' $page 85 635) 85 8000) 149 40)).Name)]"`);
+  assert.deepEqual(out, ['box', 'box', 'box', '[]', '[]'], 'a list that fits, and a page that scrolls as a whole, have none');
+});
+
 test('the bar at the top of a results page is found from the rows that do not move with the page (pictures of run 51490622530)', WINDOWS, () => {
   // tests/live-bars.json: the brightness of each row of the results' column, from the run's pictures of Google, Bing and
   // DuckDuckGo (numbers only). The page starts at row 80 of the screen.
@@ -216,7 +231,7 @@ test('a page that stands and draws something on itself again does not make the b
       [Glide]::NewPage($true); [Glide]::Look($was, 10, 80); [Glide]::Learn(60, $false, $false)
       [Glide]::Learn([Glide]::Bar($was, $new, 0), $true, $false); [Glide]::Top
     }
-    [Glide]::Bar((Rows 'google-page1'), (Rows 'google-page2'), 0); [Glide]::Bar((Rows 'bing-page2'), (Rows 'bing-page3'), 0)`).map(Number);
+    [Glide]::Bar((Rows 'google-page1'), (Rows 'google-page2'), 0); [Glide]::Bar((Rows 'bing-page2'), (Rows 'bing-page3'), 0)`).filter((l) => !l.startsWith('{')).map(Number);   // on a slow machine the marks' edge is told in between
   assert.deepEqual(out.slice(0, 6), [-1, -1, 140, -1, -1, 140], 'nothing is said about the bar, and the one known stays');
   assert.ok(Math.abs(out[6] - 73) <= 1 && out[7] >= 63 && out[7] <= 67, `a jump still says it: ${out.slice(6)}`);
 });
@@ -240,6 +255,107 @@ test('the band the page is followed by ends where the shortest title does: none 
   assert.ok(lefts.every((x) => x >= 40 + out[0]), `marks at ${lefts}`);
   // Taken anew for every page, from every row that can have a mark, and given to the band.
   assert.match(script, /if \(-not \$banded\) \{ \$strip = 160 \}\n[\s\S]{0,300}\$strip = Strip \(@\(\$list\) \+ @\(\$ahead\)\) \$bx \$strip\n\s*try \{ \[Glide\]::Region\(\$bx, \$by, \[int\]\[Math\]::Min\(\$strip, /);
+});
+
+test('nothing of ours over the bar: the marks are cut at once where the bar can be, and let up late', WINDOWS, () => {
+  const out = reader(`
+    $n = [Reflection.BindingFlags]'NonPublic,Static'; $r = New-Object Random 7
+    $page = [int[]](1..4000 | ForEach-Object { if (($_ % 23) -lt 14) { 140000 + $r.Next(0, 60000) } else { 204000 } })
+    $head = [int[]](1..200 | ForEach-Object { 100000 + $r.Next(0, 90000) })
+    # The page at $y, with the last $high rows of a bar $tall rows high over its top.
+    function Look($y, $high, $tall) {
+      $a = [int[]]$page[$y..($y + 634)]; for ($i = 0; $i -lt $high; $i++) { $a[$i] = $head[$tall - $high + $i] }
+      [Glide]::Look($a, 10, 80)
+    }
+    function Top($what) { "$what $([Glide]::Top - 80)" }
+    function New($bottom) { [Glide]::NewPage($true); [Glide].GetMethod('Anew', $n).Invoke($null, @()); [Glide]::Whole(80 + $bottom); [Glide]::Rests(80 + $bottom) }
+    function Wait { Start-Sleep -Milliseconds 320 }
+    [Glide]::Poke(60000)
+    # A bar of 64 that hides on the way down and comes back on the way up.
+    New 64; Look 100 64 64; Look 110 64 64; Top 'stands'
+    Look 130 40 64; Look 150 10 64; Look 170 4 64; Top 'slides away'
+    Wait; Look 190 0 64; Look 210 0 64; Top 'gone'
+    [Glide]::Up(); Top 'a wheel up'
+    Look 200 13 64; Look 190 34 64; Top 'comes back'; Look 180 64 64; Look 170 64 64; Wait; Look 160 64 64; Top 'back'
+    Look 180 0 64; Look 200 0 64; Wait; Look 220 0 64; Look 200 0 64; Top 'up by touch'
+    Wait; Look 190 0 64; Top 'none came'; [Glide]::Up(); Look 180 0 64; Top 'not again'
+    # A header of 139 that goes up with the page until its last 73 stay.
+    New 139; Look 0 139 139; Look 20 119 139; Look 50 89 139; Top 'a header that may stick'
+    Look 80 73 139; Look 100 73 139; Look 120 73 139; Top 'stuck'; Look 119 0 139; Look 121 0 139; Top 'a wrong word'
+    # A copy whose upper part had gone on 12 px further than the rest makes no taller bar; one that stands does.
+    New 73; Look 100 73 73; Look 124 73 73; Look 148 73 73
+    $a = [int[]]$page[172..806]; for ($i = 0; $i -lt 73; $i++) { $a[$i] = $head[$i] }; for ($i = 73; $i -lt 95; $i++) { $a[$i] = $page[184 + $i] }
+    [Glide]::Look($a, 10, 80); Top 'a torn copy'
+    # The part of a busy Firefox's copy that was not the next picture has too few lines to say how far on it is.
+    $a = [int[]]$page[172..806]; for ($i = 0; $i -lt 73; $i++) { $a[$i] = $head[$i] }; for ($i = 73; $i -lt 161; $i++) { $a[$i] = $(if ($i % 40 -lt 9) { 150000 } else { 204000 }) }
+    New 73; Look 100 73 73; Look 124 73 73; Look 148 73 73; [Glide]::Look($a, 10, 80); Top 'a few lines'
+    New 73; Look 100 73 73; Look 124 73 73; Look 148 73 73; Look 172 100 100; Look 196 100 100; Top 'a taller one'
+    # A header of 105 that goes away with the page, and nothing found where it was at rest.
+    New 105; Look 0 105 105; Look 40 65 105; Wait; Look 80 25 105; Top 'half way'; Look 120 0 105; Look 140 0 105; Wait; Look 150 0 105; Top 'past it'
+    [Glide]::Up(); Look 140 0 105; Top 'no bar to come back'
+    # A header of 139 that goes up with the page, which stops with 39 of it left; then up again. Then 73 of it stick in the
+    # middle of a step: that step does not count until the browser is asked (89, not 39 with 73 there).
+    New 139; Look 0 139 139; Look 40 99 139; Look 100 39 139; Top 'on its way'; Wait; Look 100 39 139; Top 'what is left'
+    [Glide]::Up(); Top 'up again'; Look 90 49 139; Look 80 59 139; Wait; Look 80 59 139; Top 'and stands'; Look 60 79 139; Look 58 81 139; Top 'up by hand'
+    New 139; Look 0 139 139; Look 50 89 139; Look 100 73 139; Wait; Look 100 73 139; Top 'stops as it sticks'
+    # The page zoomed out: the bar is no longer as tall as it was.
+    New 64; Look 100 64 64; Look 110 64 64; [Glide]::Rests(130); [Glide]::Rests(130); Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; [Glide]::Up(); Top 'zoomed out'
+    # Asked once with the bar half way in, it is still the whole one that comes at the next step up.
+    New 64; Look 100 64 64; Look 110 64 64; Look 130 0 64; Look 150 0 64; [Glide]::Rests(105); [Glide]::Rests(144); [Glide]::Rests(0); Look 170 0 64; Look 190 0 64; Wait; Look 200 0 64; [Glide]::Up(); Top 'once half way'
+    # The page's place put right at rest, further up than was counted: the wheel up after it is still the first.
+    New 64; Look 100 64 64; Look 110 64 64; Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; [Glide]::Right([Glide]::Total + 9); Wait; Look 160 0 64; Look 160 0 64; Top 'put right'; [Glide]::Up(); Top 'then up'
+    # A bar that came back at rest, told by the browser as 61: the page's place put right after it lets it stand.
+    New 64; Look 100 64 64; Look 110 64 64; Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; [Glide]::Rests(141); [Glide]::Right([Glide]::Total + 9); Wait; Look 160 64 64; Top 'put right with a bar'
+    # A torn copy told a bar of 188 with none on the screen: put right when the browser is asked.
+    New 64; [Glide]::Rests(0); [Glide].GetField('bar', $n).SetValue($null, 188); [Glide].GetField('whole', $n).SetValue($null, 268); Top 'torn'; [Glide]::Rests(0, 64); Top 'torn, asked'
+    # A bar of 73 that sticks, of a header of 139 that the browser says has gone: it stays.
+    New 139; [Glide].GetField('bar', $n).SetValue($null, 73); [Glide]::Rests(0, 139); Top 'said gone'
+    New 105; [Glide]::Rests(0); Look 500 0 0; Top 'at rest, none'
+    # A bar that hides at the first step down: the browser alone has told it, at rest, near and then far from there.
+    function Away { Look 330 0 64; Look 360 0 64; Look 390 0 64; Wait; Look 400 0 64; [Glide]::Up() }
+    New 64; Look 270 64 64; Look 300 0 64; [Glide]::Rests(144); Away; Top 'told near'
+    New 64; Look 100 64 64; Look 200 0 64; Look 300 0 64; [Glide]::Rests(144); Away; Top 'told far'
+    New 64; Look 100 64 64; Look 200 0 64; [Glide]::Rests(90); Look 300 0 64; [Glide]::Rests(144); Away; Top 'half way in between'
+    # A header of 139 that sticks as 73, the page stopped on its way up: Firefox has the header in the middle of the page.
+    New 139; Look 0 139 139; Look 40 99 139; Look 100 73 139; Look 160 73 139; Look 220 73 139; [Glide]::Rests(219); Look 210 73 139; Look 200 73 139; Wait; Look 200 73 139
+    [Glide]::Astray(); Top 'astray, stuck'; [Glide]::Astray(); [Glide]::Up(); Top 'and on up'
+    # The same, and the last copy of the way up was torn: 120 told once, taken for a bar of 151 coming back.
+    New 139; Look 0 139 139; Look 40 99 139; Look 100 73 139; Look 160 73 139; Look 220 73 139; [Glide]::Rests(219); Look 210 73 139; Look 200 73 139; Wait; Look 200 73 139
+    [Glide].GetField('bar', $n).SetValue($null, 151); [Glide]::Astray(); Top 'astray, torn'
+    [Glide].GetField('bar', $n).SetValue($null, 185); [Glide]::Rests(0, 139); Top 'said gone, torn'
+    # At the top of the page the browser has the header itself: what little was told twice on the way there says nothing.
+    New 139; Look 0 139 139; [Glide].GetField('stood', $n).SetValue($null, 8); [Glide].GetField('bar', $n).SetValue($null, 73); [Glide]::Rests(219); 'at the top bar ' + [Glide].GetField('bar', $n).GetValue($null)
+    # A header that has just stuck, told as 10 on its way, and nothing told since: the cut stays.
+    New 73; Look 100 73 73; Look 124 73 73; [Glide].GetField('lowAt', $n).SetValue($null, [Environment]::TickCount - 1000); [Glide].GetField('bar', $n).SetValue($null, 10); [Glide].GetField('told', $n).SetValue($null, -1)
+    $let = [Glide].GetMethod('LetUp', $n); $let.Invoke($null, @()); Top 'not told'; [Glide].GetField('told', $n).SetValue($null, 10); $let.Invoke($null, @()); Top 'told so'
+    # 3 of a bar of 73 told in a torn copy, then a jump the copies cannot follow, put right by the browser: the cut stays.
+    New 73; Look 100 73 73; Look 124 73 73; Look 148 73 73; Look 172 3 73; Look 196 3 73; Look 1500 3 73; Start-Sleep -Milliseconds 170; Look 2300 3 73; "lost $([Glide]::Unsure)"; [Glide]::Right([Glide]::Total - 2104); Wait; Look 2300 3 73; Look 2300 3 73; Top 'lost, put right'
+    # The same with nobody to say where the bar ends: 1.5 s after the page last moved the cut ends.
+    [Glide].GetField('LastMove').SetValue($null, [Environment]::TickCount - 1600); $let.Invoke($null, @()); Top 'nobody says'
+    # On the way up, 84 of a bar of 73 that stands, told in a torn copy: not the whole header of 139 coming back.
+    New 139; [Glide].GetField('stood', $n).SetValue($null, 73); [Glide].GetField('was', $n).SetValue($null, 73); [Glide].GetField('bar', $n).SetValue($null, 73); [Glide]::Learn(84, $false, $true); 'stands ' + [Glide].GetField('bar', $n).GetValue($null)
+    [Glide].GetField('stood', $n).SetValue($null, 0); [Glide].GetField('was', $n).SetValue($null, 0); [Glide]::Learn(84, $false, $true); 'comes ' + [Glide].GetField('bar', $n).GetValue($null)
+    # Told in the middle of the page: where it has stood, or nowhere when none has.
+    Wait; New 73; Look 100 73 73; Look 124 73 73; Look 100 73 73; Look 60 0 73; Look 20 0 73; Look 0 0 73; Wait; Look 0 0 73; Top 'gone at the top'; [Glide]::Astray(); Top 'astray'
+    [Glide]::NewPage($true); [Glide]::Astray(); Top 'astray, none known'
+    # The bar let up after a jump, and found again by a read at rest that has nothing else to say.
+    New 64; Look 100 64 64; Look 110 64 64; Look 130 0 64; Look 150 0 64; Wait; Look 160 0 64; 'again'; [Glide]::Rests(144)`);
+  assert.equal(out.slice(out.indexOf('again') + 1).join(), '{"px":{"top":144}}', 'a bar found at rest is told at once');
+  out.splice(out.indexOf('again'));
+  const said = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px).filter((p) => p.dy === undefined);
+  assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['stands 64', 'slides away 64', 'gone 0', 'a wheel up 64', 'comes back 64', 'back 64', 'up by touch 64', 'none came 0', 'not again 0',
+    'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'a torn copy 73', 'a few lines 73', 'a taller one 100', 'half way 65', 'past it 0', 'no bar to come back 0',
+    'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'once half way 64', 'put right 0', 'then up 64', 'put right with a bar 61', 'torn 188', 'torn, asked 64', 'said gone 73', 'at rest, none -81', 'told near 0', 'told far 64',
+    'half way in between 64', 'astray, stuck 73', 'and on up 139', 'astray, torn 73', 'said gone, torn 73', 'at the top bar 73', 'not told 73', 'told so 10', 'lost True', 'lost, put right 73', 'nobody says 3', 'stands 84', 'comes 139', 'gone at the top 0', 'astray 73', 'astray, none known -81']);
+  assert.ok(said.some((p) => p.top === 144) && said.some((p) => p.top === 80), 'and the overlay is told without waiting for the page to move');
+});
+
+test('the overlay cuts the marks where it is told, also when the page has not moved', () => {
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, clip: { top: 0, bottom: 500 }, marks: [{ k: 'a', x: 40, y: 30, w: 300, h: 26, tw: 100, badge: null, kind: 'scam', label: '', reason: '' }] });
+  o.send('overlay:px', { dy: NaN, p: null, t: null, lone: false, top: 64 });
+  assert.match(o.clip(), /^inset\(65px /);
+  assert.equal(o.stepAside(), false);
 });
 
 test('a read that puts a jump right and makes the band narrower leaves no doubt behind', WINDOWS, () => {
@@ -275,7 +391,7 @@ test('a copy whose upper part is of another picture does not make the bar taller
   assert.deepEqual(out, ['-1 -1 73', '110', '73'], 'torn, the one after it, a whole one; a taller bar; none known yet');
 });
 
-test('a bar that comes counts at once, one that goes when two copies say so, and each movement carries the edge', WINDOWS, () => {
+test('a bar that comes counts at once, one that goes 0.3 s after the pixels say so, and each movement carries the edge', WINDOWS, () => {
   const out = reader(`
     $r = New-Object Random 7
     $page = [int[]](1..2400 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
@@ -286,15 +402,17 @@ test('a bar that comes counts at once, one that goes when two copies say so, and
     [Glide]::Look((At 140 $true), 10, 80); [Glide]::Look((At 180 $true), 10, 80); [Glide]::Top
     [Glide]::Look((At 150 $false), 10, 80); 'one: ' + [Glide]::Top
     [Glide]::Look((At 120 $false), 10, 80); [Glide]::Look((At 100 $false), 10, 80); 'two: ' + [Glide]::Top
+    Start-Sleep -Milliseconds 320; [Glide]::Look((At 80 $false), 10, 80); 'late: ' + [Glide]::Top
     [Glide]::NewPage($false); [Glide]::Look((At 140 $true), 10, 80); [Glide]::Top`);
-  const px = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px.top);
+  const px = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l).px).filter((p) => p.dy !== undefined).map((p) => p.top);
   const said = out.filter((l) => !l.startsWith('{'));
   assert.equal(said[0], '-1');
   assert.ok(Math.abs(said[1] - 150) <= 2, said[1]);
   // The synthetic bar's last rows can look like the page's by chance: a few rows either way.
   assert.ok(Math.abs(Number(said[2].slice(5)) - 150) <= 4, said[2]);
-  assert.equal(said[3], 'two: 80');
-  assert.equal(said[4], '-1', 'a message list has its own box');
+  assert.ok(Math.abs(Number(said[3].slice(5)) - 150) <= 4, said[3]);
+  assert.equal(said[4], 'late: 80');
+  assert.equal(said[5], '-1', 'a message list has its own box');
   assert.equal(String(px[1]), said[1]);
   assert.equal(px[px.length - 1], undefined);
 });
@@ -304,7 +422,7 @@ test('a mark slides under the page\'s bar: cut at its edge, digits too, and no t
   o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0), clip: { top: 0, bottom: 560 } });
   assert.equal(o.clip(), 'inset(0px 0 140px 0)');
   o.send('overlay:px', { dy: -10, p: -10, top: 73 });
-  assert.equal(o.clip(), 'inset(73px 0 140px 0)', 'in the same message as the movement, to the pixel');
+  assert.equal(o.clip(), 'inset(74px 0 140px 0)', 'in the same message as the movement, to the pixel');
   const html = fs.readFileSync(path.join(__dirname, '../desktop/src/pages/overlay.html'), 'utf8');
   assert.match(html, /#clip, \.binary-veil \{ clip-path: var\(--clip, none\); \}/);
   const page = fs.readFileSync(path.join(__dirname, '../desktop/src/pages/overlay-page.js'), 'utf8');
@@ -331,10 +449,10 @@ test('only the rows to check are asked for their words: on screen, or one screen
   const out = reader(`
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
     $A = [System.Windows.Automation.AutomationElement]
-    $asked = New-Object System.Collections.ArrayList; $moveBy = 0
+    $asked = New-Object System.Collections.ArrayList; $moveBy = 0; $step = 0; $jumps = -1; $swapAt = 999
     $wordCache = 'words'
-    ${fn('Words')}
-    ${fn('Near')}
+    ${fn('Gecko')}${fn('Words')}
+    ${fn('Near')}${fn('Matched')}${fn('Known')}
     function Scroller { 'the list' | Add-Member -PassThru NoteProperty Current (New-Object PSObject -Property @{ BoundingRectangle = (New-Object System.Windows.Rect 184, 144, 820, 560) }) }
     function Room { @(0, 5000) }; function PlaceBar { }
     $walker = New-Object PSObject | Add-Member -PassThru ScriptMethod GetParent { 'parent' }
@@ -342,19 +460,38 @@ test('only the rows to check are asked for their words: on screen, or one screen
       $o = New-Object PSObject -Property @{ i = $i; hidden = $hidden; at = (New-Object System.Windows.Rect $x, $y, 800, 40) }
       $o | Add-Member ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::IsOffscreenProperty) { $this.hidden } elseif ($p -eq $A::BoundingRectangleProperty) { $this.at } else { throw 'its words came unasked' } }
       $o | Add-Member -PassThru ScriptMethod GetUpdatedCache { param($c)
-        [void]$asked.Add($this.i)
-        $w = New-Object PSObject -Property @{ i = $this.i; at = (New-Object System.Windows.Rect $this.at.X, ($this.at.Y + $moveBy), 800, 40) }
+        [void]$asked.Add($this.i); $script:moveBy += $step
+        $w = New-Object PSObject -Property @{ i = $(if ($asked.Count -gt $swapAt) { $this.i + 1 } else { $this.i }); at = (New-Object System.Windows.Rect $this.at.X, ($this.at.Y + $moveBy + $(if ($this.i -eq $jumps) { 1040 } else { 0 })), 800, 40) }
         $w | Add-Member -PassThru ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::BoundingRectangleProperty) { $this.at } else { "Sender $($this.i), a subject and a preview" } } }
     }
     $r = New-Object System.Windows.Rect 0, 80, 1024, 640; $scrollEl = $null; $lastDy = 0
     # 200 rows of one list, 14 of them in view, and another list (a folder's) hidden beside it.
-    $rows = @(0..199 | ForEach-Object { $y = 144 + ($_ - 60) * 40; Row $_ 184 $y ($y -lt 144 -or $y -ge 704) }) + @(0..9 | ForEach-Object { Row (900 + $_) 10 (704 + $_ * 40) $true })
+    function Rows($at) { @(0..199 | ForEach-Object { $y = 144 + ($_ - 60) * 40 + $at; Row $_ 184 $y ($y -lt 144 -or $y -ge 704) }) + @(0..9 | ForEach-Object { Row (900 + $_) 10 (704 + $_ * 40) $true }) }
+    $rows = Rows 0
     ${loops}
     "$($list.Count) $($ahead.Count) $(($asked | Measure-Object -Minimum).Minimum)-$(($asked | Measure-Object -Maximum).Maximum) $($asked.Count) $torn"
-    $asked.Clear(); $moveBy = 100
+    # The next reads, with the list on its way: 80 px further on when the places are asked, and 5 more at every row after that.
+    Known (@($list) + @($ahead)) 0
+    function Again { $script:asked.Clear(); $script:moveBy = 0; $script:lastDy = 0 }
+    # Edge drops such a read at the first row that has moved.
+    $rows = Rows -80; $step = -5; $fname = 'msedge'; Again
     ${loops}
-    "$($asked.Count) $torn"`);
-  assert.deepEqual(out, ['14 28 46-87 42 False', '1 True'], '14 in view and 14 each way of 210; a row that has moved since its place was asked ends the read');
+    "$($asked.Count) $torn"
+    $fname = 'firefox'; Again
+    ${loops}
+    "$($asked.Count) $torn $(Matched (@($list) + @($ahead)))"
+    $jumps = 70; Again
+    ${loops}
+    "$torn"
+    $jumps = -1; $swapAt = 30; Again
+    ${loops}
+    "$($asked.Count) $torn"
+    $swapAt = 999; $step = 0; Again
+    foreach ($q in $rows) { if ($q.i -ge 66) { $q.at = New-Object System.Windows.Rect $q.at.X, ($q.at.Y - 16), 800, 40 } }
+    ${loops}
+    "$torn [$(Matched (@($list) + @($ahead)))]"`);
+  assert.deepEqual(out, ['14 28 46-87 42 False', '1 True', '43 False -80', 'True', '43 True', 'False []'],
+    '14 in view and 14 each way of 210; a list on its way is placed by its messages; a row given another message, messages changed halfway, and places of two moments are not');
   assert.doesNotMatch(script, /\$rowCache\.Add\(\$A::NameProperty\)/);
   assert.match(script, /if \(\$torn\) \{ \$at = \$null \}\n/, 'and such a read is not used');
 });
@@ -405,6 +542,155 @@ test('a result read before it is in view is not counted in the corner until it s
   assert.match(o.words(), /1 flagged/);
 });
 
+test('a read made on the way marks only rows whose place is sure: known, or found there twice (Firefox answers over two pictures, run 52023276344)', WINDOWS, () => {
+  const place = (start, first = '    $at = PageAt $before (AnchorDy)\n') => { const from = script.indexOf(first, script.indexOf(start)); return script.slice(from, script.indexOf('    $rest = Resting\n', from)); };
+  for (const [by, code] of [['u', place('    $sig = ((@($list)', '    $dyNow = AnchorDy\n')], ['t', place('    $sig = (@($list)')]]) {
+    const out = reader(`
+      ${fn('Gecko')}${fn('Matched')}${fn('Known')}${fn('Sure')}
+      $fname = 'firefox'
+      function PageAt { $null }; function AnchorDy { 1 }; function Resting { $false }
+      $column = @(@{ x = 10 }); $torn = $false; $maybe = @{}; $probe = 'p'; $probeB = @{ X = 10; Y = 0 }; $probeT = ''
+      function Row($n, $y) { @{ '${by}' = "row $n"; x = 10; y = $y } }
+      function Read($rows, $next, $follow) { $script:list = $rows; $script:ahead = $next; $script:sig = 'all'; $script:fy = $follow; $script:probeB.Y = $rows[0].y }
+      function Said($what) { "$what $at $sig " + ((@($list) + @($ahead) | ForEach-Object { $_['${by}'] -replace 'row ' }) -join ',') }
+      Known @((Row 1 100), (Row 2 200), (Row 3 300)) 0
+      # 40 px further on, and the two new rows were told a step of 27 px later.
+      Read @((Row 1 60), (Row 2 160), (Row 3 260)) @((Row 4 333), (Row 5 433)) 60
+      ${code}
+      Said 'torn'; Known (@($list) + @($ahead)) $at
+      # The next read has them where they are, which is not where the last one did; the one after agrees with it.
+      Read @((Row 1 30), (Row 2 130), (Row 3 230)) @((Row 4 330), (Row 5 430)) 30
+      ${code}
+      Said 'other'; Known (@($list) + @($ahead)) $at
+      # The same again with the page where it was says nothing new. A row that is there twice keeps both its marks.
+      Read @((Row 1 30), (Row 2 130), (Row 3 230)) @((Row 4 330), (Row 5 430)) 30
+      ${code}
+      Said 'the same'; Known (@($list) + @($ahead)) $at
+      Read @((Row 1 10), (Row 2 110), (Row 3 210)) @((Row 4 310), (Row 5 410)) 10
+      ${code}
+      Said 'twice'; Known (@($list) + @($ahead)) $at
+      Read @((Row 5 300), (Row 4 200)) @((Row 6 400)) 400
+      ${code}
+      Said 'followed'
+      Known @((Row 1 100), (Row 2 200), (Row 3 300), (Row 3 400)) 0
+      Read @((Row 1 60), (Row 2 160), (Row 3 260), (Row 3 360)) @() 60
+      ${code}
+      Said 'two alike'
+      # The torn one again, in Edge.
+      $fname = 'msedge'; $maybe = @{}
+      Known @((Row 1 100), (Row 2 200), (Row 3 300)) 0
+      Read @((Row 1 60), (Row 2 160), (Row 3 260)) @((Row 4 333), (Row 5 433)) 60
+      ${code}
+      Said 'Edge'`.replace(/Known (.*?)(?=\n|;|$)/g, `Known $1 '${by}'`));
+    assert.deepEqual(out, ['torn -40 all|some 1,2,3', 'other -70 all|some 1,2,3', 'the same -70 all|some 1,2,3', 'twice -90 all 1,2,3,4,5',
+      by === 't' ? 'followed -200 all|some 5,4' : 'followed  all|some 5,4', 'two alike -40 all 1,2,3,3',
+      by === 't' ? 'Edge -40 all 1,2,3,4,5' : 'Edge -40 all|some 1,2,3'], `${by}: an inbox outside Firefox is placed as in 1.23.5`);
+  }
+});
+
+test('a jump that falls into a read of resting results is left to the follower to see, never settled by that read (runs 52185510554 and 52185514167)', WINDOWS, () => {
+  const from = script.indexOf('    $dyNow = AnchorDy\n');
+  assert.ok(from > 0);
+  const code = script.slice(from, script.indexOf('    $rest = Resting\n', from));
+  const out = reader(`
+    ${fn('PageAt')}${fn('Matched')}${fn('Known')}${fn('Sure')}
+    [Glide]::Right(100)
+    function AnchorDy { $script:after }; function Resting { $script:still }
+    $column = @(@{ x = 10 }); $maybe = @{}; $readP = 100; $sig = ''
+    function Case($name, $was, $before, $after, $still) {
+      Known @(@{ u = 'a'; y = 300 }, @{ u = 'b'; y = 400 }) 100 'u'
+      $lastDy = $was; $script:after = $after; $script:still = $still
+      $list = @(@{ u = 'a'; x = 10; y = 856 }, @{ u = 'b'; x = 10; y = 956 }); $ahead = @(); $fy = 856
+      ${code}
+      "$name [$at]"
+    }
+    Case 'jumped during it' 0 0 556 $true
+    Case 'jumped just before it' 0 556 556 $true
+    Case 'stood' 0 0 0 $true
+    Case 'moved and seen' 556 556 556 $true
+    Case 'on the way' 0 0 556 $false`);
+  assert.deepEqual(out, ['jumped during it []', 'jumped just before it []', 'stood [100]', 'moved and seen [656]', 'on the way [656]']);
+});
+
+test('in Firefox the word of the browser settles a results page the pixels have lost, once both have stood', WINDOWS, () => {
+  const out = reader(`
+    ${fn('Gecko')}${fn('Settled')}
+    $search = 'results'; $mail = 'mail'; $readP = -200; $now = [Environment]::TickCount
+    function Case($name, $browser, $page, $total, $moved, $drawn, $wheel) {
+      $script:fname = $browser; $script:url = $page; [Glide]::Right($total); [Glide]::Drawn = $now - $drawn; $script:lastMoveAt = $now - $moved
+      [Wheel].GetField('LastWheel').SetValue($null, $now - $wheel)
+      "$name $(Settled 30)"
+    }
+    Case 'counted short' 'firefox' 'results' -140 160 160 300
+    Case 'the same place' 'firefox' 'results' -169 160 160 300
+    Case 'the word is new' 'firefox' 'results' -140 20 160 300
+    Case 'the picture is new' 'firefox' 'results' -140 160 20 300
+    Case 'the wheel just turned' 'firefox' 'results' -140 160 160 60
+    Case 'Edge' 'msedge' 'results' -140 160 160 300
+    Case 'an inbox' 'firefox' 'mail' -140 160 160 300
+    [Glide].GetField('lost', [Reflection.BindingFlags]'NonPublic,Static').SetValue($null, $true)
+    $lost = [Glide]::Unsure; $script:url = 'results'; [Glide]::Drawn = $now - 160
+    "lost $lost $(Settled 60)"
+    [Glide]::Right(-140); [Glide].GetField('lost', [Reflection.BindingFlags]'NonPublic,Static').SetValue($null, $true)
+    $script:lastMoveAt = $now - 400; "lost, stopped there $(Settled 60)"; $script:lastMoveAt = $now - 5000; "changed in place $(Settled 60)"`);
+  assert.deepEqual(out, ['counted short True', 'the same place False', 'the word is new False', 'the picture is new False', 'the wheel just turned False', 'Edge False', 'an inbox False', 'lost True True', 'lost, stopped there True', 'changed in place False']);
+  assert.match(script, /if \(Settled \$dy\) \{ \[Glide\]::Right\(\$readP \+ \$dy\); Shifted 'settle' \}/);
+});
+
+test('rows that all went another way than the page make no bar as tall as the search for one goes', WINDOWS, () => {
+  const out = reader(`
+    [Glide]::NewPage($true)
+    # Text all the way down under a bar of 73, and the page 3 further on: told so, told another step than those rows went, and with a taller bar.
+    function Page($bar, $at) { [int[]]@(0..634 | ForEach-Object { if ($_ -lt $bar) { 100000 + 9000 * ($_ % 7) } elseif ((($_ + $at) % 23) -lt 9) { 150000 + 700 * (($_ + $at) % 97) } else { 204000 } }) }
+    "$([Glide]::Bar((Page 73 0), (Page 73 3), 3)) $([Glide]::Bar((Page 73 0), (Page 73 3), 2)) $([Glide]::Bar((Page 139 0), (Page 139 3), 3))"`);
+  assert.deepEqual(out, ['73 -1 139']);
+});
+
+test('the header kept from one tab is not asked about the same address in another', WINDOWS, () => {
+  const out = reader(`
+    ${fn('Another').replace('[System.Windows.Automation.Automation]::Compare($script:partsOf, $d)', '($script:partsOf -eq $d)')}
+    function Say($name) { "$name $barEl $boxEl $scrollEl $barTries $barLow" }
+    $url = 'shop'; $search = 'results'; Another 'tab 1'; $barEl = 'bar'; $boxEl = 'box'; $scrollEl = 'list'; $barTries = 2; $barLow = 158
+    Another 'tab 1'; Say 'same'
+    Another $null; Say 'none'
+    Another 'tab 2'; Say 'other'
+    $search = 'results'; $last = 'key'; $url = 'shop'; Another 'tab 3'; "a shop $last"; $url = 'results'; Another 'tab 3'; "same results $last"; Another 'tab 4'; "other results $last."`);
+  assert.deepEqual(out, ['same bar box list 2 158', 'none bar box list 2 158', 'other    0 0', 'a shop key', 'same results key', 'other results .']);
+  assert.match(script, /if \(-not \$reuse\) \{ Another \$doc \}\n/);
+});
+
+test('the list box is guessed only in Firefox, which names no scroller', WINDOWS, () => {
+  const line = script.split('\n').find((l) => l.includes('$scrollEl = Frame $firstEl'));
+  assert.deepEqual(reader(`${fn('Gecko')}
+    function Frame { 'guessed' }; $firstEl = 1
+    foreach ($fname in 'firefox', 'librewolf', 'msedge', 'chrome') { $scrollEl = $null
+    ${line}
+    "$fname [$scrollEl]" }`), ['firefox [guessed]', 'librewolf [guessed]', 'msedge []', 'chrome []']);
+});
+
+test('a moving page that could not be placed is read again soon, a resting one after the usual pause', WINDOWS, () => {
+  const lines = script.split('\n').filter((l) => l.includes('if ($null -eq $at) { $forceRead = $true'));
+  assert.equal(lines.length, 2, 'the results and the inbox');
+  for (const line of lines) for (const browser of ['firefox', 'msedge']) assert.deepEqual(reader(`${fn('Gecko')}
+    $fname = '${browser}'; foreach ($at in $null, 5) { foreach ($rest in $false, $true) { $pause = 300; $forceRead = $false
+    ${line}
+    "[$at] $rest $pause $forceRead" } }`), [`[] False ${browser === 'msedge' ? 300 : 60} True`, '[] True 300 True', '[5] False 300 False', '[5] True 300 False']);
+});
+
+test('the search box of a bar that ends higher up covers no result, whatever the browser says is there', WINDOWS, () => {
+  const covered = (fn('Stands') + fn('Within') + fn('Covered')).replace('$A::FromPoint(', '(FromPoint ').replace(/\[System\.Windows\.Automation\.Automation\]::Compare\(([^)]*)\)/g, '(@($1) -join "," | ForEach-Object { $z = $_ -split ","; $z[0] -eq $z[1] })').replace(/\[Glide\]::Top/g, '$edge');
+  const out = reader(`
+    Add-Type -AssemblyName WindowsBase, UIAutomationClient, UIAutomationTypes
+    function Thing($name, $y, $h) { $o = New-Object PSObject -Property @{ Name = $name; Current = (New-Object PSObject -Property @{ BoundingRectangle = (New-Object System.Windows.Rect 84, $y, 322, $h); ProcessId = 7; ClassName = ''; ControlType = @{ ProgrammaticName = $name } }) }; $o | Add-Member -Force ScriptMethod ToString { $this.Name }; $o }
+    $fp = 7; $r = New-Object System.Windows.Rect 0, 85, 1000, 600; $boxEl = Thing 'box' 313 46; $barEl = Thing 'header' 232 139; $menu = Thing 'menu' 200 300; $link = Thing 'link' 257 70; $tab = Thing 'tab' 300 40; $apps = Thing 'apps' 300 200
+    $walker = New-Object PSObject; $walker | Add-Member ScriptMethod GetParent { param($e) if ("$e" -in 'tab', 'apps') { $barEl } }
+    function FromPoint($p) { $script:over }
+    ${covered}
+    foreach ($edge in 158, -1, 340) { foreach ($over in $boxEl, $barEl, $menu, $tab, $apps) { "$edge $over $(Covered $link $link.Current.BoundingRectangle)" } }`);
+  assert.deepEqual(out, ['158 box False', '158 header False', '158 menu True', '158 tab False', '158 apps True', '-1 box True', '-1 header True', '-1 menu True', '-1 tab True', '-1 apps True',
+    '340 box True', '340 header True', '340 menu True', '340 tab True', '340 apps True'], 'a link of the misplaced header covers nothing, a menu hung from it does');
+});
+
 test('results: only links in view, or in the results\' column up to one screen away, are asked for their address and words', WINDOWS, () => {
   const from = script.indexOf('    $list = New-Object System.Collections.ArrayList\n    # While the page moves, what lies over');
   const loops = script.slice(from, script.indexOf('    $sw.Stop(); $readMs', from));
@@ -412,15 +698,15 @@ test('results: only links in view, or in the results\' column up to one screen a
   const out = reader(`
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
     $A = [System.Windows.Automation.AutomationElement]; $VP = [System.Windows.Automation.ValuePattern]
-    $asked = New-Object System.Collections.ArrayList; $linkCache = 'address and words'; $hidden = @{}
-    ${fn('Column')}${fn('Next')}
+    $asked = New-Object System.Collections.ArrayList; $linkCache = 'address and words'; $hidden = @{}; $moveBy = 0; $step = 0
+    ${fn('Column')}${fn('Next')}${fn('Matched')}${fn('Known')}
     function Resting { $true }; function BarBottom { 80 }; function Covered { $false }; function TitleReach { 200 }
     function Link($i, $x, $y) {
       $o = New-Object PSObject -Property @{ i = $i; hidden = ($y -lt 60 -or $y -ge 680); at = (New-Object System.Windows.Rect $x, $y, 300, 27) }
       $o | Add-Member ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::IsOffscreenProperty) { $this.hidden } elseif ($p -eq $A::BoundingRectangleProperty) { $this.at } else { throw 'its address or words came unasked' } }
       $o | Add-Member -PassThru ScriptMethod GetUpdatedCache { param($c)
-        [void]$asked.Add($this.i)
-        New-Object PSObject -Property @{ i = $this.i; at = $this.at } | Add-Member -PassThru ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::BoundingRectangleProperty) { $this.at } elseif ($p -eq $VP::ValueProperty) { "https://site$($this.i).example/" } else { "Title $($this.i)" } } }
+        [void]$asked.Add($this.i); $script:moveBy += $step
+        New-Object PSObject -Property @{ i = $this.i; at = (New-Object System.Windows.Rect $this.at.X, ($this.at.Y + $moveBy), 300, 27) } | Add-Member -PassThru ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::BoundingRectangleProperty) { $this.at } elseif ($p -eq $VP::ValueProperty) { "https://site$($this.i).example/" } else { "Title $($this.i)" } } }
     }
     $r = New-Object System.Windows.Rect 0, 80, 1024, 600; $sw = [Diagnostics.Stopwatch]::StartNew()
     # A result every 100 px down a long page, 6 of them in view; a rail and a hidden menu at another left edge.
@@ -428,7 +714,13 @@ test('results: only links in view, or in the results\' column up to one screen a
     ${loops}
     "$(($list | ForEach-Object { $_.u -replace '\\D' }) -join ',') | $(($ahead | ForEach-Object { $_.u -replace '\\D' }) -join ',')"
     "$($asked -join ',')"
-    "$($fn) $(@($ahead | Where-Object { $_.a -eq 1 -and $_.n -and $_.tw -eq 200 }).Count)"`);
+    "$($fn) $(@($ahead | Where-Object { $_.a -eq 1 -and $_.n -and $_.tw -eq 200 }).Count)"
+    # The next read, with the page on its way: 60 px further on when the places are asked, and 5 more at every link after that.
+    Known (@($list) + @($ahead)) 0 'u'
+    $found = @(0..59 | ForEach-Object { Link $_ 88 (40 + ($_ - 30) * 100) }); $step = -5
+    ${loops}
+    "$(Matched (@($list) + @($ahead)) 'u') $(($list | ForEach-Object { $_.y }) -join ',')"`);
+  assert.equal(out.pop(), '-60 140,240,340,440,540,640', 'placed by its results, each where it was with all the others');
   assert.deepEqual(out, ['30,31,32,33,34,35 | 24,25,26,27,28,29,36,37,38,39,40,41', '30,31,32,33,34,35,24,25,26,27,28,29,36,37,38,39,40,41', 'Title 33 12'],
     'those in view first, six above and six below of 65, and the page is followed by one in view');
   assert.doesNotMatch(script, /\$cache\.Add\(\$(VP|A)::(Value|Name)Property\)/);
@@ -473,7 +765,7 @@ test('a mark made ready outside the list stays under its edge, uncounted and wit
   const rows = Array.from({ length: 24 }, (_, i) => ({ k: `m${i}`, row: true, x: 0, y: 100 + i * ROW, w: 800, h: ROW, badge: SCAM.has(i) ? 'red' : null, kind: 'scam', label: '', reason: '' }));
   o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: rows, clip: { top: 100, bottom: 300 } });
   assert.equal(o.marks().length, 24);
-  assert.equal(o.clip(), 'inset(100px 0 400px 0)');
+  assert.equal(o.clip(), 'inset(101px 0 400px 0)');
   assert.equal(o.words(), '<b>2 flagged</b>', 'rows 1 and 4 of the five in view');
   o.send('overlay:px', { dy: -120, p: -120 });
   o.send('overlay:marks', { epoch: 2, p: -120, rest: true, marks: rows.map((r) => ({ ...r, y: r.y - 120 })), clip: { top: 100, bottom: 300 } });
@@ -587,17 +879,20 @@ test('a result that has just left the view keeps its mark for the way back, unle
   assert.equal(read(null, 0), 2, 'while it scrolls, the next read at rest will tell');
 });
 
-test('a bar that slides back in counts as whole from its first picture, and goes as before', WINDOWS, () => {
+test('a bar that slides back in counts as whole from its first picture, and goes 0.3 s after the first word of it', WINDOWS, () => {
   const out = reader(`
+    function Late { Start-Sleep -Milliseconds 320; [Glide].GetMethod('LetUp', [Reflection.BindingFlags]'NonPublic,Static').Invoke($null, @()); [Glide]::Top }
     [Glide]::NewPage($true)
     function See($rows) { (@($rows) | ForEach-Object { [Glide]::Learn($_, $false, $true); [Glide]::Top }) -join ' ' }
     See 64, 64
-    See 40, 12, 0, 0
+    See 40, 12, 0, 0; Late
     See 24, 43, 54, 60, 58
-    See 0, 0
+    See 0, 0; Late
     [Glide]::NewPage($true)
-    See 24, 43`);
-  assert.deepEqual(out, ['64 64', '64 12 12 0', '64 64 64 64 64', '64 0', '24 43'], 'nothing is guessed on a page whose bar has not been seen whole');
+    See 24, 43
+    # Told by the browser alone, and its first picture shows four rows.
+    [Glide]::NewPage($true); [Glide]::Whole(64); See 1, 4, 4`).filter((l) => !l.startsWith('{'));
+  assert.deepEqual(out, ['64 64', '64 64 64 64', '0', '64 64 64 64 64', '64 64', '0', '24 43', '1 64 64'], 'nothing is guessed on a page whose bar has not been seen whole');
 });
 
 test('the rows the search box stands in are never copied, and say nothing about the bar around them', WINDOWS, () => {
@@ -642,12 +937,18 @@ test('a header that shrinks to a bar is only as tall as it still is, and its edg
     }
     $edges = foreach ($d in 3, 8, 15, 26, 40, 60, -8, -26, -60) { [Glide]::Bar((At 200), (At (200 + $d)), $d) }
     "$edges"
+    # The box left out further down, below the bar that is known: what the page went over it says nothing of the bar's rows.
+    [Glide].GetField('hole0', $n).SetValue($null, 113); [Glide].GetField('hole1', $n).SetValue($null, 159); [Glide].GetField('stays', $n).SetValue($null, 73 + [Glide].GetField('atY', $n).GetValue($null))
+    function Low($y) { $a = At $y; for ($i = 80; $i -lt 124; $i++) { $a[$i] = $page[$y + $i] }; for ($i = 113; $i -lt 159; $i++) { $a[$i] = $a[112] }; return $a }
+    "$(foreach ($d in 60, 76, 80, 95) { [Glide]::Bar((Low 200), (Low (200 + $d)), $d) })"
+    [Glide].GetField('hole0', $n).SetValue($null, 80); [Glide].GetField('hole1', $n).SetValue($null, 124)
     [Glide]::NewPage($true); [Glide]::Whole(219); [Glide]::Look((At 200), 10, 80); [Glide]::Learn(73, $false, $false); "$([Glide]::Top)"
     [Glide]::Whole(153); [Glide]::Learn(0, $true, $false); [Glide]::Learn(0, $false, $true); [Glide]::Learn(0, $false, $true); [Glide]::Learn(20, $false, $true); "$([Glide]::Top)"`);
   // Blank rows of the page just under it can pass for its own; its line can look like the page's text (one row too few).
   assert.ok(out[0].split(' ').every((e) => e >= 72 && e <= 80), out[0]);
-  assert.deepEqual(out.slice(1), ['153', '153'], 'not 219, where it ended at the page\'s top');
-  assert.match(script, /-and \$bar\.Bottom -gt \$r\.Top -and \$bar\.Bottom -le \$third\) \{ \$low = \[int\]\$bar\.Bottom; \[Glide\]::Whole\(\$low\) \}/, 'and it is asked again where its top has gone');
+  assert.ok(out[1].split(' ').every((e) => e >= 72 && e <= 80), out[1]);
+  assert.deepEqual(out.slice(2), ['153', '153'], 'not 219, where it ended at the page\'s top');
+  assert.match(script, /-and \$bar\.Bottom -gt \$r\.Top -and \$bar\.Bottom -le \$third\) \{ \$low = \[int\]\$bar\.Bottom; \[Glide\]::Whole\(\$low\); \[Glide\]::Rests\(\$low\) \}/, 'and it is asked again where its top has gone');
 });
 
 test('a search box the page draws again is looked for again, and its whole bar is left out until it is found', WINDOWS, () => {
@@ -683,7 +984,7 @@ test('a search box the page draws again is looked for again, and its whole bar i
     # The pixels cannot see a bar that is left out: it counts as standing.
     [Glide]::NewPage($true); [Glide].GetField('atY', $n).SetValue($null, 80); [Glide].GetField('hole1', $n).SetValue($null, 73)
     [Glide]::Learn(73, $false, $false)
-    foreach ($whole in $true, $false) { [Glide].GetField('holeBar', $n).SetValue($null, $whole); [Glide]::Learn(0, $false, $false); [Glide]::Learn(0, $false, $false); "$([Glide]::Top)" }`);
+    foreach ($whole in $true, $false) { [Glide].GetField('holeBar', $n).SetValue($null, $whole); [Glide]::Learn(0, $false, $false); [Glide]::Learn(0, $false, $false); Start-Sleep -Milliseconds 320; [Glide].GetMethod('LetUp', $n).Invoke($null, @()); "$([Glide]::Top)" }`).filter((l) => !l.startsWith('{'));
   assert.deepEqual(out, [
     'found: 153 94 138 False 1', 'again: 153 94 138 False 1',
     'drawn again, not there yet: 153 80 153 True 2 again at 1450', 'the browser is busy: 153 80 153 True 3 again at 1450', 'there: 153 90 134 False 4',
@@ -769,7 +1070,7 @@ test('on a screen at 150% every place the reader says reaches the marks in the o
 test('a read at rest puts the count right, one in mid scroll does not, and nothing of a page or window place stays for the next', WINDOWS, () => {
   // The reader's own lines, from the count of a read to its anchor, for results and for messages.
   const part = (from, to, after = 0) => { const a = script.indexOf(from, after), b = script.indexOf(to, a); assert.ok(a > 0 && b > a, from); return script.slice(a, b + to.length); };
-  const results = part('    $at = PageAt $before (AnchorDy)', '\n    } else { SameAgain }', script.indexOf('$url -match $search) {\n    $sw'));
+  const results = part('    $dyNow = AnchorDy', '\n    } else { SameAgain }', script.indexOf('$url -match $search) {\n    $sw'));
   const mail = part('    $at = PageAt $before (AnchorDy)', '\n    } else { SameAgain }', script.indexOf('$url -match $mail) {\n    $sw'));
   assert.notEqual(results, mail);
   const run = (block) => `
@@ -781,8 +1082,9 @@ test('a read at rest puts the count right, one in mid scroll does not, and nothi
   const out = reader(`
     $sw = [Diagnostics.Stopwatch]::StartNew(); $r = New-Object PSObject -Property @{ X = 0; Y = 80; Left = 0; Right = 1000; Top = 80; Bottom = 680; Width = 1000; Height = 600 }
     $list = New-Object System.Collections.ArrayList; $ahead = @(); $column = @(); $top = 80; $box = $null; $fb = $null; $torn = $false; $url = 'x'; $room = $null
+    $lastDy = 0
     function PageAt { -300 }; function AnchorDy { 0 }; function Resting { $standing }; function SameAgain { }
-    ${fn('Ahead')}
+    ${fn('Ahead')}${fn('Known')}${fn('Gecko')}
     ${run(results)}
     ${run(mail)}
     function Reset {
@@ -790,13 +1092,16 @@ test('a read at rest puts the count right, one in mid scroll does not, and nothi
       foreach ($n in 'scrollEl', 'barEl', 'boxEl') { Set-Variable $n 'the old one' -Scope Script }
       $script:barTries = 3; $script:banded = $true; [Glide]::Whole(500); [Wheel]::Over(1, 1, 1, 1)
     }
+    foreach ($q in @('msedge', 'm'), @('msedge', 's'), @('firefox', 'm')) { $fname = $q[0]; $url = $q[1]; $mail = 'm'; $search = 's'; $key = "$q"; $last = ''
+      [void]$(${'\n'}${part('  if ($key -ne $last) {', '\n  }\n')}${'\n'}); "lifts $([SW]::Lifts)" }
+    $url = 'x'
     function State { "$($known.Count) $($hidden.Count) [$scrollEl$barEl$boxEl] $barTries $banded $([Wheel]::Turns(900, 900))" }
     $search = 'x'; $tick = 1
     $winKey = 'moved'; $lastWin = 'before'; Reset
     [void]$(${'\n'}${part('  if ($winKey -ne $lastWin) {', '\n  }\n')}${'\n'}); State
     $key = 'new'; $last = 'old'; Reset
     [void]$(${'\n'}${part('  if ($key -ne $last) {', '\n  }\n')}${'\n'}); State`);
-  assert.deepEqual(out, ['-300', '0', '-300', '0', '0 1 [] 0 False True', '0 0 [] 0 False True'], 'covered results are kept when only the window moved');
+  assert.deepEqual(out, ['-300', '0', '-300', '0', 'lifts False', 'lifts True', 'lifts True', '0 1 [] 0 False True', '0 0 [] 0 False True'], 'covered results are kept when only the window moved');
 });
 
 test('a wheel turned after a read at rest was made is not undone by it, and one from the page before moves nothing', () => {
@@ -822,6 +1127,21 @@ test('a wheel turned after a read at rest was made is not undone by it, and one 
     if (t === 368) o.send('overlay:px', { dy: 0, p: -4, t: 368 });
   }, () => next.push(o.marks()[0].y));
   assert.ok(Math.max(...next) - Math.min(...next) < 12, `three notches of the last page: ${Math.max(...next) - Math.min(...next)} px`);
+});
+
+test('where the browser does not say whether the page scrolls (Firefox), its first word of movement lets the notch go', () => {
+  const at = (word) => {
+    const o = overlaySandbox(); o.send('overlay:watching', { browser: 'firefox' });
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0) });
+    return o.run(208, (t) => {
+      if (t === 96) o.send('overlay:wheel', { delta: -120, t: 96 });
+      if (t === 144) o.send('overlay:shift', { dx: 0, p: word, t: 144 });
+    });
+  };
+  const down = at(-3);
+  assert.equal(down[8], 0, 'nothing is guessed before it');
+  assert.ok(down[13] < -20, `on the curve at once: ${down[13]} px 112 ms after the notch`);
+  assert.ok(Math.min(...at(3)) >= 0, 'a page that went the other way did not follow this notch');
 });
 
 test('a wheel turned beside the message list or the page is not taken for a scroll of it', WINDOWS, () => {
@@ -866,7 +1186,7 @@ test('a read in the middle of a scroll comes sooner when what was read ahead run
 
 test('only a press on the scrollbar itself is followed: not one that selects text past the lower edge, nor where the bar is not known', WINDOWS, () => {
   const out = reader(`
-    ${fn('PlaceBar')}
+    ${fn('Gecko')}${fn('PlaceBar')}
     Add-Type -AssemblyName UIAutomationTypes, UIAutomationClient, WindowsBase
     $pull = [Wheel].GetMethod('Pull', [Reflection.BindingFlags]'NonPublic,Static', $null, @([bool], [SW+PT]), $null)
     function Press($what) { $was = [Console]::Out; $to = New-Object IO.StringWriter; [Console]::SetOut($to); foreach ($down in $true, $false) { [void]$pull.Invoke($null, @($down, $p)) }; [Console]::SetOut($was); "$what $(([regex]::Matches($to.ToString(), 'grab')).Count)" }
@@ -953,7 +1273,8 @@ test('a page that stands is asked about once, so the browser says its links\' pl
     Add-Type -ReferencedAssemblies WindowsBase 'public static class Asks { public static int N; public static bool Top = true; public static bool OnTop(System.IntPtr h, int x, int y) { return Top && h == (System.IntPtr)7 && x == 500 && y == 380; } public static object FromPoint(System.Windows.Point p) { if (p.X == 500 && p.Y == 380) N++; return null; } }'
     $A = [Asks]; $browserH = [IntPtr]7; $r = New-Object System.Windows.Rect 0, 80, 1000, 600; $readP = 0; $lastDy = 0; $askedAt = 0; $until = 0; $loopStart = 0
     function Loop($drawn, $move) { $n = [Environment]::TickCount; [Glide]::LastMove = $n - $move; if ($drawn -ge 0) { [Glide]::Drawn = $n - $drawn }; . { ${ask.replace('[SW]::OnTop(', '[Asks]::OnTop(')} }; [Asks]::N }
-    $owed = $true
+    # Once for nothing: PowerShell makes the block ready on its first call, which took longer than the times asked about here.
+    $owed = $false; $null = . Loop 900 900; $owed = $true
     $said = @(); $said += . Loop 20 20; $said += . Loop 90 90; $said += . Loop -1 150; $said += . Loop 100 100
     $owed = $false; $said += . Loop 110 110; $owed = $true; $said += . Loop 900 900
     [Asks]::Top = $false; $said += . Loop 120 120; $said += [SW]::OnTop([IntPtr]7, 500, 380); $said += [SW]::OnTop([IntPtr]::Zero, -32000, -32000)
@@ -982,5 +1303,5 @@ test('on a page at rest nothing is worked out that cannot have changed', WINDOWS
     $column = @(@{ x = 10 }); $ahead = New-Object System.Collections.ArrayList; $script:asked = 0
 ${loop}
     "$($ahead.Count) of $($off.Count), calls $script:asked"`);
-  assert.deepEqual(out, ['4 of 20, calls 8'], 'the links of other columns cost no call; those of the results\' own are asked as before');
+  assert.deepEqual(out, ['4 of 20, calls 4'], 'the links of other columns cost no call; those of the results\' own are asked as before');
 });

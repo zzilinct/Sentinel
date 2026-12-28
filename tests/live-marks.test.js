@@ -230,6 +230,6 @@ test('1.21.5: Page Down on a quiet page: a page jump the follower cannot line up
   assert.ok(90 <= JUMP_MS && 700 > JUMP_MS);
   // The reader: a changed band that no shift lines up, with only a key behind it, is said in the same look (lone, dy 0).
   const s = read('desktop/src/watch.js');
-  assert.match(s, /if \(!lost && \(!caused \|\| now - unsureAt > 150\)\) \{ lost = true; Say\(0\); \}/);
+  assert.match(s, /if \(!lost && \(!caused \|\| now - unsureAt > 150\)\) \{ lost = true; told = -1; Say\(0\); \}/);
   assert.match(s, /static bool Changed\(int\[\] a, int\[\] b\) \{[\s\S]*?< 40\) return false;[\s\S]*?return hi - lo >= 600;/, 'the same two tests Shift starts with: it changed, and the band has detail');
 });

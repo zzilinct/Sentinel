@@ -20,16 +20,23 @@
   // down to 100 ms from 480 px; a new notch re-aims it from where it is, at the speed it has.
   var X1 = 0.42, X2 = 0.58;
   function duration(px) { return Math.min(12, Math.max(6, 14 - Math.abs(px) / 60)) / 60 * 1000; }
-  function bezier(y1, x) {
+  // Firefox's (layout/generic/ScrollAnimationBezierPhysics.cpp, with the preferences it comes with): off at once and slowly
+  // to its end; as long as twice the notches are apart, over the last three, 50 to 200 ms; a new notch starts it afresh from
+  // where it is, at the speed it has.
+  // late: a page that stood shows its first notch this long after the wheel turned, by the copies: 64 to 76 ms in eight of ten
+  // scrolls of nine runs (108 scrolls; Edge 27 to 56). Taken for 32, the marks were 25 to 60 px ahead of the page at its start.
+  var FIREFOX = { least: 50, most: 200, start: 0.25, end: 0.6, late: 70 };
+  function geckos(name) { return name === 'firefox' || name === 'librewolf'; }
+  function bezier(X1, y1, X2, x) {
     if (x <= 0) return 0;
     if (x >= 1) return 1;
     var lo = 0, hi = 1, m;
     for (var i = 0; i < 24; i++) { m = (lo + hi) / 2; if (3 * (1 - m) * (1 - m) * m * X1 + 3 * (1 - m) * m * m * X2 + m * m * m < x) lo = m; else hi = m; }
     return 3 * (1 - m) * (1 - m) * m * y1 + 3 * (1 - m) * m * m + m * m * m;
   }
-  function along(leg, t) { return leg.ms ? leg.from + (leg.to - leg.from) * bezier(leg.y1, (t - leg.t) / leg.ms) : t < leg.t ? leg.from : leg.to; }
+  function along(leg, t) { return leg.ms ? leg.from + (leg.to - leg.from) * bezier(leg.x1, leg.y1, leg.x2, (t - leg.t) / leg.ms) : t < leg.t ? leg.from : leg.to; }
 
-  var LEAD = 25;          // a frame of the marks reaches the screen about this long after its time (calibration)
+  var LEAD = 30;          // a frame of the marks reaches the screen about this long after its time (calibration: at 25 they were 3 to 7 ms behind in every long scroll of runs 52027145400, 52029095870 and 52029110534, in Edge and in Firefox)
   var DELAY = 32;         // a notch shows on the page about this long after it turned; learned from the pixels as it goes
   var DELAY_MIN = 8, DELAY_MAX = 80;
   var REACH = 45;         // movement without a wheel is drawn on at its present speed for at most this long
@@ -45,11 +52,13 @@
   var SOONER = 16;        // and it stood this much further on than its copies said, at every ratio: 15 to 22 ms in the six drags of runs 51677008167 and 51677020618 (measured there; why is not known)
   var ASTRAY = 100;       // further off to the side than this, Windows gives up the drag and puts the page back
 
-  /** @param {{ jumps?: boolean, lead?: number }} [opts] jumps: the browser scrolls without animation */
+  /** @param {{ jumps?: boolean, lead?: number, browser?: string }} [opts] jumps: the browser scrolls without animation */
   function ScrollModel(opts) {
     opts = opts || {};
     var lead = opts.lead === undefined ? LEAD : opts.lead;
     var delay = DELAY, jumps = Boolean(opts.jumps);
+    var firefox = geckos(opts.browser), turns = null;   // turns: when the last three notches of this scroll came, for Firefox's curve
+    var late = FIREFOX.late;   // as last learned here
     var legs = [];        // the wheel's curve, in the time the notches turned
     var fix = 0, fixTo = 0;    // what the pixels add to the curve, and where that is going
     var seen = [];        // the last copies: [t, y]
@@ -129,20 +138,42 @@
     // The page stands and the button is still held: what comes next is counted from here, by the same ratio.
     function stand() { var p = drag.path[drag.path.length - 1]; drag.from = goal; drag.y = p[1]; drag.path = [p]; drag.seen = []; fix = fixTo = 0; }
 
+    // The browser's way from now to there: { ms, x1, y1, x2 }. v: the speed it has, px a millisecond.
+    function path(t, px, v, on) {
+      if (!firefox) {
+        var ms = duration(px), y1 = 0;
+        if (v * px > 0) { ms = Math.min(ms, Math.abs(px / v) * 2.5); y1 = X1 * v * ms / px; }
+        return { ms: ms, x1: X1, y1: y1, x2: X2 };
+      }
+      var F = FIREFOX, gap = F.most / 2;
+      if (!on || !turns) turns = [t - gap, t - 2 * gap, t - 3 * gap];
+      var long = Math.min(F.most, Math.max(F.least, Math.floor((t - turns[2]) / 3) * 2)), slope = v * long / px, norm = Math.sqrt(1 + slope * slope);
+      turns = [t, turns[0], turns[1]];
+      return { ms: long, x1: v ? F.start / norm : 0, y1: v ? F.start * slope / norm : 0, x2: F.end };
+    }
+
     var me = {
+      /** Which browser is followed: its own curve, and what was learned of the last one is not its. */
+      browser: function (name) {
+        if (firefox === geckos(name)) return;
+        firefox = !firefox; delay = DELAY; late = FIREFOX.late; jumps = Boolean(opts.jumps);
+      },
+      /** How long before its time a frame is drawn for: LEAD, when nothing else is said. */
+      lead: function (ms) { lead = ms || LEAD; },
       wheel: function (t, px, within) {
         // The copies are behind the page: until they show it standing, it goes on from where the last notch sends it, not
         // from the last copy (a notch back the other way ends in a few frames, and the next came up 65 px short).
         drag = null;
         var now = curve(t), v = 0, l = legs[legs.length - 1], going = l && (rolling(t) || !finished() && t < l.t + l.ms + SEEN_BY);
-        if (!going) { drop(); now = goal; first = { t: t, y: goal, px: 0, delay: delay }; } else v = curve(t) - curve(t - 1);
+        if (!going) { drop(); now = goal; if (firefox) delay = late; first = { t: t, y: goal, px: 0, delay: delay }; } else v = curve(t) - curve(t - 1);
         // The browser stops at the end of the page, so its curve ends there too.
         var aim = (going ? l.to : now) + px, to = within ? within(aim) : aim;
         first.px += px; if (to !== aim) first.cut = true;
         if (to === now) { if (!going) drop(); return; }
-        var ms = duration(to - now), y1 = 0;
-        if (v * (to - now) > 0) { ms = Math.min(ms, Math.abs((to - now) / v) * 2.5); y1 = X1 * v * ms / (to - now); }
-        legs.push({ t: t, from: now, to: to, ms: jumps ? 0 : ms, y1: y1 });
+        var w = path(t, to - now, v, rolling(t));
+        // Firefox at the end of the page: a notch that sends it nowhere new does not hold it up.
+        if (firefox && going && to === l.to && t + w.ms > l.t + l.ms) return;
+        legs.push({ t: t, from: now, to: to, ms: jumps ? 0 : w.ms, full: w.ms, x1: w.x1, y1: w.y1, x2: w.x2 });
         if (legs.length > 12) legs.shift();
       },
       sample: function (t, y) {
@@ -156,18 +187,20 @@
         // A whole notch in its first copy: this browser does not animate its scrolling. Part of one: it does.
         if (legs.length === 1 && was !== y && was === first.y) {
           var share = (y - first.y) / (legs[0].to - legs[0].from), whole = share > 0.95;
-          if (whole !== jumps && t - first.t < (whole ? 150 : 200)) { jumps = whole; legs[0].ms = whole ? 0 : duration(legs[0].to - legs[0].from); }
+          if (whole !== jumps && t - first.t < (whole ? 150 : 200)) { jumps = whole; legs[0].ms = whole ? 0 : legs[0].full; }
         }
         // Without animation a copy shows some notch's end place whole: which one says how long this browser takes, and
         // nothing is left to correct.
-        if (jumps) for (var i = legs.length - 1; i >= 0; i--) if (Math.abs(legs[i].to - y) < 3) { if (y !== was) delay = Math.min(DELAY_MAX, Math.max(DELAY_MIN, t - legs[i].t)); fixTo = 0; return; }
+        if (jumps) for (var i = legs.length - 1; i >= 0; i--) if (Math.abs(legs[i].to - y) < 3) { if (y !== was) delay = late = Math.min(DELAY_MAX, Math.max(DELAY_MIN, t - legs[i].t)); fixTo = 0; return; }
         // How long after the wheel the page shows it: the delay that fits this copy best, near the one known so far.
-        var best = delay, off = Infinity;
-        for (var d = Math.max(DELAY_MIN, delay - 12); d <= Math.min(DELAY_MAX, delay + 12); d += 2) {
+        // Firefox's first copy of a scroll may be far from what was thought.
+        var starts = firefox && was === first.y && y !== was, by = starts ? DELAY_MAX : 12, best = delay, off = Infinity;
+        for (var d = Math.max(DELAY_MIN, delay - by); d <= Math.min(DELAY_MAX, delay + by); d += 2) {
           var e = Math.abs(curve(t - d) + fixTo - y) + Math.abs(d - delay) * 0.05;
           if (e < off) { off = e; best = d; }
         }
         delay += (best - delay) * 0.4;
+        if (firefox && y !== was && t - first.t < FIREFOX.most) late = delay;   // no single copy: each may be a picture old
         // What is left is the page's own difference, less what one frame of the screen explains (a copy shows a frame up to
         // that old): taking that for a distance made the marks overrun the end and come back.
         var u = t - delay, miss = y - curve(u), slack = Math.abs(curve(u + FRAME / 2) - curve(u - FRAME / 2));
@@ -226,6 +259,8 @@
         else { drawn += (goal - drawn) * (1 - Math.exp(-step / EASE_MS)); if (Math.abs(goal - drawn) < 0.4 || Math.abs(goal - drawn) > EASE_PX) drawn = goal; }
         return drawn;
       },
+      /** How fast the wheel moves the page in the frame of ts, px a millisecond. Without animation a notch is one jump: over 100 ms. */
+      pace: function (ts) { var t = ts + lead - delay, w = jumps ? 100 : FRAME; return legs.length ? Math.abs(curve(t + w / 2) - curve(t - w / 2)) / w : 0; },
       still: function (ts) { return !legs.length && !(drag && drag.by && !drag.wait && drag.seen.length) && drawn === goal && !(seen.length && heading && ts - seen[seen.length - 1][0] < FRESH); },
       goal: function () { return goal; },
       /** For the traces and the tests. */

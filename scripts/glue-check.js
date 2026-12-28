@@ -10,7 +10,8 @@ const path = require('path');
 const zlib = require('zlib');
 
 // What "glued" means, in one place. Error: 4 px is what marks-at-rest.js allows a page at rest; 12 px is half a mark.
-const LIMITS = { median: 1, p95: 4, worst: 12, missingMs: 50, arrivalMs: 250 };
+// bareMs: a row in full view once a scroll has ended. A read at rest comes 0.7 to 0.9 s after the last movement.
+const LIMITS = { median: 1, p95: 4, worst: 12, missingMs: 50, arrivalMs: 250, bareMs: 1000 };
 // The stand-in pages' columns, from the recording's left edge (scripts/e2e-inbox/search/index.html, mail/glue.html).
 const PAGES = {
   results: { stripe: 555, blocks: 520, lane: [418, 512] },
@@ -22,6 +23,7 @@ const SEEN = 90;      // this far from white: a mark at least about half there
 const TRACE = 40;     // this far from the bar's white: a mark's edge or fading mark over the bar (the bar's own line is 37)
 const REACH = 400;    // marks further than this from their rows are not looked for
 const AFTER_MS = 1000;
+const ENDED_MS = 500;   // a page that stands this long has ended its scroll
 
 /** What one picture shows: the bar's bottom edge, the rows, the marks, and how many mark pixels lie over the bar. */
 function readFrame(px, w, h, page) {
@@ -137,9 +139,32 @@ function learn(stills) {
   return { kinds, rest };
 }
 
+/** Every time the page came to stand: how long, at most, each row in full view was without its mark there. scams: rows. */
+function bareRows(good, end, scams, rest) {
+  const all = [], risky = [], last = good.map((x) => Boolean(x.dp)).lastIndexOf(true);
+  for (let i = 0; i < good.length; i++) {
+    if (!good[i].dp) continue;
+    let to = i + 1;
+    while (to < good.length && !good[to].dp) to++;
+    const until = to < good.length ? good[to].t : end;
+    if (until - good[i].t < ENDED_MS && i !== last) continue;
+    const since = new Map(), worst = new Map();
+    for (let k = i; k < to; k++) {
+      const f = good[k].f, next = k + 1 < to ? good[k + 1].t : until;
+      for (const r of f.rows) if (r.full) {
+        if (f.marks.some((m) => (m.cls === 'flagged' || !scams.has(r.id)) && Math.abs(m.y - (rest[m.cls] || 0) - r.y) <= LIMITS.worst)) { since.delete(r.id); if (!worst.has(r.id)) worst.set(r.id, 0); continue; }
+        if (!since.has(r.id)) since.set(r.id, good[k].t);
+        worst.set(r.id, Math.max(worst.get(r.id) || 0, next - since.get(r.id)));
+      }
+    }
+    for (const [id, wait] of worst) (scams.has(id) ? risky : all).push(wait);
+  }
+  return { rows: all, scams: risky };
+}
+
 /** One recording judged. frames: [{ t, f }], each different picture and when it first showed; end: when recording stopped. */
-function judge(frames, end, kinds, rest) {
-  const out = { errs: [], curve: [], against: 0, missing: 0, missingMs: 0, overBar: 0, overBarPx: 0, removed: 0, wrong: 0, arrivals: [], never: 0, unread: 0, frames: 0, travelled: 0, marksAtStart: 0, problem: '', worst: [] };
+function judge(frames, end, kinds, rest, scams = new Set([...kinds].filter(([, k]) => k === 'flagged').map(([id]) => id))) {
+  const out = { errs: [], curve: [], against: 0, missing: 0, missingMs: 0, overBar: 0, overBarPx: 0, removed: 0, wrong: 0, arrivals: [], never: 0, bare: { rows: [], scams: [] }, unread: 0, frames: 0, travelled: 0, marksAtStart: 0, problem: '', worst: [] };
   const good = frames.filter((x) => x.f);
   out.unread = frames.length - good.length;
   if (!good.length) { out.problem = 'the page was never seen'; return out; }
@@ -155,6 +180,7 @@ function judge(frames, end, kinds, rest) {
   const moves = good.filter((x) => x.dp);
   out.marksAtStart = good[0].f.marks.length;
   if (!moves.length) { out.problem = 'the page did not move'; return out; }
+  out.bare = bareRows(good, end, scams, rest);
   if (!out.marksAtStart) out.problem = 'no marks on the page before it moved';
   const from = moves[0].t, till = moves[moves.length - 1].t + AFTER_MS;
   out.travelled = moves.reduce((a, x) => a + Math.abs(x.dp), 0);
@@ -228,7 +254,8 @@ const RULES = [
   [`marks stay in view (gone at most ${LIMITS.missingMs} ms)`, (r) => r.missingMs > LIMITS.missingMs, (r) => `${r.missing} frames, longest ${ms(r.missingMs)}`],
   ['nothing over the bar', (r) => r.overBar, (r) => `${r.overBar} frames, up to ${r.overBarPx} px`],
   ['a mark half under the bar is cut, not removed', (r) => r.removed, (r) => `${r.removed} frames`],
-  [`a new row has its mark within ${LIMITS.arrivalMs} ms`, (r) => r.arrivals.some((a) => a > LIMITS.arrivalMs), (r) => `slowest ${ms(Math.max(...r.arrivals))}`]
+  [`a new row has its mark within ${LIMITS.arrivalMs} ms`, (r) => r.arrivals.some((a) => a > LIMITS.arrivalMs), (r) => `slowest ${ms(Math.max(...r.arrivals))}`],
+  [`a row in full view has its mark within ${LIMITS.bareMs} ms of the end of a scroll`, (r) => [...r.bare.rows, ...r.bare.scams].some((a) => a > LIMITS.bareMs), (r) => `slowest honest ${ms(Math.max(0, ...r.bare.rows))}, scam ${ms(Math.max(0, ...r.bare.scams))}`]
 ];
 /** One line per page and rule: PASS, or FAIL with the movements that broke it. all: [{ page, name, r }] */
 function verdicts(all) {
@@ -344,11 +371,14 @@ function main(dir, out) {
   // Each page's rows and their kinds are learned from all its recordings first, then each recording is judged.
   const stills = {};
   const slim = files.map((f) => { const r = load(dir, f); const g = r.frames; (stills[r.page] ||= []).push(g[0] && g[0].f, g[g.length - 1] && g[g.length - 1].f); return { file: f, page: r.page, name: r.name, frames: r.frames, end: r.end }; });
+  // Which rows are scams is the same in every browser: one whose mark never came in this one is known from the others.
+  const kin = (page) => /^\w+/.exec(page)[0], scams = {};
+  for (const page of Object.keys(stills)) for (const [id, k] of learn(stills[page]).kinds) if (k === 'flagged') (scams[kin(page)] ||= new Set()).add(id);
   const all = [], tiles = {}, curves = [];
   console.log('page, movement: moved px in ms | new pictures/s | error px median/95%/worst | against | scam beside honest | missing frames, longest | over bar | removed under bar | new rows: median, slowest, never');
   for (const s of slim) {
     const { kinds, rest } = learn(stills[s.page]);
-    const r = judge(s.frames, s.end, kinds, rest);
+    const r = judge(s.frames, s.end, kinds, rest, scams[kin(s.page)]);
     all.push({ page: s.page, name: s.name, r });
     console.log(`${s.page}, ${s.name}: ${Math.round(r.travelled)} in ${Math.round(r.movedMs || 0)} | ${r.movedMs ? Math.round(1000 * r.curve.length / Math.max(16, r.movedMs)) : 0} | ${px1(pct(r.errs, 0.5))}/${px1(pct(r.errs, 0.95))}/${px1(r.errs.length ? Math.max(...r.errs) : null)} | ${r.against} | ${r.wrong} | ${r.missing} of ${r.frames}, ${ms(r.missingMs)} | ${r.overBar} | ${r.removed} | ${r.arrivals.length}: ${ms(pct(r.arrivals, 0.5))}, ${ms(r.arrivals.length ? Math.max(...r.arrivals) : null)}, ${r.never}${r.problem ? ` | ${r.problem}` : ''}${r.unread ? ` | ${r.unread} pictures without the page` : ''}`);
     if (/notch/.test(s.name)) curves.push(`curve ${s.page}, ${s.name} (ms:px): ${r.curve.map((c) => c.join(':')).join(' ')}`);

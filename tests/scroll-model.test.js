@@ -7,17 +7,21 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const ScrollModel = require('../desktop/src/pages/scroll-model.js');
-const { chromium, FRAME } = require('./overlay-sandbox');
+const overlaySandbox = require('./overlay-sandbox');
+const { chromium, firefox, FRAME } = overlaySandbox;
 
+// A frame of the marks is on the screen SHOWN after its time. The page it then lies on is LATER further than its last picture
+// on this grid of 60 a second: the marks were that far behind in runs 52027145400, 52029095870 and 52029110534.
+const SHOWN = 30, LATER = 5;
 /** Runs a scroll; answers each frame's { t, drawn, page } with the page as it is when that frame shows. */
-function scroll(m, page, { notches = [], px = -100, look = 16, end = 1500, from = 0, watched = true, within } = {}) {
-  const shown = (t) => page(Math.floor(t / FRAME) * FRAME);
+function scroll(m, page, { notches = [], px = -100, look = 16, end = 1500, from = 0, watched = true, within, frame: FRAME = 1000 / 60 } = {}) {
+  const shown = (t, on = 0) => page(Math.floor((t - on) / FRAME) * FRAME + on);
   const due = notches.map((n) => [n + 1, () => m.wheel(from + n, px, within)]);
   let last = 0, going = false;
   for (let t = 5; watched && t < end; t += look) { const y = shown(t); if (y !== last || going) due.push([t + 3, () => m.sample(from + t, y)]); going = y !== last; last = y; }
   due.sort((a, b) => a[0] - b[0]);
   const rows = [];
-  for (let k = 0; k * FRAME < end; k++) { const t = k * FRAME; while (due.length && due[0][0] <= t) due.shift()[1](); rows.push({ t, drawn: m.at(from + t), page: shown(t + 25) }); }
+  for (let k = 0; k * FRAME < end; k++) { const t = k * FRAME; while (due.length && due[0][0] <= t) due.shift()[1](); rows.push({ t, drawn: m.at(from + t), page: shown(t + SHOWN, LATER) }); }
   return rows;
 }
 const errors = (rows) => rows.map((r) => Math.abs(r.drawn - r.page)).filter((e, i) => e || rows[i].page !== (rows[i - 1] || rows[i]).page).sort((a, b) => a - b);
@@ -48,6 +52,160 @@ test('scrolling by wheel, the marks stay with the page and never turn back', () 
   }
 });
 
+test('Firefox has a curve of its own: the marks stay with its page at 60 and at 144 pictures a second', () => {
+  const off = (browser, frame, notches, late) => {
+    const m = ScrollModel({ browser }), page = firefox(notches, -114, late), end = notches[notches.length - 1] + 900;
+    let rows;
+    // How late the page follows is learned from the first scrolls.
+    for (let i = 0; i < 3; i++) { m.jump(0); rows = scroll(m, page, { notches, px: -114, look: 32, end, from: i * 1e5, frame }); assert.equal(back(rows), 0, 'turned back'); }
+    assert.equal(rows[rows.length - 1].drawn, -114 * notches.length);
+    return middle(errors(rows));
+  };
+  for (const frame of [1000 / 60, 1000 / 144]) for (const [name, notches, most] of [['one notch', [10], 2], ['slow', every(4, 500), 2], ['quick', every(4, 150), 2.5], ['fast', every(14, 45), 8]]) {
+    for (const late of [34, 66]) {
+      const own = off('firefox', frame, notches, late);
+      assert.ok(own <= most, `${name}, ${late} ms after the wheel, ${frame.toFixed(1)} ms a picture: ${own.toFixed(1)} px off in the middle case`);
+    }
+  }
+});
+
+test('Firefox shows the first notch of a scroll late: the marks do not leave before its page', () => {
+  const m = ScrollModel({ browser: 'firefox' }), notches = every(3, 700);
+  const rows = scroll(m, firefox(notches, -114, 66), { notches, px: -114, look: 32, end: 2600 });
+  const ahead = Math.max(...rows.map((r) => r.page - r.drawn));
+  assert.ok(ahead <= 16, `${ahead.toFixed(0)} px ahead (25 to 60 in runs 52034895320 and 52029110534)`);
+});
+
+test('an inbox that Firefox scrolls too fast to say which row is which has no marks until it slows down', () => {
+  const during = (browser, row, apart, n = 8) => {
+    const o = overlaySandbox(), seen = [];
+    o.send('overlay:watching', { browser });
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28, row }], ends: '11' });
+    const turns = every(n, apart);
+    o.run(turns[n - 1] + 500, (t) => { for (const x of turns) if (t >= x && t < x + 16) o.send('overlay:wheel', { delta: -120, t: x }); }, () => seen.push(o.tooFast()));
+    assert.equal(seen.pop(), false, 'and they are back when it stands');
+    return seen.includes(true);
+  };
+  assert.deepEqual([during('firefox', true, 40), during('firefox', true, 400), during('firefox', false, 40), during('msedge', true, 40)], [true, false, false, false]);
+});
+
+test('how far a notch goes is learned for each page and browser, from its first scroll', () => {
+  const o = overlaySandbox({ trace: true });
+  let from = 0;
+  const visit = (browser, host, px) => {
+    o.send('overlay:watching', { browser });
+    o.send('overlay:page', { host, search: true });
+    o.send('overlay:marks', { epoch: from + 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }], ends: '11' });
+    const start = from += 2000, page = (t) => firefox([start], px, 34)(t);
+    let last = 0;
+    o.run(start + 1000, (t) => {
+      if (t >= start && t < start + 16) o.send('overlay:wheel', { delta: -120, t: start });
+      if (t > start && page(t) !== last) { o.send('overlay:px', { dy: page(t) - last, p: page(t), t }); last = page(t); }
+    });
+    return Number(o.log.filter((l) => l.startsWith('W ')).pop().split(' ')[3]);
+  };
+  assert.deepEqual([visit('firefox', 'a.example', -114), visit('firefox', 'a.example', -114)], [100, 114]);
+  visit('firefox', 'b.example', -102); visit('msedge', 'a.example', -100);
+  assert.deepEqual([visit('firefox', 'a.example', -114), visit('firefox', 'b.example', -102), visit('msedge', 'a.example', -100)], [114, 102, 100]);
+  // One scroll that says something far off changes nothing; a wheel set to twice the lines is followed after two scrolls.
+  assert.deepEqual([visit('firefox', 'a.example', -300), visit('firefox', 'a.example', -114), visit('firefox', 'a.example', -114)], [114, 114, 114]);
+});
+
+test('a wheel set to other lines is followed after two scrolls, one odd scroll never', () => {
+  const o = overlaySandbox({ trace: true });
+  let from = 0, end = 0;
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }], ends: '11' });
+  const turn = (px) => {
+    const start = from += 2000, page = firefox([start], px, 34), at = end;
+    let last = 0;
+    o.run(start + 1000, (t) => {
+      if (t >= start && t < start + 16) o.send('overlay:wheel', { delta: -120, t: start });
+      if (t > start && page(t) !== last) { o.send('overlay:px', { dy: page(t) - last, p: at + page(t), t }); last = page(t); }
+    });
+    end += last;
+    return Number(o.log.filter((l) => l.startsWith('W ')).pop().split(' ')[3]);
+  };
+  assert.deepEqual([-114, -114, -300, -114, -228, -228, -228].map(turn), [100, 114, 114, 114, 114, 114, 228]);
+});
+
+test('an inbox outside Firefox keeps its notch for other pages only once two scrolls agree', () => {
+  const kept = {}, o = overlaySandbox({ kept }), key = 'sentinel.perNotch.msedge';
+  o.send('overlay:watching', { browser: 'msedge' });
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28, row: true }], ends: '11' });
+  let from = 0, end = 0;
+  const after = (px) => {
+    const start = from += 2000, page = firefox([start], px, 34), at = end;
+    let last = 0;
+    o.run(start + 1000, (t) => {
+      if (t >= start && t < start + 16) o.send('overlay:wheel', { delta: -120, t: start });
+      if (t > start && page(t) !== last) { o.send('overlay:px', { dy: page(t) - last, p: at + page(t), t }); last = page(t); }
+    });
+    end += last;
+    return kept[key];
+  };
+  assert.deepEqual([-160, -100, -100, -160].map(after), [undefined, undefined, '100', '100']);
+});
+
+test('the overlay follows each browser on its own curve', () => {
+  const at = (...browsers) => {
+    const o = overlaySandbox(), last = browsers[browsers.length - 1] === 'msedge' ? 80 : 118;
+    for (const browser of browsers) o.send('overlay:watching', { browser });
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }], ends: '11' });
+    return o.run(last, (t) => { if (t === 16) o.send('overlay:wheel', { delta: -120, t }); }).pop();
+  };
+  // As far into a notch of 100 px, which Firefox shows 38 ms later: it is off at once, Chromium eases in.
+  assert.ok(at('firefox') < at('msedge') - 10, `${at('firefox')} and ${at('msedge')}`);
+  assert.equal(at('librewolf'), at('firefox'));
+  assert.equal(at('firefox', 'msedge'), at('msedge'));
+});
+
+test('Firefox without smooth scrolling: the time to its first notch is learned, and single notches hide no inbox marks', () => {
+  const m = ScrollModel({ browser: 'firefox' });
+  const page = (notches) => (t) => -114 * notches.filter((n) => n + 30 <= t).length;
+  const turns = every(4, 700);
+  scroll(m, page(turns), { notches: turns, px: -114, end: 3200 });
+  assert.equal(m.state().jumps, true);
+  m.jump(0); m.wheel(1e5, -114);
+  // 30 ms, and at most a picture and a look at it more.
+  assert.ok(m.state().delay >= 30 && m.state().delay <= 63, `${m.state().delay} ms, 70 when nothing was learned`);
+  const pace = (apart) => { const q = ScrollModel({ browser: 'firefox', jumps: true }); let most = 0; for (let t = 0; t < 1200; t += 16) { for (const n of every(5, apart)) if (n >= t && n < t + 16) q.wheel(n, -114); q.at(t); most = Math.max(most, q.pace(t)); } return most; };
+  assert.ok(pace(200) < 1.5, `${pace(200)} px a ms`);
+  assert.ok(pace(35) > 1.5, 'a fast burst is still fast');
+});
+
+test('an inbox outside Firefox takes half of each scroll into its notch, the first and a far one too (as in 1.23.5)', () => {
+  const learned = (browser, row) => {
+    const o = overlaySandbox({ trace: true });
+    let from = 0, end = 0;
+    o.send('overlay:watching', { browser });
+    o.send('overlay:page', { host: 'a.example', search: !row });
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28, row }], ends: '11' });
+    return [-120, -200, -200, -200].map((px) => {
+      const start = from += 2000, page = chromium([start], px, 34), at = end;
+      let last = 0;
+      o.run(start + 1000, (t) => {
+        if (t >= start && t < start + 16) o.send('overlay:wheel', { delta: -120, t: start });
+        if (t > start && page(t) !== last) { o.send('overlay:px', { dy: page(t) - last, p: at + page(t), t }); last = page(t); }
+      });
+      end += last;
+      return Number(o.log.filter((l) => l.startsWith('W ')).pop().split(' ')[3]);
+    });
+  };
+  assert.deepEqual(learned('msedge', true), [100, 110, 155, 178]);
+  assert.deepEqual(learned('msedge', false), [100, 120, 120, 200]);
+});
+
+test('outside Firefox an inbox is drawn 5 ms less far ahead than results (as in 1.23.5)', () => {
+  const at = (browser, row, until) => {
+    const o = overlaySandbox();
+    o.send('overlay:watching', { browser });
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28, row }], ends: '11' });
+    return o.run(until, (t) => { if (t === 16) o.send('overlay:wheel', { delta: -480, t }); }).pop();
+  };
+  assert.ok(at('msedge', true, 96) > at('msedge', false, 96) + 5, `${at('msedge', true, 96)} and ${at('msedge', false, 96)}`);
+  assert.equal(at('firefox', true, 96), at('firefox', false, 96));
+});
+
 test('a page that scrolls without animation, or moves another distance, is learned from its own pixels', () => {
   const m = ScrollModel();
   const step = (notches, px, late) => (t) => px * notches.filter((n) => n + late <= t).length;
@@ -60,7 +218,7 @@ test('a page that scrolls without animation, or moves another distance, is learn
   const google = ScrollModel(), waits = [52, 11, 41, 41], turns = [5, 144, 305, 433];
   const shown = scroll(google, (t) => -100 * turns.filter((n, i) => n + waits[i] <= t).length, { notches: turns });
   assert.equal(back(shown), 0);
-  assert.ok(shown.every((r) => r.drawn >= -100 * turns.filter((n) => n <= r.t + 25).length), 'never past the notches turned');
+  assert.ok(shown.every((r) => r.drawn >= -100 * turns.filter((n) => n <= r.t + SHOWN).length), 'never past the notches turned');
   // Firefox moves 53 px where 100 were expected.
   const other = ScrollModel(), seen = scroll(other, chromium([10], -53, 30), { notches: [10] });
   assert.equal(seen[seen.length - 1].drawn, -53);
@@ -125,13 +283,13 @@ test('turning back: a copy made on the way down does not throw the marks up (run
 // A page 60 times a second that follows a pointer `late` ms after it, looked at every 31 ms; each copy is `old` ms behind
 // the screen, as measured in the drags of runs 51677008167 and 51677020618 (15 to 22 ms). pull(t): where the pointer is; page(y): where that puts the page.
 function pullAlong(m, pull, page, { end, held = end, late = 30, old = 16, x = () => 0 }) {
-  const events = [], rows = [], shown = (t) => Math.round(page(pull(Math.floor(t / FRAME) * FRAME - late), Math.floor(t / FRAME) * FRAME));
+  const events = [], rows = [], at = (t) => Math.round(page(pull(t - late), t)), shown = (t, on = 0) => at(Math.floor((t - on) / FRAME) * FRAME + on);
   for (let t = 0; t <= held; t += 8) events.push([t + 1, () => m.grab(t, x(t), Math.round(pull(t)))]);
   events.push([held + 2, () => m.release(held)]);
   let last = 0, going = false;
   for (let t = 5; t < end + 500; t += 31) { const y = shown(t - old); if (y !== last || going) events.push([t + 3, () => m.sample(t, y)]); going = y !== last; last = y; }
   events.sort((a, b) => a[0] - b[0]);
-  for (let t = 0; t < end + 500; t += FRAME) { while (events.length && events[0][0] <= t) events.shift()[1](); rows.push({ t, drawn: m.at(t), page: shown(t + 25) }); }
+  for (let t = 0; t < end + 500; t += FRAME) { while (events.length && events[0][0] <= t) events.shift()[1](); rows.push({ t, drawn: m.at(t), page: shown(t + SHOWN, LATER) }); }
   return rows;
 }
 const hand = (t) => (t < 0 ? 0 : t > 1200 ? 120 : 60 * (1 - Math.cos(t / 1200 * Math.PI)));
