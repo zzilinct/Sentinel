@@ -5,7 +5,8 @@
  *   node scripts/evaluate-emails.js
  *
  * Scans every email in evaluate-emails.json as the full message, a Gmail-style
- * preview with a sender address, and a desktop preview with only a name.
+ * preview with a sender address, a desktop preview with only a name, and the
+ * row as the Windows app reads it where the list has no label of its own.
  * Reports false alarms on ordinary mail and missed scams.
  * Research is off, so nothing is fetched. Uses a throwaway database.
  */
@@ -25,6 +26,7 @@ const displayName = (from) => {
   const m = /^\s*"?([^"<]*?)"?\s*<[^>]*>\s*$/.exec(from);
   return m ? m[1] : from;
 };
+const address = (from) => (/<([^>]*)>\s*$/.exec(from) || [])[1] || from;
 const previewBody = (body) => body.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 140);
 
 const failing = (v) => v.checklist.items.filter((c) => c.status === 'fail' || c.status === 'warn')
@@ -33,12 +35,14 @@ const failing = (v) => v.checklist.items.filter((c) => c.status === 'fail' || c.
 async function main() {
   require('../server/seed').run({ quiet: true });
   const engine = require('../server/lib/scan/engine');
+  const { mailFromRow } = require('../desktop/src/watch.js')._test;
   const base = { research: false, mode: 'live', detail: 'compact' };
 
   const modes = {
     full: (m) => engine.scanEmail({ from: m.from, replyTo: m.replyTo, subject: m.subject, body: m.body, attachments: m.attachments }, base),
-    gmail: (m) => engine.scanEmail({ from: m.from, subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true }),
-    preview: (m) => engine.scanEmail({ from: displayName(m.from), subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true })
+    gmail: (m) => engine.scanEmail({ fromName: displayName(m.from), fromAddress: address(m.from), subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true }),
+    preview: (m) => engine.scanEmail({ fromName: displayName(m.from), subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true }),
+    row: (m) => engine.scanEmail(mailFromRow(`${displayName(m.from)} ${m.subject} - ${previewBody(m.body)} 9:14`), { ...base, preview: true })
   };
 
   for (const [mode, scan] of Object.entries(modes)) {

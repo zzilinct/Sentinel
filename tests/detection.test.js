@@ -959,6 +959,59 @@ test('email: real mail from Google, Canva, a church or a store is never marked f
   for (const [mail, preview] of scams) assert.ok((await check(mail, preview)).overall.badge, JSON.stringify(mail).slice(0, 80));
 });
 
+test('an inbox row whose sender\'s address was not read is never called clean: partial, so neither the app nor the companion ticks it', async () => {
+  const check = (mail, preview = true) => engine.scanEmail(mail, { threats: ['scam', 'virus', 'malware'], mode: 'live', detail: 'compact', research: false, preview });
+  const honest = { subject: 'Your December statement is ready', body: 'Sign in to see your balance.' };
+  assert.equal((await check({ ...honest, fromName: 'Larkfield Credit Union', fromAddress: '' })).overall.partial, true);
+  assert.equal((await check({ ...honest, fromName: 'Larkfield Credit Union', fromAddress: 'Larkfield' })).overall.partial, true, 'a name in the address\'s place is no address');
+  assert.equal((await check({ ...honest, fromName: 'Larkfield Credit Union', fromAddress: 'news@larkfield.example' })).overall.partial, undefined, 'its address was checked');
+  assert.equal((await check({ ...honest, from: 'Larkfield Credit Union' }, false)).overall.partial, undefined, 'an opened or pasted email is not a row');
+  const warned = await check({ from: 'Rewards Desk', subject: 'You won a gift', body: 'Pay the release fee with gift cards today.' });
+  assert.ok(warned.overall.badge); assert.equal(warned.overall.partial, undefined, 'a warning stays as it was');
+});
+
+test('a site named in an inbox row without https:// is looked up as a link to it would be', async () => {
+  const { bareSites } = require('../server/lib/scan/url');
+  assert.deepEqual(bareSites('Sign in at larkfield-login.example/now, or at www.shop.example. Not me@mail.example, notes.pdf, Inc.Next, 3.50 or https://x.example/a.'),
+    ['https://larkfield-login.example/now', 'https://www.shop.example']);
+  const check = (body, preview = true) => engine.scanEmail({ fromName: 'Billing', subject: 'Your account', body }, { threats: ['scam', 'virus', 'malware'], mode: 'live', detail: 'compact', research: false, preview });
+  // On the built-in list of known scams (server/lib/scan/lists.js).
+  assert.equal((await check('Update your card now at netflix-billing-update.top to keep watching.')).overall.badge, 'red');
+  assert.equal((await check('See what is new at python.org this week.')).overall.badge, null);
+});
+
+test('a displayed name that is a real company\'s address is a name: no tick, and no excuse for the words', async () => {
+  const { mailFromRow } = require('../desktop/src/watch.js')._test;
+  const T = ['scam', 'virus', 'malware'];
+  const check = async (mail) => engine.scanEmail(mail, { threats: T, mode: 'live', detail: 'compact', research: false, preview: true });
+  const words = 'Final notice, 9:03 AM, Pay the $499 security fee with gift cards today and send us the codes.';
+  const row = mailFromRow(`service@paypal.com, ${words}`);
+  const asName = await check(row), asCompany = await check(mailFromRow(`PayPal, ${words}`));
+  assert.ok(asCompany.overall.badge);
+  assert.equal(asName.overall.badge, asCompany.overall.badge, 'the same warning as under the company\'s name');
+  for (const mail of [mailFromRow('service@paypal.com, Lunch on Friday, 9:03 AM, See you at noon.'), { fromName: 'service@paypal.com', fromAddress: '', subject: 'Lunch on Friday', body: 'See you at noon.' },
+    { from: 'service@paypal.com', fromName: 'service@paypal.com', subject: 'Lunch on Friday', body: 'See you at noon.' }, { fromName: 'PayPal <service@paypal.com>', subject: 'Lunch on Friday', body: 'See you at noon.' }]) {
+    const v = await check(mail);
+    assert.deepEqual([v.overall.badge, v.overall.partial], [null, true], JSON.stringify(mail));
+  }
+});
+
+test('a site named in a row: read whole in any script, and said to be named, not linked', async () => {
+  const { bareSites } = require('../server/lib/scan/url');
+  assert.deepEqual(bareSites('Read b\u00fccher-laden.example and \u043f\u043e\u0447\u0442\u0430-shop.example today'), ['https://b\u00fccher-laden.example', 'https://\u043f\u043e\u0447\u0442\u0430-shop.example'], 'never only its tail');
+  assert.deepEqual(bareSites('B\u00fccher-Laden.example, Stra\u00dfe\u00c4rger.example'), [], 'a capital: a sentence that ran on');
+  const v = await engine.scanEmail({ fromName: 'Streaming', subject: 'Your card', body: 'Update your card at netflix-billing-update.top' }, { mode: 'live', detail: 'compact', research: false, preview: true });
+  const said = JSON.stringify(v.reasons);
+  assert.match(said, /names the site netflix-billing-update\.top/);
+  assert.doesNotMatch(said, /A link in this email/);
+});
+
+test('a row whose parts cannot be told apart loses no warning: words on both sides of a guessed border are read together', async () => {
+  const { mailFromRow } = require('../desktop/src/watch.js')._test;
+  const check = async (row) => (await engine.scanEmail(mailFromRow(row), { threats: ['scam', 'virus', 'malware'], mode: 'live', detail: 'compact', research: false, preview: true })).overall.badge;
+  assert.equal(await check('Karen Mills, Urgent wire transfer - I need you to process a wire transfer today to a new vendor. It is confidential, please do not discuss it. 9:14'), 'orange');
+});
+
 test('inbox previews: the sender\'s name counts, and a company or agency asking for gift cards, crypto or a parcel fee is a likely scam', async () => {
   const { mailFromRow } = require('../desktop/src/watch.js')._test;
   const T = ['scam', 'virus', 'malware'];

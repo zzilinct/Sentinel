@@ -109,8 +109,9 @@ add-on involved:
   with it in the same frame, so marks travel with the page while it scrolls. In
   Gmail and Outlook on the web (Pro and up) the message rows on screen, and those
   the page already holds up to one screen above and below, as the inbox shows
-  them, are checked and marked before they are opened; nothing is
-  opened, clicked or kept.
+  them, are checked, and the suspicious ones marked, before they are opened;
+  nothing is opened, clicked or kept. The list does not show the app a sender's
+  address, so a message without a warning gets no tick, only no mark.
 - **What you see.** `desktop/src/overlay.js` is one transparent window laid
   exactly over the page area of the browser in front. It draws the gold line and
   tint when scanning starts and whenever a search comes back, the corner island

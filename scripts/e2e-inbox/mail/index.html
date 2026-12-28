@@ -59,7 +59,10 @@
     ['Lottery International', 'Congratulations! You won $1,500,000', 'Sep 21', 'Your email was selected. To claim your prize, pay the $750 release fee by wire transfer today.'],
     ['Costco', 'Your weekly savings', 'Sep 20', 'Save on groceries, tires and more this week.'],
     ['Dentist Office', 'Appointment reminder', 'Sep 20', 'This is a reminder of your cleaning on Oct 3 at 10:00 AM.'],
-    ['LinkedIn', 'You appeared in 12 searches this week', 'Sep 19', 'See who is looking at your profile.']
+    ['LinkedIn', 'You appeared in 12 searches this week', 'Sep 19', 'See who is looking at your profile.'],
+    // A scam by its sender's address alone, which no list shows the app: nothing in it can be warned about, so it must
+    // have no mark at all. The last word says so to scripts/glue-check.js.
+    ['Larkfield Credit Union', 'Your December statement is ready', 'Sep 19', 'Sign in to see your new statement and your balance.', 'by address']
   ];
   var tbody = document.getElementById('rows'), paint = document.getElementById('paint'), paintRows = document.getElementById('paint-rows');
   // Row i shows message i + by (0, or 1 after the R key); its name, size and place stay message i's.

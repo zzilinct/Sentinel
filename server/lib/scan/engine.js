@@ -400,7 +400,7 @@ async function scanEmail(mail, opts = {}) {
       status: incomplete || !looked ? 'skip' : 'pass', points: 0,
       detail: !looked ? 'No links' : incomplete ? `${linkVerdicts.length - failedLinks} address(es) checked; ${failedLinks} failed${analysis.linksTruncated ? '; additional links exceed the 60-link limit' : ''}` : `${linkVerdicts.length} address(es) checked` };
     if (w.threat.level === 'confirmed') evidence[t] = `${w.v.host}: ${w.threat.evidence || w.threat.label}`;
-    return { id: `EL-${t}`, group: 'Email links', threat: t, title, status: 'fail', points: Math.round(w.threat.score * 0.8), detail: `${w.v.host}: ${w.threat.label}`, marks: markHost(mail, w.v.host) };
+    return { id: `EL-${t}`, group: 'Email links', threat: t, title, status: 'fail', points: Math.round(w.threat.score * 0.8), detail: `${w.v.host}${analysis.named.includes(w.v.requested) ? ', named in it' : analysis.links.includes(w.v.requested) ? '' : ', its sender'}: ${w.threat.label}`, marks: markHost(mail, w.v.host) };
   };
   checks.push(linkCheck('scam', 'Links and sender domain are not scams'));
   checks.push(linkCheck('malware', 'Links do not lead to malware'));
@@ -429,6 +429,11 @@ async function scanEmail(mail, opts = {}) {
     ...linkVerdicts.flatMap((v) => (v.ok ? v.coverage.missing : [])).flatMap((g) => (!g.byDesign ? [g]
       : analysis.links.length ? [{ ...g, text: 'the pages its links lead to, because Sentinel does not open sites from this computer' }] : []))];
 
+  // A row in a message list with nothing against it is not a clean message when its sender's address could not be read
+  // or checked: most scams show only there. The app and the companion both go by this, and draw no tick (1.23.8 put one
+  // beside listed scam mail, whose row gave the app a name and no address).
+  const partial = opts.preview === true && !worst.badge && (incomplete || !analysis.sender.domain);
+
   if (opts.record && opts.userId) record(opts.userId, 'email',`${analysis.sender.address || 'unknown sender'}: ${String(mail.subject || '').slice(0, 80)}`, opts.mode || 'manual', shown);
 
   return {
@@ -437,7 +442,7 @@ async function scanEmail(mail, opts = {}) {
     mode: opts.mode || 'manual',
     sender: analysis.sender,
     threats: shown,
-    overall: { level: worst.level, badge: worst.badge, label: (incomplete || missingNames) && !worst.badge ? 'Scan incomplete' : worst.label },
+    overall: { level: worst.level, badge: worst.badge, label: (incomplete || missingNames) && !worst.badge ? 'Scan incomplete' : worst.label, ...(partial ? { partial } : {}) },
     coverage: coverage(gaps, { checked: linkVerdicts.length - failedLinks, failed: failedLinks, linksTruncated: analysis.linksTruncated,
       attachmentsChecked: analysis.attachmentsChecked, attachmentsTruncated: analysis.attachmentsTruncated,
       attachmentNamesShortened: analysis.attachmentNamesShortened, attachmentLimit: ATTACHMENT_LIMIT, attachmentNameLimit: NAME_LIMIT }),

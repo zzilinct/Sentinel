@@ -149,11 +149,18 @@
 
   /* ---------------------------------------------------------- outlook */
 
+  const ONE_ADDRESS = /^[^\s@<>"(),;:]+@[^\s@<>"(),;:]+\.[^\s@<>"(),;:]+$/;
   function outlookRow(row) {
     const label = row.getAttribute('aria-label') || text(row);
-    const senderEl = row.querySelector('[title*="@"], span[title]');
-    const address = senderEl && /@/.test(senderEl.getAttribute('title') || '') ? senderEl.getAttribute('title') : '';
-    const name = senderEl ? text(senderEl) : '';
+    // Outlook puts the sender's address in the title of the displayed name. It counts as the address only when the whole
+    // title is one address and the words shown are something else: a title that only repeats what is shown may be a name
+    // the sender chose, and a name or a subject can hold an at sign too. Two different ones: neither is known to be it.
+    const titled = [...row.querySelectorAll('[title*="@"]')].map((el) => ({ el, title: el.getAttribute('title').trim() }));
+    const real = titled.filter((t) => ONE_ADDRESS.test(t.title) && t.title.toLowerCase() !== text(t.el).trim().toLowerCase());
+    const address = new Set(real.map((t) => t.title.toLowerCase())).size === 1 ? real[0].title : '';
+    const senderEl = (real[0] || titled[0])?.el || row.querySelector('span[title]');
+    // Not the address, but still something shown: it goes with the name, where it can only add a warning.
+    const name = [senderEl ? text(senderEl) : '', ...(address ? [] : titled.map((t) => t.title))].filter((s, i, all) => s && all.indexOf(s) === i).join(' ').slice(0, 200);
     if (!label) return null;
     const key = requestKey();
     return { key, row, mount: senderEl || row.firstElementChild, email: { key, preview: true, fromName: name, fromAddress: address, subject: label.slice(0, 200), body: label.slice(0, 600), links: [], attachments: [] } };
@@ -353,8 +360,9 @@
     const unverified = email.attachments.length > (coverage.attachmentsChecked ?? 30);
     const partial = partialLinks || limited || shortened || unverified;
     const row = item.email.preview;
-    // Nothing found: the quiet tick the Windows app shows, in a list only, and only when ticks are wanted.
-    const clear = row && !found.length && !partial;
+    // Nothing found: a quiet tick, in a list only, and only when ticks are wanted. Never beside a message whose sender's
+    // address was not read or not checked (engine.js partial).
+    const clear = row && !found.length && !partial && !verdict.overall?.partial;
     state.quiet = !shown.length && !partial && !(clear && Masks.shows(mailSettings.marksLevel, null));
     if (state.quiet || (!shown.length && !partial && !clear)) return;
     const group = document.createElement('span');
@@ -541,8 +549,8 @@
       for (const r of res.results || []) {
         const item = pending.get(r.key);
         if (!item || !r.verdict?.threats) continue;
-        const { threats, reasons, coverage } = r.verdict;
-        done.set(item.mount, { stamp: item.stamp, verdict: { threats, reasons, coverage } });
+        const { threats, overall, reasons, coverage } = r.verdict;
+        done.set(item.mount, { stamp: item.stamp, verdict: { threats, overall, reasons, coverage } });
         received++;
       }
       // Re-read before painting. A response belongs to the old snapshot even

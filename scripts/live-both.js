@@ -64,7 +64,8 @@ const ROWS = `(() => {
     const m = g[0] && g[0].getBoundingClientRect(), mask = g[0] && g[0].querySelector('.sentinel-mask');
     let text = q.right;
     if (!mail) { const r = document.createRange(); const t = [...el.childNodes].find((n) => n.nodeType === 3); if (t) { r.selectNodeContents(t); text = r.getBoundingClientRect().right; } }
-    out.push({ i: out.length, name: (mail ? el.querySelector('.bog') : el).textContent.slice(0, 34), ours: g.length, level: mask ? (/--(red|orange|yellow|clear)/.exec(mask.className) || [])[1] : null,
+    // In the list the app sees no sender address, so it ticks nothing: it owes a mark only to the two scams (1.23.9).
+    out.push({ owes: !mail || /limited|declined/i.test(el.querySelector('.bog').textContent), i: out.length, name: (mail ? el.querySelector('.bog') : el).textContent.slice(0, 34), ours: g.length, level: mask ? (/--(red|orange|yellow|clear)/.exec(mask.className) || [])[1] : null,
       at: m && [m.left, m.top, m.width, m.height].map(Math.round),
       place: mail ? [q.right - 78, mid - 11, 16, 22] : [text + 5, mid - 14, 130, 28] });
   }
@@ -123,9 +124,9 @@ async function main() {
     const lane = seen.rows.length ? [Math.min(...seen.rows.map((r) => r.place[0])), Math.max(...seen.rows.map((r) => r.place[0] + 24))] : [0, 0];
     const bg = px(ox + 4, oy + seen.bar - 6);
     for (let y = 30; y < seen.bar - 2; y++) for (let x = Math.round(lane[0]); x < lane[1]; x++) if (Math.abs(x - seen.w / 2) > 230 && x + ox < pic.w && px(x + ox, y + oy).some((v, k) => Math.abs(v - bg[k]) > 40)) onBar++;
-    return { rows, onBar, both: rows.filter((r) => r.app && r.ours).length, none: rows.filter((r) => !r.app && !r.ours && !r.cut).length, cut: rows.filter((r) => r.cut).length, app: rows.filter((r) => r.app).length, ours: rows.filter((r) => r.ours).length, twice: rows.filter((r) => r.ours > 1).length, of: rows.length };
+    return { rows, onBar, both: rows.filter((r) => r.app && r.ours).length, none: rows.filter((r) => !r.app && !r.ours && !r.cut).length, bare: rows.filter((r) => r.owes && !r.app && !r.ours && !r.cut).length, cut: rows.filter((r) => r.cut).length, app: rows.filter((r) => r.app).length, ours: rows.filter((r) => r.ours).length, twice: rows.filter((r) => r.ours > 1).length, of: rows.length };
   }
-  const brief = (l) => ({ rows: l.of, app: l.app, addon: l.ours, both: l.both, none: l.none, ...(l.cut ? { cut: l.cut } : {}) });
+  const brief = (l) => ({ rows: l.of, app: l.app, addon: l.ours, both: l.both, none: l.none, bare: l.bare, ...(l.cut ? { cut: l.cut } : {}) });
   // The pointer moves once at the start and every 20 s, or the app rests (nobody there for two minutes: run
   // 52006001593), and all the time with `nudge`.
   /** Looks again and again for `ms`: how it went, in seconds since the start, written only when it changed. */
@@ -142,8 +143,9 @@ async function main() {
     return { log, end: l };
   }
   /** The app's marks are all there, three looks in a row (they step aside while its own opening sweep crosses the page). */
-  const steady = () => { let n = 0; return (l) => (n = l.of > 4 && l.app + l.cut === l.of ? n + 1 : 0) >= 3; };
+  const steady = () => { let n = 0; return (l) => (n = l.of > 4 && l.rows.every((r) => r.app === r.owes || (r.cut && r.owes)) ? n + 1 : 0) >= 3; };
   const settled = (l) => l.of > 4 && l.ours === l.of;
+  const appsOwn = (l) => l.of > 4 && l.both === 0 && l.bare === 0 && l.twice === 0;
   const oneEach = (l) => l.of > 4 && l.both === 0 && l.none === 0 && l.twice === 0;
 
   try {
@@ -167,7 +169,7 @@ async function main() {
       const a = await follow(page, 40000, steady());
       const end = await look(page, `${name}-app-alone`);
       alone[name] = end.rows;
-      result(`${name}: the app alone marks every row (so this check can see the app's marks)`, end.of > 4 && end.app === end.of && end.ours === 0, { was, log: a.log, pixels: end.rows.map((r) => r.n) });
+      result(`${name}: the app alone marks every row it owes a mark, and no other (so this check can see the app's marks)`, end.of > 4 && end.rows.every((r) => r.app === r.owes) && end.ours === 0, { was, log: a.log, pixels: end.rows.map((r) => r.n) });
 
       await set({ enabled: true });
       await goto(browser, page.id, `${url}${name === 'search' ? '&' : '?'}again=1`);
@@ -178,7 +180,7 @@ async function main() {
       const differ = end.rows.map((r, i) => ({ name: r.name, app: r.appLevel, addon: l.rows[i] && l.rows[i].level })).filter((r) => tone[r.addon] !== r.app && !(r.app === 'other'));
       // The app sees an inbox row and never the sender's address, so the add-on may say more there. Never less.
       const rank = { green: 0, amber: 1, red: 2 };
-      result(`${name}: the add-on, whose marks show, never says less than the app`, differ.every((r) => rank[tone[r.addon]] > rank[r.app]), { differ, app: end.rows.map((r) => r.appLevel).join(), addon: l.rows.map((r) => r.level).join() });
+      result(`${name}: the add-on, whose marks show, never says less than the app`, differ.every((r) => rank[tone[r.addon]] > (rank[r.app] ?? -1)), { differ, app: end.rows.map((r) => r.appLevel).join(), addon: l.rows.map((r) => r.level).join() });
 
       await hand('point 500 420'); await hand('wheel 4');
       const moved = await follow(page, 9000);
@@ -187,7 +189,7 @@ async function main() {
 
       await set({ enabled: false });
       const off = await follow(page, 16000);
-      result(`${name}: the add-on is switched off on an open page: no row is ever without a mark, and it ends with one each`, off.log.every((x) => x.none === 0) && oneEach(off.end), { log: off.log });
+      result(`${name}: the add-on is switched off on an open page: no row the app marks is ever without one, and it ends with one each`, off.log.every((x) => x.bare === 0) && appsOwn(off.end), { log: off.log });
       await look(page, `${name}-addon-off`);
       await set({ enabled: true });
     }

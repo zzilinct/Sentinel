@@ -2662,14 +2662,26 @@ async function onHover(h) {
 
 /**
  * One inbox row as the inbox shows it: "unread, PayPal, Your account is limited, 3:45 PM, Dear customer...".
- * The first short part is usually the sender, the next the subject; everything goes in the body as well, so the
- * checks that read wording see all of it.
+ * The first short part is usually the sender, the next the subject, and what follows is the body.
+ * A row with no such label is read as its cells' words with nothing between them ("PayPal Your account is limited - Dear
+ * customer..."): where the sender ends cannot be told, so the words up to the dash or the time are both the name and the
+ * subject, and the whole row is the body: nothing said across a guessed border goes unseen. Until 1.23.8 all of it was
+ * taken for the sender's name and cut at 120 characters.
+ * Only ever a displayed name (fromName), whatever it looks like: a sender chooses it, and the list shows no address.
  */
 function mailFromRow(text) {
   const parts = String(text).split(/,\s+/).map((p) => p.trim()).filter((p) => p && !/^(unread|read|starred|important|has attachment|flagged|pinned)$/i.test(p));
-  const from = (parts[0] || '').slice(0, 120);
+  // A label has its date or time between commas, before the text; a row without one only ends in it.
+  const dated = parts.some((p, i) => i > 1 && i < 7 && (/^\d{1,2}[:.]\d\d(\s?[AP]M)?$/i.test(p) || (i < parts.length - 1 && p.length <= 20 && /\d/.test(p))));
+  const labelled = parts.length > 1 && parts[0].length <= 60 && (dated || (parts.length === 2 && !/\s[-\u2013\u2014]\s/.test(parts[0])));
+  if (!labelled) {
+    const all = parts.join(', ');
+    const cut = /\s[-\u2013\u2014]\s|\s\d{1,2}:\d\d(?:\s?[AP]M)?\s/i.exec(all);
+    const head = all.slice(0, cut && cut.index <= 300 ? cut.index : 300);
+    return { fromName: head.slice(0, 120), subject: head, body: all.slice(0, 1500) };
+  }
   const subject = (parts[1] || '').slice(0, 300);
-  return { from, fromName: from, subject, body: parts.slice(2).join(' ').slice(0, 1500) };
+  return { fromName: (parts[0] || '').slice(0, 120), subject, body: parts.slice(2).join(' ').slice(0, 1500) };
 }
 
 const rowKey = (text) => `mail:${require('crypto').createHash('sha1').update(String(text)).digest('hex').slice(0, 20)}`;
@@ -2743,7 +2755,7 @@ async function onMail(msg) {
         if (!v || !v.overall || !requested.delete(item.key)) continue;
         const badge = (v.overall && v.overall.badge) || null;
         const kind = worstKind(v);
-        verdicts.set(item.key, { at: Date.now(), mark: { badge, kind, label: v.overall ? v.overall.label : 'Checked', reason: badge || (v.overall && v.overall.level === 'caution') ? reasonLine(v.reasons, kind) : '' } });
+        verdicts.set(item.key, { at: Date.now(), mark: { badge, kind, partial: v.overall.partial === true, label: v.overall ? v.overall.label : 'Checked', reason: badge || (v.overall && v.overall.level === 'caution') ? reasonLine(v.reasons, kind) : '' } });
         if (process.env.SENTINEL_LINK_DUMP) scanned.set(item.key, { kind, reasons: v.reasons || [] });
         if (verdicts.size > 2000) { for (const k of [...verdicts.keys()].slice(0, 1000)) verdicts.delete(k); }
       }
