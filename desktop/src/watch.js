@@ -690,7 +690,9 @@ public class Glide {
       // the page went is not known: the marks step aside until it is.
       if (caused || SW.IdleMs() < 500) {
         LastMove = now; Watch(400);
-        if (!lost && (!caused || now - unsureAt > 150)) { lost = true; Say(0); }
+        // Nor is it known where the bar ends: 3 px, told in a torn copy just before, let the cut up, and a mark lay on a bar of 73
+        // for 0.8 s once the place was put right.
+        if (!lost && (!caused || now - unsureAt > 150)) { lost = true; told = -1; Say(0); }
       }
       if (now - unsureAt > 500) { prev = cur; unsureAt = 0; }
     }

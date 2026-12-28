@@ -328,6 +328,8 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
     # A header that has just stuck, told as 10 on its way, and nothing told since: the cut stays.
     New 73; Look 100 73 73; Look 124 73 73; [Glide].GetField('lowAt', $n).SetValue($null, [Environment]::TickCount - 1000); [Glide].GetField('bar', $n).SetValue($null, 10); [Glide].GetField('told', $n).SetValue($null, -1)
     $let = [Glide].GetMethod('LetUp', $n); $let.Invoke($null, @()); Top 'not told'; [Glide].GetField('told', $n).SetValue($null, 10); $let.Invoke($null, @()); Top 'told so'
+    # 3 of a bar of 73 told in a torn copy, then a jump the copies cannot follow, put right by the browser: the cut stays.
+    New 73; Look 100 73 73; Look 124 73 73; Look 148 73 73; Look 172 3 73; Look 196 3 73; Look 1500 3 73; Start-Sleep -Milliseconds 170; Look 2300 3 73; "lost $([Glide]::Unsure)"; [Glide]::Right([Glide]::Total - 2104); Wait; Look 2300 3 73; Look 2300 3 73; Top 'lost, put right'
     # Told in the middle of the page: where it has stood, or nowhere when none has.
     Wait; New 73; Look 100 73 73; Look 124 73 73; Look 100 73 73; Look 60 0 73; Look 20 0 73; Look 0 0 73; Wait; Look 0 0 73; Top 'gone at the top'; [Glide]::Astray(); Top 'astray'
     [Glide]::NewPage($true); [Glide]::Astray(); Top 'astray, none known'
@@ -339,7 +341,7 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
   assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['stands 64', 'slides away 64', 'gone 0', 'a wheel up 64', 'comes back 64', 'back 64', 'up by touch 64', 'none came 0', 'not again 0',
     'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'a torn copy 73', 'a few lines 73', 'a taller one 100', 'half way 65', 'past it 0', 'no bar to come back 0',
     'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'once half way 64', 'put right 0', 'then up 64', 'put right with a bar 61', 'torn 188', 'torn, asked 64', 'said gone 73', 'at rest, none -81', 'told near 0', 'told far 64',
-    'half way in between 64', 'astray, stuck 73', 'and on up 139', 'astray, torn 73', 'said gone, torn 73', 'at the top bar 73', 'not told 73', 'told so 10', 'gone at the top 0', 'astray 73', 'astray, none known -81']);
+    'half way in between 64', 'astray, stuck 73', 'and on up 139', 'astray, torn 73', 'said gone, torn 73', 'at the top bar 73', 'not told 73', 'told so 10', 'lost True', 'lost, put right 73', 'gone at the top 0', 'astray 73', 'astray, none known -81']);
   assert.ok(said.some((p) => p.top === 144) && said.some((p) => p.top === 80), 'and the overlay is told without waiting for the page to move');
 });
 
