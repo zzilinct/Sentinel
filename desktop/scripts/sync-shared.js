@@ -109,7 +109,7 @@ const EXT = path.join(ROOT, 'extension');
 const STAMP = path.join(APP, '.sync-stamp');
 const sources = () => {
   let files = 0, newest = 0;
-  for (const dir of ['server', 'web', 'extension', 'brand.json', 'package.json'].map((d) => path.join(ROOT, d))) {
+  for (const dir of ['server', 'web', 'extension', 'brand.json', 'package.json', 'scripts/firefox-manifest.js'].map((d) => path.join(ROOT, d))) {
     const list = fs.statSync(dir).isDirectory() ? fs.readdirSync(dir, { withFileTypes: true, recursive: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath || e.path, e.name)) : [dir];
     for (const f of list) {
       // ZIPs and temporary outputs are generated concurrently by the
@@ -131,13 +131,7 @@ copyTree(EXT, FF);
 fs.rmSync(path.join(FF, 'src', 'background.js'), { force: true });
 {
   const manifest = JSON.parse(fs.readFileSync(path.join(EXT, 'manifest.json'), 'utf8'));
-  const brand = JSON.parse(fs.readFileSync(path.join(ROOT, 'brand.json'), 'utf8'));
-  delete manifest.minimum_chrome_version;
-  delete manifest.externally_connectable;
-  manifest.background = { scripts: ['src/background.firefox.js'] };
-  delete manifest.incognito;
-  manifest.browser_specific_settings = { gecko: { id: `companion@${brand.apexDomain}`, strict_min_version: '128.0', data_collection_permissions: { required: ['browsingActivity', 'websiteContent'] } } };
-  fs.writeFileSync(path.join(FF, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
+  fs.writeFileSync(path.join(FF, 'manifest.json'), JSON.stringify(require(path.join(ROOT, 'scripts', 'firefox-manifest.js')).firefoxManifest(manifest), null, 2) + '\n');
 }
 
 fs.rmSync(BUNDLE, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
