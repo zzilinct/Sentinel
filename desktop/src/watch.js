@@ -380,7 +380,7 @@ public class Glide {
     // Not by where the browser says it ends: a bar of 73 was let go, and a mark lay on it (7 pictures in run 52168454346).
     int most = Math.Max(Math.Max(bottom, stays), atY + tall);
     if (bar > most - atY) { bar = most - atY; less = 0; if (whole > most) whole = most > atY ? most : -1; }
-    Calm();
+    if (bottom <= atY) Calm();
     SayTop(was);
   }
   // Told by the browser in the middle of the page, where no bar at the top can be: Firefox says it of one that sticks. So it
@@ -414,7 +414,10 @@ public class Glide {
   // has gone its whole height; once the page stands, the marks are cut at what is left of it, and no lower.
   static void LetUp() {
     int now = Environment.TickCount, left = 0;
-    bool late = lowAt != 0 && now - lowAt >= LATE;
+    // Not while the copies cannot say where the bar ends (told -1): a header that had just stuck was last told as the 10 px it
+    // had on its way, and marks lay on it (6 pictures of run 52193533529). The read at rest says it soon.
+    // Where no header is found that read says nothing: 1.5 s after the last movement the cut ends by itself.
+    bool late = lowAt != 0 && now - lowAt >= LATE && (told >= 0 || now - LastMove >= 1500);
     // A wheel up that moved nothing, or the page put right: it stands where the browser last said, bar and all. Let go whole,
     // the marks lay on a bar in full view at the next step (3 pictures of run 52168471321).
     if (stays > atY && LastMove == restMove) left = headEnd;
@@ -440,6 +443,9 @@ public class Glide {
     if (rows < 0 || rows < bar && jumped) return;
     if (!jumped) Hold(rows);
     bool coming = up && rows >= was + 3;   // the first picture of one: 4 rows in run 52028202167, and the next was told when it stood
+    // A bar that stands is not coming: 84 of its 73, told in a torn copy, made it the whole header of 139, and a result in full
+    // view had no mark for 0.85 s (run 52200146568).
+    if (stood > 0 && Math.Abs(was - stood) <= 2) coming = false;
     was = rows;
     int full = whole - atY;
     if (rows < full && (coming || rows >= full - 8)) rows = full;
@@ -581,7 +587,10 @@ public class Glide {
         if (i - last > 40) break;   // far below the last: something on the page, not the bar
         last = i; edge = i + 1 - up;
       }
-      return Torn(a, b, moved, edge) ? -1 : edge;
+      // All the way down to where the search ends: no bar, but a torn copy, whose upper part is of another picture and has gone
+      // another way. A bar of 73 was 185 and 190 that way in the last pictures of a scroll, and the scam's result under it had no
+      // mark for 2.6 s (runs 52190260961 and 52193519535).
+      return edge >= third - 8 || Torn(a, b, moved, edge) ? -1 : edge;
     }
     int first = 0; while (first < n && Math.Abs(b[first] - a[first]) <= near) first++;
     if (first >= third || Stood(a, b, first, near)) return -1;
@@ -685,7 +694,9 @@ public class Glide {
       // the page went is not known: the marks step aside until it is.
       if (caused || SW.IdleMs() < 500) {
         LastMove = now; Watch(400);
-        if (!lost && (!caused || now - unsureAt > 150)) { lost = true; Say(0); }
+        // Nor is it known where the bar ends: 3 px, told in a torn copy just before, let the cut up, and a mark lay on a bar of 73
+        // for 0.8 s once the place was put right.
+        if (!lost && (!caused || now - unsureAt > 150)) { lost = true; told = -1; Say(0); }
       }
       if (now - unsureAt > 500) { prev = cur; unsureAt = 0; }
     }
@@ -1037,11 +1048,23 @@ function Strip($rows, $x, $w) {
 $boxCond = New-Object System.Windows.Automation.OrCondition(
   (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)),
   (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ComboBox)))
-$barEl = $null; $boxEl = $null; $barTries = 0; $barAsked = 0; $barLow = 0
+$barEl = $null; $boxEl = $null; $barTries = 0; $barAsked = 0; $barLow = 0; $partsOf = $null
 # Where one of the two is now; nothing when the page has let go of it.
 function Stands($el) {
   try { if ($el) { $b = $el.Current.BoundingRectangle; if (-not [double]::IsInfinity($b.Height) -and $b.Width -ge 1 -and $b.Height -ge 1) { return $b } } } catch { }
   return $null
+}
+# The same address in another tab is another page. The header kept from the first tab still answers, from where it last stood
+# there, so the one in front was not known as the header, and where Firefox misplaces it, it "covered" a scam's result: no
+# warning until the page moved again (runs of a45fbfa, second and third tab of the same search).
+function Another($d) {
+  if (-not $d) { return }
+  $same = $false
+  try { $same = $script:partsOf -and [System.Windows.Automation.Automation]::Compare($script:partsOf, $d) } catch { }
+  # A results page starts anew altogether (no address of it is checked again; another site's would be, at every reload).
+  if (-not $same -and $url -match $search) { $script:last = '' }
+  if (-not $same) { $script:barEl = $null; $script:boxEl = $null; $script:scrollEl = $null; $script:barTries = 0; $script:barLow = 0 }
+  $script:partsOf = $d
 }
 function BarBottom {
   $low = [int]$r.Top; $third = $r.Top + $r.Height * 0.3
@@ -1149,6 +1172,18 @@ function Jumped($dy) {
   if ([Math]::Abs($went) -le 2) { return $false }
   if ($script:pageStep -gt 0 -and [Math]::Abs([Math]::Abs($went) - $script:pageStep) -le 2) { return $true }
   return [bool]($script:farEnds -and ([Math]::Abs($dy - $script:farEnds[0]) -le 2 -or [Math]::Abs($dy + $script:farEnds[1]) -le 2))
+}
+# In Firefox the browser's word of where its results are is never behind the picture: at 84 stops it last changed 21 ms after
+# the page stood, at most, and mostly before (Edge's trails by up to 516 ms). So where the pixels have lost the page, or count
+# it elsewhere, that word settles it once neither it nor the picture has changed for 150 ms. Left to the read at rest, every
+# mark was gone or a row off for 1 to 2.4 s after a stop, a scam's warning too (8 of 24 runs).
+function Settled($dy) {
+  if (-not (Gecko) -or $url -notmatch $search) { return $false }
+  $n = [Environment]::TickCount
+  # The word is where the pixels last had the page: it settles a page that has just moved, never one that changed in place (an
+  # answer opening under the followed link moves the rows below it, and their marks would come back beside other rows).
+  if ([Math]::Abs($script:readP + $dy - [Glide]::Total) -le 2 -and (-not [Glide]::Unsure -or $n - $script:lastMoveAt -ge 1000)) { return $false }
+  return $n - $script:lastMoveAt -ge 150 -and $n - [Glide]::Drawn -ge 150 -and $n - [Wheel]::LastWheel -ge 250
 }
 # Whether what was read ahead is running out: less than half a screen of it is left the way the page goes. The next read
 # then need not wait its quarter of a second: in runs 51690973400 and 51690985691 one came 220 px into a burst of 1200,
@@ -1295,6 +1330,7 @@ while ($true) {
           if ([Glide]::Word -ne $readP + $dy -or [Glide]::OneJump) {
             if (Jumped $dy) { [Glide]::Right($readP + $dy); Shifted 'sure' }
           }
+          if (Settled $dy) { [Glide]::Right($readP + $dy); Shifted 'settle' }
           # The page has moved and new rows have come in: read them now, so they get their marks on the way. The marks on
           # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most,
           # or half of it while what was read ahead runs out.
@@ -1422,6 +1458,7 @@ while ($true) {
   # browser's (a cold start, its accessibility waking up) or the reader's, which looks again every 300 ms.
   if ($noDoc) { Write-Output (@{ browser = $noDoc; docAfter = $tick - $noDocAt } | ConvertTo-Json -Compress) }
   $noDoc = ''
+  if (-not $reuse) { Another $doc }
   $pageUrl = $url
   # The flagged page: another site in its window means it was left. Until then, about once a second for two minutes,
   # whether it has a password box or a box labelled for a card number (a sign-in form often appears after a moment).
