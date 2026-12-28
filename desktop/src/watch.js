@@ -1180,6 +1180,9 @@ function Settled($dy) {
 # then need not wait its quarter of a second: in runs 51690973400 and 51690985691 one came 220 px into a burst of 1200,
 # and the last rows waited half a second for the one after. It only ever brings a read forward. Holding the first one back
 # until then left a results page, which the browser moves once in the middle of a burst, without any (runs 51709820680
+  # The word is where the pixels last had the page: it settles a page that has just moved, never one that changed in place (an
+  # answer opening under the followed link moves the rows below it, and their marks would come back beside other rows).
+  if ([Math]::Abs($script:readP + $dy - [Glide]::Total) -le 2 -and (-not [Glide]::Unsure -or $n - $script:lastMoveAt -ge 1000)) { return $false }
 # and 51709834121: no marks for 0.24 s).
 function Short($dy) {
   if (-not $script:ready) { return $false }

@@ -625,8 +625,10 @@ test('in Firefox the word of the browser settles a results page the pixels have 
     Case 'an inbox' 'firefox' 'mail' -140 160 160 300
     [Glide].GetField('lost', [Reflection.BindingFlags]'NonPublic,Static').SetValue($null, $true)
     $lost = [Glide]::Unsure; $script:url = 'results'; [Glide]::Drawn = $now - 160
-    "lost $lost $(Settled 60)"`);
-  assert.deepEqual(out, ['counted short True', 'the same place False', 'the word is new False', 'the picture is new False', 'the wheel just turned False', 'Edge False', 'an inbox False', 'lost True True']);
+    "lost $lost $(Settled 60)"
+    [Glide]::Right(-140); [Glide].GetField('lost', [Reflection.BindingFlags]'NonPublic,Static').SetValue($null, $true)
+    $script:lastMoveAt = $now - 400; "lost, stopped there $(Settled 60)"; $script:lastMoveAt = $now - 5000; "changed in place $(Settled 60)"`);
+  assert.deepEqual(out, ['counted short True', 'the same place False', 'the word is new False', 'the picture is new False', 'the wheel just turned False', 'Edge False', 'an inbox False', 'lost True True', 'lost, stopped there True', 'changed in place False']);
   assert.match(script, /if \(Settled \$dy\) \{ \[Glide\]::Right\(\$readP \+ \$dy\); Shifted 'settle' \}/);
 });
 
