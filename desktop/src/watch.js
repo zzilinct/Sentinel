@@ -543,10 +543,10 @@ public class Glide {
   [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
   static ulong markAt, allAt, lookSpent, lookAt; static readonly ulong[] spent = new ulong[9]; static readonly int[] times = new int[9]; static int looks, looksAt, partAt;
   static readonly string[] names = { "follow", "page", "due", "read", "other", "find", "box", "links", "ahead" };
-  // A part that took over half a second says so: the browser did not answer it (for 9.5 s in one run). Following waits by itself, 3 s at most.
+  // A part that took over half a second says so: the browser did not answer it (for 9.5 s in one run). Following waits by itself, 5 s at most.
   public static void Mark(int part) {
     if (!Trace) return;
-    int now = Environment.TickCount, ms = now - partAt; if (partAt != 0 && ms > (part == 0 ? 3500 : 500)) Note("slow " + SW.Now() + " " + names[part] + " " + ms + " ms"); partAt = now;
+    int now = Environment.TickCount, ms = now - partAt; if (partAt != 0 && ms > (part == 0 ? 5500 : 500)) Note("slow " + SW.Now() + " " + names[part] + " " + ms + " ms"); partAt = now;
     ulong c; QueryThreadCycleTime(GetCurrentThread(), out c); if (markAt != 0) { spent[part] += c - markAt; times[part]++; } markAt = c;
   }
   public static void Rested(bool starts) {
