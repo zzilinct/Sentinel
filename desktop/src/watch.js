@@ -541,14 +541,19 @@ public class Glide {
   [DllImport("kernel32.dll")] static extern bool QueryProcessCycleTime(IntPtr process, out ulong cycles);
   [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
   [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
-  static ulong markAt, allAt, lookSpent, lookAt; static readonly ulong[] spent = new ulong[9]; static readonly int[] times = new int[9]; static int looks, looksAt;
-  public static void Mark(int part) { if (!Trace) return; ulong c; QueryThreadCycleTime(GetCurrentThread(), out c); if (markAt != 0) { spent[part] += c - markAt; times[part]++; } markAt = c; }
+  static ulong markAt, allAt, lookSpent, lookAt; static readonly ulong[] spent = new ulong[9]; static readonly int[] times = new int[9]; static int looks, looksAt, partAt;
+  static readonly string[] names = { "follow", "page", "due", "read", "other", "find", "box", "links", "ahead" };
+  // A part that took over half a second says so: the browser did not answer it (for 9.5 s in one run). Following waits by itself, 3 s at most.
+  public static void Mark(int part) {
+    if (!Trace) return;
+    int now = Environment.TickCount, ms = now - partAt; if (partAt != 0 && ms > (part == 0 ? 3500 : 500)) Note("slow " + SW.Now() + " " + names[part] + " " + ms + " ms"); partAt = now;
+    ulong c; QueryThreadCycleTime(GetCurrentThread(), out c); if (markAt != 0) { spent[part] += c - markAt; times[part]++; } markAt = c;
+  }
   public static void Rested(bool starts) {
     if (!Trace) return;
     ulong all; QueryProcessCycleTime(GetCurrentProcess(), out all);
     if (!starts && allAt != 0) {
       var s = "rest " + SW.Now() + " all " + (all - allAt) / 1000000 + " pixels " + (lookSpent - lookAt) / 1000000 + "/" + (looks - looksAt);
-      var names = new[] { "follow", "page", "due", "read", "other", "find", "box", "links", "ahead" };
       for (int i = 0; i < 9; i++) s += " " + names[i] + " " + spent[i] / 1000000 + "/" + times[i];
       Note(s);
     }
