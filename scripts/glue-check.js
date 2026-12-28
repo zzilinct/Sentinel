@@ -15,7 +15,9 @@ const LIMITS = { median: 1, p95: 4, worst: 12, missingMs: 50, arrivalMs: 250, ba
 // The stand-in pages' columns, from the recording's left edge (scripts/e2e-inbox/search/index.html, mail/glue.html).
 const PAGES = {
   results: { stripe: 555, blocks: 520, lane: [418, 512] },
-  inbox: { stripe: 51, blocks: 20, lane: [526, 558] }
+  inbox: { stripe: 51, blocks: 20, lane: [526, 558] },
+  // The Gmail-shaped inbox with the add-on (mail/gmail.html): its own marks are judged, the app's lane is beside it.
+  gmail: { stripe: 51, blocks: 20, lane: [468, 500], app: [508, 540] }
 };
 const BLOCK_H = 22;
 const CELLS = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [0, 255, 255], [255, 0, 255], [255, 255, 0]];
@@ -358,7 +360,7 @@ function load(dir, file) {
   const j = JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8').replace(/^\ufeff/, ''));
   const all = zlib.gunzipSync(fs.readFileSync(path.join(dir, file.replace(/\.json$/, '.bgra.gz'))));
   const size = j.w * j.h * 4;
-  const page = PAGES[j.page.startsWith('inbox') ? 'inbox' : 'results'];
+  const page = PAGES[/^\w+/.exec(j.page)[0]];
   const first = new Map();
   for (const [t, i] of j.seen) if (!first.has(i)) first.set(i, t);
   const frames = [...first].map(([i, t]) => ({ i, t, f: readFrame(all.subarray(i * size, (i + 1) * size), j.w, j.h, page) }));

@@ -136,6 +136,7 @@ $raw = Join-Path $Out 'glue'; New-Item -ItemType Directory -Force $raw | Out-Nul
 $glueFailed = $false
 # The results pages' address: a name the reader's own rule takes for a search engine's, that only this desktop knows.
 Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n127.0.0.1 www.google.test"
+if ($Mode -eq 'addon') { Add-Content "$env:SystemRoot\System32\drivers\etc\hosts" "`r`n127.0.0.1 mail.google.com" }
 Stop-Service W3SVC, WAS -Force -ErrorAction SilentlyContinue
 $web = Start-Process python -ArgumentList '-m', 'http.server', '80', '--bind', '127.0.0.1', '--directory', (Join-Path $PSScriptRoot 'e2e-inbox') -PassThru -WindowStyle Hidden -RedirectStandardError "$Out\web.txt"
 Start-Sleep 3
@@ -147,6 +148,8 @@ Say $(if ($i -lt 40) { "threat lists ready after another $($i * 5) s" } else { "
 # How the page itself drew the last scroll, as it told the test's web server.
 function PageFrames { $l = Select-String -Path "$Out\web.txt" -Pattern 'fps\?frames=(\d+)&ms=(\d+)' -ErrorAction SilentlyContinue | Select-Object -Last 1; if ($l) { $f = $l.Matches[0].Groups; "the page drew $($f[1].Value) frames in $($f[2].Value) ms" } else { 'the page did not say' } }
 function Notches($n, $gap, $delta = -120) { for ($k = 0; $k -lt $n; $k++) { [K]::mouse_event(0x0800, 0, 0, $delta, [UIntPtr]::Zero); Start-Sleep -Milliseconds $gap } }
+# As people scroll an inbox: strokes of 4 to 6 notches, and a pause of 0.2 to 0.4 s between them.
+function Strokes($delta) { $gap = 200, 400, 300, 200, 400, 0; $j = 0; foreach ($c in 5, 4, 6, 5, 4, 6) { Notches $c 40 $delta; Start-Sleep -Milliseconds $gap[$j]; $j++ } }
 # The movements. before: made and settled before the recording; go: while it runs. $s: where the scrollbar's thumb is.
 $moves = [ordered]@{
   'fast burst'       = @{ go = { Notches 12 30 } }
@@ -162,13 +165,18 @@ $moves = [ordered]@{
   'touchpad steps'   = @{ go = { Notches 80 12 -15 } }
   'after a rest'     = @{ rest = 13; go = { Notches 3 120 } }
   'long scroll'      = @{ go = { Notches 40 60 } }
+  'strokes down'     = @{ go = { Strokes -120 } }
+  'strokes up'       = @{ before = { Notches 40 60 }; go = { Strokes 120 } }
 }
 $n = 0
 function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
+  # No address: the page is already open.
+  if ($url) {
   $exe = $browser; $open = @('--no-first-run', '--start-maximized', '--hide-crash-restore-bubble', $url)
   if ($browser -eq 'firefox') { $exe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"; $open = @('-profile', $ffGlue, '-new-tab', $url) }
   Start-Process $exe -ArgumentList $open
   Start-Sleep 14
+  }
   # Firefox takes its time on some runners (no window after 24 s in run 52003657898): waited for, 60 s more at most.
   for ($n = 0; $n -le 60; $n++) {
     $p = Get-Process $browser -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1
@@ -183,7 +191,7 @@ function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
   $at = [Rec]::Find()
   for ($n = 0; -not $at -and $n -lt 30; $n++) { Start-Sleep 1; $at = [Rec]::Find() }
   if (-not $at) { Say "FAILED ${page}: the page was not found on the screen" | Out-Null; $script:glueFailed = $true; return }
-  $inbox = $page -like 'inbox*'
+  $inbox = $page -match '^(inbox|gmail)'
   $x = $at[0]; $x -= $(if ($inbox) { 48 } else { 552 })
   $y = $at[1]; $h = $at[2] - $y
   Say "${page}: the page's corner is at $x,$y, $h px tall" | Out-Null
@@ -192,10 +200,16 @@ function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
   $wait = if ($inbox) { @(($x + 300), ($y + 300)) } else { $spot }
   $s = if ($inbox) { @(($x + 632), ($y + 64 + 32)) } else { @(([System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width - 11), ($y + 32)) }
   [K]::Click($spot[0], $spot[1])
+  # The add-on reads a page only while it has the focus: until every message there is has its mark, 60 s at most.
+  if ($page -like 'gmail*') {
+    for ($k = 0; $k -lt 60; $k++) { $st = Order 'state'; if ($page -like '*app alone*' -or ($st.rows -and $st.marked -eq $st.rows)) { break }; Start-Sleep 1 }
+    Start-Sleep 8
+    Say "${page}: after $k s the add-on had marked $($st.marked) of $($st.rows) rows, $($st.twice) twice; focus $($st.focus), $($st.dpr) px a point $($st.error)" | Out-Null
+  }
   foreach ($name in $names) {
     $m = $moves[$name]
     [K]::SetCursorPos($wait[0], $wait[1]) | Out-Null
-    [K]::Tap(0x24); Start-Sleep 3
+    [K]::Tap(0x24); Start-Sleep $(if ($page -like 'gmail*') { 7 } else { 3 })
     if ($m.before) { & $m.before; Start-Sleep 3 }
     if ($m.rest) { Start-Sleep $m.rest }
     [Rec]::Start($x, $y, 560, $h)
@@ -213,11 +227,13 @@ function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
 # What a mouse wheel does: measured the same in both browsers, so they can be compared.
 $wheel = 'fast burst', 'one notch', 'slow notches', 'slow notches up', 'turn mid scroll', 'after a rest', 'long scroll'
 $usual = 'fast burst', 'one notch', 'slow notches', 'slow notches up', 'turn mid scroll', 'scrollbar drag', 'Page Down', 'touchpad steps', 'after a rest'
+if ($Mode -ne 'addon') {
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
 GluePage 'results, sticky bar' 'http://www.google.test/search/?q=library&bar=sticky' ($usual + 'long scroll') 'msedge' $true
 GluePage 'results, hiding bar' 'http://www.google.test/search/?q=library&bar=hide' ($usual + 'long scroll')
 GluePage 'inbox' 'http://127.0.0.1:47900/mail/glue.html' ($usual + 'long scroll')
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+}
 # Firefox scrolls by a curve and a distance of its own. Nothing about scrolling is set in this profile: its defaults are
 # what is measured. One window, a tab for each page: a second start with the same profile would only show an error.
 Say "Firefox $((Get-Item "$env:ProgramFiles\Mozilla Firefox\firefox.exe").VersionInfo.ProductVersion), Windows scrolls $([System.Windows.Forms.SystemInformation]::MouseWheelScrollLines) lines a notch" | Out-Null
@@ -225,6 +241,27 @@ $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Fo
 @('user_pref("browser.aboutwelcome.enabled", false);', 'user_pref("trailhead.firstrun.didSeeAboutWelcome", true);', 'user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);',
   'user_pref("browser.startup.homepage_override.mstone", "ignore");', 'user_pref("browser.shell.checkDefaultBrowser", false);', 'user_pref("browser.termsofuse.prompt.enabled", false);',
   'user_pref("termsofuse.acceptedDate", "1735689600000");', 'user_pref("termsofuse.acceptedVersion", 999);', 'user_pref("dom.security.https_first", false);') | Set-Content -Path (Join-Path $ffGlue 'user.js') -Encoding ascii
+if ($Mode -eq 'addon') {
+  GluePage 'inbox, Firefox' 'http://127.0.0.1:47900/mail/glue.html' @('strokes down', 'strokes up', 'strokes down', 'strokes up', 'long scroll') 'firefox'
+  Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+  # The same Firefox with the add-on in it, driven by scripts/live-addon.js, and Gmail's markup. The app runs as before.
+  function Order($what) { try { Invoke-RestMethod "http://127.0.0.1:47950/$what" -TimeoutSec 60 } catch { [pscustomobject]@{ error = $_.Exception.Message } } }
+  $ffAddon = Join-Path $env:RUNNER_TEMP 'ff-addon'; New-Item -ItemType Directory -Force $ffAddon | Out-Null
+  Copy-Item (Join-Path $ffGlue 'user.js') $ffAddon
+  node (Join-Path $PSScriptRoot '..\desktop\scripts\sync-shared.js') | Out-Null
+  $addon = Start-Process node -ArgumentList (Join-Path $PSScriptRoot 'live-addon.js'), $ffAddon -PassThru -WindowStyle Hidden -RedirectStandardOutput "$Out\addon.txt" -RedirectStandardError "$Out\addon-errors.txt"
+  for ($k = 0; $k -lt 150 -and -not (Select-String -Path "$Out\addon.txt" -Pattern '^(ready|failed)' -Quiet -ErrorAction SilentlyContinue); $k++) { Start-Sleep 1 }
+  Say "the add-on in Firefox after $k s: $(Get-Content "$Out\addon.txt" -Raw)" | Out-Null
+  $moved = 'fast burst', 'one notch', 'slow notches', 'turn mid scroll', 'strokes down', 'strokes up', 'long scroll'
+  # Where each puts its marks, on the same page at rest: the app without the add-on, then the add-on.
+  foreach ($o in @('gmail, app alone', 'addon=0&rows=200&shift=0', @()), @('gmail, add-on in place', 'addon=1&rows=200&shift=0', @()),
+      @('gmail kept rows, add-on', 'addon=1&rows=200&shift=1', $moved), @('gmail reused rows, add-on', 'addon=1&rows=26&shift=1', $moved)) {
+    Say "$($o[0]): $(Order "open?$($o[1])" | ConvertTo-Json -Compress)" | Out-Null
+    GluePage $o[0] '' $o[2] 'firefox'
+    Shot "rest-$($o[0] -replace '[^\w]+', '-')"
+  }
+  if ($addon) { Stop-Process -Id $addon.Id -Force -ErrorAction SilentlyContinue }
+} else {
 GluePage 'results, sticky bar, Firefox' 'http://www.google.test/search/?q=library&bar=sticky' $wheel 'firefox' $true
 GluePage 'results, hiding bar, Firefox' 'http://www.google.test/search/?q=library&bar=hide' $wheel 'firefox'
 GluePage 'inbox, Firefox' 'http://127.0.0.1:47900/mail/glue.html' $wheel 'firefox'
@@ -236,6 +273,7 @@ Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAc
 Stop-Process -Name Sentinel -Force -ErrorAction SilentlyContinue; Start-Sleep 3
 Start-Process $exe -ArgumentList '--hidden'; Start-Sleep 40
 GluePage 'results, animations off' 'http://www.google.test/search/?q=library&bar=sticky' @('fast burst', 'one notch', 'Page Down', 'Page Up', 'Space', 'Page Down held')
+}
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 foreach ($s in $web, $inboxServer) { if ($s) { Stop-Process -Id $s.Id -Force -ErrorAction SilentlyContinue } }
 
