@@ -248,7 +248,7 @@ One codebase, two packages, built by `npm run build:ext`:
 | Package | Browsers | Background |
 | --- | --- | --- |
 | `sentinel-companion-latest.zip` | Chrome, Edge, Brave, Opera, Vivaldi | service worker (`src/background.js`) |
-| `sentinel-companion-firefox-latest.zip` | Firefox 128+, LibreWolf | event page (`src/background.firefox.js`, generated) |
+| `sentinel-companion-firefox-latest.zip` | Firefox 140+, LibreWolf | event page (`src/background.firefox.js`, generated) |
 
 Every script talks to one `ext` namespace (`browser` where it exists, otherwise
 `chrome`) and uses promises, which both engines support; `tests/extension.test.js`

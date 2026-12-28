@@ -936,7 +936,8 @@ const handlers = {
   async 'live-email'({ emails }, sender) {
     fromScript(sender, 'mail.js');
     const settings = await getSettings();
-    if (!settings.enabled || !settings.emailProtection) return { locked: 'disabled' };
+    // Switched on in another browser, the setting arrives here without this browser's own question having been asked.
+    if (!settings.enabled || !settings.emailProtection || !(await Store.mayMail())) return { locked: 'disabled' };
     const blocked = liveBlockReason();
     if (blocked) return { locked: blocked };
     if (!features().emailLive) return { locked: 'plan' };

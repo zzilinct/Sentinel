@@ -452,3 +452,43 @@ test('the short digest that tells messages apart is SHA-256', () => {
     assert.equal(digest(s), require('crypto').createHash('sha256').update(Buffer.from(s, 'utf16le').swap16()).digest('hex'));
   }
 });
+
+test('Firefox: email is sent only once the person allowed it, asked for by the switch itself', async () => {
+  const gecko = firefox.browser_specific_settings.gecko;
+  assert.equal(gecko.strict_min_version, '140.0', 'the first Firefox that asks about data itself');
+  assert.deepEqual(gecko.data_collection_permissions, { required: ['browsingActivity', 'websiteContent'], optional: ['personalCommunications'] });
+  assert.equal(gecko.update_url, undefined);
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
+  // The settings page and the real store, in a browser that asks (Firefox) or does not.
+  const open = async ({ scheme, granted = [], yes, on = false }) => {
+    const box = { emailProtection: on }, asked = [];
+    const els = {};
+    const el = (id) => (els[id] ||= { id, type: id === 'emailProtection' ? 'checkbox' : 'text', style: {}, checked: false, value: '', on: {}, addEventListener(t, f) { (this.on[t] ||= []).push(f); }, querySelectorAll: () => [] });
+    const area = { get: async (k) => Object.fromEntries((Array.isArray(k) ? k : [k]).filter((x) => x in box).map((x) => [x, box[x]])), set: async (o) => { Object.assign(box, o); } };
+    const ctx = { document: { getElementById: el }, location: {}, setTimeout, URL, SentinelSay: { protection: () => ({}), who: () => '' },
+      chrome: { runtime: { getURL: (p) => `${scheme}://x/${p}`, sendMessage: async () => null }, storage: { sync: area, local: area },
+        permissions: { getAll: async () => (scheme === 'moz-extension' ? { permissions: [], origins: [], data_collection: granted } : { permissions: [], origins: [] }),
+          request: async (p) => { asked.push(JSON.parse(JSON.stringify(p))); if (yes) granted.push(...p.data_collection); return yes; } } } };
+    ctx.globalThis = ctx;
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(SRC, 'lib', 'store.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(path.join(SRC, 'options.js'), 'utf8'), ctx);
+    await settle();
+    const box2 = el('emailProtection');
+    return { box, asked, shown: () => box2.checked, may: () => ctx.SentinelStore.mayMail(),
+      flip: async (to) => { box2.checked = to; for (const f of box2.on.change) f(); const straight = asked.length; await settle(); return straight; } };
+  };
+  const no = await open({ scheme: 'moz-extension', yes: false });
+  assert.equal(await no.flip(true), 1, 'asked within the press itself, or Firefox refuses to ask');
+  assert.deepEqual([no.asked[0], no.shown(), no.box.emailProtection, await no.may()], [{ data_collection: ['personalCommunications'] }, false, false, false]);
+  const yes = await open({ scheme: 'moz-extension', yes: true });
+  await yes.flip(true);
+  assert.deepEqual([yes.shown(), yes.box.emailProtection, await yes.may()], [true, true, true]);
+  await yes.flip(false);
+  assert.deepEqual([yes.asked.length, yes.box.emailProtection], [1, false], 'switching off asks nothing');
+  const synced = await open({ scheme: 'moz-extension', yes: true, on: true });
+  assert.deepEqual([synced.shown(), await synced.may()], [false, false], 'on in another browser, not allowed in this one: off here');
+  const chrome = await open({ scheme: 'chrome-extension', yes: false });
+  await chrome.flip(true);
+  assert.deepEqual([chrome.asked.length, chrome.shown(), chrome.box.emailProtection, await chrome.may()], [0, true, true, true], 'no such question in Chrome');
+});

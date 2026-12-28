@@ -17,7 +17,21 @@
   async function read(name, keys) {
     try { return (await ext.storage[name].get([...keys, AT])) || {}; } catch { return null; }
   }
+  // Firefox asks the person before an add-on may send what is in their email (the Firefox manifest's optional
+  // personalCommunications, scripts/build-extension.js). Other browsers have no such question.
+  const MAIL_DATA = 'personalCommunications';
+  const asksForData = () => String(ext.runtime.getURL('')).startsWith('moz-extension:');
   root.SentinelStore = {
+    /** Asks for it, where the browser does. Only straight from a press, before anything is waited for. */
+    askMail() {
+      if (!asksForData()) return Promise.resolve(true);
+      try { return ext.permissions.request({ data_collection: [MAIL_DATA] }).then(Boolean, () => false); } catch { return Promise.resolve(false); }
+    },
+    /** May email be sent to be checked? The person can take it back in Firefox's own add-on settings at any time. */
+    async mayMail() {
+      if (!asksForData()) return true;
+      try { return ((await ext.permissions.getAll()).data_collection || []).includes(MAIL_DATA); } catch { return false; }
+    },
     /** Like storage.get: `defaults` as an object (missing settings take its values) or a list of names. */
     async get(defaults) {
       const keys = keysOf(defaults);
