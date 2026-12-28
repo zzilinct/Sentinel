@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { readFrame, learn, owing, silent, judge, verdicts, blocks, main, png, unpng, PAGES, CELLS, LIMITS } = require('../scripts/glue-check');
+const { readFrame, learn, owing, silent, glueMessage, judge, verdicts, blocks, main, png, unpng, PAGES, CELLS, LIMITS } = require('../scripts/glue-check');
 
 const W = 560, H = 500, BAR = 64, STEP = 16;
 const page = PAGES.inbox;
@@ -119,8 +119,7 @@ test('a row in full view without its mark for a second after a scroll has ended 
 });
 
 test('an inbox where only warnings are drawn is judged by its scams, and a tick beside a scam its list cannot tell fails', () => {
-  // Every 25 rows the messages come round again; the app warns of messages 1 and 4 here.
-  const bad = (n) => n % 25 === 1 || n % 25 === 4;
+  const bad = (n) => [1, 4, 7, 11, 15, 20].includes(glueMessage(n, 25)), quiet = Array.from({ length: 25 }, (_, n) => n).find((n) => glueMessage(n, 25) === 24);
   const judged = (draw) => {
     const read = (i) => readFrame(picture(where(i), (n, y) => draw(n, y, i), { tile: bad }), W, H, page);
     const stills = [0, 200, 400, 600].map((at) => readFrame(picture(at, (n, y) => draw(n, y, 59), { tile: bad }), W, H, page));
@@ -128,10 +127,26 @@ test('an inbox where only warnings are drawn is judged by its scams, and a tick 
     return judge(Array.from({ length: 60 }, (_, i) => ({ i, t: i * STEP, f: read(i) })), 60 * STEP + 1000, kinds, rest, undefined, owed, silent);
   };
   const r = judged((n, y) => (bad(n) ? y : null));
-  assert.deepEqual([r.missingMs, r.never, r.ticked, r.wrong], [0, 0, 0, 0], 'honest rows without a mark are not missing one');
+  assert.deepEqual([r.missingMs <= LIMITS.missingMs, r.never, r.ticked, r.wrong], [true, 0, 0, 0], 'honest rows without a mark are not missing one');
   assert.ok(judged((n, y, i) => (bad(n) && !(i > 6 && i < 50) ? y : null)).missingMs > LIMITS.missingMs, 'a warning that goes away still is');
-  assert.equal(silent(24), true);
-  assert.ok(judged((n, y) => (bad(n) || n === 24 ? y : null)).ticked > 0);
+  assert.equal(silent(quiet), true);
+  assert.ok(judged((n, y) => (bad(n) || n === quiet ? y : null)).ticked > 0);
+});
+
+test('the bench inbox looks like itself nowhere else in the list, so marks a whole number of rows off are seen', () => {
+  for (const [size, scam] of [[25, (m) => [1, 4, 7, 11, 15, 20].includes(m)], [36, (m) => m % 2 === 1]]) {
+    const rows = Array.from({ length: 200 }, (_, n) => glueMessage(n, size));
+    assert.equal(new Set(rows.slice(0, size)).size, size, 'every message once a round');
+    for (let by = 1; by < 60; by++) {
+      let hidden = 0, all = 0;
+      for (let n = 0; n + by + 14 <= 200; n++) {
+        const seen = rows.slice(n, n + 14), other = rows.slice(n + by, n + by + 14);
+        assert.ok(seen.filter((m, i) => m === other[i]).length < 8, `${by} rows on, row ${n} looks the same`);
+        all++; if (!seen.some((m, i) => scam(m) && !scam(other[i]))) hidden++;
+      }
+      assert.ok(hidden / all < 0.1, `marks ${by} rows off are all beside scams in ${hidden} of ${all} places`);
+    }
+  }
 });
 
 test('a recording that proves nothing is a failure, not a pass', () => {

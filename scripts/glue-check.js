@@ -17,12 +17,13 @@ const PAGES = {
   results: { stripe: 555, blocks: 520, lane: [418, 512] },
   inbox: { stripe: 51, blocks: 20, lane: [526, 558] }
 };
-// The stand-in inbox's messages come round again every so many rows; `silent`: the scams only their sender's address
+// Which message a row of the stand-in inbox shows (scripts/e2e-inbox/glue.js); `silent`: the scams only their sender's address
 // gives away, beside which a tick would be a lie (scripts/e2e-inbox/mail/index.html).
 const MESSAGES = new Function('return ' + /var mail = (\[[\s\S]*?\n  \]);/.exec(fs.readFileSync(path.join(__dirname, 'e2e-inbox', 'mail', 'index.html'), 'utf8'))[1])();
-// The page with many scams (glue.html?scams=1): every second message, in an order of its own, and none of them silent.
+const glueMessage = new Function('return ' + /function glueMessage[\s\S]*?\n}/.exec(fs.readFileSync(path.join(__dirname, 'e2e-inbox', 'glue.js'), 'utf8'))[0])();
+// The page with many scams (glue.html?scams=1): half of its 36 messages, none of them silent.
 const DENSE = /many scams/, dense = 36;
-const silent = (id) => MESSAGES[id % MESSAGES.length][4] === 'by address';
+const silent = (id) => MESSAGES[glueMessage(id, MESSAGES.length)][4] === 'by address';
 const BLOCK_H = 22;
 const CELLS = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [0, 255, 255], [255, 0, 255], [255, 255, 0]];
 const SEEN = 90;      // this far from white: a mark at least about half there
@@ -152,10 +153,10 @@ function learn(stills) {
  */
 function owing(stills, kinds, n = MESSAGES.length) {
   if ([...kinds.values()].includes('clear')) return new Set(Array.from({ length: 216 }, (_, id) => id).filter((id) => !silent(id)));
-  const flagged = new Set([...kinds.keys()].map((id) => id % n)), seen = new Set(flagged);
-  for (const f of stills.filter(Boolean)) for (const r of f.rows) if (r.full) seen.add(r.id % n);
+  const of = (id) => glueMessage(id, n), flagged = new Set([...kinds.keys()].map(of)), seen = new Set(flagged);
+  for (const f of stills.filter(Boolean)) for (const r of f.rows) if (r.full) seen.add(of(r.id));
   const owed = new Set();
-  for (let id = 0; id < 216; id++) if (flagged.has(id % n)) { kinds.set(id, 'flagged'); owed.add(id); } else if (seen.has(id % n)) kinds.set(id, 'clear');
+  for (let id = 0; id < 216; id++) if (flagged.has(of(id))) { kinds.set(id, 'flagged'); owed.add(id); } else if (seen.has(of(id))) kinds.set(id, 'clear');
   return owed;
 }
 
@@ -461,4 +462,4 @@ function main(dir, out) {
 if (require.main === module) {
   if (process.argv[2] === '--pictures') { const l = pictures(process.argv[3]); console.log(l.join('\n')); if (l.some((x) => !x.startsWith('PASS'))) process.exitCode = 1; } else main(process.argv[2], process.argv[3] || process.argv[2]);
 }
-module.exports = { readFrame, pair, learn, owing, silent, MESSAGES, judge, verdicts, blocks, load, main, png, unpng, pictures, PAGES, CELLS, BLOCK_H, LIMITS };
+module.exports = { readFrame, pair, learn, owing, silent, glueMessage, MESSAGES, judge, verdicts, blocks, load, main, png, unpng, pictures, PAGES, CELLS, BLOCK_H, LIMITS };

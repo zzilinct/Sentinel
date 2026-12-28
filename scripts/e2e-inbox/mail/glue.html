@@ -35,8 +35,8 @@
   var ROW = 40, COUNT = 200, POOL = 26;
   fetch('/mail/').then(function (r) { return r.text(); }).then(function (page) {
     var mail = new Function('return ' + /var mail = (\[[\s\S]*?\n  \]);/.exec(page)[1])();
-    // ?scams=1: every second message is a scam. The app marks nothing else in an inbox, and six in 25 are few to judge by.
-    // It comes round every 36 messages (scripts/glue-check.js DENSE).
+    // ?scams=1: half of the messages are scams. The app marks nothing else in an inbox, and six in 25 are few to judge by.
+    // 36 of them (scripts/glue-check.js DENSE).
     if (/[?&]scams=1/.test(location.search)) {
       var bad = [1, 4, 7, 11, 15, 20], good = mail.filter(function (m, i) { return bad.indexOf(i) < 0 && m[4] !== 'by address'; });
       mail = Array.from({ length: 36 }, function (_, n) { return n % 2 ? mail[bad[(n >> 1) % 6]] : good[(n >> 1) % 18]; });
@@ -57,7 +57,7 @@
         var p = pool[n % POOL];
         if (p.n === n) continue;
         p.n = n;
-        var m = mail[n % mail.length], subject = m[1] + ' (' + (n + 1) + ')';
+        var m = mail[glueMessage(n, mail.length)], subject = m[1] + ' (' + (n + 1) + ')';
         p.tr.children[0].textContent = m[0];
         p.tr.children[1].textContent = subject + ' - ' + m[3];
         p.tr.children[2].textContent = m[2].replace('Yesterday', 'Sep 28');
