@@ -693,6 +693,25 @@ test('in Firefox the word of the browser settles a results page the pixels have 
   assert.match(script, /if \(Settled \$dy\) \{ \[Glide\]::Right\(\$readP \+ \$dy\); Shifted 'settle' \}/);
 });
 
+test('a Firefox inbox that stands elsewhere than was counted has no marks until the two agree or the page is read', WINDOWS, () => {
+  const out = reader(`
+    ${fn('Shifted')}${fn('Gecko')}${fn('Doubted')}
+    $search = '/search'; $url = 'mail'; $fname = 'firefox'; $lastDx = 0; $lastDy = 0; $readP = 0
+    [Glide]::Right(-729)
+    [Glide]::Drawn = [Environment]::TickCount; Doubted -684; "moving $([Glide]::Unsure)"
+    [Glide]::Drawn = [Environment]::TickCount - 100; Doubted -724; "near $([Glide]::Unsure)"
+    Doubted -684; Doubted -684; "stands elsewhere $([Glide]::Unsure)"
+    [Glide]::Drawn = [Environment]::TickCount; Doubted -729; "met on the way $([Glide]::Unsure)"
+    [Glide]::Drawn = [Environment]::TickCount - 100; Doubted -729; "agree $([Glide]::Unsure)"
+    Doubted -684; [Glide]::Right(-684); "read $([Glide]::Unsure)"
+    $url = 'x/search'; Doubted -100; "results $([Glide]::Unsure)"
+    $url = 'mail'; $fname = 'msedge'; Doubted -100; "Edge $([Glide]::Unsure)"`);
+  assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['moving False', 'near False', 'stands elsewhere True', 'met on the way True', 'agree False', 'read False', 'results False', 'Edge False']);
+  const said = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l));
+  assert.deepEqual(said.map((s) => (s.px ? ['lone', s.px.lone] : ['sure', s.shift.sure, s.shift.p])), [['lone', 1], ['sure', 1, -729], ['lone', 1]], 'told once each: away, back in place, away');
+  assert.match(script, /Doubted \(\$readP \+ \$dy\)/); assert.match(script, /Doubted \(\$deepAt \+ \$deep - \$deepWas\)/);
+});
+
 test('rows that all went another way than the page make no bar as tall as the search for one goes', WINDOWS, () => {
   const out = reader(`
     [Glide]::NewPage($true)

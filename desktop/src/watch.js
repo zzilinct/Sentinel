@@ -289,7 +289,7 @@ public class Glide {
   public static volatile int LastMove = Environment.TickCount - 1000;
   // Put right further up than was counted, the way up is still to come: taken for it, the next wheel up was not cut for, and
   // a mark lay on the bar that came back (run 52165289484).
-  public static void Right(int p) { headAt += p - Total; if (p > Total + 2) { Up(); upSeen = false; } word = wordWas = p; fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; jumps = 0; }
+  public static void Right(int p) { headAt += p - Total; if (p > Total + 2) { Up(); upSeen = false; } word = wordWas = p; fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; doubt = false; jumps = 0; }
   // Nobody has touched the mouse or keyboard for a while and the page has not moved (the reader decides): nothing can
   // scroll it, so the band is looked at once a second. A wheel turning (Poke) wakes the look at once.
   public static volatile bool Quiet;
@@ -303,7 +303,11 @@ public class Glide {
   // The page moved further than the band can line up: the count is short by an unknown distance until an older copy
   // lines up after all, or the reader puts it right.
   static volatile bool lost;
-  public static bool Unsure { get { return lone || lost; } }
+  // The browser says the page stands somewhere else than was counted (Doubted): marks step aside until the two agree, or the
+  // reader puts the count right.
+  static volatile bool doubt;
+  public static bool Doubt { get { return doubt; } set { if (value == doubt) return; doubt = value; if (value) Say(0); } }
+  public static bool Unsure { get { return lone || lost || doubt; } }
   // With Windows' animation effects off, Page Down moves the page a whole step between two pictures: too far to line up,
   // but the band changed once and then stood. How often it has changed since the page was lost, and when last.
   // Where the browser last said the page is (the reader's Word), and what it said before the last picture from before the
@@ -982,7 +986,7 @@ function TitleReach($el, $b, $name) {
 }
 # Where the browser says the page is. sure: its word can be trusted at once, for the pixels say the same; settle: a read
 # of the page at rest found every link where it was, which outranks the pixels (they saw a repaint, not a scroll).
-function Shifted($kind = '') { Write-Output ('{"shift":{"dx":' + $script:lastDx + ',"dy":' + $script:lastDy + ',"p":' + ($script:readP + $script:lastDy) + ',"t":' + [SW]::Now() + $(if ($kind) { ',"' + $kind + '":1' } else { '' }) + '}}') }
+function Shifted($kind = '', $at = $script:readP + $script:lastDy) { Write-Output ('{"shift":{"dx":' + $script:lastDx + ',"dy":' + $script:lastDy + ',"p":' + $at + ',"t":' + [SW]::Now() + $(if ($kind) { ',"' + $kind + '":1' } else { '' }) + '}}') }
 # How far the anchor has moved since the last read, or nothing when it cannot say (gone, or its row now holds another
 # message: webmail reuses rows as the list scrolls).
 function AnchorDy {
@@ -1200,6 +1204,16 @@ function Settled($dy) {
   if ([Math]::Abs($script:readP + $dy - [Glide]::Total) -le 2 -and (-not [Glide]::Unsure -or $n - $script:lastMoveAt -ge 1000)) { return $false }
   return $n - $script:lastMoveAt -ge 150 -and $n - [Glide]::Drawn -ge 150 -and $n - [Wheel]::LastWheel -ge 250
 }
+# In a Firefox inbox that word only takes marks away. A torn copy had the count 45 px off, or 480 where the list looks alike, and
+# scam marks stood beside other emails in every pause of the scroll until the page rested (0.4 s in one recording). The word is
+# not used as the place: an inbox that is busy goes on saying where it was (GluePage 'inbox that jams'), and there the count is
+# right. $at: where the browser has the page. Asked only once the picture has stood for 60 ms: while it moves a word can meet a
+# wrong count by chance.
+function Doubted($at) {
+  if (-not (Gecko) -or $url -match $search -or [Environment]::TickCount - [Glide]::Drawn -lt 60) { return }
+  $off = [Math]::Abs($at - [Glide]::Total)
+  if ($off -gt 10) { [Glide]::Doubt = $true } elseif ($off -le 2 -and [Glide]::Doubt) { [Glide]::Doubt = $false; if (-not [Glide]::Unsure) { Shifted 'sure' ([Glide]::Total) } }
+}
 # Whether what was read ahead is running out: less than half a screen of it is left the way the page goes. The next read
 # then need not wait its quarter of a second: in runs 51690973400 and 51690985691 one came 220 px into a burst of 1200,
 # and the last rows waited half a second for the one after. It only ever brings a read forward. Holding the first one back
@@ -1346,6 +1360,7 @@ while ($true) {
             if (Jumped $dy) { [Glide]::Right($readP + $dy); Shifted 'sure' }
           }
           if (Settled $dy) { [Glide]::Right($readP + $dy); Shifted 'settle' }
+          Doubted ($readP + $dy)
           # The page has moved and new rows have come in: read them now, so they get their marks on the way. The marks on
           # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most,
           # or half of it while what was read ahead runs out.
@@ -1729,6 +1744,7 @@ while ($true) {
     if (-not $scrollEl) { $deepWas = $null }
     # Asked before the rows: rows from before with a place from after would pass for new ones.
     $deep = $(if ($owed -and $null -ne $deepWas) { Deep })
+    if ($null -ne $deep) { Doubted ($deepAt + $deep - $deepWas) }
     $before = AnchorDy; $drawn = [Glide]::Drawn
     $rows = $null
     $scope = $rowCache.Activate()
