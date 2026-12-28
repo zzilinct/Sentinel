@@ -17,6 +17,10 @@ const PAGES = {
   results: { stripe: 555, blocks: 520, lane: [418, 512] },
   inbox: { stripe: 51, blocks: 20, lane: [526, 558] }
 };
+// The stand-in inbox's messages come round again every so many rows; `silent`: the scams only their sender's address
+// gives away, beside which a tick would be a lie (scripts/e2e-inbox/mail/index.html).
+const MESSAGES = new Function('return ' + /var mail = (\[[\s\S]*?\n  \]);/.exec(fs.readFileSync(path.join(__dirname, 'e2e-inbox', 'mail', 'index.html'), 'utf8'))[1])();
+const silent = (id) => MESSAGES[id % MESSAGES.length][4] === 'by address';
 const BLOCK_H = 22;
 const CELLS = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [0, 255, 255], [255, 0, 255], [255, 255, 0]];
 const SEEN = 90;      // this far from white: a mark at least about half there
@@ -139,8 +143,22 @@ function learn(stills) {
   return { kinds, rest };
 }
 
+/**
+ * An inbox where only warnings are drawn (the app sees no sender address, so it ticks nothing, 1.23.9): the rows seen at
+ * rest without a mark are honest, or silent, and owe none. The messages come round again, so one seen anywhere is known
+ * everywhere (kinds is filled in). Returns the rows that owe a mark; where honest rows are ticked, all but the silent ones.
+ */
+function owing(stills, kinds) {
+  if ([...kinds.values()].includes('clear')) return new Set(Array.from({ length: 216 }, (_, id) => id).filter((id) => !silent(id)));
+  const n = MESSAGES.length, flagged = new Set([...kinds.keys()].map((id) => id % n)), seen = new Set(flagged);
+  for (const f of stills.filter(Boolean)) for (const r of f.rows) if (r.full) seen.add(r.id % n);
+  const owed = new Set();
+  for (let id = 0; id < 216; id++) if (flagged.has(id % n)) { kinds.set(id, 'flagged'); owed.add(id); } else if (seen.has(id % n)) kinds.set(id, 'clear');
+  return owed;
+}
+
 /** Every time the page came to stand: how long, at most, each row in full view was without its mark there. scams: rows. */
-function bareRows(good, end, scams, rest) {
+function bareRows(good, end, scams, rest, owed) {
   const all = [], risky = [], last = good.map((x) => Boolean(x.dp)).lastIndexOf(true);
   for (let i = 0; i < good.length; i++) {
     if (!good[i].dp) continue;
@@ -151,7 +169,7 @@ function bareRows(good, end, scams, rest) {
     const since = new Map(), worst = new Map();
     for (let k = i; k < to; k++) {
       const f = good[k].f, next = k + 1 < to ? good[k + 1].t : until;
-      for (const r of f.rows) if (r.full) {
+      for (const r of f.rows) if (r.full && (!owed || owed.has(r.id))) {
         if (f.marks.some((m) => (m.cls === 'flagged' || !scams.has(r.id)) && Math.abs(m.y - (rest[m.cls] || 0) - r.y) <= LIMITS.worst)) { since.delete(r.id); if (!worst.has(r.id)) worst.set(r.id, 0); continue; }
         if (!since.has(r.id)) since.set(r.id, good[k].t);
         worst.set(r.id, Math.max(worst.get(r.id) || 0, next - since.get(r.id)));
@@ -163,8 +181,8 @@ function bareRows(good, end, scams, rest) {
 }
 
 /** One recording judged. frames: [{ t, f }], each different picture and when it first showed; end: when recording stopped. */
-function judge(frames, end, kinds, rest, scams = new Set([...kinds].filter(([, k]) => k === 'flagged').map(([id]) => id))) {
-  const out = { errs: [], curve: [], against: 0, missing: 0, missingMs: 0, overBar: 0, overBarPx: 0, removed: 0, wrong: 0, arrivals: [], never: 0, bare: { rows: [], scams: [] }, unread: 0, frames: 0, travelled: 0, marksAtStart: 0, problem: '', worst: [] };
+function judge(frames, end, kinds, rest, scams = new Set([...kinds].filter(([, k]) => k === 'flagged').map(([id]) => id)), owed = null, lies = () => false) {
+  const out = { ticked: 0, errs: [], curve: [], against: 0, missing: 0, missingMs: 0, overBar: 0, overBarPx: 0, removed: 0, wrong: 0, arrivals: [], never: 0, bare: { rows: [], scams: [] }, unread: 0, frames: 0, travelled: 0, marksAtStart: 0, problem: '', worst: [] };
   const good = frames.filter((x) => x.f);
   out.unread = frames.length - good.length;
   if (!good.length) { out.problem = 'the page was never seen'; return out; }
@@ -180,7 +198,7 @@ function judge(frames, end, kinds, rest, scams = new Set([...kinds].filter(([, k
   const moves = good.filter((x) => x.dp);
   out.marksAtStart = good[0].f.marks.length;
   if (!moves.length) { out.problem = 'the page did not move'; return out; }
-  out.bare = bareRows(good, end, scams, rest);
+  out.bare = bareRows(good, end, scams, rest, owed);
   if (!out.marksAtStart) out.problem = 'no marks on the page before it moved';
   const from = moves[0].t, till = moves[moves.length - 1].t + AFTER_MS;
   out.travelled = moves.reduce((a, x) => a + Math.abs(x.dp), 0);
@@ -203,7 +221,10 @@ function judge(frames, end, kinds, rest, scams = new Set([...kinds].filter(([, k
       if (!r.marked && r.late) out.arrivals.push(x.t - r.since);
       if (!x.f.rows.some((o) => o.id === id)) rows.delete(id); else { r.since = x.t; r.gone = null; }
     }
+    // A tick beside a scam: the worst mark there is.
+    if (x.f.marks.some((m) => m.cls === 'clear' && !m.cut && x.f.rows.some((r) => lies(r.id) && Math.abs(m.y - r.y) <= 12))) out.ticked++;
     for (const r of x.f.rows) {
+      if (owed && !owed.has(r.id)) continue;
       if (r.underBar) {
         // A 16 px mark reaches 8 px below its row's middle: 4 px or more of it still show under the bar's edge.
         const seen = r.y + 8 - x.f.bar >= 4, was = rows.get(r.id);
@@ -225,7 +246,7 @@ function judge(frames, end, kinds, rest, scams = new Set([...kinds].filter(([, k
     }
     before = got;
     // Not one mark on a page of rows: that stretch counts whole, though the rows it began with have scrolled away.
-    if (x.f.marks.length || !x.f.rows.some((r) => r.full)) bare = null; else if (bare === null) bare = x.t;
+    if (x.f.marks.length || !x.f.rows.some((r) => r.full && (!owed || owed.has(r.id)))) bare = null; else if (bare === null) bare = x.t;
     if (bare !== null && inScroll) { missing = Math.max(missing, 1); out.missingMs = Math.max(out.missingMs, next - bare); }
     if (!inScroll) return;
     out.frames++;
@@ -256,6 +277,7 @@ const RULES = [
   ['a mark half under the bar is cut, not removed', (r) => r.removed, (r) => `${r.removed} frames`],
   [`a new row has its mark within ${LIMITS.arrivalMs} ms`, (r) => r.arrivals.some((a) => a > LIMITS.arrivalMs), (r) => `slowest ${ms(Math.max(...r.arrivals))}`],
   [`a row in full view has its mark within ${LIMITS.bareMs} ms of the end of a scroll`, (r) => [...r.bare.rows, ...r.bare.scams].some((a) => a > LIMITS.bareMs), (r) => `slowest honest ${ms(Math.max(0, ...r.bare.rows))}, scam ${ms(Math.max(0, ...r.bare.scams))}`]
+  ['no tick beside a scam', (r) => r.ticked, (r) => `${r.ticked} frames`],
 ];
 /** One line per page and rule: PASS, or FAIL with the movements that broke it. all: [{ page, name, r }] */
 function verdicts(all) {
@@ -378,7 +400,9 @@ function main(dir, out) {
   console.log('page, movement: moved px in ms | new pictures/s | error px median/95%/worst | against | scam beside honest | missing frames, longest | over bar | removed under bar | new rows: median, slowest, never');
   for (const s of slim) {
     const { kinds, rest } = learn(stills[s.page]);
-    const r = judge(s.frames, s.end, kinds, rest, scams[kin(s.page)]);
+    const inbox = kin(s.page) === 'inbox', owed = inbox ? owing(stills[s.page], kinds) : null;
+    const known = new Set([...(scams[kin(s.page)] || []), ...[...kinds].filter(([, k]) => k === 'flagged').map(([id]) => id)]);
+    const r = judge(s.frames, s.end, kinds, rest, known, owed, inbox ? silent : undefined);
     all.push({ page: s.page, name: s.name, r });
     console.log(`${s.page}, ${s.name}: ${Math.round(r.travelled)} in ${Math.round(r.movedMs || 0)} | ${r.movedMs ? Math.round(1000 * r.curve.length / Math.max(16, r.movedMs)) : 0} | ${px1(pct(r.errs, 0.5))}/${px1(pct(r.errs, 0.95))}/${px1(r.errs.length ? Math.max(...r.errs) : null)} | ${r.against} | ${r.wrong} | ${r.missing} of ${r.frames}, ${ms(r.missingMs)} | ${r.overBar} | ${r.removed} | ${r.arrivals.length}: ${ms(pct(r.arrivals, 0.5))}, ${ms(r.arrivals.length ? Math.max(...r.arrivals) : null)}, ${r.never}${r.problem ? ` | ${r.problem}` : ''}${r.unread ? ` | ${r.unread} pictures without the page` : ''}`);
     if (/notch/.test(s.name)) curves.push(`curve ${s.page}, ${s.name} (ms:px): ${r.curve.map((c) => c.join(':')).join(' ')}`);
@@ -407,4 +431,4 @@ function main(dir, out) {
 if (require.main === module) {
   if (process.argv[2] === '--pictures') { const l = pictures(process.argv[3]); console.log(l.join('\n')); if (l.some((x) => !x.startsWith('PASS'))) process.exitCode = 1; } else main(process.argv[2], process.argv[3] || process.argv[2]);
 }
-module.exports = { readFrame, pair, learn, judge, verdicts, load, main, png, unpng, pictures, PAGES, CELLS, BLOCK_H, LIMITS };
+module.exports = { readFrame, pair, learn, owing, silent, MESSAGES, judge, verdicts, load, main, png, unpng, pictures, PAGES, CELLS, BLOCK_H, LIMITS };

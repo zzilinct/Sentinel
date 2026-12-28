@@ -244,7 +244,7 @@ $jumpFailed = [bool]$LASTEXITCODE
 Say $jump | Out-Null
 
 # 4. An inbox (a Pro feature, given above). Everyday mail and scams side by side: the scams should get a mask, the
-# rest a tick, and marks must stay inside the message list while it scrolls.
+# rest nothing (the list shows the app no sender address, so no tick), and marks must stay inside the message list while it scrolls.
 Search 'http://127.0.0.1:47900/mail/' 'inbox'
 # A repaint that only looks like a scroll, made on purpose: the R key has every row of the inbox draw the next
 # message's words, and back, while the rows keep their names and places. The pixels see a scroll the page never made; within a second the reader

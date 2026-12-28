@@ -353,8 +353,9 @@
     const unverified = email.attachments.length > (coverage.attachmentsChecked ?? 30);
     const partial = partialLinks || limited || shortened || unverified;
     const row = item.email.preview;
-    // Nothing found: the quiet tick the Windows app shows, in a list only, and only when ticks are wanted.
-    const clear = row && !found.length && !partial;
+    // Nothing found: a quiet tick, in a list only, and only when ticks are wanted. Never beside a message whose sender's
+    // address was not read or not checked (engine.js partial).
+    const clear = row && !found.length && !partial && !verdict.overall?.partial;
     state.quiet = !shown.length && !partial && !(clear && Masks.shows(mailSettings.marksLevel, null));
     if (state.quiet || (!shown.length && !partial && !clear)) return;
     const group = document.createElement('span');

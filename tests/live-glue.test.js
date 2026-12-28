@@ -529,6 +529,23 @@ test('rows waiting outside the list are checked after those on screen, and count
   assert.equal(marks.filter((x) => x.badge).length, 0);
 });
 
+test('an email whose sender\'s address was not read gets a warning or no mark, never a tick, and is not counted as "No warning"', () => {
+  const o = overlaySandbox();
+  const rows = [0, 1, 2, 3].map((i) => ({ k: `m${i}`, row: true, x: 0, y: 100 + i * ROW, w: 800, h: ROW, badge: i === 1 ? 'red' : null, kind: 'scam', label: '', reason: '', partial: i > 0 }));
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: rows.map((m) => ({ ...m, badge: null, partial: false, pending: true })) });
+  assert.equal(o.marks().length, 4, 'while it is checked, each row says so');
+  o.send('overlay:marks', { epoch: 2, p: 0, rest: true, marks: rows });
+  o.run(400);
+  assert.deepEqual(o.marks().map((m) => m.state), ['clear', 'red:scam'], 'the row with its address keeps its tick, the warning stays, the other two have none');
+});
+
+test('the app draws no tick from a verdict that is only partial', async () => {
+  const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  assert.match(src('desktop/src/watch.js'), /partial: v\.overall\.partial === true/);
+  assert.match(src('desktop/src/overlay.js'), /partial: Boolean\(m\.partial\)/);
+  assert.match(src('extension/src/content/mail.js'), /const clear = row && !found\.length && !partial && !verdict\.overall\?\.partial;/);
+});
+
 test('a result read before it is in view is not counted in the corner until it scrolls in', () => {
   const o = overlaySandbox();
   const rows = [0, 1, 2, 3].map((i) => ({ k: `r${i}`, x: 88, y: 100 + i * 100, w: 300, h: 27, badge: i === 3 ? 'red' : null, kind: 'scam', label: '', reason: '', ahead: i > 1 }));
