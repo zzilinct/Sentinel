@@ -88,6 +88,21 @@ async function main() {
   await options();
   const paired = await run("await b.storage.local.set({ authToken: arguments[0] }); await b.storage.sync.set({ apiBase: arguments[1] }); const r = await b.runtime.sendMessage({ type: 'refresh' }); return { signedIn: Boolean(r && r.account && r.account.signedIn), plan: r && r.account && r.account.plan ? r.account.plan.id : null };", [own.token, APP]);
   if (!paired || !paired.signedIn) throw new Error(`the companion could not sign in: ${JSON.stringify(paired)}`);
+  // Firefox's own question about email, answered yes from the browser's side; what the add-on is told before and after.
+  const data = async () => (await run("return { list: (await b.permissions.getAll()).data_collection || null };")).list;
+  const before = await data();
+  await m.send('Marionette:SetContext', { value: 'chrome' });
+  const gave = (await m.send('WebDriver:ExecuteAsyncScript', {
+    script: `const [id, done] = arguments;
+      (async () => {
+        const { ExtensionPermissions } = ChromeUtils.importESModule('resource://gre/modules/ExtensionPermissions.sys.mjs');
+        await ExtensionPermissions.add(id, { permissions: [], origins: [], data_collection: ['personalCommunications'] }, WebExtensionPolicy.getByID(id).extension);
+        return true;
+      })().then(done, (e) => done({ error: String(e) }));`,
+    args: [installed.value || installed], sandbox: 'system'
+  })).value;
+  await m.send('Marionette:SetContext', { value: 'content' });
+  console.log(`data permissions: before ${JSON.stringify(before)}, given ${JSON.stringify(gave)}, after ${JSON.stringify(await data())}`);
   // A page the add-on opened for itself would stand in front of the inbox.
   await sleep(3000);
   const here = (await m.send('WebDriver:GetWindowHandle')).value;
