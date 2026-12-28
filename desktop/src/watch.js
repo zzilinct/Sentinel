@@ -416,7 +416,8 @@ public class Glide {
     int now = Environment.TickCount, left = 0;
     // Not while the copies cannot say where the bar ends (told -1): a header that had just stuck was last told as the 10 px it
     // had on its way, and marks lay on it (6 pictures of run 52193533529). The read at rest says it soon.
-    bool late = lowAt != 0 && now - lowAt >= LATE && told >= 0;
+    // Where no header is found that read says nothing: 1.5 s after the last movement the cut ends by itself.
+    bool late = lowAt != 0 && now - lowAt >= LATE && (told >= 0 || now - LastMove >= 1500);
     // A wheel up that moved nothing, or the page put right: it stands where the browser last said, bar and all. Let go whole,
     // the marks lay on a bar in full view at the next step (3 pictures of run 52168471321).
     if (stays > atY && LastMove == restMove) left = headEnd;
@@ -442,6 +443,9 @@ public class Glide {
     if (rows < 0 || rows < bar && jumped) return;
     if (!jumped) Hold(rows);
     bool coming = up && rows >= was + 3;   // the first picture of one: 4 rows in run 52028202167, and the next was told when it stood
+    // A bar that stands is not coming: 84 of its 73, told in a torn copy, made it the whole header of 139, and a result in full
+    // view had no mark for 0.85 s (run 52200146568).
+    if (stood > 0 && Math.Abs(was - stood) <= 2) coming = false;
     was = rows;
     int full = whole - atY;
     if (rows < full && (coming || rows >= full - 8)) rows = full;
@@ -1057,12 +1061,12 @@ function Another($d) {
   if (-not $d) { return }
   $same = $false
   try { $same = $script:partsOf -and [System.Windows.Automation.Automation]::Compare($script:partsOf, $d) } catch { }
+  # A results page starts anew altogether (no address of it is checked again; another site's would be, at every reload).
+  if (-not $same -and $url -match $search) { $script:last = '' }
   if (-not $same) { $script:barEl = $null; $script:boxEl = $null; $script:scrollEl = $null; $script:barTries = 0; $script:barLow = 0 }
   $script:partsOf = $d
 }
 function BarBottom {
-  # A results page starts anew altogether (no address of it is checked again; another site's would be, at every reload).
-  if (-not $same -and $url -match $search) { $script:last = '' }
   $low = [int]$r.Top; $third = $r.Top + $r.Height * 0.3
   $box = Stands $script:boxEl
   if ($script:boxEl -and -not $box) { $script:boxEl = $null; $script:barTries = 0 }
@@ -1174,17 +1178,17 @@ function Jumped($dy) {
 # it elsewhere, that word settles it once neither it nor the picture has changed for 150 ms. Left to the read at rest, every
 # mark was gone or a row off for 1 to 2.4 s after a stop, a scam's warning too (8 of 24 runs).
 function Settled($dy) {
-  if (-not (Gecko) -or $url -notmatch $search -or (-not [Glide]::Unsure -and [Math]::Abs($script:readP + $dy - [Glide]::Total) -le 2)) { return $false }
+  if (-not (Gecko) -or $url -notmatch $search) { return $false }
   $n = [Environment]::TickCount
+  # The word is where the pixels last had the page: it settles a page that has just moved, never one that changed in place (an
+  # answer opening under the followed link moves the rows below it, and their marks would come back beside other rows).
+  if ([Math]::Abs($script:readP + $dy - [Glide]::Total) -le 2 -and (-not [Glide]::Unsure -or $n - $script:lastMoveAt -ge 1000)) { return $false }
   return $n - $script:lastMoveAt -ge 150 -and $n - [Glide]::Drawn -ge 150 -and $n - [Wheel]::LastWheel -ge 250
 }
 # Whether what was read ahead is running out: less than half a screen of it is left the way the page goes. The next read
 # then need not wait its quarter of a second: in runs 51690973400 and 51690985691 one came 220 px into a burst of 1200,
 # and the last rows waited half a second for the one after. It only ever brings a read forward. Holding the first one back
 # until then left a results page, which the browser moves once in the middle of a burst, without any (runs 51709820680
-  # The word is where the pixels last had the page: it settles a page that has just moved, never one that changed in place (an
-  # answer opening under the followed link moves the rows below it, and their marks would come back beside other rows).
-  if ([Math]::Abs($script:readP + $dy - [Glide]::Total) -le 2 -and (-not [Glide]::Unsure -or $n - $script:lastMoveAt -ge 1000)) { return $false }
 # and 51709834121: no marks for 0.24 s).
 function Short($dy) {
   if (-not $script:ready) { return $false }
