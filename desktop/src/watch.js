@@ -1061,6 +1061,8 @@ function Another($d) {
   $script:partsOf = $d
 }
 function BarBottom {
+  # A results page starts anew altogether (no address of it is checked again; another site's would be, at every reload).
+  if (-not $same -and $url -match $search) { $script:last = '' }
   $low = [int]$r.Top; $third = $r.Top + $r.Height * 0.3
   $box = Stands $script:boxEl
   if ($script:boxEl -and -not $box) { $script:boxEl = $null; $script:barTries = 0 }

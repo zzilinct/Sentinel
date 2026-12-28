@@ -645,11 +645,12 @@ test('the header kept from one tab is not asked about the same address in anothe
   const out = reader(`
     ${fn('Another').replace('[System.Windows.Automation.Automation]::Compare($script:partsOf, $d)', '($script:partsOf -eq $d)')}
     function Say($name) { "$name $barEl $boxEl $scrollEl $barTries $barLow" }
-    Another 'tab 1'; $barEl = 'bar'; $boxEl = 'box'; $scrollEl = 'list'; $barTries = 2; $barLow = 158
+    $url = 'shop'; $search = 'results'; Another 'tab 1'; $barEl = 'bar'; $boxEl = 'box'; $scrollEl = 'list'; $barTries = 2; $barLow = 158
     Another 'tab 1'; Say 'same'
     Another $null; Say 'none'
-    Another 'tab 2'; Say 'other'`);
-  assert.deepEqual(out, ['same bar box list 2 158', 'none bar box list 2 158', 'other    0 0']);
+    Another 'tab 2'; Say 'other'
+    $search = 'results'; $last = 'key'; $url = 'shop'; Another 'tab 3'; "a shop $last"; $url = 'results'; Another 'tab 3'; "same results $last"; Another 'tab 4'; "other results $last."`);
+  assert.deepEqual(out, ['same bar box list 2 158', 'none bar box list 2 158', 'other    0 0', 'a shop key', 'same results key', 'other results .']);
   assert.match(script, /if \(-not \$reuse\) \{ Another \$doc \}\n/);
 });
 
