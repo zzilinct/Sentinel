@@ -1,29 +1,28 @@
 {
-  "version": "1.23.7",
+  "version": "1.23.8",
   "model": "Argus",
-  "summary": "The ransomware guard names the right program, and Free compares every new download",
+  "summary": "Marks keep off the search bar, and hold on better in Firefox",
   "groups": [
     {
-      "title": "Ransomware guard",
+      "title": "Live scanning, everywhere",
       "items": [
-        "When another program was busy at the same moment, the guard could pause that one first, and the harmful one went on changing files. In our tests this happened most when a few files were changed slowly before the rest, or on the first attack after a quiet spell.",
-        "While testing the fix, the guard stopped the harmful program first in all 500 of these tries.",
-        "If it still pauses the wrong program first, it looks for the right one four times sooner.",
-        "A busy program that does nothing wrong is held up less often. When it happens, it lasts about half a second."
+        "Marks are no longer drawn over the search bar when you scroll. They go under it."
       ]
     },
     {
-      "title": "Free plan",
+      "title": "Live scanning in Firefox",
       "items": [
-        "Every new file in your Downloads folder is now compared with the list of known harmful files, on your computer, whatever kind of file it is. Before, Free compared new programs, documents and archives only.",
-        "Sentinel tells you when a file is on the list. It says nothing about the others, because Free does not look inside them.",
-        "You can switch this off in Settings, under \"Check new downloads\"."
+        "After a scroll, a dangerous search result gets its mark back much sooner. Before, it could stay without one for more than a second.",
+        "In a long scroll through search results, marks are away for a much shorter time.",
+        "In your inbox, far fewer marks land beside the wrong email.",
+        "Not solved yet: after a fast scroll through your inbox, marks are still away for about a second. In a long scroll it is about three seconds."
       ]
     },
     {
-      "title": "Website",
+      "title": "Under the hood",
       "items": [
-        "The download, pricing and privacy pages say what Free does with new downloads, and what the paid plans add."
+        "The browser engine inside the app is updated to Electron 44.13.3, with its security fixes.",
+        "The log says what Windows' antivirus answered when it gave no clear answer about a file."
       ]
     }
   ]
