@@ -291,9 +291,8 @@ test('both browsers: Chrome shows the block page in a private window, Firefox ha
   assert.equal(manifest.incognito, 'split');
   assert.ok(manifest.permissions.includes('declarativeNetRequestWithHostAccess'), 'no new install warning: the sites are already granted');
   assert.deepEqual(manifest.web_accessible_resources[0].resources, ['src/block.html', 'src/masks/*.webp'], 'the block page, and the masks the warning over a page shows; nothing else a page can reach');
-  const build = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'build-extension.js'), 'utf8');
-  assert.match(build, /delete ff\.incognito/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'desktop', 'scripts', 'sync-shared.js'), 'utf8'), /delete manifest\.incognito/);
+  assert.equal(require('../scripts/firefox-manifest').firefoxManifest(manifest).incognito, undefined);
+  for (const f of ['scripts/build-extension.js', 'desktop/scripts/sync-shared.js']) assert.match(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), /firefoxManifest\(manifest\)/, `${f}: the one Firefox manifest`);
   assert.match(read('block.js'), /window\.top !== window/, 'never inside a frame');
 });
 
