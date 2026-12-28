@@ -147,6 +147,8 @@ Say $(if ($i -lt 40) { "threat lists ready after another $($i * 5) s" } else { "
 # How the page itself drew the last scroll, as it told the test's web server.
 function PageFrames { $l = Select-String -Path "$Out\web.txt" -Pattern 'fps\?frames=(\d+)&ms=(\d+)' -ErrorAction SilentlyContinue | Select-Object -Last 1; if ($l) { $f = $l.Matches[0].Groups; "the page drew $($f[1].Value) frames in $($f[2].Value) ms" } else { 'the page did not say' } }
 function Notches($n, $gap, $delta = -120) { for ($k = 0; $k -lt $n; $k++) { [K]::mouse_event(0x0800, 0, 0, $delta, [UIntPtr]::Zero); Start-Sleep -Milliseconds $gap } }
+# As people scroll an inbox: strokes of 4 to 6 notches, and a pause of 0.2 to 0.4 s between them.
+function Strokes($delta) { $gap = 200, 400, 300, 200, 400, 0; $j = 0; foreach ($c in 5, 4, 6, 5, 4, 6) { Notches $c 40 $delta; Start-Sleep -Milliseconds $gap[$j]; $j++ } }
 # The movements. before: made and settled before the recording; go: while it runs. $s: where the scrollbar's thumb is.
 $moves = [ordered]@{
   'fast burst'       = @{ go = { Notches 12 30 } }
@@ -162,6 +164,8 @@ $moves = [ordered]@{
   'touchpad steps'   = @{ go = { Notches 80 12 -15 } }
   'after a rest'     = @{ rest = 13; go = { Notches 3 120 } }
   'long scroll'      = @{ go = { Notches 40 60 } }
+  'strokes down'     = @{ go = { Strokes -120 } }
+  'strokes up'       = @{ before = { Notches 40 60 }; go = { Strokes 120 } }
 }
 $n = 0
 function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
@@ -234,6 +238,7 @@ if ($ffAt) { $left = 90 - ((Get-Date) - $ffAt).TotalSeconds; if ($left -gt 0) { 
 GluePage 'results, sticky bar, Firefox' 'http://www.google.test/search/?q=library&bar=sticky' $wheel 'firefox' $true
 GluePage 'results, hiding bar, Firefox' 'http://www.google.test/search/?q=library&bar=hide' $wheel 'firefox'
 GluePage 'inbox, Firefox' 'http://127.0.0.1:47900/mail/glue.html' $wheel 'firefox'
+GluePage 'inbox with many scams, Firefox' 'http://127.0.0.1:47900/mail/glue.html?scams=1' @('strokes down', 'strokes up', 'strokes down', 'strokes up') 'firefox'
 GluePage 'inbox that jams, Firefox' 'http://127.0.0.1:47900/mail/glue.html?jam=1' @('fast burst', 'turn mid scroll', 'long scroll') 'firefox'
 Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
 # Some people switch Windows' animation effects off: the browser then jumps a whole notch at once. Sentinel starts again

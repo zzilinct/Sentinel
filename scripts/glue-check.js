@@ -20,6 +20,8 @@ const PAGES = {
 // The stand-in inbox's messages come round again every so many rows; `silent`: the scams only their sender's address
 // gives away, beside which a tick would be a lie (scripts/e2e-inbox/mail/index.html).
 const MESSAGES = new Function('return ' + /var mail = (\[[\s\S]*?\n  \]);/.exec(fs.readFileSync(path.join(__dirname, 'e2e-inbox', 'mail', 'index.html'), 'utf8'))[1])();
+// The page with many scams (glue.html?scams=1): every second message, in an order of its own, and none of them silent.
+const DENSE = /many scams/, dense = 36;
 const silent = (id) => MESSAGES[id % MESSAGES.length][4] === 'by address';
 const BLOCK_H = 22;
 const CELLS = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [0, 255, 255], [255, 0, 255], [255, 255, 0]];
@@ -148,9 +150,9 @@ function learn(stills) {
  * rest without a mark are honest, or silent, and owe none. The messages come round again, so one seen anywhere is known
  * everywhere (kinds is filled in). Returns the rows that owe a mark; where honest rows are ticked, all but the silent ones.
  */
-function owing(stills, kinds) {
+function owing(stills, kinds, n = MESSAGES.length) {
   if ([...kinds.values()].includes('clear')) return new Set(Array.from({ length: 216 }, (_, id) => id).filter((id) => !silent(id)));
-  const n = MESSAGES.length, flagged = new Set([...kinds.keys()].map((id) => id % n)), seen = new Set(flagged);
+  const flagged = new Set([...kinds.keys()].map((id) => id % n)), seen = new Set(flagged);
   for (const f of stills.filter(Boolean)) for (const r of f.rows) if (r.full) seen.add(r.id % n);
   const owed = new Set();
   for (let id = 0; id < 216; id++) if (flagged.has(id % n)) { kinds.set(id, 'flagged'); owed.add(id); } else if (seen.has(id % n)) kinds.set(id, 'clear');
@@ -421,13 +423,13 @@ function main(dir, out) {
   const stills = {};
   const slim = files.map((f) => { const r = load(dir, f); const g = r.frames; (stills[r.page] ||= []).push(g[0] && g[0].f, g[g.length - 1] && g[g.length - 1].f); return { file: f, page: r.page, name: r.name, frames: r.frames, end: r.end, began: r.began }; });
   // Which rows are scams is the same in every browser: one whose mark never came in this one is known from the others.
-  const kin = (page) => /^\w+/.exec(page)[0], scams = {};
+  const kin = (page) => (DENSE.test(page) ? 'dense' : /^\w+/.exec(page)[0]), scams = {};
   for (const page of Object.keys(stills)) for (const [id, k] of learn(stills[page]).kinds) if (k === 'flagged') (scams[kin(page)] ||= new Set()).add(id);
   const all = [], tiles = {}, curves = [];
   console.log('page, movement: moved px in ms | new pictures/s | error px median/95%/worst | against | scam beside honest | missing frames, longest | over bar | removed under bar | new rows: median, slowest, never');
   for (const s of slim) {
     const { kinds, rest } = learn(stills[s.page]);
-    const inbox = kin(s.page) === 'inbox', owed = inbox ? owing(stills[s.page], kinds) : null;
+    const inbox = kin(s.page) === 'inbox', many = DENSE.test(s.page), owed = inbox || many ? owing(stills[s.page], kinds, many ? dense : undefined) : null;
     const known = new Set([...(scams[kin(s.page)] || []), ...[...kinds].filter(([, k]) => k === 'flagged').map(([id]) => id)]);
     const r = judge(s.frames, s.end, kinds, rest, known, owed, inbox ? silent : undefined);
     all.push({ page: s.page, name: s.name, r, began: s.began, end: s.end });
