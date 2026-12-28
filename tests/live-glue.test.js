@@ -182,17 +182,17 @@ test('the page is followed by the results\' own column, never by the rail beside
 
 test('where the browser names no scroller (Firefox), a list is cut by the box it scrolls in, not by its rows', WINDOWS, () => {
   const out = reader(`
-    ${fn('Frame')}
+    ${fn('Frame')}${fn('Room')}${fn('Deep')}
     Add-Type -AssemblyName WindowsBase
     function El($name, $parent, $top, $high) { New-Object psobject -Property @{ Name = $name; Parent = $parent; Current = (New-Object psobject -Property @{ BoundingRectangle = (New-Object System.Windows.Rect 8, $top, 632, $high) }) } }
     $walker = New-Object psobject; $walker | Add-Member ScriptMethod GetParent { param($e) $e.Parent }
     $r = New-Object System.Windows.Rect 0, 85, 1024, 635
     # The glue inbox: a page of 635, the list's box of 567 under a toolbar of 64, 200 rows of 40 in it; 13 px on, at its start, at its end.
     $page = El 'page' $null 85 635; $box = El 'box' $page 149 567
-    foreach ($at in 136, 149, -7284) { (Frame (El 'row' (El 'grid' $box $at 8000) 136 40)).Name }
+    foreach ($at in 136, 149, -7284) { "$((Frame (El 'row' (El 'grid' $box $at 8000) 136 40)).Name) $(Deep)" }
     "[$((Frame (El 'row' (El 'grid' $box 149 200) 149 40)).Name)]"
     "[$((Frame (El 'row' (El 'grid' (El 'body' $page 85 635) 85 8000) 149 40)).Name)]"`);
-  assert.deepEqual(out, ['box', 'box', 'box', '[]', '[]'], 'a list that fits, and a page that scrolls as a whole, have none');
+  assert.deepEqual(out, ['box 136', 'box 149', 'box -7284', '[]', '[]'], 'a list that fits, and a page that scrolls as a whole, have none');
 });
 
 test('the bar at the top of a results page is found from the rows that do not move with the page (pictures of run 51490622530)', WINDOWS, () => {
@@ -622,7 +622,7 @@ test('a Firefox inbox is placed by two reads that agree with nothing drawn betwe
   const out = reader(`
     ${fn('Gecko')}${fn('Matched')}${fn('Known')}${fn('Sure')}
     function PageAt { if (Resting) { [Glide]::Total } }; function AnchorDy { }; function Resting { $script:resting }
-    [Glide]::Right(-900); $column = @(); $readP = 0; $known = @{}; $maybe = @{}; $spots = @{}; $fname = 'firefox'; $owed = $true; $stoodSig = ''; $stoodAt = 0; $script:resting = $false
+    [Glide]::Right(-900); $deepWas = 149; $deepAt = 0; $deep = -751; $column = @(); $readP = 0; $known = @{}; $maybe = @{}; $spots = @{}; $fname = 'firefox'; $owed = $true; $stoodSig = ''; $stoodAt = 0; $script:resting = $false
     # One read: what it found, whether the list was drawn while it went on, and whether it came out torn.
     function Read($name, $sig, $drew, $torn, $went) {
       $before = $null; $list = @(@{ t = $sig; x = 0; y = 5 }); $ahead = @(); $probe = $null; $fy = 5
@@ -633,6 +633,8 @@ test('a Firefox inbox is placed by two reads that agree with nothing drawn betwe
     }
     Read 'first' 'a' $false $false 0
     Read 'agrees' 'a' $false $false 0
+    $deep = -451; Read 'the page was busy' 'a' $false $false 0
+    $deep = $null; Read 'no word of the list' 'a' $false $false 0; $deep = -745
     Read 'other rows' 'b' $false $false 0
     [Glide]::Drawn += 30
     Read 'drawn since' 'b' $false $false 0
@@ -646,7 +648,7 @@ test('a Firefox inbox is placed by two reads that agree with nothing drawn betwe
     Read 'Edge again' 'b' $false $false 0
     $script:resting = $true
     Read 'at rest' 'b' $false $false 0`);
-  assert.deepEqual(out, ['first [] False True', 'agrees [-900] True True', 'other rows [] False True', 'drawn since [] False True', 'drawn meanwhile [] False True',
+  assert.deepEqual(out, ['first [] False True', 'agrees [-900] True True', 'the page was busy [] False True', 'no word of the list [] False True', 'other rows [] False True', 'drawn since [] False True', 'drawn meanwhile [] False True',
     'the first again [] False True', 'torn [] False True', 'after a torn one [] False True', 'moved in it [] False True', 'Edge [] False True', 'Edge again [] False True', 'at rest [-900] True False']);
 });
 

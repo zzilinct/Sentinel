@@ -839,6 +839,8 @@ $anchor = $null; $anchorX = 0; $anchorY = 0; $anchorName = ''; $lastDx = 0; $las
 $owed = $false; $banded = $false; $pageStep = 0; $farEnds = $null; $ready = $null
 # What the last read took, the list's own scroller (mail), and the results something lay over at the last read at rest.
 $readMs = 0; $scrollEl = $null; $hidden = @{}; $askedAt = 0
+# What scrolls inside that scroller, and where it stood (Deep) at the last read at rest, with the place of that read.
+$inEl = $null; $deepWas = $null; $deepAt = 0
 # Where each message of the last read stands on the page (Matched); and the ones seen there once, in a read made on the way (Sure).
 $known = @{}; $maybe = @{}; $spots = @{}; $stoodSig = ''; $stoodAt = 0
 $appCheckFor = [IntPtr]::Zero; $isApp = $false
@@ -1135,7 +1137,7 @@ function Frame($el) {
       $b = $el.Current.BoundingRectangle
       if ([double]::IsInfinity($b.Height) -or $b.Height -lt 1) { continue }
       if ($b.Height -ge 120 -and $b.Height -lt $r.Height - 20 -and $b.Top -ge $r.Top - 1 -and $b.Bottom -le $r.Bottom + 1 -and $in.Height -gt $b.Height -and ($in.Top -lt $b.Top - 1 -or $in.Bottom -gt $b.Bottom + 1)) { return $el }
-      if ($b.Height -gt $in.Height) { $in = $b }
+      if ($b.Height -gt $in.Height) { $in = $b; $script:inEl = $el }
     }
   } catch { }
   return $null
@@ -1149,6 +1151,11 @@ function Room($el) {
     if ($s.VerticallyScrollable -and $s.VerticalViewSize -gt 0) { $all = $h * (100 / $s.VerticalViewSize - 1); $up = $all * $s.VerticalScrollPercent / 100; return @([int]$up, [int]($all - $up)) }
   } catch { }
   return $null
+}
+# Where Firefox says a message list stands, not told by its rows, which it uses again for other messages: the top of what
+# scrolls in the list's box. A page that is busy goes on saying where it was, for as long as it is busy.
+function Deep {
+  try { $far = Room $scrollEl; if ($far) { return -$far[0] }; return [int]$inEl.Current.BoundingRectangle.Top } catch { return $null }
 }
 # Where the scrollbar of what scrolls is ($b is its box): the last strip of the box, by its right edge. A Chromium page's
 # box and a list's hold their scrollbar (measured on live-e2e's Edge); a Firefox page's may end before it, and then the
@@ -1719,6 +1726,9 @@ while ($true) {
   # displays in its list; nothing is opened, clicked, scrolled, loaded or marked as read.
   if ($needRead -and $url -match $mail) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
+    if (-not $scrollEl) { $deepWas = $null }
+    # Asked before the rows: rows from before with a place from after would pass for new ones.
+    $deep = $(if ($owed -and $null -ne $deepWas) { Deep })
     $before = AnchorDy; $drawn = [Glide]::Drawn
     $rows = $null
     $scope = $rowCache.Activate()
@@ -1777,10 +1787,12 @@ while ($true) {
     # A long scroll gives the row that was followed another message, and only a page at rest for 700 ms could be placed then. In
     # Firefox two whole reads in a row that found the same, with not one new picture of the list from before the first until
     # after the second, say the same sooner (in 15 stops of 15 the places the read at rest found, 0.3 to 0.8 s later). That read
-    # still comes (owed).
+    # still comes (owed). Two answers of a page too busy to scroll its rows agree as well (15 of 16 bursts with the page held for
+    # half a second, marks beside other emails for 0.6 s): so the list must have gone as far as the pixels did.
     $sure = Resting; $agreed = $false
     $whole = (Gecko) -and -not $torn -and -not $went -and $list.Count -and [Glide]::Drawn -eq $drawn
-    if ($null -eq $at -and $owed -and $whole -and $sig -eq $stoodSig -and $drawn -eq $stoodAt) { $at = [Glide]::Total; $agreed = $true }
+    $new = $null -ne $deep -and [Math]::Abs(($deep - $deepWas) - ([Glide]::Total - $deepAt)) -le 12
+    if ($null -eq $at -and $owed -and $whole -and $new -and $sig -eq $stoodSig -and $drawn -eq $stoodAt) { $at = [Glide]::Total; $agreed = $true }
     $stoodSig = $(if ($whole) { $sig } else { '' }); $stoodAt = $drawn
     if ($null -eq $at -and -not $torn) {
       $at = Matched (@($list) + @($ahead))
@@ -1802,7 +1814,7 @@ while ($true) {
     if ($null -eq $at) { $forceRead = $true; if (-not $rest -and (Gecko)) { $pause = 60 } }
     elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
-      if ($rest) { [Glide]::Right($at) }
+      if ($rest) { [Glide]::Right($at); if (Gecko) { $deepWas = Deep; $deepAt = $at } }
       Known (@($list) + @($ahead)) $at
       # The part of the page where the message list shows: rows scrolled out of it are hidden by the inbox (and
       # reported off screen), so the visible rows span it. Marks outside it are clipped by the overlay.
