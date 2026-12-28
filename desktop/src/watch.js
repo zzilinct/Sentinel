@@ -846,7 +846,7 @@ $readMs = 0; $scrollEl = $null; $hidden = @{}; $askedAt = 0
 # What scrolls inside that scroller, and where it stood (Deep) at the last read at rest, with the place of that read.
 $inEl = $null; $deepWas = $null; $deepAt = 0
 # Where each message of the last read stands on the page (Matched); and the ones seen there once, in a read made on the way (Sure).
-$known = @{}; $maybe = @{}; $spots = @{}; $stoodSig = ''; $stoodAt = 0
+$known = @{}; $maybe = @{}; $spots = @{}
 $appCheckFor = [IntPtr]::Zero; $isApp = $false
 $browsers = @('chrome', 'msedge', 'brave', 'opera', 'vivaldi', 'duckduckgo', 'firefox', 'librewolf')
 # A private window, by the words each browser puts in its title, in the languages most people use (English, German,
@@ -1804,15 +1804,14 @@ while ($true) {
     }) -join ';'
     $at = PageAt $before (AnchorDy)
     # A long scroll gives the row that was followed another message, and only a page at rest for 700 ms could be placed then. In
-    # Firefox two whole reads in a row that found the same, with not one new picture of the list from before the first until
-    # after the second, say the same sooner (in 15 stops of 15 the places the read at rest found, 0.3 to 0.8 s later). That read
-    # still comes (owed). Two answers of a page too busy to scroll its rows agree as well (15 of 16 bursts with the page held for
-    # half a second, marks beside other emails for 0.6 s): so the list must have gone as far as the pixels did.
+    # Firefox a whole read is as good, with not one new picture while it went on and the list where the pixels have it, before and
+    # after: in 419 such reads of 7 runs not one of 10894 rows was out of place. A second one that found the same was waited for
+    # until 1.23.9, and most pauses of a scroll were over by then. The read at rest still comes (owed). A page too busy to scroll
+    # its rows says where they were: the list has not gone as far as the pixels then, and the read is not used.
     $sure = Resting; $agreed = $false
     $whole = (Gecko) -and -not $torn -and -not $went -and $list.Count -and [Glide]::Drawn -eq $drawn
-    $new = $null -ne $deep -and [Math]::Abs(($deep - $deepWas) - ([Glide]::Total - $deepAt)) -le 12
-    if ($null -eq $at -and $owed -and $whole -and $new -and $sig -eq $stoodSig -and $drawn -eq $stoodAt) { $at = [Glide]::Total; $agreed = $true }
-    $stoodSig = $(if ($whole) { $sig } else { '' }); $stoodAt = $drawn
+    $new = $null -ne $deep -and [Math]::Abs(($deep - $deepWas) - ([Glide]::Total - $deepAt)) -le 2
+    if ($null -eq $at -and $owed -and $whole -and $new -and (Deep) -eq $deep) { $at = [Glide]::Total; $agreed = $true }
     if ($null -eq $at -and -not $torn) {
       $at = Matched (@($list) + @($ahead))
       # Which rows are sure is asked in Firefox only: Edge drops a read at the first row that moved, and with this and the

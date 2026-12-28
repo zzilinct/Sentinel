@@ -630,42 +630,38 @@ test('a jump that falls into a read of resting results is left to the follower t
   assert.deepEqual(out, ['jumped during it []', 'jumped just before it []', 'stood [100]', 'moved and seen [656]', 'on the way [656]']);
 });
 
-test('a Firefox inbox is placed by two reads that agree with nothing drawn between them, before the page counts as at rest', WINDOWS, () => {
+test('a Firefox inbox is placed by one read with nothing drawn meanwhile and the list where the pixels have it, before the page counts as at rest', WINDOWS, () => {
   const from = script.indexOf('    $at = PageAt $before (AnchorDy)\n', script.indexOf('$url -match $mail) {\n    $sw'));
   const end = '$owed = -not $sure\n';
   assert.ok(from > 0 && script.indexOf(end, from) > from);
   const code = script.slice(from, script.indexOf(end, from) + end.length);
   const out = reader(`
     ${fn('Gecko')}${fn('Matched')}${fn('Known')}${fn('Sure')}
-    function PageAt { if (Resting) { [Glide]::Total } }; function AnchorDy { }; function Resting { $script:resting }
-    [Glide]::Right(-900); $deepWas = 149; $deepAt = 0; $deep = -751; $column = @(); $readP = 0; $known = @{}; $maybe = @{}; $spots = @{}; $fname = 'firefox'; $owed = $true; $stoodSig = ''; $stoodAt = 0; $script:resting = $false
-    # One read: what it found, whether the list was drawn while it went on, and whether it came out torn.
-    function Read($name, $sig, $drew, $torn, $went) {
+    function PageAt { if (Resting) { [Glide]::Total } }; function AnchorDy { }; function Resting { $script:resting }; function Deep { $script:after }
+    [Glide]::Right(-900); $deepWas = 149; $deepAt = 0; $deep = -751; $column = @(); $readP = 0; $known = @{}; $maybe = @{}; $spots = @{}; $fname = 'firefox'; $owed = $true; $script:resting = $false
+    # One read: whether the list was drawn while it went on, and whether it came out torn.
+    function Read($name, $deep, $after, $drew, $torn, $went) {
+      $script:after = $after; $sig = 'a'
       $before = $null; $list = @(@{ t = $sig; x = 0; y = 5 }); $ahead = @(); $probe = $null; $fy = 5
       $drawn = [Glide]::Drawn; if ($drew) { [Glide]::Drawn = $drawn + 30 }
       . { ${code} } | Out-Null
-      foreach ($n in 'stoodSig', 'stoodAt', 'owed') { Set-Variable $n (Get-Variable $n -ValueOnly) -Scope Script }
+      $script:owed = $owed
       "$name [$at] $rest $owed"
     }
-    Read 'first' 'a' $false $false 0
-    Read 'agrees' 'a' $false $false 0
-    $deep = -451; Read 'the page was busy' 'a' $false $false 0
-    $deep = $null; Read 'no word of the list' 'a' $false $false 0; $deep = -745
-    Read 'other rows' 'b' $false $false 0
-    [Glide]::Drawn += 30
-    Read 'drawn since' 'b' $false $false 0
-    Read 'drawn meanwhile' 'b' $true $false 0
-    Read 'the first again' 'b' $false $false 0
-    Read 'torn' 'b' $false $true 0
-    Read 'after a torn one' 'b' $false $false 0
-    Read 'moved in it' 'b' $false $false 4
+    Read 'stood' -751 -751 $false $false 0
+    Read 'the page was busy' -451 -451 $false $false 0
+    Read 'three px off' -748 -748 $false $false 0
+    Read 'went on in it' -751 -760 $false $false 0
+    Read 'no word of the list' $null $null $false $false 0
+    Read 'drawn meanwhile' -751 -751 $true $false 0
+    Read 'torn' -751 -751 $false $true 0
+    Read 'moved in it' -751 -751 $false $false 4
     $fname = 'msedge'
-    Read 'Edge' 'b' $false $false 0
-    Read 'Edge again' 'b' $false $false 0
+    Read 'Edge' -751 -751 $false $false 0
     $script:resting = $true
-    Read 'at rest' 'b' $false $false 0`);
-  assert.deepEqual(out, ['first [] False True', 'agrees [-900] True True', 'the page was busy [] False True', 'no word of the list [] False True', 'other rows [] False True', 'drawn since [] False True', 'drawn meanwhile [] False True',
-    'the first again [] False True', 'torn [] False True', 'after a torn one [] False True', 'moved in it [] False True', 'Edge [] False True', 'Edge again [] False True', 'at rest [-900] True False']);
+    Read 'at rest' $null $null $false $false 0`);
+  assert.deepEqual(out, ['stood [-900] True True', 'the page was busy [] False True', 'three px off [] False True', 'went on in it [] False True', 'no word of the list [] False True', 'drawn meanwhile [] False True',
+    'torn [] False True', 'moved in it [] False True', 'Edge [] False True', 'at rest [-900] True False']);
 });
 
 test('in Firefox the word of the browser settles a results page the pixels have lost, once both have stood', WINDOWS, () => {
