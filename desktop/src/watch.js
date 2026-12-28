@@ -364,17 +364,20 @@ public class Glide {
   static readonly System.Collections.Generic.Dictionary<int, int> rested = new System.Collections.Generic.Dictionary<int, int>();
   // And a lower one takes the place of the one that stood only when it is told twice in a row (a page zoomed out): that 89
   // was the edge the marks were cut at from then on, with the bar on its way to 149 (runs 52050050947 and 52050091992).
-  static int lastRest;
+  // One that grew since the last word, with the page where it was, was half way in then: that height is no bar's. (One of 64 was told
+  // as 26 twice, then stood at 26 for good, and a mark lay on it as it came back; a run of 48aca6a.)
+  static int lastRest, restAt;
   public static void Rests(int bottom) { Rests(bottom, 9999); }
   // tall: how high the browser says the bar is, wherever it says it is. Firefox says of one that sticks that it has gone.
   public static void Rests(int bottom, int tall) {
     int was = Top; keep = headEnd = bottom; lowAt = 0; headAt = Total; restMove = LastMove;
     if (bottom > atY) {
+      if (lastRest > atY && bottom > lastRest && Math.Abs(Total - restAt) <= 2) { rested.Remove(lastRest); if (stays == lastRest) stays = bottom; }
       int at; bool known = rested.TryGetValue(bottom, out at);
       if (bottom < stays && bottom == lastRest || known && Math.Abs(Total - at) > bottom - atY && bottom > stays) stays = bottom;
       if (!known) rested[bottom] = Total;
     }
-    lastRest = bottom;
+    lastRest = bottom; restAt = Total;
     // Taller by the pixels than the browser's bar is and than any that stood: a torn copy, whose upper part was still of the
     // last picture. Nothing else says so while the page rests, and results in full view had no mark (2.4 s in run 52050078771).
     // Not by where the browser says it ends: a bar of 73 was let go, and a mark lay on it (7 pictures in run 52168454346).
