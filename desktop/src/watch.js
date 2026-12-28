@@ -364,17 +364,20 @@ public class Glide {
   static readonly System.Collections.Generic.Dictionary<int, int> rested = new System.Collections.Generic.Dictionary<int, int>();
   // And a lower one takes the place of the one that stood only when it is told twice in a row (a page zoomed out): that 89
   // was the edge the marks were cut at from then on, with the bar on its way to 149 (runs 52050050947 and 52050091992).
-  static int lastRest;
+  // One that grew since the last word, with the page where it was, was half way in then: that height is no bar's. (One of 64 was told
+  // as 26 twice, then stood at 26 for good, and a mark lay on it as it came back; a run of 48aca6a.)
+  static int lastRest, restAt;
   public static void Rests(int bottom) { Rests(bottom, 9999); }
   // tall: how high the browser says the bar is, wherever it says it is. Firefox says of one that sticks that it has gone.
   public static void Rests(int bottom, int tall) {
     int was = Top; keep = headEnd = bottom; lowAt = 0; headAt = Total; restMove = LastMove;
     if (bottom > atY) {
+      if (lastRest > atY && bottom > lastRest && Math.Abs(Total - restAt) <= 2) { rested.Remove(lastRest); if (stays == lastRest) stays = bottom; }
       int at; bool known = rested.TryGetValue(bottom, out at);
       if (bottom < stays && bottom == lastRest || known && Math.Abs(Total - at) > bottom - atY && bottom > stays) stays = bottom;
       if (!known) rested[bottom] = Total;
     }
-    lastRest = bottom;
+    lastRest = bottom; restAt = Total;
     // Taller by the pixels than the browser's bar is and than any that stood: a torn copy, whose upper part was still of the
     // last picture. Nothing else says so while the page rests, and results in full view had no mark (2.4 s in run 52050078771).
     // Not by where the browser says it ends: a bar of 73 was let go, and a mark lay on it (7 pictures in run 52168454346).
@@ -538,14 +541,19 @@ public class Glide {
   [DllImport("kernel32.dll")] static extern bool QueryProcessCycleTime(IntPtr process, out ulong cycles);
   [DllImport("kernel32.dll")] static extern IntPtr GetCurrentThread();
   [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
-  static ulong markAt, allAt, lookSpent, lookAt; static readonly ulong[] spent = new ulong[9]; static readonly int[] times = new int[9]; static int looks, looksAt;
-  public static void Mark(int part) { if (!Trace) return; ulong c; QueryThreadCycleTime(GetCurrentThread(), out c); if (markAt != 0) { spent[part] += c - markAt; times[part]++; } markAt = c; }
+  static ulong markAt, allAt, lookSpent, lookAt; static readonly ulong[] spent = new ulong[9]; static readonly int[] times = new int[9]; static int looks, looksAt, partAt;
+  static readonly string[] names = { "follow", "page", "due", "read", "other", "find", "box", "links", "ahead" };
+  // A part that took over half a second says so: the browser did not answer it (for 9.5 s in one run). Following waits by itself, 5 s at most.
+  public static void Mark(int part) {
+    if (!Trace) return;
+    int now = Environment.TickCount, ms = now - partAt; if (partAt != 0 && ms > (part == 0 ? 5500 : 500)) Note("slow " + SW.Now() + " " + names[part] + " " + ms + " ms"); partAt = now;
+    ulong c; QueryThreadCycleTime(GetCurrentThread(), out c); if (markAt != 0) { spent[part] += c - markAt; times[part]++; } markAt = c;
+  }
   public static void Rested(bool starts) {
     if (!Trace) return;
     ulong all; QueryProcessCycleTime(GetCurrentProcess(), out all);
     if (!starts && allAt != 0) {
       var s = "rest " + SW.Now() + " all " + (all - allAt) / 1000000 + " pixels " + (lookSpent - lookAt) / 1000000 + "/" + (looks - looksAt);
-      var names = new[] { "follow", "page", "due", "read", "other", "find", "box", "links", "ahead" };
       for (int i = 0; i < 9; i++) s += " " + names[i] + " " + spent[i] / 1000000 + "/" + times[i];
       Note(s);
     }
@@ -831,8 +839,10 @@ $anchor = $null; $anchorX = 0; $anchorY = 0; $anchorName = ''; $lastDx = 0; $las
 $owed = $false; $banded = $false; $pageStep = 0; $farEnds = $null; $ready = $null
 # What the last read took, the list's own scroller (mail), and the results something lay over at the last read at rest.
 $readMs = 0; $scrollEl = $null; $hidden = @{}; $askedAt = 0
+# What scrolls inside that scroller, and where it stood (Deep) at the last read at rest, with the place of that read.
+$inEl = $null; $deepWas = $null; $deepAt = 0
 # Where each message of the last read stands on the page (Matched); and the ones seen there once, in a read made on the way (Sure).
-$known = @{}; $maybe = @{}; $spots = @{}
+$known = @{}; $maybe = @{}; $spots = @{}; $stoodSig = ''; $stoodAt = 0
 $appCheckFor = [IntPtr]::Zero; $isApp = $false
 $browsers = @('chrome', 'msedge', 'brave', 'opera', 'vivaldi', 'duckduckgo', 'firefox', 'librewolf')
 # A private window, by the words each browser puts in its title, in the languages most people use (English, German,
@@ -1127,7 +1137,7 @@ function Frame($el) {
       $b = $el.Current.BoundingRectangle
       if ([double]::IsInfinity($b.Height) -or $b.Height -lt 1) { continue }
       if ($b.Height -ge 120 -and $b.Height -lt $r.Height - 20 -and $b.Top -ge $r.Top - 1 -and $b.Bottom -le $r.Bottom + 1 -and $in.Height -gt $b.Height -and ($in.Top -lt $b.Top - 1 -or $in.Bottom -gt $b.Bottom + 1)) { return $el }
-      if ($b.Height -gt $in.Height) { $in = $b }
+      if ($b.Height -gt $in.Height) { $in = $b; $script:inEl = $el }
     }
   } catch { }
   return $null
@@ -1141,6 +1151,11 @@ function Room($el) {
     if ($s.VerticallyScrollable -and $s.VerticalViewSize -gt 0) { $all = $h * (100 / $s.VerticalViewSize - 1); $up = $all * $s.VerticalScrollPercent / 100; return @([int]$up, [int]($all - $up)) }
   } catch { }
   return $null
+}
+# Where Firefox says a message list stands, not told by its rows, which it uses again for other messages: the top of what
+# scrolls in the list's box. A page that is busy goes on saying where it was, for as long as it is busy.
+function Deep {
+  try { $far = Room $scrollEl; if ($far) { return -$far[0] }; return [int]$inEl.Current.BoundingRectangle.Top } catch { return $null }
 }
 # Where the scrollbar of what scrolls is ($b is its box): the last strip of the box, by its right edge. A Chromium page's
 # box and a list's hold their scrollbar (measured on live-e2e's Edge); a Firefox page's may end before it, and then the
@@ -1711,7 +1726,10 @@ while ($true) {
   # displays in its list; nothing is opened, clicked, scrolled, loaded or marked as read.
   if ($needRead -and $url -match $mail) {
     $sw = [Diagnostics.Stopwatch]::StartNew()
-    $before = AnchorDy
+    if (-not $scrollEl) { $deepWas = $null }
+    # Asked before the rows: rows from before with a place from after would pass for new ones.
+    $deep = $(if ($owed -and $null -ne $deepWas) { Deep })
+    $before = AnchorDy; $drawn = [Glide]::Drawn
     $rows = $null
     $scope = $rowCache.Activate()
     try { $rows = $doc.FindAll([System.Windows.Automation.TreeScope]::Descendants, $rowCond) } catch { $rows = $null } finally { $scope.Dispose() }
@@ -1766,6 +1784,16 @@ while ($true) {
       "$tag|$($_.x)|$($_.y)|$($_.w)|$($_.h)"
     }) -join ';'
     $at = PageAt $before (AnchorDy)
+    # A long scroll gives the row that was followed another message, and only a page at rest for 700 ms could be placed then. In
+    # Firefox two whole reads in a row that found the same, with not one new picture of the list from before the first until
+    # after the second, say the same sooner (in 15 stops of 15 the places the read at rest found, 0.3 to 0.8 s later). That read
+    # still comes (owed). Two answers of a page too busy to scroll its rows agree as well (15 of 16 bursts with the page held for
+    # half a second, marks beside other emails for 0.6 s): so the list must have gone as far as the pixels did.
+    $sure = Resting; $agreed = $false
+    $whole = (Gecko) -and -not $torn -and -not $went -and $list.Count -and [Glide]::Drawn -eq $drawn
+    $new = $null -ne $deep -and [Math]::Abs(($deep - $deepWas) - ([Glide]::Total - $deepAt)) -le 12
+    if ($null -eq $at -and $owed -and $whole -and $new -and $sig -eq $stoodSig -and $drawn -eq $stoodAt) { $at = [Glide]::Total; $agreed = $true }
+    $stoodSig = $(if ($whole) { $sig } else { '' }); $stoodAt = $drawn
     if ($null -eq $at -and -not $torn) {
       $at = Matched (@($list) + @($ahead))
       # Which rows are sure is asked in Firefox only: Edge drops a read at the first row that moved, and with this and the
@@ -1780,13 +1808,13 @@ while ($true) {
       }
     }
     if ($torn) { $at = $null }
-    $rest = Resting
-    $wasOwed = $owed; $owed = -not $rest
+    $rest = $sure -or $agreed
+    $wasOwed = $owed; $owed = -not $sure
     # Not placed: in Firefox again soon, not after the usual pause, or a fast scroll is over before the next try.
     if ($null -eq $at) { $forceRead = $true; if (-not $rest -and (Gecko)) { $pause = 60 } }
     elseif ($sig -ne $lastLinks) {
       $lastLinks = $sig; $changedAt = $tick
-      if ($rest) { [Glide]::Right($at) }
+      if ($rest) { [Glide]::Right($at); if (Gecko) { $deepWas = Deep; $deepAt = $at } }
       Known (@($list) + @($ahead)) $at
       # The part of the page where the message list shows: rows scrolled out of it are hidden by the inbox (and
       # reported off screen), so the visible rows span it. Marks outside it are clipped by the overlay.

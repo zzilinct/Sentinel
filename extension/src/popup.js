@@ -35,6 +35,7 @@
     el.innerHTML = 'Email checking is now off until you turn it on. <button class="link" type="button" id="emailOn">Turn it back on</button> <button class="link" type="button" id="emailOff">Keep it off</button>';
     el.hidden = false;
     const answer = (on) => async () => {
+      if (on && !(await SentinelStore.askMail())) return;   // Firefox's own question, answered no: the note stays
       // Either answer is a choice, saved as one, so the note never comes back.
       try { await SentinelStore.set({ emailProtection: on }); await ext.storage.local.remove('emailNoteDue'); } catch { return; }
       el.textContent = on ? 'Email checking is on.' : 'Email checking stays off. You can turn it on in Settings.';

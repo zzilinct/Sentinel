@@ -297,47 +297,65 @@ test('1.21.3: marks never add a line to a title of two or more lines either: it 
   assert.match(css, /\.sentinel-fit--lines \{[^}]*-webkit-line-clamp: var\(--sentinel-lines\)/);
 });
 
+/** mail.js as a browser runs it, in a mail page made of these parts. `answer` is the scanner. */
+function mailPage({ hostname, rows = [], one = {}, many = {}, answer }) {
+  const timers = [], sent = [], made = [], watching = [];
+  const page = { sent, answered: 0 };
+  const ctx = {
+    window: { addEventListener() {} }, location: { hostname }, innerWidth: 1200, innerHeight: 800,
+    document: { visibilityState: 'visible', hasFocus: () => true, body: {}, querySelector: (s) => one[s] || null,
+      querySelectorAll: (s) => (s === 'tr.zA' || /data-convid/.test(s) ? rows : many[s] || []), addEventListener() {},
+      createElement: () => { const e = mailEl(); made.push(e); return e; }, createTreeWalker: () => ({ nextNode: () => null }), createRange: () => ({}) },
+    NodeFilter: {}, getComputedStyle: () => ({ position: 'relative' }),
+    MutationObserver: class { constructor(f) { this.f = f; } observe(node) { if (node === ctx.document.body) watching.push(this.f); } disconnect() {} },
+    setTimeout: (f) => { timers.push(f); return timers.length; }, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
+    SentinelMasks: { shows: () => true, level: () => 'all', tick: () => '', tile: () => '', reasonLine: () => '', SEVERITY: {} },
+    SentinelHandover: { drawn() {}, stop() {}, seen: () => true },
+    SentinelStore: { get: async (d) => ({ ...d, emailProtection: true }), changed: () => null },
+    chrome: { storage: { onChanged: { addListener() {} } }, runtime: { id: 'companion', sendMessage: async (m) => {
+      if (m.type !== 'live-email') return { ok: true };
+      const emails = JSON.parse(JSON.stringify(m.emails));
+      sent.push(...emails);
+      const results = await Promise.all(emails.map(async (e) => ({ key: e.key, verdict: await answer(e) })));
+      page.answered = 1;
+      return { ok: true, results };
+    } } }
+  };
+  ctx.globalThis = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fs.readFileSync(path.join(SRC, 'content', 'mail.js'), 'utf8'), ctx);
+  /** Lets the page run until what was asked is answered and drawn; `asks: false` when nothing should be asked. */
+  page.run = async (asks = true) => {
+    page.answered = asks ? 0 : 1;
+    for (let i = 0; i < 400 && page.answered < 10; i++) {
+      if (page.answered) page.answered++;   // the sweep after the answer draws the mark
+      if (timers.length) timers.shift()();
+      await new Promise((r) => setTimeout(r, 5));
+    }
+  };
+  page.change = (node) => { for (const f of watching) f([{ target: node, type: 'characterData', addedNodes: [], removedNodes: [] }]); };
+  page.marks = () => made.filter((e) => e.dataset.level && !e.gone).map((e) => e.dataset.level);
+  return page;
+}
+const mailEl = (attrs = {}, find = () => []) => ({
+  attrs, dataset: {}, style: { setProperty() {} }, classList: { add() {} }, tagName: 'DIV', get textContent() { return attrs.text || ''; }, set textContent(v) { attrs.text = v; },
+  isConnected: true, offsetHeight: 40, offsetWidth: 800, parentElement: { isConnected: true, closest: () => null, appendChild() {} }, parentNode: null,
+  getAttribute: (k) => (k in attrs ? attrs[k] : null), setAttribute() {}, addEventListener() {}, appendChild() {}, append() {}, prepend() {}, remove() { this.gone = true; },
+  contains: () => true, closest: () => null, matches: () => false, querySelectorAll: find, querySelector: (s) => find(s)[0] || null,
+  getBoundingClientRect: () => ({ left: 0, right: 800, top: 0, bottom: 40, width: 800, height: 40 })
+});
+
 test('an Outlook row is ticked only when its sender\'s real address was read, never for a displayed name', async () => {
   const engine = require('../server/lib/scan/engine');
-  // One row through mail.js as a browser runs it, answered by the real scanner: what was sent, and the mark's level.
+  // One row, answered by the real scanner: what was sent, and the mark's level.
   const outlook = async (shown, title, more = []) => {
-    const timers = [], sent = [], made = [];
-    let answered = 0;
-    const el = (attrs = {}, find = () => []) => ({
-      attrs, dataset: {}, style: { setProperty() {} }, classList: { add() {} }, tagName: 'DIV', textContent: attrs.text || '', isConnected: true, offsetHeight: 40, offsetWidth: 800,
-      parentElement: { closest: () => null }, getAttribute: (k) => (k in attrs ? attrs[k] : null), setAttribute() {}, addEventListener() {},
-      appendChild() {}, append() {}, prepend() {}, remove() {}, contains: () => true, closest: () => null,
-      querySelectorAll: find, querySelector: (s) => find(s)[0] || null, getBoundingClientRect: () => ({ left: 0, right: 800, top: 0, bottom: 40, width: 800, height: 40 })
-    });
-    const spans = [[shown, title], ...more].map(([text, t]) => el({ text, title: t }));
-    const row = el({ 'aria-label': `${shown} Choir practice moved to Thursday 9:14 AM Same room as last week, bring the green folder` },
+    const spans = [[shown, title], ...more].map(([text, t]) => mailEl({ text, title: t }));
+    const row = mailEl({ 'aria-label': `${shown} Choir practice moved to Thursday 9:14 AM Same room as last week, bring the green folder` },
       (s) => (/title\*="@"/.test(s) ? spans.filter((x) => x.attrs.title.includes('@') || /span\[title\]/.test(s)) : s === 'span[title]' ? spans : []));
-    const ctx = {
-      window: { addEventListener() {} }, location: { hostname: 'outlook.live.com' }, innerWidth: 1200, innerHeight: 800,
-      document: { visibilityState: 'visible', hasFocus: () => true, body: {}, querySelector: () => null, querySelectorAll: (s) => (/data-convid/.test(s) ? [row] : []), addEventListener() {},
-        createElement: () => { const e = el(); made.push(e); return e; }, createTreeWalker: () => ({ nextNode: () => null }), createRange: () => ({}) },
-      NodeFilter: {}, getComputedStyle: () => ({ position: 'relative' }), MutationObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} },
-      setTimeout: (f) => { timers.push(f); return timers.length; }, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
-      SentinelMasks: { shows: () => true, level: () => 'all', tick: () => '', tile: () => '', reasonLine: () => '', SEVERITY: {} },
-      SentinelHandover: { drawn() {}, stop() {}, seen: () => true },
-      SentinelStore: { get: async (d) => ({ ...d, emailProtection: true }), changed: () => null },
-      chrome: { storage: { onChanged: { addListener() {} } }, runtime: { id: 'companion', sendMessage: async (m) => {
-        if (m.type !== 'live-email') return { ok: true };
-        const emails = JSON.parse(JSON.stringify(m.emails));
-        sent.push(...emails);
-        const results = await Promise.all(emails.map(async (e) => ({ key: e.key, verdict: await engine.scanEmail(e, { mode: 'live', detail: 'compact', research: false, preview: true }) })));
-        answered = 1;
-        return { ok: true, results };
-      } } }
-    };
-    ctx.globalThis = ctx;
-    vm.createContext(ctx);
-    vm.runInContext(fs.readFileSync(path.join(SRC, 'content', 'mail.js'), 'utf8'), ctx);
-    for (let i = 0; i < 400 && answered < 10; i++) {
-      if (answered) answered++;   // the sweep after the answer draws the mark
-      if (timers.length) timers.shift()(); await new Promise((r) => setTimeout(r, 5)); }
-    assert.ok(sent.length, 'the row was checked');
-    return { address: sent[0].fromAddress, mark: made.map((e) => e.dataset.level).find(Boolean) || null };
+    const page = mailPage({ hostname: 'outlook.live.com', rows: [row], answer: (e) => engine.scanEmail(e, { mode: 'live', detail: 'compact', research: false, preview: true }) });
+    await page.run();
+    assert.ok(page.sent.length, 'the row was checked');
+    return { address: page.sent[0].fromAddress, mark: page.marks()[0] || null };
   };
   const read = { address: 'news@hillchoir.example', mark: 'clear' }, not = { address: '', mark: null };
   assert.deepEqual({
@@ -351,4 +369,126 @@ test('an Outlook row is ticked only when its sender\'s real address was read, ne
     'its address was read': read, 'no address in the row': not, 'a name with an at sign': not, 'a title that only holds an address': not,
     'a title that repeats what is shown, which the sender may have chosen': not, 'two different addresses': not
   });
+});
+
+test('an opened Outlook email: a displayed name is never taken for the sender\'s address, so it cannot silence the wording', async () => {
+  const engine = require('../server/lib/scan/engine');
+  const words = 'We noticed unusual activity. Pay the $499 security fee with gift cards today and send us the codes, or your account will be closed.';
+  // `from`: whether the page has a line labelled From, or only a titled name.
+  const opened = async (shown, title, { from = true, more = [] } = {}) => {
+    const line = mailEl({ text: shown, title, ...(from ? { 'aria-label': `From: ${shown}` } : {}) });
+    const titled = [line, ...more.map(([text, t]) => mailEl({ text, title: t }))].filter((x) => (x.attrs.title || '').includes('@'));
+    const one = { '[aria-label="Message body"], div[role="document"]': mailEl({ text: words }), '[role="heading"][aria-level="2"], .allowTextSelection span[title]': mailEl({ text: 'Your account' }) };
+    if (from) one['[aria-label^="From:"]'] = line;
+    one['[aria-label^="From:"], span[title*="@"]'] = from ? line : titled[0];
+    const page = mailPage({ hostname: 'outlook.live.com', one, many: { 'span[title*="@"]': titled }, answer: (e) => engine.scanEmail(e, { mode: 'live', detail: 'compact', research: false }) });
+    await page.run();
+    const [{ fromAddress, fromName }] = page.sent;
+    return { fromAddress, fromName, level: page.marks()[0] || null };
+  };
+  const known = await opened('Hill Choir', 'news@hillchoir.example');
+  assert.deepEqual([known.fromAddress, known.fromName], ['news@hillchoir.example', 'Hill Choir'], 'the real address is read as before');
+  for (const [shown, title, more] of [
+    ['service@paypal.com', 'service@paypal.com'],
+    ['PayPal service@paypal.com', 'PayPal service@paypal.com'],
+    ['PayPal', 'PayPal (service@paypal.com)'],
+    ['PayPal', 'service@paypal.com', { from: false, more: [['Desk', 'desk@elsewhere.example']] }]
+  ]) {
+    const got = await opened(shown, title, more);
+    assert.equal(got.fromAddress, '', title);
+    assert.ok(['orange', 'red'].includes(got.level), `${title}: ${got.level}`);
+  }
+});
+
+test('an opened Gmail email: the address comes from Gmail\'s own field, and a name that looks like one stays a name', async () => {
+  const sender = mailEl({ email: 'x@elsewhere.example', name: 'service@paypal.com', text: 'service@paypal.com' });
+  const message = mailEl({}, (s) => ({ '.gD[email]': [sender], '.a3s': [mailEl({ text: 'Hello' })] }[s] || []));
+  const page = mailPage({ hostname: 'mail.google.com', one: { 'h2.hP': mailEl({ text: 'Hello' }) }, many: { '.adn.ads': [message] }, answer: () => ({ threats: {}, reasons: [], overall: { badge: null } }) });
+  await page.run();
+  assert.deepEqual([page.sent[0].fromAddress, page.sent[0].fromName], ['x@elsewhere.example', 'service@paypal.com']);
+});
+
+test('a reused inbox row gets the verdict of a message already checked at once, and never another message\'s', async () => {
+  const scam = { fromAddress: 'desk@parcels.example', fromName: 'Parcel Desk', subject: 'One parcel', body: 'Pay the fee' };
+  const honest = { fromAddress: 'news@hillchoir.example', fromName: 'Hill Choir', subject: 'Practice', body: 'Thursday' };
+  let now = scam;
+  const part = (f) => { const e = mailEl(); Object.defineProperty(e, 'textContent', { get: () => f(now) }); e.getAttribute = (k) => ({ email: now.fromAddress, name: now.fromName }[k] || null); return e; };
+  const parts = { 'span[email]': [part((m) => m.fromName)], '.bog': [part((m) => m.subject)], '.y2': [part((m) => m.body)], '.yW': [mailEl()] };
+  const row = mailEl({}, (s) => parts[s] || []);
+  row.matches = (s) => s === 'tr.zA';
+  const same = (e, m) => Object.keys(m).every((k) => e[k] === m[k]);
+  const page = mailPage({ hostname: 'mail.google.com', rows: [row], answer: (e) => ({ threats: same(e, scam) ? { scam: { badge: 'red', label: 'Scam' } } : {}, reasons: [], overall: { badge: same(e, scam) ? 'red' : null } }) });
+  const show = (m) => { now = m; page.change(row); };
+  await page.run();
+  assert.deepEqual([page.marks(), page.sent.length], [['red'], 1]);
+  show(honest);
+  assert.deepEqual(page.marks(), [], 'another message: the old mark goes in the same frame and none is guessed');
+  await page.run();
+  assert.deepEqual([page.marks(), page.sent.length], [['clear'], 2], 'and it is checked');
+  show(scam);
+  assert.deepEqual(page.marks(), ['red'], 'seen before: its own mark, in the same frame');
+  show(honest);
+  assert.deepEqual(page.marks(), ['clear']);
+  await page.run(false);
+  assert.deepEqual([page.marks(), page.sent.length], [['clear'], 2], 'nothing is asked again');
+  let asked = 2;
+  for (const [from, change] of [[scam, { fromAddress: 'desk@parcels2.example' }], [scam, { fromName: 'Parcel Desk ' + 'II' }], [scam, { subject: 'One parcel.' }], [scam, { body: 'Pay the fee now' }],
+    [honest, { fromAddress: 'news@hillch0ir.example' }], [honest, { fromName: 'Hill choir' }], [honest, { subject: 'practice' }], [honest, { body: 'Friday' }]]) {
+    show(from);
+    assert.deepEqual(page.marks(), [from === scam ? 'red' : 'clear']);
+    show({ ...from, ...change });
+    assert.deepEqual(page.marks(), [], `${JSON.stringify(change)}: no verdict carried over`);
+    await page.run();
+    assert.equal(page.sent.length, ++asked, `${JSON.stringify(change)}: a new check`);
+    assert.ok(same(page.sent.at(-1), { ...from, ...change }));
+  }
+});
+
+test('the short digest that tells messages apart is SHA-256', () => {
+  const src = fs.readFileSync(path.join(SRC, 'content', 'mail.js'), 'utf8');
+  const digest = vm.runInNewContext(`${src.slice(src.indexOf('  const primes = []'), src.indexOf('  // All that is sent about a message'))}; digest`);
+  for (let n = 0; n < 200; n++) {
+    const s = Array.from({ length: n }, (_, i) => String.fromCharCode((i * 7919 + n * 31) & 0xffff)).join('');
+    assert.equal(digest(s), require('crypto').createHash('sha256').update(Buffer.from(s, 'utf16le').swap16()).digest('hex'));
+  }
+});
+
+test('Firefox: email is sent only once the person allowed it, asked for by the switch itself', async () => {
+  const gecko = firefox.browser_specific_settings.gecko;
+  assert.equal(gecko.strict_min_version, '140.0', 'the first Firefox that asks about data itself');
+  assert.deepEqual(gecko.data_collection_permissions, { required: ['browsingActivity', 'websiteContent'], optional: ['personalCommunications'] });
+  assert.equal(gecko.update_url, undefined);
+  const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
+  // The settings page and the real store, in a browser that asks (Firefox) or does not.
+  const open = async ({ scheme, granted = [], yes, on = false }) => {
+    const box = { emailProtection: on }, asked = [];
+    const els = {};
+    const el = (id) => (els[id] ||= { id, type: id === 'emailProtection' ? 'checkbox' : 'text', style: {}, checked: false, value: '', on: {}, addEventListener(t, f) { (this.on[t] ||= []).push(f); }, querySelectorAll: () => [] });
+    const area = { get: async (k) => Object.fromEntries((Array.isArray(k) ? k : [k]).filter((x) => x in box).map((x) => [x, box[x]])), set: async (o) => { Object.assign(box, o); } };
+    const ctx = { document: { getElementById: el }, location: {}, setTimeout, URL, SentinelSay: { protection: () => ({}), who: () => '' },
+      chrome: { runtime: { getURL: (p) => `${scheme}://x/${p}`, sendMessage: async () => null }, storage: { sync: area, local: area },
+        permissions: { getAll: async () => (scheme === 'moz-extension' ? { permissions: [], origins: [], data_collection: granted } : { permissions: [], origins: [] }),
+          request: async (p) => { asked.push(JSON.parse(JSON.stringify(p))); if (yes) granted.push(...p.data_collection); return yes; } } } };
+    ctx.globalThis = ctx;
+    vm.createContext(ctx);
+    vm.runInContext(fs.readFileSync(path.join(SRC, 'lib', 'store.js'), 'utf8'), ctx);
+    vm.runInContext(fs.readFileSync(path.join(SRC, 'options.js'), 'utf8'), ctx);
+    await settle();
+    const box2 = el('emailProtection');
+    return { box, asked, shown: () => box2.checked, may: () => ctx.SentinelStore.mayMail(),
+      flip: async (to) => { box2.checked = to; for (const f of box2.on.change) f(); const straight = asked.length; await settle(); return straight; } };
+  };
+  const no = await open({ scheme: 'moz-extension', yes: false });
+  assert.equal(await no.flip(true), 1, 'asked within the press itself, or Firefox refuses to ask');
+  assert.deepEqual([no.asked[0], no.shown(), no.box.emailProtection, await no.may()], [{ data_collection: ['personalCommunications'] }, false, false, false]);
+  const yes = await open({ scheme: 'moz-extension', yes: true });
+  await yes.flip(true);
+  assert.deepEqual([yes.shown(), yes.box.emailProtection, await yes.may()], [true, true, true]);
+  await yes.flip(false);
+  assert.deepEqual([yes.asked.length, yes.box.emailProtection], [1, false], 'switching off asks nothing');
+  const synced = await open({ scheme: 'moz-extension', yes: true, on: true });
+  assert.deepEqual([synced.shown(), await synced.may()], [false, false], 'on in another browser, not allowed in this one: off here');
+  const chrome = await open({ scheme: 'chrome-extension', yes: false });
+  await chrome.flip(true);
+  assert.deepEqual([chrome.asked.length, chrome.shown(), chrome.box.emailProtection, await chrome.may()], [0, true, true, true], 'no such question in Chrome');
 });

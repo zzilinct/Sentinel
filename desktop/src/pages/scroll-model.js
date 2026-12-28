@@ -223,8 +223,13 @@
       jump: function (y) { me.rest(y); drawn = y; },
       /** The wheel turned and the page did not move: back to where it is. */
       veto: function () { if (first) goal = first.y; drop(); seen = []; heading = 0; },
-      /** While the wheel's curve runs, when it turned and what the page has done since; null otherwise. */
-      scroll: function () { return first && { t: first.t, px: first.px, cut: Boolean(first.cut), moved: goal !== first.y, by: goal - first.y }; },
+      /** While the wheel's curve runs, when it turned and what the page has done since; null otherwise. cut: not the whole way was seen
+       *  (the page's end, or no copy from the last 100 ms of the curve: the reader stood still for 650 ms in one run, and 82 px a
+       *  notch were learned where the page goes 100). */
+      scroll: function () {
+        var l = legs[legs.length - 1], n = seen.length;
+        return first && { t: first.t, px: first.px, cut: Boolean(first.cut || l && n && seen[n - 1][0] - delay < l.t + l.ms - 100), moved: goal !== first.y, by: goal - first.y };
+      },
       at: function (ts) {
         var step = Math.min(Math.max(ts - last, 0), 50), t = ts + lead, want, way;
         last = ts;

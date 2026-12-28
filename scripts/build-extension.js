@@ -105,8 +105,10 @@ function firefoxManifest(base) {
   ff.browser_specific_settings = {
     gecko: {
       id: FIREFOX_ID,
-      strict_min_version: '128.0',
-      data_collection_permissions: { required: ['browsingActivity', 'websiteContent'] }
+      // 140 is the first with Firefox's own question about what an add-on sends. Email is asked for apart, when email
+      // protection is switched on (lib/store.js askMail). Waiting for the owner: the id above, and no update_url yet.
+      strict_min_version: '140.0',
+      data_collection_permissions: { required: ['browsingActivity', 'websiteContent'], optional: ['personalCommunications'] }
     }
   };
   return ff;

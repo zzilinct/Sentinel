@@ -1,32 +1,33 @@
-<!-- Generated from changelog/1.23.8.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.23.8">
+<!-- Generated from changelog/1.23.9.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.23.9">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.23.8 Argus</h2>
-    <p class="relnote__lead">Marks go under the search bar, and hold on better in Firefox.</p>
+    <h2 id="relnote-title">New in Sentinel 1.23.9 Argus</h2>
+    <p class="relnote__lead">No green tick on an email Sentinel cannot vouch for.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
       <div class="relnote__groups">
         <section>
-          <h3>Live scanning, everywhere</h3>
+          <h3>Email in your inbox list</h3>
           <ul>
-            <li>Marks go under the search bar when you scroll. In our tests one lay over it for a moment in 1 of 16 rounds. Before, that happened in every round.</li>
+            <li>An email whose sender address Sentinel cannot see no longer gets a green tick. Until now it could get one even when it was a scam. The Windows app never sees that address in the list, so there it now shows warnings only.</li>
+            <li>No mark does not mean an email is safe. It means Sentinel found nothing in the little the list shows.</li>
+            <li>Sentinel now reads the subject and first line of each email properly, and checks websites named in them. More scams get their warning before you open them.</li>
+            <li>A sender who uses a company's address as their display name is no longer taken for that company.</li>
           </ul>
         </section>
         <section>
           <h3>Live scanning in Firefox</h3>
           <ul>
-            <li>After a scroll, a dangerous search result gets its mark back much sooner. Before, it could stay without one for more than a second.</li>
-            <li>In a long scroll through search results, marks are away for a much shorter time.</li>
-            <li>In your inbox, far fewer marks land beside the wrong email.</li>
-            <li>Not solved yet: after a fast scroll through your inbox, marks are still away for about a second. In a long scroll it is about three seconds.</li>
+            <li>In your inbox, marks come back about a third of a second after you stop scrolling, instead of about 0.8 seconds.</li>
+            <li>During a long scroll through your inbox, marks are still away until you slow down.</li>
+            <li>About a minute after you open Firefox it can be busy with work of its own. Marks can then be missing for about a second while you scroll, and rarely for ten seconds or more.</li>
           </ul>
         </section>
         <section>
-          <h3>Under the hood</h3>
+          <h3>Live scanning everywhere</h3>
           <ul>
-            <li>The browser engine inside the app is updated to Electron 44.13.3, with its security fixes.</li>
-            <li>The log says what Windows' antivirus answered when it gave no clear answer about a file.</li>
+            <li>After a scroll in which the browser stalled, marks no longer drift in the next ones.</li>
           </ul>
         </section>
       </div>

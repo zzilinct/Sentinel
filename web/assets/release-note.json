@@ -1,28 +1,29 @@
 {
-  "version": "1.23.8",
+  "version": "1.23.9",
   "model": "Argus",
-  "summary": "Marks go under the search bar, and hold on better in Firefox",
+  "summary": "No green tick on an email Sentinel cannot vouch for",
   "groups": [
     {
-      "title": "Live scanning, everywhere",
+      "title": "Email in your inbox list",
       "items": [
-        "Marks go under the search bar when you scroll. In our tests one lay over it for a moment in 1 of 16 rounds. Before, that happened in every round."
+        "An email whose sender address Sentinel cannot see no longer gets a green tick. Until now it could get one even when it was a scam. The Windows app never sees that address in the list, so there it now shows warnings only.",
+        "No mark does not mean an email is safe. It means Sentinel found nothing in the little the list shows.",
+        "Sentinel now reads the subject and first line of each email properly, and checks websites named in them. More scams get their warning before you open them.",
+        "A sender who uses a company's address as their display name is no longer taken for that company."
       ]
     },
     {
       "title": "Live scanning in Firefox",
       "items": [
-        "After a scroll, a dangerous search result gets its mark back much sooner. Before, it could stay without one for more than a second.",
-        "In a long scroll through search results, marks are away for a much shorter time.",
-        "In your inbox, far fewer marks land beside the wrong email.",
-        "Not solved yet: after a fast scroll through your inbox, marks are still away for about a second. In a long scroll it is about three seconds."
+        "In your inbox, marks come back about a third of a second after you stop scrolling, instead of about 0.8 seconds.",
+        "During a long scroll through your inbox, marks are still away until you slow down.",
+        "About a minute after you open Firefox it can be busy with work of its own. Marks can then be missing for about a second while you scroll, and rarely for ten seconds or more."
       ]
     },
     {
-      "title": "Under the hood",
+      "title": "Live scanning everywhere",
       "items": [
-        "The browser engine inside the app is updated to Electron 44.13.3, with its security fixes.",
-        "The log says what Windows' antivirus answered when it gave no clear answer about a file."
+        "After a scroll in which the browser stalled, marks no longer drift in the next ones."
       ]
     }
   ]

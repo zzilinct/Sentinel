@@ -195,6 +195,24 @@ test('an inbox outside Firefox takes half of each scroll into its notch, the fir
   assert.deepEqual(learned('msedge', false), [100, 120, 120, 200]);
 });
 
+test('a scroll whose end nobody saw teaches no notch', () => {
+  const learned = (silent) => {
+    const o = overlaySandbox({ trace: true });
+    o.send('overlay:watching', { browser: 'msedge' });
+    o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28, row: true }], ends: '11' });
+    const turns = every(6, 60), page = chromium(turns, -100, 34);
+    let last = 0;
+    o.run(2500, (t) => {
+      if (turns.some((n) => n >= t && n < t + 16) || t === 2000) o.send('overlay:wheel', { delta: -120, t });
+      if ((!silent || t < 260) && t < 1900 && page(t) !== last) { o.send('overlay:px', { dy: page(t) - last, p: page(t), t }); last = page(t); }
+    });
+    return Number(o.log.filter((l) => l.startsWith('W ')).pop().split(' ')[3]);
+  };
+  assert.equal(learned(false), 100);
+  // The reader stood still from the fifth notch on (650 ms in an end-to-end run): the way seen until then is not six notches'.
+  assert.equal(learned(true), 100);
+});
+
 test('outside Firefox an inbox is drawn 5 ms less far ahead than results (as in 1.23.5)', () => {
   const at = (browser, row, until) => {
     const o = overlaySandbox();

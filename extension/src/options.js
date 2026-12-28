@@ -65,8 +65,9 @@
 
   const asked = headline();
   let showServer = () => {};
-  SentinelStore.get(DEFAULTS).then((stored) => {
+  Promise.all([SentinelStore.get(DEFAULTS), SentinelStore.mayMail()]).then(([stored, mayMail]) => {
     stored = stored || {};
+    if (!mayMail) stored.emailProtection = false;   // Firefox was not allowed to send email: nothing is checked, so it is off here
     for (const key of Object.keys(DEFAULTS)) {
       const el = document.getElementById(key);
       if (!el) continue;
@@ -89,7 +90,16 @@
             return;
           }
         }
-        SentinelStore.set({ [key]: value }).then(() => {
+        const allowed = key === 'emailProtection' && value ? SentinelStore.askMail() : Promise.resolve(true);
+        allowed.then((yes) => {
+          if (!yes) {
+            el.checked = false;
+            say(t, 'var(--red)', 'Email protection stays off. It needs your permission in Firefox to send emails to your Sentinel scanner.', 6000);
+            return true;
+          }
+          return SentinelStore.set({ [key]: value });
+        }).then((refused) => {
+          if (refused) return;
           stored[key] = value;
           say(t, 'var(--green)', 'Saved', 1400);
           Promise.resolve(ext.runtime.sendMessage({ type: 'refresh' })).catch(() => {}).then(headline).then((state) => { if (key === 'apiBase' && state && state.ok) showServer(state.settings.apiBase); });

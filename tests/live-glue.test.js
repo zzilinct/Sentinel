@@ -182,17 +182,17 @@ test('the page is followed by the results\' own column, never by the rail beside
 
 test('where the browser names no scroller (Firefox), a list is cut by the box it scrolls in, not by its rows', WINDOWS, () => {
   const out = reader(`
-    ${fn('Frame')}
+    ${fn('Frame')}${fn('Room')}${fn('Deep')}
     Add-Type -AssemblyName WindowsBase
     function El($name, $parent, $top, $high) { New-Object psobject -Property @{ Name = $name; Parent = $parent; Current = (New-Object psobject -Property @{ BoundingRectangle = (New-Object System.Windows.Rect 8, $top, 632, $high) }) } }
     $walker = New-Object psobject; $walker | Add-Member ScriptMethod GetParent { param($e) $e.Parent }
     $r = New-Object System.Windows.Rect 0, 85, 1024, 635
     # The glue inbox: a page of 635, the list's box of 567 under a toolbar of 64, 200 rows of 40 in it; 13 px on, at its start, at its end.
     $page = El 'page' $null 85 635; $box = El 'box' $page 149 567
-    foreach ($at in 136, 149, -7284) { (Frame (El 'row' (El 'grid' $box $at 8000) 136 40)).Name }
+    foreach ($at in 136, 149, -7284) { "$((Frame (El 'row' (El 'grid' $box $at 8000) 136 40)).Name) $(Deep)" }
     "[$((Frame (El 'row' (El 'grid' $box 149 200) 149 40)).Name)]"
     "[$((Frame (El 'row' (El 'grid' (El 'body' $page 85 635) 85 8000) 149 40)).Name)]"`);
-  assert.deepEqual(out, ['box', 'box', 'box', '[]', '[]'], 'a list that fits, and a page that scrolls as a whole, have none');
+  assert.deepEqual(out, ['box 136', 'box 149', 'box -7284', '[]', '[]'], 'a list that fits, and a page that scrolls as a whole, have none');
 });
 
 test('the bar at the top of a results page is found from the rows that do not move with the page (pictures of run 51490622530)', WINDOWS, () => {
@@ -316,6 +316,8 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
     New 64; Look 270 64 64; Look 300 0 64; [Glide]::Rests(144); Away; Top 'told near'
     New 64; Look 100 64 64; Look 200 0 64; Look 300 0 64; [Glide]::Rests(144); Away; Top 'told far'
     New 64; Look 100 64 64; Look 200 0 64; [Glide]::Rests(90); Look 300 0 64; [Glide]::Rests(144); Away; Top 'half way in between'
+    # Asked while it slides in, two times 30 px apart, and each time once more when it stood.
+    [Glide]::NewPage($true); [Glide].GetMethod('Anew', $n).Invoke($null, @()); Look 300 0 64; [Glide]::Rests(106); [Glide]::Rests(144); Look 315 0 64; Look 330 0 64; [Glide]::Rests(106); [Glide]::Rests(144); Start-Sleep -Milliseconds 40; Look 350 0 64; Look 370 0 64; Wait; Look 380 0 64; [Glide]::Up(); Top 'asked as it slides in'
     # A header of 139 that sticks as 73, the page stopped on its way up: Firefox has the header in the middle of the page.
     New 139; Look 0 139 139; Look 40 99 139; Look 100 73 139; Look 160 73 139; Look 220 73 139; [Glide]::Rests(219); Look 210 73 139; Look 200 73 139; Wait; Look 200 73 139
     [Glide]::Astray(); Top 'astray, stuck'; [Glide]::Astray(); [Glide]::Up(); Top 'and on up'
@@ -346,7 +348,7 @@ test('nothing of ours over the bar: the marks are cut at once where the bar can 
   assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['stands 64', 'slides away 64', 'gone 0', 'a wheel up 64', 'comes back 64', 'back 64', 'up by touch 64', 'none came 0', 'not again 0',
     'a header that may stick 139', 'stuck 73', 'a wrong word 73', 'a torn copy 73', 'a few lines 73', 'a taller one 100', 'half way 65', 'past it 0', 'no bar to come back 0',
     'on its way 139', 'what is left 39', 'up again 139', 'and stands 59', 'up by hand 81', 'stops as it sticks 89', 'zoomed out 50', 'once half way 64', 'put right 0', 'then up 64', 'put right with a bar 61', 'torn 188', 'torn, asked 64', 'said gone 73', 'at rest, none -81', 'told near 0', 'told far 64',
-    'half way in between 64', 'astray, stuck 73', 'and on up 139', 'astray, torn 73', 'said gone, torn 73', 'at the top bar 73', 'not told 73', 'told so 10', 'lost True', 'lost, put right 73', 'nobody says 3', 'stands 84', 'comes 139', 'gone at the top 0', 'astray 73', 'astray, none known -81']);
+    'half way in between 64', 'asked as it slides in 64', 'astray, stuck 73', 'and on up 139', 'astray, torn 73', 'said gone, torn 73', 'at the top bar 73', 'not told 73', 'told so 10', 'lost True', 'lost, put right 73', 'nobody says 3', 'stands 84', 'comes 139', 'gone at the top 0', 'astray 73', 'astray, none known -81']);
   assert.ok(said.some((p) => p.top === 144) && said.some((p) => p.top === 80), 'and the overlay is told without waiting for the page to move');
 });
 
@@ -559,7 +561,7 @@ test('a result read before it is in view is not counted in the corner until it s
 });
 
 test('a read made on the way marks only rows whose place is sure: known, or found there twice (Firefox answers over two pictures, run 52023276344)', WINDOWS, () => {
-  const place = (start, first = '    $at = PageAt $before (AnchorDy)\n') => { const from = script.indexOf(first, script.indexOf(start)); return script.slice(from, script.indexOf('    $rest = Resting\n', from)); };
+  const place = (start, first = '    $at = PageAt $before (AnchorDy)\n') => { const from = script.indexOf(first, script.indexOf(start)); return script.slice(from, script.indexOf('    $wasOwed = $owed', from)); };
   for (const [by, code] of [['u', place('    $sig = ((@($list)', '    $dyNow = AnchorDy\n')], ['t', place('    $sig = (@($list)')]]) {
     const out = reader(`
       ${fn('Gecko')}${fn('Matched')}${fn('Known')}${fn('Sure')}
@@ -626,6 +628,44 @@ test('a jump that falls into a read of resting results is left to the follower t
     Case 'moved and seen' 556 556 556 $true
     Case 'on the way' 0 0 556 $false`);
   assert.deepEqual(out, ['jumped during it []', 'jumped just before it []', 'stood [100]', 'moved and seen [656]', 'on the way [656]']);
+});
+
+test('a Firefox inbox is placed by two reads that agree with nothing drawn between them, before the page counts as at rest', WINDOWS, () => {
+  const from = script.indexOf('    $at = PageAt $before (AnchorDy)\n', script.indexOf('$url -match $mail) {\n    $sw'));
+  const end = '$owed = -not $sure\n';
+  assert.ok(from > 0 && script.indexOf(end, from) > from);
+  const code = script.slice(from, script.indexOf(end, from) + end.length);
+  const out = reader(`
+    ${fn('Gecko')}${fn('Matched')}${fn('Known')}${fn('Sure')}
+    function PageAt { if (Resting) { [Glide]::Total } }; function AnchorDy { }; function Resting { $script:resting }
+    [Glide]::Right(-900); $deepWas = 149; $deepAt = 0; $deep = -751; $column = @(); $readP = 0; $known = @{}; $maybe = @{}; $spots = @{}; $fname = 'firefox'; $owed = $true; $stoodSig = ''; $stoodAt = 0; $script:resting = $false
+    # One read: what it found, whether the list was drawn while it went on, and whether it came out torn.
+    function Read($name, $sig, $drew, $torn, $went) {
+      $before = $null; $list = @(@{ t = $sig; x = 0; y = 5 }); $ahead = @(); $probe = $null; $fy = 5
+      $drawn = [Glide]::Drawn; if ($drew) { [Glide]::Drawn = $drawn + 30 }
+      . { ${code} } | Out-Null
+      foreach ($n in 'stoodSig', 'stoodAt', 'owed') { Set-Variable $n (Get-Variable $n -ValueOnly) -Scope Script }
+      "$name [$at] $rest $owed"
+    }
+    Read 'first' 'a' $false $false 0
+    Read 'agrees' 'a' $false $false 0
+    $deep = -451; Read 'the page was busy' 'a' $false $false 0
+    $deep = $null; Read 'no word of the list' 'a' $false $false 0; $deep = -745
+    Read 'other rows' 'b' $false $false 0
+    [Glide]::Drawn += 30
+    Read 'drawn since' 'b' $false $false 0
+    Read 'drawn meanwhile' 'b' $true $false 0
+    Read 'the first again' 'b' $false $false 0
+    Read 'torn' 'b' $false $true 0
+    Read 'after a torn one' 'b' $false $false 0
+    Read 'moved in it' 'b' $false $false 4
+    $fname = 'msedge'
+    Read 'Edge' 'b' $false $false 0
+    Read 'Edge again' 'b' $false $false 0
+    $script:resting = $true
+    Read 'at rest' 'b' $false $false 0`);
+  assert.deepEqual(out, ['first [] False True', 'agrees [-900] True True', 'the page was busy [] False True', 'no word of the list [] False True', 'other rows [] False True', 'drawn since [] False True', 'drawn meanwhile [] False True',
+    'the first again [] False True', 'torn [] False True', 'after a torn one [] False True', 'moved in it [] False True', 'Edge [] False True', 'Edge again [] False True', 'at rest [-900] True False']);
 });
 
 test('in Firefox the word of the browser settles a results page the pixels have lost, once both have stood', WINDOWS, () => {

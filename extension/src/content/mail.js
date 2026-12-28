@@ -37,28 +37,62 @@
   const ours = new WeakSet();
   let serial = 0;
   const requestKey = () => 'mail-' + (++serial).toString(36);
-  // A row's content in one short number, worked out at once (a digest is not): enough to see that a row was reused.
-  // Never sent, never used to authenticate.
+  // SHA-256, worked out at once: the browser's own answers later, and a reused row has to be known before it is painted.
+  const primes = [];
+  for (let n = 2; primes.length < 64; n++) if (primes.every((p) => n % p)) primes.push(n);
+  const root = (n, power) => (Math.pow(n, power) % 1) * 4294967296 | 0;
+  const K = primes.map((p) => root(p, 1 / 3));
+  function digest(s) {
+    const n = s.length;
+    const words = new Int32Array((((n * 2 + 8) >> 6) + 1) * 16);
+    for (let i = 0; i < n; i++) words[i >> 1] |= s.charCodeAt(i) << (i & 1 ? 0 : 16);
+    words[n >> 1] |= 0x8000 << (n & 1 ? 0 : 16);
+    words[words.length - 1] = n * 16;
+    const h = primes.slice(0, 8).map((p) => root(p, 1 / 2));
+    const w = new Int32Array(64);
+    const turn = (x, by) => (x >>> by) | (x << (32 - by));
+    for (let at = 0; at < words.length; at += 16) {
+      let [a, b, c, d, e, f, g, last] = h;
+      for (let i = 0; i < 64; i++) {
+        if (i < 16) w[i] = words[at + i];
+        else {
+          const x = w[i - 15], y = w[i - 2];
+          w[i] = w[i - 16] + (turn(x, 7) ^ turn(x, 18) ^ (x >>> 3)) + w[i - 7] + (turn(y, 17) ^ turn(y, 19) ^ (y >>> 10));
+        }
+        const one = (last + (turn(e, 6) ^ turn(e, 11) ^ turn(e, 25)) + ((e & f) ^ (~e & g)) + K[i] + w[i]) | 0;
+        const two = ((turn(a, 2) ^ turn(a, 13) ^ turn(a, 22)) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+        last = g; g = f; f = e; e = (d + one) | 0; d = c; c = b; b = a; a = (one + two) | 0;
+      }
+      [a, b, c, d, e, f, g, last].forEach((v, i) => { h[i] = (h[i] + v) | 0; });
+    }
+    return h.map((v) => (v >>> 0).toString(16).padStart(8, '0')).join('');
+  }
+  // All that is sent about a message, as one digest: it says that a row was reused, and which message a verdict is for.
+  // Never sent itself: only a short counter, for this one request, crosses the API.
   function tagOf(item) {
-    const body = JSON.stringify({ ...item.email, key: undefined });
-    let tag = 2166136261;
-    for (let j = 0; j < body.length; j++) tag = Math.imul(tag ^ body.charCodeAt(j), 16777619);
-    return body.length + ':' + tag;
+    return digest(JSON.stringify({ ...item.email, key: undefined }));
   }
   const encoder = typeof TextEncoder === 'function' ? new TextEncoder() : null;
   const bytesOf = (s) => encoder ? encoder.encode(s).length : s.length * 3;
-  async function identify(item) {
-    const body = JSON.stringify({ ...item.email, key: undefined });
-    item.tag = tagOf(item);
-    // Both mail clients run on secure origins. Only a short, request-local
-    // counter crosses the API. A digest stays with this element until it dies.
-    if (encoder && globalThis.crypto?.subtle) {
-      const digest = await crypto.subtle.digest('SHA-256', encoder.encode(body));
-      item.stamp = Array.from(new Uint8Array(digest)).join('.');
-    } else {
-      item.stamp = item.tag;   // a browser without Web Crypto
-    }
-    return item;
+  // What the scanner said of a message, for when a row is given it again as the list scrolls. Known by its digest, so
+  // another sender, subject, text or attachment is another message and is checked anew. Kept only in this page's
+  // memory, only for a while, and gone with any change of the settings or the account.
+  const SAID_MS = 15 * 60000, SAID_MAX = 500;
+  const said = new Map();   // digest -> { verdict, at }
+  function remember(tag, verdict) {
+    if (verdict.coverage?.failed) return;   // not wholly checked: asked again next time
+    said.delete(tag);
+    said.set(tag, { verdict, at: Date.now() });
+    if (said.size > SAID_MAX) said.delete(said.keys().next().value);
+  }
+  /** Marks a message the scanner has already spoken of; false when it has not, or too long ago. */
+  function recall(item) {
+    const known = said.get(item.tag);
+    if (!known || Date.now() - known.at > SAID_MS) return false;
+    const state = { stamp: item.tag, verdict: known.verdict };
+    done.set(item.mount, state);
+    mark(item, state);
+    return true;
   }
   const isGmail = location.hostname === 'mail.google.com';
 
@@ -150,17 +184,23 @@
   /* ---------------------------------------------------------- outlook */
 
   const ONE_ADDRESS = /^[^\s@<>"(),;:]+@[^\s@<>"(),;:]+\.[^\s@<>"(),;:]+$/;
+  /**
+   * Outlook puts the sender's address in the title of the displayed name. It counts as the address only when the whole
+   * title is one address and the words shown are something else: a title that only repeats what is shown may be a name
+   * the sender chose, and a name or a subject can hold an at sign too. Two different ones: neither is known to be it.
+   */
+  function outlookSender(els, other) {
+    const titled = els.map((el) => ({ el, title: (el.getAttribute('title') || '').trim() })).filter((t) => t.title.includes('@'));
+    const real = titled.filter((t) => ONE_ADDRESS.test(t.title) && t.title.toLowerCase() !== text(t.el).toLowerCase());
+    const address = new Set(real.map((t) => t.title.toLowerCase())).size === 1 ? real[0].title : '';
+    const el = (real[0] || titled[0])?.el || other;
+    // Not the address, but still something shown: it goes with the name, where it can only add a warning.
+    const name = [text(el), ...(address ? [] : titled.map((t) => t.title))].filter((s, i, all) => s && all.indexOf(s) === i).join(' ').slice(0, 200);
+    return { el, name, address };
+  }
   function outlookRow(row) {
     const label = row.getAttribute('aria-label') || text(row);
-    // Outlook puts the sender's address in the title of the displayed name. It counts as the address only when the whole
-    // title is one address and the words shown are something else: a title that only repeats what is shown may be a name
-    // the sender chose, and a name or a subject can hold an at sign too. Two different ones: neither is known to be it.
-    const titled = [...row.querySelectorAll('[title*="@"]')].map((el) => ({ el, title: el.getAttribute('title').trim() }));
-    const real = titled.filter((t) => ONE_ADDRESS.test(t.title) && t.title.toLowerCase() !== text(t.el).trim().toLowerCase());
-    const address = new Set(real.map((t) => t.title.toLowerCase())).size === 1 ? real[0].title : '';
-    const senderEl = (real[0] || titled[0])?.el || row.querySelector('span[title]');
-    // Not the address, but still something shown: it goes with the name, where it can only add a warning.
-    const name = [senderEl ? text(senderEl) : '', ...(address ? [] : titled.map((t) => t.title))].filter((s, i, all) => s && all.indexOf(s) === i).join(' ').slice(0, 200);
+    const { el: senderEl, name, address } = outlookSender([...row.querySelectorAll('[title*="@"]')], row.querySelector('span[title]'));
     if (!label) return null;
     const key = requestKey();
     return { key, row, mount: senderEl || row.firstElementChild, email: { key, preview: true, fromName: name, fromAddress: address, subject: label.slice(0, 200), body: label.slice(0, 600), links: [], attachments: [] } };
@@ -176,12 +216,14 @@
     const body = document.querySelector('[aria-label="Message body"], div[role="document"]');
     if (!body) return [];
     const subject = text(document.querySelector('[role="heading"][aria-level="2"], .allowTextSelection span[title]'));
-    const senderEl = document.querySelector('[aria-label^="From:"], span[title*="@"]');
-    const address = senderEl ? ((senderEl.getAttribute('title') || '').match(/[^\s<>]+@[^\s<>]+/) || [''])[0] : '';
+    // The sender's own line; without one, every titled address on the page that is not in the list.
+    const from = document.querySelector('[aria-label^="From:"]');
+    const { el: senderEl, name, address } = outlookSender(from ? [from, ...from.querySelectorAll('[title*="@"]')]
+      : [...document.querySelectorAll('span[title*="@"]')].filter((el) => !el.closest(ROWS)), from);
     const links = messageLinks(body);
     const attachments = [...document.querySelectorAll('[role="listitem"][aria-label*="."]')].map((a) => a.getAttribute('aria-label').split(' ')[0]);
     const key = requestKey();
-    return [{ key, mount: senderEl ? senderEl.parentElement : body, email: { key, fromName: senderEl ? text(senderEl) : '', fromAddress: address, subject, body: text(body).slice(0, 6000), ...links, attachments } }];
+    return [{ key, mount: senderEl ? senderEl.parentElement : body, email: { key, fromName: name, fromAddress: address, subject, body: text(body).slice(0, 6000), ...links, attachments } }];
   }
 
   /* ---------------------------------------------------------- marking */
@@ -294,23 +336,29 @@
 
   /**
    * Mail pages reuse a row for another message. Its old mark goes in the same frame, before anything is painted (an
-   * observer runs first), and the new message is checked after. A change that is not the message's leaves the mark.
+   * observer runs first). The new message gets its own at once when the scanner has already spoken of it, and is
+   * checked after when not. A change that is not the message's leaves the mark.
    */
   function unmarkReused(records) {
     const looked = new Set();
     for (const rec of records) {
       let row = rec.target;
-      while (row && !marked.has(row)) row = row.parentNode;
+      while (row && !marked.has(row) && !(said.size && row.matches?.(ROWS) && !row.parentElement?.closest(ROWS))) row = row.parentNode;
       if (!row || looked.has(row)) continue;
       looked.add(row);
-      const { tag, state } = marked.get(row);
+      const { tag, state } = marked.get(row) || {};
       const item = row.isConnected ? (isGmail ? gmailRow(row) : outlookRow(row)) : null;
-      if (item && tagOf(bounded(item)) === tag) continue;
-      if (anchor && anchor === state.mark) hideTip();
-      if (state.mark) state.mark.remove();
-      state.mark = null;
-      marked.delete(row);
+      if (item) item.tag = tagOf(bounded(item));
+      if (item && item.tag === tag) continue;
+      if (state) {
+        if (anchor && anchor === state.mark) hideTip();
+        if (state.mark) state.mark.remove();
+        state.mark = null;
+        marked.delete(row);
+      }
+      if (item?.mount && !locked) recall(item);
     }
+    if (laying.length) layOut();
   }
 
   /** What is drawn in this list, or null when a message in view has no mark of its own beside its date (handover.js). */
@@ -442,6 +490,7 @@
     hideTip();
     for (const node of document.querySelectorAll('.sentinel-masks--mail')) if (ours.has(node)) node.remove();
     done = new WeakMap();
+    said.clear();
   }
   /** Switched off, signed out or out of plan: nothing more is read, and the marks go once the Windows app's are back (handover.js). */
   function endMail() {
@@ -509,8 +558,8 @@
           group.remove();
         }
       }
-      const items = await Promise.all([...active.values()].map((i) => identify(bounded(i))));
-      if (run !== generation || locked || !inUse()) return;
+      const items = [...active.values()];
+      for (const item of items) item.tag = tagOf(bounded(item));
       const pending = new Map();
       const again = relay;
       relay = false;
@@ -519,9 +568,7 @@
         if (!item.mount.isConnected) continue;
         const state = done.get(item.mount);
         if (again && state && item.row) { state.mark?.remove(); state.mark = null; delete state.free; }
-        if (state && state.stamp === item.stamp) {
-          // Reused while its digest was being worked out: read again in the next sweep.
-          if (item.row && !state.mark && tagOf(bounded((isGmail ? gmailRow : outlookRow)(item.row) || { email: { attachments: [], links: [] } })) !== item.tag) { dirty = true; continue; }
+        if (state && state.stamp === item.tag) {
           mark(item, state);
           continue;
         }
@@ -530,6 +577,7 @@
           state.mark.remove();
         }
         done.delete(item.mount);
+        if (recall(item)) continue;
         if (pending.size >= 25) continue;
         const size = bytesOf(JSON.stringify(item.email)) + 1;
         if (bytes + size > 480 * 1024) continue;
@@ -550,7 +598,9 @@
         const item = pending.get(r.key);
         if (!item || !r.verdict?.threats) continue;
         const { threats, overall, reasons, coverage } = r.verdict;
-        done.set(item.mount, { stamp: item.stamp, verdict: { threats, overall, reasons, coverage } });
+        const verdict = { threats, overall, reasons, coverage };
+        done.set(item.mount, { stamp: item.tag, verdict });
+        remember(item.tag, verdict);
         received++;
       }
       // Re-read before painting. A response belongs to the old snapshot even
