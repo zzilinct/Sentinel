@@ -2634,11 +2634,22 @@ async function onHover(h) {
 
 /**
  * One inbox row as the inbox shows it: "unread, PayPal, Your account is limited, 3:45 PM, Dear customer...".
- * The first short part is usually the sender, the next the subject; everything goes in the body as well, so the
- * checks that read wording see all of it.
+ * The first short part is usually the sender, the next the subject, and what follows is the body.
+ * A row with no such label is read as its cells' words with nothing between them ("PayPal Your account is limited - Dear
+ * customer..."): where the sender ends cannot be told, so the words up to the dash or the time are the subject, which the
+ * brand checks read too. Until 1.23.8 all of it was taken for the sender's name and cut at 120 characters.
  */
 function mailFromRow(text) {
   const parts = String(text).split(/,\s+/).map((p) => p.trim()).filter((p) => p && !/^(unread|read|starred|important|has attachment|flagged|pinned)$/i.test(p));
+  // A label has its date or time between commas, before the text; a row without one only ends in it.
+  const dated = parts.some((p, i) => i > 1 && i < 7 && (/^\d{1,2}[:.]\d\d(\s?[AP]M)?$/i.test(p) || (i < parts.length - 1 && p.length <= 20 && /\d/.test(p))));
+  const labelled = parts.length > 1 && parts[0].length <= 60 && (dated || (parts.length === 2 && !/\s[-\u2013\u2014]\s/.test(parts[0])));
+  if (!labelled) {
+    const all = parts.join(', ');
+    const cut = /\s[-\u2013\u2014]\s|\s\d{1,2}:\d\d(?:\s?[AP]M)?\s/i.exec(all);
+    const [end, next] = cut && cut.index <= 300 ? [cut.index, cut.index + cut[0].length] : [300, 300];
+    return { from: '', fromName: '', subject: all.slice(0, end), body: all.slice(next, next + 1500) };
+  }
   const from = (parts[0] || '').slice(0, 120);
   const subject = (parts[1] || '').slice(0, 300);
   return { from, fromName: from, subject, body: parts.slice(2).join(' ').slice(0, 1500) };

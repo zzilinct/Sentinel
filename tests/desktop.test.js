@@ -578,6 +578,15 @@ test('an inbox row is split into sender, subject and preview; its state words ar
   assert.match(m.body, /Verify within 24 hours/);
 });
 
+test('an inbox row without a label, its words run together, still gives a subject and all of its text', () => {
+  const split = (t) => { const { fromName, subject, body } = watch._test.mailFromRow(t); return [fromName, subject, body]; };
+  const words = 'your parcel waits at the depot and will be sent back, unless you answer. '.repeat(4).trim();
+  assert.deepEqual(split(`Parcel Desk One parcel for you - ${words} 9:14`), ['', 'Parcel Desk One parcel for you', `${words} 9:14`], 'a comma in the text splits nothing, and nothing is cut at 120');
+  assert.deepEqual(split('Library Your hold is ready 9:14 AM The book you asked for'), ['', 'Library Your hold is ready', 'The book you asked for'], 'parted by its time');
+  assert.deepEqual(split('unread, Shop Weekly deals - New arrivals, now 9:01'), ['', 'Shop Weekly deals', 'New arrivals, now 9:01']);
+  assert.deepEqual(split('unread, Library, Your hold is ready, Sep 24, The book you asked for'), ['Library', 'Your hold is ready', 'Sep 24 The book you asked for'], 'a labelled row as before');
+});
+
 test('the reader follows the tab in front and moves marks with the page between reads', () => {
   const s = watch._test.SCRIPT;
   assert.ok(s.includes('$docs = $root.FindAll('), 'every document is considered, not just the first');
