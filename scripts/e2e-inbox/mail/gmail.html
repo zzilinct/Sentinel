@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Inbox - Gmail</title>
+<!-- glue.html's inbox in the markup the companion reads in Gmail (extension/src/content/mail.js), served at Gmail's own
+     address on the test desktop only (scripts/live-addon.js). ?rows=200: every message keeps a row of its own, as Gmail's
+     page of messages does; ?rows=26: rows are reused for other messages while the list scrolls. Every fifth message is
+     a listed scam (n % 5 === 4), so a picture says by itself which mark belongs where.
+     The app's marks and the add-on's stand on the same spot, 67 px from a row's end, and one would hide the other.
+     ?shift=1 draws the add-on's 40 px further left, inside the box the add-on itself measures, so both can be seen.
+     Columns (scripts/glue-check.js PAGES.gmail): stripe and foot 48-56, blocks 20-44, rows 60-590, the add-on's lane
+     468-500 and the app's 508-540, both kept empty. -->
+<style>
+  body { margin: 0; font: 14px/39px "Segoe UI", Arial, sans-serif; color: #202124; background: #fff; }
+  #bar { position: fixed; z-index: 2; top: 0; left: 0; right: 0; height: 64px; background: #fff; box-shadow: inset 0 -1px #dadce0; }
+  #bar b { position: absolute; left: 62px; top: 12px; font-size: 22px; font-weight: 500; }
+  #bar input { position: absolute; left: 140px; top: 10px; width: 300px; height: 42px; box-sizing: border-box; border: 0; border-radius: 8px; background: #e9eef6; padding: 0 16px; font: inherit; }
+  .stripe { position: absolute; left: 48px; width: 8px; top: 0; bottom: 0; background: #00ffff; }
+  #foot { position: fixed; z-index: 4; left: 48px; width: 8px; bottom: 0; height: 4px; background: #ff00ff; }
+  main { position: fixed; top: 64px; bottom: 4px; left: 8px; width: 632px; overflow-y: scroll; outline: 0; }
+  #tall { position: relative; }
+  tr.zA { position: absolute; display: flex; left: 52px; width: 530px; height: 40px; box-sizing: border-box; border-bottom: 1px solid #f1f3f4; cursor: pointer; white-space: nowrap; }
+  td { display: block; box-sizing: border-box; height: 39px; padding: 0; overflow: hidden; text-overflow: ellipsis; }
+  .from { width: 150px; padding-left: 10px; font-weight: 600; }
+  .words { width: 240px; }
+  .when { margin-left: auto; padding-right: 8px; color: #5f6368; font-size: 12px; }
+  .glue-block { position: absolute; left: 12px; width: 24px; height: 22px; }
+  .shift .sentinel-mail-row > .sentinel-mask { position: relative !important; left: -40px !important; }
+</style>
+<script src="/glue.js"></script>
+</head>
+<body>
+<header id="bar"><b>Mail</b><input placeholder="Search mail" aria-label="Search mail"><i class="stripe"></i></header>
+<main id="box" tabindex="0"><div id="tall" role="grid" aria-label="Messages"></div></main>
+<i id="foot"></i>
+<script>
+  var ask = new URLSearchParams(location.search), ROW = 40, COUNT = 200, POOL = Number(ask.get('rows')) || COUNT;
+  if (ask.get('shift') === '1') document.body.classList.add('shift');
+  var box = document.getElementById('box'), tall = document.getElementById('tall'), pool = [];
+  // The same words as the inbox of scripts/verify-web/72-handover.js.
+  var SCAM = [['PayPal Security', 'security@paypa1-secure-login.com', 'Your account is limited', 'Verify your account within 24 hours at paypa1-secure-login.com or it will be closed.'],
+    ['Netflix Billing', 'billing@netflix-billing-update.top', 'Payment declined', 'Update your card now at netflix-billing-update.top to keep watching.']];
+  function mail(n) { return n % 5 === 4 ? SCAM[n % 2] : ['Shop ' + n, 'news@garden-shop.example', 'Weekly deals', 'New arrivals this week.']; }
+  tall.style.height = COUNT * ROW + 'px';
+  for (var i = 0; i < POOL; i++) {
+    var tr = document.createElement('tr');
+    tr.className = 'zA'; tr.setAttribute('role', 'row');
+    tr.innerHTML = '<td class="from" role="gridcell"><div class="yW"><span email=""></span></div></td><td class="words" role="gridcell"><span class="bog"></span><span class="y2"></span></td><td class="when" role="gridcell"><span></span></td>';
+    var b = glueBlock(0);
+    tall.append(tr, b);
+    pool.push({ tr: tr, b: b, n: -1 });
+  }
+  function draw() {
+    var first = Math.max(0, Math.min(COUNT - POOL, Math.floor(box.scrollTop / ROW) - 4));
+    for (var n = first; n < first + POOL; n++) {
+      var p = pool[n % POOL];
+      if (p.n === n) continue;
+      p.n = n;
+      var m = mail(n), from = p.tr.querySelector('[email]');
+      from.setAttribute('email', m[1]); from.setAttribute('name', m[0]); from.textContent = m[0];
+      p.tr.querySelector('.bog').textContent = m[2] + ' (' + (n + 1) + ')';
+      p.tr.querySelector('.y2').textContent = ' - ' + m[3];
+      p.tr.querySelector('.when span').textContent = '9:' + (10 + n % 50);
+      p.tr.style.top = n * ROW + 'px';
+      p.b.style.top = n * ROW + 9 + 'px';   // its middle is the row's middle, where a mark belongs
+      gluePaint(p.b, n);
+    }
+  }
+  box.addEventListener('scroll', draw, { passive: true });
+  draw();
+</script>
+</body>
+</html>

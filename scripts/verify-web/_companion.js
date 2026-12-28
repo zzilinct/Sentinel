@@ -131,4 +131,4 @@ function outlookPage() {
   return page('Mail - Outlook', `<div role="listbox" aria-label="Message list" style="width:520px">${MAIL.map(row).join('')}</div>`);
 }
 
-module.exports = { tlsServer, startSentinel, loadCompanion, workerTarget, stopWorker, pairedOptions, page, gmailPage, outlookPage, MAIL };
+module.exports = { openssl, tlsServer, startSentinel, loadCompanion, workerTarget, stopWorker, pairedOptions, page, gmailPage, outlookPage, MAIL };
