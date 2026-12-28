@@ -959,6 +959,27 @@ test('email: real mail from Google, Canva, a church or a store is never marked f
   for (const [mail, preview] of scams) assert.ok((await check(mail, preview)).overall.badge, JSON.stringify(mail).slice(0, 80));
 });
 
+test('an inbox row whose sender\'s address was not read is never called clean: partial, so neither the app nor the companion ticks it', async () => {
+  const check = (mail, preview = true) => engine.scanEmail(mail, { threats: ['scam', 'virus', 'malware'], mode: 'live', detail: 'compact', research: false, preview });
+  const honest = { subject: 'Your December statement is ready', body: 'Sign in to see your balance.' };
+  assert.equal((await check({ ...honest, fromName: 'Larkfield Credit Union', fromAddress: '' })).overall.partial, true);
+  assert.equal((await check({ ...honest, fromName: 'Larkfield Credit Union', fromAddress: 'Larkfield' })).overall.partial, true, 'a name in the address\'s place is no address');
+  assert.equal((await check({ ...honest, fromName: 'Larkfield Credit Union', fromAddress: 'news@larkfield.example' })).overall.partial, undefined, 'its address was checked');
+  assert.equal((await check({ ...honest, from: 'Larkfield Credit Union' }, false)).overall.partial, undefined, 'an opened or pasted email is not a row');
+  const warned = await check({ from: 'Rewards Desk', subject: 'You won a gift', body: 'Pay the release fee with gift cards today.' });
+  assert.ok(warned.overall.badge); assert.equal(warned.overall.partial, undefined, 'a warning stays as it was');
+});
+
+test('a site named in an inbox row without https:// is looked up as a link to it would be', async () => {
+  const { bareSites } = require('../server/lib/scan/url');
+  assert.deepEqual(bareSites('Sign in at larkfield-login.example/now, or at www.shop.example. Not me@mail.example, notes.pdf, Inc.Next, 3.50 or https://x.example/a.'),
+    ['https://larkfield-login.example/now', 'https://www.shop.example']);
+  const check = (body, preview = true) => engine.scanEmail({ fromName: 'Billing', subject: 'Your account', body }, { threats: ['scam', 'virus', 'malware'], mode: 'live', detail: 'compact', research: false, preview });
+  // On the built-in list of known scams (server/lib/scan/lists.js).
+  assert.equal((await check('Update your card now at netflix-billing-update.top to keep watching.')).overall.badge, 'red');
+  assert.equal((await check('See what is new at python.org this week.')).overall.badge, null);
+});
+
 test('inbox previews: the sender\'s name counts, and a company or agency asking for gift cards, crypto or a parcel fee is a likely scam', async () => {
   const { mailFromRow } = require('../desktop/src/watch.js')._test;
   const T = ['scam', 'virus', 'malware'];
