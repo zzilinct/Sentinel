@@ -1207,10 +1207,13 @@ function Settled($dy) {
 # In a Firefox inbox that word only takes marks away. A torn copy had the count 45 px off, or 480 where the list looks alike, and
 # scam marks stood beside other emails in every pause of the scroll until the page rested (0.4 s in one recording). The word is
 # not used as the place: an inbox that is busy goes on saying where it was (GluePage 'inbox that jams'), and there the count is
-# right. $at: where the browser has the page. Asked only once the picture has stood for 60 ms: while it moves a word can meet a
-# wrong count by chance.
+# right. $at: where the browser has the page. Asked only once the picture and the word have both stood for 60 ms: a word can meet a
+# wrong count by chance on the way, and it is the first to say that a scroll begins (every slow notch hid the marks for 0.3 s).
+$toldAt = $null; $toldOn = 0
 function Doubted($at) {
-  if (-not (Gecko) -or $url -match $search -or [Environment]::TickCount - [Glide]::Drawn -lt 60) { return }
+  $n = [Environment]::TickCount
+  if ($at -ne $script:toldAt) { $script:toldAt = $at; $script:toldOn = $n }
+  if (-not (Gecko) -or $url -match $search -or $n - $script:toldOn -lt 60 -or $n - [Glide]::Drawn -lt 60) { return }
   $off = [Math]::Abs($at - [Glide]::Total)
   if ($off -gt 10) { [Glide]::Doubt = $true } elseif ($off -le 2 -and [Glide]::Doubt) { [Glide]::Doubt = $false; if (-not [Glide]::Unsure) { Shifted 'sure' ([Glide]::Total) } }
 }
