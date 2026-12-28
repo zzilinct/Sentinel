@@ -278,8 +278,8 @@ const RULES = [
   ['nothing over the bar', (r) => r.overBar, (r) => `${r.overBar} frames, up to ${r.overBarPx} px`],
   ['a mark half under the bar is cut, not removed', (r) => r.removed, (r) => `${r.removed} frames`],
   [`a new row has its mark within ${LIMITS.arrivalMs} ms`, (r) => r.arrivals.some((a) => a > LIMITS.arrivalMs), (r) => `slowest ${ms(Math.max(...r.arrivals))}`],
-  [`a row in full view has its mark within ${LIMITS.bareMs} ms of the end of a scroll`, (r) => [...r.bare.rows, ...r.bare.scams].some((a) => a > LIMITS.bareMs), (r) => `slowest honest ${ms(Math.max(0, ...r.bare.rows))}, scam ${ms(Math.max(0, ...r.bare.scams))}`]
-  ['no tick beside a scam', (r) => r.ticked, (r) => `${r.ticked} frames`],
+  [`a row in full view has its mark within ${LIMITS.bareMs} ms of the end of a scroll`, (r) => [...r.bare.rows, ...r.bare.scams].some((a) => a > LIMITS.bareMs), (r) => `slowest honest ${ms(Math.max(0, ...r.bare.rows))}, scam ${ms(Math.max(0, ...r.bare.scams))}`],
+  ['no tick beside a scam', (r) => r.ticked, (r) => `${r.ticked} frames`]
 ];
 /** One line per page and rule: PASS, or FAIL with the movements that broke it. all: [{ page, name, r }] */
 function verdicts(all) {

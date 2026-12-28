@@ -383,7 +383,7 @@
   function tally() {
     current.forEach(function (m) {
       if (!m.k || !inView(m)) return;
-      // Neither clean nor flagged (see drawn): not a count under "No warning" either.
+      // Neither clean nor flagged (see place): not a count under "No warning" either.
       if (m.partial && !m.badge) { seenLinks.delete(m.k); return; }
       if (!m.pending) seenLinks.set(m.k, m.badge || 'clear');
       else if (!seenLinks.has(m.k)) seenLinks.set(m.k, 'pending');
@@ -394,9 +394,6 @@
   // Every mark stands at its result's own place on the page (screen place less P, see below), so a new read that finds
   // the result where it was moves nothing. A correction of a pixel or two is left alone, a small one glides, and a
   // result that is really somewhere else has its mark put there at once: never a slide across the rows between.
-  // A message whose sender's address was not seen has nothing to say for itself (engine.js partial): a warning, or no
-  // mark at all, never the tick.
-  function drawn(m) { return !(m.partial && !m.badge) && M.shows(marksLevel, m.pending ? null : m.badge); }
   function place(list, instant) {
     current = list;
     tip.classList.remove('is-on');
@@ -409,7 +406,9 @@
     // Snapshot all departures together. Interleaving a style read with each
     // removal forces layout for every row on a fast scroll.
     list.forEach(function (m, i) {
-      if (!drawn(m)) { m._cx = null; return; }
+      // A message whose sender's address was not seen (engine.js partial): a warning, or no mark at all, never the tick.
+      if (m.partial && !m.badge) { m._cx = null; return; }
+      if (!M.shows(marksLevel, m.pending ? null : m.badge)) { m._cx = null; return; }
       seen[m.k || ('#' + i)] = true;
     });
     if (document.documentElement.dataset.motion !== 'off') nodes.forEach(function (n, key) {
