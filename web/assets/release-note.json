@@ -1,12 +1,12 @@
 {
   "version": "1.23.8",
   "model": "Argus",
-  "summary": "Marks keep off the search bar, and hold on better in Firefox",
+  "summary": "Marks go under the search bar, and hold on better in Firefox",
   "groups": [
     {
       "title": "Live scanning, everywhere",
       "items": [
-        "Marks are no longer drawn over the search bar when you scroll. They go under it."
+        "Marks go under the search bar when you scroll. In our tests one lay over it for a moment in 1 of 16 rounds. Before, that happened in every round."
       ]
     },
     {
