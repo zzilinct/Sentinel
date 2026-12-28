@@ -637,6 +637,18 @@ test('rows that all went another way than the page make no bar as tall as the se
   assert.deepEqual(out, ['73 -1 139']);
 });
 
+test('the header kept from one tab is not asked about the same address in another', WINDOWS, () => {
+  const out = reader(`
+    ${fn('Another').replace('[System.Windows.Automation.Automation]::Compare($script:partsOf, $d)', '($script:partsOf -eq $d)')}
+    function Say($name) { "$name $barEl $boxEl $scrollEl $barTries $barLow" }
+    Another 'tab 1'; $barEl = 'bar'; $boxEl = 'box'; $scrollEl = 'list'; $barTries = 2; $barLow = 158
+    Another 'tab 1'; Say 'same'
+    Another $null; Say 'none'
+    Another 'tab 2'; Say 'other'`);
+  assert.deepEqual(out, ['same bar box list 2 158', 'none bar box list 2 158', 'other    0 0']);
+  assert.match(script, /if \(-not \$reuse\) \{ Another \$doc \}\n/);
+});
+
 test('the list box is guessed only in Firefox, which names no scroller', WINDOWS, () => {
   const line = script.split('\n').find((l) => l.includes('$scrollEl = Frame $firstEl'));
   assert.deepEqual(reader(`${fn('Gecko')}

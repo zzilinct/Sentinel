@@ -1042,11 +1042,21 @@ function Strip($rows, $x, $w) {
 $boxCond = New-Object System.Windows.Automation.OrCondition(
   (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::Edit)),
   (New-Object System.Windows.Automation.PropertyCondition($A::ControlTypeProperty, [System.Windows.Automation.ControlType]::ComboBox)))
-$barEl = $null; $boxEl = $null; $barTries = 0; $barAsked = 0; $barLow = 0
+$barEl = $null; $boxEl = $null; $barTries = 0; $barAsked = 0; $barLow = 0; $partsOf = $null
 # Where one of the two is now; nothing when the page has let go of it.
 function Stands($el) {
   try { if ($el) { $b = $el.Current.BoundingRectangle; if (-not [double]::IsInfinity($b.Height) -and $b.Width -ge 1 -and $b.Height -ge 1) { return $b } } } catch { }
   return $null
+}
+# The same address in another tab is another page. The header kept from the first tab still answers, from where it last stood
+# there, so the one in front was not known as the header, and where Firefox misplaces it, it "covered" a scam's result: no
+# warning until the page moved again (runs of a45fbfa, second and third tab of the same search).
+function Another($d) {
+  if (-not $d) { return }
+  $same = $false
+  try { $same = $script:partsOf -and [System.Windows.Automation.Automation]::Compare($script:partsOf, $d) } catch { }
+  if (-not $same) { $script:barEl = $null; $script:boxEl = $null; $script:scrollEl = $null; $script:barTries = 0; $script:barLow = 0 }
+  $script:partsOf = $d
 }
 function BarBottom {
   $low = [int]$r.Top; $third = $r.Top + $r.Height * 0.3
@@ -1437,6 +1447,7 @@ while ($true) {
   # browser's (a cold start, its accessibility waking up) or the reader's, which looks again every 300 ms.
   if ($noDoc) { Write-Output (@{ browser = $noDoc; docAfter = $tick - $noDocAt } | ConvertTo-Json -Compress) }
   $noDoc = ''
+  if (-not $reuse) { Another $doc }
   $pageUrl = $url
   # The flagged page: another site in its window means it was left. Until then, about once a second for two minutes,
   # whether it has a password box or a box labelled for a card number (a sign-in form often appears after a moment).
