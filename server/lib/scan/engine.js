@@ -429,6 +429,11 @@ async function scanEmail(mail, opts = {}) {
     ...linkVerdicts.flatMap((v) => (v.ok ? v.coverage.missing : [])).flatMap((g) => (!g.byDesign ? [g]
       : analysis.links.length ? [{ ...g, text: 'the pages its links lead to, because Sentinel does not open sites from this computer' }] : []))];
 
+  // A row in a message list with nothing against it is not a clean message when its sender's address could not be read
+  // or checked: most scams show only there. The app and the companion both go by this, and draw no tick (1.23.8 put one
+  // beside listed scam mail, whose row gave the app a name and no address).
+  const partial = opts.preview === true && !worst.badge && (incomplete || !analysis.sender.domain);
+
   if (opts.record && opts.userId) record(opts.userId, 'email',`${analysis.sender.address || 'unknown sender'}: ${String(mail.subject || '').slice(0, 80)}`, opts.mode || 'manual', shown);
 
   return {
@@ -437,7 +442,7 @@ async function scanEmail(mail, opts = {}) {
     mode: opts.mode || 'manual',
     sender: analysis.sender,
     threats: shown,
-    overall: { level: worst.level, badge: worst.badge, label: (incomplete || missingNames) && !worst.badge ? 'Scan incomplete' : worst.label },
+    overall: { level: worst.level, badge: worst.badge, label: (incomplete || missingNames) && !worst.badge ? 'Scan incomplete' : worst.label, ...(partial ? { partial } : {}) },
     coverage: coverage(gaps, { checked: linkVerdicts.length - failedLinks, failed: failedLinks, linksTruncated: analysis.linksTruncated,
       attachmentsChecked: analysis.attachmentsChecked, attachmentsTruncated: analysis.attachmentsTruncated,
       attachmentNamesShortened: analysis.attachmentNamesShortened, attachmentLimit: ATTACHMENT_LIMIT, attachmentNameLimit: NAME_LIMIT }),

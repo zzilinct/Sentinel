@@ -7,14 +7,14 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { readFrame, learn, judge, verdicts, main, png, unpng, PAGES, CELLS, LIMITS } = require('../scripts/glue-check');
+const { readFrame, learn, owing, silent, judge, verdicts, main, png, unpng, PAGES, CELLS, LIMITS } = require('../scripts/glue-check');
 
 const W = 560, H = 500, BAR = 64, STEP = 16;
 const page = PAGES.inbox;
 const scam = (n) => n % 7 === 1 || n % 7 === 4;
 
 /** One picture: a list of 40 px rows scrolled by `at`, its marks drawn by draw(n, y) -> y, or null for no mark. */
-function picture(at, draw = (n, y) => y, { clip = true } = {}) {
+function picture(at, draw = (n, y) => y, { clip = true, tile = scam } = {}) {
   const px = Buffer.alloc(W * H * 4, 255);
   const box = (x, y0, w, h, c, top = 0) => { for (let y = Math.max(top, y0); y < Math.min(H, y0 + h); y++) for (let i = x; i < x + w; i++) { const o = (y * W + i) * 4; px[o] = c[2]; px[o + 1] = c[1]; px[o + 2] = c[0]; } };
   for (let n = 0; n < 200; n++) {
@@ -23,7 +23,7 @@ function picture(at, draw = (n, y) => y, { clip = true } = {}) {
     [Math.floor(n / 36) % 6, Math.floor(n / 6) % 6, n % 6].forEach((c, k) => box(page.blocks + k * 8, mid - 11, 8, 22, CELLS[c], BAR));
     const y = draw(n, mid);
     if (y === null) continue;
-    if (scam(n)) box(531, y - 11, 22, 22, [19, 22, 26], clip ? BAR : 0); else box(534, y - 8, 16, 16, [47, 143, 99], clip ? BAR : 0);
+    if (tile(n)) box(531, y - 11, 22, 22, [19, 22, 26], clip ? BAR : 0); else box(534, y - 8, 16, 16, [47, 143, 99], clip ? BAR : 0);
   }
   box(48, 0, 8, BAR, [0, 255, 255]); box(48, H - 4, 8, 4, [255, 0, 255]);
   return px;
@@ -118,11 +118,27 @@ test('a row in full view without its mark for a second after a scroll has ended 
   assert.deepEqual([...run().bare.scams, ...run().bare.rows].filter(Boolean), []);
 });
 
+test('an inbox where only warnings are drawn is judged by its scams, and a tick beside a scam its list cannot tell fails', () => {
+  // Every 25 rows the messages come round again; the app warns of messages 1 and 4 here.
+  const bad = (n) => n % 25 === 1 || n % 25 === 4;
+  const judged = (draw) => {
+    const read = (i) => readFrame(picture(where(i), (n, y) => draw(n, y, i), { tile: bad }), W, H, page);
+    const stills = [0, 200, 400, 600].map((at) => readFrame(picture(at, (n, y) => draw(n, y, 59), { tile: bad }), W, H, page));
+    const { kinds, rest } = learn(stills), owed = owing(stills, kinds);
+    return judge(Array.from({ length: 60 }, (_, i) => ({ i, t: i * STEP, f: read(i) })), 60 * STEP + 1000, kinds, rest, undefined, owed, silent);
+  };
+  const r = judged((n, y) => (bad(n) ? y : null));
+  assert.deepEqual([r.missingMs, r.never, r.ticked, r.wrong], [0, 0, 0, 0], 'honest rows without a mark are not missing one');
+  assert.ok(judged((n, y, i) => (bad(n) && !(i > 6 && i < 50) ? y : null)).missingMs > LIMITS.missingMs, 'a warning that goes away still is');
+  assert.equal(silent(24), true);
+  assert.ok(judged((n, y) => (bad(n) || n === 24 ? y : null)).ticked > 0);
+});
+
 test('a recording that proves nothing is a failure, not a pass', () => {
   assert.equal(judge([{ i: 0, t: 0, f: null }], 100, new Map(), {}).problem, 'the page was never seen');
   const still = [0, 1].map((i) => ({ i, t: i * STEP, f: readFrame(picture(0), W, H, page) }));
   assert.equal(judge(still, 100, new Map(), {}).problem, 'the page did not move');
-  assert.deepEqual(failed(run(() => null)), [0, 1, 2, 3, 4, 5, 6, 7, 8], 'no marks at all: nothing passes');
+  assert.deepEqual(failed(run(() => null)), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 'no marks at all: nothing passes');
 });
 
 test('a recording on disk is judged end to end, with its contact sheet', (t) => {
@@ -135,10 +151,10 @@ test('a recording on disk is judged end to end, with its contact sheet', (t) => 
       fs.writeFileSync(path.join(dir, `${name}.json`), '\ufeff' + JSON.stringify({ page: 'inbox', name, w: W, h: H, seen: pics.map((_, i) => [i * STEP, i]).concat([[60 * STEP + 1000, 59]]) }));
       fs.writeFileSync(path.join(dir, `${name}.bgra.gz`), zlib.gzipSync(Buffer.concat(pics), { level: 1 }));
     };
-    save('good', record());
+    save('good', record((n, y) => (silent(n) ? null : y)));
     main(dir, dir);
     assert.ok(!said.join('\n').includes('FAIL'), said.join('\n'));
-    save('bad', record((n, y, i) => (i > 10 && i < 30 ? y + 9 : y)));
+    save('bad', record((n, y, i) => (silent(n) ? null : i > 10 && i < 30 ? y + 9 : y)));
     process.exitCode = code;
     main(dir, dir);
     assert.equal(process.exitCode, 1);

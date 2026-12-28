@@ -959,6 +959,17 @@ test('email: real mail from Google, Canva, a church or a store is never marked f
   for (const [mail, preview] of scams) assert.ok((await check(mail, preview)).overall.badge, JSON.stringify(mail).slice(0, 80));
 });
 
+test('an inbox row whose sender\'s address was not read is never called clean: partial, so neither the app nor the companion ticks it', async () => {
+  const check = (mail, preview = true) => engine.scanEmail(mail, { threats: ['scam', 'virus', 'malware'], mode: 'live', detail: 'compact', research: false, preview });
+  const honest = { subject: 'Your December statement is ready', body: 'Sign in to see your balance.' };
+  assert.equal((await check({ ...honest, fromName: 'Larkfield Credit Union', fromAddress: '' })).overall.partial, true);
+  assert.equal((await check({ ...honest, fromName: 'Larkfield Credit Union', fromAddress: 'Larkfield' })).overall.partial, true, 'a name in the address\'s place is no address');
+  assert.equal((await check({ ...honest, fromName: 'Larkfield Credit Union', fromAddress: 'news@larkfield.example' })).overall.partial, undefined, 'its address was checked');
+  assert.equal((await check({ ...honest, from: 'Larkfield Credit Union' }, false)).overall.partial, undefined, 'an opened or pasted email is not a row');
+  const warned = await check({ from: 'Rewards Desk', subject: 'You won a gift', body: 'Pay the release fee with gift cards today.' });
+  assert.ok(warned.overall.badge); assert.equal(warned.overall.partial, undefined, 'a warning stays as it was');
+});
+
 test('inbox previews: the sender\'s name counts, and a company or agency asking for gift cards, crypto or a parcel fee is a likely scam', async () => {
   const { mailFromRow } = require('../desktop/src/watch.js')._test;
   const T = ['scam', 'virus', 'malware'];

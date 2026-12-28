@@ -383,6 +383,8 @@
   function tally() {
     current.forEach(function (m) {
       if (!m.k || !inView(m)) return;
+      // Neither clean nor flagged (see place): not a count under "No warning" either.
+      if (m.partial && !m.badge) { seenLinks.delete(m.k); return; }
       if (!m.pending) seenLinks.set(m.k, m.badge || 'clear');
       else if (!seenLinks.has(m.k)) seenLinks.set(m.k, 'pending');
     });
@@ -404,6 +406,8 @@
     // Snapshot all departures together. Interleaving a style read with each
     // removal forces layout for every row on a fast scroll.
     list.forEach(function (m, i) {
+      // A message whose sender's address was not seen (engine.js partial): a warning, or no mark at all, never the tick.
+      if (m.partial && !m.badge) { m._cx = null; return; }
       if (!M.shows(marksLevel, m.pending ? null : m.badge)) { m._cx = null; return; }
       seen[m.k || ('#' + i)] = true;
     });
