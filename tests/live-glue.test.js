@@ -600,6 +600,29 @@ test('a jump that falls into a read of resting results is left to the follower t
   assert.deepEqual(out, ['jumped during it []', 'jumped just before it []', 'stood [100]', 'moved and seen [656]', 'on the way [656]']);
 });
 
+test('in Firefox the word of the browser settles a results page the pixels have lost, once both have stood', WINDOWS, () => {
+  const out = reader(`
+    ${fn('Gecko')}${fn('Settled')}
+    $search = 'results'; $mail = 'mail'; $readP = -200; $now = [Environment]::TickCount
+    function Case($name, $browser, $page, $total, $moved, $drawn, $wheel) {
+      $script:fname = $browser; $script:url = $page; [Glide]::Right($total); [Glide]::Drawn = $now - $drawn; $script:lastMoveAt = $now - $moved
+      [Wheel].GetField('LastWheel').SetValue($null, $now - $wheel)
+      "$name $(Settled 30)"
+    }
+    Case 'counted short' 'firefox' 'results' -140 160 160 300
+    Case 'the same place' 'firefox' 'results' -169 160 160 300
+    Case 'the word is new' 'firefox' 'results' -140 20 160 300
+    Case 'the picture is new' 'firefox' 'results' -140 160 20 300
+    Case 'the wheel just turned' 'firefox' 'results' -140 160 160 60
+    Case 'Edge' 'msedge' 'results' -140 160 160 300
+    Case 'an inbox' 'firefox' 'mail' -140 160 160 300
+    [Glide].GetField('lost', [Reflection.BindingFlags]'NonPublic,Static').SetValue($null, $true)
+    $lost = [Glide]::Unsure; $script:url = 'results'; [Glide]::Drawn = $now - 160
+    "lost $lost $(Settled 60)"`);
+  assert.deepEqual(out, ['counted short True', 'the same place False', 'the word is new False', 'the picture is new False', 'the wheel just turned False', 'Edge False', 'an inbox False', 'lost True True']);
+  assert.match(script, /if \(Settled \$dy\) \{ \[Glide\]::Right\(\$readP \+ \$dy\); Shifted 'settle' \}/);
+});
+
 test('the list box is guessed only in Firefox, which names no scroller', WINDOWS, () => {
   const line = script.split('\n').find((l) => l.includes('$scrollEl = Frame $firstEl'));
   assert.deepEqual(reader(`${fn('Gecko')}

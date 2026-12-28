@@ -1150,6 +1150,15 @@ function Jumped($dy) {
   if ($script:pageStep -gt 0 -and [Math]::Abs([Math]::Abs($went) - $script:pageStep) -le 2) { return $true }
   return [bool]($script:farEnds -and ([Math]::Abs($dy - $script:farEnds[0]) -le 2 -or [Math]::Abs($dy + $script:farEnds[1]) -le 2))
 }
+# In Firefox the browser's word of where its results are is never behind the picture: at 84 stops it last changed 21 ms after
+# the page stood, at most, and mostly before (Edge's trails by up to 516 ms). So where the pixels have lost the page, or count
+# it elsewhere, that word settles it once neither it nor the picture has changed for 150 ms. Left to the read at rest, every
+# mark was gone or a row off for 1 to 2.4 s after a stop, a scam's warning too (8 of 24 runs).
+function Settled($dy) {
+  if (-not (Gecko) -or $url -notmatch $search -or (-not [Glide]::Unsure -and [Math]::Abs($script:readP + $dy - [Glide]::Total) -le 2)) { return $false }
+  $n = [Environment]::TickCount
+  return $n - $script:lastMoveAt -ge 150 -and $n - [Glide]::Drawn -ge 150 -and $n - [Wheel]::LastWheel -ge 250
+}
 # Whether what was read ahead is running out: less than half a screen of it is left the way the page goes. The next read
 # then need not wait its quarter of a second: in runs 51690973400 and 51690985691 one came 220 px into a burst of 1200,
 # and the last rows waited half a second for the one after. It only ever brings a read forward. Holding the first one back
@@ -1295,6 +1304,7 @@ while ($true) {
           if ([Glide]::Word -ne $readP + $dy -or [Glide]::OneJump) {
             if (Jumped $dy) { [Glide]::Right($readP + $dy); Shifted 'sure' }
           }
+          if (Settled $dy) { [Glide]::Right($readP + $dy); Shifted 'settle' }
           # The page has moved and new rows have come in: read them now, so they get their marks on the way. The marks on
           # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most,
           # or half of it while what was read ahead runs out.
