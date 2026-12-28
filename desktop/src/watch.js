@@ -2636,8 +2636,10 @@ async function onHover(h) {
  * One inbox row as the inbox shows it: "unread, PayPal, Your account is limited, 3:45 PM, Dear customer...".
  * The first short part is usually the sender, the next the subject, and what follows is the body.
  * A row with no such label is read as its cells' words with nothing between them ("PayPal Your account is limited - Dear
- * customer..."): where the sender ends cannot be told, so the words up to the dash or the time are the subject, which the
- * brand checks read too. Until 1.23.8 all of it was taken for the sender's name and cut at 120 characters.
+ * customer..."): where the sender ends cannot be told, so the words up to the dash or the time are both the name and the
+ * subject, and the whole row is the body: nothing said across a guessed border goes unseen. Until 1.23.8 all of it was
+ * taken for the sender's name and cut at 120 characters.
+ * Only ever a displayed name (fromName), whatever it looks like: a sender chooses it, and the list shows no address.
  */
 function mailFromRow(text) {
   const parts = String(text).split(/,\s+/).map((p) => p.trim()).filter((p) => p && !/^(unread|read|starred|important|has attachment|flagged|pinned)$/i.test(p));
@@ -2647,12 +2649,11 @@ function mailFromRow(text) {
   if (!labelled) {
     const all = parts.join(', ');
     const cut = /\s[-\u2013\u2014]\s|\s\d{1,2}:\d\d(?:\s?[AP]M)?\s/i.exec(all);
-    const [end, next] = cut && cut.index <= 300 ? [cut.index, cut.index + cut[0].length] : [300, 300];
-    return { from: '', fromName: '', subject: all.slice(0, end), body: all.slice(next, next + 1500) };
+    const head = all.slice(0, cut && cut.index <= 300 ? cut.index : 300);
+    return { fromName: head.slice(0, 120), subject: head, body: all.slice(0, 1500) };
   }
-  const from = (parts[0] || '').slice(0, 120);
   const subject = (parts[1] || '').slice(0, 300);
-  return { from, fromName: from, subject, body: parts.slice(2).join(' ').slice(0, 1500) };
+  return { fromName: (parts[0] || '').slice(0, 120), subject, body: parts.slice(2).join(' ').slice(0, 1500) };
 }
 
 const rowKey = (text) => `mail:${require('crypto').createHash('sha1').update(String(text)).digest('hex').slice(0, 20)}`;
