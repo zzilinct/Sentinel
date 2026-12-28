@@ -970,6 +970,16 @@ test('an inbox row whose sender\'s address was not read is never called clean: p
   assert.ok(warned.overall.badge); assert.equal(warned.overall.partial, undefined, 'a warning stays as it was');
 });
 
+test('a site named in an inbox row without https:// is looked up as a link to it would be', async () => {
+  const { bareSites } = require('../server/lib/scan/url');
+  assert.deepEqual(bareSites('Sign in at larkfield-login.example/now, or at www.shop.example. Not me@mail.example, notes.pdf, Inc.Next, 3.50 or https://x.example/a.'),
+    ['https://larkfield-login.example/now', 'https://www.shop.example']);
+  const check = (body, preview = true) => engine.scanEmail({ fromName: 'Billing', subject: 'Your account', body }, { threats: ['scam', 'virus', 'malware'], mode: 'live', detail: 'compact', research: false, preview });
+  // On the built-in list of known scams (server/lib/scan/lists.js).
+  assert.equal((await check('Update your card now at netflix-billing-update.top to keep watching.')).overall.badge, 'red');
+  assert.equal((await check('See what is new at python.org this week.')).overall.badge, null);
+});
+
 test('inbox previews: the sender\'s name counts, and a company or agency asking for gift cards, crypto or a parcel fee is a likely scam', async () => {
   const { mailFromRow } = require('../desktop/src/watch.js')._test;
   const T = ['scam', 'virus', 'malware'];
