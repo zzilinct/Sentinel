@@ -380,7 +380,7 @@ public class Glide {
     // Not by where the browser says it ends: a bar of 73 was let go, and a mark lay on it (7 pictures in run 52168454346).
     int most = Math.Max(Math.Max(bottom, stays), atY + tall);
     if (bar > most - atY) { bar = most - atY; less = 0; if (whole > most) whole = most > atY ? most : -1; }
-    Calm();
+    if (bottom <= atY) Calm();
     SayTop(was);
   }
   // Told by the browser in the middle of the page, where no bar at the top can be: Firefox says it of one that sticks. So it
@@ -414,7 +414,9 @@ public class Glide {
   // has gone its whole height; once the page stands, the marks are cut at what is left of it, and no lower.
   static void LetUp() {
     int now = Environment.TickCount, left = 0;
-    bool late = lowAt != 0 && now - lowAt >= LATE;
+    // Not while the copies cannot say where the bar ends (told -1): a header that had just stuck was last told as the 10 px it
+    // had on its way, and marks lay on it (6 pictures of run 52193533529). The read at rest says it soon.
+    bool late = lowAt != 0 && now - lowAt >= LATE && told >= 0;
     // A wheel up that moved nothing, or the page put right: it stands where the browser last said, bar and all. Let go whole,
     // the marks lay on a bar in full view at the next step (3 pictures of run 52168471321).
     if (stays > atY && LastMove == restMove) left = headEnd;
@@ -581,7 +583,10 @@ public class Glide {
         if (i - last > 40) break;   // far below the last: something on the page, not the bar
         last = i; edge = i + 1 - up;
       }
-      return Torn(a, b, moved, edge) ? -1 : edge;
+      // All the way down to where the search ends: no bar, but a torn copy, whose upper part is of another picture and has gone
+      // another way. A bar of 73 was 185 and 190 that way in the last pictures of a scroll, and the scam's result under it had no
+      // mark for 2.6 s (runs 52190260961 and 52193519535).
+      return edge >= third - 8 || Torn(a, b, moved, edge) ? -1 : edge;
     }
     int first = 0; while (first < n && Math.Abs(b[first] - a[first]) <= near) first++;
     if (first >= third || Stood(a, b, first, near)) return -1;
