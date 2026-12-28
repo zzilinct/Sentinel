@@ -472,3 +472,20 @@ test('the settings sub-line never prints "undefined", whatever the account holds
   assert.equal(Say.who({ plan: { name: 'Free' } }), 'Free plan');
   assert.equal(Say.who(null), 'Signed in');
 });
+
+test('no email leaves Firefox before the person allowed it there, whatever the synced setting says', async () => {
+  for (const [scheme, data, want] of [['moz-extension', [], false], ['moz-extension', ['personalCommunications'], true], ['chrome-extension', undefined, true]]) {
+    const w = worker();
+    await w.ctx.recalled;
+    const ext = w.ctx.chrome;
+    ext.runtime.getURL = (p) => `${scheme}://me/${p}`;
+    ext.runtime.getManifest = () => ({ version: '1', content_scripts: [{ js: ['src/content/mail.js'], matches: ['https://mail.google.com/*'] }] });
+    ext.permissions.getAll = async () => ({ origins: [], permissions: [], data_collection: data });
+    const get = ext.storage.sync.get;
+    ext.storage.sync.get = async (k) => ({ ...(await get(k)), emailProtection: true });
+    vm.runInContext('account.plan.features.emailLive = true', w.ctx);
+    const res = await w.ctx.handlers['live-email']({ emails: [{ key: 'a', subject: 'Hello' }] }, { id: 'me', url: 'https://mail.google.com/mail/u/0/', tab: { id: 7, active: true, url: 'https://mail.google.com/mail/u/0/' } });
+    assert.equal(w.asked.some((u) => u.includes('/live/email')), want, `${scheme} ${data}: ${JSON.stringify(res)}`);
+    if (!want) assert.equal(res.locked, 'disabled');
+  }
+});
