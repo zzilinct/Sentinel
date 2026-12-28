@@ -176,6 +176,7 @@ function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
     Start-Sleep 1
   }
   if ($n) { Say "${page}: $browser had its window $n s later than usual" | Out-Null }
+  if ($p -and $browser -eq 'firefox' -and -not $script:ffAt) { $script:ffAt = Get-Date }
   if ($p) { [K]::ShowWindow($p.MainWindowHandle, 3) | Out-Null; [K]::SetForegroundWindow($p.MainWindowHandle) | Out-Null }
   [K]::Tap(0x11); [K]::SetCursorPos(300, 420) | Out-Null
   Start-Sleep 10
@@ -225,6 +226,11 @@ $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Fo
 @('user_pref("browser.aboutwelcome.enabled", false);', 'user_pref("trailhead.firstrun.didSeeAboutWelcome", true);', 'user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);',
   'user_pref("browser.startup.homepage_override.mstone", "ignore");', 'user_pref("browser.shell.checkDefaultBrowser", false);', 'user_pref("browser.termsofuse.prompt.enabled", false);',
   'user_pref("termsofuse.acceptedDate", "1735689600000");', 'user_pref("termsofuse.acceptedVersion", 999);', 'user_pref("dom.security.https_first", false);') | Set-Content -Path (Join-Path $ffGlue 'user.js') -Encoding ascii
+# Firefox does work of its own a minute after its window is up, and answers the reader late or, with Windows busy too, not
+# for seconds (14.4 s at worst in 70 runs). A minute of scrolling on purpose, which is told and never fails the run; the
+# recordings that count begin 90 s after the window. A block of 2 s or more in them has a line of its own (glue-check.js).
+GluePage 'results, first minute, Firefox' 'http://www.google.test/search/?q=library&bar=sticky' @('slow notches', 'slow notches up', 'slow notches', 'slow notches up', 'turn mid scroll') 'firefox'
+if ($ffAt) { $left = 90 - ((Get-Date) - $ffAt).TotalSeconds; if ($left -gt 0) { Start-Sleep ([int][Math]::Ceiling($left)) }; Say "Firefox's window has been up for $([int]((Get-Date) - $ffAt).TotalSeconds) s or more" | Out-Null }
 GluePage 'results, sticky bar, Firefox' 'http://www.google.test/search/?q=library&bar=sticky' $wheel 'firefox' $true
 GluePage 'results, hiding bar, Firefox' 'http://www.google.test/search/?q=library&bar=hide' $wheel 'firefox'
 GluePage 'inbox, Firefox' 'http://127.0.0.1:47900/mail/glue.html' $wheel 'firefox'
