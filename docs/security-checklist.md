@@ -236,7 +236,7 @@ Everything else checked passes; the details follow.
 | X9 | `web_accessible_resources` is the minimum | CR-WAR | pass with note (left) | `use_dynamic_url` would stop pages detecting the companion, but the block page is reached by a browser redirect to its static path; changing it needs both browsers proven on CI first |
 | X10 | Host permissions are what the features use | CR-SEC, FF | pass with note | `<all_urls>` is needed for live masks on any page and is declared |
 | X11 | Password protection keeps only salted hashes, never the password | FF (data handling) | pass | `background.js` `pw-learn` |
-| X12 | Firefox build has a data collection disclosure | FF | pass | `scripts/build-extension.js` writes `data_collection_permissions: { required: ['browsingActivity', 'websiteContent'], optional: ['personalCommunications'] }` into the Firefox manifest; email is asked for when email protection is switched on, and the worker sends none without it (`extension/src/lib/store.js`). Mozilla's linter runs on the package in `.github/workflows/test.yml` |
+| X12 | Firefox build has a data collection disclosure | FF | pass | `scripts/firefox-manifest.js` writes `data_collection_permissions: { required: ['browsingActivity', 'websiteContent'], optional: ['personalCommunications'] }` into the Firefox manifest; email is asked for when email protection is switched on, and the worker sends none without it (`extension/src/lib/store.js`). Mozilla's linter runs on the package in `.github/workflows/test.yml` |
 
 ## 9. CI and supply chain
 
