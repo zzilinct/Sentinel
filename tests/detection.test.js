@@ -1190,7 +1190,7 @@ test('a threat of losing something within hours: a yellow from the words alone, 
   ];
   assert.ok(honestRows.length >= 60);
   for (const m of [...honestRows, ...legit]) for (const v of await Promise.all(ways(m))) {
-    assert.equal(check(v, 'E35').status, 'pass', m.name);
+    assert.equal(check(v, 'E35'), undefined, m.name);   // compact: only what was found is listed
     assert.equal(v.overall.badge, null, m.name);
   }
   for (const m of scamRows) {
