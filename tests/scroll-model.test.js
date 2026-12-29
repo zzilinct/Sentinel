@@ -76,6 +76,40 @@ test('Firefox shows the first notch of a scroll late: the marks do not leave bef
   assert.ok(ahead <= 16, `${ahead.toFixed(0)} px ahead (25 to 60 in runs 52034895320 and 52029110534)`);
 });
 
+// Scrolls of the real Firefox, as recorded on GitHub's desktop: when the wheel turned and how many notches, when the follower
+// looked, when each picture was shown and how far the page was then. Every single notch of the first eight runs of a set of
+// sixteen, and the slow notches and the scrolls after a rest of its first two.
+const recorded = require('./firefox-scrolls.json');
+const last = (r) => r.shown[r.shown.length - 1], notch = (r) => last(r)[1] / r.turns.reduce((n, t) => n + t[1], 0);
+/** The marks of a freshly started app over a recorded scroll: how far ahead of the page they are in each of its pictures. */
+function over(r) {
+  const page = (t) => (r.shown.filter((p) => p[0] <= t).pop() || [0, 0])[1], m = ScrollModel({ browser: 'firefox' }), ahead = [];
+  const due = [...r.turns.map(([t, n]) => [t + 3, () => m.wheel(t, n * notch(r))]), ...r.looks.map((t) => [t + 5, () => m.sample(t, page(t))])].sort((a, b) => a[0] - b[0]);
+  for (let t = 0; t <= last(r)[0]; t += FRAME) {
+    while (due.length && due[0][0] <= t) due.shift()[1]();
+    const drawn = m.at(t);
+    for (const p of r.shown) if (p[0] >= t && p[0] < t + FRAME) ahead.push((drawn - p[1]) * Math.sign(r.turns[0][1]));
+  }
+  return ahead;
+}
+const ranked = (a) => a.sort((x, y) => x - y);
+
+test('Firefox as recorded: the stand-in the other tests use scrolls as it does', () => {
+  const off = recorded.map((r) => { const page = firefox(r.turns.map((t) => t[0]), notch(r) * r.turns[0][1], 36); return middle(ranked(r.shown.map((p) => Math.abs(page(p[0]) - p[1])))); });
+  assert.ok(Math.max(...off) <= 3, `${off.join(' ')} px off in the middle case of each`);
+});
+
+test('Firefox as recorded: it eases in from rest too, and the marks stay with its page', () => {
+  const off = middle(ranked(recorded.map((r) => middle(ranked(over(r).map(Math.abs))))));
+  assert.ok(off <= 2.8, `${off.toFixed(1)} px off in the middle case`);
+});
+
+test('Firefox as recorded: the first scroll of all begins with the page, neither before it nor after', () => {
+  const starts = recorded.filter((r) => r.name === 'one notch').map((r) => over(r).slice(0, 3).reduce((a, e) => a + e / 3, 0));
+  const off = middle(ranked(starts));
+  assert.ok(starts.length >= 20 && Math.abs(off) <= 3.2, `${off.toFixed(1)} px ahead in its first three pictures`);
+});
+
 test('an inbox that Firefox scrolls too fast to say which row is which has no marks until it slows down', () => {
   const during = (browser, row, apart, n = 8) => {
     const o = overlaySandbox(), seen = [];
@@ -153,7 +187,7 @@ test('the overlay follows each browser on its own curve', () => {
     o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }], ends: '11' });
     return o.run(last, (t) => { if (t === 16) o.send('overlay:wheel', { delta: -120, t }); }).pop();
   };
-  // As far into a notch of 100 px, which Firefox shows 38 ms later: it is off at once, Chromium eases in.
+  // As far into a notch of 100 px, which Firefox shows 38 ms later: it eases in less than Chromium.
   assert.ok(at('firefox') < at('msedge') - 10, `${at('firefox')} and ${at('msedge')}`);
   assert.equal(at('librewolf'), at('firefox'));
   assert.equal(at('firefox', 'msedge'), at('msedge'));
@@ -167,7 +201,7 @@ test('Firefox without smooth scrolling: the time to its first notch is learned, 
   assert.equal(m.state().jumps, true);
   m.jump(0); m.wheel(1e5, -114);
   // 30 ms, and at most a picture and a look at it more.
-  assert.ok(m.state().delay >= 30 && m.state().delay <= 63, `${m.state().delay} ms, 70 when nothing was learned`);
+  assert.ok(m.state().delay >= 30 && m.state().delay <= 58, `${m.state().delay} ms, 60 when nothing was learned`);
   const pace = (apart) => { const q = ScrollModel({ browser: 'firefox', jumps: true }); let most = 0; for (let t = 0; t < 1200; t += 16) { for (const n of every(5, apart)) if (n >= t && n < t + 16) q.wheel(n, -114); q.at(t); most = Math.max(most, q.pace(t)); } return most; };
   assert.ok(pace(200) < 1.5, `${pace(200)} px a ms`);
   assert.ok(pace(35) > 1.5, 'a fast burst is still fast');

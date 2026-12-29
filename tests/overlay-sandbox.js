@@ -107,7 +107,7 @@ function firefox(notches, px, late) {
     turns = [turns[1], turns[2], t];
     const from = on ? spot(was, t) : was ? was.to : 0, to = (was ? was.to : 0) + px;
     const v = on ? (spot(was, t + 0.5) - spot(was, t - 0.5)) : 0, slope = v * d / (to - from), size = Math.hypot(1, slope);
-    legs.push({ t, from, to, d, x1: v ? 0.25 / size : 0, y1: v ? 0.25 * slope / size : 0 });
+    legs.push({ t, from, to, d, x1: 0.25 / size, y1: 0.25 * slope / size });
   }
   return (t) => { const s = legs.filter((l) => l.t <= t).pop(); return s ? Math.round(spot(s, t)) : 0; };
 }

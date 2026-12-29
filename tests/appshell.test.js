@@ -26,7 +26,7 @@ test('a signed-in /app carries the greeting with the name, the box and the confi
   assert.match(view, /<form class="scanbox" data-quick action="\/app\/check" method="get">[\s\S]*<nav class="quick"/);
   // What is drawn before the stylesheets arrive must already be styled: the page's inline styles hold the first view's rules.
   const style = body.slice(body.indexOf('<style'), body.indexOf('</style>'));
-  for (const rule of ['.page-title{', '.scanbox{', '.verify-bar{', '.greet > span{', '.lux-rule{', '.guard{', '.quick{']) assert.ok(style.includes(rule), `${rule} is in the inline styles`);
+  for (const rule of ['.page-title{', '.scanbox{', '.verify-bar{', '.greet > span{', '.lux-rule{', '.guard{', '.quick{', '\n.view{', '[data-tab="home"] > .view > .page-title{', '\n.lux-mask img{', '\n.m3{']) assert.ok(style.includes(rule), `${rule} is in the inline styles`);
   assert.equal(head['Cache-Control'], 'private, no-store', 'a page that holds a name is never shared');
   assert.match(head.Vary, /Cookie/);
 });

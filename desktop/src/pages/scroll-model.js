@@ -20,12 +20,13 @@
   // down to 100 ms from 480 px; a new notch re-aims it from where it is, at the speed it has.
   var X1 = 0.42, X2 = 0.58;
   function duration(px) { return Math.min(12, Math.max(6, 14 - Math.abs(px) / 60)) / 60 * 1000; }
-  // Firefox's (layout/generic/ScrollAnimationBezierPhysics.cpp, with the preferences it comes with): off at once and slowly
-  // to its end; as long as twice the notches are apart, over the last three, 50 to 200 ms; a new notch starts it afresh from
-  // where it is, at the speed it has.
-  // late: a page that stood shows its first notch this long after the wheel turned, by the copies: 64 to 76 ms in eight of ten
-  // scrolls of nine runs (108 scrolls; Edge 27 to 56). Taken for 32, the marks were 25 to 60 px ahead of the page at its start.
-  var FIREFOX = { least: 50, most: 200, start: 0.25, end: 0.6, late: 70 };
+  // Firefox's (layout/generic/ScrollAnimationBezierPhysics.cpp, with the preferences it comes with): it eases in, from rest
+  // too, and goes slowly to its end; as long as twice the notches are apart, over the last three, 50 to 200 ms; a new notch
+  // starts it afresh from where it is, at the speed it has.
+  // late: how long after the wheel turned the copies show a page that stood begin this curve: 52 to 69 ms in eight of ten
+  // scrolls of sixteen runs. (Drawn off at full speed from rest, as until 1.23.11, the marks ran ahead of its first pictures
+  // and were behind by its last.)
+  var FIREFOX = { least: 50, most: 200, start: 0.25, end: 0.6, late: 60 };
   function geckos(name) { return name === 'firefox' || name === 'librewolf'; }
   function bezier(X1, y1, X2, x) {
     if (x <= 0) return 0;
@@ -149,7 +150,7 @@
       if (!on || !turns) turns = [t - gap, t - 2 * gap, t - 3 * gap];
       var long = Math.min(F.most, Math.max(F.least, Math.floor((t - turns[2]) / 3) * 2)), slope = v * long / px, norm = Math.sqrt(1 + slope * slope);
       turns = [t, turns[0], turns[1]];
-      return { ms: long, x1: v ? F.start / norm : 0, y1: v ? F.start * slope / norm : 0, x2: F.end };
+      return { ms: long, x1: F.start / norm, y1: F.start * slope / norm, x2: F.end };
     }
 
     var me = {

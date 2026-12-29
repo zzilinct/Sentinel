@@ -76,7 +76,9 @@ const inputs = (base, html) => [...sheets(base, html).map((s) => s.file), ...hea
 
 /** The class, id and element names a page's markup and its early scripts can put on the first view. */
 function namesOf(base, html) {
-  const names = { classes: new Set(), ids: new Set(), tags: new Set(['html', 'body']) };
+  // Three the page's own file does not hold: `view`, which appshell.js puts around the Overview's first view, and the mask
+  // and its picture, which app-lux.js puts beside the greeting before the stylesheets land.
+  const names = { classes: new Set(['view', 'lux-mask', 'm3']), ids: new Set(), tags: new Set(['html', 'body', 'img']) };
   for (const m of html.matchAll(/<([a-zA-Z][\w-]*)/g)) names.tags.add(m[1].toLowerCase());
   for (const m of html.matchAll(/\sclass="([^"]*)"/g)) m[1].split(/\s+/).filter(Boolean).forEach((c) => names.classes.add(c));
   for (const m of html.matchAll(/\sid="([^"]*)"/g)) names.ids.add(m[1]);
