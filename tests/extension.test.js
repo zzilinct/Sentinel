@@ -579,3 +579,38 @@ test('Firefox: email is sent only once the person allowed it, asked for by the s
   await chrome.flip(true);
   assert.deepEqual([chrome.asked.length, chrome.shown(), chrome.box.emailProtection, await chrome.may()], [0, true, true, true], 'no such question in Chrome');
 });
+
+/** The names mail.js reads in one row, and its mark, answered by the real scanner. chips: [selector it answers to, attributes]. */
+async function rowFiles(hostname, chips) {
+  const engine = require('../server/lib/scan/engine');
+  const gmail = hostname === 'mail.google.com';
+  const made = chips.map(([is, attrs]) => ({ is, el: mailEl(attrs) }));
+  for (const { el } of made) { el.checkVisibility = () => !el.attrs.hidden; el.closest = () => null; }
+  const from = mailEl({ text: 'Harbour Dental', name: 'Harbour Dental', email: 'desk@harbour.example', title: 'desk@harbour.example' });
+  const parts = gmail ? { 'span[email]': [from], '.bog': [mailEl({ text: 'Your invoice' })], '.y2': [mailEl({ text: 'Thank you' })], '.yW': [mailEl()] } : { '[title*="@"]': [from], 'span[title]': [from] };
+  const row = mailEl({ 'aria-label': 'Harbour Dental Your invoice Thank you' }, (s) => parts[s] || made.filter((m) => s.split(', ').includes(m.is)).map((m) => m.el));
+  row.matches = (s) => s === 'tr.zA';
+  const page = mailPage({ hostname, rows: [row], answer: (e) => engine.scanEmail(e, { mode: 'live', detail: 'compact', research: false, preview: true }) });
+  await page.run();
+  const mark = page.marks()[0] || null;
+  return { names: page.sent[0].attachments, mark: mark && mark !== 'clear' ? 'warned' : mark };
+}
+
+test('Gmail\'s list: the file names on a row\'s chips are read and judged; one cut short or "+2" is never guessed, and gets no tick', async () => {
+  const chip = (title, text = 'Attachment: ' + title, more = {}) => ['.brc', { title, text, ...more }];
+  const of = (...chips) => rowFiles('mail.google.com', chips);
+  assert.deepEqual(await of(chip('Bill for June.pdf.exe')), { names: ['Bill for June.pdf.exe'], mark: 'warned' });
+  assert.deepEqual(await of(chip('Bill for June.pdf')), { names: ['Bill for June.pdf'], mark: 'clear' });
+  assert.deepEqual(await of(['.brc', { text: 'Attachment: Bill.html' }]), { names: ['Bill.html'], mark: 'warned' }, 'no title: the words on it');
+  for (const cut of ['Bill for June.pd…', 'Bill for June.pdf...', '+2']) assert.deepEqual(await of(chip('Terms.pdf'), chip(cut, cut)), { names: ['Terms.pdf'], mark: null }, cut);
+  assert.deepEqual(await of(chip('Bill.pdf.exe'), chip('+2', '+2')), { names: ['Bill.pdf.exe'], mark: 'warned' }, 'what is known still warns');
+  assert.deepEqual(await of(chip('Bill.pdf.exe', '', { hidden: true })), { names: [], mark: 'clear' }, 'the compact view hides them: not read');
+});
+
+test('Outlook\'s list: the file names a row shows are read, never the sender\'s own name or address', async () => {
+  const of = (...chips) => rowFiles('outlook.live.com', chips);
+  assert.deepEqual(await of(['[role="listitem"]', { 'aria-label': 'Bill for June.pdf.exe Open 120 KB' }]), { names: ['Bill for June.pdf.exe'], mark: 'warned' });
+  assert.deepEqual(await of(['button', { title: 'Bill for June.pdf' }]), { names: ['Bill for June.pdf'], mark: 'clear' });
+  assert.deepEqual(await of(['button', { title: 'desk@harbour.com' }], ['button', { 'aria-label': 'Harbour Dental' }], ['button', { title: 'Delete' }]), { names: [], mark: 'clear' });
+  assert.deepEqual(await of(['[data-attachment-id]', { title: 'Bill for Ju…' }]), { names: [], mark: null });
+});
