@@ -787,6 +787,7 @@
     E24: ['Money for a stranger', 'Asks for money for travel, or offers a fortune you have to pay to claim.'],
     E25: ['Toll or fine', 'Demands an unpaid toll or fine from an address that is not the agency\'s own.'],
     E27: ['Web page attached', 'A web page sent as a file, often a sign-in page made to catch your password.'],
+    E35: ['Act now or lose it', 'Threatens a loss within hours, or offers a refund, to make you hand over details. Check in the company\'s own app.'],
     E28: ['Paid tasks offer', 'Promises daily pay for simple tasks. It ends with you paying to get "earnings" out.'],
     E29: ['Voicemail lure', 'A voicemail you can only hear through a link, which leads to a sign-in page.'],
     E31: ['Not really from here', 'The email\'s own headers show it was not sent by the address in From. Anyone can write any address there.'],

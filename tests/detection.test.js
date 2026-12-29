@@ -1178,3 +1178,26 @@ test('a company named, something locked and a number to call: a warning without 
     assert.equal(flag && flag.level, 'danger', `${name}: text`);
   }
 });
+
+test('a threat of losing something within hours: a yellow from the words alone, and no real company\'s hard notice has them', async () => {
+  const { honestRows, scamRows, legit } = require('../scripts/evaluate-emails.json');
+  const { mailFromRow } = require('../desktop/src/watch.js')._test;
+  const { judgeText } = require('../server/lib/scan/texts');
+  const name = (from) => (/^\s*"?([^"<]*?)"?\s*</.exec(from) || [0, from])[1];
+  const ways = (m) => [
+    engine.scanEmail({ fromName: name(m.from), subject: m.subject, body: m.body }, { mode: 'live', detail: 'compact', research: false, preview: true }),
+    engine.scanEmail(mailFromRow(`${name(m.from)} ${m.subject} - ${m.body.slice(0, 140)} 9:14`), { mode: 'live', detail: 'compact', research: false, preview: true })
+  ];
+  assert.ok(honestRows.length >= 60);
+  for (const m of [...honestRows, ...legit]) for (const v of await Promise.all(ways(m))) {
+    assert.equal(check(v, 'E35').status, 'pass', m.name);
+    assert.equal(v.overall.badge, null, m.name);
+  }
+  for (const m of scamRows) {
+    for (const v of await Promise.all(ways(m))) assert.equal(v.overall.badge, 'yellow', m.name);
+    const text = `${m.from}: ${m.body}`;
+    assert.ok(judgeText({ from: '+1 212 736 5000', text }).flag, `${m.name}: as a text`);
+  }
+  // Real alerts come from a short code, in words like these.
+  assert.equal(judgeText({ from: '72166', text: 'Your account is locked. Verify your identity in the app within 24 hours.' }).flag, null);
+});

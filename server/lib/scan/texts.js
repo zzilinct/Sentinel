@@ -71,6 +71,8 @@ function judgeText(m) {
   const found = [];   // { points, detail }
   for (const c of mail.checks) {
     if (c.threat !== 'scam' || (c.status !== 'fail' && c.status !== 'warn')) continue;
+    // A bank's or utility's own short code: what it says is not held against these words.
+    if (kind === 'shortcode' && c.id === 'E35') continue;
     let points = c.points;
     // A short code is a business's own sending number: its "call us about this charge" and "confirm your card" texts are
     // how real bank alerts read. Noted, never decisive.

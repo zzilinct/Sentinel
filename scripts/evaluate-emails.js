@@ -8,6 +8,8 @@
  * preview with a sender address, a desktop preview with only a name, the full
  * message without its sender's address (Outlook may not show one), and the
  * row as the Windows app reads it where the list has no label of its own.
+ * honestRows and scamRows are invented rows without an address: hard notices of real companies, and paraphrases of
+ * scams that words alone give away. They run where no address is needed, and every mail is also read as a text.
  * Reports false alarms on ordinary mail and missed scams.
  * Research is off, so nothing is fetched. Uses a throwaway database.
  */
@@ -47,6 +49,14 @@ async function main() {
     row: (m) => engine.scanEmail(mailFromRow(`${displayName(m.from)} ${m.subject} - ${previewBody(m.body)} 9:14`), { ...base, preview: true })
   };
 
+  const { judgeText } = require('../server/lib/scan/texts');
+  // Check my texts: from an unknown number, and with no sender given.
+  const asText = (from) => (m) => {
+    const { flag } = judgeText({ from, text: `${displayName(m.from)}: ${m.subject}. ${m.body}` });
+    return { overall: { badge: flag && flag.level, level: flag ? flag.level : 'quiet' }, threats: {}, checklist: { items: [] } };
+  };
+  Object.assign(modes, { 'text, unknown number': asText('+1 212 736 5000'), 'text, no sender': asText('') });
+
   for (const [mode, scan] of Object.entries(modes)) {
     const alarms = [];
     for (const m of CORPUS.legit) {
@@ -59,7 +69,16 @@ async function main() {
       if (!(v.overall && v.overall.badge)) misses.push({ m, v });
     }
 
+    const rows = { honest: [], scam: [] };
+    if (mode !== 'full' && mode !== 'gmail') {
+      for (const m of CORPUS.honestRows) { const v = await scan(m); if (v.overall.badge) rows.honest.push(`${m.name} [${v.overall.badge}]`); }
+      for (const m of CORPUS.scamRows) { const v = await scan(m); if (v.overall.badge) rows.scam.push(`${m.name} [${v.overall.badge}]`); }
+    }
     console.log(`\n=== ${mode} ===`);
+    if (mode !== 'full' && mode !== 'gmail') {
+      console.log(`Hard honest rows left alone: ${CORPUS.honestRows.length - rows.honest.length}/${CORPUS.honestRows.length}${rows.honest.map((n) => `\n  HARD FALSE ALARM ${n}`).join('')}`);
+      console.log(`Paraphrased scams flagged: ${rows.scam.length}/${CORPUS.scamRows.length}  ${rows.scam.join(', ')}`);
+    }
     console.log(`Legit left alone: ${CORPUS.legit.length - alarms.length}/${CORPUS.legit.length}`);
     for (const { m, v } of alarms) console.log(`  FALSE ALARM ${m.name} [${v.overall.badge}]\n${failing(v)}`);
     console.log(`Scams flagged: ${CORPUS.scam.length - misses.length}/${CORPUS.scam.length}`);

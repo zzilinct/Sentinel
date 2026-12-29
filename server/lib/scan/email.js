@@ -79,6 +79,22 @@ const STRANGER_MONEY = /\b(help|lend|send|need)\b[^.!?]{0,40}\b(small amount|mon
 const TOLL_FINE = /\b(unpaid|outstanding|overdue)\b[^.!?]{0,30}\btolls?\b|\btoll (balance|notice|violation|invoice)\b|\btraffic (violation|citation|ticket|fine)\b|\b(dmv|motor vehicles?)\b[^.!?]{0,60}\b(fine|citation|fee|suspend)/i;
 const OFFICIAL_NAME =/\b(bank|support|security|billing|invoice|account|hr|human resources|recruit(ment|er|ing)?|careers?|payroll|windows|defender|microsoft|apple|amazon|irs|revenue|power|utility|electric|water|gas company|dept|department|office|police|court|customs)\b/i;
 const ARCHIVE_PASSWORD =/(password|pwd|pass)\s*[:=]\s*\S{3,}/i;
+// Threats a company's own notice does not make in these words, so they count even in an inbox row without an address
+// (E35). Held against 77 hard honest notices in scripts/evaluate-emails.json: banks, shops and accounts do give days or a
+// date, and do say "update your payment within 24 hours or the order is cancelled", so hours alone or a loss alone is
+// nothing; a mail about an account you just made is left out.
+const HOURS_LEFT = /\b(?:(?:with)?in (?:the next )?|you have )(?:[1-9]|[1-3]\d|4[0-8]) ?(?:hours?|hrs?)\b/i;
+const ACCOUNT_HELD = /\b(?:accounts?|mailbox|page|profile|photos|wallet)\b[^.!?]{0,50}\b(?:limited|restricted|suspended|closed?|deleted|deactivated|disabled|terminated|locked|on hold|violated)\b|\bclose your (?:account|mailbox)\b|\baccount for copyright\b|\bcopyright\b[^.!?]{0,30}\b(?:complaint|report)/i;
+const GIVE_DETAILS = /\b(?:verify|confirm|validate|update) your (?:information|identity|account|card|login|credentials|details|billing|payment|online banking|wallet)\b|\bsubmit an appeal\b|\bkeep my account\b|\bfree\b[^.!?]{0,20}\b(?:reward|upgrade)\b|\b\d+ ?[gt]b free\b/i;
+const JUST_MADE = /\bnew account\b|\b(?:you created|signing up|signed up)\b/i;
+const ACCOUNT_LOSS = /\b(?:suspen(?:ded|sion)|deactivat(?:ed|ion)|clos(?:ed|ure)|terminat(?:ed|ion)|locked|disabled)\b/i;
+const SECRET_ASK = /\b(?:verify|confirm|validate|re-?enter|submit) your (?:login credentials|(?:email )?password|online banking (?:details|password)|pin)\b/i;
+const CLOSURE_ASK = /\b(?:verify|confirm|validate) your (?:identity|account|information|details)\b[^.!?]{0,20}\bto (?:avoid|prevent) (?:permanent|immediate) (?:closure|suspension|termination|deactivation)\b/i;
+const TAX_REFUND = /\b(?:eligible|qualify|qualified)\b[^.!?]{0,20}\btax refund of [$£€]\s?\d/i;
+const FILL_IN = /\b(?:submit|complete|fill (?:in|out)) (?:the|this|your)\b/i;
+const ADDRESS_FEE = /\b(?:update|confirm|correct) your (?:delivery |shipping )?address and pay\b/i;
+const UTILITY = /\b(?:electric\w*|power|gas|water|utility)\b/i;
+const CUT_OFF_SOON = /\b(?:disconnect\w*|cut off|shut off)\b[^.!?]{0,30}\b(?:in|within) (?:the next )?(?:\d+ minutes|[1-9] hours?|an hour)\b/i;
 const INVOICE = /invoice|receipt|payment advice|remittance|purchase order/i;
 const VOICEMAIL = /\bvoice ?mail\b|\bvoice message\b|\bmissed call\b/i;
 
@@ -169,7 +185,7 @@ function brandIn(text, { asName = false } = {}) {
 const READS = {
   E01: 'address', E04: 'address', E18: 'address', E05: 'subject', E08: 'body', E12: 'body', E10: 'links', E11: 'links', E29: 'links',
   E13: 'attachments', E14: 'attachments', E15: 'attachments', E16: ['attachments', 'body'], E17: ['attachments', 'text'], E27: 'attachments',
-  E06: 'text', E07: 'text', E09: 'text', E19: 'text', E20: 'text', E21: 'text', E22: 'text', E23: 'text', E24: 'text', E25: 'text', E28: 'text', E32: 'text', E33: 'text', E34: 'text'
+  E06: 'text', E07: 'text', E09: 'text', E19: 'text', E20: 'text', E21: 'text', E22: 'text', E23: 'text', E24: 'text', E25: 'text', E28: 'text', E32: 'text', E33: 'text', E34: 'text', E35: 'text'
 };
 const NOTHING = { address: 'No sender address', subject: 'No subject', body: 'No text', text: 'No text', links: 'No links', attachments: 'No attachments' };
 
@@ -429,6 +445,16 @@ function analyzeEmail(mail, how = {}) {
   add('E29', 'scam', 'Not a voicemail lure', voicemail
     ? (/\b(deleted|expire[sd]?|removed)\b.{0,40}\b(\d+\s*(hours?|days?)|today|soon)\b/i.test(text) ? fail(30, 'A voicemail behind a link that will "expire": a sign-in page posing as a message') : warn(10, 'A voicemail you can only hear through a link'))
     : pass('None'), () => locate(VOICEMAIL, [SUBJECT, BODY]));
+
+  // Yellow, never more by itself: it fills up what the wording rules above noted to just over the line, not on top of it.
+  const threat = HOURS_LEFT.test(text) && ACCOUNT_HELD.test(text) && GIVE_DETAILS.test(text) && !JUST_MADE.test(text) ? [HOURS_LEFT, 'Gives you hours to act or lose your account: real companies give days, and say so in your account']
+    : requestSpan(SECRET_ASK, [BODY, SUBJECT]).length && ACCOUNT_LOSS.test(text) ? [SECRET_ASK, 'Asks for your password or banking sign-in to keep an account open: no real company does']
+      : CLOSURE_ASK.test(text) ? [CLOSURE_ASK, 'Asks you to confirm who you are or lose the account for good']
+        : TAX_REFUND.test(text) && FILL_IN.test(text) ? [TAX_REFUND, 'Offers a tax refund if you fill in a form: tax offices do not send these']
+          : ADDRESS_FEE.test(text) ? [ADDRESS_FEE, 'Wants your address and a fee for a parcel: the redelivery scam']
+            : UTILITY.test(text) && CUT_OFF_SOON.test(text) && /\b(?:call|pay|payment)\b/i.test(text) ? [CUT_OFF_SOON, 'Threatens to cut off your power or water within hours unless you pay: real utilities send dated notices'] : null;
+  const noted = checks.reduce((n, c) => n + (c.threat === 'scam' && (c.status === 'warn' || c.status === 'fail') ? c.points : 0), 0);
+  add('E35', 'scam', 'No threat of a loss within hours', wording(threat ? fail(Math.max(6, 38 - noted), threat[1]) : pass('None')), () => locate(threat[0], [SUBJECT, BODY]));
 
   add('E18', 'scam', 'Sender domain is not freshly invented',
     senderUrl && hostWords(senderUrl.sld).size >= 3 && /-/.test(senderUrl.sld) && !senderBrand.official

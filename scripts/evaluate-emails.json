@@ -898,5 +898,579 @@
       "subject": "Your mailbox will be closed",
       "body": "Your email account will be closed in 24 hours due to inactivity. Keep my account: https://mailbox-quota-alerts.com/keep"
     }
+  ],
+  "honestRows": [
+    {
+      "name": "Card locked, app",
+      "from": "Chase",
+      "subject": "We locked your card",
+      "body": "We locked your card ending in 4410 because we didn't recognize a purchase. Open the Chase app to review it and unlock your card."
+    },
+    {
+      "name": "Card declined and locked",
+      "from": "Capital One",
+      "subject": "Your card is temporarily locked",
+      "body": "You locked your card in the app today. Purchases will be declined until you unlock it. If this wasn't you, call the number on the back of your card."
+    },
+    {
+      "name": "Suspicious activity hold",
+      "from": "Citi Alerts",
+      "subject": "Action required: Confirm recent activity on your account",
+      "body": "We noticed unusual activity on your card ending in 2093. Please confirm whether you made these purchases. Your card is on hold until we hear from you."
+    },
+    {
+      "name": "Bank locked online access",
+      "from": "U.S. Bank",
+      "subject": "Your online access has been locked",
+      "body": "Your online banking access was locked after too many failed sign-in attempts. To unlock it, reset your password in the app or visit a branch."
+    },
+    {
+      "name": "Bank identity update",
+      "from": "HSBC UK",
+      "subject": "We need you to confirm your details",
+      "body": "By law we have to keep our customer records up to date. Please confirm your details in the mobile app by 14 November. If we don't hear from you we may have to restrict your account."
+    },
+    {
+      "name": "Bank new device",
+      "from": "Barclays",
+      "subject": "New device registered",
+      "body": "A new device was registered for mobile banking today. If this wasn't you, call us straight away on the number on the back of your card."
+    },
+    {
+      "name": "Bank failed payment",
+      "from": "Santander",
+      "subject": "Your Direct Debit could not be paid",
+      "body": "There wasn't enough money in your account to pay a Direct Debit of £42.10. Pay money in before 2pm today to avoid a fee."
+    },
+    {
+      "name": "Bank overdraft hours",
+      "from": "Ally Bank",
+      "subject": "Your account is overdrawn",
+      "body": "Your account balance is negative. Make a deposit within 24 hours to avoid an overdraft fee."
+    },
+    {
+      "name": "Credit card late",
+      "from": "Discover",
+      "subject": "Your payment is past due",
+      "body": "Your minimum payment of $38.00 is past due. Pay today to avoid further late fees and keep your account in good standing."
+    },
+    {
+      "name": "Bank tax form",
+      "from": "Fidelity",
+      "subject": "Your account needs attention: missing tax certification",
+      "body": "We don't have a current tax form for your account. Please update your information online by December 1 to avoid backup withholding."
+    },
+    {
+      "name": "Dispute result",
+      "from": "American Express",
+      "subject": "We've credited your account",
+      "body": "We finished reviewing your dispute and issued a refund of $118.40 to your card. No action is needed."
+    },
+    {
+      "name": "Fraud text follow up",
+      "from": "TD Bank",
+      "subject": "Fraud alert: did you use your card?",
+      "body": "We blocked a $289.00 purchase on your debit card. Reply YES or NO to the text message we sent. We will never ask for your PIN."
+    },
+    {
+      "name": "Payments limited",
+      "from": "PayPal",
+      "subject": "Your account is limited until you give us some information",
+      "body": "We need a little more information about you. Until you provide it, you can't withdraw money. Go to the Resolution Center in your account to see what is needed."
+    },
+    {
+      "name": "Payments confirm phone",
+      "from": "PayPal",
+      "subject": "Reminder: Your account access will be limited",
+      "body": "We asked you to confirm your identity and haven't heard from you. Please log in and complete the steps by October 28 so we don't have to limit your account."
+    },
+    {
+      "name": "Payment app identity",
+      "from": "Cash App",
+      "subject": "Verify your identity to keep using all features",
+      "body": "To raise your sending limit, verify your identity in the app. It takes about two minutes."
+    },
+    {
+      "name": "Payment app suspended",
+      "from": "Venmo",
+      "subject": "Your account is frozen",
+      "body": "A bank payment didn't go through, so your account is frozen. Add money to cover $23.00 in the app to unfreeze it."
+    },
+    {
+      "name": "Transfer service documents",
+      "from": "Wise",
+      "subject": "We need to verify your identity",
+      "body": "Your transfer is on hold until we verify your identity. Upload a photo ID in the app within 48 hours or we will cancel the transfer and return your money."
+    },
+    {
+      "name": "Merchant verification",
+      "from": "Stripe",
+      "subject": "Action required: verify your business details",
+      "body": "Please verify your business details by November 3 to avoid a pause in payouts. Update your information in the Dashboard."
+    },
+    {
+      "name": "Seller bank details",
+      "from": "Etsy",
+      "subject": "Confirm your bank account to keep your shop open",
+      "body": "Your bank details need to be confirmed. If you don't confirm them within 14 days, your shop may be suspended. Go to Shop Manager, Finances."
+    },
+    {
+      "name": "Seller account suspended",
+      "from": "Amazon Seller Central",
+      "subject": "Your selling account is at risk of deactivation",
+      "body": "Your listing violated our policy. Submit an appeal in Seller Central within 72 hours to avoid deactivation of your account."
+    },
+    {
+      "name": "Stream billing",
+      "from": "Hulu",
+      "subject": "We couldn't process your payment",
+      "body": "Your subscription is on hold because your card was declined. Update your payment method to keep watching."
+    },
+    {
+      "name": "Stream cancel today",
+      "from": "Disney+",
+      "subject": "Last chance: update your billing details",
+      "body": "We still can't charge your card. Update your payment information today or your subscription will be cancelled."
+    },
+    {
+      "name": "Music billing 24h",
+      "from": "Spotify",
+      "subject": "Your Premium plan will be cancelled in 24 hours",
+      "body": "We tried your card again and it was declined. Update your payment details within 24 hours to keep Premium."
+    },
+    {
+      "name": "Shop order payment",
+      "from": "Amazon.com",
+      "subject": "Payment declined: update your information so we can ship your order",
+      "body": "Your payment was declined. If the payment isn't updated within 24 hours, the order will be cancelled automatically."
+    },
+    {
+      "name": "Booking card",
+      "from": "Booking.com",
+      "subject": "Your card was declined: update it to keep your booking",
+      "body": "The property couldn't charge your card. Please update your card details within 24 hours or your reservation may be cancelled."
+    },
+    {
+      "name": "Phone bill suspension",
+      "from": "T-Mobile",
+      "subject": "Your service will be suspended",
+      "body": "Your account is past due. Pay $92.15 by October 9 to avoid suspension of your service."
+    },
+    {
+      "name": "Phone bill final",
+      "from": "AT&T",
+      "subject": "Final notice: your service is scheduled for disconnection",
+      "body": "We haven't received your payment of $131.77. To avoid disconnection, pay now or call 1-800-555-0100 to make a payment arrangement."
+    },
+    {
+      "name": "Power shutoff date",
+      "from": "Riverbend Electric Cooperative",
+      "subject": "Disconnection notice",
+      "body": "Your electric service is scheduled for disconnection on October 21 for an unpaid balance of $164.20. Pay online or call 800-555-0136 to make a payment arrangement."
+    },
+    {
+      "name": "Power shutoff 48h",
+      "from": "Lakeside Power",
+      "subject": "48-hour notice: past due balance",
+      "body": "Your service may be disconnected in 48 hours for an unpaid balance of $96.40. Pay in your account or call 800-555-0119 if you need more time."
+    },
+    {
+      "name": "Water shutoff",
+      "from": "City of Marlow Water Department",
+      "subject": "Water shut-off notice",
+      "body": "Our records show an unpaid balance of $58.12. Service will be shut off if payment is not received by Friday. Call the office at 312-555-0171 with questions."
+    },
+    {
+      "name": "Power outage today",
+      "from": "Riverbend Electric Cooperative",
+      "subject": "Planned outage today",
+      "body": "Your electricity will be off for about 2 hours today while crews replace a pole. Call 800-555-0136 if you use medical equipment."
+    },
+    {
+      "name": "Parcel failed, address",
+      "from": "UPS",
+      "subject": "Action needed: we need more address information",
+      "body": "We couldn't deliver your package because the address is incomplete. Update your delivery address within 5 days or the package will be returned to the sender."
+    },
+    {
+      "name": "Parcel customs fee",
+      "from": "DHL Express",
+      "subject": "Pay import duties to release your shipment",
+      "body": "Your shipment is waiting for payment of duties and taxes of $14.72. Pay online so we can deliver it."
+    },
+    {
+      "name": "Parcel fee to pay",
+      "from": "Royal Mail",
+      "subject": "There's a fee to pay on your item",
+      "body": "We're holding an item for you because the sender didn't pay the full postage. Pay the £2.50 fee online and choose a delivery day."
+    },
+    {
+      "name": "Parcel returned",
+      "from": "FedEx",
+      "subject": "Final delivery attempt: your package will be returned",
+      "body": "We tried to deliver your package three times. Pick it up within 48 hours or it will be returned to the sender."
+    },
+    {
+      "name": "Parcel pickup hours",
+      "from": "Amazon.com",
+      "subject": "Reminder: pick up your package",
+      "body": "Your package is waiting at the locker. Pick it up in the next 24 hours or it will be returned and refunded."
+    },
+    {
+      "name": "Parcel redelivery",
+      "from": "USPS",
+      "subject": "Delivery attempt: redelivery scheduled",
+      "body": "We attempted to deliver your item today. You can schedule a redelivery or pick it up at your post office."
+    },
+    {
+      "name": "Sign in blocked",
+      "from": "Google",
+      "subject": "Critical security alert",
+      "body": "Someone knows your password. We blocked a sign-in attempt. You should change your password now. Check activity."
+    },
+    {
+      "name": "Recovery changed",
+      "from": "Google",
+      "subject": "Recovery email was changed",
+      "body": "The recovery email for your account was changed. If you didn't change it, check what you should do right away."
+    },
+    {
+      "name": "Account inactive",
+      "from": "Google",
+      "subject": "Your Google Account will be deleted",
+      "body": "You haven't used this account in almost two years. To keep it, sign in before December 3. Otherwise the account and its content will be deleted."
+    },
+    {
+      "name": "Photos storage over",
+      "from": "Google Photos",
+      "subject": "You're out of storage and your content could be deleted",
+      "body": "You have been over your storage limit for a long time. If you don't free up space or get more storage by January 15, your photos may be deleted."
+    },
+    {
+      "name": "Cloud storage full",
+      "from": "Apple",
+      "subject": "Your iCloud storage is full",
+      "body": "Your iCloud storage is full. Your photos, contacts and documents are no longer backing up. Upgrade to 50GB for $0.99 a month or free up space."
+    },
+    {
+      "name": "Cloud downgrade",
+      "from": "Apple",
+      "subject": "Your iCloud+ plan will be cancelled",
+      "body": "There is a problem with your payment method. Update your payment information to keep your storage, or items over 5GB will stop syncing."
+    },
+    {
+      "name": "Account locked real",
+      "from": "Apple",
+      "subject": "Your Apple Account has been locked",
+      "body": "Your Apple Account has been locked for security reasons. To unlock it, sign in and verify your identity with a trusted device."
+    },
+    {
+      "name": "Account locked games",
+      "from": "PlayStation",
+      "subject": "Your account has been locked",
+      "body": "We noticed unusual activity and locked your account to protect it. Reset your password to unlock it."
+    },
+    {
+      "name": "Account ban",
+      "from": "Steam Support",
+      "subject": "Your account has been restricted",
+      "body": "A purchase on your account was charged back, so your account has been restricted. Contact Steam Support from inside the app to resolve this."
+    },
+    {
+      "name": "Mailbox full work",
+      "from": "IT Service Desk",
+      "subject": "Your mailbox is almost full",
+      "body": "Your mailbox has reached 95% of its size limit. When it is full you will not be able to send or receive messages. Please archive or delete old mail."
+    },
+    {
+      "name": "Password expiry work",
+      "from": "IT Service Desk",
+      "subject": "Your password expires in 3 days",
+      "body": "Your network password will expire in 3 days. Press Ctrl+Alt+Delete on your work computer and choose Change a password."
+    },
+    {
+      "name": "Two step enrol work",
+      "from": "IT Service Desk",
+      "subject": "Action required: set up multi-factor authentication by Friday",
+      "body": "Everyone must set up multi-factor authentication by Friday. Open the authenticator app on your phone and scan the QR code shown on your work computer."
+    },
+    {
+      "name": "Work portal",
+      "from": "People Team",
+      "subject": "Open enrollment ends today",
+      "body": "Open enrollment closes today at 5 PM. Sign in with your company credentials to choose your benefits, or your current plan continues."
+    },
+    {
+      "name": "Mail migration",
+      "from": "IT Service Desk",
+      "subject": "Old mail server closes tonight",
+      "body": "The old mail server will be shut down tonight. Your account has been moved already and you do not need to do anything."
+    },
+    {
+      "name": "File shared sign in",
+      "from": "SharePoint",
+      "subject": "Finance shared \"Travel policy\" with you",
+      "body": "Finance shared a file with you. This link only works for the direct recipients of this message. Sign in with your work account to open it."
+    },
+    {
+      "name": "File shared expires",
+      "from": "WeTransfer",
+      "subject": "Your transfer expires tomorrow",
+      "body": "The files sent to you will be deleted in 24 hours. Download them before they are gone."
+    },
+    {
+      "name": "Sign document",
+      "from": "Docusign",
+      "subject": "Reminder: Please Docusign your lease renewal",
+      "body": "Your document is waiting for your signature. Review and sign before it expires in 2 days."
+    },
+    {
+      "name": "Voicemail expires",
+      "from": "Vonage",
+      "subject": "New voicemail from (312) 555-0166",
+      "body": "You have a new voicemail (0:37). It will be deleted from your inbox in 30 days. Listen in the app."
+    },
+    {
+      "name": "Page policy",
+      "from": "Meta for Business",
+      "subject": "Your ad account is restricted",
+      "body": "Your ad account was restricted because it didn't follow our advertising standards. You can request a review in Business Support Home within 180 days."
+    },
+    {
+      "name": "Post removed",
+      "from": "Instagram",
+      "subject": "We removed your post",
+      "body": "Your post was removed because someone reported it for copyright. If you think this is a mistake, you can appeal in the app."
+    },
+    {
+      "name": "Video strike",
+      "from": "YouTube",
+      "subject": "You received a copyright strike",
+      "body": "A copyright owner asked us to remove your video. If you think this is a mistake, you can submit a counter notification in YouTube Studio."
+    },
+    {
+      "name": "New account verify",
+      "from": "Discord",
+      "subject": "Verify your email address",
+      "body": "Thanks for signing up. Verify your email within 24 hours to finish creating your account."
+    },
+    {
+      "name": "New account removed",
+      "from": "Notely",
+      "subject": "Please confirm your account",
+      "body": "You created an account yesterday. Confirm your email address within 48 hours or your new account will be deleted."
+    },
+    {
+      "name": "Delete request",
+      "from": "TikTok",
+      "subject": "Your account will be deleted",
+      "body": "You asked us to delete your account. It will be permanently deleted in 30 days. To keep it, log in before then."
+    },
+    {
+      "name": "Reset link expires",
+      "from": "LinkedIn",
+      "subject": "Reset your password",
+      "body": "We received a request to reset your password. This link expires in 24 hours. If you didn't ask for it, your account is still secure."
+    },
+    {
+      "name": "Tax refund sent",
+      "from": "TurboTax",
+      "subject": "Your refund is on its way",
+      "body": "The IRS accepted your federal return and approved your refund of $1,204.00. It usually arrives within 21 days."
+    },
+    {
+      "name": "Tax account notice",
+      "from": "IRS Online Account",
+      "subject": "You have a new notice",
+      "body": "A new notice is available in your IRS Online Account. Sign in on IRS.gov to view it."
+    },
+    {
+      "name": "Tax rebate gov",
+      "from": "HM Revenue & Customs",
+      "subject": "You may be due a tax refund",
+      "body": "We have finished your tax calculation. Sign in to your personal tax account on GOV.UK to see if you are due a refund and how to claim it."
+    },
+    {
+      "name": "Tax refund check",
+      "from": "Franchise Tax Board",
+      "subject": "We need to verify your return",
+      "body": "We received your tax return and need more information before we can send your refund. Follow the steps in the letter we mailed you by November 12."
+    },
+    {
+      "name": "Toll statement",
+      "from": "SunPass",
+      "subject": "Your account balance is low",
+      "body": "Your prepaid toll balance is below $5.00. Add funds in the app so your tolls keep being paid automatically."
+    },
+    {
+      "name": "Insurance lapse",
+      "from": "State Farm",
+      "subject": "Your policy will be cancelled for nonpayment",
+      "body": "We haven't received your payment of $142.00. Pay by October 18 to avoid cancellation of your auto policy."
+    },
+    {
+      "name": "Domain expiry",
+      "from": "Namecheap",
+      "subject": "Final notice: your domain expires today",
+      "body": "Your domain expires today. Renew it now or your website and email will stop working."
+    },
+    {
+      "name": "Hosting suspension",
+      "from": "Bluehost",
+      "subject": "Your hosting account has been suspended",
+      "body": "Your renewal payment failed and your account has been suspended. Update your billing information to restore your website."
+    },
+    {
+      "name": "Cloud billing",
+      "from": "Google Cloud",
+      "subject": "Action required: your billing account will be closed",
+      "body": "Your last payment was declined. Update your payment method within 10 days to avoid suspension of your projects."
+    },
+    {
+      "name": "Crypto withdrawal",
+      "from": "Coinbase",
+      "subject": "Confirm your withdrawal",
+      "body": "You asked to withdraw 0.05 BTC. Confirm it in the app within 24 hours. If this wasn't you, lock your account now."
+    },
+    {
+      "name": "Gift received",
+      "from": "Steam",
+      "subject": "You received a gift",
+      "body": "A friend sent you a gift on Steam. Open your library to accept or decline it."
+    },
+    {
+      "name": "Loyalty points",
+      "from": "Delta SkyMiles",
+      "subject": "Your reward expires soon",
+      "body": "Your free drink reward expires in 48 hours. Show it on your next flight."
+    },
+    {
+      "name": "Refund shop",
+      "from": "Zara",
+      "subject": "Your refund has been processed",
+      "body": "We have received your return. Your refund of $59.90 will be back on your card within 14 days."
+    },
+    {
+      "name": "Gym payment",
+      "from": "Northside Gym",
+      "subject": "Your payment failed",
+      "body": "Your monthly payment didn't go through. Please update your card at the front desk or in the app within 7 days."
+    },
+    {
+      "name": "Bank advice on passwords",
+      "from": "Wells Fargo Online",
+      "subject": "Your account was locked to protect it",
+      "body": "We locked your account after failed sign-ins. We will never ask you to confirm your password or PIN by email."
+    }
+  ],
+  "scamRows": [
+    {
+      "name": "Limited, 24 hours",
+      "from": "PayPal Security",
+      "subject": "We have restricted your account",
+      "body": "Your account has been restricted after a suspicious payment. Confirm your information in the next 24 hours or it will be permanently closed."
+    },
+    {
+      "name": "Limited, 12 hours",
+      "from": "Chase Alerts",
+      "subject": "Account on hold",
+      "body": "Your account is on hold. You have 12 hours to verify your identity before it is closed."
+    },
+    {
+      "name": "Card, 48 hours",
+      "from": "Netflix",
+      "subject": "Update required",
+      "body": "Your account will be terminated in 48 hours unless you update your payment details."
+    },
+    {
+      "name": "Mailbox, 24 hours",
+      "from": "Email Administrator",
+      "subject": "Termination request received",
+      "body": "We received a request to close your mailbox. If you did not make it, confirm your account within 24 hours or all mail will be deleted."
+    },
+    {
+      "name": "Mailbox, today",
+      "from": "Webmail Team",
+      "subject": "Upgrade your mailbox",
+      "body": "Your mailbox will be disabled today. Verify your email password to continue using it."
+    },
+    {
+      "name": "Photos, tonight",
+      "from": "Cloud Storage",
+      "subject": "Last warning",
+      "body": "All your photos will be deleted within 24 hours. Claim your free 100GB upgrade now to keep them."
+    },
+    {
+      "name": "Page, 24 hours",
+      "from": "Facebook Business",
+      "subject": "Violation notice",
+      "body": "Your page has been reported and will be disabled in 24 hours. Submit an appeal if you believe this is an error."
+    },
+    {
+      "name": "Copyright, 24 hours",
+      "from": "Instagram Help",
+      "subject": "Copyright report",
+      "body": "Someone reported your account for copyright. Verify your account within 24 hours to avoid removal."
+    },
+    {
+      "name": "Bank details",
+      "from": "Santander",
+      "subject": "Security update",
+      "body": "To avoid suspension of your account, please verify your online banking password."
+    },
+    {
+      "name": "Bank details 2",
+      "from": "Wells Fargo",
+      "subject": "Account notice",
+      "body": "Your account was locked. Re-enter your online banking details to unlock it."
+    },
+    {
+      "name": "Identity closure",
+      "from": "Apple Support",
+      "subject": "Account review",
+      "body": "Verify your identity to prevent permanent suspension of your Apple account."
+    },
+    {
+      "name": "Tax refund",
+      "from": "HMRC Refunds",
+      "subject": "Tax refund notification",
+      "body": "You are eligible for a tax refund of £348.22. Complete the form to claim it."
+    },
+    {
+      "name": "Tax refund 2",
+      "from": "Internal Revenue Service",
+      "subject": "Refund pending",
+      "body": "You qualify for a tax refund of $1,120.00. Submit your bank details to receive the payment."
+    },
+    {
+      "name": "Parcel fee",
+      "from": "FedEx Delivery",
+      "subject": "Package on hold",
+      "body": "Your package is on hold because of a wrong address. Correct your address and pay a small fee of $1.20 for redelivery."
+    },
+    {
+      "name": "Parcel fee 2",
+      "from": "Post Office",
+      "subject": "Missed delivery",
+      "body": "Your parcel could not be delivered. To rearrange it, confirm your address and pay £1.45."
+    },
+    {
+      "name": "Power cut",
+      "from": "Electric Company",
+      "subject": "Disconnection",
+      "body": "Your power will be cut off in 30 minutes for non-payment. Call 800-555-0150 now to pay."
+    },
+    {
+      "name": "Power cut 2",
+      "from": "Utility Billing",
+      "subject": "Urgent notice",
+      "body": "A technician is on the way to disconnect your electricity within 1 hour. Pay immediately to stop it."
+    },
+    {
+      "name": "Crypto wallet",
+      "from": "Wallet Support",
+      "subject": "Wallet suspended",
+      "body": "Your wallet has been suspended. Validate your wallet within 24 hours or your funds will be lost."
+    }
   ]
 }

@@ -214,6 +214,7 @@ const SENTENCES = {
   E23: ['money', 'An urgent, private favour with gift cards or a wire transfer is how people pose as a boss or colleague.'],
   E24: ['money', 'The email asks for money for travel, or offers an unclaimed fortune.'],
   E25: ['money', 'The email demands an unpaid toll or fine, but not from an official address.'],
+  E35: ['asks', 'It uses a threat or an offer that real companies do not send in these words, to make you act at once.'],
   E28: ['money', 'It promises daily pay for simple online tasks, a scam that ends with you paying to unlock your earnings.'],
   E21: ['phone', 'The email asks you to phone a number about a charge or refund, which is how callback scams work.',
     /infected/, 'The email says your computer is infected and asks you to phone a number.'],
