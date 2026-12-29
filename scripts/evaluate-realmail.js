@@ -8,6 +8,8 @@
  * of a Polish university and its students, 2022 to 2026, names replaced and bad links taken out by its authors: what
  * the rules know of links says little here.
  *
+ *   --open   while working on a rule: only the open half is scored and counted, the rest is not even looked at
+ *
  * Prints counts only. When Zenodo does not answer it says "not measured" and ends well.
  *
  * THE SPLIT, made once, before anybody had looked at a mail. The English mails fall into an open half, which may be read to
@@ -39,15 +41,16 @@ function split(mails) {
 }
 
 /** Every mail with what the live rules said of it, or null when the collection could not be had. */
-async function realMail() {
+async function realMail({ openOnly = process.argv.includes('--open') } = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'realmail-'));
   try {
     const got = spawnSync('python3', ['-I', path.join(__dirname, 'realmail-fetch.py'), dir], { encoding: 'utf8', timeout: 180000 });
     if (got.status === 3 || got.error) { console.log((got.stdout || '').trim() || `Real mail: not measured (${got.error.code})`); return null; }
     if (got.status !== 0) throw new Error(`the reader failed: ${(got.stderr || '').trim().split('\n').pop()}`);
     console.log(got.stdout.trim());
-    const mails = fs.readFileSync(path.join(dir, 'mails.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+    let mails = fs.readFileSync(path.join(dir, 'mails.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
     split(mails.filter((m) => m.lang === 'en'));
+    if (openOnly) mails = mails.filter((m) => m.half === 'open');
     process.env.NODE_ENV = 'test'; process.env.DB_PATH = path.join(dir, 'eval.db'); process.env.FEED_REFRESH_HOURS = '0';
     require('../server/seed').run({ quiet: true });
     const engine = require('../server/lib/scan/engine'), base = { research: false, mode: 'live', detail: 'compact' };
@@ -77,6 +80,7 @@ function report(mails) {
     }
   };
   const en = mails.filter((m) => m.lang === 'en');
+  if (en.every((m) => m.half === 'open')) return show('English, open half', en);
   show('English', en);
   for (const half of ['open', 'locked']) show(`English, ${half} half (${new Set(en.filter((m) => m.half === half).map((m) => m.family)).size} families)`, en.filter((m) => m.half === half));
   show('other languages, nearly all Polish', mails.filter((m) => m.lang !== 'en'));

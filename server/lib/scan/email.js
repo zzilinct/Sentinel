@@ -5,7 +5,8 @@
  * full URL pipeline separately; this module covers the message itself.
  */
 const L = require('./lists');
-const { analyze, brandInfo, bareSites, hostWords, popularSites, shownVersusReal } = require('./url');
+const { analyze, brandInfo, bareSites, hostWords, isWellKnown, popularSites, shownVersusReal, unwrapLink } = require('./url');
+const MAIL_HOSTS = require('./mailhosts');
 const { classify: classifyQr } = require('./qr');
 const { senderProof } = require('./sender');
 const { safeAccount } = require('./safeaccount');
@@ -121,6 +122,12 @@ const SCANNER = /\bmultifunction (?:device|printer)\b|\bscan ?to ?e?-?mail\b|\bc
 const FAX = /\be-?fax\b|\bfax (?:message|received|document)\b|\bnew fax\b|\bscan(?:ned)? (?:document|copy|file|from)\b/i;
 const VOICEMAIL = /\bvoice ?-?mails?\b|\bvoice (?:messages?|notes?)\b|\b(?:audio|recorded) message\b|\btranscript\b|\bmissed call\b/i;
 
+// What a mail is about, in single words: a mailbox or its login (E39), a paper to open (E41). In the languages of the mail
+// seen most here; facts about the sender and the links decide, these words never do.
+const ABOUT_MAIL = /(?<![\p{L}\p{N}])(?:mailbox|webmail|e-?mails?|mail|password|account|storage|quota|incoming messages|skrzynk\p{L}+|poczt\p{L}+|has[lł]\p{L}+|kont[oa]|postfach|passwort|kennwort|konto|courriel|messagerie|compte|mot de passe|correo|buz[oó]n|contraseña|cuenta)(?![\p{L}\p{N}])/iu;
+const PAPER = /(?<![\p{L}\p{N}])(?:invoices?|documents?|contracts?|payments?|statements?|remittance|proposals?|agreements?|faktur\p{L}*|dokument\p{L}*|umow\p{L}*|rechnung|vertrag|facture|contrat|factura|contrato)(?![\p{L}\p{N}])/iu;
+const PASSED_ON = /^\s*(?:\[[^\]]*\]\s*)*(?:fwd?|fw|wg|tr|pd|enc)\s*:/i;
+
 /**
  * Where a finding sits in the message, so the app can mark it in the email itself: [{ field, start, end }], with
  * offsets into the field as it was sent (from, replyTo, subject, body, and attachments joined with ", "). Only
@@ -225,7 +232,7 @@ const allOf = (words) => words.length > 0 && words.every((w) => NOBODY.has(w) ||
 const READS = {
   E01: 'address', E04: 'address', E18: 'address', E05: 'subject', E08: 'body', E12: 'body', E10: 'links', E11: 'links', E29: 'links',
   E13: 'attachments', E14: 'attachments', E15: 'attachments', E16: ['attachments', 'body'], E17: ['attachments', 'text'], E27: 'attachments',
-  E06: 'text', E07: 'text', E09: 'text', E19: 'text', E20: 'text', E21: 'text', E22: 'text', E23: 'text', E24: 'text', E25: 'text', E28: 'text', E32: 'text', E33: 'text', E34: 'text', E35: 'text', E36: 'text', E37: 'text'
+  E06: 'text', E07: 'text', E09: 'text', E19: 'text', E20: 'text', E21: 'text', E22: 'text', E23: 'text', E24: 'text', E25: 'text', E28: 'text', E32: 'text', E33: 'text', E34: 'text', E35: 'text', E36: 'text', E37: 'text', E39: 'address', E40: 'links', E41: 'links'
 };
 const NOTHING = { address: 'No sender address', subject: 'No subject', body: 'No text', text: 'No text', links: 'No links', attachments: 'No attachments' };
 
@@ -546,6 +553,43 @@ function analyzeEmail(mail, how = {}) {
     nameless ? fail(38, `"${from.name}" at ${from.domain} names no company or person: only what the message is about`)
       : stitched.length >= 3
       ? warn(8, `${from.domain} is a stitched-together multi-word domain`) : pass('Ordinary sender domain'), () => inFrom(from.domain));
+
+  // Three facts about a sender who is a stranger: neither a well-known site, nor a mailbox anybody can open, nor one who
+  // signs with a name its own address bears out ("Miller Plumbing" at millerplumbing.example, "Anna Novak" at anna.novak@).
+  // Real phishing sent from a broken-into or a rented address has none of that (.arena/real-mail-study.md).
+  const own = senderUrl ? senderUrl.registrable : '';
+  const spoken = `${from.name} \n ${subject}`;
+  const others = [...spoken.matchAll(/(?<!\b(?:from|by)\s+<?)(?<![\w.+-])([\w.+-]+@((?:[a-z0-9-]+\.)+[a-z]{2,24}))(?![\w-])/gi)].map((m) => ({ shown: m[1], site: siteOf(m[2].toLowerCase()), box: true }))
+    .concat([from.name.toLowerCase(), subject].flatMap(bareSites).map((u) => analyze(u)).filter((p) => p && !isWellKnown(p, popularSites())).map((p) => ({ shown: p.host, site: p.registrable })))
+    .filter((o) => o.site !== own);
+  const flat = (t) => t.toLowerCase().replace(/[^\p{L}\d]+/gu, '');
+  const signs = () => {
+    const words = nameWords.filter((w) => w.length > 2 && !NOBODY.has(w) && !others.some((o) => flat(o.site).includes(w)));
+    const name = flat(from.name), sld = flat(senderUrl.sld);
+    return words.some((w) => sld.includes(w) || from.address.split('@')[0].includes(w)) || (sld.length > 3 && name.includes(sld) && !others.some((o) => flat(o.site).includes(sld)));
+  };
+  const stranger = Boolean(own && !L.FREE_MAIL_PROVIDERS.has(from.domain) && !isWellKnown(senderUrl, popularSites()) && !signs());
+  const goes = links.map((l) => analyze(unwrapLink(String(l.href || '')))).filter(Boolean);
+  // All links lead to one site that is neither the sender's nor known. A shortener's or a mailing service's counter hides where it goes.
+  const hidden = (p) => L.URL_SHORTENERS.has(p.registrable) || L.CLICK_TRACKERS.some((d) => p.host === d || p.host.endsWith(`.${d}`));
+  const third = goes.length > 0 && goes.every((p) => p.registrable === goes[0].registrable && p.registrable !== own && !hidden(p) && !isWellKnown(p, popularSites())) ? goes[0].host : '';
+  // Yellow by itself: like E35 it fills up what is already noted to just over the line. Other evidence still adds up.
+  const fill = () => Math.max(6, 38 - checks.reduce((n, c) => n + (c.threat === 'scam' && (c.status === 'warn' || c.status === 'fail') ? c.points : 0), 0));
+
+  // Mail about your mailbox or login comes from whoever runs it. In a list the links cannot be seen, so there those who honestly
+  // write about other people's mail (mailhosts.js) are let through; once open, a link to the sender's own site is enough.
+  const about = stranger && !PASSED_ON.test(subject) && ABOUT_MAIL.test(spoken.replace(/\S+@\S+/g, ' ')) ? others[0] : null;
+  const elsewhere39 = goes.length > 0 && goes.every((p) => p.registrable !== own) && !goes.every((p) => p.registrable === about?.site);
+  add('E39', 'scam', 'Mail about a mailbox comes from whoever runs it', about && (how.preview ? !MAIL_HOSTS.has(own) : elsewhere39)
+    ? fail(fill(), about.box ? `It writes about the mailbox ${about.shown}, but does not come from there` : `It writes about an account at ${about.shown}, but does not come from there`)
+    : pass('None'), () => { const i = subject.indexOf(about.shown); return i < 0 ? inFrom(from.domain) : span('subject', subject, i, i + about.shown.length); });
+
+  const asks = checks.some((c) => c.id === 'E06' && c.status === 'fail');
+  add('E40', 'scam', 'The page that wants your details belongs to the sender', !how.preview && stranger && asks && third
+    ? fail(fill(), `Asks for your details on ${third}, which is not the sender's own site`) : pass('None'), () => goes.length ? markHost({ body }, third) : []);
+
+  add('E41', 'scam', 'The paper it sends is on the sender\'s own site', !how.preview && stranger && PAPER.test(subject) && third && links.length <= 3
+    ? fail(fill(), `Announces a paper that opens on ${third}, which is not the sender's own site`) : pass('None'), () => locate(PAPER, [SUBJECT]));
 
   return {
     checks,
