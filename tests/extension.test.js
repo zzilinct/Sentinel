@@ -298,12 +298,12 @@ test('1.21.3: marks never add a line to a title of two or more lines either: it 
 });
 
 /** mail.js as a browser runs it, in a mail page made of these parts. `answer` is the scanner. */
-function mailPage({ hostname, rows = [], one = {}, many = {}, answer, may = true, title = '' }) {
+function mailPage({ hostname, rows = [], one = {}, many = {}, answer, may = true }) {
   const timers = [], sent = [], made = [], watching = [], stored = [];
   const page = { sent, answered: 0, may, clearing: false };
   const ctx = {
     window: { addEventListener() {} }, location: { hostname }, innerWidth: 1200, innerHeight: 800,
-    document: { title, visibilityState: 'visible', hasFocus: () => true, body: {}, querySelector: (s) => one[s] || null,
+    document: { visibilityState: 'visible', hasFocus: () => true, body: {}, querySelector: (s) => one[s] || null,
       querySelectorAll: (s) => (s === 'tr.zA' || /data-convid/.test(s) ? rows : s === '.sentinel-masks--mail' ? (page.clearing ? made.filter((e) => e.dataset.level && !e.gone) : []) : many[s] || (one[s] ? [one[s]] : [])), addEventListener() {},
       createElement: () => { const e = mailEl(); made.push(e); return e; }, createTreeWalker: () => ({ nextNode: () => null }), createRange: () => ({}) },
     NodeFilter: {}, getComputedStyle: () => ({ position: 'relative' }),
@@ -613,23 +613,4 @@ test('Outlook\'s list: the file names a row shows are read, never the sender\'s 
   assert.deepEqual(await of(['button', { title: 'Bill for June.pdf' }]), { names: ['Bill for June.pdf'], mark: 'clear' });
   assert.deepEqual(await of(['button', { title: 'desk@harbour.com' }], ['button', { 'aria-label': 'Harbour Dental' }], ['button', { title: 'Delete' }]), { names: [], mark: 'clear' });
   assert.deepEqual(await of(['[data-attachment-id]', { title: 'Bill for Ju…' }]), { names: [], mark: null });
-});
-
-test('the companion sends the domain of the mailbox it is in, from the page\'s own words only, and never the name before the @', async () => {
-  const row = () => mailEl({}, (s) => ({ 'span[email]': [mailEl({ email: 'desk@harbour.example', name: 'Front desk' })], '.bog': [mailEl({ text: 'Hello' })], '.y2': [mailEl({ text: 'See you' })], '.yW': [mailEl()] }[s] || []));
-  const ACCOUNT = 'a[href^="https://accounts.google.com/SignOutOptions"][aria-label]';
-  const button = (label, inside) => { const el = mailEl({ 'aria-label': label }); if (inside) el.closest = () => ({}); return el; };
-  const read = async (accounts, title) => {
-    const page = mailPage({ hostname: 'mail.google.com', rows: [row()], many: { [ACCOUNT]: accounts }, title, answer: () => ({ threats: {}, overall: {}, coverage: {} }) });
-    await page.run();
-    assert.ok(page.sent.length);
-    assert.doesNotMatch(JSON.stringify(page.sent), /robin/i, 'the name stays in the page');
-    return page.sent[0].reader;
-  };
-  assert.equal(await read([button('Google Account: Robin Vale (robin.vale@Harbour-School.example)')]), 'harbour-school.example');
-  assert.equal(await read([], 'Inbox (3) - robin.vale@gmail.com - Gmail'), 'gmail.com');
-  assert.equal(await read([], 'About it - desk@evil.example - now - robin.vale@gmail.com - Gmail'), 'gmail.com', 'a subject stands before the account');
-  assert.equal(await read([button('Robin (robin@evil.example)', true)]), undefined, 'inside a message');
-  assert.equal(await read([button('Robin (robin@a.example)'), button('Robin (robin@b.example)')]), undefined, 'two accounts: not known');
-  assert.equal(await read([]), undefined);
 });

@@ -219,7 +219,6 @@ const SENTENCES = {
     /^Speaks of/, 'Check with your bank first, because no real bank asks you to move money to keep it safe.'],
   E37: ['asks', 'It says your mail is held or your mailbox is closing, to get you to sign in through its link.',
     /^Wants your/, 'It wants your username or password in a form or a reply, which no real IT desk asks for.'],
-  E38: ['sender', 'It writes about your own mailbox or login, but comes from neither your email provider nor your organisation.'],
   E35: ['asks', 'It uses a threat or an offer that real companies do not send in these words, to make you act at once.'],
   E28: ['money', 'It promises daily pay for simple online tasks, a scam that ends with you paying to unlock your earnings.'],
   E21: ['phone', 'Use the number on your card or bill, or the company\'s own app or official website, not the number in this email.',
