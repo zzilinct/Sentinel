@@ -137,8 +137,8 @@
 
 /* Elsewhere in the app: where a moved choice now lives. */
 .set-away { font-size: var(--t-ui); color: var(--muted); }
-.set-away a { color: var(--gold-300); text-decoration: underline; text-decoration-color: rgb(var(--gold-rgb) / .35); text-underline-offset: 3px; }
-.set-away a:hover { text-decoration-color: currentColor; }
+.set-away a, .set-facts a { color: var(--gold-300); text-decoration: underline; text-decoration-color: rgb(var(--gold-rgb) / .35); text-underline-offset: 3px; }
+.set-away a:hover, .set-facts a:hover { text-decoration-color: currentColor; }
 
 /* The first-run step on home (app.js firstChoices): a few of these rows, flat on the page as Settings draws them, under
    a gold hairline. It leaves by folding its height, as a row does when a search leaves it out; nothing fades. */

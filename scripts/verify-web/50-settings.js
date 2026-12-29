@@ -367,7 +367,10 @@ async function checkSettings() {
     /* ------------------------- the browser add-on: every state of its row, and its one mention on the Overview */
     const b = (...ids) => ({ installed: ids.map((id) => ({ id, name: { chrome: 'Google Chrome', edge: 'Microsoft Edge', brave: 'Brave', firefox: 'Firefox' }[id] })), running: [] });
     const linked = { links: { chrome: 'https://chromewebstore.google.com/detail/x', edge: '', brave: 'https://chromewebstore.google.com/detail/x', firefox: 'https://addons.mozilla.org/x' }, heard: [] };
-    const set = (info) => evalIn(browser, s, `localStorage.setItem('check:info', ${JSON.stringify(JSON.stringify(info))})`);
+    // Paired already, as the real app is after its first start: unpaired, every page load asks for a token, and the server gives 20 an hour.
+    const me = await evalIn(browser, s, "fetch('/api/v1/auth/me', { credentials: 'same-origin' }).then((r) => r.json()).then((r) => r.user.id)");
+    const set = (info) => evalIn(browser, s, `localStorage.setItem('check:info', ${JSON.stringify(JSON.stringify({ pairedUserId: me, ...info }))})`);
+    await set({});
     const addon = async (name, shots) => {
       const out = [];
       for (const [size, width, theme, text] of shots) {
@@ -375,8 +378,10 @@ async function checkSettings() {
         await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'prefers-reduced-motion', value: 'reduce' }] }, s);
         await goto(browser, s, `${server.base}/app/settings?addon=${name}-${size}-${theme}#browser-addon`);
         await until(browser, s, `${ready} && document.querySelector('#browser-addon .set-facts')`, 20000);
-        await evalIn(browser, s, `SentinelLook.set({ text: '${text || 'standard'}' }), document.querySelectorAll('#browser-addon details').forEach((d) => { d.open = true; }), document.getElementById('browser-addon').scrollIntoView({ block: 'start' }), scrollBy(0, -90)`);
+        await evalIn(browser, s, `SentinelLook.set({ text: '${text || 'standard'}' }), document.querySelectorAll('#browser-addon details').forEach((d) => { d.open = true; })`);
         await sleep(500);
+        await evalIn(browser, s, "document.getElementById('browser-addon').scrollIntoView({ block: 'start', behavior: 'instant' })");
+        await sleep(200);
         out.push(await evalIn(browser, s, `(() => { const r = document.getElementById('browser-addon'); return { lines: [...r.querySelectorAll('.list li')].map((l) => l.innerText.replace(/\\s+/g, ' ').trim()), state: r.querySelector('[data-set-state]').textContent, text: r.innerText,
           fits: document.documentElement.scrollWidth <= innerWidth && [...r.querySelectorAll('.list li *')].every((e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === 'inline') }; })()`));
         await shot(browser, s, `settings-addon-${name}-${size}-${theme}`);
@@ -416,9 +421,9 @@ async function checkSettings() {
       cards.none === '' && /^New in Sentinel ?An optional extra for your browser Sentinel works without it\./i.test(cards.asked) && /See the add-on Not now$/.test(cards.asked) && cards.after === '', cards);
 
     // One signed-in add-on, from this Chrome.
-    await api('/auth/client-token', { client: 'extension' });
+    const paired = await api('/auth/client-token', { client: 'extension' });
     await evalIn(browser, s, "localStorage.removeItem('sentinel:asked:addon')");
-    result('settings: with an add-on connected the Overview does not mention it', await card('connected') === '');
+    result('settings: with an add-on connected the Overview does not mention it', paired === 200 && await card('connected') === '', { paired });
     const withLink = await addon('link', every);
     result('settings: with a link each browser has its own button, and the one with the add-on says connected instead',
       same(withLink, ['Google Chrome Connected. Last active just now.', "Microsoft Edge Not in the browser's store yet.", 'Firefox No add-on connected. Add to Firefox']) && withLink.every((r) => r.state === ''), withLink);
