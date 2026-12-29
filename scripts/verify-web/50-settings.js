@@ -26,6 +26,12 @@ const standIn = `(() => {
   try { Object.assign(info, JSON.parse(localStorage.getItem('check:info') || '{}')); } catch { /* as above */ }
   const field = { setClipboardCheck: 'clipboardCheck', setWeekRecap: 'weekRecap', setOpenAtLogin: 'openAtLogin', setMarksLevel: 'marksLevel', setWarningsLevel: 'warningsLevel' };
   window.__calls = [];
+  // 'check:days': every signed-in add-on was last active that many days ago.
+  const days = Number(localStorage.getItem('check:days'));
+  const real = window.fetch;
+  if (days) window.fetch = async (...a) => { const r = await real(...a); if (!String(a[0]).endsWith('/account/sessions')) return r;
+    const d = await r.json(); for (const x of d.sessions) if (x.kind === 'extension') x.lastSeenAt = Date.now() - days * 86400000 - 60000;
+    return new Response(JSON.stringify(d), { status: 200, headers: { 'Content-Type': 'application/json' } }); };
   const known = {
     info: async () => JSON.parse(JSON.stringify(info)),
     openAddon: async (id) => { window.__calls.push(['openAddon', id]); return { ok: true }; },
@@ -431,6 +437,13 @@ async function checkSettings() {
     await sleep(300);
     const pressed = await evalIn(browser, s, 'window.__calls');
     result('settings: Add to Firefox asks the app for Firefox, and hands it no address', JSON.stringify(pressed.filter(([n]) => n === 'openAddon')) === '[["openAddon","firefox"]]', pressed);
+    // Not heard for 12 days (removed, perhaps): no longer called connected, offered again, and the Overview may mention it.
+    await evalIn(browser, s, "localStorage.setItem('check:days', '12')");
+    const gone = await addon('was', every);
+    result('settings: an add-on last active 12 days ago was connected, and can be added again',
+      same(gone, ['Google Chrome Was connected. Last active 12 days ago. Add to Chrome', "Microsoft Edge Not in the browser's store yet.", 'Firefox No add-on connected. Add to Firefox']), gone);
+    result('settings: the Overview counts such an old add-on as not connected', /An optional extra for your browser/.test(await card('was')));
+    await evalIn(browser, s, "localStorage.removeItem('check:days')");
     await set({ browsers: b('chrome', 'brave'), addon: linked });
     const unsure = await addon('unsure', [['desktop', 1366, 'dark'], ['narrow', 360, 'light', 'larger']]);
     const either = 'An add-on is connected in Google Chrome or Brave. Sentinel cannot tell which.';

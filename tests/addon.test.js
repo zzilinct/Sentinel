@@ -10,7 +10,7 @@ const { links } = require('../desktop/src/addon');
 const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
 const app = require('./fixtures').appScript().replace(/\r\n/g, '\n');
 const fn = (name) => { const a = app.indexOf(`function ${name}(`); assert.ok(a >= 0, name); return app.slice(a, app.indexOf('\n  }\n', a) + 4); };
-const { addonRows, addonSays } = new Function('ago', `${fn('addonRows')}\n${fn('addonSays')}\nreturn { addonRows, addonSays };`)(() => '5m ago');
+const { addonRows, addonSays } = new Function('ago', `${app.match(/const addonFresh = .*;/)[0]}\n${fn('addonRows')}\n${fn('addonSays')}\nreturn { addonRows, addonSays };`)(() => '5m ago');
 
 test('add-on: only a link on the browser\'s own store, or our signed Firefox file, is used', () => {
   const none = { chrome: '', edge: '', firefox: '', brave: '' };
@@ -32,7 +32,9 @@ test('add-on: only a link on the browser\'s own store, or our signed Firefox fil
 
 const B = { chrome: 'Google Chrome', edge: 'Microsoft Edge', brave: 'Brave', firefox: 'Firefox', vivaldi: 'Vivaldi', opera: 'Opera', librewolf: 'LibreWolf' };
 const info = (ids, over = {}) => ({ embeddedServer: true, browsers: { installed: ids.map((id) => ({ id, name: B[id] })) }, addon: { links: links({ firefox: 'https://addons.mozilla.org/x', ...over.links }), heard: over.heard || [] }, ...over.info });
-const add = (device) => ({ kind: 'extension', device, createdAt: 1, lastSeenAt: 2 });
+const add = (device) => ({ kind: 'extension', device, createdAt: 1, lastSeenAt: Date.now() - 60000 });
+const DAY = 24 * 60 * 60 * 1000;
+const old = (device, days = 12) => ({ ...add(device), lastSeenAt: Date.now() - days * DAY - 60000 });
 const states = (i, s) => Object.fromEntries(addonRows(i, s).map((r) => [r.id, r.state]));
 
 test('add-on: "connected" only for a browser it can be tied to', () => {
@@ -61,6 +63,17 @@ test('add-on: what each state says, word for word', () => {
   assert.deepEqual(say(info(['firefox'], { info: { embeddedServer: false } }), [add('Firefox on Windows')]), ['Firefox: An add-on in Firefox is signed in to your account. It may be on another computer.']);
 });
 
+test('add-on: one not active for a day was connected, unless it was heard since the app started', () => {
+  const say = (i, s) => addonRows(i, s).map((r) => `${r.old}: ${addonSays(r)}`);
+  assert.deepEqual(say(info(['edge']), [old('Edge on Windows')]), ['true: Was connected. Last active 12 days ago.']);
+  assert.deepEqual(say(info(['edge']), [old('Edge on Windows', 1)]), ['true: Was connected. Last active 1 day ago.']);
+  assert.deepEqual(say(info(['edge'], { heard: ['msedge'] }), [old('Edge on Windows')]), ['false: Connected. Last active 5m ago.']);
+  assert.deepEqual(say(info(['edge']), [old('Edge on Windows'), add('Edge on Windows')]), ['false: Connected. Last active 5m ago.'], 'an old sign-in beside a live one');
+  assert.deepEqual(say(info(['chrome', 'brave']), [old('Chrome on Windows')])[1], 'true: An add-on was connected in Google Chrome or Brave. Last active 12 days ago.');
+  assert.deepEqual(say(info(['firefox'], { info: { embeddedServer: false } }), [old('Firefox on Windows')]), ['true: An add-on in Firefox was signed in to your account. Last active 12 days ago.']);
+  assert.match(fn('askAddon'), /addonFresh\(s\) \|\| info\.addon\.heard\.length/, 'the Overview goes by the same');
+});
+
 test('add-on: the page names a browser, the app supplies the address', () => {
   const main = read('desktop/src/main.js');
   assert.match(read('desktop/src/preload.js'), /openAddon: \(id\) => ipcRenderer\.invoke\('sentinel:addon-open', String\(id\)\)/);
@@ -75,7 +88,7 @@ test('add-on: an extra, never a need, with no numbers promised', () => {
   assert.match(words, /An optional extra\. Sentinel works without it\./);
   assert.match(words, /need Pro or higher/);
   assert.match(words, /Firefox then asks your permission before the add-on reads email/);
-  assert.match(words, /'Not tried yet:', 'the inbox of Outlook, on the real site\.'/);
+  assert.match(words, /'Not tried yet:', 'the inboxes of Gmail and Outlook, on the real sites\.'/);
   assert.doesNotMatch(words, /\d ?%|percent|\u2014/);
   assert.match(fn('askAddon'), /asked\('addon'\)[\s\S]*some\(\(r\) => r\.link\)[\s\S]*s\.kind === 'extension'/, 'only with a link, only while none is connected, never twice');
 });

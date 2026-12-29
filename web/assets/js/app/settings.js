@@ -321,25 +321,35 @@
    * What is known: the add-ons signed in to this account (Signed-in devices), and the browsers one has spoken from since
    * the app started (handover.js). Brave and Vivaldi call themselves Chrome, and LibreWolf calls itself Firefox, so with
    * two of them here a sign-in may not say which one it is. 'account': the app uses a server that other computers use too.
+   * A removed add-on says nothing and its sign-in stays for up to 90 days, so one is connected only when it was active
+   * in the last day or heard since the app started. `old`: neither.
    */
+  const addonFresh = (s) => Date.now() - (s.lastSeenAt || s.createdAt) < 24 * 60 * 60 * 1000;
   function addonRows(info, sessions) {
     const here = (info.browsers && info.browsers.installed) || [];
     const { links, heard } = info.addon || { links: {}, heard: [] };
     const has = (id) => here.some((b) => b.id === id);
     const FAMILY = [['Chrome', ['chrome', 'brave', 'vivaldi']], ['Edge', ['edge']], ['Firefox', ['firefox', 'librewolf']]];
-    const sure = { chrome: heard.includes('chrome') && !has('vivaldi'), brave: heard.includes('brave'), firefox: heard.includes('firefox') && !has('librewolf') };
+    const sure = { edge: heard.includes('msedge'), chrome: heard.includes('chrome') && !has('vivaldi'), brave: heard.includes('brave'), firefox: heard.includes('firefox') && !has('librewolf') };
     return here.filter((b) => ['chrome', 'edge', 'brave', 'firefox'].includes(b.id)).map((b) => {
       const [says, ids] = FAMILY.find((f) => f[1].includes(b.id));
       const could = here.filter((x) => ids.includes(x.id));
-      const mine = (sessions || []).filter((s) => s.kind === 'extension' && s.device === `${says} on Windows`);
+      const all = (sessions || []).filter((s) => s.kind === 'extension' && s.device === `${says} on Windows`);
+      const fresh = all.filter(addonFresh);
+      const mine = fresh.length ? fresh : all;
       const state = !sessions ? 'unknown' : !mine.length ? 'none' : !info.embeddedServer ? 'account'
         : could.length === 1 || sure[b.id] ? 'connected' : mine.length <= could.filter((x) => sure[x.id]).length ? 'none' : 'unsure';
-      return { id: b.id, name: b.name, short: b.name.replace('Google ', '').replace('Microsoft ', ''), state, link: links[b.id] || '',
+      return { id: b.id, name: b.name, short: b.name.replace('Google ', '').replace('Microsoft ', ''), state, old: Boolean(all.length && !fresh.length && !sure[b.id]), link: links[b.id] || '',
         could: could.map((x) => x.name), at: Math.max(0, ...mine.map((s) => s.lastSeenAt || s.createdAt)) };
     });
   }
   /** What one browser's line says. */
   function addonSays(r) {
+    if (r.old && r.state !== 'none') {
+      const days = Math.max(1, Math.floor((Date.now() - r.at) / (24 * 60 * 60 * 1000)));
+      const was = r.state === 'connected' ? 'Was connected.' : r.state === 'unsure' ? `An add-on was connected in ${r.could.join(' or ')}.` : `An add-on in ${r.short} was signed in to your account.`;
+      return `${was} Last active ${days} day${days === 1 ? '' : 's'} ago.`;
+    }
     if (r.state === 'connected') return `Connected. Last active ${ago(r.at)}.`;
     if (r.state === 'unsure') return `An add-on is connected in ${r.could.join(' or ')}. Sentinel cannot tell which.`;
     if (r.state === 'account') return `An add-on in ${r.short} is signed in to your account. It may be on another computer.`;
@@ -347,14 +357,14 @@
     return r.state === 'unknown' ? 'Sentinel could not look up whether an add-on is connected.' : 'No add-on connected.';
   }
   const addonSessions = () => api('/account/sessions').then((r) => r.sessions, () => null);
-  // Said once on the Overview, only when a browser here can have it and no add-on is signed in anywhere.
+  // Said once on the Overview, only when a browser here can have it and no add-on is connected.
   async function askAddon(slot) {
     if (!slot || !desktop || !desktop.openAddon || asked('addon')) return;
     let info;
     try { info = await desktop.info(); } catch { return; }
     if (!addonRows(info, []).some((r) => r.link)) return;
     const sessions = await addonSessions();
-    if (!sessions || sessions.some((s) => s.kind === 'extension') || !slot.isConnected) return;
+    if (!sessions || sessions.some((s) => s.kind === 'extension' && (addonFresh(s) || info.addon.heard.length)) || !slot.isConnected) return;
     askOnce(slot, {
       name: 'addon', title: 'An optional extra for your browser', yes: 'See the add-on',
       body: 'Sentinel works without it. In Gmail and Outlook on the web, a small browser add-on also sees who sent a message, and its marks stay in place while you scroll. Marks in email need Pro or higher.',
@@ -692,14 +702,14 @@
       state: () => (plan().features.emailLive ? '' : `On ${plan().name} it marks search results. Marks in email need Pro or higher.${SWITCH_FREE()}`),
       body: (i, data) => {
         const list = addonRows(i, data.sessions);
-        const byHand = list.some((r) => !r.link && r.id !== 'firefox' && r.state !== 'connected');
-        return `${list.length ? `<ul class="list">${list.map((r) => `<li><span class="list__main"><b>${esc(r.name)}</b><span>${esc(addonSays(r))}</span></span>${r.link && r.state !== 'connected' ? `<button class="btn btn--sm" type="button" data-addon="${r.id}">Add to ${esc(r.short)}</button>` : ''}</li>`).join('')}</ul>`
+        const byHand = list.some((r) => !r.link && r.id !== 'firefox' && (r.old || r.state !== 'connected'));
+        return `${list.length ? `<ul class="list">${list.map((r) => `<li><span class="list__main"><b>${esc(r.name)}</b><span>${esc(addonSays(r))}</span></span>${r.link && (r.old || r.state !== 'connected') ? `<button class="btn btn--sm" type="button" data-addon="${r.id}">Add to ${esc(r.short)}</button>` : ''}</li>`).join('')}</ul>`
           : '<p class="set-row__state">It is made for Chrome, Edge, Brave and Firefox. None of them was found on this computer.</p>'}
         ${byHand ? facts('Add it by hand', [['In Chrome, Edge or Brave', 'you can load it yourself. The steps are on the <a href="/download#elsewhere" target="_blank" rel="noopener">download page</a>, under The optional browser companion.']]) : ''}
         ${facts('What it does, and what it needs', [
           ['Search results on every plan.', `Marks in Gmail and Outlook on the web need Pro or higher.${SWITCH_FREE()}`],
           ['Email is off at first.', 'You turn it on in the add-on&rsquo;s own settings. Firefox then asks your permission before the add-on reads email.'],
-          ['Not tried yet:', 'the inbox of Outlook, on the real site.'],
+          ['Not tried yet:', 'the inboxes of Gmail and Outlook, on the real sites.'],
           ['After you add it,', 'press its mask in the browser and choose Sign in.']])}`;
       },
       bind: (row, info, ctx) => $$('[data-addon]', row).forEach((b) => b.addEventListener('click', async () => {
