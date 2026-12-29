@@ -497,7 +497,7 @@ window.UI = (() => {
       found('replyTo') ? 'Do not reply. Your answer would go to the people who sent it, not to the company.' : 'Do not reply to it.',
       ...(found('link') ? ['Do not open its links. To check your account, type the company\'s address yourself.', S.password && `Already entered a password? ${S.password}`] : []),
       ...(found('attachment') ? ['Do not open the attachment. Delete the email.', FILE[1]] : []),
-      found('phone') && 'Do not call the number in the email. Use the one on your card or bill, or the company\'s own app.',
+      found('phone') && 'Do not call the number in the email. Use the one on your card or bill, or the company\'s own app or official website.',
       found('money') && 'Do not send money, gift cards or codes, whatever the email says will happen.',
       'Not sure? Contact the company the way you normally do: its own app, its site typed in yourself, or the number on your card or statement.'
     ].filter(Boolean);

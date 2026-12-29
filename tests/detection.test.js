@@ -1240,3 +1240,45 @@ test('told to move money to a safe account: danger in a text and a warning in an
   }
   for (const m of warnings) assert.equal(judgeText({ from: '', text: `${m.from}: ${m.body}` }).flag, null, m.name);
 });
+
+// The review of 1b8af89: what silenced the safe account warning, and which honest warnings it marked.
+const SAFE_SCAMS = [
+  'Police and your bank ask you to move your money to a safe account today.',
+  'Move your money to the safe account now and do not hang up.',
+  'Transfer your savings to a safe account. This is the fraud team.',
+  'This is the fraud prevention team. People are taking your money, move your savings to the safe account.',
+  'If you do not move your money to the safe account you will lose it.',
+  'Fraudsters are in your account and the police ask you to move your savings to a safe account.',
+  'Do not tell anyone, just transfer your funds to the safe account.',
+  'We would not ask you to move money to a safe account unless it was urgent.',
+  'We will never ask you to move money to a safe account by text. This is a call back: transfer your balance to the safe account now.',
+  'No bank will ask you to send money to a safe account by email. Move it to the safe account we opened for you.'
+];
+const SAFE_WARNINGS = [
+  'Your bank will never tell you to move your money to a safe account.',
+  'No bank will ask you to transfer money to a safe account.',
+  'Woman loses her savings after scammers told her to move her money to a safe account.',
+  'Fwd: from the bank: we would never ask you to send money to a safe account.',
+  'If someone tells you to move money to a safe account, hang up.',
+  'Has a caller told you to transfer your savings to a safe account? It is a scam.',
+  'Never move money to a safe account because of a call.'
+];
+test('a safe account scam is not silenced by police, "do not hang up", a fraud team or a denial beside it; real warnings are', async () => {
+  const { judgeText } = require('../server/lib/scan/texts');
+  const e36 = async (mail) => check(await engine.scanEmail({ subject: 'Notice', ...mail }, { mode: 'live', detail: 'compact', research: false }), 'E36');
+  for (const text of SAFE_SCAMS) {
+    assert.ok(await e36({ fromName: 'Bank', body: text }), text);
+    assert.equal(judgeText({ from: '', text }).flag?.level, 'danger', text);
+  }
+  for (const text of SAFE_WARNINGS) {
+    assert.equal(await e36({ from: 'Barclays <news@barclays.co.uk>', body: text }), undefined, text);
+    assert.equal(judgeText({ from: '', text }).flag, null, text);
+  }
+});
+
+test('a denial does not hide a later demand for the sign-in', async () => {
+  const body = 'We will never ask you to confirm your online banking password. Your account is locked. Confirm your online banking password here.';
+  const v = await engine.scanEmail({ fromName: 'Bank', subject: 'Notice', body }, { mode: 'live', detail: 'compact', research: false });
+  assert.ok(check(v, 'E35'));
+  assert.equal(check(await engine.scanEmail({ fromName: 'Bank', subject: 'Notice', body: body.slice(0, body.lastIndexOf('Confirm')) }, { mode: 'live', detail: 'compact', research: false }), 'E35'), undefined);
+});

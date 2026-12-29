@@ -42,7 +42,7 @@ function senderKind(from) {
 
 const ADVICE = {
   // Right for the bank's own message and for the scam that copies it: the level says how serious it is.
-  check: 'Do not use the number or link in this message. Use the number on your card or bill, or the company\'s own app.',
+  check: 'Do not use the number or link in this message. Use the number on your card or bill, or the company\'s own app or official website. If you already paid or shared details, call your bank now.',
   danger: 'Do not tap the link, reply, call the number or pay. If it says it is from a company or an agency, open its app or type its address yourself. If you already did, call your bank or card issuer now.',
   warn: 'Do not tap the link or reply until you are sure who sent it. A company or an agency can be reached through its own app or website, not through a text.',
   family: 'Call them on the number you already have for them before you send anything. Family on a "new number" who soon need money is a well known text scam.',
@@ -116,12 +116,15 @@ function judgeText(m) {
   const level = strongest && strongest.points >= 40 ? 'danger' : (strongest && strongest.points >= 24) || total >= 30 ? 'warn' : null;
   let flag = null;
   if (level) {
-    const top = (strongest || found.slice().sort((a, b) => b.points - a.points)[0]).detail;
+    // Clear proof beside words an honest message uses too: the proof is what the person is told.
+    const proof = found.filter((f) => f.fail && !f.both && !f.beside).sort((a, b) => b.points - a.points)[0];
+    const top = ((strongest && strongest.both && proof) || strongest || found.slice().sort((a, b) => b.points - a.points)[0]).detail;
     // `check`: an honest message reads the same, so it is told what to do, not that it is a scam.
-    const check = Boolean(strongest && strongest.both && !found.some((f) => f.fail && !f.both && !f.beside));
+    const check = Boolean(strongest && strongest.both && !proof);
     flag = { level, family: 'scam', ...(check ? { check } : {}), title: check ? CHECK_TITLE : level === 'danger' ? 'This text looks like a scam' : 'This text may be a scam', detail: `${top}.`.replace(/\.\.$/, '.'), advice: ADVICE[check ? 'check' : level] };
   }
-  if (special && (!flag || (special.level === 'danger' && flag.level !== 'danger'))) flag = { family: 'scam', ...special };
+  if (special && flag && flag.check) flag = { family: 'scam', ...special, level: flag.level === 'danger' ? 'danger' : special.level };
+  else if (special && (!flag || (special.level === 'danger' && flag.level !== 'danger'))) flag = { family: 'scam', ...special };
   return { flag, links };
 }
 

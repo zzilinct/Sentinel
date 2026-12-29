@@ -69,15 +69,25 @@ const ADVICE = /\b(?:(?:never|do not|don['’]?t|will not|won['’]?t|should not
 // "We will never ask you to confirm your password": only this clause is not a request. Not ADVICE, whose "do not" also
 // begins "if you do not verify your account".
 const DENIAL = /\b(?:never|not|won['’]?t|don['’]?t|doesn['’]?t|wouldn['’]?t)\s+(?:ever\s+)?ask\s+(?:you|anyone|customers)\s+(?:to|for)\s+$/i;
-// A bank's own warning about the safe account trick, by how the sentence goes on either side of it.
-const TOLD_BY = /\b(?:anyone|someone|somebody|callers?|criminals?|fraudsters?|scammers?|they|police|people|are you|if you(?:'re| are))\b[^.!?]{0,60}\b(?:ask|tell|told|want|say|urge|pressure|pretend|claim|persuad|trick)\w*\b[^.!?]{0,60}$/i;
-const IS_FRAUD = /^[^!]{0,40}\b(?:scam|fraud|hang up)\b/i;
-const SAFE_ACCOUNT = /\b(?:move|transfer|send)\b[^.!?]{0,40}\b(?:money|funds|savings|balance)\b[^.!?]{0,40}\bsafe["'\u2019\u201d]? account\b/i;
+// Told to move money to a "safe account". Not when the clause itself is a warning: "no bank will ask you to", "never move",
+// or someone else says it and the message calls that a scam. Anything unclear counts as the scam: each request in the
+// message is judged by its own sentence, so a denial beside it hides nothing.
+const SAFE_ACCOUNT = /\b(?:move|transfer|send)\b[^.!?]{0,40}(?:\b(?:money|funds|savings|balance|cash|it|everything)\b|[$£€]\s?\d)[^.!?]{0,40}\bsafe["'\u2019\u201d]? account\b/i;
+const NEVER_ASKS = /\b(?:never|not|no (?:\w+ )?banks?|\w+n['\u2019]t)\b[^.!?,;]{0,40}\b(?:ask|tell|call|phone|instruct|pressure)s?\b(?: (?:you|anyone|people|customers))?[^.!?,;]{0,16}\bto\s+$/i;
+const NEVER_DO = /\b(?:never|do not|don['\u2019]t)\s+$/i;
+const CONDITION = /\b(?:if|when|because|since|unless)\s+(?:you|we)\b[^.!?,;]*$/i;
+const EXCEPTION = /^[^.!?]*\b(?:but|unless|except|until|however)\b/i;
+const CROOK_SAYS = /\b(?:scammers?|fraudsters?|criminals?|thieves)\s+(?:(?!(?:we|our|i|police|bank|officers?|team|so)\b)[\w'\u2019]+\s+){0,8}(?:ask|tell|told|trick|persuade|convince)(?:s|ed|d)?\s+(?:\w+\s+){0,2}to\s+$/i;
+const SOMEONE_SAYS = /\b(?:anyone|someone|somebody|callers?|they|you|being)\b[^.!?]{0,60}\b(?:asks?|asked|tells?|told|says?|wants?)\b[^.!?,;]{0,20}\bto\s+$/i;
+const CALLED_SCAM = /(?:\b(?:it|this|that)(?: is|['\u2019]s)|\bis)\s+(?:(?:always|probably|just|a|an|known|common)\s+)*(?:scam|fraud)\b(?!\s+(?:prevention|team|department|alert|squad|office|on|in|at))|(?<!\bnot )(?<!n['\u2019]t )(?<!\bnever )\bhang up\b/i;
 function safeAccount(fields) {
   for (const [field, text] of fields) {
     for (const m of text.matchAll(new RegExp(SAFE_ACCOUNT.source, 'gi'))) {
-      const before = text.slice(Math.max(0, m.index - 120), m.index);
-      if (DENIAL.test(before) || ADVICE.test(before) || TOLD_BY.test(before) || IS_FRAUD.test(text.slice(m.index + m[0].length))) continue;
+      const before = text.slice(Math.max(0, m.index - 140), m.index);
+      const after = text.slice(m.index + m[0].length);
+      const warned = NEVER_ASKS.test(before) || (NEVER_DO.test(before) && !CONDITION.test(before)) || CROOK_SAYS.test(before)
+        || (SOMEONE_SAYS.test(before) && CALLED_SCAM.test((/^(?:[^.!?]*[.!?]){1,3}/.exec(after) || [after])[0]));
+      if (warned && !EXCEPTION.test(after)) continue;
       return span(field, text, m.index, m.index + m[0].length);
     }
   }
@@ -470,7 +480,7 @@ function analyzeEmail(mail, how = {}) {
   const opening = `${subject} ${body.slice(0, 300)}`.replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, ' ');
   const sentBy = from.name || subject;
   const threat = ABOUT_SCAMS.test(opening) ? null
-    : SECRET_ASK.test(opening) && !DENIAL.test(opening.slice(0, opening.search(SECRET_ASK))) && ACCOUNT_LOSS.test(opening) ? [SECRET_ASK, 'Asks for your sign-in or banking details to keep an account open: no real company does']
+    : requestSpan(SECRET_ASK, [['body', opening]], DENIAL).length && ACCOUNT_LOSS.test(opening) ? [SECRET_ASK, 'Asks for your sign-in or banking details to keep an account open: no real company does']
         : TAX_OFFICE.test(sentBy) && TAX_FORM.test(opening) ? [TAX_FORM, 'Presents as a tax office and offers a refund for filling in a form: tax offices do not send these']
           : CARRIER.test(sentBy) && ADDRESS_FEE.test(opening) ? [ADDRESS_FEE, 'Presents as a parcel service and wants your address and a fee: the redelivery scam']
             : CUT_OFF_SOON.test(opening) && UNPAID.test(opening) ? [CUT_OFF_SOON, 'Threatens to cut off your power or water within hours unless you pay: real utilities send dated notices'] : null;
@@ -480,7 +490,7 @@ function analyzeEmail(mail, how = {}) {
     ? fail(70, 'Tells you to move your money to a "safe account": no real bank asks this') : pass('None'), () => safe);
 
   const noted = checks.reduce((n, c) => n + (c.threat === 'scam' && (c.status === 'warn' || c.status === 'fail') ? c.points : 0), 0);
-  add('E35', 'scam', 'No demand that real companies never make', wording(threat ? fail(Math.max(6, 38 - noted), threat[1]) : pass('None')), () => locate(threat[0], [SUBJECT, BODY]));
+  add('E35', 'scam', 'No demand that real companies never make', wording(threat ? fail(Math.max(6, 38 - noted), threat[1]) : pass('None')), () => (threat[0] === SECRET_ASK ? requestSpan(SECRET_ASK, [SUBJECT, BODY], DENIAL) : locate(threat[0], [SUBJECT, BODY])));
 
   add('E18', 'scam', 'Sender domain is not freshly invented',
     senderUrl && hostWords(senderUrl.sld).size >= 3 && /-/.test(senderUrl.sld) && !senderBrand.official

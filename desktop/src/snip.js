@@ -102,7 +102,7 @@ function judge(text, codes = [], verdicts = {}, why = null) {
     if (SCAM_NUMBER.test(n)) {
       findings.push({ level: 'danger', kind: 'phone', title: `A number to call back: ${n}`, detail: 'Its area code is one consumer agencies name for callback scams: calling it can cost money by the minute.', advice: 'Do not call or text this number.' });
     } else if (said && said.check) {
-      findings.push({ level: 'warn', kind: 'phone', check: true, title: `A phone number: ${n}`, detail: 'Do not call it. Use the number on your card or bill, or the company\'s own app.', advice: said.advice });
+      findings.push({ level: 'warn', kind: 'phone', check: true, title: `A phone number: ${n}`, detail: 'Do not call it. Use the number on your card or bill, or the company\'s own app or official website.', advice: said.advice });
     } else if (scamLike) {
       findings.push({ level: 'warn', kind: 'phone', title: `A phone number: ${n}`, detail: 'It is in something that looks like a scam: whoever answers is likely part of it.', advice: 'Do not call it. Look the company up on its own website and call the number there.' });
     } else {
