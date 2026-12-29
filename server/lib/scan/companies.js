@@ -8,6 +8,8 @@
  *   NCSC and Hotline.ie (Ireland); then the large tax offices, posts, banks, energy, phone, travel and software firms
  *   of the same countries.
  * Each line: names (split by |) : every domain it writes from. scripts/company-proof.js proves the domains on GitHub.
+ * Left out though they are imitated, because a domain they may write from could not be confirmed: Nationwide, Emirates,
+ * Expedia, Marriott. Local savings banks (Sparkasse, Volksbank) too: each has a domain of its own.
  * A name that is an everyday word stands only with the word that makes it a company ("United Airlines", never "United").
  */
 const LINES = `
@@ -80,7 +82,6 @@ GLS Group|GLS Paket|GLS Parcel : gls-group.com gls-group.eu gls-pakete.de gls-it
 Barclaycard|Barclays Bank : barclays.co.uk barclays.com barclaycard.co.uk barclaycard.com barclaycardus.com barclaysus.com barclaycard.de
 Lloyds Bank|Halifax Bank|Bank of Scotland|Scottish Widows|MBNA : lloydsbank.com lloydsbank.co.uk lloydsbanking.com lloydsbankinggroup.com halifax.co.uk halifax-online.co.uk bankofscotland.co.uk scottishwidows.co.uk mbna.co.uk
 NatWest|Royal Bank of Scotland|RBS|Ulster Bank|Coutts : natwest.com nwolb.com natwestgroup.com rbs.co.uk rbs.com ulsterbank.co.uk ulsterbank.ie ulsterbank.com coutts.com
-Nationwide Building Society : nationwide.co.uk nationwide-communications.co.uk
 Starling Bank : starlingbank.com
 TSB|TSB Bank : tsb.co.uk
 Metro Bank : metrobankonline.co.uk
@@ -195,8 +196,8 @@ Air France|KLM|Transavia|Flying Blue : airfrance.fr airfrance.com airfrance-klm.
 Iberia Airlines|Vueling|Air Europa|ITA Airways|TAP Air Portugal|SAS Airlines|Scandinavian Airlines|Norwegian Air|Finnair|Turkish Airlines|Pegasus Airlines : iberia.com iberia.es vueling.com aireuropa.com ita-airways.com flytap.com tap.pt sas.se sas.dk flysas.com sas.no norwegian.com norwegian.no finnair.com turkishairlines.com thy.com flypgs.com
 Delta Air Lines|Delta Airlines|American Airlines|United Airlines|Southwest Airlines|JetBlue|Alaska Airlines|Spirit Airlines|Frontier Airlines|Allegiant Air : delta.com aa.com americanairlines.com americanairlines.co.uk united.com southwest.com swabiz.com jetblue.com alaskaair.com spirit.com flyfrontier.com allegiantair.com allegiant.com
 Air Canada|WestJet|Porter Airlines|Air Transat|Aeroplan : aircanada.com aircanada.ca aeroplan.com westjet.com flyporter.com airtransat.com transat.com
-Qantas|Jetstar|Air New Zealand|Emirates Airlines|Etihad Airways|Qatar Airways|Singapore Airlines|Cathay Pacific : qantas.com qantas.com.au qantasloyalty.com qantasmoney.com qantashotels.com jetstar.com airnewzealand.com airnewzealand.co.nz airnz.co.nz emirates.com emirates.email etihad.com qatarairways.com qatarairways.com.qa singaporeair.com cathaypacific.com
-Booking.com|Airbnb|Expedia|Hotels.com|Vrbo|Tripadvisor|Trivago|Agoda|Skyscanner|Trainline|National Rail|Eurostar|Amtrak|Greyhound Lines|FlixBus|Marriott|Marriott Bonvoy|Hilton Honors|Hilton Hotels|Premier Inn|Travelodge : booking.com airbnb.com airbnb.co.uk airbnb.ie expedia.com expedia.co.uk expediagroup.com expediamail.com hotels.com vrbo.com tripadvisor.com tripadvisor.co.uk trivago.com agoda.com skyscanner.net skyscanner.com thetrainline.com trainline.com trainline.fr nationalrail.co.uk eurostar.com amtrak.com greyhound.com flixbus.com flixbus.co.uk flixbus.de marriott.com marriott-email.com hilton.com hiltonhonors.com premierinn.com whitbread.com travelodge.co.uk
+Qantas|Jetstar|Air New Zealand|Etihad Airways|Qatar Airways|Singapore Airlines|Cathay Pacific : qantas.com qantas.com.au qantasloyalty.com qantasmoney.com qantashotels.com jetstar.com airnewzealand.com airnewzealand.co.nz airnz.co.nz etihad.com qatarairways.com qatarairways.com.qa singaporeair.com cathaypacific.com
+Booking.com|Airbnb|Hotels.com|Vrbo|Tripadvisor|Trivago|Agoda|Skyscanner|Trainline|National Rail|Eurostar|Amtrak|Greyhound Lines|FlixBus|Hilton Honors|Hilton Hotels|Premier Inn|Travelodge : booking.com airbnb.com airbnb.co.uk airbnb.ie hotels.com vrbo.com tripadvisor.com tripadvisor.co.uk trivago.com agoda.com skyscanner.net skyscanner.com thetrainline.com trainline.com trainline.fr nationalrail.co.uk eurostar.com amtrak.com greyhound.com flixbus.com flixbus.co.uk flixbus.de hilton.com hiltonhonors.com premierinn.com whitbread.com travelodge.co.uk
 SNCF|SNCF Connect|Deutsche Bahn|Trenitalia|Renfe|Nederlandse Spoorwegen|Irish Rail|Iarnrod Eireann : sncf.com sncf.fr sncf-connect.com oui.sncf bahn.de deutschebahn.com trenitalia.it trenitalia.com renfe.com renfe.es ns.nl irishrail.ie
 Uber|Uber Eats|Lyft|Deliveroo|Just Eat|DoorDash|Grubhub|Instacart|Bolt Rides : uber.com ubereats.com lyft.com lyftmail.com deliveroo.co.uk deliveroo.com deliveroo.ie just-eat.co.uk just-eat.com just-eat.ie justeattakeaway.com doordash.com grubhub.com instacart.com bolt.eu
 # Tolls, parking, roads
