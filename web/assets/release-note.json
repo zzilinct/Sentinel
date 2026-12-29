@@ -12,6 +12,12 @@
       ]
     },
     {
+      "title": "In the app and on the website",
+      "items": [
+        "The Overview no longer jumps while it loads on a slow connection."
+      ]
+    },
+    {
       "title": "Not solved yet",
       "items": [
         "In fast bursts of the wheel, marks in Firefox search results are still often off for a moment.",
