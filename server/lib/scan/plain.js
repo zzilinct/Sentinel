@@ -247,7 +247,7 @@ const SENTENCES = {
     /switch its hidden/, 'The email tells you to switch on hidden commands in its document, which is how it would take over your computer.'],
   E16: ['attachment', 'The email sends a locked file together with its password, a way to hide malware from scanners.'],
   E17: ['attachment', 'An invoice-themed message comes with a risky attachment.', /^A legal/, 'A legal threat comes with a risky attachment, which is how scammers get you to open it.',
-    /^Speaks of money/, 'It speaks of money or papers, but the attachment is a kind that can run commands or show a login page.'],
+    /^Speaks of money/, 'It speaks of money or papers, but the attachment is a web page, which can show a login form.'],
   E27: ['attachment', 'The attachment is a web page, which is often a hidden login form.'],
 
   /* Files */

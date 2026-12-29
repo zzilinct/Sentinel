@@ -45,6 +45,7 @@ const OR_ELSE = /\b(?:if you (?:do not|don't|fail to|refuse to)|unless you)\s*$/
 const NO = /\b(?:never|not|nobody|no one|none|neither|nor|cannot|\w+n't|no (?:\w+ ){0,2}(?:banks?|police|officers?|compan(?:y|ies)|staff))\b/i;
 const UNLESS = /^[^.!?]*\b(?:but|unless|except|until|however)\b/i;
 const REPORTED = new RegExp(`\\b${THIRD}\\b(?:(?!\\b(?:we|i|our)\\b)[^.!?])*\\b${SAYS}\\b[^.!?]*$|\\b${SAYS} (?:me|him|her|them|us)\\b[^.!?]*$|\\b(?<!\\byou )(?:was|were|been|being|is|are) (?:being )?(?:persuaded|convinced|tricked|conned|pressured|told|asked) (?:to|into)\\b[^.!?]*$|\\b(?:pos(?:e|es|ed|ing) as|pretend\\w*|imperson\\w*|claim\\w* to be)\\b[^.!?]*$`, 'i');
+const TOLD_OF = /(?<!\byou )\b(?:was|were|been|being) (?:\w+ )?(?:asked|told|persuaded|convinced|instructed|pressured) (?:to|into)\s*$/i;
 const SUPPOSED = /\b(?:if|when|whenever|has|have|had|did|does|are|were|being|been|get|getting|got)\b[^.!?]*$/i;
 const WARNS = /\b(?:scams?|scammed|scammers?|fraudsters?|tricks?|tricked|beware|victims?|no such thing|crime ?stoppers|action fraud|awareness|(?:criminals?|thieves) (?:pretend|call|say|ask|tell|pose|posing|use|contact|will|may|are calling|who)|conned|con ?(?:men|man|artists?))\b|(?<!\bnot )(?<!n't )(?<!\bnever )\b(?:hang|hung) up\b|\bcall 159\b|\bend the call\b/i;
 
@@ -95,6 +96,8 @@ function safeAccount(raw) {
       const safe = SAFE.test(near), own = OWN_MONEY.test(after);
       const place = safe || GUARDED.test(near) || OTHER.test(near) || READY.test(near);
       const alarm = REASON.test(text) || FEAR.test(text) || SECRET.test(text) || COACHED.test(text) || BYPASS.test(text);
+      // "A neighbour was asked to shift her savings to a holding account": told of someone else.
+      if (TOLD_OF.test(s[0].slice(0, v.index)) && /^\s*(?:his|her|their)\b/i.test(after)) warning = true;
       if (!safe && !(own && (place || (alarm && /\b(?:account|number|iban|yourself)\b/i.test(same) && !EVERYDAY.test(same))))) continue;
       const end = at + v[0].length + (/^[^.!?]*?\b(?:account|wallet|vault)\b/i.exec(after) || MONEY.exec(after))[0].length;
       const hit = { start: at, end };
