@@ -100,7 +100,7 @@ async function checkInbox({ browser, s, name, url, heard }) {
     for (let k = 1; k <= 12; k++) {
       used.forEach((r, i) => fill(r, 200 + i + k));
       await new Promise((r) => requestAnimationFrame(r));   // before this frame is painted
-      kept += used.filter((r) => r.querySelector('.sentinel-masks')).length;
+      kept += used.map(markOf).filter((m) => m.n && !right(m)).length;   // a message seen before may have its own mark at once
       for (let f = 0; f < 20; f++) { await new Promise((r) => requestAnimationFrame(r)); frames++; wrong += used.map(markOf).filter((m) => m.n && !right(m)).length; }
     }
     const end = performance.now() + 15000;
