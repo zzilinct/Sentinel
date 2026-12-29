@@ -1472,5 +1472,169 @@
       "subject": "Wallet suspended",
       "body": "Your wallet has been suspended. Validate your wallet within 24 hours or your funds will be lost."
     }
+  ],
+  "honestTexts": [
+    {
+      "name": "Bank purchase query",
+      "text": "Chase: Did you make a $212.40 purchase at Home Depot on card 4410? Reply YES or NO."
+    },
+    {
+      "name": "Bank card locked",
+      "text": "Wells Fargo: We locked your card ending 7732 after a declined purchase. Call the number on the back of your card to unlock it."
+    },
+    {
+      "name": "Bank locked, number given",
+      "text": "Citi: Your card has been locked due to unusual activity. Please call us at 800-555-0177."
+    },
+    {
+      "name": "Bank sign-in lock",
+      "text": "Your online banking is locked after 3 failed sign-ins. Reset your password in the app."
+    },
+    {
+      "name": "Bank low balance",
+      "text": "TD Bank: Your checking balance is below $25.00."
+    },
+    {
+      "name": "Code",
+      "text": "Your PayPal code is 482913. We will never call to ask for it."
+    },
+    {
+      "name": "Card declined",
+      "text": "Netflix: Your payment was declined. Update your payment details in your account to keep watching."
+    },
+    {
+      "name": "Phone bill",
+      "text": "T-Mobile: Your bill of $92.15 is past due. Pay in the app to avoid suspension of your service."
+    },
+    {
+      "name": "Power bill",
+      "text": "Riverbend Electric: your service is scheduled for disconnection on Oct 21. Pay online or call 800-555-0136."
+    },
+    {
+      "name": "Power outage",
+      "text": "Lakeside Power: outage in your area, crews expect power back in 2 hours."
+    },
+    {
+      "name": "Parcel arriving",
+      "text": "UPS: your package arrives today between 2:15 and 6:15 PM."
+    },
+    {
+      "name": "Parcel missed",
+      "text": "FedEx: we missed you today. We will try again tomorrow, or pick it up from 5 PM."
+    },
+    {
+      "name": "Parcel duty",
+      "text": "DHL: duties of $14.72 are due on your shipment 4410021. Pay in the app or to the driver."
+    },
+    {
+      "name": "Parcel address",
+      "text": "USPS: your package could not be delivered because the address is incomplete. Contact the sender."
+    },
+    {
+      "name": "Pharmacy",
+      "text": "CVS: your prescription is ready. Reply STOP to opt out."
+    },
+    {
+      "name": "Doctor",
+      "text": "Reminder: your appointment is on Tuesday at 9:40. Call 312-555-0171 to cancel."
+    },
+    {
+      "name": "Subscription",
+      "text": "Your gym membership renewed for $39.00. To cancel, visit the front desk."
+    },
+    {
+      "name": "Booking card",
+      "text": "Your card for tonight's stay was declined. Please call the hotel at 312-555-0142 before 6 PM."
+    },
+    {
+      "name": "Refund",
+      "text": "Target: your refund of $18.99 was sent to your card."
+    },
+    {
+      "name": "Toll",
+      "text": "SunPass: your prepaid toll balance is low. Add funds in the app."
+    }
+  ],
+  "scamTexts": [
+    {
+      "name": "Bank locked, call",
+      "text": "Chase: Your card has been locked. Call 1-888-555-0123 now."
+    },
+    {
+      "name": "Bank purchase, call",
+      "text": "Bank of America alert: $849.00 charged at Best Buy. Not you? Call 1-877-555-0190 to cancel."
+    },
+    {
+      "name": "Bank link",
+      "text": "Wells Fargo: Your account is suspended. Verify at wf-secure-help.example/login"
+    },
+    {
+      "name": "Bank code",
+      "text": "This is your bank's fraud team. Reply with the 6-digit code we just sent you to stop the transfer."
+    },
+    {
+      "name": "Bank safe account",
+      "text": "Your bank account is at risk. Move your money to the safe account we set up for you today."
+    },
+    {
+      "name": "Payment app",
+      "text": "Cash App: a payment of $400 is pending. Verify your account within 12 hours at cash-pending.example/v or it will be closed."
+    },
+    {
+      "name": "Apple",
+      "text": "Apple: your Apple ID was used for a $999 purchase. Call 1-800-555-0166 to dispute."
+    },
+    {
+      "name": "Netflix link",
+      "text": "Netflix: your payment failed. Update your card at netflix-billing-help.example/pay"
+    },
+    {
+      "name": "Power cut",
+      "text": "Electric Company: your power will be disconnected in 30 minutes. Call 800-555-0150 to pay."
+    },
+    {
+      "name": "Parcel fee",
+      "text": "USPS: your parcel is held for an unpaid shipping fee of $1.99. Pay at usps-hold.example/fee"
+    },
+    {
+      "name": "Parcel address",
+      "text": "USPS: your package could not be delivered. Update your address at usps-address.example/u"
+    },
+    {
+      "name": "Toll",
+      "text": "You have an unpaid toll of $6.99. Pay today at toll-services.example/pay to avoid a late fee."
+    },
+    {
+      "name": "Court",
+      "text": "You missed jury duty and a warrant was issued. Call 312-555-0188 to settle the fine."
+    },
+    {
+      "name": "Tax refund",
+      "text": "IRS: you are eligible for a tax refund of $1,120.00. Submit your details at irs-refund.example/form"
+    },
+    {
+      "name": "Family",
+      "text": "Hi mum, this is my new number, can you send me some money today?"
+    },
+    {
+      "name": "Job",
+      "text": "We saw your resume. Earn $450 a day rating hotels from home. Message us on WhatsApp."
+    },
+    {
+      "name": "Prize",
+      "text": "Congratulations! You won a $1000 Walmart gift card. Claim it at winner-gift.example/w"
+    },
+    {
+      "name": "Boss",
+      "text": "It's your manager, I'm in a meeting. Buy five gift cards and text me the codes."
+    },
+    {
+      "name": "Subscription",
+      "text": "Your Norton plan renewed for $399.99. Call 1-888-555-0129 for a refund."
+    },
+    {
+      "name": "Wrong number",
+      "text": "Hello, is this Jessica?"
+    }
   ]
 }

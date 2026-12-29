@@ -10,6 +10,8 @@
  * row as the Windows app reads it where the list has no label of its own.
  * honestRows and scamRows are invented rows without an address: hard notices of real companies, and paraphrases of
  * scams that words alone give away. They run where no address is needed, and every mail is also read as a text.
+ * honestTexts and scamTexts are short texts as people get them, from a number nobody saved, judged as Check my texts
+ * does it: the words, then the addresses in them.
  * Reports false alarms on ordinary mail and missed scams.
  * Research is off, so nothing is fetched. Uses a throwaway database.
  */
@@ -49,13 +51,28 @@ async function main() {
     row: (m) => engine.scanEmail(mailFromRow(`${displayName(m.from)} ${m.subject} - ${previewBody(m.body)} 9:14`), { ...base, preview: true })
   };
 
-  const { judgeText } = require('../server/lib/scan/texts');
+  const { judgeText, withLinks } = require('../server/lib/scan/texts');
   // Check my texts: from an unknown number, and with no sender given.
   const asText = (from) => (m) => {
     const { flag } = judgeText({ from, text: `${displayName(m.from)}: ${m.subject}. ${m.body}` });
     return { overall: { badge: flag && flag.level, level: flag ? flag.level : 'quiet' }, threats: {}, checklist: { items: [] } };
   };
   Object.assign(modes, { 'text, unknown number': asText('+1 212 736 5000'), 'text, no sender': asText('') });
+
+  const checked = async (text) => {
+    const r = judgeText({ from: '+1 212 736 5000', text });
+    const verdicts = {};
+    for (const u of r.links) verdicts[u] = await engine.scanUrl(u, { research: false, mode: 'live' });
+    const flag = withLinks(r, verdicts);
+    return { overall: { badge: flag && flag.level, level: flag ? flag.level : 'quiet' }, threats: {}, checklist: { items: [] } };
+  };
+  modes['text, unknown number, links checked'] = (m) => checked(`${displayName(m.from)}: ${m.subject}. ${m.body}`);
+  console.log('\n=== short texts, unknown number, links checked ===');
+  for (const [title, list] of [['Honest', CORPUS.honestTexts], ['Scam', CORPUS.scamTexts]]) {
+    const warned = [], quiet = [];
+    for (const m of list) { const { badge } = (await checked(m.text)).overall; (badge ? warned : quiet).push(badge ? `${m.name} [${badge}]` : m.name); }
+    console.log(`${title} short texts warned: ${warned.length}/${list.length}  ${warned.join(', ')}\n  quiet: ${quiet.join(', ')}`);
+  }
 
   for (const [mode, scan] of Object.entries(modes)) {
     const alarms = [];
