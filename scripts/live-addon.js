@@ -90,25 +90,36 @@ async function main() {
   if (!paired || !paired.signedIn) throw new Error(`the companion could not sign in: ${JSON.stringify(paired)}`);
   // Firefox's own question about email, answered yes from the browser's side; what the add-on is told before and after.
   const data = async () => (await run("return { list: (await b.permissions.getAll()).data_collection || null };")).list;
+  const chrome = async (script, args) => {
+    await m.send('Marionette:SetContext', { value: 'chrome' });
+    const r = (await m.send('WebDriver:ExecuteAsyncScript', { script: `const [id, word, done] = arguments; (async () => { ${script} })().then(done, (e) => done({ error: String(e) }));`, args: [installed.value || installed, args || ''], sandbox: 'system' })).value;
+    await m.send('Marionette:SetContext', { value: 'content' });
+    return r;
+  };
+  const allow = (word) => chrome(`const { ExtensionPermissions } = ChromeUtils.importESModule('resource://gre/modules/ExtensionPermissions.sys.mjs');
+    await ExtensionPermissions[word](id, { permissions: [], origins: [], data_collection: ['personalCommunications'] }, WebExtensionPolicy.getByID(id).extension); return true;`, word);
   const before = await data();
-  await m.send('Marionette:SetContext', { value: 'chrome' });
-  const gave = (await m.send('WebDriver:ExecuteAsyncScript', {
-    script: `const [id, done] = arguments;
-      (async () => {
-        const { ExtensionPermissions } = ChromeUtils.importESModule('resource://gre/modules/ExtensionPermissions.sys.mjs');
-        await ExtensionPermissions.add(id, { permissions: [], origins: [], data_collection: ['personalCommunications'] }, WebExtensionPolicy.getByID(id).extension);
-        return true;
-      })().then(done, (e) => done({ error: String(e) }));`,
-    args: [installed.value || installed], sandbox: 'system'
-  })).value;
-  await m.send('Marionette:SetContext', { value: 'content' });
-  console.log(`data permissions: before ${JSON.stringify(before)}, given ${JSON.stringify(gave)}, after ${JSON.stringify(await data())}`);
   // A page the add-on opened for itself would stand in front of the inbox.
   await sleep(3000);
   const here = (await m.send('WebDriver:GetWindowHandle')).value;
   const all = await m.send('WebDriver:GetWindowHandles');
   for (const h of (Array.isArray(all) ? all : all.value).filter((x) => x !== here)) { await m.send('WebDriver:SwitchToWindow', { handle: h, focus: false }); await m.send('WebDriver:CloseWindow'); }
   await m.send('WebDriver:SwitchToWindow', { handle: here, focus: true });
+
+  // Email in a browser that has the switch on (it came by sync) but was not allowed to send it; then allowed, taken back,
+  // and allowed again, on one open inbox that is never reloaded. Requests to the app are counted from the browser's side.
+  await chrome(`Services.prefs.setStringPref('bench.asked', ''); Services.obs.addObserver({ observe(ch) { try { const u = ch.QueryInterface(Ci.nsIHttpChannel).URI; const w = /live\\/(email|batch)/.exec(u.filePath); if (w && u.port === 47821) Services.prefs.setStringPref('bench.asked', Services.prefs.getStringPref('bench.asked') + w[1] + ' '); } catch (e) {} } }, 'http-on-modify-request'); return true;`);
+  const asked = async () => { const s = await chrome("const s = Services.prefs.getStringPref('bench.asked'); Services.prefs.setStringPref('bench.asked', ''); return s;"); const n = (w) => String(s).split(w).length - 1; return `emails asked ${n('email')}, links asked ${n('batch')}`; };
+  const marks = () => run("return document.querySelectorAll('.sentinel-masks--mail').length;");
+  const rest = (n) => run("const a = document.createElement('a'); a.href = 'https://parcels' + arguments[0] + '.example/track'; a.textContent = 'Track it'; document.body.append(a); a.dispatchEvent(new PointerEvent('pointerover', { bubbles: true })); return document.hasFocus();", [n]);
+  await run("await b.storage.sync.set({ emailProtection: true }); return true;");
+  await m.send('WebDriver:Navigate', { url: `https://${GMAIL}/mail/u/0/?rows=26&shift=0` });
+  await asked();
+  const step = async (name, n) => { await sleep(5000); const focus = await rest(n); await sleep(3000); console.log(`email permission ${name}: ${await marks()} marks, ${await asked()}, focus ${focus}`); };
+  await step('never given', 1);
+  for (const [i, word, name] of [[2, 'add', 'given'], [3, 'remove', 'taken back'], [4, 'add', 'given again']]) { const r = await allow(word); if (r !== true) console.log(JSON.stringify(r)); await step(name, i); }
+  await options();
+  console.log(`data permissions: before ${JSON.stringify(before)}, after ${JSON.stringify(await data())}`);
 
   const orders = {
     '/open': async (q) => {
