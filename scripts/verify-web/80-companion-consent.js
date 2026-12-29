@@ -31,7 +31,7 @@ const SEARCH = page('harbour parcels delivery - Search', `<div class="bar"><b>ha
   `<div class="g" data-hveid="CA1"><div><a href="https://${host}/page" data-ved="2ah"><h3 class="LC20lb">${title}</h3><div><cite>${host}</cite></div></a><p>${text}</p></div></div>`).join('')}</div></main>`);
 const MAILS = [
   ['Maya Lindqvist', 'maya@lakeside-town.example', 'Saturday walk', 'Ten o’clock at the bridge? I will bring coffee.'],
-  ['Harbour Parcels', `help@${LISTED}`, 'Your parcel is on hold', `Pay the delivery fee today at https://${LISTED}/pay or it goes back.`],
+  ['Rowan Achterberg', 'rowan.achterberg@fast-mail.example', 'Are you free?', 'I need you to buy gift cards today and send me the codes. Keep it secret.'],
   ['Lakeside Library', 'desk@lakeside-library.example', 'Your book is ready', 'You can collect it until Friday.'],
   ['Tomas Okafor', 'tomas@okafor-garden.example', 'Photos of the garden', 'The roses came up well this year.'],
   ['Lakeside Supply', 'office@lakeside-supply.example', 'Your invoice', 'Thank you for your order.', 'Invoice for June.pdf.exe'],
@@ -144,7 +144,7 @@ async function checkCompanionConsent() {
     await sleep(1500);
     await shot(browser, s, 'store-3-email-marks');
     const levels = await evalIn(browser, s, "[...document.querySelectorAll('tr.zA')].map((r) => [...r.querySelectorAll('.sentinel-mask')].map((m) => m.className).join(' '))");
-    result('companion-consent: the invented inbox has its marks, a warning on the parcel mail and on the mail with a program for an invoice, none on the first', plan.ok && Boolean(mails) && /red|orange/.test(levels[1]) && /red|orange/.test(levels[4]) && !/red|orange|yellow/.test(levels[0]), { plan: plan.status, mails, levels });
+    result('companion-consent: the invented inbox has its marks, a warning on the gift card mail and on the mail with a program for an invoice, none on the first', plan.ok && Boolean(mails) && /red|orange/.test(levels[1]) && /red|orange/.test(levels[4]) && !/red|orange|yellow/.test(levels[0]), { plan: plan.status, mails, levels });
     const sizes = ['store-1-search-results', 'store-2-warning-page', 'store-3-email-marks'].map((n) => { const b = fs.readFileSync(path.join(OUT, `${n}.png`)); return `${b.readUInt32BE(16)}x${b.readUInt32BE(20)}`; });
     result('companion-consent: the three store pictures are 1280 x 800', sizes.every((x) => x === '1280x800'), { sizes });
 
