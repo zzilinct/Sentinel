@@ -79,6 +79,12 @@ a label tied to your Mozilla account. You do not need to own that domain.
 
 If a store refuses, it writes which rule it was. Keep that email: the answer depends on its exact words.
 
+## Let the Windows app offer it
+
+The app's Settings show an **Add to Firefox** (Chrome, Edge) button only when `brand.json` holds the address, under `addon`:
+the store page for Chrome and Edge, the signed `.xpi` on our releases for Firefox. Ask for it once each one is public. The
+button comes with the next release of the app.
+
 ## Later versions
 
 Firefox: by itself with each release that carries a new add-on version. Edge and Chrome: upload the new

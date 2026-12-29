@@ -105,6 +105,7 @@ test('add-on: an extra, never a need, with no numbers promised', () => {
   assert.match(words, /An optional extra\. Sentinel works without it\./);
   assert.match(words, /need Pro or higher/);
   assert.match(words, /Firefox then asks your permission before the add-on reads email/);
+  assert.match(words, /checks nothing until you have said yes to what it reads, also when it says connected here/);
   assert.match(words, /'Not tried yet:', 'the inboxes of Gmail and Outlook, on the real sites\.'/);
   assert.doesNotMatch(words, /\d ?%|percent|\u2014/);
   assert.match(fn('askAddon'), /asked\('addon'\)[\s\S]*some\(\(r\) => r\.link\)[\s\S]*s\.kind === 'extension'/, 'only with a link, only while none is connected, never twice');

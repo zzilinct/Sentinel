@@ -710,7 +710,7 @@
           ['Search results on every plan.', `Marks in Gmail and Outlook on the web need Pro or higher.${SWITCH_FREE()}`],
           ['Email is off at first.', 'You turn it on in the add-on&rsquo;s own settings. Firefox then asks your permission before the add-on reads email.'],
           ['Not tried yet:', 'the inboxes of Gmail and Outlook, on the real sites.'],
-          ['After you add it,', 'press its mask in the browser and choose Sign in.']])}`;
+          ['You are asked first.', 'Once added, it checks nothing until you have said yes to what it reads, also when it says connected here. After the yes, press its mask in the browser and sign in.']])}`;
       },
       bind: (row, info, ctx) => $$('[data-addon]', row).forEach((b) => b.addEventListener('click', async () => {
         b.disabled = true;
