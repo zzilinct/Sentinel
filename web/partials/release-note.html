@@ -1,33 +1,27 @@
-<!-- Generated from changelog/1.23.9.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.23.9">
+<!-- Generated from changelog/1.23.10.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.23.10">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.23.9 Argus</h2>
-    <p class="relnote__lead">No green tick on an email Sentinel cannot vouch for.</p>
+    <h2 id="relnote-title">New in Sentinel 1.23.10 Argus</h2>
+    <p class="relnote__lead">Marks return in the pauses while you scroll your inbox.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
       <div class="relnote__groups">
         <section>
-          <h3>Email in your inbox list</h3>
+          <h3>Live scanning in your Firefox inbox</h3>
           <ul>
-            <li>An email whose sender address Sentinel cannot see no longer gets a green tick. Until now it could get one even when it was a scam. The Windows app never sees that address in the list, so there it now shows warnings only.</li>
-            <li>No mark does not mean an email is safe. It means Sentinel found nothing in the little the list shows.</li>
-            <li>Sentinel now reads the subject and first line of each email properly, and checks websites named in them. More scams get their warning before you open them.</li>
-            <li>A sender who uses a company's address as their display name is no longer taken for that company.</li>
+            <li>When you scroll in short strokes, marks now come back in the pauses between them. In our tests the longest time without any mark was typically about half a second, where it was one second.</li>
+            <li>If Sentinel loses count of how far the list moved, it hides the marks until it is sure again, so they do not stay beside the wrong email.</li>
+            <li>In one long scroll without a pause, marks are still away until you slow down.</li>
           </ul>
         </section>
         <section>
-          <h3>Live scanning in Firefox</h3>
+          <h3>Browser add-on 1.6.3</h3>
           <ul>
-            <li>In your inbox, marks come back about a third of a second after you stop scrolling, instead of about 0.8 seconds.</li>
-            <li>During a long scroll through your inbox, marks are still away until you slow down.</li>
-            <li>About a minute after you open Firefox it can be busy with work of its own. Marks can then be missing for about a second while you scroll, and rarely for ten seconds or more.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Live scanning everywhere</h3>
-          <ul>
-            <li>After a scroll in which the browser stalled, marks no longer drift in the next ones.</li>
+            <li>In Firefox it now asks before it reads anything of your email. If you take that permission back, it stops and removes its marks. It needs Firefox 140 or newer.</li>
+            <li>In an opened Outlook email, an address the sender wrote into their name or into the email is no longer taken for the real one.</li>
+            <li>Resting your mouse on a link in an email is checked only when email protection is on. The link goes to the Sentinel app on your own computer, never to a server. The privacy page now says that this covers links in emails.</li>
+            <li>Marks come back at once on emails it has already checked.</li>
           </ul>
         </section>
       </div>

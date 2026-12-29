@@ -1,29 +1,23 @@
 {
-  "version": "1.23.9",
+  "version": "1.23.10",
   "model": "Argus",
-  "summary": "No green tick on an email Sentinel cannot vouch for",
+  "summary": "Marks return in the pauses while you scroll your inbox",
   "groups": [
     {
-      "title": "Email in your inbox list",
+      "title": "Live scanning in your Firefox inbox",
       "items": [
-        "An email whose sender address Sentinel cannot see no longer gets a green tick. Until now it could get one even when it was a scam. The Windows app never sees that address in the list, so there it now shows warnings only.",
-        "No mark does not mean an email is safe. It means Sentinel found nothing in the little the list shows.",
-        "Sentinel now reads the subject and first line of each email properly, and checks websites named in them. More scams get their warning before you open them.",
-        "A sender who uses a company's address as their display name is no longer taken for that company."
+        "When you scroll in short strokes, marks now come back in the pauses between them. In our tests the longest time without any mark was typically about half a second, where it was one second.",
+        "If Sentinel loses count of how far the list moved, it hides the marks until it is sure again, so they do not stay beside the wrong email.",
+        "In one long scroll without a pause, marks are still away until you slow down."
       ]
     },
     {
-      "title": "Live scanning in Firefox",
+      "title": "Browser add-on 1.6.3",
       "items": [
-        "In your inbox, marks come back about a third of a second after you stop scrolling, instead of about 0.8 seconds.",
-        "During a long scroll through your inbox, marks are still away until you slow down.",
-        "About a minute after you open Firefox it can be busy with work of its own. Marks can then be missing for about a second while you scroll, and rarely for ten seconds or more."
-      ]
-    },
-    {
-      "title": "Live scanning everywhere",
-      "items": [
-        "After a scroll in which the browser stalled, marks no longer drift in the next ones."
+        "In Firefox it now asks before it reads anything of your email. If you take that permission back, it stops and removes its marks. It needs Firefox 140 or newer.",
+        "In an opened Outlook email, an address the sender wrote into their name or into the email is no longer taken for the real one.",
+        "Resting your mouse on a link in an email is checked only when email protection is on. The link goes to the Sentinel app on your own computer, never to a server. The privacy page now says that this covers links in emails.",
+        "Marks come back at once on emails it has already checked."
       ]
     }
   ]
