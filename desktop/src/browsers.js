@@ -533,9 +533,15 @@ async function bringForward(id, { raise } = {}) {
   return launch(b);
 }
 
-async function launch(b) {
+/** An address opened in that browser, open already or not. main.js gives only the add-on's own (addon.js). */
+async function openIn(id, url) {
+  const b = (await installed()).find((x) => x.id === id);
+  if (!b) throw new Error('That browser was not found on this computer.');
+  return launch(b, [url]);
+}
+
+async function launch(b, args = b.engine === 'chromium' ? ['--start-maximized'] : []) {
   await new Promise((resolve, reject) => {
-    const args = b.engine === 'chromium' ? ['--start-maximized'] : [];
     const child = execFile(b.exe, args, { windowsHide: false }, () => {});
     child.on('error', reject);
     child.on('spawn', () => { child.unref(); resolve(); });
@@ -619,4 +625,4 @@ function watch({ onChange, everyMs = 15000, others = null }) {
 }
 
 module.exports = {
-  defaultBrowser, preferred, BROWSERS, installed, running, inFront, clipOwner, busy, clipListen, clipListening, runKeysListen, ransomListen, ransomTell, guardListen, guardTell, frontListen, bringForward, watch, _test: { WATCH_SCRIPT } };
+  defaultBrowser, preferred, BROWSERS, installed, running, inFront, clipOwner, busy, clipListen, clipListening, runKeysListen, ransomListen, ransomTell, guardListen, guardTell, frontListen, bringForward, openIn, watch, _test: { WATCH_SCRIPT } };

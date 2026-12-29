@@ -20,11 +20,15 @@ const standIn = `(() => {
     clipboardCheck: true, commandShield: true, walletGuard: false, remoteGuard: { supported: true, enabled: true, trusted: [] }, ransomGuard: { supported: true, enabled: true, active: true, folders: 6, decoys: 3, windowsGuard: false, held: [], allowed: [] },
     snip: { supported: true, enabled: true, registered: true, key: 'ctrl-shift-s', keys: [{ id: 'ctrl-shift-s', label: 'Ctrl + Shift + S' }] },
     chatSafety: { supported: true, enabled: false }, textSafety: { supported: true, enabled: false }, exposureAlerts: false, weekRecap: true,
-    update: { status: 'current', supported: true }, marksLevel: 'all', warningsLevel: 'all' };
+    update: { status: 'current', supported: true }, marksLevel: 'all', warningsLevel: 'all',
+    browsers: { installed: [{ id: 'chrome', name: 'Google Chrome' }, { id: 'edge', name: 'Microsoft Edge' }, { id: 'brave', name: 'Brave' }, { id: 'firefox', name: 'Firefox' }], running: [] },
+    addon: { links: { chrome: '', edge: '', brave: '', firefox: '' }, heard: [] } };
+  try { Object.assign(info, JSON.parse(localStorage.getItem('check:info') || '{}')); } catch { /* as above */ }
   const field = { setClipboardCheck: 'clipboardCheck', setWeekRecap: 'weekRecap', setOpenAtLogin: 'openAtLogin', setMarksLevel: 'marksLevel', setWarningsLevel: 'warningsLevel' };
   window.__calls = [];
   const known = {
     info: async () => JSON.parse(JSON.stringify(info)),
+    openAddon: async (id) => { window.__calls.push(['openAddon', id]); return { ok: true }; },
     mySites: async () => [{ host: 'mycu.org', source: 'you' }],
     lockStatus: async () => ({ supported: true, set: false, record: [] }), checkUpdates: async () => ({ status: 'current' }),
     recentDownloads: async () => [], defense: async () => ({ ledger: [] }), exposures: async () => []
@@ -359,6 +363,77 @@ async function checkSettings() {
     await until(browser, s, "[...document.querySelectorAll('.toast')].some((t) => /trusted for you/.test(t.textContent))", 10000);
     const rules = await evalIn(browser, s, "fetch('/api/v1/sites/overrides', { credentials: 'same-origin' }).then((r) => r.json())");
     result('settings: a false alarm with trust ticked trusts the site for this account', JSON.stringify(rules).includes('mybakery.example'), rules);
+
+    /* ------------------------- the browser add-on: every state of its row, and its one mention on the Overview */
+    const b = (...ids) => ({ installed: ids.map((id) => ({ id, name: { chrome: 'Google Chrome', edge: 'Microsoft Edge', brave: 'Brave', firefox: 'Firefox' }[id] })), running: [] });
+    const linked = { links: { chrome: 'https://chromewebstore.google.com/detail/x', edge: '', brave: 'https://chromewebstore.google.com/detail/x', firefox: 'https://addons.mozilla.org/x' }, heard: [] };
+    const set = (info) => evalIn(browser, s, `localStorage.setItem('check:info', ${JSON.stringify(JSON.stringify(info))})`);
+    const addon = async (name, shots) => {
+      const out = [];
+      for (const [size, width, theme, text] of shots) {
+        await browser.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 700 }, s);
+        await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'prefers-reduced-motion', value: 'reduce' }] }, s);
+        await goto(browser, s, `${server.base}/app/settings?addon=${name}-${size}-${theme}#browser-addon`);
+        await until(browser, s, `${ready} && document.querySelector('#browser-addon .set-facts')`, 20000);
+        await evalIn(browser, s, `SentinelLook.set({ text: '${text || 'standard'}' }), document.querySelectorAll('#browser-addon details').forEach((d) => { d.open = true; }), document.getElementById('browser-addon').scrollIntoView({ block: 'start' }), scrollBy(0, -90)`);
+        await sleep(500);
+        out.push(await evalIn(browser, s, `(() => { const r = document.getElementById('browser-addon'); return { lines: [...r.querySelectorAll('.list li')].map((l) => l.innerText.replace(/\\s+/g, ' ').trim()), state: r.querySelector('[data-set-state]').textContent, text: r.innerText,
+          fits: document.documentElement.scrollWidth <= innerWidth && [...r.querySelectorAll('.list li *')].every((e) => e.scrollWidth <= e.clientWidth + 1 || getComputedStyle(e).display === 'inline') }; })()`));
+        await shot(browser, s, `settings-addon-${name}-${size}-${theme}`);
+      }
+      return out;
+    };
+    const every = [['desktop', 1366, 'dark'], ['desktop', 1366, 'light'], ['phone', 390, 'dark'], ['phone', 390, 'light'], ['narrow', 360, 'dark', 'larger']];
+    const same = (rows, want) => rows.every((r) => r.fits && r.lines.join('|') === want.join('|'));
+    await api('/billing/plan', { plan: 'free' });
+    const noLink = await addon('nolink', every);
+    result('settings: with no link yet, the add-on row says so for each browser, with no button, and by hand for all but Firefox',
+      same(noLink, ["Google Chrome Not in the browser's store yet.", "Microsoft Edge Not in the browser's store yet.", "Brave Not in the browser's store yet.", 'Firefox Not ready yet: Firefox must sign it first.'])
+      && noLink.every((r) => /Sentinel works without it/.test(r.text) && /Add it by hand/.test(r.text) && r.state === 'On Free it marks search results. Marks in email need Pro or higher. Switching plan costs nothing today.'), noLink);
+    await api('/billing/plan', { plan: 'max' });
+
+    // The Overview's card: not without a link, once with one, never again after Not now.
+    const card = async (name) => {
+      await goto(browser, s, `${server.base}/app?addon=${name}`);
+      await until(browser, s, "document.querySelector('[data-exposure-ask]')", 20000);
+      await sleep(2000);
+      const said = await evalIn(browser, s, "(() => { const e = document.querySelector('[data-exposure-ask]'); e.scrollIntoView({ block: 'center' }); return e.innerText.replace(/\\s+/g, ' ').trim(); })()");
+      await sleep(300);
+      return said;
+    };
+    await evalIn(browser, s, "SentinelLook.set({ text: 'standard' }), ['sentinel:first-choices', 'sentinel:asked:chat', 'sentinel:asked:exposure'].forEach((k) => localStorage.setItem(k, '1'))");
+    const cards = { none: await card('none') };
+    await set({ browsers: b('chrome', 'edge', 'firefox'), addon: linked });
+    for (const [size, width, theme] of every) {
+      await browser.send('Emulation.setDeviceMetricsOverride', { width, height: 900, deviceScaleFactor: 1, mobile: width < 700 }, s);
+      await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'prefers-reduced-motion', value: 'reduce' }] }, s);
+      cards.asked = await card(`asked-${size}-${theme}`);
+      await shot(browser, s, `settings-addon-card-${size}-${theme}`);
+    }
+    await evalIn(browser, s, "document.querySelector('[data-exposure-ask] [data-ask-no]').click()");
+    cards.after = await card('after');
+    result('settings: the Overview mentions the add-on once, only when a browser here can have it, and never after Not now',
+      cards.none === '' && /^New in Sentinel ?An optional extra for your browser Sentinel works without it\./i.test(cards.asked) && /See the add-on Not now$/.test(cards.asked) && cards.after === '', cards);
+
+    // One signed-in add-on, from this Chrome.
+    await api('/auth/client-token', { client: 'extension' });
+    await evalIn(browser, s, "localStorage.removeItem('sentinel:asked:addon')");
+    result('settings: with an add-on connected the Overview does not mention it', await card('connected') === '');
+    const withLink = await addon('link', every);
+    result('settings: with a link each browser has its own button, and the one with the add-on says connected instead',
+      same(withLink, ['Google Chrome Connected. Last active just now.', "Microsoft Edge Not in the browser's store yet.", 'Firefox No add-on connected. Add to Firefox']) && withLink.every((r) => r.state === ''), withLink);
+    await evalIn(browser, s, "document.querySelector('[data-addon=firefox]').click()");
+    await sleep(300);
+    const pressed = await evalIn(browser, s, 'window.__calls');
+    result('settings: Add to Firefox asks the app for Firefox, and hands it no address', JSON.stringify(pressed.filter(([n]) => n === 'openAddon')) === '[["openAddon","firefox"]]', pressed);
+    await set({ browsers: b('chrome', 'brave'), addon: linked });
+    const unsure = await addon('unsure', [['desktop', 1366, 'dark'], ['narrow', 360, 'light', 'larger']]);
+    const either = 'An add-on is connected in Google Chrome or Brave. Sentinel cannot tell which.';
+    result('settings: an add-on that could be in either of two browsers is not called connected in one', same(unsure, [`Google Chrome ${either} Add to Chrome`, `Brave ${either} Add to Brave`]), unsure);
+    await evalIn(browser, s, "SentinelLook.set({ text: 'standard' }), localStorage.removeItem('check:info')");
+    await browser.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }, s);
+    await goto(browser, s, `${server.base}/app/settings`);
+    await until(browser, s, ready, 20000);
 
     /* ---------------------------------------------- the palette finds one setting */
     await evalIn(browser, s, "document.querySelector('[data-palette]').click()");

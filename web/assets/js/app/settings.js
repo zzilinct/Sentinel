@@ -5,7 +5,7 @@
   const { api, esc, $, $$, h, ago, until, bytes, toast, stateBlock, busy, status } = window.UI;
   const {
     Masks, desktop, still, glide, state, ICON, plan, usage, left, uncapped, hours, paintAccount, signOut,
-    desktopError, failed, LATE, skel, keep, simpleView, title, lockedCard, resendLink, updateText
+    desktopError, failed, LATE, skel, keep, simpleView, navigate, title, lockedCard, resendLink, updateText
   } = window.SentinelApp;
   const { appWhy, liveOf, onWindows, levelRow, seg, ROW, rowHTML, paintRow } = window.SentinelApp.first;
 
@@ -202,11 +202,11 @@
    * sentinel:asked:<name>, never sent anywhere. Before 1.12.1 the keys were sentinel.chatAsked and
    * sentinel.exposureAsked; they are moved over once.
    */
-  const ASKED = { chat: ['sentinel:asked:chat', 'sentinel.chatAsked'], exposure: ['sentinel:asked:exposure', 'sentinel.exposureAsked'] };
+  const ASKED = { chat: ['sentinel:asked:chat', 'sentinel.chatAsked'], exposure: ['sentinel:asked:exposure', 'sentinel.exposureAsked'], addon: ['sentinel:asked:addon'] };
   function asked(name) {
     const [key, old] = ASKED[name];
     try {
-      if (localStorage.getItem(old)) { localStorage.setItem(key, '1'); localStorage.removeItem(old); }
+      if (old && localStorage.getItem(old)) { localStorage.setItem(key, '1'); localStorage.removeItem(old); }
       return Boolean(localStorage.getItem(key));
     } catch { return true; }   // storage cannot be used: never ask, rather than ask every time
   }
@@ -214,7 +214,7 @@
   function askOnce(slot, { name, title: heading, body, yes, onYes, howHref }) {
     slot.innerHTML = `<div class="locked u-mt">
       <div><span class="locked__tag">${ICON.shield}New in Sentinel</span><h3>${heading}</h3><p>${body}</p></div>
-      <div class="locked__actions"><button class="btn btn--gold" data-ask-yes>${yes}</button><button class="btn" data-ask-no>Not now</button><a class="btn btn--ghost" href="${howHref}">How it works</a></div>
+      <div class="locked__actions"><button class="btn btn--gold" data-ask-yes>${yes}</button><button class="btn" data-ask-no>Not now</button>${howHref ? `<a class="btn btn--ghost" href="${howHref}">How it works</a>` : ''}</div>
     </div>`;
     const done = () => { markAsked(name); slot.innerHTML = ''; };
     $('[data-ask-no]', slot).addEventListener('click', done);
@@ -312,6 +312,53 @@
       name: 'exposure', title: 'Hear about it if a site you visited turns out to be a scam', yes: 'Turn on exposure alerts', howHref: '/app/settings#exposure-alerts',
       body: 'Scam pages often reach the threat lists a day or two after they go up. Sentinel can remember the sites live scanning found safe for 14 days, on this computer only and as scrambled codes, and tell you if a list names one of them later, with what to change.',
       onYes: async () => { await desktop.setExposureAlerts(true); toast(EXPOSURE_ON, 'success'); }
+    });
+  }
+
+  /*
+   * The browser add-on, an optional extra. For each browser it is made for and found on this computer: whether one is
+   * connected, as far as this app can know, and the link to add it (desktop/src/addon.js), '' while there is none.
+   * What is known: the add-ons signed in to this account (Signed-in devices), and the browsers one has spoken from since
+   * the app started (handover.js). Brave and Vivaldi call themselves Chrome, and LibreWolf calls itself Firefox, so with
+   * two of them here a sign-in may not say which one it is. 'account': the app uses a server that other computers use too.
+   */
+  function addonRows(info, sessions) {
+    const here = (info.browsers && info.browsers.installed) || [];
+    const { links, heard } = info.addon || { links: {}, heard: [] };
+    const has = (id) => here.some((b) => b.id === id);
+    const FAMILY = [['Chrome', ['chrome', 'brave', 'vivaldi']], ['Edge', ['edge']], ['Firefox', ['firefox', 'librewolf']]];
+    const sure = { chrome: heard.includes('chrome') && !has('vivaldi'), brave: heard.includes('brave'), firefox: heard.includes('firefox') && !has('librewolf') };
+    return here.filter((b) => ['chrome', 'edge', 'brave', 'firefox'].includes(b.id)).map((b) => {
+      const [says, ids] = FAMILY.find((f) => f[1].includes(b.id));
+      const could = here.filter((x) => ids.includes(x.id));
+      const mine = (sessions || []).filter((s) => s.kind === 'extension' && s.device === `${says} on Windows`);
+      const state = !sessions ? 'unknown' : !mine.length ? 'none' : !info.embeddedServer ? 'account'
+        : could.length === 1 || sure[b.id] ? 'connected' : mine.length <= could.filter((x) => sure[x.id]).length ? 'none' : 'unsure';
+      return { id: b.id, name: b.name, short: b.name.replace('Google ', '').replace('Microsoft ', ''), state, link: links[b.id] || '',
+        could: could.map((x) => x.name), at: Math.max(0, ...mine.map((s) => s.lastSeenAt || s.createdAt)) };
+    });
+  }
+  /** What one browser's line says. */
+  function addonSays(r) {
+    if (r.state === 'connected') return `Connected. Last active ${ago(r.at)}.`;
+    if (r.state === 'unsure') return `An add-on is connected in ${r.could.join(' or ')}. Sentinel cannot tell which.`;
+    if (r.state === 'account') return `An add-on in ${r.short} is signed in to your account. It may be on another computer.`;
+    if (!r.link) return r.id === 'firefox' ? 'Not ready yet: Firefox must sign it first.' : 'Not in the browser\'s store yet.';
+    return r.state === 'unknown' ? 'Sentinel could not look up whether an add-on is connected.' : 'No add-on connected.';
+  }
+  const addonSessions = () => api('/account/sessions').then((r) => r.sessions, () => null);
+  // Said once on the Overview, only when a browser here can have it and no add-on is signed in anywhere.
+  async function askAddon(slot) {
+    if (!slot || !desktop || !desktop.openAddon || asked('addon')) return;
+    let info;
+    try { info = await desktop.info(); } catch { return; }
+    if (!addonRows(info, []).some((r) => r.link)) return;
+    const sessions = await addonSessions();
+    if (!sessions || sessions.some((s) => s.kind === 'extension') || !slot.isConnected) return;
+    askOnce(slot, {
+      name: 'addon', title: 'An optional extra for your browser', yes: 'See the add-on',
+      body: 'Sentinel works without it. In Gmail and Outlook on the web, a small browser add-on also sees who sent a message, and its marks stay in place while you scroll. Marks in email need Pro or higher.',
+      onYes: () => navigate('/app/settings#browser-addon')
     });
   }
 
@@ -524,6 +571,9 @@
   const facts = (summary, items) => `<details class="set-facts"><summary>${summary}</summary><ul>${items.map(([b, t]) => `<li><b>${b}</b> ${t}</li>`).join('')}</ul></details>`;
   const linkControl = (href) => `<a class="btn btn--sm" href="${href}">Open</a>`;
 
+  // Said only where it is so: the app's own server takes no payment (planbook.js).
+  const SWITCH_FREE = () => (state.config.billingMode === 'demo' ? ' Switching plan costs nothing today.' : '');
+
   const SETTINGS = [
     ROW.theme, ROW.accent, ROW['text-size'],
     { id: 'simple-view', group: 'look', kind: 'switch', label: 'Simple view', hint: 'Fewer pages and fewer words. A check shows its answer and what to do, in bigger type, with the details one press away. On this device.',
@@ -635,6 +685,28 @@
     appSwitch({ id: 'start-with-computer', group: 'protection', label: 'Start with my computer', hint: 'Keeps protection running from the moment you sign in to Windows.',
       words: ['startup', 'boot', 'login', 'sign in', 'launch'], method: 'setOpenAtLogin', hook: 'login', on: (i) => i.openAtLogin,
       said: (on) => (on ? 'Sentinel starts with your computer.' : 'Sentinel no longer starts with your computer.') }),
+
+    // Only in the Windows app: it is about the browsers on this computer.
+    ...(desktop ? [{ id: 'browser-addon', group: 'protection', kind: 'custom', app: true, label: 'Browser add-on', hint: 'An optional extra. Sentinel works without it. In Gmail and Outlook on the web it also sees who sent a message, which the app cannot, and its marks stay in place while you scroll.',
+      words: ['extension', 'companion', 'chrome', 'edge', 'brave', 'firefox', 'gmail', 'outlook', 'email', 'plugin'], why: (i) => appWhy(i, 'openAddon'), control: () => '',
+      state: () => (plan().features.emailLive ? '' : `On ${plan().name} it marks search results. Marks in email need Pro or higher.${SWITCH_FREE()}`),
+      body: (i, data) => {
+        const list = addonRows(i, data.sessions);
+        const byHand = list.some((r) => !r.link && r.id !== 'firefox' && r.state !== 'connected');
+        return `${list.length ? `<ul class="list">${list.map((r) => `<li><span class="list__main"><b>${esc(r.name)}</b><span>${esc(addonSays(r))}</span></span>${r.link && r.state !== 'connected' ? `<button class="btn btn--sm" type="button" data-addon="${r.id}">Add to ${esc(r.short)}</button>` : ''}</li>`).join('')}</ul>`
+          : '<p class="set-row__state">It is made for Chrome, Edge, Brave and Firefox. None of them was found on this computer.</p>'}
+        ${byHand ? facts('Add it by hand', [['In Chrome, Edge or Brave', 'you can load it yourself. The steps are on the <a href="/download#elsewhere" target="_blank" rel="noopener">download page</a>, under The optional browser companion.']]) : ''}
+        ${facts('What it does, and what it needs', [
+          ['Search results on every plan.', `Marks in Gmail and Outlook on the web need Pro or higher.${SWITCH_FREE()}`],
+          ['Email is off at first.', 'You turn it on in the add-on&rsquo;s own settings. Firefox then asks your permission before the add-on reads email.'],
+          ['Not tried yet:', 'the inbox of Outlook, on the real site.'],
+          ['After you add it,', 'press its mask in the browser and choose Sign in. Then it shows here as connected.']])}`;
+      },
+      bind: (row, info, ctx) => $$('[data-addon]', row).forEach((b) => b.addEventListener('click', async () => {
+        b.disabled = true;
+        try { await desktop.openAddon(b.dataset.addon); window.addEventListener('focus', ctx.refresh, { once: true }); } catch (err) { toast(desktopError(err), 'error'); }
+        b.disabled = false;
+      })) }] : []),
 
     appSwitch({ id: 'copied-links', group: 'guards', label: 'Check links I copy', hint: 'Copy a link from a text message, a chat or a PDF and Sentinel checks it, and warns you only if it is dangerous. Only copied web links are read; nothing else on your clipboard is sent or kept.',
       words: ['clipboard', 'copy', 'paste', 'link'], method: 'setClipboardCheck', hook: 'clip', on: (i) => i.clipboardCheck,
@@ -1014,7 +1086,9 @@
     async function refresh() {
       if (!desktop) return draw();
       let info = null;
+      const sessions = addonSessions();
       try { info = await desktop.info(); state.desktopInfo = info; } catch { /* each row says the app did not answer */ }
+      ctx.data.sessions = await sessions;
       try { if (info && desktop.mySites) ctx.data.mine = await desktop.mySites(); } catch { /* none */ }
       ctx.info = info;
       ctx.ready = true;
@@ -1105,7 +1179,7 @@
 
     /* The app says when something changed (the tray menu, another window, a parent lock): the rows follow. */
     if (desktop) {
-      for (const [name, key] of [['onChatSafety', 'chatSafety'], ['onTextSafety', 'textSafety'], ['onLive', 'live'], ['onCommand', 'commandHeld']]) {
+      for (const [name, key] of [['onChatSafety', 'chatSafety'], ['onTextSafety', 'textSafety'], ['onLive', 'live'], ['onCommand', 'commandHeld'], ['onBrowsers', 'browsers']]) {
         if (!desktop[name]) continue;
         const off = desktop[name]((v) => { if (ctx.info && v !== undefined) { ctx.info[key] = v; draw(); } });
         if (typeof off === 'function') box._off.push(off);
@@ -1172,5 +1246,5 @@
     });
   }
 
-  Object.assign(window.SentinelApp.pages, { protectionView, settingsView, askChatSafety, askExposureAlerts, SETTINGS, settingMatches });
+  Object.assign(window.SentinelApp.pages, { protectionView, settingsView, askChatSafety, askExposureAlerts, askAddon, SETTINGS, settingMatches });
 })();

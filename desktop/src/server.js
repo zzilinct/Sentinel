@@ -234,4 +234,4 @@ function stop() {
   if (log) { log.end(); log = null; }
 }
 
-module.exports = { start, stop, logPath, get port() { return port; } };
+module.exports = { start, stop, logPath, bundleDir, get port() { return port; } };

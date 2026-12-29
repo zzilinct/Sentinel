@@ -9,6 +9,7 @@
   "supportEmail": "zzillinzhang@gmail.com",
   "privacyEmail": "zzillinzhang@gmail.com",
   "launched": false,
+  "addon": { "chrome": "", "edge": "", "firefox": "" },
   "mark": {
     "plate": "#17191d",
     "gold": "#d4ae63",

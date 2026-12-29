@@ -942,12 +942,12 @@
     wireGuard($('[data-guard]', el));
 
     weekCard($('[data-week-card]', el));
-    // One offer at a time: the first-run choices, then chat safety, then exposure alerts, each on a later visit.
+    // One offer at a time: the first-run choices, then chat safety, exposure alerts and the browser add-on, each on a later visit.
     const chatAsk = $('[data-chat-ask]', el);
     // The offers are drawn by Settings' file: in a browser, once the choices are made, the Overview never needs it.
-    const extras = ({ askChatSafety, askExposureAlerts }) => {
+    const extras = ({ askChatSafety, askExposureAlerts, askAddon }) => {
       // A failure says so quietly in the offer's place (askChatSafety), with Try again running both offers again.
-      const offers = () => { chatAsk.innerHTML = ''; return askChatSafety(chatAsk, offers).then(() => { if (!chatAsk.innerHTML) askExposureAlerts($('[data-exposure-ask]', el)); }); };
+      const offers = () => { chatAsk.innerHTML = ''; return askChatSafety(chatAsk, offers).then(() => { if (!chatAsk.innerHTML) return askExposureAlerts($('[data-exposure-ask]', el)); }).then(() => { if (!chatAsk.innerHTML && !$('[data-exposure-ask]', el).innerHTML) askAddon($('[data-exposure-ask]', el)); }); };
       offers();
     };
     // One prompt at a time: while the first-run step shows, the offers wait for a later visit.

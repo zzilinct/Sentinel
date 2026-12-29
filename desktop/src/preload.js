@@ -100,6 +100,8 @@ contextBridge.exposeInMainWorld('sentinelDesktop', {
   // Browser checkup: read only; the result lists what was found, judged.
   browserCheckup: () => ipcRenderer.invoke('sentinel:checkup'),
   openBrowser: (id) => ipcRenderer.invoke('sentinel:checkup-open', String(id)),
+  // The browser add-on's own page, in the browser it is for. The app knows the address; the page only names the browser.
+  openAddon: (id) => ipcRenderer.invoke('sentinel:addon-open', String(id)),
   defense: () => ipcRenderer.invoke('sentinel:defense'),
   setDefense: (enabled) => ipcRenderer.invoke('sentinel:set-defense', Boolean(enabled)),
   // Check programs as they start (runguard.js): one switch, part of Defense.

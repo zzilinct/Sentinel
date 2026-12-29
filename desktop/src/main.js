@@ -25,6 +25,7 @@ const downloads = require('./downloads');
 const windowsScan = require('./windows-scan');
 windowsScan.setLog(appLog);   // only how long and how big when Windows did not answer, never which file
 const browsers = require('./browsers');
+const addon = require('./addon');
 const watch = require('./watch');
 const overlay = require('./overlay');
 const chatwatch = require('./chatwatch');
@@ -55,6 +56,8 @@ const marksLevel = () => Masks.level('marks', store.get('marksLevel', 'all'));
 const warningsLevel = () => Masks.level('warnings', store.get('warningsLevel', 'all'));
 // The companion's marks are inside the page in front: the overlay draws none of its own there, and goes on counting.
 const handover = require('./handover').create({ level: marksLevel, levels: Masks.LEVELS.marks, onChange: () => showMarks() });
+// Where the browser add-on can be had (brand.json): Settings, Browser add-on.
+const addonLinks = () => { try { return addon.links(JSON.parse(require('fs').readFileSync(path.join(server.bundleDir(), 'brand.json'), 'utf8')).addon); } catch { return addon.links(); } };
 const showMarks = () => overlay.setMarksLevel(handover.standingBack() ? 'page' : marksLevel());
 
 const DEV = process.argv.includes('--dev');
@@ -1867,6 +1870,7 @@ function registerBridge() {
     runGuard: runGuardStatus(),
     deviceProtection: Boolean(store.getSecret('deviceToken')) && !store.getSecret('token'),
     browsers: browserState,
+    addon: { links: addonLinks(), heard: handover.heard() },
     update: updater.status(),
     taskbarPinned: process.platform === 'win32' && pinnedToTaskbar(),
     platform: process.platform
@@ -1953,6 +1957,12 @@ function registerBridge() {
   handle('sentinel:checkup-open', (id) => {
     if (typeof id !== 'string' || !browsers.BROWSERS.some((b) => b.id === id)) throw new Error('Unknown browser');
     return browsers.bringForward(id, { raise: watch.raise });
+  });
+  // "Add to <browser>": the page names the browser, the address is the app's own.
+  handle('sentinel:addon-open', (id) => {
+    const all = addonLinks();
+    if (typeof id !== 'string' || !Object.hasOwn(all, id) || !all[id]) throw new Error('The add-on is not ready for that browser yet.');
+    return browsers.openIn(id, all[id]);
   });
   handle('sentinel:check-updates', () => updater.check());
   handle('sentinel:defense', () => ({ ...defense.status(), enabled: store.get('defense', true), ledger: defense.ledger() }));

@@ -33,6 +33,7 @@ function create({ level, levels, onChange, now = () => performance.now() }) {
   let own = {};          // how many marks of each severity the app itself has on screen
   let back = false;
   let timer = null;
+  const heard = {};      // the browsers a companion spoke from since the app started, for Settings, Browser add-on
 
   function covered() {
     if (!claim || !front || now() - claim.at >= TTL_MS) return false;
@@ -52,7 +53,7 @@ function create({ level, levels, onChange, now = () => performance.now() }) {
   }
   return {
     /** The companion's word, already checked by the server. */
-    drawn(msg) { claim = { ...msg, at: now() }; update(); },
+    drawn(msg) { claim = { ...msg, at: now() }; heard[msg.browser] = true; update(); },
     /** Another browser window in front, or the same one moved (watch.js says both alike). */
     window() { claim = null; update(); },
     /** Another page in front, or none. */
@@ -61,6 +62,7 @@ function create({ level, levels, onChange, now = () => performance.now() }) {
     // Not those read ahead of the view: nobody sees them, and the companion counts only what it has drawn.
     marks(list) { own = {}; for (const m of list) if (m.badge && !m.ahead) own[m.badge] = (own[m.badge] || 0) + 1; update(); },
     standingBack: () => back,
+    heard: () => Object.keys(heard),
     update
   };
 }
