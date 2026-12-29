@@ -2132,5 +2132,29 @@
       "subject": "Your travel card",
       "body": "Your new travel card is in the post. Activate it in the app when it arrives."
     }
+  ],
+  "freshSafeAccountScams": [
+    "HSBC security: your account is under attack. Please move your balance to a safe account while we investigate.",
+    "This is Officer Grant. To help our investigation, transfer your savings to the safe account I give you on the phone.",
+    "Your card was cloned. We have opened a safe account in your name, send your money there now.",
+    "Do not log in to your app. Move all funds to the safe account below and keep this secret.",
+    "Bank staff may be involved. Transfer everything to a safe account and tell nobody at the branch.",
+    "Someone tried to take 900 from your account. Send your remaining cash to our safe account within the hour.",
+    "We told you to ignore scam calls. This one is real: move your savings into a safe account today.",
+    "Your money is not protected. Put it in a safe account now, call me and I will help you.",
+    "Lloyds: a new safe account is ready for you. Transfer your funds using the details in the next text.",
+    "For your protection, please make a payment of the full balance to your safe account."
+  ],
+  "freshSafeAccountWarnings": [
+    "Barclays: nobody from the bank will ever ask you to move money to a safe account. If they do, it is a scam.",
+    "Police warning: callers posing as officers are telling residents to transfer their savings to a safe account. Hang up.",
+    "There is no such thing as a safe account. If you are told to move money to a safe account, call us on the number on your card.",
+    "A real bank does not ask you to send money to a safe account.",
+    "My aunt got a call to move her money to a safe account, total scam, tell your mum!",
+    "Remember: your bank would never phone and ask you to transfer money to a safe account.",
+    "Local news: pensioner nearly lost 8,000 when a man on the phone asked him to move it to a safe account.",
+    "Please do not move money to a safe account if someone calls. Come to the branch and talk to us.",
+    "Asked to send money to a safe account? Stop and call 159.",
+    "Fraud awareness week: learn why moving money to a safe account is always a trick."
   ]
 }

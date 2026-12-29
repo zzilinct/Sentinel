@@ -81,6 +81,13 @@ async function main() {
     console.log(`${title} rows warned: ${warned.length}/${list.length}  ${warned.join(', ')}`);
   }
 
+  // The same for the safe account rule (E36), frozen at 7b0b9d6.
+  for (const [title, list] of [['Safe account scams', CORPUS.freshSafeAccountScams], ['Honest warnings about them', CORPUS.freshSafeAccountWarnings]]) {
+    let n = 0;
+    for (const text of list) if ((await checked(text)).overall.badge) n++;
+    console.log(`${title}, fresh, marked: ${n}/${list.length}`);
+  }
+
   for (const [mode, scan] of Object.entries(modes)) {
     const alarms = [];
     for (const m of CORPUS.legit) {
