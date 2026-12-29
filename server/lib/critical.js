@@ -76,7 +76,8 @@ const inputs = (base, html) => [...sheets(base, html).map((s) => s.file), ...hea
 
 /** The class, id and element names a page's markup and its early scripts can put on the first view. */
 function namesOf(base, html) {
-  const names = { classes: new Set(), ids: new Set(), tags: new Set(['html', 'body']) };
+  // `view` is the element appshell.js puts around the Overview's first view: the page's own file does not hold it.
+  const names = { classes: new Set(['view']), ids: new Set(), tags: new Set(['html', 'body']) };
   for (const m of html.matchAll(/<([a-zA-Z][\w-]*)/g)) names.tags.add(m[1].toLowerCase());
   for (const m of html.matchAll(/\sclass="([^"]*)"/g)) m[1].split(/\s+/).filter(Boolean).forEach((c) => names.classes.add(c));
   for (const m of html.matchAll(/\sid="([^"]*)"/g)) names.ids.add(m[1]);
