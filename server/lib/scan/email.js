@@ -5,7 +5,7 @@
  * full URL pipeline separately; this module covers the message itself.
  */
 const L = require('./lists');
-const { analyze, brandInfo, bareSites, hostWords, shownVersusReal } = require('./url');
+const { analyze, brandInfo, bareSites, hostWords, popularSites, shownVersusReal } = require('./url');
 const { classify: classifyQr } = require('./qr');
 const { senderProof } = require('./sender');
 
@@ -124,6 +124,8 @@ const UNPAID = /\bunpaid\b|\bnon-?payment\b|\bpay (?:now|immediately)\b/i;
 // A warning about scams quotes them.
 const ABOUT_SCAMS = /\b(?:scams?|scammers?|phishing|fraudsters?)\b/i;
 const INVOICE = /invoice|receipt|payment advice|remittance|purchase order/i;
+// Fax services and office scanners attach a picture or a PDF, never a web page.
+const FAX = /\be-?fax\b|\bfax (?:message|received|document)\b|\bnew fax\b|\bscan(?:ned)? (?:document|copy|file|from)\b/i;
 const VOICEMAIL = /\bvoice ?mail\b|\bvoice message\b|\bmissed call\b/i;
 
 /**
@@ -208,6 +210,22 @@ function brandIn(text, { asName = false } = {}) {
   })) || null;
 }
 
+// Meta as a sender's name, with what it writes about: "Meta Support", "Meta for Business". Not in the brand list, where the
+// word would count inside any web address; "Meta Analysis Weekly" is not the company.
+const META = { token: 'meta', domains: ['meta.com', 'facebook.com', 'facebookmail.com', 'metamail.com', 'fb.com', 'instagram.com', 'whatsapp.com', 'oculus.com', 'metacareers.com'] };
+const META_NAME = /^Meta(?:\s+(?:for Business|Business|Support|Help|Ads?|Platforms|Verified|Security|Policy|Policies|Appeals?|Pages?|Accounts?|Community|Copyright|Compliance|Team|Pay|Quest|Store|Careers)\b.*)?$/;
+// Words that say what a message is about, never who sends it. A sender called only that ("Voice Mail", "Mail
+// Administrator") at an address made of three or more of them ("mail-quota-center.com") names nobody at all: a real
+// phone system, an IT department or a supplier writes from its own name.
+const NOBODY = new Set(('mail email webmail mailbox inbox message messages messaging msg voice voicemail vm fax efax phone call calls missed audio recording scan scanner scanned '
+  + 'note notes notify notifier notification notifications notice notices alert alerts update updates reminder info information report reports '
+  + 'admin admins administrator administration postmaster support help helpdesk desk service services center centre centres team teams dept department system systems server portal hub '
+  + 'account accounts accounting billing bill bills invoice invoices invoicing payment payments pay payroll receipt receipts remittance finance statement statements order orders '
+  + 'doc docs document documents file files share shared sharing esign signature delivery deliver online web cloud digital secure secured security safe safety trust verify verification validate validation confirm '
+  + 'auth authentication access login logon signin sign in password passwords quota storage limit upgrade renew renewal expiry policy violation appeal appeals review compliance copyright '
+  + 'noreply no reply user users customer customers client clients member staff employee hr it tech m365 o365 mfa sso the your my new and for of to').split(' '));
+const allOf = (words) => words.length > 0 && words.every((w) => NOBODY.has(w) || /^\d+$/.test(w));
+
 // What each check looks at. A message that came without it (an inbox row has no address, links or attachments; a blank
 // email has no text) gave the check nothing to look at: it is skipped, never passed. A finding always stands.
 const READS = {
@@ -286,7 +304,7 @@ function analyzeEmail(mail, how = {}) {
   const senderBrand = senderUrl ? brandInfo(senderUrl) : { official: null };
   // A company's own address naming another company in the subject ("Receipt for your payment to Spotify" from
   // paypal.com) is not claiming to be it: only the sender's name counts then.
-  const claimed = brandIn(from.name) || (senderBrand.official ? null : brandIn(subject, { asName: true }));
+  const claimed = brandIn(from.name) || (META_NAME.test(from.name) ? META : null) || (senderBrand.official ? null : brandIn(subject, { asName: true }));
 
   // Pasted with its headers: whether the mail service that received it found it really came from the From domain.
   const proof = senderProof(mail.headers, from.domain);
@@ -339,8 +357,8 @@ function analyzeEmail(mail, how = {}) {
   add('E05', 'scam', 'Subject is not built to rush you', wording(URGENT_SUBJECT.test(subject) ? warn(10, `"${subject.slice(0, 80)}"`) : pass('Calm subject')), () => locate(URGENT_SUBJECT, [SUBJECT]));
   const details = requestSpan(CREDENTIAL_ASK, [SUBJECT, BODY], DENIAL);
   add('E06', 'scam', 'Does not ask you to confirm login or payment details', wording(details.length
-    // A preview has no sender address to hold the request against: noted, never decisive on its own.
-    ? (how.preview ? warn(12, DETAILS_ASKED)
+    // A row without its sender's address has nothing to hold the request against: noted, never decisive on its own.
+    ? (how.preview && !from.domain ? warn(12, DETAILS_ASKED)
       // Real refunds go back to the card you paid with: none needs your card details first.
       : /\b(refund|overcharg\w*|reimburse\w*)\b/i.test(subject + ' ' + body) ? fail(34, 'Offers a refund but first wants your card or account details: real refunds go back to how you paid')
       : { ...fail(24, DETAILS_ASKED), both: true })
@@ -470,10 +488,13 @@ function analyzeEmail(mail, how = {}) {
 
   // A voicemail you can only hear through a link, which will be "deleted" soon: the sign-in page waiting behind it.
   // Office phone systems do email voicemail with a link, so the link alone is only noted.
-  const voicemail = VOICEMAIL.test(text) && links.length && !fromOfficial;
+  // One sent as a web page or an archive is no recording: those services attach a sound file.
+  const voicemail = VOICEMAIL.test(text) && (links.length || html.length || archived) && !fromOfficial;
   add('E29', 'scam', 'Not a voicemail lure', voicemail
-    ? (/\b(deleted|expire[sd]?|removed)\b.{0,40}\b(\d+\s*(hours?|days?)|today|soon)\b/i.test(text) ? fail(30, 'A voicemail behind a link that will "expire": a sign-in page posing as a message') : warn(10, 'A voicemail you can only hear through a link'))
-    : pass('None'), () => locate(VOICEMAIL, [SUBJECT, BODY]));
+    ? (html.length || archived ? fail(38, 'A voicemail sent as a web page or an archive: a real one is a sound file')
+      : /\b(deleted|expire[sd]?|removed)\b.{0,40}\b(\d+\s*(hours?|days?)|today|soon)\b/i.test(text) ? fail(30, 'A voicemail behind a link that will "expire": a sign-in page posing as a message') : warn(10, 'A voicemail you can only hear through a link'))
+    : html.length && FAX.test(text) ? fail(38, 'A fax or scan sent as a web page: a real one is a PDF or a picture')
+      : pass('None'), () => locate(voicemail ? VOICEMAIL : FAX, [SUBJECT, BODY]));
 
   // Only the opening is read: in a long mail the parts could come from anywhere. What stands in quotes is someone else's.
   // Yellow, never more by itself: it fills up what the wording rules above noted to just over the line, not on top of it.
@@ -492,8 +513,11 @@ function analyzeEmail(mail, how = {}) {
   const noted = checks.reduce((n, c) => n + (c.threat === 'scam' && (c.status === 'warn' || c.status === 'fail') ? c.points : 0), 0);
   add('E35', 'scam', 'No demand that real companies never make', wording(threat ? fail(Math.max(6, 38 - noted), threat[1]) : pass('None')), () => (threat[0] === SECRET_ASK ? requestSpan(SECRET_ASK, [SUBJECT, BODY], DENIAL) : locate(threat[0], [SUBJECT, BODY])));
 
+  const stitched = senderUrl && /-/.test(senderUrl.sld) && !senderBrand.official ? [...hostWords(senderUrl.sld)] : [];
+  const nameless = stitched.length >= 3 && allOf(stitched) && allOf(from.name.toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean)) && !popularSites().has(senderUrl.registrable);
   add('E18', 'scam', 'Sender domain is not freshly invented',
-    senderUrl && hostWords(senderUrl.sld).size >= 3 && /-/.test(senderUrl.sld) && !senderBrand.official
+    nameless ? fail(38, `"${from.name}" at ${from.domain} names no company or person: only what the message is about`)
+      : stitched.length >= 3
       ? warn(8, `${from.domain} is a stitched-together multi-word domain`) : pass('Ordinary sender domain'), () => inFrom(from.domain));
 
   return {

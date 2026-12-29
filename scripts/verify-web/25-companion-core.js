@@ -401,7 +401,7 @@ async function checkCompanionCore() {
       return { ...r, t };
     }
     const flaggedRow = (r, who) => r.rows.some((x) => x.who.includes(who) && x.masks.length === 1 && x.masks[0] !== '--clear');
-    const quietRow = (r) => r.rows.filter((x) => /paypal\.com$|gmail\.com|github\.com/.test(x.who)).every((x) => x.masks.join() === '--clear');
+    const quietRow = (r) => r.rows.filter((x) => /paypal\.com$|gmail\.com|github\.com|harbour-dental/.test(x.who)).every((x) => x.masks.join() === '--clear');
     const gmail = await inbox('https://mail.google.com/mail/u/0/#inbox', { name: 'companion-core-gmail' });
     const outlook = await inbox('https://outlook.live.com/mail/0/', { name: 'companion-core-outlook' });
     for (const x of [gmail, outlook]) await browser.send('Target.closeTarget', { targetId: x.t.targetId }).catch(() => {});
@@ -409,6 +409,8 @@ async function checkCompanionCore() {
       flaggedRow(gmail, 'paypa1-secure-login.com') && flaggedRow(gmail, 'netflix-billing-update.top') && gmail.open && quietRow(gmail)
       && flaggedRow(outlook, 'paypa1-secure-login.com') && flaggedRow(outlook, 'netflix-billing-update.top') && quietRow(outlook),
       { gmail: gmail.rows, gmailOpen: gmail.open, outlook: outlook.rows });
+    result('companion-core: in the list, a file that is a program disguised as a PDF is marked by its name on the row, a real PDF is not',
+      flaggedRow(gmail, 'lakeside-supply') && flaggedRow(outlook, 'lakeside-supply'), { gmail: gmail.rows, outlook: outlook.rows });
     result('companion-core: webmail marks are named for a screen reader (what was found), not only a tooltip',
       gmail.named.length > 0 && gmail.named.every((n) => /Sentinel/.test(n)), { named: gmail.named });
 

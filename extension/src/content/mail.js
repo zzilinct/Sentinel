@@ -67,10 +67,10 @@
     }
     return h.map((v) => (v >>> 0).toString(16).padStart(8, '0')).join('');
   }
-  // All that is sent about a message, as one digest: it says that a row was reused, and which message a verdict is for.
+  // All that is sent about a message (and whether it shows a file without its name), as one digest: it says that a row was reused, and which message a verdict is for.
   // Never sent itself: only a short counter, for this one request, crosses the API.
   function tagOf(item) {
-    return digest(JSON.stringify({ ...item.email, key: undefined }));
+    return digest(JSON.stringify({ ...item.email, key: undefined, unnamed: item.unnamed }));
   }
   const encoder = typeof TextEncoder === 'function' ? new TextEncoder() : null;
   const bytesOf = (s) => encoder ? encoder.encode(s).length : s.length * 3;
@@ -123,12 +123,28 @@
     return chip.getClientRects().length && style.visibility === 'visible' && style.opacity !== '0';
   }
 
+  /**
+   * The file name in a chip's label or title: "Bill for June.pdf.exe", or with what the page says after it ("Bill for
+   * June.pdf Open 120 KB"). A name cut short with dots has lost its ending, so it is no name: '' and never a guess.
+   */
+  function nameIn(label) {
+    const s = String(label || '').trim().slice(-1000).replace(/^attachment:\s*/i, '');
+    return (/^(.*\.[a-z0-9]{1,12})(?:\s+(?:\S+\s+){0,3}[\d.,]+\s*(?:bytes|[kmg]i?[bo]))?$/i.exec(s) || [])[1] || '';
+  }
+  /**
+   * Does the row show a file whose name it does not say: a chip cut short, or "+2" for more of them? Nothing is known of
+   * those, so the row gets no tick. A warning found in what it does say stands.
+   */
+  const unnamedFiles = (row, chips) => [...row.querySelectorAll(chips)].some((c) => chipVisible(c)
+    && ![c.getAttribute('title'), c.getAttribute('aria-label'), text(c)].some((s) => nameIn(s)));
+
   // Only filenames the inbox exposes as attachment controls. Never infer
   // an attachment from a subject line, fetch its contents or open a thread.
+  // Gmail's list: <div class="brd"><div class="brc" title="Bill.pdf"><img class="brf"><span class="brg">Bill.pdf</span>.
   function attachmentChips(row) {
     const names = new Set();
     const watched = new Set();
-    for (const chip of row.querySelectorAll('[data-attachment-name], [aria-label^="Attachment:" i], a[download], .aV3, .brf, .aQH span[title]')) {
+    for (const chip of row.querySelectorAll('[data-attachment-name], [aria-label^="Attachment:" i], a[download], .aV3, .brc, .aQH span[title]')) {
       if (chip.closest('.a3s')) continue;
       for (let el = chip; el && el !== row && !watched.has(el); el = el.parentElement) {
         watched.add(el);
@@ -137,9 +153,8 @@
       if (!chipVisible(chip)) continue;
       const label = chip.getAttribute('aria-label') || '';
       const name = [chip.getAttribute('data-attachment-name'), chip.getAttribute('download'),
-        /^attachment:/i.test(label) && label.replace(/^attachment:\s*/i, ''), chip.getAttribute('title'), text(chip)]
-        .find((s) => s && /\.[a-z0-9]{1,12}$/i.test(s.trim()));
-      if (name) names.add(name.trim());
+        /^attachment:/i.test(label) && label, chip.getAttribute('title'), text(chip)].map(nameIn).find(Boolean);
+      if (name) names.add(name);
       if (names.size > ATTACHMENT_LIMIT) break; // one extra records the coverage gap
     }
     return [...names];
@@ -156,6 +171,7 @@
       key,
       row,
       mount: row.querySelector('.yW') || sender.parentElement,
+      unnamed: unnamedFiles(row, '.brc'),
       // A preview has no message links. Only visible attachment names are available.
       email: { key, preview: true, fromName: sender.getAttribute('name') || text(sender), fromAddress: sender.getAttribute('email'), subject, body: snippet, links: [], attachments: attachmentChips(row) }
     };
@@ -198,12 +214,25 @@
     const name = [text(el), ...(address ? [] : titled.map((t) => t.title))].filter((s, i, all) => s && all.indexOf(s) === i).join(' ').slice(0, 200);
     return { el, name, address };
   }
+  // The files a row of the list shows, when the person has them shown there (an Outlook setting). They are controls of
+  // Outlook's own; the subject and the line of text, which the sender writes, are not. Not a control that names the
+  // sender: "booking.com" and "news@shop.com" end like a program's name.
+  const OUTLOOK_FILES = '[data-attachment-id], [role="listitem"], [role="option"], [role="button"], button';
+  function outlookFiles(row, who) {
+    const names = new Set();
+    for (const el of row.querySelectorAll(OUTLOOK_FILES)) {
+      const name = [el.getAttribute('title'), el.getAttribute('aria-label'), text(el)].map(nameIn).find(Boolean);
+      if (name && !name.includes('@') && !who.toLowerCase().includes(name.toLowerCase()) && chipVisible(el)) names.add(name);
+      if (names.size > ATTACHMENT_LIMIT) break;
+    }
+    return [...names];
+  }
   function outlookRow(row) {
     const label = row.getAttribute('aria-label') || text(row);
     const { el: senderEl, name, address } = outlookSender([...row.querySelectorAll('[title*="@"]')], row.querySelector('span[title]'));
     if (!label) return null;
     const key = requestKey();
-    return { key, row, mount: senderEl || row.firstElementChild, email: { key, preview: true, fromName: name, fromAddress: address, subject: label.slice(0, 200), body: label.slice(0, 600), links: [], attachments: [] } };
+    return { key, row, mount: senderEl || row.firstElementChild, unnamed: unnamedFiles(row, '[data-attachment-id]'), email: { key, preview: true, fromName: name, fromAddress: address, subject: label.slice(0, 200), body: label.slice(0, 600), links: [], attachments: outlookFiles(row, name) } };
   }
   /** The 60 messages nearest the middle of the window, so the end of a long list is read once it is scrolled to. */
   function outlookRows() {
@@ -225,7 +254,7 @@
     const { el: senderEl, name, address } = outlookSender(from ? [from, ...from.querySelectorAll('[title*="@"]')]
       : around('span[title*="@"]').filter((el) => !el.closest(ROWS)), from);
     const links = messageLinks(body);
-    const attachments = around('[role="listitem"][aria-label*="."]').map((a) => a.getAttribute('aria-label').split(' ')[0]);
+    const attachments = around('[role="listitem"][aria-label*="."]').map((a) => { const label = a.getAttribute('aria-label'); return nameIn(label) || label.split(' ')[0]; });
     const key = requestKey();
     return [{ key, mount: senderEl ? senderEl.parentElement : body, email: { key, fromName: name, fromAddress: address, subject, body: text(body).slice(0, 6000), ...links, attachments } }];
   }
@@ -414,7 +443,7 @@
     const row = item.email.preview;
     // Nothing found: a quiet tick, in a list only, and only when ticks are wanted. Never beside a message whose sender's
     // address was not read or not checked (engine.js partial).
-    const clear = row && !found.length && !partial && !verdict.overall?.partial;
+    const clear = row && !found.length && !partial && !item.unnamed && !verdict.overall?.partial;
     state.quiet = !shown.length && !partial && !(clear && Masks.shows(mailSettings.marksLevel, null));
     if (state.quiet || (!shown.length && !partial && !clear)) return;
     const group = document.createElement('span');

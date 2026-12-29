@@ -5,7 +5,8 @@
  *   node scripts/evaluate-emails.js
  *
  * Scans every email in evaluate-emails.json as the full message, a Gmail-style
- * preview with a sender address, a desktop preview with only a name, the full
+ * preview with a sender address (twice: with the names of its files, as Gmail's list shows them in its default and
+ * comfortable views and Outlook's when file previews in the list are on, and without them, as in the compact views), a desktop preview with only a name, the full
  * message without its sender's address (Outlook may not show one), and the
  * row as the Windows app reads it where the list has no label of its own.
  * honestRows and scamRows are invented rows without an address: hard notices of real companies, and paraphrases of
@@ -46,7 +47,8 @@ async function main() {
   const modes = {
     full: (m) => engine.scanEmail({ from: m.from, replyTo: m.replyTo, subject: m.subject, body: m.body, attachments: m.attachments }, base),
     unaddressed: (m) => engine.scanEmail({ fromName: displayName(m.from), subject: m.subject, body: m.body, attachments: m.attachments }, base),
-    gmail: (m) => engine.scanEmail({ fromName: displayName(m.from), fromAddress: address(m.from), subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true }),
+    gmail: (m) => engine.scanEmail({ fromName: displayName(m.from), fromAddress: address(m.from), subject: m.subject, body: previewBody(m.body), attachments: m.attachments }, { ...base, preview: true }),
+    'gmail, file names not shown': (m) => modes.gmail({ ...m, attachments: [] }),
     preview: (m) => engine.scanEmail({ fromName: displayName(m.from), subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true }),
     row: (m) => engine.scanEmail(mailFromRow(`${displayName(m.from)} ${m.subject} - ${previewBody(m.body)} 9:14`), { ...base, preview: true })
   };
@@ -101,12 +103,12 @@ async function main() {
     }
 
     const rows = { honest: [], scam: [] };
-    if (mode !== 'full' && mode !== 'gmail') {
+    if (mode !== 'full' && !mode.startsWith('gmail')) {
       for (const m of CORPUS.honestRows) { const v = await scan(m); if (v.overall.badge) rows.honest.push(`${m.name} [${v.overall.badge}]`); }
       for (const m of CORPUS.scamRows) { const v = await scan(m); if (v.overall.badge) rows.scam.push(`${m.name} [${v.overall.badge}]`); }
     }
     console.log(`\n=== ${mode} ===`);
-    if (mode !== 'full' && mode !== 'gmail') {
+    if (mode !== 'full' && !mode.startsWith('gmail')) {
       console.log(`Hard honest rows left alone: ${CORPUS.honestRows.length - rows.honest.length}/${CORPUS.honestRows.length}${rows.honest.map((n) => `\n  HARD FALSE ALARM ${n}`).join('')}`);
       console.log(`Paraphrased scams flagged: ${rows.scam.length}/${CORPUS.scamRows.length}  ${rows.scam.join(', ')}`);
     }

@@ -1282,3 +1282,25 @@ test('a denial does not hide a later demand for the sign-in', async () => {
   assert.ok(check(v, 'E35'));
   assert.equal(check(await engine.scanEmail({ fromName: 'Bank', subject: 'Notice', body: body.slice(0, body.lastIndexOf('Confirm')) }, { mode: 'live', detail: 'compact', research: false }), 'E35'), undefined);
 });
+
+test('an inbox row with its sender\'s address: who writes, and what kind of file comes with it', async () => {
+  const row = (m) => engine.scanEmail({ body: '', ...m }, { mode: 'live', detail: 'compact', research: false, preview: true });
+  const ids = (v) => v.checklist.items.filter((c) => c.status === 'fail').map((c) => c.id);
+  // Neither the name nor the address says who it is.
+  assert.ok(ids(await row({ fromName: 'Voice Mail', fromAddress: 'noreply@new-voicemail-alerts.net', subject: 'New message' })).includes('E18'));
+  for (const [fromName, fromAddress] of [['Voice Mail', 'noreply@harbour-phone-service.example'], ['Harbour Dental', 'desk@mail-delivery-center.example'],
+    ['IT Service Desk', 'help@lakeside-school.example'], ['Mail Administrator', 'postmaster@mail-service.example']]) {
+    assert.ok(!ids(await row({ fromName, fromAddress, subject: 'Notice' })).includes('E18'), `${fromName} ${fromAddress}`);
+  }
+  // Meta, by its name.
+  assert.ok(ids(await row({ fromName: 'Meta Support', fromAddress: 'team@page-review.example', subject: 'Your page' })).includes('E01'));
+  for (const [fromName, fromAddress] of [['Meta for Business', 'noreply@business.facebook.com'], ['Meta', 'no-reply@metamail.com'], ['Meta Analysis Weekly', 'news@stats.example']]) {
+    assert.ok(!ids(await row({ fromName, fromAddress, subject: 'Your page' })).includes('E01'), fromName);
+  }
+  // A voicemail or a scan that is a web page or an archive.
+  const voice = (attachments, subject = 'New voicemail') => row({ fromName: 'Front desk', fromAddress: 'desk@harbour.example', subject, attachments });
+  for (const name of ['Message 0012.html', 'Message 0012.zip']) assert.ok((await voice([name])).overall.badge, name);
+  assert.ok((await voice(['Scan 4.htm'], 'Scanned document from the copier')).overall.badge);
+  for (const name of ['Message 0012.wav', 'Message 0012.mp3']) assert.equal((await voice([name])).overall.badge, null, name);
+  assert.equal((await voice(['Scan 4.pdf'], 'Scanned document from the copier')).overall.badge, null);
+});
