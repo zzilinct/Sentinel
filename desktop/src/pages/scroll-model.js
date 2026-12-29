@@ -23,10 +23,12 @@
   // Firefox's (layout/generic/ScrollAnimationBezierPhysics.cpp, with the preferences it comes with): it eases in, from rest
   // too, and goes slowly to its end; as long as twice the notches are apart, over the last three, 50 to 200 ms; a new notch
   // starts it afresh from where it is, at the speed it has.
-  // late: how long after the wheel turned the copies show a page that stood begin this curve: 52 to 69 ms in eight of ten
-  // scrolls of sixteen runs. (Drawn off at full speed from rest, as until 1.23.11, the marks ran ahead of its first pictures
-  // and were behind by its last.)
-  var FIREFOX = { least: 50, most: 200, start: 0.25, end: 0.6, late: 60 };
+  // late: how long after the wheel turned the page begins each curve, the first and those in a burst alike (one time
+  // for all explains the recorded ones best). The copies say 62 of it, for the picture they show is up to one old, and single
+  // ones 52 to 69: learned from each, it wandered as far, and the marks with it (3 px a ms in a burst). So it stays, unless
+  // the average of the copies is `apart` from that: another computer, where what they say is taken. (Drawn off at
+  // full speed from rest, as until 1.23.11, the marks ran ahead of its first pictures and were behind by its last.)
+  var FIREFOX = { least: 50, most: 200, start: 0.25, end: 0.6, late: 56, said: 62, apart: 6 };
   function geckos(name) { return name === 'firefox' || name === 'librewolf'; }
   function bezier(X1, y1, X2, x) {
     if (x <= 0) return 0;
@@ -57,9 +59,9 @@
   function ScrollModel(opts) {
     opts = opts || {};
     var lead = opts.lead === undefined ? LEAD : opts.lead;
-    var delay = DELAY, jumps = Boolean(opts.jumps);
-    var firefox = geckos(opts.browser), turns = null;   // turns: when the last three notches of this scroll came, for Firefox's curve
-    var late = FIREFOX.late;   // as last learned here
+    var firefox = geckos(opts.browser), delay = firefox ? FIREFOX.late : DELAY, jumps = Boolean(opts.jumps);
+    var turns = null;   // when the last three notches of this scroll came, for Firefox's curve
+    var said = FIREFOX.said, copies = 0;   // the average of what the copies say of it, and how many did
     var legs = [];        // the wheel's curve, in the time the notches turned
     var fix = 0, fixTo = 0;    // what the pixels add to the curve, and where that is going
     var seen = [];        // the last copies: [t, y]
@@ -157,7 +159,7 @@
       /** Which browser is followed: its own curve, and what was learned of the last one is not its. */
       browser: function (name) {
         if (firefox === geckos(name)) return;
-        firefox = !firefox; delay = DELAY; late = FIREFOX.late; jumps = Boolean(opts.jumps);
+        firefox = !firefox; delay = firefox ? FIREFOX.late : DELAY; said = FIREFOX.said; copies = 0; jumps = Boolean(opts.jumps);
       },
       /** How long before its time a frame is drawn for: LEAD, when nothing else is said. */
       lead: function (ms) { lead = ms || LEAD; },
@@ -166,7 +168,7 @@
         // from the last copy (a notch back the other way ends in a few frames, and the next came up 65 px short).
         drag = null;
         var now = curve(t), v = 0, l = legs[legs.length - 1], going = l && (rolling(t) || !finished() && t < l.t + l.ms + SEEN_BY);
-        if (!going) { drop(); now = goal; if (firefox) delay = late; first = { t: t, y: goal, px: 0, delay: delay }; } else v = curve(t) - curve(t - 1);
+        if (!going) { drop(); now = goal; first = { t: t, y: goal, px: 0, delay: delay }; } else v = curve(t) - curve(t - 1);
         // The browser stops at the end of the page, so its curve ends there too.
         var aim = (going ? l.to : now) + px, to = within ? within(aim) : aim;
         first.px += px; if (to !== aim) first.cut = true;
@@ -192,16 +194,16 @@
         }
         // Without animation a copy shows some notch's end place whole: which one says how long this browser takes, and
         // nothing is left to correct.
-        if (jumps) for (var i = legs.length - 1; i >= 0; i--) if (Math.abs(legs[i].to - y) < 3) { if (y !== was) delay = late = Math.min(DELAY_MAX, Math.max(DELAY_MIN, t - legs[i].t)); fixTo = 0; return; }
+        if (jumps) for (var i = legs.length - 1; i >= 0; i--) if (Math.abs(legs[i].to - y) < 3) { if (y !== was) delay = said = Math.min(DELAY_MAX, Math.max(DELAY_MIN, t - legs[i].t)); fixTo = 0; return; }
         // How long after the wheel the page shows it: the delay that fits this copy best, near the one known so far.
         // Firefox's first copy of a scroll may be far from what was thought.
-        var starts = firefox && was === first.y && y !== was, by = starts ? DELAY_MAX : 12, best = delay, off = Infinity;
-        for (var d = Math.max(DELAY_MIN, delay - by); d <= Math.min(DELAY_MAX, delay + by); d += 2) {
-          var e = Math.abs(curve(t - d) + fixTo - y) + Math.abs(d - delay) * 0.05;
+        var starts = firefox && was === first.y && y !== was, by = starts ? DELAY_MAX : 12, from = firefox ? said : delay, best = from, off = Infinity;
+        for (var d = Math.max(DELAY_MIN, from - by); d <= Math.min(DELAY_MAX, from + by); d += 2) {
+          var e = Math.abs(curve(t - d) + fixTo - y) + Math.abs(d - from) * 0.05;
           if (e < off) { off = e; best = d; }
         }
-        delay += (best - delay) * 0.4;
-        if (firefox && y !== was && t - first.t < FIREFOX.most) late = delay;   // no single copy: each may be a picture old
+        if (firefox) { said += (best - said) * Math.max(0.15, 1 / (2.5 + copies++)); delay = Math.abs(said - FIREFOX.said) > FIREFOX.apart ? said : FIREFOX.late; }
+        else delay += (best - delay) * 0.4;
         // What is left is the page's own difference, less what one frame of the screen explains (a copy shows a frame up to
         // that old): taking that for a distance made the marks overrun the end and come back.
         var u = t - delay, miss = y - curve(u), slack = Math.abs(curve(u + FRAME / 2) - curve(u - FRAME / 2));

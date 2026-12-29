@@ -82,12 +82,12 @@ test('Firefox shows the first notch of a scroll late: the marks do not leave bef
 const recorded = require('./firefox-scrolls.json');
 const last = (r) => r.shown[r.shown.length - 1], notch = (r) => last(r)[1] / r.turns.reduce((n, t) => n + t[1], 0);
 /** The marks of a freshly started app over a recorded scroll: how far ahead of the page they are in each of its pictures. */
-function over(r) {
-  const page = (t) => (r.shown.filter((p) => p[0] <= t).pop() || [0, 0])[1], m = ScrollModel({ browser: 'firefox' }), ahead = [];
-  const due = [...r.turns.map(([t, n]) => [t + 3, () => m.wheel(t, n * notch(r))]), ...r.looks.map((t) => [t + 5, () => m.sample(t, page(t))])].sort((a, b) => a[0] - b[0]);
+function over(r, m = ScrollModel({ browser: 'firefox' }), from = 0, each = () => {}) {
+  const page = (t) => (r.shown.filter((p) => p[0] <= t).pop() || [0, 0])[1], ahead = [];
+  const due = [...r.turns.map(([t, n]) => [t + 3, () => m.wheel(from + t, n * notch(r))]), ...r.looks.map((t) => [t + 5, () => m.sample(from + t, page(t))])].sort((a, b) => a[0] - b[0]);
   for (let t = 0; t <= last(r)[0]; t += FRAME) {
     while (due.length && due[0][0] <= t) due.shift()[1]();
-    const drawn = m.at(t);
+    const drawn = m.at(from + t); if (t > r.turns[0][0] + FRAME) each();
     for (const p of r.shown) if (p[0] >= t && p[0] < t + FRAME) ahead.push((drawn - p[1]) * Math.sign(r.turns[0][1]));
   }
   return ahead;
@@ -108,6 +108,12 @@ test('Firefox as recorded: the first scroll of all begins with the page, neither
   const starts = recorded.filter((r) => r.name === 'one notch').map((r) => over(r).slice(0, 3).reduce((a, e) => a + e / 3, 0));
   const off = middle(ranked(starts));
   assert.ok(starts.length >= 20 && Math.abs(off) <= 3.2, `${off.toFixed(1)} px ahead in its first three pictures`);
+});
+
+test('Firefox as recorded: single copies do not move the time its page takes', () => {
+  const app = ScrollModel({ browser: 'firefox' });   // one app over all of them, a minute apart
+  const by = recorded.map((r, i) => { const seen = []; app.jump(0); over(r, app, i * 6e4, () => seen.push(app.state().delay)); return Math.max(...seen) - Math.min(...seen); });
+  assert.ok(middle(ranked(by)) <= 5, `by ${middle(by).toFixed(0)} ms in the middle one of these scrolls`);
 });
 
 test('an inbox that Firefox scrolls too fast to say which row is which has no marks until it slows down', () => {
