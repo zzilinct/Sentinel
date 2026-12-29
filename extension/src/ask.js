@@ -12,11 +12,14 @@
   if (!yes) el('askSaid').textContent = 'Pages that are already open are checked once you reload them.';
   el('askYes').hidden = el('askNo').hidden = yes;
   el('askBack').hidden = !yes || SentinelStore.asksForData();
+  // Said under the bar, which may be far down the page: focused, so it is in sight and read out.
+  const tell = (text) => { el('askSaid').textContent = text; el('askSaid').tabIndex = -1; el('askSaid').focus(); };
   const answer = (say) => async () => {
     const res = await Promise.resolve(ext.runtime.sendMessage({ type: 'agree', yes: say })).catch(() => null);
-    if (!res || !res.ok) { el('askSaid').textContent = 'That could not be saved. Try again in a moment.'; return; }
+    if (!res || !res.ok) { tell('That could not be saved. Try again in a moment.'); return; }
     if (say || yes) { location.reload(); return; }
-    el('askSaid').textContent = 'Sentinel stays off. To turn it on later, press its button in the toolbar.';
+    el('askBar').hidden = true;
+    tell('Sentinel stays off. To turn it on later, press its button in the toolbar.');
   };
   el('askYes').onclick = answer(true);
   el('askNo').onclick = answer(false);

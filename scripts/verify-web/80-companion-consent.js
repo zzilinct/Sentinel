@@ -10,7 +10,7 @@
  *      names, sites and mails in them are invented; the marks and the warning are what the companion really drew.
  */
 const http = require('http');
-const { sleep, result, launch, evalIn, openPage, goto, shot, startServer, until, clickSel, ROOT, OUT } = require('./_shared');
+const { sleep, result, launch, evalIn, openPage, goto, shot, startServer, until, clickSel, pressKey, ROOT, OUT } = require('./_shared');
 const { tlsServer } = require('./_companion');
 const { listFile } = require('../engine-bundle');
 const fs = require('fs');
@@ -91,6 +91,32 @@ async function checkCompanionConsent() {
     result('companion-consent: the page is the question alone, with a yes and a "Not now", and fits a phone', looks.desktop.title === 'Sentinel is off until you say yes' && String(looks.desktop.groups) === 'What Sentinel reads'
       && String(looks.desktop.buttons) === 'Yes, turn Sentinel on,Not now' && !looks.phone.wide, looks);
 
+    // The answers are in sight before anything is scrolled, and at the end of the page they lie over no text.
+    const bar = {};
+    for (const [w, h] of [[1280, 720], [360, 640]]) {
+      await size(o, w, h);
+      await openOptions();
+      await sleep(500);
+      const at = bar[`${w}x${h}`] = await evalIn(browser, o, `(async () => {
+        const box = (e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right }; };
+        const yes = document.getElementById('askYes'), no = document.getElementById('askNo'), said = document.getElementById('askSaid'), strip = document.getElementById('askBar');
+        const inside = (e) => { const r = box(e); return r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight && r.bottom > r.top; };
+        const first = { scrolled: scrollY, yes: inside(yes), no: inside(no), chosen: document.activeElement === yes || document.activeElement === no };
+        scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' });
+        await new Promise((r) => setTimeout(r, 300));
+        const text = strip.previousElementSibling;
+        const end = { textClear: box(text).bottom <= box(strip).top && box(text).bottom > 0, noteClear: box(said).top >= box(strip).bottom && inside(said) };
+        scrollTo({ top: 0, behavior: 'instant' });
+        return { first, end };
+      })()`);
+      await sleep(300);
+      await shot(browser, o, `companion-consent-first-view-${w}`);
+      at.keys = [];
+      for (let i = 0; i < 8; i++) { await pressKey(browser, o, 'Tab'); await sleep(60); at.keys.push(await evalIn(browser, o, 'document.activeElement.id')); }
+    }
+    result('companion-consent: both answers are inside the window before any scrolling, at 1280 x 720 and 360 x 640; none is chosen beforehand, Tab reaches both, and the last lines scroll clear of them',
+      Object.values(bar).every((b) => b.first.scrolled === 0 && b.first.yes && b.first.no && !b.first.chosen && b.end.textClear && b.end.noteClear && b.keys.includes('askYes') && b.keys.includes('askNo')), bar);
+
     const tab = await openPage(browser);
     const s = tab.sessionId;
     await size(s, 1280, 800);
@@ -111,6 +137,7 @@ async function checkCompanionConsent() {
     /* 2. Not now. */
     await clickSel(browser, o, '#askNo');
     const later = await until(browser, o, "/stays off/.test(document.getElementById('askSaid').textContent)", 10000);
+    const gone = await evalIn(browser, o, "(() => { const r = document.getElementById('askSaid').getBoundingClientRect(); return document.getElementById('askBar').getClientRects().length === 0 && r.top >= 0 && r.bottom <= innerHeight; })()");
     const after = await quiet();
     const pop = await openPage(browser);
     await goto(browser, pop.sessionId, `chrome-extension://${id}/src/popup.html`, "document.getElementById('ask')");
@@ -119,7 +146,7 @@ async function checkCompanionConsent() {
     const badge = await evalIn(browser, o, 'chrome.action.getBadgeText({})');
     await shot(browser, pop.sessionId, 'companion-consent-popup');
     await browser.send('Target.closeTarget', { targetId: pop.targetId });
-    result('companion-consent: "Not now" keeps it quiet, with no badge, and the popup says it is off and leads back to the question', Boolean(later) && isQuiet(after) && badge === '' && /off until you say yes/.test(popup) && /See what it reads/.test(popup), { later, after, badge, popup });
+    result('companion-consent: "Not now" keeps it quiet, with no badge, the answers go and what was chosen is said in sight, and the popup says it is off and leads back to the question', Boolean(later) && gone && isQuiet(after) && badge === '' && /off until you say yes/.test(popup) && /See what it reads/.test(popup), { later, gone, after, badge, popup });
 
     /* 3. Yes, and the yes taken back. */
     await openOptions();

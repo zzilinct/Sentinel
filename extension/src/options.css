@@ -21,7 +21,11 @@ body.options[data-agreed="yes"] #data { order: 1; }
 .data ul { margin: 0; padding-left: 20px; color: var(--text-2); }
 .data li { margin: 6px 0; }
 .data .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 10px; }
-.data .btn[hidden] { display: none; }
+.data .btn[hidden], .data .actions[hidden] { display: none; }
+/* While the question is open its two answers stay in sight. Sticky, so the bar has its own room at the end of the text
+   and never lies over the last line; what the keyboard reaches is scrolled clear of it. */
+body.options[data-agreed="no"] #askBar { position: sticky; bottom: 0; margin: 16px 0 10px; padding: 14px 0; background: var(--bg); border-top: 1px solid var(--line); }
+html:has(body.options[data-agreed="no"]) { scroll-padding-bottom: 96px; }
 .data a { color: var(--gold); text-underline-offset: 3px; }
 
 .opt { display: flex; justify-content: space-between; align-items: center; gap: 22px; padding: 11px 0; cursor: pointer; }
