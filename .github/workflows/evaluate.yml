@@ -1,44 +1,37 @@
-# Throwaway on wip/r1244-model: the mail model study. Data stays on this machine; logs hold counts only.
+# Throwaway on wip/r1244-model: the mail model study. Mail stays on this machine; logs hold counts only.
 name: Evaluate detection
 on:
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  probe:
+  study:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 75
     steps:
-      - name: Shapes only, never contents
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Sources
         run: |
-          mkdir d && cd d
-          curl -sSfL -o p.zip https://zenodo.org/api/records/23579138/files/PhishPLENS.zip/content
-          unzip -l p.zip | awk '{print $4}' | sed -E 's/[0-9a-f]{6,}|[0-9]+/N/g' | sort | uniq -c | sort -rn | head -40
-          for y in 2024 2026-10; do curl -sSfL -A 'research-script' -o $y.7z https://www.untroubled.org/spam/$y.7z || curl -sSfL -o $y.7z https://untroubled.org/spam/$y.7z; 7z l $y.7z | tail -2; 7z l $y.7z | sed -n '20,24p' | sed -E 's/[0-9]+/N/g'; done
-          for f in Nazario Enron Nigerian_Fraud SpamAssasin; do curl -sSfL -o $f.csv https://zenodo.org/api/records/8339691/files/$f.csv/content; echo $f; head -1 $f.csv | cut -c1-200; done
-          mkdir p && cd p && unzip -q ../p.zip
-          cat > ../../probe.py <<'P'
-          import os,sys,json,csv,collections,re
-          csv.field_size_limit(10**9)
-          for r,_,fs in os.walk('.'):
-              for f in fs:
-                  p=os.path.join(r,f)
-                  if f.endswith('.csv'):
-                      rows=list(csv.DictReader(open(p,encoding='utf-8',errors='replace')))
-                      print(f,len(rows),list(rows[0]) if rows else '')
-                      for k in rows[0]:
-                          v=collections.Counter(x[k] for x in rows)
-                          if len(v)<12 and all(len(str(s))<30 for s in v): print('  ',k,dict(v))
-                  elif f.endswith(('.json','.jsonl')) and os.path.getsize(p)>2000:
-                      t=open(p,encoding='utf-8').read()
-                      try: j=json.loads(t)
-                      except Exception: j=[json.loads(l) for l in t.splitlines() if l.strip()]
-                      print(f,type(j).__name__,len(j)); a=j[0] if isinstance(j,list) else j; print('  keys',list(a)[:40] if isinstance(a,dict) else type(a))
-                  elif re.match('readme|licen|datasheet',f,re.I): print(f); print(open(p,encoding='utf-8',errors='replace').read()[:5000])
-          for f in ('Nazario','Enron','Nigerian_Fraud','SpamAssasin'):
-              rows=list(csv.DictReader(open('../'+f+'.csv',encoding='utf-8',errors='replace')))
-              print(f,len(rows),collections.Counter(r.get('label') for r in rows)); 
-              print('  years',sorted(collections.Counter((re.search(r'\b(19|20)\d\d\b',r.get('date') or '') or [''])[0] for r in rows).items()))
-              print('  sender with @',sum('@' in (r.get('sender') or '') for r in rows),'named',sum('<' in (r.get('sender') or '') for r in rows),'subject',sum(bool(r.get('subject')) for r in rows))
-          P
-          python3 -I ../../probe.py
+          set -eu
+          mkdir -p ../d/trap ../d/sa ../d/plens ../d/davey
+          R=$PWD; cd ../d
+          for y in 2021 2022 2023 2024 2025; do curl -sSfL -o t.7z https://untroubled.org/spam/$y.7z; 7z x -y -otrap/$y t.7z > /dev/null; done
+          for m in 01 02 03 04 05 06 07 08 09 10 11 12; do curl -sSfL -o t.7z https://untroubled.org/spam/2026-$m.7z; 7z x -y -otrap/2026 t.7z > /dev/null; done
+          for f in easy_ham easy_ham_2 hard_ham; do curl -sSfL https://spamassassin.apache.org/old/publiccorpus/20030228_$f.tar.bz2 | tar xj -C sa; done
+          ls sa
+          curl -sSfL -o enron.tar.gz https://www.cs.cmu.edu/~enron/enron_mail_20150507.tar.gz
+          curl -sSfL -o Nazario.csv https://zenodo.org/api/records/8339691/files/Nazario.csv/content
+          curl -sSfL -o p.zip https://zenodo.org/api/records/23579138/files/PhishPLENS.zip/content; unzip -q p.zip -d plens
+          for f in train validation test challenge; do curl -sSfL -o davey/$f.jsonl https://huggingface.co/datasets/DaveyD347/synthetic-phishing-emails/resolve/main/data/$f.jsonl; done
+          cd $R
+          git fetch -q --depth=1 origin a6aff6a3d363172b25be7edc9938b9dfc22e2525 2ef26577ab52a4ef92bb65435bdc9a7a537d58fb
+          git show a6aff6a3d363172b25be7edc9938b9dfc22e2525:sealed-set.json > ../d/used-a.json
+          git show 2ef26577ab52a4ef92bb65435bdc9a7a537d58fb:sealed-set.json > ../d/used-b.json
+          sha256sum ../d/used-*.json
+      - name: One mail per line
+        run: python3 -I scripts/mail-model/sources.py ../d ../mails.jsonl
+      - name: Train and test
+        run: node --max-old-space-size=12000 scripts/mail-model/model.js ../mails.jsonl
