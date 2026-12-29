@@ -63,7 +63,12 @@ const CALLBACK_REASON = /\b(refund|cancel|renew(al|ed)?|auto-?renew|charged|unau
 const SENSITIVE_REPLY = /\b(reply|respond)\b[^.!?]{0,15}\b(with|including)\b[^.!?]{0,70}?\b(social security|ssn|bank (details|account|information)|account number|routing number|copy of your (id|passport|driver'?s licen[cs]e)|passport|password|pin)\b|\b(send|email|text)\b (us|me|back)\b[^.!?]{0,30}\byour\b[^.!?]{0,20}\b(social security|ssn|bank (details|account|information)|account number|routing number|id|passport|driver'?s licen[cs]e|password|pin)\b/i;
 const CODE_REPLY = /\b(?:reply (?:back )?with|respond with|(?:send|give|text|email|forward|read|tell) (?:us|me|back)|share (?:with us |with me )?your)\b[^.!?\n]{0,44}?\b(?:(?:one[ -]time|sign[ -]?in|login|verification|authentication|security|(?:six|6)[ -]digit|2fa|mfa|recovery|backup) (?:verification )?(?:code|password)s?|otp|(?:wallet |secret )?(?:seed|recovery) phrase)\b/i;
 const REFUND_DETAILS = /\b(?:confirm|submit|enter|provide|verify|send)\b[^.!?\n]{0,32}?\b(?:card (?:details|number)|bank (?:details|account number)|security code|cvv)\b/i;
-const KEEP_PASSWORD = /\b(?:keep|retain|reuse) (?:my|your|the) (?:current|existing|same) password\b/i;
+const KEEP_PASSWORD = /\b(?:keep|retain|reuse)(?: using)? (?:my|your|the) (?:current|existing|same) password\b/i;
+// What only a stolen-login page wants, whoever it says it is. A mail server's own notices send you to your settings.
+const MAIL_HELD = /\b(?:messages?|e-?mails?|mails?)\b[^!?]{0,80}\b(?:on hold|held|not (?:be )?delivered|undelivered|quarantined|pending|blocked)\b[^!?]{0,60}\bbecause\b[^.!?]{0,20}\b(?:account|mailbox|e-?mail address|domain)\b[^.!?]{0,30}\b(?:validated|verified|confirmed|updated|synchroni[sz]ed)\b/i;
+const MAIL_CLOSE = /\brequest to (?:deactivate|remove|delete|close|terminate|cancel|shut down) (?:your|this) (?:e-?mail|mail|mailbox|webmail)(?: account| address)?\b/i;
+const LOGIN_FORM = /\b(?:form|page|link|message|e-?mail|reply)\b[^.!?]{0,30}\bwith your (?:current |full |e-?mail |mail )*(?:login (?:details|credentials)|user ?name(?:,| and) (?:\w+ )?password|credentials|e-?mail (?:address )?and (?:\w+ )?password)\b/i;
+const VOICE_LOGIN = /\b(?:sign|log) ?(?:in|on)\b[^.!?]{0,30}\b(?:e-?mail|office|work|company|microsoft|outlook)\b[^.!?]{0,24}\b(?:account|password|address|login|credentials)\b|\b(?:office|work|e-?mail|company) (?:e-?mail )?(?:and )?(?:password|login|credentials)\b|\bsign[ -]?in (?:is )?required\b|\b(?:authenticate|verify|validate|confirm) (?:your (?:mailbox|e-?mail|identity|account) )?to (?:read|listen|hear|play|access)\b|\b(?:verify|validate) your (?:mailbox|e-?mail|identity)\b/i;
 // Read the clause before a request too. "Never reply with your password"
 // used to match from "reply", cutting the most important word off.
 const ADVICE = /\b(?:(?:never|do not|don['’]?t|will not|won['’]?t|should not|shouldn['’]?t|no need to)\s+(?:(?:ever|ask|asks|asking|you|anyone|please|to|have|need|be|required|for|or|and)\s+){0,9}|(?:beware of|watch out for) (?:requests? to )?)$/i;
@@ -86,7 +91,10 @@ const STRANGER_MONEY = /\b(help|lend|send|need)\b[^.!?]{0,40}\b(small amount|mon
 // Unpaid tolls and traffic fines demanded by email: toll agencies and courts write from their own or .gov addresses.
 const TOLL_FINE = /\b(unpaid|outstanding|overdue)\b[^.!?]{0,30}\btolls?\b|\btoll (balance|notice|violation|invoice)\b|\btraffic (violation|citation|ticket|fine)\b|\b(dmv|motor vehicles?)\b[^.!?]{0,60}\b(fine|citation|fee|suspend)/i;
 const OFFICIAL_NAME =/\b(bank|support|security|billing|invoice|account|hr|human resources|recruit(ment|er|ing)?|careers?|payroll|windows|defender|microsoft|apple|amazon|irs|revenue|power|utility|electric|water|gas company|dept|department|office|police|court|customs)\b/i;
-const ARCHIVE_PASSWORD =/(password|pwd|pass)\s*[:=]\s*\S{3,}/i;
+// Its password, given in the same message: "Password: Ab12", "the password is 7714". Not "the one we agreed on".
+const ARCHIVE_PASSWORD =/(password|pwd|pass)\s*[:=]\s*\S{3,}|\b(password|passcode|pwd|code)( to open it| for (it|the (file|zip|archive|document)))? is:?\s+["']?(?=\S*\d)[\w!@#$%&*-]{3,}/i;
+// Told how to switch a document's hidden commands on: no sender of an honest document has to.
+const ENABLE_MACROS = /\b(?:enable|allow|activate|turn on|press|click|choose)\b[^.!?]{0,30}\b(?:macros|content|editing)\b/i;
 // What no real company or agency writes, in words that hold together, so it counts in an inbox row without an address
 // (E35). Hours alone, a lock alone, "address and pay" alone are everyday mail (honestRows in scripts/evaluate-emails.json):
 // scams that say no more than those stay unmarked on purpose. Do not widen it for a scam without new honest rows.
@@ -100,10 +108,13 @@ const CUT_OFF_SOON = /\b(?:electric\w*|power|gas|water)\b[^!?]{0,60}\b(?:disconn
 const UNPAID = /\bunpaid\b|\bnon-?payment\b|\bpay (?:now|immediately)\b/i;
 // A warning about scams quotes them.
 const ABOUT_SCAMS = /\b(?:scams?|scammers?|phishing|fraudsters?)\b/i;
+// A real voicemail waits for weeks. One gone within hours is there to make you hurry to its link.
+const VOICE_HURRY = /\b(?:deleted|expires?|removed|erased|lost)\b[^.!?]{0,40}\b(?:\d+ ?(?:hours?|hrs?|h)|today|tonight)\b|\bor (?:they|it) will be (?:lost|deleted|removed)\b/i;
+const LEGAL = /\b(?:court action|legal action|final notice before|we will (?:file|sue|start proceedings|take you to court)|file with the court)\b/i;
 const INVOICE = /invoice|receipt|payment advice|remittance|purchase order/i;
 // Fax services and office scanners attach a picture or a PDF, never a web page.
 const FAX = /\be-?fax\b|\bfax (?:message|received|document)\b|\bnew fax\b|\bscan(?:ned)? (?:document|copy|file|from)\b/i;
-const VOICEMAIL = /\bvoice ?mail\b|\bvoice message\b|\bmissed call\b/i;
+const VOICEMAIL = /\bvoice ?-?mails?\b|\bvoice messages?\b|\b(?:audio|recorded) message\b|\btranscript\b|\bmissed call\b/i;
 
 /**
  * Where a finding sits in the message, so the app can mark it in the email itself: [{ field, start, end }], with
@@ -200,6 +211,7 @@ const NOBODY = new Set(('mail email webmail mailbox inbox message messages messa
   + 'account accounts accounting billing bill bills invoice invoices invoicing payment payments pay payroll receipt receipts remittance finance statement statements order orders '
   + 'doc docs document documents file files share shared sharing esign signature delivery deliver online web cloud digital secure secured security safe safety trust verify verification validate validation confirm '
   + 'auth authentication access login logon signin sign in password passwords quota storage limit upgrade renew renewal expiry policy violation appeal appeals review compliance copyright '
+  + 'hosting host domain domains cpanel smtp imap exchange owa status migration relay mx quarantine inbound outbound recovery reset compensation salary bonus benefits '
   + 'noreply no reply user users customer customers client clients member staff employee hr it tech m365 o365 mfa sso the your my new and for of to').split(' '));
 const allOf = (words) => words.length > 0 && words.every((w) => NOBODY.has(w) || /^\d+$/.test(w));
 
@@ -208,7 +220,7 @@ const allOf = (words) => words.length > 0 && words.every((w) => NOBODY.has(w) ||
 const READS = {
   E01: 'address', E04: 'address', E18: 'address', E05: 'subject', E08: 'body', E12: 'body', E10: 'links', E11: 'links', E29: 'links',
   E13: 'attachments', E14: 'attachments', E15: 'attachments', E16: ['attachments', 'body'], E17: ['attachments', 'text'], E27: 'attachments',
-  E06: 'text', E07: 'text', E09: 'text', E19: 'text', E20: 'text', E21: 'text', E22: 'text', E23: 'text', E24: 'text', E25: 'text', E28: 'text', E32: 'text', E33: 'text', E34: 'text', E35: 'text', E36: 'text'
+  E06: 'text', E07: 'text', E09: 'text', E19: 'text', E20: 'text', E21: 'text', E22: 'text', E23: 'text', E24: 'text', E25: 'text', E28: 'text', E32: 'text', E33: 'text', E34: 'text', E35: 'text', E36: 'text', E37: 'text'
 };
 const NOTHING = { address: 'No sender address', subject: 'No subject', body: 'No text', text: 'No text', links: 'No links', attachments: 'No attachments' };
 
@@ -378,7 +390,7 @@ function analyzeEmail(mail, how = {}) {
 
   const macro = attachments.filter((n) => L.MACRO_DOC_EXT.has(n.toLowerCase().split('.').pop()));
   const html = attachments.filter((n) => /\.(html?|shtml|svg)$/i.test(n));
-  add('E15', 'malware', 'No macro-enabled documents', macro.length ? fail(34, `Macro-enabled document: ${macro[0]}`) : pass('None'), () => macro.flatMap(attachmentAt));
+  add('E15', 'malware', 'No macro-enabled documents', macro.length ? (ENABLE_MACROS.test(body) ? fail(46, `Macro-enabled document ${macro[0]}, and the message says how to switch its hidden commands on`) : fail(34, `Macro-enabled document: ${macro[0]}`)) : pass('None'), () => macro.flatMap(attachmentAt));
   // A web page sent as a file opens a sign-in form from your own computer, where no address bar can give it away.
   add('E27', 'scam', 'No web page sent as an attachment', html.length ? fail(34, `HTML/SVG attachment ${html[0]}: often a hidden login page`) : pass('None'), () => html.flatMap(attachmentAt));
 
@@ -388,7 +400,9 @@ function analyzeEmail(mail, how = {}) {
 
   add('E17', 'scam', 'Invoice lure does not pair with a risky attachment',
     INVOICE.test(subject + ' ' + body) && (risky.length || macro.length || html.length || archived)
-      ? fail(38, 'Invoice-themed message with a risky attachment') : pass('No invoice lure'), () => locate(INVOICE, [SUBJECT, BODY]));
+      ? fail(38, 'Invoice-themed message with a risky attachment')
+      : LEGAL.test(`${subject} ${body}`) && (risky.length || macro.length || html.length || archived) ? fail(38, 'A legal threat with a risky attachment')
+        : pass('No invoice lure'), () => locate(INVOICE.test(`${subject} ${body}`) ? INVOICE : LEGAL, [SUBJECT, BODY]));
 
   // What the message asks you to do, whoever sent it: a scam needs no link when it can get you to call, reply or pay.
   // Not softened for a company's own address: scammers send real PayPal invoices that carry their phone number.
@@ -428,6 +442,11 @@ function analyzeEmail(mail, how = {}) {
   add('E34', 'scam', 'No offer to keep an expiring password',
     keep.length && /\bpassword\b[^.!?\n]{0,28}\bexpir(?:es?|ing|ed)\b/i.test(text) && !fromOfficial
       ? fail(40, 'Pairs an expiring password with an offer to keep that same password') : pass('No password reuse request'), () => keep);
+  // A mail server that holds your mail, closes your mailbox or wants your login typed into a form.
+  const mailbox = [MAIL_HELD, MAIL_CLOSE, LOGIN_FORM].find((re) => requestSpan(re, [['body', text]], DENIAL).length);
+  add('E37', 'scam', 'No mailbox trouble that ends in giving away your login', wording(mailbox
+    ? fail(38, mailbox === LOGIN_FORM ? 'Wants your username or password sent in a form or a reply: no real IT desk does' : 'Says your mail is held or your mailbox is being closed, so that you sign in through its link')
+    : pass('None')), () => locate(mailbox, [BODY, SUBJECT]));
   add('E23', 'scam', 'Not an urgent favour with gift cards or a wire', FAVOR.test(text)
     ? fail(44, 'An urgent, private favour involving gift cards or a wire transfer: how impostors of a boss or colleague work') : pass('No favour request'), () => locate(FAVOR, [SUBJECT, BODY]));
   add('E25', 'scam', 'No toll or fine demanded from an unofficial address', (() => {
@@ -470,7 +489,9 @@ function analyzeEmail(mail, how = {}) {
   add('E29', 'scam', 'Not a voicemail lure', voicemail
     ? (html.length || archived ? fail(38, 'A voicemail sent as a web page or an archive: a real one is a sound file')
       : /\b(deleted|expire[sd]?|removed)\b.{0,40}\b(\d+\s*(hours?|days?)|today|soon)\b/i.test(text) ? fail(30, 'A voicemail behind a link that will "expire": a sign-in page posing as a message') : warn(10, 'A voicemail you can only hear through a link'))
-    : html.length && FAX.test(text) ? fail(38, 'A fax or scan sent as a web page: a real one is a PDF or a picture')
+    : !fromOfficial && VOICEMAIL.test(text) && VOICE_HURRY.test(text) && how.preview && from.domain ? fail(38, 'A voicemail that is gone within hours: a real one waits, this wants you to hurry to its link')
+    : !fromOfficial && VOICEMAIL.test(text) && VOICE_LOGIN.test(text) ? fail(38, 'A voicemail that wants your email login before you can hear it: a sign-in page posing as a message')
+    : (html.length || (archived && /\bfax\b/i.test(text))) && FAX.test(text) ? fail(38, 'A fax or scan sent as a web page or an archive: a real one is a PDF or a picture')
       : pass('None'), () => locate(voicemail ? VOICEMAIL : FAX, [SUBJECT, BODY]));
 
   // Only the opening is read: in a long mail the parts could come from anywhere. What stands in quotes is someone else's.
@@ -488,7 +509,7 @@ function analyzeEmail(mail, how = {}) {
     || [['body', body, safeAccount(body)]].find(([, , r]) => r && !fromOfficial);
   add('E36', 'scam', 'No request to move money to a "safe account"', !told ? pass('None')
     : told[2].level === 'demand' ? fail(70, 'Tells you to move your money to a "safe account": no real bank asks this')
-      : { ...fail(38, 'Speaks of moving money to a "safe account"'), ask: true }, () => span(told[0], told[1], told[2].start, told[2].end));
+      : { ...fail(38, 'Speaks of moving your money to an account said to be safe or made ready for you'), ask: true }, () => span(told[0], told[1], told[2].start, told[2].end));
 
   const noted = checks.reduce((n, c) => n + (c.threat === 'scam' && (c.status === 'warn' || c.status === 'fail') ? c.points : 0), 0);
   add('E35', 'scam', 'No demand that real companies never make', wording(threat ? fail(Math.max(6, 38 - noted), threat[1]) : pass('None')), () => (threat[0] === SECRET_ASK ? requestSpan(SECRET_ASK, [SUBJECT, BODY], DENIAL) : locate(threat[0], [SUBJECT, BODY])));

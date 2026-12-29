@@ -1343,3 +1343,30 @@ test('the safe account trick: who is told to do what decides, not the words both
   const { flag } = judgeText({ from: '+1 212 736 5000', text: 'About our call: the safe account to transfer your money to is ready.' });
   assert.deepEqual([flag.level, flag.title, flag.advice], ['warn', 'Check with your bank first', 'Check with your bank first, on the number on your card. No real bank asks you to move money to keep it safe.']);
 });
+
+test('the safe account trick without a plain order: enough of its signs together say to check with the bank; honest messages stay clean', () => {
+  const { safeAccount } = require('../server/lib/scan/safeaccount');
+  const { safeScams, safeHonest } = require('../scripts/evaluate-emails.json');
+  const level = (t) => (safeAccount(t) || {}).level;
+  // Practice texts the rule was made with: 40 scams, 60 honest ones. It may not get worse on them.
+  assert.ok(safeScams.filter(level).length >= 36, 'scams: ' + safeScams.filter((t) => !level(t)).join(' / '));
+  assert.equal(safeHonest.filter((t) => level(t) === 'demand').length, 0);
+  assert.ok(safeHonest.filter(level).length <= 1, safeHonest.filter(level).join(' / '));
+  for (const t of ['We opened a new savings account in your name. Move your money there in the app whenever you like.', 'We stopped a suspicious transfer to a new account. If it was you, call us.',
+    'Never tell anyone your PIN. Your new account is ready to use.']) assert.equal(level(t), undefined, t);
+});
+
+test('emails that end in giving away a login, or in switching a document\'s commands on', async () => {
+  const mail = async (m) => (await engine.scanEmail({ fromName: 'Front desk', fromAddress: 'desk@harbour.example', body: '', ...m }, { mode: 'live', detail: 'compact', research: false, preview: true })).overall.badge;
+  for (const [subject, body, attachments] of [
+    ['New voicemail', 'Sign in with your work email password to hear it.'], ['New voicemail', 'It will be deleted in 24 hours.'],
+    ['Messages on hold', 'Four messages are on hold because your mailbox has not been verified.'], ['Your request', 'We received your request to close your email account.'],
+    ['Upgrade', 'Fill in the form with your username and password.'], ['Prices', 'Please press Enable Content to see them.', ['Prices.docm']],
+    ['Files', 'The password for the file is 4471.', ['Files.zip']], ['Last letter', 'We will take you to court.', ['Papers.html']]
+  ]) assert.ok(await mail({ subject, body, attachments }), subject + ': ' + body);
+  for (const [subject, body, attachments] of [
+    ['New voicemail', 'Listen in the portal. Messages are kept for 30 days.'], ['Your mailbox is almost full', 'Delete old mail to make room.'],
+    ['Your account', 'We received your request to close your savings account.'], ['Your password', 'We will never ask you to reply with your username and password.'],
+    ['Prices', 'The new list is attached.', ['Prices.xlsx']], ['Files', 'The password is the one we agreed on by phone.', ['Files.zip']], ['Court date', 'The papers for Monday are attached.', ['Papers.pdf']]
+  ]) assert.equal(await mail({ subject, body, attachments }), null, subject + ': ' + body);
+});
