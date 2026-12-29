@@ -1179,7 +1179,7 @@ test('a company named, something locked and a number to call: a warning without 
   }
 });
 
-test('a threat of losing something within hours: a yellow from the words alone, and no real company\'s hard notice has them', async () => {
+test('a demand no real company makes: a yellow from the words alone, and no honest row has them', async () => {
   const { honestRows, scamRows, legit } = require('../scripts/evaluate-emails.json');
   const { mailFromRow } = require('../desktop/src/watch.js')._test;
   const { judgeText } = require('../server/lib/scan/texts');
@@ -1193,11 +1193,20 @@ test('a threat of losing something within hours: a yellow from the words alone, 
     assert.equal(check(v, 'E35'), undefined, m.name);   // compact: only what was found is listed
     assert.equal(v.overall.badge, null, m.name);
   }
+  // The rest say no more than an honest notice does, and stay unmarked on purpose.
+  let caught = 0;
   for (const m of scamRows) {
-    for (const v of await Promise.all(ways(m))) assert.equal(v.overall.badge, 'yellow', m.name);
-    const text = `${m.from}: ${m.body}`;
-    assert.ok(judgeText({ from: '+1 212 736 5000', text }).flag, `${m.name}: as a text`);
+    const badges = (await Promise.all(ways(m))).map((v) => v.overall.badge);
+    if (badges.every(Boolean)) { caught++; assert.deepEqual(badges, ['yellow', 'yellow'], m.name); }
   }
-  // Real alerts come from a short code, in words like these.
-  assert.equal(judgeText({ from: '72166', text: 'Your account is locked. Verify your identity in the app within 24 hours.' }).flag, null);
+  assert.ok(caught >= 9, `${caught} paraphrased scams`);
+  // In a long mail the parts are not put together from anywhere, and what is quoted is not the sender's own demand.
+  const demand = 'Verify your account within 24 hours or your account will be closed.';
+  const long = async (body) => check(await engine.scanEmail({ fromName: 'Choir', subject: 'Notes', body }, { mode: 'live', detail: 'compact', research: false }), 'E35');
+  assert.ok(await long(demand));
+  for (const body of [`${'We sing on Tuesday evenings. '.repeat(20)}${demand}`, `Someone got this: "${demand}"`, 'Please confirm your details. We reply within 24 hours. The old account was closed.']) assert.equal(await long(body), undefined, body.slice(-60));
+  // Never against someone the person saved, or a company's own short code.
+  const text = 'HMRC: You are eligible for a tax refund of £348.22. Complete the form to claim it.';
+  assert.ok(judgeText({ from: '+1 212 736 5000', text }).flag);
+  for (const from of ['Dana', '72166']) assert.equal(judgeText({ from, text }).flag, null, from);
 });

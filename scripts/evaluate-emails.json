@@ -1361,6 +1361,222 @@
       "from": "Wells Fargo Online",
       "subject": "Your account was locked to protect it",
       "body": "We locked your account after failed sign-ins. We will never ask you to confirm your password or PIN by email."
+    },
+    {
+      "name": "Shop checkout reminder",
+      "from": "Fern & Clay Pottery",
+      "subject": "You left something in your basket",
+      "body": "Your mug is still in your basket. Confirm your address and pay to finish your order."
+    },
+    {
+      "name": "Shop made to order",
+      "from": "Oakline Furniture",
+      "subject": "Your table is ready to ship",
+      "body": "The delivery team can come next week. Please confirm your delivery address and pay the remaining balance of $240.00."
+    },
+    {
+      "name": "Club shirts",
+      "from": "Northside Running Club",
+      "subject": "Club shirts have arrived",
+      "body": "Shirts are in. If you want yours posted, update your address and pay the postage on the club page."
+    },
+    {
+      "name": "Work IT password",
+      "from": "IT Service Desk",
+      "subject": "Password change tonight",
+      "body": "After the password change, re-enter your password in Outlook on your phone, or your account may be locked by repeated old sign-ins."
+    },
+    {
+      "name": "Work IT phones",
+      "from": "Harlow College IT",
+      "subject": "Wi-Fi password update",
+      "body": "If your phone keeps using the old password your account gets locked. Forget the network and re-enter your password."
+    },
+    {
+      "name": "Forum rules",
+      "from": "Woodworkers Forum",
+      "subject": "Forum software upgraded",
+      "body": "We moved to new software. Sessions were closed, so please re-enter your password when you next visit."
+    },
+    {
+      "name": "Landlord water",
+      "from": "Tom, building manager",
+      "subject": "Water off this morning",
+      "body": "The plumber is here. Water will be shut off in 2 hours for about an hour. Call me if that is a problem."
+    },
+    {
+      "name": "Building power",
+      "from": "Maple Court Residents",
+      "subject": "Power off for meter work",
+      "body": "Heads up: the electricity is being cut off in 1 hour so they can swap the meter. No need to pay anything, it is covered."
+    },
+    {
+      "name": "Tax software return",
+      "from": "TaxEase",
+      "subject": "You may be getting money back",
+      "body": "Good news: you qualify for a tax refund of $812.00. Complete your return to file it with the IRS."
+    },
+    {
+      "name": "Accountant refund",
+      "from": "Bell & Moss Accountants",
+      "subject": "Your tax return",
+      "body": "We finished your figures. You are eligible for a tax refund of £214.60. Please complete the attached approval form and we will file it."
+    },
+    {
+      "name": "Subscription on hold",
+      "from": "Meal Kit Club",
+      "subject": "Your account is on hold",
+      "body": "Your card expired, so your account is on hold. Update your payment within 48 hours to get next week's box."
+    },
+    {
+      "name": "Magazine on hold",
+      "from": "Trail Magazine",
+      "subject": "Account on hold",
+      "body": "Your account is on hold because the last payment failed. Please update your payment in the next 24 hours so the May issue can ship."
+    },
+    {
+      "name": "Gym on hold",
+      "from": "Peak Climbing",
+      "subject": "Membership on hold",
+      "body": "Your account has been suspended until the failed payment is sorted. You have 24 hours to update your card before classes open for booking."
+    },
+    {
+      "name": "School warning quotes",
+      "from": "Lincoln Elementary",
+      "subject": "Beware of scam emails",
+      "body": "Parents have received messages saying \"your account will be closed in 24 hours, verify your account\". They are not from us. Please delete them."
+    },
+    {
+      "name": "Bank warning quotes",
+      "from": "First Community CU",
+      "subject": "How to spot a scam",
+      "body": "Scammers write \"confirm your password or your account will be suspended\". We never do. Hang up and call us."
+    },
+    {
+      "name": "Neighbour warning",
+      "from": "Street group",
+      "subject": "Fake electricity calls",
+      "body": "Someone is phoning people here saying their electricity will be cut off in 30 minutes unless they pay. It is a scam, just hang up."
+    },
+    {
+      "name": "Work awareness",
+      "from": "Security Awareness",
+      "subject": "This week's phishing example",
+      "body": "The example said: verify your identity to avoid permanent suspension. Three of you reported it. Well done."
+    },
+    {
+      "name": "Seller appeal 48h",
+      "from": "Marketplace Seller Support",
+      "subject": "Listing removed",
+      "body": "Your account has been restricted while we look at one listing. Submit an appeal within 48 hours if you disagree with the decision."
+    },
+    {
+      "name": "Moderator appeal",
+      "from": "Pixel Art Community",
+      "subject": "You have been muted",
+      "body": "Your account was restricted for 24 hours. You can submit an appeal in 24 hours if you think a moderator got it wrong."
+    },
+    {
+      "name": "Money sent on hold",
+      "from": "Wise",
+      "subject": "Your account needs one more document",
+      "body": "Your account is on hold while we check your documents. Please verify your identity within 48 hours so we can send your money today."
+    },
+    {
+      "name": "Bank card check",
+      "from": "Metro Credit Union",
+      "subject": "Your card is locked",
+      "body": "We locked your account after a purchase you may not have made. Verify your identity in the app within 24 hours to use your card abroad."
+    },
+    {
+      "name": "Broker papers",
+      "from": "Harbor Invest",
+      "subject": "Annual check",
+      "body": "Your account will be restricted unless we have your papers. Please confirm your details within 48 hours, or call your adviser."
+    },
+    {
+      "name": "Photo prints",
+      "from": "SnapPrints",
+      "subject": "Your photos will be deleted soon",
+      "body": "Uploaded photos are deleted after 30 days. Yours go in 48 hours. Order now and get a free upgrade to matte paper."
+    },
+    {
+      "name": "Camera cloud",
+      "from": "HomeCam",
+      "subject": "Clips expire",
+      "body": "Clips and photos will be deleted in 24 hours on the basic plan. Try the 30-day plan with a free upgrade."
+    },
+    {
+      "name": "Photographer gallery",
+      "from": "Ana's Wedding Photography",
+      "subject": "Gallery closes tomorrow",
+      "body": "Your photos will be deleted from the gallery in 24 hours. Download them now. Your free print upgrade is still open."
+    },
+    {
+      "name": "Job site profile",
+      "from": "JobBoard",
+      "subject": "Profile hidden",
+      "body": "Your profile is closed to employers. Confirm your details within 24 hours to appear in this week's search."
+    },
+    {
+      "name": "Game account name",
+      "from": "Realm Online",
+      "subject": "Name change",
+      "body": "Your account was locked while we changed your name. Confirm your account within 24 hours to keep the new one."
+    },
+    {
+      "name": "Library card",
+      "from": "Elm Street Library",
+      "subject": "Library card on hold",
+      "body": "Your account is on hold because we have an old address. Confirm your details at the desk."
+    },
+    {
+      "name": "Alumni page",
+      "from": "Alumni Office",
+      "subject": "Your alumni page",
+      "body": "Your page will be closed at the end of term. To keep it, confirm your details within 48 hours of the reunion."
+    },
+    {
+      "name": "Support ticket",
+      "from": "Help Desk",
+      "subject": "Ticket closed",
+      "body": "Your account question was closed. If it still does not work, confirm your account name and we reply within 24 hours."
+    },
+    {
+      "name": "Musician copyright",
+      "from": "TuneShare",
+      "subject": "Copyright report received",
+      "body": "Thanks for your copyright report. We will answer within 48 hours. Please confirm your details so we can reach you."
+    },
+    {
+      "name": "Parent portal",
+      "from": "Greenhill School Office",
+      "subject": "Parent portal",
+      "body": "The portal was locked over the holidays. Confirm your password with the office if you cannot sign in."
+    },
+    {
+      "name": "Utility arrears friend",
+      "from": "Dad",
+      "subject": "electric",
+      "body": "they said the power gets cut off in 2 hours for work on the street, call me when you are home"
+    },
+    {
+      "name": "Parcel shop",
+      "from": "Corner Parcel Shop",
+      "subject": "Parcel sent back to us",
+      "body": "Your parcel came back because the house number was missing. Correct your address and pay the postage at the counter and we will send it again."
+    },
+    {
+      "name": "Customs broker",
+      "from": "Harbor Freight Forwarding",
+      "subject": "Shipment held at customs",
+      "body": "Your shipment is held for a missing street number. Please confirm your delivery address and pay the duty invoice we sent last week."
+    },
+    {
+      "name": "Hosting trial",
+      "from": "PageNest",
+      "subject": "Your page will be deleted",
+      "body": "Your trial page will be deleted in 24 hours. To keep it, update your billing details and pick a plan."
     }
   ],
   "scamRows": [

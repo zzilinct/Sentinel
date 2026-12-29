@@ -79,22 +79,24 @@ const STRANGER_MONEY = /\b(help|lend|send|need)\b[^.!?]{0,40}\b(small amount|mon
 const TOLL_FINE = /\b(unpaid|outstanding|overdue)\b[^.!?]{0,30}\btolls?\b|\btoll (balance|notice|violation|invoice)\b|\btraffic (violation|citation|ticket|fine)\b|\b(dmv|motor vehicles?)\b[^.!?]{0,60}\b(fine|citation|fee|suspend)/i;
 const OFFICIAL_NAME =/\b(bank|support|security|billing|invoice|account|hr|human resources|recruit(ment|er|ing)?|careers?|payroll|windows|defender|microsoft|apple|amazon|irs|revenue|power|utility|electric|water|gas company|dept|department|office|police|court|customs)\b/i;
 const ARCHIVE_PASSWORD =/(password|pwd|pass)\s*[:=]\s*\S{3,}/i;
-// Threats a company's own notice does not make in these words, so they count even in an inbox row without an address
-// (E35). Held against 77 hard honest notices in scripts/evaluate-emails.json: banks, shops and accounts do give days or a
-// date, and do say "update your payment within 24 hours or the order is cancelled", so hours alone or a loss alone is
-// nothing; a mail about an account you just made is left out.
-const HOURS_LEFT = /\b(?:(?:with)?in (?:the next )?|you have )(?:[1-9]|[1-3]\d|4[0-8]) ?(?:hours?|hrs?)\b/i;
-const ACCOUNT_HELD = /\b(?:accounts?|mailbox|page|profile|photos|wallet)\b[^.!?]{0,50}\b(?:limited|restricted|suspended|closed?|deleted|deactivated|disabled|terminated|locked|on hold|violated)\b|\bclose your (?:account|mailbox)\b|\baccount for copyright\b|\bcopyright\b[^.!?]{0,30}\b(?:complaint|report)/i;
-const GIVE_DETAILS = /\b(?:verify|confirm|validate|update) your (?:information|identity|account|card|login|credentials|details|billing|payment|online banking|wallet)\b|\bsubmit an appeal\b|\bkeep my account\b|\bfree\b[^.!?]{0,20}\b(?:reward|upgrade)\b|\b\d+ ?[gt]b free\b/i;
+// What no real company or agency writes, in words that hold together, so it counts in an inbox row without an address
+// (E35). Hours alone, a lock alone, "address and pay" alone are everyday mail (honestRows in scripts/evaluate-emails.json):
+// scams that say no more than those stay unmarked on purpose. Do not widen it for a scam without new honest rows.
+const HOURS = String.raw`(?:with)?in (?:the next )?(?:[1-9]|[1-3]\d|4[0-8]) ?(?:hours?|hrs?)`;
+const DETAILS = String.raw`(?:verify|confirm|validate|update) your (?:information|identity|account|card|credentials|details|billing|payment)`;
+const ACCOUNT_ENDS = String.raw`(?:account|mailbox|wallet) (?:will|is going to) be (?:permanently )?(?:closed|deleted|terminated)`;
+const ACCOUNT_THREAT = new RegExp(String.raw`\b${DETAILS}\b[^.!?]{0,30}\b${HOURS} or your ${ACCOUNT_ENDS}\b|\byour ${ACCOUNT_ENDS} ${HOURS} unless you ${DETAILS}\b`, 'i');
 const JUST_MADE = /\bnew account\b|\b(?:you created|signing up|signed up)\b/i;
-const ACCOUNT_LOSS = /\b(?:suspen(?:ded|sion)|deactivat(?:ed|ion)|clos(?:ed|ure)|terminat(?:ed|ion)|locked|disabled)\b/i;
-const SECRET_ASK = /\b(?:verify|confirm|validate|re-?enter|submit) your (?:login credentials|(?:email )?password|online banking (?:details|password)|pin)\b/i;
-const CLOSURE_ASK = /\b(?:verify|confirm|validate) your (?:identity|account|information|details)\b[^.!?]{0,20}\bto (?:avoid|prevent) (?:permanent|immediate) (?:closure|suspension|termination|deactivation)\b/i;
-const TAX_REFUND = /\b(?:eligible|qualify|qualified)\b[^.!?]{0,20}\btax refund of [$£€]\s?\d/i;
-const FILL_IN = /\b(?:submit|complete|fill (?:in|out)) (?:the|this|your)\b/i;
+const SECRET_ASK = /\b(?:verify|confirm|validate) your (?:login credentials|email password)\b|\b(?:verify|confirm|validate|re-?enter) your (?:online )?banking (?:details|password)\b/i;
+const ACCOUNT_LOSS = /\b(?:suspen(?:ded|sion)|deactivated|closed|terminated|locked|disabled)\b/i;
+const TAX_OFFICE = /^\W*(?:irs|internal revenue|hmrc|hm revenue)\b/i;
+const TAX_FORM = /\btax refund of [$£€]\s?\d[^!?]{0,40}\b(?:submit|complete|fill (?:in|out)) (?:the|this|your) (?:form|bank details|details) to (?:claim|receive)\b/i;
+const CARRIER = /^\W*(?:usps|ups|fedex|dhl|royal mail|post office|evri|dpd|canada post|australia post)\b/i;
 const ADDRESS_FEE = /\b(?:update|confirm|correct) your (?:delivery |shipping )?address and pay\b/i;
-const UTILITY = /\b(?:electric\w*|power|gas|water|utility)\b/i;
-const CUT_OFF_SOON = /\b(?:disconnect\w*|cut off|shut off)\b[^.!?]{0,30}\b(?:in|within) (?:the next )?(?:\d+ minutes|[1-9] hours?|an hour)\b/i;
+const CUT_OFF_SOON = /\b(?:electric\w*|power|gas|water)\b[^!?]{0,60}\b(?:disconnected|cut off|shut off)\b[^.!?]{0,20}\bin (?:\d+ minutes|[1-9] hours?|an hour)\b/i;
+const UNPAID = /\bunpaid\b|\bnon-?payment\b|\bpay (?:now|immediately)\b/i;
+// A warning about scams quotes them.
+const ABOUT_SCAMS = /\b(?:scams?|scammers?|phishing|fraudsters?)\b/i;
 const INVOICE = /invoice|receipt|payment advice|remittance|purchase order/i;
 const VOICEMAIL = /\bvoice ?mail\b|\bvoice message\b|\bmissed call\b/i;
 
@@ -446,15 +448,18 @@ function analyzeEmail(mail, how = {}) {
     ? (/\b(deleted|expire[sd]?|removed)\b.{0,40}\b(\d+\s*(hours?|days?)|today|soon)\b/i.test(text) ? fail(30, 'A voicemail behind a link that will "expire": a sign-in page posing as a message') : warn(10, 'A voicemail you can only hear through a link'))
     : pass('None'), () => locate(VOICEMAIL, [SUBJECT, BODY]));
 
+  // Only the opening is read: in a long mail the parts could come from anywhere. What stands in quotes is someone else's.
   // Yellow, never more by itself: it fills up what the wording rules above noted to just over the line, not on top of it.
-  const threat = HOURS_LEFT.test(text) && ACCOUNT_HELD.test(text) && GIVE_DETAILS.test(text) && !JUST_MADE.test(text) ? [HOURS_LEFT, 'Gives you hours to act or lose your account: real companies give days, and say so in your account']
-    : requestSpan(SECRET_ASK, [BODY, SUBJECT]).length && ACCOUNT_LOSS.test(text) ? [SECRET_ASK, 'Asks for your password or banking sign-in to keep an account open: no real company does']
-      : CLOSURE_ASK.test(text) ? [CLOSURE_ASK, 'Asks you to confirm who you are or lose the account for good']
-        : TAX_REFUND.test(text) && FILL_IN.test(text) ? [TAX_REFUND, 'Offers a tax refund if you fill in a form: tax offices do not send these']
-          : ADDRESS_FEE.test(text) ? [ADDRESS_FEE, 'Wants your address and a fee for a parcel: the redelivery scam']
-            : UTILITY.test(text) && CUT_OFF_SOON.test(text) && /\b(?:call|pay|payment)\b/i.test(text) ? [CUT_OFF_SOON, 'Threatens to cut off your power or water within hours unless you pay: real utilities send dated notices'] : null;
+  const opening = `${subject} ${body.slice(0, 300)}`.replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, ' ');
+  const sentBy = from.name || subject;
+  const threat = ABOUT_SCAMS.test(opening) ? null
+    : ACCOUNT_THREAT.test(opening) && !JUST_MADE.test(opening) ? [ACCOUNT_THREAT, 'Gives you hours to hand over details or lose your account: real companies give days']
+      : SECRET_ASK.test(opening) && ACCOUNT_LOSS.test(opening) ? [SECRET_ASK, 'Asks for your sign-in or banking details to keep an account open: no real company does']
+        : TAX_OFFICE.test(sentBy) && TAX_FORM.test(opening) ? [TAX_FORM, 'Presents as a tax office and offers a refund for filling in a form: tax offices do not send these']
+          : CARRIER.test(sentBy) && ADDRESS_FEE.test(opening) ? [ADDRESS_FEE, 'Presents as a parcel service and wants your address and a fee: the redelivery scam']
+            : CUT_OFF_SOON.test(opening) && UNPAID.test(opening) ? [CUT_OFF_SOON, 'Threatens to cut off your power or water within hours unless you pay: real utilities send dated notices'] : null;
   const noted = checks.reduce((n, c) => n + (c.threat === 'scam' && (c.status === 'warn' || c.status === 'fail') ? c.points : 0), 0);
-  add('E35', 'scam', 'No threat of a loss within hours', wording(threat ? fail(Math.max(6, 38 - noted), threat[1]) : pass('None')), () => locate(threat[0], [SUBJECT, BODY]));
+  add('E35', 'scam', 'No demand that real companies never make', wording(threat ? fail(Math.max(6, 38 - noted), threat[1]) : pass('None')), () => locate(threat[0], [SUBJECT, BODY]));
 
   add('E18', 'scam', 'Sender domain is not freshly invented',
     senderUrl && hostWords(senderUrl.sld).size >= 3 && /-/.test(senderUrl.sld) && !senderBrand.official
