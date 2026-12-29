@@ -56,7 +56,12 @@ jobs:
           SAMPLE=""
           if [ -f scripts/evaluate-phish.frozen.txt ]; then SAMPLE="--phish scripts/evaluate-phish.frozen.txt"; fi
           node scripts/evaluate-modes.js --sample 200 --misses misses.txt --save-phish phish.txt $SAMPLE | tee evaluation.txt
-      - run: node scripts/evaluate-emails.js | tee -a evaluation.txt
+      # The app's reader needs the shared files; pipefail, or a crash here passes for a result.
+      - shell: bash
+        run: |
+          set -o pipefail
+          node desktop/scripts/sync-shared.js
+          node scripts/evaluate-emails.js | tee -a evaluation.txt
       # Every name in the honest free-host set must be a real, answering site (the set was first written from memory).
       - shell: bash
         run: |
