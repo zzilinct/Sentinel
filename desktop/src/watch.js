@@ -307,6 +307,8 @@ public class Glide {
   // reader puts the count right.
   static volatile bool doubt;
   public static bool Doubt { get { return doubt; } set { if (value == doubt) return; doubt = value; if (value) Say(0); } }
+  // Pictures came that could not be lined up, so the count is where the page was before them.
+  public static bool Behind { get { return lost || unsureAt != 0; } }
   public static bool Unsure { get { return lone || lost || doubt; } }
   // With Windows' animation effects off, Page Down moves the page a whole step between two pictures: too far to line up,
   // but the band changed once and then stood. How often it has changed since the page was lost, and when last.
@@ -657,7 +659,7 @@ public class Glide {
   // cannot be lined up keeps the older copy, so the next one still counts the whole distance.
   // When two copies in a row last differed (TickCount): the page has stood on the screen since.
   public static volatile int Drawn = Environment.TickCount;
-  static int[] prev; static int atX, atY; static int unsureAt; static bool rolled;
+  static int[] prev; static int atX, atY; static volatile int unsureAt; static bool rolled;
   static string copied;   // when the copy looked at was made: a movement is said with the time it was on the screen
   static int took;        // and how long making it took (for the trace)
   // A band of another size is compared with nothing from before, the last copy looked at included: put right after a jump
@@ -1808,8 +1810,9 @@ while ($true) {
     # after: in 419 such reads of 7 runs not one of 10894 rows was out of place. A second one that found the same was waited for
     # until 1.23.9, and most pauses of a scroll were over by then. The read at rest still comes (owed). A page too busy to scroll
     # its rows says where they were: the list has not gone as far as the pixels then, and the read is not used.
+    # Nor is it while the pixels have lost the page (Behind): count and list are both from before the jump then, and agree.
     $sure = Resting; $agreed = $false
-    $whole = (Gecko) -and -not $torn -and -not $went -and $list.Count -and [Glide]::Drawn -eq $drawn
+    $whole = (Gecko) -and -not $torn -and -not $went -and $list.Count -and [Glide]::Drawn -eq $drawn -and -not [Glide]::Behind
     $new = $null -ne $deep -and [Math]::Abs(($deep - $deepWas) - ([Glide]::Total - $deepAt)) -le 2
     if ($null -eq $at -and $owed -and $whole -and $new -and (Deep) -eq $deep) { $at = [Glide]::Total; $agreed = $true }
     if ($null -eq $at -and -not $torn) {
