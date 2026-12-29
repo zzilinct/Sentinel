@@ -158,7 +158,7 @@ async function checkSettings() {
     result('settings: Your data holds download, history, what live scanning remembers and delete, and Account no longer holds delete',
       trust.data.join() === 'download-data,history-data,live-memory,delete-account' && !trust.account.includes('delete-account'), trust);
     // Before launch the mailbox's domain does not exist, so the way to write is the GitHub page, where a message arrives.
-    result('settings: Help shows the newest release note and a way to write to us that works today', /New in Sentinel \d+\.\d+\.\d+/.test(trust.note) && /^https:\/\/github\.com\/zzilinct\/Sentinel\/issues/.test(trust.mail), trust);
+    result('settings: Help shows the newest release note and a way to write to us that works today', /New in Sentinel \d+\.\d+\.\d+/.test(trust.note) && trust.mail === `mailto:${require('../../brand.json').supportEmail}`, trust);
     result('settings: the section list names every section, and your sites are listed', home.rail.length === 6 && /Appearance/.test(home.rail[0]) && /Protection/.test(home.rail[1]) && /mycu\.org/.test(home.sites), home);
     result('settings: nothing scrolls sideways', !wide.length, wide);
 
