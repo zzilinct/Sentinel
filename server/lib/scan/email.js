@@ -359,7 +359,7 @@ function analyzeEmail(mail, how = {}) {
       // Its own name under another country's ending is most likely the company there; a popular site sends for others.
       if (!free && senderUrl && wordsOf(company.name).some((w, i, all) => all.slice(0, i + 1).join('') === senderUrl.sld) && /(?:^|\.)[a-z]{2}$/.test(senderUrl.suffix) && !L.RISKY_TLDS[senderUrl.suffix]) return skip(`${from.domain} carries its name in another country`);
       if (!free && isWellKnown(senderUrl, popularSites())) return skip(`Sent through ${from.domain}`);
-      return WANTS.test(first) ? fail(38, `Claims to be ${company.name} but was sent from ${from.domain}`) : warn(12, `Uses the name of ${company.name}, from ${from.domain}`);
+      return WANTS.test(first) && !(company.place && senderUrl && senderUrl.sld.length > 4 && company.place.startsWith(senderUrl.sld)) ? fail(38, `Claims to be ${company.name} but was sent from ${from.domain}`) : warn(12, `Uses the name of ${company.name}, from ${from.domain}`);
     }
     const official = claimed.domains.some((d) => from.domain === d || from.domain.endsWith('.' + d));
     return official ? pass(`Really from ${from.domain}`) : fail(38, `Claims to be ${claimed.token} but was sent from ${from.domain}`);

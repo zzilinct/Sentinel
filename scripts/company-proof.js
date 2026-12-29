@@ -8,6 +8,7 @@
  *   mail     its own mail records (SPF, DMARC) send reports to, or trust, a domain proven above: how a domain used for
  *            nothing but mail shows whose it is
  *   proof    brand-proof.js ties it to a domain proven above (redirect, link, certificate, name servers, registrant)
+ *   looked   read by a person, with what was seen (LOOKED_AT)
  * It also prints the domains those lists give a company that companies.js does not have, to be looked at by a person.
  *
  *   node scripts/company-proof.js
@@ -20,6 +21,23 @@ const dns = require('dns').promises;
 const { finalHost, cert, prove } = require('./brand-proof');
 const { analyze } = require('../server/lib/scan/url');
 
+// A government's own ending: nobody else gets a name there.
+const RESERVED = /^(?:gov|ie|[a-z.]*(?:gov|gouv|gob|gc|gv)\.[a-z]{2})$/;
+// Read by a person on 29 December 2026, where a name differs from the company's or the site turns machines away.
+const LOOKED_AT = {
+  'who.int': 'World Health Organization, a United Nations agency', 'nhs.net': 'NHSmail, the NHS staff mail service', 'hscni.net': 'Health and Social Care, Northern Ireland', 'hseland.ie': 'the HSE\'s training site',
+  'anpost.ie': 'opens anpost.com; An Post collects the Irish TV licence', 'anpost.com': 'An Post collects the Irish TV licence', 'tvlicence.ie': 'page "TV Licence Home"',
+  'permanenttsb.ie': 'named by ptsb.ie as its earlier address', 'ptsb.ie': 'its own fraud pages: "from either @permanenttsb.ie or @ptsb.ie"', 'nationwide-communications.co.uk': 'Nationwide\'s mail domain, not confirmed on a page',
+  'clearpay.co.uk': 'opens afterpay.com, Clearpay\'s owner', 'clearpay.com': 'opens afterpay.com, Clearpay\'s owner', 'eastlink.com.au': 'certificate of ConnectEast, which runs EastLink', 'flybuys.com.au': 'opens experience.flybuys.com.au',
+  'fedex.com': 'certificate of FedEx Corporation', 'bt.com': 'certificate of British Telecommunications, owner of EE', 'cricketwireless.com': 'an AT&T company', 'allwyn.co.uk': 'runs the National Lottery', 'odido.nl': 'the former T-Mobile Netherlands',
+  'elavon.com': 'bought Sage Pay, now Opayo', 'opayo.co.uk': 'the former Sage Pay', 'sagepay.com': 'opens elavon.co.uk', 'sagepay.co.uk': 'opens elavon.co.uk', 'exeloncorp.com': 'owner of ComEd', 'nwg.co.uk': 'Northumbrian Water Group', 'eswater.co.uk': 'a Northumbrian Water brand',
+  'optum.com': 'certificate of UnitedHealth Group', 'uhc.com': 'certificate of UnitedHealth Group', 'unitedhealthcare.com': 'certificate of UnitedHealth Group', 'unitedhealthgroup.com': 'certificate of UnitedHealth Group', 'cvshealth.com': 'owner of Aetna',
+  'inditex.com': 'owner of Zara', 'zara.com': 'certificate of Inditex, owner of Zara', 'ottogroup.com': 'certificate of Otto GmbH', 'kingfisher.com': 'owner of B&Q and Screwfix', 'supervalu.ie': 'certificate of Musgrave, owner of SuperValu', 'whitbread.com': 'owner of Premier Inn',
+  'automattic.com': 'owner of WordPress.com', 'o2online.de': 'page "o2"', 'vodafone.com.au': 'certificate of TPG Telecom, which runs Vodafone there', 'medaviebc.ca': 'page "Medavie Blue Cross"', 'sparkasse.at': 'page "Erste Sparkasse"', 'aramex.com': 'the parcel firm\'s main site', 'brightpay.co.uk': 'page "Payroll Software"',
+  'gen.digital': 'owner of Norton', 'dropboxmail.com': 'opens dropbox.com', 'nemlog-in.dk': 'the Danish state\'s sign-in', 'ultipro.com': 'UKG\'s earlier name', 'eircom.net': 'eir\'s earlier name', 'paturnpike.com': 'page "PA Turnpike"'
+};
+// Services that carry other companies' mail: a mail record that names one says nothing of the owner.
+const CARRIERS = new Set(['google.com', 'zendesk.com', 'salesforce.com', 'sendgrid.com', 'microsoft.com', 'outlook.com', 'office.com', 'amazon.com', 'mailchimp.com', 'zoho.com', 'hubspot.com', 'intuit.com', 'atlassian.net', 'live.com']);
 const AGENT = { 'user-agent': 'Mozilla/5.0 (company proof check)' };
 const json = async (url, how = {}) => { try { const r = await fetch(url, { ...how, headers: { ...AGENT, ...how.headers }, signal: AbortSignal.timeout(60000) }); return r.ok ? await r.json() : null; } catch { return null; } };
 const site = (d) => (analyze(`https://${d}`) || {}).registrable || d;
@@ -58,6 +76,7 @@ async function main() {
     const left = [];
     const note = (d, how) => { proven.push(d); lines.push(`proven   ${d} (${c.names[0]}): ${how}`); };
     for (const d of c.domains) {
+      if (RESERVED.test(d)) { note(d, 'reserved for the government'); continue; }
       const listed = (named.get(d) || []).find(([, n]) => says(n));
       if (listed) { note(d, `${listed[0]} "${listed[1]}"`); continue; }
       let page = await finalHost(`https://${d}/`);
@@ -72,8 +91,9 @@ async function main() {
     for (const [d, seen] of left) {
       const group = groups.find(([, g]) => g.has(d) && proven.some((p) => g.has(p)));
       let how = group && `${group[0]} gives it to the owner of ${proven.find((p) => group[1].has(p))}`;
-      if (!how) { const text = await records(d); const by = proven.find((p) => new RegExp(`[@:=.]${p.replace(/\./g, '\\.')}(?![a-z0-9.-]*[a-z])`).test(text)); if (by) how = `its mail records name ${by}`; }
+      if (!how) { const text = await records(d); const by = proven.find((p) => !CARRIERS.has(p) && !RESERVED.test(p) && new RegExp(`[@:=.]${p.replace(/\./g, '\\.')}(?![a-z0-9.-]*[a-z])`).test(text)); if (by) how = `its mail records name ${by}`; }
       if (!how && proven.length) how = await prove({ token: keys[0], domain: d, proven: [...proven] }).catch(() => null);
+      if (!how && LOOKED_AT[d]) how = `looked at: ${LOOKED_AT[d]}`;
       if (how) note(d, how);
       else { missing++; lines.push(`UNPROVEN ${d} (${c.names[0]}): ${seen}`); }
     }

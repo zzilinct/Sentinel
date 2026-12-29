@@ -650,6 +650,17 @@
    "body": "We received your refund request.",
    "links": [],
    "attachments": []
+  },
+  {
+   "name": "small council own name",
+   "kind": "the company itself",
+   "from": "Wexham District Council <tax@wexhamdistrict.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Your council tax bill",
+   "preview": "Your council tax bill is ready. The first payment is due on 1 April.",
+   "body": "Your council tax bill is ready. The first payment is due on 1 April.",
+   "links": [],
+   "attachments": []
   }
  ]
 }
