@@ -69,7 +69,7 @@ for (const file of ['fonts.css', 'newsreader-opsz-16-72.woff2', 'newsreader-OFL.
 
 put(path.join(SRC, 'src', 'lib', 'brand.js'),
   '// Generated from brand.json by scripts/build-extension.js - edit brand.json instead.\n' +
-  `export const BRAND = ${JSON.stringify({ name: brand.name, site: brand.site, origin: brand.launched ? brand.origin : '', launched: brand.launched, retired: brand.launched ? '' : brand.apexDomain }, null, 2)};\n`);
+  `export const BRAND = ${JSON.stringify({ name: brand.name, site: brand.site, origin: brand.launched ? brand.origin : '', launched: brand.launched, retired: [...(brand.launched ? [] : [brand.apexDomain]), ...brand.former] }, null, 2)};\n`);
 
 // Before launch the domain is not Sentinel's: the add-on gives it nothing.
 const own = (tail) => (brand.launched ? [`${brand.origin}${tail}`] : []);

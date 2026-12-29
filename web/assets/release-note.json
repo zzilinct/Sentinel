@@ -19,6 +19,13 @@
         "Resting your mouse on a link in an email is checked only when email protection is on. The link goes to the Sentinel app on your own computer, never to a server. The privacy page now says that this covers links in emails.",
         "Marks come back at once on emails it has already checked."
       ]
+    },
+    {
+      "title": "Also new",
+      "items": [
+        "You can now write to us by email. The address is on the privacy, terms and refunds pages and in the app's settings.",
+        "Ultimate now costs $60 a month instead of $100. Paid plans are still not on sale, and nobody is charged."
+      ]
     }
   ]
 }

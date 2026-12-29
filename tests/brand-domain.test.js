@@ -15,6 +15,9 @@ const read = (f) => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const brand = require('../server/lib/brand');
 const skip = brand.launched ? 'launched: the domain is Sentinel\'s' : false;
 const NAME = brand.apexDomain;
+// A name planned before and dropped: add-ons up to 1.6.1 trusted it, anyone may own it, so it is refused for good.
+const FORMER = brand.former;
+const NAMES = [NAME, ...FORMER];
 const TEXT = /\.(js|json|html|css|txt|xml|webmanifest|ps1|nsh|svg)$/;
 const files = (dir) => fs.readdirSync(path.join(ROOT, dir), { recursive: true }).map((f) => `${dir}/${String(f).replace(/\\/g, '/')}`)
   .filter((f) => TEXT.test(f) && !/\/(node_modules|dist|bundle|companion-firefox)\//.test(f) && fs.statSync(path.join(ROOT, f)).isFile());
@@ -24,8 +27,8 @@ test('no shipped source names the domain, but for the add-on\'s one line that re
   assert.ok(all.length > 100, `only ${all.length} files looked at`);
   // Built from the others, and absent until a build has run.
   const found = all.filter((f) => !f.endsWith('background.firefox.js'))
-    .flatMap((f) => read(f).split('\n').filter((l) => l.includes(NAME)).map((l) => `${f}: ${l.trim().slice(0, 160)}`));
-  assert.deepEqual(found, [`extension/src/lib/brand.js: "retired": "${NAME}"`]);
+    .flatMap((f) => read(f).split('\n').filter((l) => NAMES.some((n) => l.includes(n))).map((l) => `${f}: ${l.trim().slice(0, 160)}`));
+  assert.deepEqual(found.map((l) => l.replace(/,$/, '')), NAMES.map((n) => `extension/src/lib/brand.js: "${n}"`));
   // Pages in web/ carry it only in addresses that are rewritten on the way out (the two tests below).
   for (const f of files('web').filter((x) => !/^web\/[^/]+\.(html|txt|xml)$|^web\/partials\//.test(x))) assert.ok(!read(f).includes(NAME), f);
 });
@@ -45,9 +48,9 @@ test('the app\'s own server does not trust it, serves no page that names it, and
   assert.ok(!require('../server/lib/scan/lists').DEFAULT_ALLOWLIST.some((h) => h.includes(NAME)));
 
   const { db } = require('../server/lib/db');
-  db.prepare('INSERT OR IGNORE INTO allowlist (host, added_at) VALUES (?, 1)').run(NAME);
+  for (const n of NAMES) db.prepare('INSERT OR IGNORE INTO allowlist (host, added_at) VALUES (?, 1)').run(n);
   require('../server/seed').run({ quiet: true });
-  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM allowlist WHERE host = ?').get(NAME).n, 0);
+  for (const n of NAMES) assert.equal(db.prepare('SELECT COUNT(*) AS n FROM allowlist WHERE host = ?').get(n).n, 0, n);
   assert.ok(!require('../server/lib/mailer').layout('t', 'b').includes(NAME));
 
   const { serveStatic } = require('../server/lib/http');
@@ -105,14 +108,14 @@ function worker({ sync = {}, local = {} }) {
 }
 
 test('an add-on updated with the old address saved drops it, asks it nothing, and works on this device', { skip }, async () => {
-  for (const sync of [{}, { apiBase: brand.origin }, { apiBase: `https://${NAME}` }]) {
+  for (const sync of [{}, { apiBase: brand.origin }, ...NAMES.flatMap((n) => [{ apiBase: `https://${n}` }, { apiBase: `https://www.${n}` }])]) {
     const w = worker({ sync });
     await w.on.installed({ reason: 'update' });
     await w.on.onCommitted({ frameId: 0, tabId: 7, url: 'https://plain.example/' });
     const s = await w.state();
     assert.deepEqual([w.sync.apiBase, s.settings.apiBase, s.reachable, s.account.signedIn, s.locked], [undefined, '', false, false, 'signed_out']);
     assert.match(require('../extension/src/lib/say.js').protection({ ok: true, ...s }).title, /on this device only/);
-    assert.deepEqual(w.asked.filter((u) => u.includes(NAME)), []);
+    assert.deepEqual(w.asked.filter((u) => NAMES.some((n) => u.includes(n))), []);
     assert.equal(w.ctx.siteUrl(s.settings.apiBase, '/recover?happened=password'), `${brand.site}/recover?happened=password`);
     // A page on that domain cannot sign the add-on in to a server of its own.
     const answer = await new Promise((done) => w.on.external({ type: 'sentinel:connect', token: 'x' }, { origin: brand.origin }, done));
@@ -137,5 +140,11 @@ test('an add-on connected to the app on this computer stays connected', { skip }
   }
   const { safeBase } = worker({}).ctx;
   for (const good of [app, 'https://sentinel.example.org', `https://not${NAME}`]) assert.equal(safeBase(good), good);
-  for (const bad of [`https://a.b.${NAME}`, `https://${NAME}.`, `https://${NAME.toUpperCase()}`, 'nonsense', '']) assert.equal(safeBase(bad), '');
+  for (const bad of [...NAMES.flatMap((n) => [`https://a.b.${n}`, `https://${n}.`, `https://${n.toUpperCase()}`]), 'nonsense', '']) assert.equal(safeBase(bad), '');
+});
+
+test('a dropped name stays refused after launch, and is named on no page', () => {
+  assert.ok(FORMER.includes('usesentinel.technology') && !FORMER.includes(NAME));
+  assert.ok(FORMER.every((n) => brand.retired.includes(n)));
+  for (const f of files('web')) for (const n of FORMER) assert.ok(!read(f).includes(n), `${f} names ${n}`);
 });

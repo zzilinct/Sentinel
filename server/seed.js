@@ -13,8 +13,8 @@ function run({ quiet = false } = {}) {
   const t = now();
   let allowed = 0;
   for (const host of L.DEFAULT_ALLOWLIST) allowed += insAllow.run(host, t).changes;
-  // Shipped as verified up to 1.23.5: gone from existing databases too, until the domain is Sentinel's.
-  if (!brand.launched) db.prepare('DELETE FROM allowlist WHERE host = ?').run(brand.apexDomain);
+  // Shipped as verified up to 1.23.5: gone from existing databases too, until a domain is Sentinel's.
+  for (const host of brand.retired) db.prepare('DELETE FROM allowlist WHERE host = ?').run(host);
   for (const entry of L.SEED_BLOCKLIST) insBlock.run(entry.host, entry.category, entry.threat, t);
 
   // Keep the comparison index usable before the first feed sync finishes.

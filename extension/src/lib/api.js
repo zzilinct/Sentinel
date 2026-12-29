@@ -51,12 +51,12 @@ export function warns(level, badge) {
 
 /**
  * The server to ask, or the default when there is none. Up to 1.6.1 the default was an address on a domain Sentinel
- * does not own yet (BRAND.retired): saved here, or synced from a browser with an older add-on, it is never used.
+ * does not own (BRAND.retired): saved here, or synced from a browser with an older add-on, it is never used.
  */
 export function safeBase(base) {
   let host;
   try { host = new URL(base).hostname.replace(/\.$/, ''); } catch { return DEFAULTS.apiBase; }
-  return BRAND.retired && `.${host}`.endsWith(`.${BRAND.retired}`) ? DEFAULTS.apiBase : base;
+  return BRAND.retired.some((name) => `.${host}`.endsWith(`.${name}`)) ? DEFAULTS.apiBase : base;
 }
 
 export async function getSettings() {

@@ -60,7 +60,7 @@ const PLANS = {
   ultimate: {
     id: 'ultimate',
     name: 'Ultimate',
-    price: 100,
+    price: 60,
     // null = uncapped. Fast scanning has no weekly ceiling here; delicate has 96 hours.
     limits: { linkScans: null, deepScans: 500, fileScans: 500, liveMinutes: 96 * 60, fastMinutes: null },
     features: {
