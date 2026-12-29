@@ -186,9 +186,12 @@ async function checkFirstChoices() {
         new MutationObserver(() => { if (!window.__first && document.querySelector('.page-title h1')) requestAnimationFrame(mark); }).observe(document, { childList: true, subtree: true });
       })()` }, s);
       const GREET = "(() => { const g = (q) => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top * 10) / 10, Math.round(r.width), Math.round(r.height * 10) / 10]; }; return { top: g('#view'), h1: g('.page-title h1'), p: g('.page-title p'), box: g('[data-quick]'), mask: g('.lux-mask-room, .lux-mask img'), first: window.__first }; })()";
-      const diff = (a, b) => ['top', 'h1', 'p', 'box', 'mask'].map((k) => (a[k] && b[k] ? Math.max(Math.abs(a[k][0] - b[k][0]), Math.abs(a[k][1] - b[k][1]),
+      // The scroll bar comes when the page grows past the window: up to its own 15 px sideways is that. Its place is not
+      // kept free (scrollbar-gutter), which sets popups off centre on short pages and leaves a strip beside their shade.
+      const side = (x) => (x > 15.5 ? x : 0);
+      const diff = (a, b) => ['top', 'h1', 'p', 'box', 'mask'].map((k) => (a[k] && b[k] ? Math.max(side(Math.abs(a[k][0] - b[k][0])), Math.abs(a[k][1] - b[k][1]),
         // The words' own width is the face's, and the page grows as its lists come; every other size stays.
-        k === 'h1' || k === 'p' ? 0 : Math.abs(a[k][2] - b[k][2]), k === 'top' ? 0 : Math.abs(a[k][3] - b[k][3])) : 99));
+        k === 'h1' || k === 'p' ? 0 : side(Math.abs(a[k][2] - b[k][2])), k === 'top' ? 0 : Math.abs(a[k][3] - b[k][3])) : 99));
       const moved = [], held5 = [];
       for (const [name, dims, theme] of [['wide', [1920, 1080, false], 'dark'], ['desktop', [1366, 900, false], 'light'], ['laptop', [1000, 800, false], 'dark'], ['tablet', [768, 1024, false], 'light'], ['phone', [390, 844, true], 'light'], ['small phone', [360, 740, true], 'dark']]) {
         await size(dims);

@@ -145,7 +145,9 @@ async function checkColour() {
         // The browser tab hidden: gold, at once.
         await toColour(s);
         await click(s, gem('amethyst'));
-        await sleep(1000);
+        await sleep(200);
+        // Its own sweep over first: on a slow machine that takes longer than any fixed wait.
+        await until(browser, s, "document.documentElement.dataset.accent === 'amethyst' && !document.documentElement.className.includes('vt-')", 8000);
         const hidden = await evalIn(browser, s, `(() => { Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange'));
           const r = [document.documentElement.dataset.accent || 'gold', document.documentElement.className.includes('vt-')]; delete document.hidden; return r; })()`);
         result(`${tag}: a hidden browser tab comes back gold`, hidden[0] === 'gold' && hidden[1] === false, hidden);
