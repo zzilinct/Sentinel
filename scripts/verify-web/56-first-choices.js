@@ -163,37 +163,49 @@ async function checkFirstChoices() {
     /* ------------- the greeting does not move when the real fonts arrive */
     // Fonts 120 ms late, and fonts held back for good and then let in (the page drawn in the stand-ins first), at five widths: the page
     // top, the greeting, its sentence and the box under them are in the same place before and after, to the pixel.
+    // The stylesheets are held until the first frame is measured and pictured, so that frame is always drawn from the page's
+    // own inline styles (server/lib/critical.js), as on a slow connection.
     {
       await evalIn(browser, s, "(localStorage.removeItem('sentinel:type'), 1)");
       await browser.send('Network.enable', {}, s);
       await browser.send('Network.setCacheDisabled', { cacheDisabled: true }, s);
       await browser.send('Network.setBypassServiceWorker', { bypass: true }, s);
-      await browser.send('Fetch.enable', { patterns: [{ urlPattern: '*.woff2', requestStage: 'Request' }] }, s);
+      await browser.send('Fetch.enable', { patterns: ['*.woff2', '*.css'].map((urlPattern) => ({ urlPattern, requestStage: 'Request' })) }, s);
       const held = [];
       let mode = 'soon';
+      let sheets = null;   // the stylesheets asked for while they are held; null lets them through
       browser.on('Fetch.requestPaused', (p, sid) => {
         if (sid !== s) return;
+        if (/\.css$/.test(p.request.url)) { if (sheets) sheets.push(p.requestId); else browser.send('Fetch.continueRequest', { requestId: p.requestId }, s).catch(() => {}); return; }
         if (mode === 'never') held.push(p.requestId); else setTimeout(() => browser.send('Fetch.continueRequest', { requestId: p.requestId }, s).catch(() => {}), mode === 'soon' ? 120 : 0);
       });
       const { identifier } = await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: `(() => {
         const g = (q) => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top * 10) / 10, Math.round(r.width), Math.round(r.height * 10) / 10]; };
-        const mark = () => { if (window.__first || !document.querySelector('.page-title h1')) return; window.__first = { top: g('#view'), h1: g('.page-title h1'), p: g('.page-title p'), box: g('[data-quick]'), face: document.fonts.check('400 16px Geist') }; };
+        const mark = () => { if (window.__first || !document.querySelector('.page-title h1')) return; window.__first = { top: g('#view'), h1: g('.page-title h1'), p: g('.page-title p'), box: g('[data-quick]'), face: document.fonts.check('400 16px Geist'), sheets: document.styleSheets.length,
+          kids: [...document.querySelectorAll('#view, #view > *, #view > .view > *, .page-title > *, .page-title > div > *')].map((e) => { const c = getComputedStyle(e), r = e.getBoundingClientRect(); return [e.className && String(e.className.baseVal || e.className) || e.id || e.tagName, Math.round(r.left), Math.round(r.top * 10) / 10, Math.round(r.width), Math.round(r.height * 10) / 10, c.display, c.flexWrap, c.minHeight, c.maxWidth, c.marginBottom, e.dataset.tab || ''].join(' '); }) }; };
         // In the frame that first shows the greeting (what a person sees first), not in the microtask that draws it.
         new MutationObserver(() => { if (!window.__first && document.querySelector('.page-title h1')) requestAnimationFrame(mark); }).observe(document, { childList: true, subtree: true });
       })()` }, s);
       const GREET = "(() => { const g = (q) => { const e = document.querySelector(q); if (!e) return null; const r = e.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top * 10) / 10, Math.round(r.width), Math.round(r.height * 10) / 10]; }; return { top: g('#view'), h1: g('.page-title h1'), p: g('.page-title p'), box: g('[data-quick]'), first: window.__first }; })()";
       const diff = (a, b) => ['top', 'h1', 'p', 'box'].map((k) => (a[k] && b[k] ? Math.max(Math.abs(a[k][1] - b[k][1]), k === 'top' ? 0 : Math.abs(a[k][3] - b[k][3])) : 99));
       const moved = [], held5 = [];
-      for (const [name, dims] of [['desktop', [1366, 900, false]], ['laptop', [1000, 800, false]], ['tablet', [768, 1024, false]], ['phone', [390, 844, true]], ['small phone', [360, 740, true]]]) {
+      for (const [name, dims] of [['wide', [1920, 1080, false]], ['desktop', [1366, 900, false]], ['laptop', [1000, 800, false]], ['tablet', [768, 1024, false]], ['phone', [390, 844, true]], ['small phone', [360, 740, true]]]) {
         await size(dims);
         await media('dark');
         mode = 'soon';
+        sheets = [];
         await browser.send('Page.navigate', { url: `${server.base}/app` }, s);
-        await until(browser, s, "document.querySelector('.page-title h1') && document.querySelector('[data-quick]')", 25000);
+        await until(browser, s, 'window.__first', 25000);
+        await shot(browser, s, `greeting-first-frame-${name.replace(' ', '-')}`);
+        const late = sheets;
+        sheets = null;
+        for (const id of late) await browser.send('Fetch.continueRequest', { requestId: id }, s).catch(() => {});
+        await until(browser, s, "document.querySelector('.lux-mask, [data-recent]')", 25000);
         await evalIn(browser, s, 'document.fonts.ready.then(() => new Promise((r) => setTimeout(r, 900)))');
         const soon = await evalIn(browser, s, GREET);
         const dSoon = soon.first ? diff(soon.first, soon) : [99];
         if (dSoon.some((x) => x > 0.5) || !soon.first) moved.push({ at: name, first: soon.first, last: soon });
+        else console.log('FRAME', name, JSON.stringify(soon));
         await shot(browser, s, `greeting-fonts-soon-${name.replace(' ', '-')}`);
         // Held for good, then let in.
         mode = 'never';
