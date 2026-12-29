@@ -1,0 +1,19 @@
+# Every domain in server/lib/scan/companies.js, proven the company's own (scripts/company-proof.js). It opens many
+# sites, so it runs here only, and only when asked: sites that refuse a machine would fail it now and then.
+name: Company proof
+on:
+  workflow_dispatch:
+  push:
+    branches: ['wip/r1244-proof**']
+permissions:
+  contents: read
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - run: node scripts/company-proof.js

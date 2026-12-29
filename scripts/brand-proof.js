@@ -180,4 +180,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((err) => { console.error(err); process.exit(1); });
-module.exports = { addedDomains, linksTo, orgKey, sameOrg, covers, sharedName, ownDns, movedFrom, rdapOrg, registrarLink };
+module.exports = { finalHost, cert, prove, addedDomains, linksTo, orgKey, sameOrg, covers, sharedName, ownDns, movedFrom, rdapOrg, registrarLink };
