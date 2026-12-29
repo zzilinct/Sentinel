@@ -60,7 +60,7 @@ for group in ('private', 'university', 'crafted'):
         body = re.sub(r'\s*\n\s*', '\n', re.sub(r'[ \t\u00a0\u200b-\u200f\u034f\u00ad\ufeff]+', ' ', body)).strip()
         try: year = str(parsedate_to_datetime(str(m['date'])).year)
         except Exception: year = 'no date'
-        out.write(json.dumps({'group': group, 'lang': lang, 'label': r['classification'].strip(), 'year': year, 'from': head(m, 'from'), 'replyTo': head(m, 'reply-to'), 'subject': head(m, 'subject'),
+        out.write(json.dumps({'group': group, 'lang': lang, 'label': r['classification'].strip(), 'year': year, 'from': head(m, 'from'), 'replyTo': head(m, 'reply-to'), 'to': head(m, 'delivered-to') or head(m, 'to'), 'subject': head(m, 'subject'),
             'body': body[:20000], 'preview': re.sub(r'\s+', ' ', re.sub(r'https?://\S+', '', body[:3000])).strip()[:140], 'links': links_of(h)[:60], 'attachments': files,
             'headers': sorted({k.lower() for k in m.keys()}), 'facts': {k: v for k, v in r.items() if k not in ('file', 'classification', 'language')}}) + '\n')
 print(f'Real mail: PhishPLENS 1.0, {total} mails labelled, {missing} of them without a file')
