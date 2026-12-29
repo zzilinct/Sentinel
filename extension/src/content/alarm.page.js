@@ -9,7 +9,9 @@
  *   SentinelAlarm.show({ accent, icon, title, chip, verdict, lead, steps, ordered, buttons, extra, link, foot,
  *                        small, escape }) -> { $, close }
  *     buttons  [{ text, kind: 'go' | 'quiet' | '', cls, on(ev, ctl) }], the first 'go' one gets the focus
- *     extra    trusted markup after the buttons (the password alarm's "are you sure" box)
+ *     icon     the name of one of masks.js's own signs ('scam')
+ *     extra    { cls, words: [text or { b: text }], buttons: [{ text, cls }] }: a box after the buttons, hidden at first
+ *              (the password alarm's "are you sure"); its words are escaped like all others
  *     link     { href, text }: opened in a new tab, the recovery guide
  *     small    a notice in the corner instead of a full-screen block; it does not take the focus
  *     mask     the 3D mask's address: the block page's own layout (mask, one title, one sentence, one action), one
@@ -197,18 +199,23 @@
     const buttons = [...(o.buttons || []), ...((fold && fold.buttons) || [])];
     const button = (b, i) => `<button type="button" data-i="${i}" class="${esc(b.kind || '')} ${esc(b.cls || '')}">${esc(b.text)}</button>`;
     const open = o.buttons || [];
+    const signs = o.icon && globalThis.SentinelMasks;
+    const more = o.extra && `<div class="${esc(o.extra.cls)}" hidden>
+          <p>${o.extra.words.map((w) => (w.b === undefined ? esc(w) : `<b>${esc(w.b)}</b>`)).join('')}</p>
+          <div class="row">${o.extra.buttons.map((b) => `<button type="button" class="${esc(b.cls)}">${esc(b.text)}</button>`).join('')}</div>
+        </div>`;
     const role = o.small ? 'role="alert"' : 'role="alertdialog" aria-modal="true" aria-labelledby="t" aria-describedby="d"';
     root.innerHTML = `<style>${css(accent, o.small)}</style>
       <div class="wrap${o.small ? ' small' : ''}${o.mask ? ' brand' : ''}" ${role}>
         <div class="panel">
-          ${o.mask ? `<div class="mask"><img src="${esc(o.mask)}" alt=""></div>` : o.icon ? `<div class="ring">${o.icon}</div>` : ''}
+          ${o.mask ? `<div class="mask"><img src="${esc(o.mask)}" alt=""></div>` : signs ? `<div class="ring">${signs.svg(o.icon)}</div>` : ''}
           <div class="words">
           <h1 id="t">${esc(o.title)}</h1>
           ${o.chip ? `<div class="chip">${esc(o.chip)}</div>` : ''}
           ${o.verdict ? `<p class="verdict">Sentinel: ${esc(o.verdict)}</p>` : ''}
           <div id="d">${o.lead ? `<p>${esc(o.lead)}</p>` : ''}${list ? (o.ordered ? `<ol>${list}</ol>` : `<ul>${list}</ul>`) : ''}</div>
           <div class="row">${open.map(button).join('')}</div>
-          ${o.extra || ''}
+          ${more || ''}
           ${o.link ? `<p class="help"><a href="${esc(o.link.href)}" target="_blank" rel="noopener noreferrer">${esc(o.link.text)}</a></p>` : ''}
           ${fold ? `<details class="more"><summary>${esc(fold.summary)}</summary>${fold.link ? `<p class="help"><a href="${esc(fold.link.href)}" target="_blank" rel="noopener noreferrer">${esc(fold.link.text)}</a></p>` : ''}<div class="row">${(fold.buttons || []).map((b, i) => button(b, open.length + i)).join('')}</div></details>` : ''}
           <div class="foot"><span><b>SENTINEL</b></span>${o.foot ? `<span>${esc(o.foot)}</span>` : ''}</div>

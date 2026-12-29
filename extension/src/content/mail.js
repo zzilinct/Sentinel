@@ -213,15 +213,19 @@
   }
 
   function outlookOpen() {
-    const body = document.querySelector('[aria-label="Message body"], div[role="document"]');
+    const BODY = '[aria-label="Message body"], div[role="document"]';
+    const body = document.querySelector(BODY);
     if (!body) return [];
-    const subject = text(document.querySelector('[role="heading"][aria-level="2"], .allowTextSelection span[title]'));
+    // What Outlook itself shows around the message. Inside a message the sender writes everything, a line that begins
+    // with From and a titled address too: nothing in there says who sent it, or takes the real address away.
+    const around = (what) => [...document.querySelectorAll(what)].filter((el) => !el.closest(BODY));
+    const subject = text(around('[role="heading"][aria-level="2"], .allowTextSelection span[title]')[0]);
     // The sender's own line; without one, every titled address on the page that is not in the list.
-    const from = document.querySelector('[aria-label^="From:"]');
+    const from = around('[aria-label^="From:"]')[0];
     const { el: senderEl, name, address } = outlookSender(from ? [from, ...from.querySelectorAll('[title*="@"]')]
-      : [...document.querySelectorAll('span[title*="@"]')].filter((el) => !el.closest(ROWS)), from);
+      : around('span[title*="@"]').filter((el) => !el.closest(ROWS)), from);
     const links = messageLinks(body);
-    const attachments = [...document.querySelectorAll('[role="listitem"][aria-label*="."]')].map((a) => a.getAttribute('aria-label').split(' ')[0]);
+    const attachments = around('[role="listitem"][aria-label*="."]').map((a) => a.getAttribute('aria-label').split(' ')[0]);
     const key = requestKey();
     return [{ key, mount: senderEl ? senderEl.parentElement : body, email: { key, fromName: name, fromAddress: address, subject, body: text(body).slice(0, 6000), ...links, attachments } }];
   }
@@ -270,7 +274,7 @@
   // Where the Windows app puts a message's mark, which is where the person knows it: its middle 67 px from the row's
   // right end, beside the date (desktop/src/pages/overlay-page.js spot).
   const FROM_END = 67;
-  const marked = new WeakMap();   // row -> { tag, state }: what this script marked it for
+  let marked = new WeakMap();     // row -> { tag, state }: what this script marked it for
   let laying = [];                // [row, group, size, state, mount]: made in this sweep, not placed yet
 
   /** Would a mark in this box lie over the row's words? Only words that show: a long subject is cut off by its cell. */
@@ -490,6 +494,7 @@
     hideTip();
     for (const node of document.querySelectorAll('.sentinel-masks--mail')) if (ours.has(node)) node.remove();
     done = new WeakMap();
+    marked = new WeakMap();
     said.clear();
   }
   /** Switched off, signed out or out of plan: nothing more is read, and the marks go once the Windows app's are back (handover.js). */
@@ -497,6 +502,7 @@
     generation++;
     locked = true;
     dirty = busy = false;
+    said.clear();
     clearTimeout(timer);
     timer = null;
     SentinelHandover.stop(resetMail);
@@ -506,6 +512,12 @@
     const run = generation;
     const settings = await SentinelStore.get({ enabled: true, emailProtection: false, marksLevel: 'all' }).catch(() => null);
     if (generation !== run || !settings?.enabled || !settings.emailProtection) return;
+    // Switched on in another browser, or allowed once and taken back in Firefox: the worker knows (a page's script may
+    // not ask Firefox), and until it says yes not one message is read.
+    const { may } = await send({ type: 'may-mail' });
+    if (generation !== run) return;
+    // Not allowed (any more): the marks do not wait for the Windows app's, and no row is looked at again.
+    if (may !== true) { SentinelHandover.stop(null); resetMail(); return; }
     SentinelHandover.stop(null);
     resetMail();
     mailSettings.marksLevel = settings.marksLevel;
@@ -629,9 +641,11 @@
   if (ext.storage && globalThis.SentinelStore) {
     ext.storage.onChanged.addListener((changes, area) => {
       const account = changes.account;
+      // Newer threat lists: what was said by the older ones is not said again.
+      if (area === 'local' && (changes.intel || changes.listEtag)) said.clear();
       const allowed = (a) => Boolean(a?.signedIn && a.plan?.features?.emailLive);
       if (SentinelStore.changed(changes, area, mailSettings)
-        || (area === 'local' && (changes.authToken || (account && allowed(account.oldValue) !== allowed(account.newValue))))) {
+        || (area === 'local' && (changes.permissionsAt || changes.authToken || (account && allowed(account.oldValue) !== allowed(account.newValue))))) {
         refreshSettings();
       }
     });
