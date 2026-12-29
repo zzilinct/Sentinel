@@ -1146,7 +1146,7 @@ test('an old registration turns a warning that rests on one sign into a note, an
   }
 });
 
-test('an opened email whose sender address could not be read: no honest one gets a warning for that', async () => {
+test('an opened email whose sender address could not be read: scams keep their warning, and one honest bank alert pays for it', async () => {
   const { legit, scam } = require('../scripts/evaluate-emails.json');
   const flag = async (m) => {
     const v = await engine.scanEmail({ fromName: (/^\s*"?([^"<]*?)"?\s*</.exec(m.from) || [0, m.from])[1], subject: m.subject, body: m.body, attachments: m.attachments }, { mode: 'live', detail: 'compact', research: false });
@@ -1155,10 +1155,26 @@ test('an opened email whose sender address could not be read: no honest one gets
   const alarms = [], missed = [];
   for (const m of legit) if (await flag(m)) alarms.push(m.name);
   for (const m of scam) if (!(await flag(m))) missed.push(m.name);
-  assert.deepEqual(alarms, []);
+  // "We locked your card, sign on or call" reads the same from the bank and from the scam. A yellow here is the price of
+  // the warning on the scam (next test): do not soften E21 for it.
+  assert.deepEqual(alarms, ['Wells Fargo card locked phone']);
   // Nine have nothing else against them once the address is gone; the wording rules must not lose a tenth.
   assert.ok(missed.length <= 9, `${missed.length} of ${scam.length} scams without a warning: ${missed.join(', ')}`);
-  // The same words with an amount are the callback scam, whatever company it names.
-  const call = (body) => engine.scanEmail({ fromName: 'Wells Fargo Online', subject: 'Your debit card has been temporarily locked', body }, { mode: 'live', detail: 'compact', research: false });
-  assert.ok((await call('Your card was charged $499.99. To cancel, call 1-800-555-0142.')).overall.badge);
+});
+
+test('a company named, something locked and a number to call: a warning without any amount, in an email with no address and in a text', async () => {
+  const { judgeText } = require('../server/lib/scan/texts');
+  for (const [name, body] of [
+    ['Wells Fargo', 'Your debit card has been locked. Call 1-800-555-0142 to unlock it.'],
+    ['Chase', 'Your card has been locked for your protection. Please call us now at 1-888-555-0123.'],
+    ['Bank of America', 'Your account is suspended. Call 1-877-555-0190 today.'],
+    ['Citibank', 'We locked your card after unusual activity. To restore it, call 1-800-555-0177.'],
+    ['USPS', 'Your delivery is suspended. Call 1-800-555-0111 to have your parcel released.']
+  ]) {
+    const v = await engine.scanEmail({ fromName: name, subject: `${name} alert`, body }, { mode: 'live', detail: 'compact', research: false });
+    assert.equal(check(v, 'E21').status, 'fail', name);
+    assert.ok(v.overall.badge, `${name}: email`);
+    const { flag } = judgeText({ from: '', text: `${name}: ${body}` });
+    assert.equal(flag && flag.level, 'danger', `${name}: text`);
+  }
 });
