@@ -12,5 +12,8 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
-      - run: node scripts/evaluate-realmail.js
+      - run: |
+          git fetch -q --depth=1 origin a6aff6a3d363172b25be7edc9938b9dfc22e2525 2ef26577ab52a4ef92bb65435bdc9a7a537d58fb
+          git show a6aff6a3d363172b25be7edc9938b9dfc22e2525:sealed-set.json > ../used-a.json
+          git show 2ef26577ab52a4ef92bb65435bdc9a7a537d58fb:sealed-set.json > ../used-b.json
       - run: node scripts/realmail-why.js
