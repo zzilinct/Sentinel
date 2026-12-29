@@ -43,7 +43,8 @@ async function realMail() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'realmail-'));
   try {
     const got = spawnSync('python3', ['-I', path.join(__dirname, 'realmail-fetch.py'), dir], { encoding: 'utf8', timeout: 180000 });
-    if (got.status !== 0) { console.log((got.stdout || '').trim() || `Real mail: not measured (${got.error ? got.error.code : 'the reader failed'})`); if (got.status !== 3) console.log((got.stderr || '').trim().split('\n').pop()); return null; }
+    if (got.status === 3 || got.error) { console.log((got.stdout || '').trim() || `Real mail: not measured (${got.error.code})`); return null; }
+    if (got.status !== 0) throw new Error(`the reader failed: ${(got.stderr || '').trim().split('\n').pop()}`);
     console.log(got.stdout.trim());
     const mails = fs.readFileSync(path.join(dir, 'mails.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
     split(mails.filter((m) => m.lang === 'en'));
@@ -59,7 +60,6 @@ async function realMail() {
     }
     return mails;
   } finally {
-    try { require('../server/lib/db').db.close(); } catch { /* never opened */ }
     fs.rmSync(dir, { recursive: true, force: true });
   }
 }
@@ -82,5 +82,6 @@ function report(mails) {
   show('other languages, nearly all Polish', mails.filter((m) => m.lang !== 'en'));
 }
 
+// For a script that reads the open half (m.half === 'open').
 module.exports = { realMail, words };
-if (require.main === module) realMail().then((m) => { if (m) report(m); }).catch((e) => { console.log(`Real mail: not measured (${e.name})`); console.error(String(e.stack).split('\n').slice(1, 4).join('\n')); process.exitCode = 1; });
+if (require.main === module) realMail().then((m) => { if (m) report(m); }).catch((e) => { console.error(e.stack); process.exitCode = 1; });
