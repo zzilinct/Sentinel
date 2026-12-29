@@ -83,8 +83,9 @@ async function main() {
     console.log(`${title} rows warned: ${warned.length}/${list.length}  ${warned.join(', ')}`);
   }
 
-  // Rows with an address, written by someone who had not seen the rules, after they were frozen (45ff0ec): 18 and 3 of 30.
-  for (const [title, list] of [['Fresh scam', CORPUS.freshRowScams], ['Fresh honest', CORPUS.freshRowHonest]]) {
+  // Rows with an address, written by someone who had not seen the rules, after they were frozen (45ff0ec): 18 and 3 of 30; since
+  // then practice. The unseen ones came after a2386d2: 13 and 2 of 30, which is how well it does on wording it never saw.
+  for (const [title, list] of [['Practice scam', CORPUS.freshRowScams], ['Practice honest', CORPUS.freshRowHonest], ['Unseen scam', CORPUS.unseenRowScams], ['Unseen honest', CORPUS.unseenRowHonest]]) {
     for (const mode of ['gmail', 'gmail, file names not shown']) {
       const marked = [];
       for (const m of list) if ((await modes[mode](m)).overall.badge) marked.push(m.name);
@@ -92,11 +93,12 @@ async function main() {
     }
   }
 
-  // The same for the safe account rule (E36), frozen at 7b0b9d6.
-  for (const [title, list] of [['Safe account scams', CORPUS.freshSafeAccountScams], ['Honest warnings about them', CORPUS.freshSafeAccountWarnings]]) {
+  // The same for the safe account rule (E36): the unseen ones came after a2386d2 (4 and 0 of 20), the rest is practice.
+  for (const [title, list] of [['Safe account scams', CORPUS.freshSafeAccountScams], ['Honest warnings about them', CORPUS.freshSafeAccountWarnings],
+    ['Unseen safe account scams', CORPUS.unseenSafeScams], ['Unseen honest bank messages', CORPUS.unseenSafeHonest]]) {
     let n = 0;
     for (const text of list) if ((await checked(text)).overall.badge) n++;
-    console.log(`${title}, fresh, marked: ${n}/${list.length}`);
+    console.log(`${title}, marked: ${n}/${list.length}`);
   }
 
   for (const [mode, scan] of Object.entries(modes)) {
