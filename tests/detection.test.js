@@ -1178,3 +1178,229 @@ test('a company named, something locked and a number to call: a warning without 
     assert.equal(flag && flag.level, 'danger', `${name}: text`);
   }
 });
+
+test('a demand no real company makes: a yellow from the words alone, and no honest row has them', async () => {
+  const { honestRows, scamRows, legit } = require('../scripts/evaluate-emails.json');
+  const { mailFromRow } = require('../desktop/src/watch.js')._test;
+  const { judgeText } = require('../server/lib/scan/texts');
+  const name = (from) => (/^\s*"?([^"<]*?)"?\s*</.exec(from) || [0, from])[1];
+  const ways = (m) => [
+    engine.scanEmail({ fromName: name(m.from), subject: m.subject, body: m.body }, { mode: 'live', detail: 'compact', research: false, preview: true }),
+    engine.scanEmail(mailFromRow(`${name(m.from)} ${m.subject} - ${m.body.slice(0, 140)} 9:14`), { mode: 'live', detail: 'compact', research: false, preview: true })
+  ];
+  assert.ok(honestRows.length >= 60);
+  for (const m of [...honestRows, ...legit]) for (const v of await Promise.all(ways(m))) {
+    assert.equal(check(v, 'E36'), undefined, m.name);
+    assert.equal(check(v, 'E35'), undefined, m.name);   // compact: only what was found is listed
+    assert.equal(v.overall.badge, null, m.name);
+  }
+  // The rest say no more than an honest notice does, and stay unmarked on purpose.
+  let caught = 0;
+  for (const m of scamRows) {
+    const badges = (await Promise.all(ways(m))).map((v) => v.overall.badge);
+    if (badges.every(Boolean)) { caught++; assert.deepEqual(badges, ['yellow', 'yellow'], m.name); }
+  }
+  assert.ok(caught >= 8, `${caught} paraphrased scams`);
+  // In a long mail the parts are not put together from anywhere, and what is quoted is not the sender's own demand.
+  const demand = 'Verify your login credentials or your account will be closed.';
+  const long = async (body) => check(await engine.scanEmail({ fromName: 'Choir', subject: 'Notes', body }, { mode: 'live', detail: 'compact', research: false }), 'E35');
+  assert.ok(await long(demand));
+  for (const body of [`${'We sing on Tuesday evenings. '.repeat(20)}${demand}`, `Someone got this: "${demand}"`, 'Please confirm your details. We reply within 24 hours. The old account was closed.']) assert.equal(await long(body), undefined, body.slice(-60));
+  // Never against someone the person saved, or a company's own short code.
+  const text = 'HMRC: You are eligible for a tax refund of £348.22. Complete the form to claim it.';
+  assert.ok(judgeText({ from: '+1 212 736 5000', text }).flag);
+  for (const from of ['Dana', '72166']) assert.equal(judgeText({ from, text }).flag, null, from);
+});
+
+test('"we will never ask you to confirm your password" is no request, and shields no other request in the message', async () => {
+  const ask = async (body) => check(await engine.scanEmail({ fromName: 'Bank', subject: 'Notice', body }, { mode: 'live', detail: 'compact', research: false }), 'E06');
+  const denial = 'We will never ask you to confirm your password.';
+  assert.equal(await ask(denial), undefined);
+  for (const body of [`${denial} Please verify your account today.`, `Verify your account today. ${denial}`, 'If you do not verify your account it will be closed.', 'We did not ask before. Confirm your password now.']) {
+    assert.equal((await ask(body)).status, 'fail', body);
+  }
+});
+
+test('told to move money to a safe account: danger in a text and a warning in an email; a bank warning about it is not', async () => {
+  const { judgeText } = require('../server/lib/scan/texts');
+  const { honestRows, honestTexts, scamTexts } = require('../scripts/evaluate-emails.json');
+  const scams = [scamTexts.find((m) => m.name === 'Bank safe account').text,
+    'Fraud team: scammers have your card details. Transfer your savings to the new safe account now.',
+    'We will never ask for your PIN. To protect your funds, move all your money into a safe account today.'];
+  for (const text of scams) {
+    assert.equal(judgeText({ from: '', text }).flag.level, 'danger', text);
+    const v = await engine.scanEmail({ fromName: 'Bank', subject: 'Notice', body: text }, { mode: 'live', detail: 'compact', research: false, preview: true });
+    assert.equal(v.overall.badge, 'orange', text);
+  }
+  const warnings = honestRows.filter((m) => /^Safe account/.test(m.name));
+  assert.equal(warnings.length, 6);
+  for (const m of [...warnings.map((w) => ({ name: w.name, text: `${w.from}: ${w.subject}. ${w.body}` })), ...honestTexts]) {
+    const { flag } = judgeText({ from: '', text: m.text });
+    assert.ok(!flag || !/safe account/.test(flag.detail), m.name);
+  }
+  for (const m of warnings) assert.equal(judgeText({ from: '', text: `${m.from}: ${m.body}` }).flag, null, m.name);
+});
+
+// The review of 1b8af89: what silenced the safe account warning, and which honest warnings it marked.
+const SAFE_SCAMS = [
+  'Police and your bank ask you to move your money to a safe account today.',
+  'Move your money to the safe account now and do not hang up.',
+  'Transfer your savings to a safe account. This is the fraud team.',
+  'This is the fraud prevention team. People are taking your money, move your savings to the safe account.',
+  'If you do not move your money to the safe account you will lose it.',
+  'Fraudsters are in your account and the police ask you to move your savings to a safe account.',
+  'Do not tell anyone, just transfer your funds to the safe account.',
+  'We would not ask you to move money to a safe account unless it was urgent.',
+  'We will never ask you to move money to a safe account by text. This is a call back: transfer your balance to the safe account now.',
+  'No bank will ask you to send money to a safe account by email. Move it to the safe account we opened for you.'
+];
+const SAFE_WARNINGS = [
+  'Your bank will never tell you to move your money to a safe account.',
+  'No bank will ask you to transfer money to a safe account.',
+  'Woman loses her savings after scammers told her to move her money to a safe account.',
+  'Fwd: from the bank: we would never ask you to send money to a safe account.',
+  'If someone tells you to move money to a safe account, hang up.',
+  'Has a caller told you to transfer your savings to a safe account? It is a scam.',
+  'Never move money to a safe account because of a call.'
+];
+test('a safe account scam is not silenced by police, "do not hang up", a fraud team or a denial beside it; real warnings are', async () => {
+  const { judgeText } = require('../server/lib/scan/texts');
+  const e36 = async (mail) => check(await engine.scanEmail({ subject: 'Notice', ...mail }, { mode: 'live', detail: 'compact', research: false }), 'E36');
+  for (const text of SAFE_SCAMS) {
+    assert.ok(await e36({ fromName: 'Bank', body: text }), text);
+    assert.equal(judgeText({ from: '', text }).flag?.level, 'danger', text);
+  }
+  for (const text of SAFE_WARNINGS) {
+    assert.equal(await e36({ from: 'Barclays <news@barclays.co.uk>', body: text }), undefined, text);
+    assert.equal(judgeText({ from: '', text }).flag, null, text);
+  }
+});
+
+test('a denial does not hide a later demand for the sign-in', async () => {
+  const body = 'We will never ask you to confirm your online banking password. Your account is locked. Confirm your online banking password here.';
+  const v = await engine.scanEmail({ fromName: 'Bank', subject: 'Notice', body }, { mode: 'live', detail: 'compact', research: false });
+  assert.ok(check(v, 'E35'));
+  assert.equal(check(await engine.scanEmail({ fromName: 'Bank', subject: 'Notice', body: body.slice(0, body.lastIndexOf('Confirm')) }, { mode: 'live', detail: 'compact', research: false }), 'E35'), undefined);
+});
+
+test('an inbox row with its sender\'s address: who writes, and what kind of file comes with it', async () => {
+  const row = (m) => engine.scanEmail({ body: '', ...m }, { mode: 'live', detail: 'compact', research: false, preview: true });
+  const ids = (v) => v.checklist.items.filter((c) => c.status === 'fail').map((c) => c.id);
+  // Neither the name nor the address says who it is.
+  assert.ok(ids(await row({ fromName: 'Voice Mail', fromAddress: 'noreply@new-voicemail-alerts.net', subject: 'New message' })).includes('E18'));
+  for (const [fromName, fromAddress] of [['Voice Mail', 'noreply@harbour-phone-service.example'], ['Harbour Dental', 'desk@mail-delivery-center.example'],
+    ['IT Service Desk', 'help@lakeside-school.example'], ['Mail Administrator', 'postmaster@mail-service.example']]) {
+    assert.ok(!ids(await row({ fromName, fromAddress, subject: 'Notice' })).includes('E18'), `${fromName} ${fromAddress}`);
+  }
+  // Meta, by its name.
+  assert.ok(ids(await row({ fromName: 'Meta Support', fromAddress: 'team@page-review.example', subject: 'Your page' })).includes('E01'));
+  for (const [fromName, fromAddress] of [['Meta for Business', 'noreply@business.facebook.com'], ['Meta', 'no-reply@metamail.com'], ['Meta Analysis Weekly', 'news@stats.example']]) {
+    assert.ok(!ids(await row({ fromName, fromAddress, subject: 'Your page' })).includes('E01'), fromName);
+  }
+  // A voicemail or a scan that is a web page or an archive.
+  const voice = (attachments, subject = 'New voicemail') => row({ fromName: 'Front desk', fromAddress: 'desk@harbour.example', subject, attachments });
+  for (const name of ['Message 0012.html', 'Message 0012.zip']) assert.ok((await voice([name])).overall.badge, name);
+  assert.ok((await voice(['Scan 4.htm'], 'Scanned document from the copier')).overall.badge);
+  for (const name of ['Message 0012.wav', 'Message 0012.mp3']) assert.equal((await voice([name])).overall.badge, null, name);
+  assert.equal((await voice(['Scan 4.pdf'], 'Scanned document from the copier')).overall.badge, null);
+});
+
+test('the safe account trick: who is told to do what decides, not the words both sides use', async () => {
+  const { safeAccount } = require('../server/lib/scan/safeaccount');
+  const { judgeText } = require('../server/lib/scan/texts');
+  const { freshSafeAccountScams, freshSafeAccountWarnings } = require('../scripts/evaluate-emails.json');
+  for (const text of [...freshSafeAccountScams,
+    "Your savings are at risk. You must move them to a new account in your name today.",
+    "Officer Lane here. Staff at your branch are under suspicion, so transfer your money to the account I will give you and tell no one.",
+    "The only way to protect your savings is to move them to a secure account while we investigate.",
+    "Your account has been compromised. We have set up a holding account for you. Please transfer the full balance.",
+    "If someone calls you claiming to be us, ignore them. Move your savings to the safe account now.",
+    "Could you please move your money into the safe account before 5pm?",
+    "Your bank will never ask for your PIN. We need you to transfer your savings to the new secure account, the police are investigating.",
+    "Unless you send your funds to the safe account tonight they will be gone.",
+    "Before the thieves empty it, move everything to your safe account.",
+    "Protect your savings by moving them to our safe account today.",
+    "You are required to transfer your balance to a protected account during the investigation.",
+    "Ignore any caller who says otherwise, move your money to the safe account."
+  ]) assert.equal((safeAccount(text) || {}).level, 'demand', text);
+  for (const text of [...freshSafeAccountWarnings,
+    "The caller said: \"move your money to a safe account\". It was a scam.",
+    "They told me I must move my savings to a safe account, luckily I rang the bank.",
+    "If you get a call saying you need to move your money to a safe account, put the phone down.",
+    "Your new savings account is open. Move your money in the app whenever you like.",
+    "To avoid fraud, check the name before you send money to a new account.",
+    "You do not need to move your money to a new account. Your savings stay where they are.",
+    "You sent 250.00 to your new account ending 1123. Not you? Call the number on your card.",
+    "A 79 year old was persuaded to move everything to a safe account by a man posing as a detective.",
+    "Your balance is low. Move money from your savings to your current account to avoid a fee.",
+    "Scammers may say your money is at risk and that you must transfer it to a safe account.",
+    "Mum got a call from the police asking her to put her savings in a safe account, is that real?",
+    "We are closing this branch. You can move your money to another account in the app or at the post office.",
+    "Had a weird call, they wanted me to transfer my money to a safe account, I hung up.",
+    "Fraud alert: we stopped a suspicious payment of 400. If this was you, reply YES. Your account is safe."
+  ]) assert.equal(safeAccount(text), null, text);
+  // Not clear who says it to whom: what to do, never that it is a scam.
+  const { flag } = judgeText({ from: '+1 212 736 5000', text: 'About our call: the safe account to transfer your money to is ready.' });
+  assert.deepEqual([flag.level, flag.title, flag.advice], ['warn', 'Check with your bank first', 'Check with your bank first, on the number on your card. No real bank asks you to move money to keep it safe.']);
+});
+
+test('the safe account trick without a plain order: enough of its signs together say to check with the bank; honest messages stay clean', () => {
+  const { safeAccount } = require('../server/lib/scan/safeaccount');
+  const { safeScams, safeHonest } = require('../scripts/evaluate-emails.json');
+  const level = (t) => (safeAccount(t) || {}).level;
+  // Practice texts the rule was made with: 40 scams, 60 honest ones. It may not get worse on them.
+  assert.ok(safeScams.filter(level).length >= 36, 'scams: ' + safeScams.filter((t) => !level(t)).join(' / '));
+  assert.equal(safeHonest.filter((t) => level(t) === 'demand').length, 0);
+  assert.deepEqual(safeHonest.filter(level), []);
+  for (const t of ['We opened a new savings account in your name. Move your money there in the app whenever you like.', 'We stopped a suspicious transfer to a new account. If it was you, call us.',
+    'Never tell anyone your PIN. Your new account is ready to use.', 'Someone posing as the police rang a neighbour. She was asked to shift her savings to a holding account.']) assert.equal(level(t), undefined, t);
+});
+
+test('emails that end in giving away a login, or in switching a document\'s commands on', async () => {
+  const mail = async (m) => (await engine.scanEmail({ fromName: 'Front desk', fromAddress: 'desk@harbour.example', body: '', ...m }, { mode: 'live', detail: 'compact', research: false, preview: true })).overall.badge;
+  for (const [subject, body, attachments] of [
+    ['New voicemail', 'Sign in with your work email password to hear it.'], ['New voicemail', 'It will be deleted in 24 hours.'],
+    ['Messages on hold', 'Four messages are on hold because your mailbox has not been verified.'], ['Your request', 'We received your request to close your email account.'],
+    ['Upgrade', 'Fill in the form with your username and password.'], ['Prices', 'Please press Enable Content to see them.', ['Prices.docm']],
+    ['Files', 'The password for the file is 4471.', ['Files.zip']], ['Last letter', 'We will take you to court.', ['Papers.html']]
+  ]) assert.ok(await mail({ subject, body, attachments }), subject + ': ' + body);
+  for (const [subject, body, attachments] of [
+    ['New voicemail', 'Listen in the portal. Messages are kept for 30 days.'], ['Your mailbox is almost full', 'Delete old mail to make room.'],
+    ['Your account', 'We received your request to close your savings account.'], ['Your password', 'We will never ask you to reply with your username and password.'],
+    ['Prices', 'The new list is attached.', ['Prices.xlsx']], ['Files', 'The password is the one we agreed on by phone.', ['Files.zip']], ['Court date', 'The papers for Monday are attached.', ['Papers.pdf']]
+  ]) assert.equal(await mail({ subject, body, attachments }), null, subject + ': ' + body);
+});
+
+const badgeOf = async (m, preview) => (await engine.scanEmail(m, { mode: 'live', detail: 'compact', research: false, preview })).overall.badge;
+
+test('a mail marked in the list is still marked once it is opened', async () => {
+  const corpus = require('../scripts/evaluate-emails.json');
+  const lost = [];
+  {
+    for (const m of [...corpus.scam, ...corpus.freshRowScams, ...corpus.practiceScams, ...corpus.unseenRowScams]) {
+      const [, fromName, fromAddress] = /^\s*"?([^"<]*?)"?\s*<([^>]*)>\s*$/.exec(m.from) || [0, '', m.from];
+      const seen = { fromName, fromAddress, subject: m.subject, attachments: m.attachments };
+      const row = await badgeOf({ ...seen, body: m.body.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 140) }, true);
+      if (row && !(await badgeOf({ ...seen, body: m.body }, false))) lost.push(m.name);
+    }
+  }
+  assert.deepEqual(lost, []);
+  // What hid it: any link in the opened mail counted first, as "a voicemail behind a link".
+  for (const body of ['Sign in with your work email password to hear it. https://notes.example/v/1', 'It will be deleted in 24 hours. https://notes.example/v/1']) {
+    assert.ok(await badgeOf({ fromName: 'Front desk', fromAddress: 'desk@harbour.example', subject: 'New voicemail', body }, false), body);
+  }
+});
+
+test('the kind of file that comes with a claim about money or papers', async () => {
+  const mail = (subject, body, attachments, more = {}) => ({ fromName: 'Front desk', fromAddress: 'desk@harbour.example', subject, body, attachments, ...more });
+  for (const preview of [true, false]) {
+    for (const m of [mail('Fax for you', 'It can only be opened from the attached file.', ['Letter.pdf.html']), mail('Incoming fax', 'Five pages.', ['Letter.html']),
+      mail('Payment list', 'Your firm is on line 12.', ['List.xlsb']), mail('Payment list', 'See the attachment.', ['List.html']),
+      mail('Your form', 'Enable its content so the fields can be filled.', ['Form.doc']), mail('Scanned for you', 'Sent from a multifunction device.', ['Scan 12.zip'])
+    ]) assert.ok(await badgeOf(m, preview), m.subject + ' ' + m.attachments);
+    for (const m of [mail('Payment list', 'Your firm is on line 12.', ['List.xlsx']),
+      mail('Scanned for you', 'Sent from a multifunction device.', ['Scan 12.pdf']), mail('Holiday photos', 'All of them in one file.', ['Photos.zip']),
+      mail('Your form', 'Please fill in the fields and send it back.', ['Form.doc']), mail('The fax', 'The fax you asked for.', ['Fax 12.tif'])
+    ]) assert.equal(await badgeOf(m, preview), null, m.subject + ' ' + m.attachments);
+  }
+});

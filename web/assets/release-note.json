@@ -1,30 +1,28 @@
 {
-  "version": "1.23.10",
+  "version": "1.23.11",
   "model": "Argus",
-  "summary": "Marks return in the pauses while you scroll your inbox",
+  "summary": "More scam emails and texts get a warning",
   "groups": [
     {
-      "title": "Live scanning in your Firefox inbox",
+      "title": "Browser add-on 1.6.4, in Gmail and Outlook on the web",
       "items": [
-        "When you scroll in short strokes, marks now come back in the pauses between them. In our tests the longest time without any mark was typically about half a second, where it was one second.",
-        "If Sentinel loses count of how far the list moved, it hides the marks until it is sure again, so they do not stay beside the wrong email.",
-        "In one long scroll without a pause, marks are still away until you slow down."
+        "It now reads the names of attached files in your Gmail list, and warns about risky ones: a web page posing as an invoice, a program with a document's name, a fax or voicemail that is really a web page. Outlook is built the same way but has not been tried on a real Outlook page.",
+        "On 60 new scam emails that the people writing the rules had not seen, it now warns about 35 in the list, where 1.23.10 warned about 28. None of 60 new honest emails was marked in the list.",
+        "A warning in the list now stays when you open the email."
       ]
     },
     {
-      "title": "Browser add-on 1.6.3",
+      "title": "In the app",
       "items": [
-        "In Firefox it now asks before it reads anything of your email. If you take that permission back, it stops and removes its marks. It needs Firefox 140 or newer.",
-        "In an opened Outlook email, an address the sender wrote into their name or into the email is no longer taken for the real one.",
-        "Resting your mouse on a link in an email is checked only when email protection is on. The link goes to the Sentinel app on your own computer, never to a server. The privacy page now says that this covers links in emails.",
-        "Marks come back at once on emails it has already checked."
+        "Threats that you will lose something within hours are now marked in your inbox, without an address to go by.",
+        "When an honest message and a scam can read alike, the warning now says what to do, such as calling the number on your card, and does not claim it is a scam."
       ]
     },
     {
-      "title": "Also new",
+      "title": "Not solved yet",
       "items": [
-        "You can now write to us by email. The address is on the privacy, terms and refunds pages and in the app's settings.",
-        "Ultimate now costs $60 a month instead of $100. Paid plans are still not on sale, and nobody is charged."
+        "Fake job offers, fake refunds and requests to pay a new bank account are still missed in the list.",
+        "The app on its own sees no sender address in your inbox list and misses most scams there. A missing mark is no proof that an email is safe."
       ]
     }
   ]

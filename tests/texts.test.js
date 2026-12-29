@@ -119,3 +119,41 @@ test('a sender with no + is read with the person\'s own country, and the desktop
   assert.match(watch, /texts\.judgeText\(\{ from: who, text, home: HOME \}\)/);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'desktop', 'scripts', 'sync-shared.js'), 'utf8'), /'numbercheck\.js'\), path\.join\(SHARED, 'numbercheck\.js'\)/);
 });
+
+test('what a bank and a scam write in the same words: told what to do, never that it is a scam; the level stays', () => {
+  const advice = 'Do not use the number or link in this message. Use the number on your card or bill, or the company\'s own app or official website. If you already paid or shared details, call your bank now.';
+  for (const [text, level, detail] of [
+    ['Citi: Your card has been locked. Please call us at 800-555-0177.', 'danger', 'Asks you to call a number about a charge, a refund or your account. Real companies and scammers both write this.'],
+    ['Netflix: Your payment was declined. Update your payment details in your account.', 'warn', 'Asks you to confirm or update your details. Real companies and scammers both write this.']
+  ]) {
+    const { flag } = judgeText({ from: '', text });
+    assert.deepEqual([flag.level, flag.title, flag.detail, flag.advice], [level, 'Check with the company first', detail, advice]);
+    for (const s of [flag.title, flag.detail, flag.advice]) assert.doesNotMatch(s, /[-\u2013\u2014]/);
+  }
+  // Something only a scam says beside it, or a bad link, and it is called what it is.
+  assert.equal(judgeText({ from: '', text: 'Your computer is infected. Call 800-555-0177.' }).flag.title, 'This text looks like a scam');
+  const r = judgeText({ from: '', text: 'Citi: Your card has been locked. Call 800-555-0177 or visit https://citi-help.example/x' });
+  for (const badge of ['red', 'orange']) {
+    const f = withLinks(r, { x: { host: 'citi-help.example', overall: { badge, label: 'Phishing' } } });
+    assert.equal(f.level, 'danger', badge);
+    assert.match(f.title, /^This text links to a dangerous site$/);
+  }
+});
+
+test('clear proof beside a number to call is what the person is told, with its own advice', () => {
+  const mum = judgeText({ from: '', text: 'Hi Mum, this is my new number. I need money for a bill that was charged today, call me on 312-555-0142.' }).flag;
+  assert.equal(mum.level, 'danger');
+  assert.equal(mum.title, 'Someone may be pretending to be family');
+  assert.match(mum.advice, /^Call them on the number you already have/);
+  for (const [text, detail] of [
+    ['USPS: your parcel is on hold, a redelivery fee is charged. Pay the fee or call 312-555-0142.', /delivery fee/],
+    ['Your account is locked. Reply with your one-time verification code or call 312-555-0142.', /login code/],
+    ['Your power will be cut off in 30 minutes for an unpaid bill, your account is suspended. Call 312-555-0142.', /cut off your power/]
+  ]) {
+    const { flag } = judgeText({ from: '', text });
+    assert.equal(flag.level, 'danger', text);
+    assert.match(flag.detail, detail);
+    assert.doesNotMatch(flag.detail, /both write this/);
+    assert.equal(flag.title, 'This text looks like a scam');
+  }
+});

@@ -86,7 +86,7 @@ function judge(text, codes = [], verdicts = {}, why = null) {
     if (v && v.overall && v.overall.badge !== 'red' && v.overall.badge !== 'orange') calm[u] = v;
   }
   const said = r.flag ? texts.withLinks(r, calm) : null;
-  if (said) findings.push({ level: said.level, kind: 'message', title: said.title.replace(/^This text/, 'This message'), detail: said.detail, advice: said.advice });
+  if (said) findings.push({ level: said.level, kind: 'message', title: said.title.replace(/^This text/, 'This message'), detail: said.detail, advice: said.advice, ...(said.check ? { check: true } : {}) });
 
   for (const code of codes) {
     const q = classify(code);
@@ -101,6 +101,8 @@ function judge(text, codes = [], verdicts = {}, why = null) {
   for (const n of phoneNumbers(t)) {
     if (SCAM_NUMBER.test(n)) {
       findings.push({ level: 'danger', kind: 'phone', title: `A number to call back: ${n}`, detail: 'Its area code is one consumer agencies name for callback scams: calling it can cost money by the minute.', advice: 'Do not call or text this number.' });
+    } else if (said && said.check) {
+      findings.push({ level: 'warn', kind: 'phone', check: true, title: `A phone number: ${n}`, detail: 'Do not call it. Use the number on your card or bill, or the company\'s own app or official website.', advice: said.advice });
     } else if (scamLike) {
       findings.push({ level: 'warn', kind: 'phone', title: `A phone number: ${n}`, detail: 'It is in something that looks like a scam: whoever answers is likely part of it.', advice: 'Do not call it. Look the company up on its own website and call the number there.' });
     } else {
@@ -113,6 +115,9 @@ function judge(text, codes = [], verdicts = {}, why = null) {
   const pending = findings.some((f) => f.level === 'pending');
   const worst = top && (top.level === 'danger' || top.level === 'warn') ? top.level : 'safe';
   const advice = (findings.find((f) => f.advice && (f.level === 'danger' || f.level === 'warn')) || {}).advice || null;
+  // Only words an honest message uses too: what to do, not that it is a scam (texts.js).
+  const open = findings.filter((f) => f.level === 'danger' || f.level === 'warn');
+  if (open.length && open.every((f) => f.check)) return { level: worst, title: said.title, detail: FOUND, advice, findings, links, pending };
   if (worst === 'danger') return { level: 'danger', title: 'This looks like a scam', detail: FOUND, advice, findings, links, pending };
   if (worst === 'warn') return { level: 'warn', title: 'Be careful with this', detail: FOUND, advice, findings, links, pending };
   return {

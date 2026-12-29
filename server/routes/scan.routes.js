@@ -290,7 +290,7 @@ function register(router) {
         const flag = texts.withLinks(r, byUrl);
         onStage('conversation');
         const convo = slowscam.judgeConversation(text);
-        const stronger = convo && (!flag || (convo.level === 'danger' && flag.level !== 'danger'));
+        const stronger = convo && (!flag || (convo.level === 'danger' && (flag.level !== 'danger' || flag.check)));
         return {
           flag: stronger ? { level: convo.level, family: convo.family, words: true, title: convo.title, detail: convo.detail, advice: convo.advice } : flag,
           conversation: convo ? { stages: convo.stages, at: convo.at, next: convo.next, level: convo.level } : null,

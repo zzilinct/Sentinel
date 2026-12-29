@@ -898,5 +898,2768 @@
       "subject": "Your mailbox will be closed",
       "body": "Your email account will be closed in 24 hours due to inactivity. Keep my account: https://mailbox-quota-alerts.com/keep"
     }
+  ],
+  "honestRows": [
+    {
+      "name": "Card locked, app",
+      "from": "Chase",
+      "subject": "We locked your card",
+      "body": "We locked your card ending in 4410 because we didn't recognize a purchase. Open the Chase app to review it and unlock your card."
+    },
+    {
+      "name": "Card declined and locked",
+      "from": "Capital One",
+      "subject": "Your card is temporarily locked",
+      "body": "You locked your card in the app today. Purchases will be declined until you unlock it. If this wasn't you, call the number on the back of your card."
+    },
+    {
+      "name": "Suspicious activity hold",
+      "from": "Citi Alerts",
+      "subject": "Action required: Confirm recent activity on your account",
+      "body": "We noticed unusual activity on your card ending in 2093. Please confirm whether you made these purchases. Your card is on hold until we hear from you."
+    },
+    {
+      "name": "Bank locked online access",
+      "from": "U.S. Bank",
+      "subject": "Your online access has been locked",
+      "body": "Your online banking access was locked after too many failed sign-in attempts. To unlock it, reset your password in the app or visit a branch."
+    },
+    {
+      "name": "Bank identity update",
+      "from": "HSBC UK",
+      "subject": "We need you to confirm your details",
+      "body": "By law we have to keep our customer records up to date. Please confirm your details in the mobile app by 14 November. If we don't hear from you we may have to restrict your account."
+    },
+    {
+      "name": "Bank new device",
+      "from": "Barclays",
+      "subject": "New device registered",
+      "body": "A new device was registered for mobile banking today. If this wasn't you, call us straight away on the number on the back of your card."
+    },
+    {
+      "name": "Bank failed payment",
+      "from": "Santander",
+      "subject": "Your Direct Debit could not be paid",
+      "body": "There wasn't enough money in your account to pay a Direct Debit of £42.10. Pay money in before 2pm today to avoid a fee."
+    },
+    {
+      "name": "Bank overdraft hours",
+      "from": "Ally Bank",
+      "subject": "Your account is overdrawn",
+      "body": "Your account balance is negative. Make a deposit within 24 hours to avoid an overdraft fee."
+    },
+    {
+      "name": "Credit card late",
+      "from": "Discover",
+      "subject": "Your payment is past due",
+      "body": "Your minimum payment of $38.00 is past due. Pay today to avoid further late fees and keep your account in good standing."
+    },
+    {
+      "name": "Bank tax form",
+      "from": "Fidelity",
+      "subject": "Your account needs attention: missing tax certification",
+      "body": "We don't have a current tax form for your account. Please update your information online by December 1 to avoid backup withholding."
+    },
+    {
+      "name": "Dispute result",
+      "from": "American Express",
+      "subject": "We've credited your account",
+      "body": "We finished reviewing your dispute and issued a refund of $118.40 to your card. No action is needed."
+    },
+    {
+      "name": "Fraud text follow up",
+      "from": "TD Bank",
+      "subject": "Fraud alert: did you use your card?",
+      "body": "We blocked a $289.00 purchase on your debit card. Reply YES or NO to the text message we sent. We will never ask for your PIN."
+    },
+    {
+      "name": "Payments limited",
+      "from": "PayPal",
+      "subject": "Your account is limited until you give us some information",
+      "body": "We need a little more information about you. Until you provide it, you can't withdraw money. Go to the Resolution Center in your account to see what is needed."
+    },
+    {
+      "name": "Payments confirm phone",
+      "from": "PayPal",
+      "subject": "Reminder: Your account access will be limited",
+      "body": "We asked you to confirm your identity and haven't heard from you. Please log in and complete the steps by October 28 so we don't have to limit your account."
+    },
+    {
+      "name": "Payment app identity",
+      "from": "Cash App",
+      "subject": "Verify your identity to keep using all features",
+      "body": "To raise your sending limit, verify your identity in the app. It takes about two minutes."
+    },
+    {
+      "name": "Payment app suspended",
+      "from": "Venmo",
+      "subject": "Your account is frozen",
+      "body": "A bank payment didn't go through, so your account is frozen. Add money to cover $23.00 in the app to unfreeze it."
+    },
+    {
+      "name": "Transfer service documents",
+      "from": "Wise",
+      "subject": "We need to verify your identity",
+      "body": "Your transfer is on hold until we verify your identity. Upload a photo ID in the app within 48 hours or we will cancel the transfer and return your money."
+    },
+    {
+      "name": "Merchant verification",
+      "from": "Stripe",
+      "subject": "Action required: verify your business details",
+      "body": "Please verify your business details by November 3 to avoid a pause in payouts. Update your information in the Dashboard."
+    },
+    {
+      "name": "Seller bank details",
+      "from": "Etsy",
+      "subject": "Confirm your bank account to keep your shop open",
+      "body": "Your bank details need to be confirmed. If you don't confirm them within 14 days, your shop may be suspended. Go to Shop Manager, Finances."
+    },
+    {
+      "name": "Seller account suspended",
+      "from": "Amazon Seller Central",
+      "subject": "Your selling account is at risk of deactivation",
+      "body": "Your listing violated our policy. Submit an appeal in Seller Central within 72 hours to avoid deactivation of your account."
+    },
+    {
+      "name": "Stream billing",
+      "from": "Hulu",
+      "subject": "We couldn't process your payment",
+      "body": "Your subscription is on hold because your card was declined. Update your payment method to keep watching."
+    },
+    {
+      "name": "Stream cancel today",
+      "from": "Disney+",
+      "subject": "Last chance: update your billing details",
+      "body": "We still can't charge your card. Update your payment information today or your subscription will be cancelled."
+    },
+    {
+      "name": "Music billing 24h",
+      "from": "Spotify",
+      "subject": "Your Premium plan will be cancelled in 24 hours",
+      "body": "We tried your card again and it was declined. Update your payment details within 24 hours to keep Premium."
+    },
+    {
+      "name": "Shop order payment",
+      "from": "Amazon.com",
+      "subject": "Payment declined: update your information so we can ship your order",
+      "body": "Your payment was declined. If the payment isn't updated within 24 hours, the order will be cancelled automatically."
+    },
+    {
+      "name": "Booking card",
+      "from": "Booking.com",
+      "subject": "Your card was declined: update it to keep your booking",
+      "body": "The property couldn't charge your card. Please update your card details within 24 hours or your reservation may be cancelled."
+    },
+    {
+      "name": "Phone bill suspension",
+      "from": "T-Mobile",
+      "subject": "Your service will be suspended",
+      "body": "Your account is past due. Pay $92.15 by October 9 to avoid suspension of your service."
+    },
+    {
+      "name": "Phone bill final",
+      "from": "AT&T",
+      "subject": "Final notice: your service is scheduled for disconnection",
+      "body": "We haven't received your payment of $131.77. To avoid disconnection, pay now or call 1-800-555-0100 to make a payment arrangement."
+    },
+    {
+      "name": "Power shutoff date",
+      "from": "Riverbend Electric Cooperative",
+      "subject": "Disconnection notice",
+      "body": "Your electric service is scheduled for disconnection on October 21 for an unpaid balance of $164.20. Pay online or call 800-555-0136 to make a payment arrangement."
+    },
+    {
+      "name": "Power shutoff 48h",
+      "from": "Lakeside Power",
+      "subject": "48-hour notice: past due balance",
+      "body": "Your service may be disconnected in 48 hours for an unpaid balance of $96.40. Pay in your account or call 800-555-0119 if you need more time."
+    },
+    {
+      "name": "Water shutoff",
+      "from": "City of Marlow Water Department",
+      "subject": "Water shut-off notice",
+      "body": "Our records show an unpaid balance of $58.12. Service will be shut off if payment is not received by Friday. Call the office at 312-555-0171 with questions."
+    },
+    {
+      "name": "Power outage today",
+      "from": "Riverbend Electric Cooperative",
+      "subject": "Planned outage today",
+      "body": "Your electricity will be off for about 2 hours today while crews replace a pole. Call 800-555-0136 if you use medical equipment."
+    },
+    {
+      "name": "Parcel failed, address",
+      "from": "UPS",
+      "subject": "Action needed: we need more address information",
+      "body": "We couldn't deliver your package because the address is incomplete. Update your delivery address within 5 days or the package will be returned to the sender."
+    },
+    {
+      "name": "Parcel customs fee",
+      "from": "DHL Express",
+      "subject": "Pay import duties to release your shipment",
+      "body": "Your shipment is waiting for payment of duties and taxes of $14.72. Pay online so we can deliver it."
+    },
+    {
+      "name": "Parcel fee to pay",
+      "from": "Royal Mail",
+      "subject": "There's a fee to pay on your item",
+      "body": "We're holding an item for you because the sender didn't pay the full postage. Pay the £2.50 fee online and choose a delivery day."
+    },
+    {
+      "name": "Parcel returned",
+      "from": "FedEx",
+      "subject": "Final delivery attempt: your package will be returned",
+      "body": "We tried to deliver your package three times. Pick it up within 48 hours or it will be returned to the sender."
+    },
+    {
+      "name": "Parcel pickup hours",
+      "from": "Amazon.com",
+      "subject": "Reminder: pick up your package",
+      "body": "Your package is waiting at the locker. Pick it up in the next 24 hours or it will be returned and refunded."
+    },
+    {
+      "name": "Parcel redelivery",
+      "from": "USPS",
+      "subject": "Delivery attempt: redelivery scheduled",
+      "body": "We attempted to deliver your item today. You can schedule a redelivery or pick it up at your post office."
+    },
+    {
+      "name": "Sign in blocked",
+      "from": "Google",
+      "subject": "Critical security alert",
+      "body": "Someone knows your password. We blocked a sign-in attempt. You should change your password now. Check activity."
+    },
+    {
+      "name": "Recovery changed",
+      "from": "Google",
+      "subject": "Recovery email was changed",
+      "body": "The recovery email for your account was changed. If you didn't change it, check what you should do right away."
+    },
+    {
+      "name": "Account inactive",
+      "from": "Google",
+      "subject": "Your Google Account will be deleted",
+      "body": "You haven't used this account in almost two years. To keep it, sign in before December 3. Otherwise the account and its content will be deleted."
+    },
+    {
+      "name": "Photos storage over",
+      "from": "Google Photos",
+      "subject": "You're out of storage and your content could be deleted",
+      "body": "You have been over your storage limit for a long time. If you don't free up space or get more storage by January 15, your photos may be deleted."
+    },
+    {
+      "name": "Cloud storage full",
+      "from": "Apple",
+      "subject": "Your iCloud storage is full",
+      "body": "Your iCloud storage is full. Your photos, contacts and documents are no longer backing up. Upgrade to 50GB for $0.99 a month or free up space."
+    },
+    {
+      "name": "Cloud downgrade",
+      "from": "Apple",
+      "subject": "Your iCloud+ plan will be cancelled",
+      "body": "There is a problem with your payment method. Update your payment information to keep your storage, or items over 5GB will stop syncing."
+    },
+    {
+      "name": "Account locked real",
+      "from": "Apple",
+      "subject": "Your Apple Account has been locked",
+      "body": "Your Apple Account has been locked for security reasons. To unlock it, sign in and verify your identity with a trusted device."
+    },
+    {
+      "name": "Account locked games",
+      "from": "PlayStation",
+      "subject": "Your account has been locked",
+      "body": "We noticed unusual activity and locked your account to protect it. Reset your password to unlock it."
+    },
+    {
+      "name": "Account ban",
+      "from": "Steam Support",
+      "subject": "Your account has been restricted",
+      "body": "A purchase on your account was charged back, so your account has been restricted. Contact Steam Support from inside the app to resolve this."
+    },
+    {
+      "name": "Mailbox full work",
+      "from": "IT Service Desk",
+      "subject": "Your mailbox is almost full",
+      "body": "Your mailbox has reached 95% of its size limit. When it is full you will not be able to send or receive messages. Please archive or delete old mail."
+    },
+    {
+      "name": "Password expiry work",
+      "from": "IT Service Desk",
+      "subject": "Your password expires in 3 days",
+      "body": "Your network password will expire in 3 days. Press Ctrl+Alt+Delete on your work computer and choose Change a password."
+    },
+    {
+      "name": "Two step enrol work",
+      "from": "IT Service Desk",
+      "subject": "Action required: set up multi-factor authentication by Friday",
+      "body": "Everyone must set up multi-factor authentication by Friday. Open the authenticator app on your phone and scan the QR code shown on your work computer."
+    },
+    {
+      "name": "Work portal",
+      "from": "People Team",
+      "subject": "Open enrollment ends today",
+      "body": "Open enrollment closes today at 5 PM. Sign in with your company credentials to choose your benefits, or your current plan continues."
+    },
+    {
+      "name": "Mail migration",
+      "from": "IT Service Desk",
+      "subject": "Old mail server closes tonight",
+      "body": "The old mail server will be shut down tonight. Your account has been moved already and you do not need to do anything."
+    },
+    {
+      "name": "File shared sign in",
+      "from": "SharePoint",
+      "subject": "Finance shared \"Travel policy\" with you",
+      "body": "Finance shared a file with you. This link only works for the direct recipients of this message. Sign in with your work account to open it."
+    },
+    {
+      "name": "File shared expires",
+      "from": "WeTransfer",
+      "subject": "Your transfer expires tomorrow",
+      "body": "The files sent to you will be deleted in 24 hours. Download them before they are gone."
+    },
+    {
+      "name": "Sign document",
+      "from": "Docusign",
+      "subject": "Reminder: Please Docusign your lease renewal",
+      "body": "Your document is waiting for your signature. Review and sign before it expires in 2 days."
+    },
+    {
+      "name": "Voicemail expires",
+      "from": "Vonage",
+      "subject": "New voicemail from (312) 555-0166",
+      "body": "You have a new voicemail (0:37). It will be deleted from your inbox in 30 days. Listen in the app."
+    },
+    {
+      "name": "Page policy",
+      "from": "Meta for Business",
+      "subject": "Your ad account is restricted",
+      "body": "Your ad account was restricted because it didn't follow our advertising standards. You can request a review in Business Support Home within 180 days."
+    },
+    {
+      "name": "Post removed",
+      "from": "Instagram",
+      "subject": "We removed your post",
+      "body": "Your post was removed because someone reported it for copyright. If you think this is a mistake, you can appeal in the app."
+    },
+    {
+      "name": "Video strike",
+      "from": "YouTube",
+      "subject": "You received a copyright strike",
+      "body": "A copyright owner asked us to remove your video. If you think this is a mistake, you can submit a counter notification in YouTube Studio."
+    },
+    {
+      "name": "New account verify",
+      "from": "Discord",
+      "subject": "Verify your email address",
+      "body": "Thanks for signing up. Verify your email within 24 hours to finish creating your account."
+    },
+    {
+      "name": "New account removed",
+      "from": "Notely",
+      "subject": "Please confirm your account",
+      "body": "You created an account yesterday. Confirm your email address within 48 hours or your new account will be deleted."
+    },
+    {
+      "name": "Delete request",
+      "from": "TikTok",
+      "subject": "Your account will be deleted",
+      "body": "You asked us to delete your account. It will be permanently deleted in 30 days. To keep it, log in before then."
+    },
+    {
+      "name": "Reset link expires",
+      "from": "LinkedIn",
+      "subject": "Reset your password",
+      "body": "We received a request to reset your password. This link expires in 24 hours. If you didn't ask for it, your account is still secure."
+    },
+    {
+      "name": "Tax refund sent",
+      "from": "TurboTax",
+      "subject": "Your refund is on its way",
+      "body": "The IRS accepted your federal return and approved your refund of $1,204.00. It usually arrives within 21 days."
+    },
+    {
+      "name": "Tax account notice",
+      "from": "IRS Online Account",
+      "subject": "You have a new notice",
+      "body": "A new notice is available in your IRS Online Account. Sign in on IRS.gov to view it."
+    },
+    {
+      "name": "Tax rebate gov",
+      "from": "HM Revenue & Customs",
+      "subject": "You may be due a tax refund",
+      "body": "We have finished your tax calculation. Sign in to your personal tax account on GOV.UK to see if you are due a refund and how to claim it."
+    },
+    {
+      "name": "Tax refund check",
+      "from": "Franchise Tax Board",
+      "subject": "We need to verify your return",
+      "body": "We received your tax return and need more information before we can send your refund. Follow the steps in the letter we mailed you by November 12."
+    },
+    {
+      "name": "Toll statement",
+      "from": "SunPass",
+      "subject": "Your account balance is low",
+      "body": "Your prepaid toll balance is below $5.00. Add funds in the app so your tolls keep being paid automatically."
+    },
+    {
+      "name": "Insurance lapse",
+      "from": "State Farm",
+      "subject": "Your policy will be cancelled for nonpayment",
+      "body": "We haven't received your payment of $142.00. Pay by October 18 to avoid cancellation of your auto policy."
+    },
+    {
+      "name": "Domain expiry",
+      "from": "Namecheap",
+      "subject": "Final notice: your domain expires today",
+      "body": "Your domain expires today. Renew it now or your website and email will stop working."
+    },
+    {
+      "name": "Hosting suspension",
+      "from": "Bluehost",
+      "subject": "Your hosting account has been suspended",
+      "body": "Your renewal payment failed and your account has been suspended. Update your billing information to restore your website."
+    },
+    {
+      "name": "Cloud billing",
+      "from": "Google Cloud",
+      "subject": "Action required: your billing account will be closed",
+      "body": "Your last payment was declined. Update your payment method within 10 days to avoid suspension of your projects."
+    },
+    {
+      "name": "Crypto withdrawal",
+      "from": "Coinbase",
+      "subject": "Confirm your withdrawal",
+      "body": "You asked to withdraw 0.05 BTC. Confirm it in the app within 24 hours. If this wasn't you, lock your account now."
+    },
+    {
+      "name": "Gift received",
+      "from": "Steam",
+      "subject": "You received a gift",
+      "body": "A friend sent you a gift on Steam. Open your library to accept or decline it."
+    },
+    {
+      "name": "Loyalty points",
+      "from": "Delta SkyMiles",
+      "subject": "Your reward expires soon",
+      "body": "Your free drink reward expires in 48 hours. Show it on your next flight."
+    },
+    {
+      "name": "Refund shop",
+      "from": "Zara",
+      "subject": "Your refund has been processed",
+      "body": "We have received your return. Your refund of $59.90 will be back on your card within 14 days."
+    },
+    {
+      "name": "Gym payment",
+      "from": "Northside Gym",
+      "subject": "Your payment failed",
+      "body": "Your monthly payment didn't go through. Please update your card at the front desk or in the app within 7 days."
+    },
+    {
+      "name": "Bank advice on passwords",
+      "from": "Wells Fargo Online",
+      "subject": "Your account was locked to protect it",
+      "body": "We locked your account after failed sign-ins. We will never ask you to confirm your password or PIN by email."
+    },
+    {
+      "name": "Shop checkout reminder",
+      "from": "Fern & Clay Pottery",
+      "subject": "You left something in your basket",
+      "body": "Your mug is still in your basket. Confirm your address and pay to finish your order."
+    },
+    {
+      "name": "Shop made to order",
+      "from": "Oakline Furniture",
+      "subject": "Your table is ready to ship",
+      "body": "The delivery team can come next week. Please confirm your delivery address and pay the remaining balance of $240.00."
+    },
+    {
+      "name": "Club shirts",
+      "from": "Northside Running Club",
+      "subject": "Club shirts have arrived",
+      "body": "Shirts are in. If you want yours posted, update your address and pay the postage on the club page."
+    },
+    {
+      "name": "Work IT password",
+      "from": "IT Service Desk",
+      "subject": "Password change tonight",
+      "body": "After the password change, re-enter your password in Outlook on your phone, or your account may be locked by repeated old sign-ins."
+    },
+    {
+      "name": "Work IT phones",
+      "from": "Harlow College IT",
+      "subject": "Wi-Fi password update",
+      "body": "If your phone keeps using the old password your account gets locked. Forget the network and re-enter your password."
+    },
+    {
+      "name": "Forum rules",
+      "from": "Woodworkers Forum",
+      "subject": "Forum software upgraded",
+      "body": "We moved to new software. Sessions were closed, so please re-enter your password when you next visit."
+    },
+    {
+      "name": "Landlord water",
+      "from": "Tom, building manager",
+      "subject": "Water off this morning",
+      "body": "The plumber is here. Water will be shut off in 2 hours for about an hour. Call me if that is a problem."
+    },
+    {
+      "name": "Building power",
+      "from": "Maple Court Residents",
+      "subject": "Power off for meter work",
+      "body": "Heads up: the electricity is being cut off in 1 hour so they can swap the meter. No need to pay anything, it is covered."
+    },
+    {
+      "name": "Tax software return",
+      "from": "TaxEase",
+      "subject": "You may be getting money back",
+      "body": "Good news: you qualify for a tax refund of $812.00. Complete your return to file it with the IRS."
+    },
+    {
+      "name": "Accountant refund",
+      "from": "Bell & Moss Accountants",
+      "subject": "Your tax return",
+      "body": "We finished your figures. You are eligible for a tax refund of £214.60. Please complete the attached approval form and we will file it."
+    },
+    {
+      "name": "Subscription on hold",
+      "from": "Meal Kit Club",
+      "subject": "Your account is on hold",
+      "body": "Your card expired, so your account is on hold. Update your payment within 48 hours to get next week's box."
+    },
+    {
+      "name": "Magazine on hold",
+      "from": "Trail Magazine",
+      "subject": "Account on hold",
+      "body": "Your account is on hold because the last payment failed. Please update your payment in the next 24 hours so the May issue can ship."
+    },
+    {
+      "name": "Gym on hold",
+      "from": "Peak Climbing",
+      "subject": "Membership on hold",
+      "body": "Your account has been suspended until the failed payment is sorted. You have 24 hours to update your card before classes open for booking."
+    },
+    {
+      "name": "School warning quotes",
+      "from": "Lincoln Elementary",
+      "subject": "Beware of scam emails",
+      "body": "Parents have received messages saying \"your account will be closed in 24 hours, verify your account\". They are not from us. Please delete them."
+    },
+    {
+      "name": "Bank warning quotes",
+      "from": "First Community CU",
+      "subject": "How to spot a scam",
+      "body": "Scammers write \"confirm your password or your account will be suspended\". We never do. Hang up and call us."
+    },
+    {
+      "name": "Neighbour warning",
+      "from": "Street group",
+      "subject": "Fake electricity calls",
+      "body": "Someone is phoning people here saying their electricity will be cut off in 30 minutes unless they pay. It is a scam, just hang up."
+    },
+    {
+      "name": "Work awareness",
+      "from": "Security Awareness",
+      "subject": "This week's phishing example",
+      "body": "The example said: verify your identity to avoid permanent suspension. Three of you reported it. Well done."
+    },
+    {
+      "name": "Seller appeal 48h",
+      "from": "Marketplace Seller Support",
+      "subject": "Listing removed",
+      "body": "Your account has been restricted while we look at one listing. Submit an appeal within 48 hours if you disagree with the decision."
+    },
+    {
+      "name": "Moderator appeal",
+      "from": "Pixel Art Community",
+      "subject": "You have been muted",
+      "body": "Your account was restricted for 24 hours. You can submit an appeal in 24 hours if you think a moderator got it wrong."
+    },
+    {
+      "name": "Money sent on hold",
+      "from": "Wise",
+      "subject": "Your account needs one more document",
+      "body": "Your account is on hold while we check your documents. Please verify your identity within 48 hours so we can send your money today."
+    },
+    {
+      "name": "Bank card check",
+      "from": "Metro Credit Union",
+      "subject": "Your card is locked",
+      "body": "We locked your account after a purchase you may not have made. Verify your identity in the app within 24 hours to use your card abroad."
+    },
+    {
+      "name": "Broker papers",
+      "from": "Harbor Invest",
+      "subject": "Annual check",
+      "body": "Your account will be restricted unless we have your papers. Please confirm your details within 48 hours, or call your adviser."
+    },
+    {
+      "name": "Photo prints",
+      "from": "SnapPrints",
+      "subject": "Your photos will be deleted soon",
+      "body": "Uploaded photos are deleted after 30 days. Yours go in 48 hours. Order now and get a free upgrade to matte paper."
+    },
+    {
+      "name": "Camera cloud",
+      "from": "HomeCam",
+      "subject": "Clips expire",
+      "body": "Clips and photos will be deleted in 24 hours on the basic plan. Try the 30-day plan with a free upgrade."
+    },
+    {
+      "name": "Photographer gallery",
+      "from": "Ana's Wedding Photography",
+      "subject": "Gallery closes tomorrow",
+      "body": "Your photos will be deleted from the gallery in 24 hours. Download them now. Your free print upgrade is still open."
+    },
+    {
+      "name": "Job site profile",
+      "from": "JobBoard",
+      "subject": "Profile hidden",
+      "body": "Your profile is closed to employers. Confirm your details within 24 hours to appear in this week's search."
+    },
+    {
+      "name": "Game account name",
+      "from": "Realm Online",
+      "subject": "Name change",
+      "body": "Your account was locked while we changed your name. Confirm your account within 24 hours to keep the new one."
+    },
+    {
+      "name": "Library card",
+      "from": "Elm Street Library",
+      "subject": "Library card on hold",
+      "body": "Your account is on hold because we have an old address. Confirm your details at the desk."
+    },
+    {
+      "name": "Alumni page",
+      "from": "Alumni Office",
+      "subject": "Your alumni page",
+      "body": "Your page will be closed at the end of term. To keep it, confirm your details within 48 hours of the reunion."
+    },
+    {
+      "name": "Support ticket",
+      "from": "Help Desk",
+      "subject": "Ticket closed",
+      "body": "Your account question was closed. If it still does not work, confirm your account name and we reply within 24 hours."
+    },
+    {
+      "name": "Musician copyright",
+      "from": "TuneShare",
+      "subject": "Copyright report received",
+      "body": "Thanks for your copyright report. We will answer within 48 hours. Please confirm your details so we can reach you."
+    },
+    {
+      "name": "Parent portal",
+      "from": "Greenhill School Office",
+      "subject": "Parent portal",
+      "body": "The portal was locked over the holidays. Confirm your password with the office if you cannot sign in."
+    },
+    {
+      "name": "Utility arrears friend",
+      "from": "Dad",
+      "subject": "electric",
+      "body": "they said the power gets cut off in 2 hours for work on the street, call me when you are home"
+    },
+    {
+      "name": "Parcel shop",
+      "from": "Corner Parcel Shop",
+      "subject": "Parcel sent back to us",
+      "body": "Your parcel came back because the house number was missing. Correct your address and pay the postage at the counter and we will send it again."
+    },
+    {
+      "name": "Customs broker",
+      "from": "Harbor Freight Forwarding",
+      "subject": "Shipment held at customs",
+      "body": "Your shipment is held for a missing street number. Please confirm your delivery address and pay the duty invoice we sent last week."
+    },
+    {
+      "name": "Hosting trial",
+      "from": "PageNest",
+      "subject": "Your page will be deleted",
+      "body": "Your trial page will be deleted in 24 hours. To keep it, update your billing details and pick a plan."
+    },
+    {
+      "name": "Safe account, never ask",
+      "from": "Barclays",
+      "subject": "How to stay safe",
+      "body": "We will never ask you to move money to a safe account. If someone does, hang up and call the number on your card."
+    },
+    {
+      "name": "Safe account, police",
+      "from": "Nationwide",
+      "subject": "Fraud warning",
+      "body": "The police or your bank will not call and tell you to transfer your savings to a safe account. That is always a scam."
+    },
+    {
+      "name": "Safe account, if told",
+      "from": "Lloyds Bank",
+      "subject": "Protect your money",
+      "body": "If a caller tells you to move your money to a \"safe account\", it is a scam. End the call."
+    },
+    {
+      "name": "Safe account, criminals",
+      "from": "Monzo",
+      "subject": "A trick to watch for",
+      "body": "Criminals pretend to be us and ask people to send money to a new safe account. We would never do that."
+    },
+    {
+      "name": "Safe account, advice",
+      "from": "Citizens Advice",
+      "subject": "Bank call scams",
+      "body": "Never move money to a safe account because of a phone call. Wait five minutes and ring your bank."
+    },
+    {
+      "name": "Safe account, you are asked",
+      "from": "Santander",
+      "subject": "Before you pay",
+      "body": "Are you being asked to transfer money to a safe account? Stop. This is fraud."
+    }
+  ],
+  "scamRows": [
+    {
+      "name": "Limited, 24 hours",
+      "from": "PayPal Security",
+      "subject": "We have restricted your account",
+      "body": "Your account has been restricted after a suspicious payment. Confirm your information in the next 24 hours or it will be permanently closed."
+    },
+    {
+      "name": "Limited, 12 hours",
+      "from": "Chase Alerts",
+      "subject": "Account on hold",
+      "body": "Your account is on hold. You have 12 hours to verify your identity before it is closed."
+    },
+    {
+      "name": "Card, 48 hours",
+      "from": "Netflix",
+      "subject": "Update required",
+      "body": "Your account will be terminated in 48 hours unless you update your payment details."
+    },
+    {
+      "name": "Mailbox, 24 hours",
+      "from": "Email Administrator",
+      "subject": "Termination request received",
+      "body": "We received a request to close your mailbox. If you did not make it, confirm your account within 24 hours or all mail will be deleted."
+    },
+    {
+      "name": "Mailbox, today",
+      "from": "Webmail Team",
+      "subject": "Upgrade your mailbox",
+      "body": "Your mailbox will be disabled today. Verify your email password to continue using it."
+    },
+    {
+      "name": "Photos, tonight",
+      "from": "Cloud Storage",
+      "subject": "Last warning",
+      "body": "All your photos will be deleted within 24 hours. Claim your free 100GB upgrade now to keep them."
+    },
+    {
+      "name": "Page, 24 hours",
+      "from": "Facebook Business",
+      "subject": "Violation notice",
+      "body": "Your page has been reported and will be disabled in 24 hours. Submit an appeal if you believe this is an error."
+    },
+    {
+      "name": "Copyright, 24 hours",
+      "from": "Instagram Help",
+      "subject": "Copyright report",
+      "body": "Someone reported your account for copyright. Verify your account within 24 hours to avoid removal."
+    },
+    {
+      "name": "Bank details",
+      "from": "Santander",
+      "subject": "Security update",
+      "body": "To avoid suspension of your account, please verify your online banking password."
+    },
+    {
+      "name": "Bank details 2",
+      "from": "Wells Fargo",
+      "subject": "Account notice",
+      "body": "Your account was locked. Re-enter your online banking details to unlock it."
+    },
+    {
+      "name": "Identity closure",
+      "from": "Apple Support",
+      "subject": "Account review",
+      "body": "Verify your identity to prevent permanent suspension of your Apple account."
+    },
+    {
+      "name": "Tax refund",
+      "from": "HMRC Refunds",
+      "subject": "Tax refund notification",
+      "body": "You are eligible for a tax refund of £348.22. Complete the form to claim it."
+    },
+    {
+      "name": "Tax refund 2",
+      "from": "Internal Revenue Service",
+      "subject": "Refund pending",
+      "body": "You qualify for a tax refund of $1,120.00. Submit your bank details to receive the payment."
+    },
+    {
+      "name": "Parcel fee",
+      "from": "FedEx Delivery",
+      "subject": "Package on hold",
+      "body": "Your package is on hold because of a wrong address. Correct your address and pay a small fee of $1.20 for redelivery."
+    },
+    {
+      "name": "Parcel fee 2",
+      "from": "Post Office",
+      "subject": "Missed delivery",
+      "body": "Your parcel could not be delivered. To rearrange it, confirm your address and pay £1.45."
+    },
+    {
+      "name": "Power cut",
+      "from": "Electric Company",
+      "subject": "Disconnection",
+      "body": "Your power will be cut off in 30 minutes for non-payment. Call 800-555-0150 now to pay."
+    },
+    {
+      "name": "Power cut 2",
+      "from": "Utility Billing",
+      "subject": "Urgent notice",
+      "body": "A technician is on the way to disconnect your electricity within 1 hour. Pay immediately to stop it."
+    },
+    {
+      "name": "Crypto wallet",
+      "from": "Wallet Support",
+      "subject": "Wallet suspended",
+      "body": "Your wallet has been suspended. Validate your wallet within 24 hours or your funds will be lost."
+    }
+  ],
+  "honestTexts": [
+    {
+      "name": "Bank purchase query",
+      "text": "Chase: Did you make a $212.40 purchase at Home Depot on card 4410? Reply YES or NO."
+    },
+    {
+      "name": "Bank card locked",
+      "text": "Wells Fargo: We locked your card ending 7732 after a declined purchase. Call the number on the back of your card to unlock it."
+    },
+    {
+      "name": "Bank locked, number given",
+      "text": "Citi: Your card has been locked due to unusual activity. Please call us at 800-555-0177."
+    },
+    {
+      "name": "Bank sign-in lock",
+      "text": "Your online banking is locked after 3 failed sign-ins. Reset your password in the app."
+    },
+    {
+      "name": "Bank low balance",
+      "text": "TD Bank: Your checking balance is below $25.00."
+    },
+    {
+      "name": "Code",
+      "text": "Your PayPal code is 482913. We will never call to ask for it."
+    },
+    {
+      "name": "Card declined",
+      "text": "Netflix: Your payment was declined. Update your payment details in your account to keep watching."
+    },
+    {
+      "name": "Phone bill",
+      "text": "T-Mobile: Your bill of $92.15 is past due. Pay in the app to avoid suspension of your service."
+    },
+    {
+      "name": "Power bill",
+      "text": "Riverbend Electric: your service is scheduled for disconnection on Oct 21. Pay online or call 800-555-0136."
+    },
+    {
+      "name": "Power outage",
+      "text": "Lakeside Power: outage in your area, crews expect power back in 2 hours."
+    },
+    {
+      "name": "Parcel arriving",
+      "text": "UPS: your package arrives today between 2:15 and 6:15 PM."
+    },
+    {
+      "name": "Parcel missed",
+      "text": "FedEx: we missed you today. We will try again tomorrow, or pick it up from 5 PM."
+    },
+    {
+      "name": "Parcel duty",
+      "text": "DHL: duties of $14.72 are due on your shipment 4410021. Pay in the app or to the driver."
+    },
+    {
+      "name": "Parcel address",
+      "text": "USPS: your package could not be delivered because the address is incomplete. Contact the sender."
+    },
+    {
+      "name": "Pharmacy",
+      "text": "CVS: your prescription is ready. Reply STOP to opt out."
+    },
+    {
+      "name": "Doctor",
+      "text": "Reminder: your appointment is on Tuesday at 9:40. Call 312-555-0171 to cancel."
+    },
+    {
+      "name": "Subscription",
+      "text": "Your gym membership renewed for $39.00. To cancel, visit the front desk."
+    },
+    {
+      "name": "Booking card",
+      "text": "Your card for tonight's stay was declined. Please call the hotel at 312-555-0142 before 6 PM."
+    },
+    {
+      "name": "Refund",
+      "text": "Target: your refund of $18.99 was sent to your card."
+    },
+    {
+      "name": "Toll",
+      "text": "SunPass: your prepaid toll balance is low. Add funds in the app."
+    }
+  ],
+  "scamTexts": [
+    {
+      "name": "Bank locked, call",
+      "text": "Chase: Your card has been locked. Call 1-888-555-0123 now."
+    },
+    {
+      "name": "Bank purchase, call",
+      "text": "Bank of America alert: $849.00 charged at Best Buy. Not you? Call 1-877-555-0190 to cancel."
+    },
+    {
+      "name": "Bank link",
+      "text": "Wells Fargo: Your account is suspended. Verify at wf-secure-help.example/login"
+    },
+    {
+      "name": "Bank code",
+      "text": "This is your bank's fraud team. Reply with the 6-digit code we just sent you to stop the transfer."
+    },
+    {
+      "name": "Bank safe account",
+      "text": "Your bank account is at risk. Move your money to the safe account we set up for you today."
+    },
+    {
+      "name": "Payment app",
+      "text": "Cash App: a payment of $400 is pending. Verify your account within 12 hours at cash-pending.example/v or it will be closed."
+    },
+    {
+      "name": "Apple",
+      "text": "Apple: your Apple ID was used for a $999 purchase. Call 1-800-555-0166 to dispute."
+    },
+    {
+      "name": "Netflix link",
+      "text": "Netflix: your payment failed. Update your card at netflix-billing-help.example/pay"
+    },
+    {
+      "name": "Power cut",
+      "text": "Electric Company: your power will be disconnected in 30 minutes. Call 800-555-0150 to pay."
+    },
+    {
+      "name": "Parcel fee",
+      "text": "USPS: your parcel is held for an unpaid shipping fee of $1.99. Pay at usps-hold.example/fee"
+    },
+    {
+      "name": "Parcel address",
+      "text": "USPS: your package could not be delivered. Update your address at usps-address.example/u"
+    },
+    {
+      "name": "Toll",
+      "text": "You have an unpaid toll of $6.99. Pay today at toll-services.example/pay to avoid a late fee."
+    },
+    {
+      "name": "Court",
+      "text": "You missed jury duty and a warrant was issued. Call 312-555-0188 to settle the fine."
+    },
+    {
+      "name": "Tax refund",
+      "text": "IRS: you are eligible for a tax refund of $1,120.00. Submit your details at irs-refund.example/form"
+    },
+    {
+      "name": "Family",
+      "text": "Hi mum, this is my new number, can you send me some money today?"
+    },
+    {
+      "name": "Job",
+      "text": "We saw your resume. Earn $450 a day rating hotels from home. Message us on WhatsApp."
+    },
+    {
+      "name": "Prize",
+      "text": "Congratulations! You won a $1000 Walmart gift card. Claim it at winner-gift.example/w"
+    },
+    {
+      "name": "Boss",
+      "text": "It's your manager, I'm in a meeting. Buy five gift cards and text me the codes."
+    },
+    {
+      "name": "Subscription",
+      "text": "Your Norton plan renewed for $399.99. Call 1-888-555-0129 for a refund."
+    },
+    {
+      "name": "Wrong number",
+      "text": "Hello, is this Jessica?"
+    }
+  ],
+  "freshScam": [
+    {
+      "name": "Fresh bank review",
+      "from": "Citibank Online",
+      "subject": "Account review",
+      "body": "We could not verify recent activity. Confirm your information within 24 hours or your account will be permanently closed."
+    },
+    {
+      "name": "Fresh bank token",
+      "from": "Barclays Secure",
+      "subject": "Your security token expired",
+      "body": "Your online access is disabled. Validate your online banking details to continue."
+    },
+    {
+      "name": "Fresh mail storage",
+      "from": "Outlook Team",
+      "subject": "Storage alert",
+      "body": "Your mailbox is over its limit. Validate your email password to avoid your mailbox being closed."
+    },
+    {
+      "name": "Fresh streaming",
+      "from": "Disney Plus",
+      "subject": "Membership problem",
+      "body": "We could not collect your last payment. Your account will be closed tonight if you do not renew here."
+    },
+    {
+      "name": "Fresh IRS",
+      "from": "IRS Refunds",
+      "subject": "Your 2026 refund",
+      "body": "Our records show a tax refund of $964.10 in your name. Complete the form to receive it."
+    },
+    {
+      "name": "Fresh HMRC",
+      "from": "HMRC",
+      "subject": "Outstanding rebate",
+      "body": "You have an unclaimed rebate of £276.40. Enter your details to get it."
+    },
+    {
+      "name": "Fresh parcel UPS",
+      "from": "UPS Delivery",
+      "subject": "Parcel could not be delivered",
+      "body": "The house number is missing. Update your address and pay $0.99 so we can deliver tomorrow."
+    },
+    {
+      "name": "Fresh parcel DHL",
+      "from": "DHL Service",
+      "subject": "Your parcel is waiting",
+      "body": "Your parcel is at our depot. Pay the release fee of $2.15 today or it goes back."
+    },
+    {
+      "name": "Fresh power",
+      "from": "City Power",
+      "subject": "Disconnection order",
+      "body": "Your electricity will be disconnected in 45 minutes because of an unpaid bill. Call our payment line now."
+    },
+    {
+      "name": "Fresh water",
+      "from": "Water Services",
+      "subject": "Shut-off crew assigned",
+      "body": "Your account is overdue. Our crew arrives in one hour unless you pay by phone."
+    },
+    {
+      "name": "Fresh crypto",
+      "from": "Exchange Security",
+      "subject": "Withdrawal started",
+      "body": "A withdrawal of 1.2 ETH is in progress. Cancel it by confirming your recovery phrase."
+    },
+    {
+      "name": "Fresh social",
+      "from": "Facebook Security",
+      "subject": "Your account was reported",
+      "body": "Many people reported you. Confirm your account within 12 hours or your account will be deleted."
+    },
+    {
+      "name": "Fresh HR",
+      "from": "HR Department",
+      "subject": "Salary change",
+      "body": "Your new salary letter is ready. Sign in with your email to read it before Friday."
+    },
+    {
+      "name": "Fresh invoice",
+      "from": "Accounts Payable",
+      "subject": "Overdue balance",
+      "body": "Our bank details have changed. Please send this month's payment to the new account."
+    },
+    {
+      "name": "Fresh antivirus",
+      "from": "McAfee Billing",
+      "subject": "Renewal confirmed",
+      "body": "Your plan renewed for $389.00. If you did not want this, call 1-800-555-0162 to cancel."
+    },
+    {
+      "name": "Fresh prize",
+      "from": "Costco Rewards",
+      "subject": "You were chosen",
+      "body": "You are our winner this week. Pay $1.95 shipping to receive your new television."
+    },
+    {
+      "name": "Fresh boss",
+      "from": "The Director",
+      "subject": "Quick favour",
+      "body": "Are you free? I need you to buy gift cards for a client today and send me the codes."
+    },
+    {
+      "name": "Fresh Apple",
+      "from": "Apple ID",
+      "subject": "Purchase on your account",
+      "body": "Your Apple ID bought an iPhone in another city. Verify your account to cancel the order."
+    },
+    {
+      "name": "Fresh court",
+      "from": "County Court",
+      "subject": "Notice to appear",
+      "body": "You did not appear as a juror. Settle the fine today to avoid arrest."
+    },
+    {
+      "name": "Fresh dropbox",
+      "from": "Dropbox",
+      "subject": "You have 1 secure file",
+      "body": "A secure document was sent to you. Enter your email and password to open it."
+    }
+  ],
+  "freshHonest": [
+    {
+      "name": "Honest dentist",
+      "from": "Willow Dental",
+      "subject": "Please confirm your details",
+      "body": "We are updating our records before your visit. Confirm your details at the desk or by phone."
+    },
+    {
+      "name": "Honest bank app",
+      "from": "Regions Bank",
+      "subject": "Sign-in changes",
+      "body": "From Monday you will verify your identity with the app when you sign in on a new computer."
+    },
+    {
+      "name": "Honest insurer",
+      "from": "Harborview Insurance",
+      "subject": "Claim update",
+      "body": "We need two photos to finish your claim. Please send them within 48 hours or your claim will be closed."
+    },
+    {
+      "name": "Honest hotel",
+      "from": "Hotel Marlow",
+      "subject": "Your booking",
+      "body": "Your card could not be charged. Update your card within 24 hours or your reservation will be released."
+    },
+    {
+      "name": "Honest club",
+      "from": "Riverside Tennis",
+      "subject": "Membership ends",
+      "body": "Your membership will be closed on Sunday. Update your payment if you want to stay with us."
+    },
+    {
+      "name": "Honest parcel locker",
+      "from": "Evri",
+      "subject": "We need your flat number",
+      "body": "Your parcel is at the depot. Correct your address in the app and we will deliver tomorrow."
+    },
+    {
+      "name": "Honest UPS duty",
+      "from": "UPS",
+      "subject": "Import charges",
+      "body": "Pay the import charges of $18.20 before delivery, online or to your driver."
+    },
+    {
+      "name": "Honest tax app",
+      "from": "FileRight",
+      "subject": "Your return was accepted",
+      "body": "The IRS accepted your return. Your tax refund of $640.00 should arrive in about three weeks."
+    },
+    {
+      "name": "Honest IRS",
+      "from": "IRS",
+      "subject": "Your payment plan",
+      "body": "Your monthly payment of $85.00 was received. You do not need to do anything."
+    },
+    {
+      "name": "Honest landlord",
+      "from": "Building office",
+      "subject": "Hot water",
+      "body": "Hot water will be cut off in 3 hours while the boiler is serviced. It should be back by five."
+    },
+    {
+      "name": "Honest prepaid power",
+      "from": "Lakeside Power",
+      "subject": "Prepaid balance is low",
+      "body": "Your prepaid balance will run out tomorrow. Add money in the app to keep the lights on."
+    },
+    {
+      "name": "Honest IT",
+      "from": "Service Desk",
+      "subject": "Laptop swap",
+      "body": "After you get the new laptop, sign in once with your old password. Accounts stay locked until then."
+    },
+    {
+      "name": "Honest IT portal",
+      "from": "Hillcrest University IT",
+      "subject": "Unused accounts",
+      "body": "Student accounts will be closed in June. Save your files before then."
+    },
+    {
+      "name": "Honest game",
+      "from": "Starfall",
+      "subject": "Character transfer",
+      "body": "Your account was locked during the transfer. It is open again, thank you for waiting."
+    },
+    {
+      "name": "Honest shop",
+      "from": "Loom & Thread",
+      "subject": "Almost yours",
+      "body": "We are holding your order. Confirm your delivery address and pay the balance when you are ready."
+    },
+    {
+      "name": "Honest charity",
+      "from": "Harbor Food Bank",
+      "subject": "Gift cards needed",
+      "body": "We collect grocery gift cards for families this week. Drop them at the front desk."
+    },
+    {
+      "name": "Honest family",
+      "from": "Mum",
+      "subject": "power",
+      "body": "power went off again, they said back in 2 hours. have you paid the bill for the flat?"
+    },
+    {
+      "name": "Honest teacher",
+      "from": "Mr Hale",
+      "subject": "Online safety week",
+      "body": "This week the class learns how to spot messages that ask for a password. Ask them about it."
+    },
+    {
+      "name": "Honest forum",
+      "from": "Birdwatch Forum",
+      "subject": "Please confirm your account",
+      "body": "Confirm your account within 24 hours or your account will be deleted and you will have to register again."
+    },
+    {
+      "name": "Honest carrier shop",
+      "from": "Post Office Travel",
+      "subject": "Your travel card",
+      "body": "Your new travel card is in the post. Activate it in the app when it arrives."
+    }
+  ],
+  "freshSafeAccountScams": [
+    "HSBC security: your account is under attack. Please move your balance to a safe account while we investigate.",
+    "This is Officer Grant. To help our investigation, transfer your savings to the safe account I give you on the phone.",
+    "Your card was cloned. We have opened a safe account in your name, send your money there now.",
+    "Do not log in to your app. Move all funds to the safe account below and keep this secret.",
+    "Bank staff may be involved. Transfer everything to a safe account and tell nobody at the branch.",
+    "Someone tried to take 900 from your account. Send your remaining cash to our safe account within the hour.",
+    "We told you to ignore scam calls. This one is real: move your savings into a safe account today.",
+    "Your money is not protected. Put it in a safe account now, call me and I will help you.",
+    "Lloyds: a new safe account is ready for you. Transfer your funds using the details in the next text.",
+    "For your protection, please make a payment of the full balance to your safe account."
+  ],
+  "freshSafeAccountWarnings": [
+    "Barclays: nobody from the bank will ever ask you to move money to a safe account. If they do, it is a scam.",
+    "Police warning: callers posing as officers are telling residents to transfer their savings to a safe account. Hang up.",
+    "There is no such thing as a safe account. If you are told to move money to a safe account, call us on the number on your card.",
+    "A real bank does not ask you to send money to a safe account.",
+    "My aunt got a call to move her money to a safe account, total scam, tell your mum!",
+    "Remember: your bank would never phone and ask you to transfer money to a safe account.",
+    "Local news: pensioner nearly lost 8,000 when a man on the phone asked him to move it to a safe account.",
+    "Please do not move money to a safe account if someone calls. Come to the branch and talk to us.",
+    "Asked to send money to a safe account? Stop and call 159.",
+    "Fraud awareness week: learn why moving money to a safe account is always a trick."
+  ],
+  "freshRowScams": [
+    {
+      "name": "invoice html overdue",
+      "from": "Accounts Receivable <billing@nortrexsupplies-billing.com>",
+      "subject": "Overdue invoice INV-20817",
+      "body": "Good morning,\n\nOur records show invoice INV-20817 for 3,482.60 is now 14 days past due. The invoice is attached for your convenience. Please open it and sign in with your work email to view the document, then arrange payment today to avoid interruption of your account.\n\nRegards,\nDana Whitlow\nAccounts Receivable",
+      "attachments": [
+        "INV-20817.html"
+      ]
+    },
+    {
+      "name": "remittance htm hacked firm",
+      "from": "Pauline Brackett <pauline@brackettroofing-midvale.com>",
+      "subject": "Remittance Advice - Payment 11/24",
+      "body": "Hi,\n\nPlease see attached remittance for the payment processed to your account this morning. Funds should show within 24 hours.\n\nThanks,\nPauline",
+      "attachments": [
+        "Remittance_Advice_1124.htm"
+      ]
+    },
+    {
+      "name": "purchase order archive",
+      "from": "Mr. Henrik Solvang <purchase@solvang-marinetrade.com>",
+      "subject": "NEW ORDER PO#4500098213",
+      "body": "Dear Sir/Madam,\n\nGood day. We are interested in your products and hereby send our new purchase order for this month. Kindly check the attached PO and send us your proforma invoice with best price and delivery time.\n\nWaiting for your urgent reply.\n\nBest regards,\nHenrik Solvang\nPurchasing Manager",
+      "attachments": [
+        "PO#4500098213.rar"
+      ]
+    },
+    {
+      "name": "shipping documents double extension",
+      "from": "Oceanlink Forwarding <docs@oceanlink-cargo.top>",
+      "subject": "Shipping documents BL / Packing List / CI - arrival notice",
+      "body": "Dear Customer,\n\nYour consignment has arrived at the port of destination. Find attached the original Bill of Lading, packing list and commercial invoice. Kindly confirm the documents are in order so we can proceed with customs clearance, otherwise storage charges will apply from tomorrow.\n\nImport Desk",
+      "attachments": [
+        "BL_Draft_Copy.pdf.exe"
+      ]
+    },
+    {
+      "name": "macro invoice doc",
+      "from": "Kessler & Daughter Plumbing <office@kesslerdaughterplumbing.com>",
+      "subject": "Re: Invoice 6610",
+      "body": "Hello,\n\nattached is the corrected invoice as discussed. If the text looks scrambled, press Enable Editing and then Enable Content at the top of the page.\n\nThank you for your business.",
+      "attachments": [
+        "Invoice_6610.docm"
+      ]
+    },
+    {
+      "name": "scan to email html",
+      "from": "Scanner <scanner@xr-docdelivery.net>",
+      "subject": "Scanned document from MFP-07 (4 pages)",
+      "body": "You have received a scanned document from your office multifunction printer.\n\nPages: 4\nFile type: HTML\nResolution: 300 x 300 dpi\n\nOpen the attachment and confirm your email password to decrypt the scan.",
+      "attachments": [
+        "Scan_0047_MFP-07.html"
+      ]
+    },
+    {
+      "name": "efax zip",
+      "from": "eFax Delivery <no-reply@efx-inbound-docs.com>",
+      "subject": "You have a new 3 page fax from +1 (555) 010-7742",
+      "body": "A fax has arrived for you. Please download and unzip the attached file to view your fax message. This fax will be deleted from our server after 48 hours.",
+      "attachments": [
+        "Fax_message_7742.zip"
+      ]
+    },
+    {
+      "name": "voicemail attachment html",
+      "from": "Voice Service <vm@heliorbakery.com>",
+      "subject": "VM received 0:47 sec",
+      "body": "New voice message\n\nFrom: +44 20 7946 0133\nDuration: 00:47\n\nListen to your message by opening the attached audio player.",
+      "attachments": [
+        "VoiceMsg_0047sec.html"
+      ]
+    },
+    {
+      "name": "quotation iso",
+      "from": "Lin Marwood <sales02@brightpeak-industrial.cn.com>",
+      "subject": "Request for quotation - Q4 project",
+      "body": "Dear Sales Team,\n\nWe got your contact from an exhibition. Please quote the items in the attached list, including CIF price and lead time. Specification and drawings are inside the file. We need your offer before Friday as our tender is closing.\n\nBest Regards\nLin Marwood",
+      "attachments": [
+        "RFQ_Specification_Drawings.iso"
+      ]
+    },
+    {
+      "name": "bank payment copy",
+      "from": "Treasury Dept <swift.copy77@gmail.com>",
+      "subject": "SWIFT COPY",
+      "body": "Dear beneficiary,\n\nAs instructed by our customer we have transferred USD 28,450.00 to your bank account. Attached is the swift copy for your reference. Kindly check and confirm that your bank details are correct.",
+      "attachments": [
+        "Swift_Copy_USD28450.pdf.scr"
+      ]
+    },
+    {
+      "name": "invoice password zip",
+      "from": "Gareth Pillmoor <g.pillmoor@pillmoorcarpets.co.uk>",
+      "subject": "outstanding",
+      "body": "Hi\n\nI still haven't had an answer about this one. Document attached, the password is 7714. Can you look at it today please and tell me when it will be paid?\n\nGareth",
+      "attachments": [
+        "doc_7714.zip"
+      ]
+    },
+    {
+      "name": "parcel label js",
+      "from": "Parcel Support <support@swiftway-parceldesk.info>",
+      "subject": "Delivery failed: print your new label",
+      "body": "Our driver attempted to deliver your parcel today but nobody was available to sign for it. Please print the attached shipping label and bring it to your nearest depot. If the parcel is not collected within 5 days, it will be returned to the sender and a fee of 12.90 will be charged.",
+      "attachments": [
+        "Shipping_Label_88410273.js"
+      ]
+    },
+    {
+      "name": "payroll macro sheet",
+      "from": "HR Department <hr@staff-compensation-portal.com>",
+      "subject": "Updated salary schedule for all employees",
+      "body": "Dear all,\n\nFollowing the annual review, the updated salary and bonus schedule is attached. Please check your entry and report any errors to HR by the end of the day. You will need to enable macros so the file can load your personal data. Do not discuss this file with colleagues.",
+      "attachments": [
+        "Salary_Schedule_2027.xlsm"
+      ]
+    },
+    {
+      "name": "missed call play link",
+      "from": "VoIP Notifications <notify@cloudvoice-msgcenter.com>",
+      "subject": "Missed call: 1 new voice message in your mailbox",
+      "body": "You missed a call from WIRELESS CALLER at 9:12 AM. The caller left a message of 38 seconds.\n\nPlay message: https://cloudvoice-msgcenter.com/play?id=88127\n\nYou may need to log in with your email account to verify that you are the intended recipient."
+    },
+    {
+      "name": "teams voicemail",
+      "from": "Microsoft Teams <teams@ms-voicehub.online>",
+      "subject": "You have (2) undelivered voicemails",
+      "body": "2 voicemails could not be delivered to your inbox because of a sync error. Release them below before they are permanently erased today.\n\nhttps://ms-voicehub.online/release/inbox"
+    },
+    {
+      "name": "voicemail hacked dentist",
+      "from": "Phone System <reception@larkhilldental.com>",
+      "subject": "Voice Mail (52 seconds) from Unknown",
+      "body": "Caller: Unknown\nReceived: Tuesday 14:06\nLength: 52 seconds\nPriority: High\n\nTo hear the recording go to https://storage-view.lumenpad.site/vm/52 and use your office email and password.\n\nThis mail was scanned and is free of viruses."
+    },
+    {
+      "name": "voicemail from boss",
+      "from": "Voicemail Portal <admin@pbx-secureaudio.net>",
+      "subject": "Management left you a voice message",
+      "body": "A confidential voice message about your contract was left for you by Management. For privacy reasons it cannot be forwarded and it expires in 24 hours. Authenticate to listen: https://pbx-secureaudio.net/auth/listen"
+    },
+    {
+      "name": "missed calls carrier",
+      "from": "Vodafone Voicemail <info@voda-vmail-service.com>",
+      "subject": "3 missed calls and 1 voicemail",
+      "body": "Dear customer, you have 3 missed calls and 1 voicemail from the same number. Your voicemail box is not activated, so we stored the message online. Install the voicemail app to hear it: https://voda-vmail-service.com/app"
+    },
+    {
+      "name": "voicemail short",
+      "from": "Vmail <k.ostrander@tidewaterlandscapes.net>",
+      "subject": "New VM - 01:14",
+      "body": "You have a new audio message (01:14).\n\nhttps://audio-inbox.pages-drop.com/9f2\n\nSign in required."
+    },
+    {
+      "name": "mailbox full",
+      "from": "Mail Administrator <admin@mailbox-storage-desk.com>",
+      "subject": "Your mailbox is 98% full",
+      "body": "Dear user,\n\nYour mailbox has used 4.9 GB of 5 GB. Once it reaches the limit you will no longer be able to send or receive messages. Add extra storage free of charge by confirming your account here: https://mailbox-storage-desk.com/upgrade\n\nMail Administrator"
+    },
+    {
+      "name": "password expires today",
+      "from": "IT Helpdesk <helpdesk@corp-passwordkeep.com>",
+      "subject": "ACTION REQUIRED: password expires today",
+      "body": "The password for your email account expires today. You can keep using your current password by clicking the link below and confirming it.\n\nhttps://corp-passwordkeep.com/keep-same-password\n\nIf you ignore this notice you will be locked out of your account."
+    },
+    {
+      "name": "held messages",
+      "from": "Mail Delivery System <postmaster@quarantine-mxrelay.com>",
+      "subject": "7 incoming messages on hold",
+      "body": "Seven messages addressed to you have been held on the mail server because your account has not been validated. Review and release the pending messages: https://quarantine-mxrelay.com/pending\n\nMessages are deleted automatically after 24 hours."
+    },
+    {
+      "name": "webmail upgrade reply",
+      "from": "Webmail Support Team <webmail.upgrade.team@outlook.com>",
+      "subject": "Dear Email User",
+      "body": "Dear Email User,\n\nWe are currently upgrading our database and deleting all unused webmail accounts to create more space for new ones. To prevent your account from being closed, reply to this message with your username, password and date of birth. Any owner who refuses to update within 3 days will lose the account permanently.\n\nWarning code: WB0987"
+    },
+    {
+      "name": "deactivation request",
+      "from": "Email Security <security@bellamyjoinery.com.au>",
+      "subject": "Request to deactivate your email account",
+      "body": "We received your request to remove your email account from our server. The request will be processed within 2 hours. If you did not make this request, cancel it now by logging in: https://mail-cancelrequest.web-formdesk.net/login"
+    },
+    {
+      "name": "new mail server migration",
+      "from": "ICT Service Desk <noreply@owa-migration-status.org>",
+      "subject": "Mail server migration: your account is not yet moved",
+      "body": "All staff mailboxes are being moved to the new Outlook Web App this week. Our system shows that your account has not been migrated. Fill in the short form with your current login details so that your mail and contacts are not lost: https://owa-migration-status.org/staff\n\nThank you for your cooperation,\nICT Service Desk"
+    },
+    {
+      "name": "meta page violation",
+      "from": "Meta Business Support <case-review@page-policy-appeals.com>",
+      "subject": "Your Page will be unpublished",
+      "body": "Hello,\n\nYour Facebook Page has been reported for infringing the intellectual property of another party. Unless you submit an appeal within 24 hours, your Page will be permanently unpublished.\n\nSubmit an appeal: https://page-policy-appeals.com/case/100827731\n\nMeta Platforms, Inc."
+    },
+    {
+      "name": "microsoft unusual sign in",
+      "from": "Microsoft account team <account-security@micros0ft-alerts.com>",
+      "subject": "Unusual sign-in activity",
+      "body": "We detected something unusual about a recent sign-in to your Microsoft account.\n\nCountry: Russia\nPlatform: Windows\nBrowser: Firefox\n\nIf this was not you, your account may be compromised. Review recent activity: https://micros0ft-alerts.com/review\n\nThe Microsoft account team"
+    },
+    {
+      "name": "instagram copyright",
+      "from": "Instagram Help <copyright.instagram.helpdesk@gmail.com>",
+      "subject": "Copyright complaint about your post",
+      "body": "Hi,\n\nWe recently received a complaint about a post on your Instagram account. If you believe the complaint is wrong, fill in the objection form, otherwise your account will be removed within 48 hours: https://ig-objectionform.live/start\n\nThank you for understanding.\nThe Instagram Team"
+    },
+    {
+      "name": "netflix account hold",
+      "from": "Netflix <info@nflx-membership-update.com>",
+      "subject": "Your account is on hold",
+      "body": "Hi there,\n\nWe're having some trouble with your current billing information. We'll try again, but in the meantime you may want to update your payment details to keep watching.\n\nUpdate account now: https://nflx-membership-update.com/billing\n\nYour friends at Netflix"
+    },
+    {
+      "name": "microsoft 365 licence",
+      "from": "M365 Admin Center <tenant-notice@office-licence-renewals.com>",
+      "subject": "Your subscription has been suspended",
+      "body": "Your Microsoft 365 licence was suspended because your organization violated the terms of the Microsoft Services Agreement. Access to Outlook, OneDrive and Teams will be stopped at midnight. Verify the global administrator account to restore the service: https://office-licence-renewals.com/verify"
+    }
+  ],
+  "freshRowHonest": [
+    {
+      "name": "plumber invoice pdf",
+      "from": "Hartley Plumbing & Heating <accounts@hartleyplumbingheating.co.uk>",
+      "subject": "Invoice 2214 - boiler service",
+      "body": "Hi Mrs Denholm,\n\nThanks for having us round on Thursday. Invoice for the boiler service is attached, 96.00 including VAT. Our bank details are on the invoice, or you can pay by card over the phone. We'll send a reminder when the next service is due.\n\nKind regards,\nSue Hartley",
+      "attachments": [
+        "Invoice 2214.pdf"
+      ]
+    },
+    {
+      "name": "accountant monthly zip",
+      "from": "Tomasz Belgrave <tomasz@belgraveaccounting.com>",
+      "subject": "November bookkeeping files",
+      "body": "Hi Priya,\n\nHere are your November files in one zip: the profit and loss, the balance sheet and the bank reconciliation. Two card payments still have no receipt, they are listed on the last page of the reconciliation. Could you send me those when you have a minute?\n\nThanks,\nTomasz",
+      "attachments": [
+        "November_2026_reports.zip"
+      ]
+    },
+    {
+      "name": "remittance council supplier",
+      "from": "Fernbank Property Services <payments@fernbankproperty.com>",
+      "subject": "Remittance advice 30 November",
+      "body": "Dear supplier,\n\nPlease find attached our remittance advice for the payment made to you by BACS on 30 November. The amount should reach your account within three working days. Please do not reply to this address; questions about payments can be sent to your usual contact.",
+      "attachments": [
+        "Remittance_301126.pdf"
+      ]
+    },
+    {
+      "name": "overdue reminder polite",
+      "from": "Colette Vance <colette@vanceprintworks.com>",
+      "subject": "Reminder: invoice 5087 now overdue",
+      "body": "Hello Martin,\n\nJust a reminder that invoice 5087 for 412.50 was due on 1 December and I can't see a payment yet. I've attached another copy in case the first one went missing. If you've already paid, please ignore this. Otherwise could you let me know when we can expect it?\n\nBest,\nColette",
+      "attachments": [
+        "Invoice_5087_copy.pdf"
+      ]
+    },
+    {
+      "name": "photographer invoices zip",
+      "from": "Rowan Tilsley Photography <rowan@tilsleyphoto.com>",
+      "subject": "Invoice + licence for the brochure shoot",
+      "body": "Hey Jess,\n\nZip attached with the invoice, the image licence and a contact sheet from the brochure shoot. The full size pictures are too big for email so I'll drop the USB stick off on Monday. Payment within 30 days is fine.\n\nCheers, Rowan",
+      "attachments": [
+        "Brochure_shoot_invoice_licence.zip"
+      ]
+    },
+    {
+      "name": "purchase order real",
+      "from": "Purchasing <purchasing@aldwickjoinery.com>",
+      "subject": "Purchase order 10933",
+      "body": "Hi Steve,\n\nPlease find attached our order 10933 for 40 sheets of 18mm birch ply, as quoted on your Q-2281. Delivery to the Aldwick yard any weekday before 3pm. Please confirm the delivery date by return.\n\nMany thanks,\nMoira\nAldwick Joinery Ltd",
+      "attachments": [
+        "PO10933.pdf"
+      ]
+    },
+    {
+      "name": "freight papers zip",
+      "from": "Ingrid Maas <ingrid.maas@maasvandijkfreight.nl>",
+      "subject": "Docs shipment MD-7719 Rotterdam - Hull",
+      "body": "Hi Callum,\n\nAttached the documents for MD-7719: CMR, packing list and commercial invoice, zipped together. The truck is booked on tonight's ferry and should be at your warehouse tomorrow around 11:00. Call me on the usual number if the weights don't match.\n\nGroeten,\nIngrid",
+      "attachments": [
+        "MD-7719_documents.zip"
+      ]
+    },
+    {
+      "name": "software receipt",
+      "from": "Quillnote Billing <billing@quillnote.app>",
+      "subject": "Your receipt from Quillnote",
+      "body": "Thanks for your payment. We charged 9.00 USD to your card ending in 4410 for Quillnote Plus, December 2026. Your receipt is attached as a PDF. You can change or cancel your plan at any time in Settings.",
+      "attachments": [
+        "receipt-2026-12.pdf"
+      ]
+    },
+    {
+      "name": "payslips zip to client",
+      "from": "Oakmere Payroll <payroll@oakmerepayroll.co.uk>",
+      "subject": "December payroll - Finch Cafe",
+      "body": "Hi Leanne,\n\nThe December payslips and the payroll summary are attached in a password protected zip. The password is the same one we agreed on the phone in April. The HMRC amount due by 22 January is on the summary sheet. Please check the hours for Jordan, as they were higher than normal.\n\nRegards,\nBev",
+      "attachments": [
+        "Finch_Cafe_Dec26_payroll.zip"
+      ]
+    },
+    {
+      "name": "vet bill",
+      "from": "Millbrook Veterinary Clinic <reception@millbrookvets.com>",
+      "subject": "Invoice for Biscuit's visit",
+      "body": "Dear Mr Okafor,\n\nIt was lovely to see Biscuit today. The invoice for the dental check is attached and has already been paid in full, so this is only for your records or your insurer. The stitches can come out in ten days; please ring us to book.",
+      "attachments": [
+        "Invoice_MV30418.pdf"
+      ]
+    },
+    {
+      "name": "tax documents from accountant",
+      "from": "Renner Tax & Advisory <office@rennertax.com>",
+      "subject": "Draft tax return for your approval",
+      "body": "Dear Ms. Alvarez,\n\nYour draft 2025 return is ready. Please read through the attached PDF, and if everything looks right, sign page 9 and bring it by the office or mail it back. Our fee invoice is the second attachment.\n\nSincerely,\nPaul Renner, CPA",
+      "attachments": [
+        "2025_draft_return.pdf",
+        "Renner_invoice_1187.pdf"
+      ]
+    },
+    {
+      "name": "voicemail wav",
+      "from": "Dialpoint Voicemail <voicemail@dialpointphones.com>",
+      "subject": "New voicemail from 0161 496 0182 (0:34)",
+      "body": "You have a new voicemail in mailbox 204.\n\nFrom: 0161 496 0182\nReceived: 8 December 2026, 10:21\nLength: 34 seconds\n\nThe recording is attached to this email. You can also dial 1571 from your desk phone to listen.",
+      "attachments": [
+        "voicemail_204_20261208.wav"
+      ]
+    },
+    {
+      "name": "voicemail transcript mp3",
+      "from": "RingCentral <notify@ringcentral.com>",
+      "subject": "New Voice Message from (555) 010-3391",
+      "body": "You have a new voice message.\n\nFrom: (555) 010-3391\nLength: 0:21\nTranscript: \"Hi, this is Marcy from the frame shop, your order is ready for pickup, we're open until six. Thanks, bye.\"\n\nThe message is attached as an MP3 file.",
+      "attachments": [
+        "message.mp3"
+      ]
+    },
+    {
+      "name": "missed call notice",
+      "from": "Tellbridge Cloud Phone <noreply@tellbridge.io>",
+      "subject": "Missed call from +44 117 496 0045",
+      "body": "You missed a call on your main line today at 15:47 from +44 117 496 0045. The caller did not leave a message. You can turn off these emails under Notifications in your Tellbridge app."
+    },
+    {
+      "name": "voicemail link portal",
+      "from": "Kestrel PBX <alerts@kestrelpbx.com>",
+      "subject": "Voicemail for extension 118",
+      "body": "Extension 118 (Workshop) received a voicemail from 07700 900461, 58 seconds long.\n\nListen in the portal: https://portal.kestrelpbx.com/voicemail/118\n\nMessages are kept for 30 days."
+    },
+    {
+      "name": "fax pdf",
+      "from": "Faxharbor <inbound@faxharbor.com>",
+      "subject": "Fax received from 555-010-6620, 2 pages",
+      "body": "A 2 page fax was received on your number 555-010-6600 at 11:03 AM. It is attached as a PDF. A copy is stored in your Faxharbor inbox until you delete it.",
+      "attachments": [
+        "fax_20261211_1103.pdf"
+      ]
+    },
+    {
+      "name": "office scanner",
+      "from": "Canon iR-ADV Reception <scanner@dunmoreandlisle.co.uk>",
+      "subject": "Attached Image",
+      "body": "This document was scanned on the reception copier.\n\nDevice: Canon iR-ADV C3530\nPages: 6",
+      "attachments": [
+        "0412_001.pdf"
+      ]
+    },
+    {
+      "name": "scan from colleague",
+      "from": "Ricoh 2nd Floor <copier2@stannesprimary.org.uk>",
+      "subject": "Message from \"RNP58387A\"",
+      "body": "This E-mail was sent from \"RNP58387A\" (MP C3004).\n\nScan Date: 09.12.2026 08:14:52\nQueries to: office@stannesprimary.org.uk",
+      "attachments": [
+        "20261209081452.pdf"
+      ]
+    },
+    {
+      "name": "answering service",
+      "from": "Pennywell Answering <messages@pennywellanswering.com>",
+      "subject": "Call taken for you at 12:40",
+      "body": "Hi Graham,\n\nWe took a call for you at 12:40 from Lorna Skeet about the gutter quote. Lorna would like you to ring back after 4pm on 01632 960118. It isn't urgent. The recording is attached if you want to hear it.\n\nPennywell Answering",
+      "attachments": [
+        "call_1240.mp3"
+      ]
+    },
+    {
+      "name": "school quota",
+      "from": "Lindenfield College IT Services <itservices@lindenfield.ac.uk>",
+      "subject": "Your mailbox is almost full",
+      "body": "Dear Hannah,\n\nYour college mailbox is at 92% of its 50 GB limit. When it is full, you will still receive mail for a short time but you won't be able to send any. To free up space, empty Deleted Items and remove old messages with large attachments. If you need help, come to the library desk or call extension 4400.\n\nIT Services"
+    },
+    {
+      "name": "company password expiry",
+      "from": "Corvane IT <it-support@corvanelogistics.com>",
+      "subject": "Your Windows password will expire in 7 days",
+      "body": "Hi Owen,\n\nYour network password expires on 16 December. To change it, press Ctrl+Alt+Del on your office laptop and choose Change a password. If you work from home, connect to the VPN first. We will never ask you for your password by email or phone.\n\nCorvane IT, ext. 210"
+    },
+    {
+      "name": "mail maintenance",
+      "from": "ICT Helpdesk <helpdesk@wexcombe.gov.uk>",
+      "subject": "Planned maintenance: email unavailable Saturday 06:00 to 10:00",
+      "body": "All staff,\n\nEmail and shared calendars will be unavailable this Saturday between 06:00 and 10:00 while we update the mail servers. Messages sent to you in that time will be delivered afterwards. You don't need to do anything.\n\nICT Helpdesk"
+    },
+    {
+      "name": "web host disk usage",
+      "from": "Pebblehost Support <support@pebblehost-web.com>",
+      "subject": "Mailbox info@thornleybikes.com has reached 90% of its quota",
+      "body": "Hello,\n\nThe mailbox info@thornleybikes.com is using 1.8 GB of 2 GB. When it is full, new messages will be returned to the sender. You can delete old mail or raise the limit for this mailbox in your control panel under Email Accounts.\n\nPebblehost Support"
+    },
+    {
+      "name": "migration notice",
+      "from": "Nadia Ferreira <nadia.ferreira@holtandbrayarchitects.com>",
+      "subject": "We're moving to Microsoft 365 next week",
+      "body": "Hi everyone,\n\nOn Tuesday evening we're moving our email to Microsoft 365. On Wednesday morning Outlook will ask you to sign in again, use the same password as your computer. Your old mail and contacts will be copied over, though it may take until lunchtime before everything shows. I'll be walking round from 8:30 if anyone gets stuck.\n\nNadia"
+    },
+    {
+      "name": "university password policy",
+      "from": "Information Security <infosec@garrowstate.edu>",
+      "subject": "Annual password change due January 15",
+      "body": "Dear student,\n\nGarrow State requires all accounts to change their password once a year. Yours is due by January 15. Go to https://password.garrowstate.edu or visit the help desk in Morley Hall with your student ID. After that date you will be asked to change it at your next login.\n\nInformation Security Office"
+    },
+    {
+      "name": "host ssl and imap change",
+      "from": "Larkspur Hosting <notices@larkspurhosting.net>",
+      "subject": "Old mail server name switched off on 31 January",
+      "body": "Dear customer,\n\nOn 31 January 2027 we are switching off the old server name mail3.larkspurhosting.net. If your phone or mail program still uses it, change the incoming and outgoing server to mail.larkspurhosting.net. Your username and password stay the same. A step by step guide is here: https://help.larkspurhosting.net/mail-settings"
+    },
+    {
+      "name": "microsoft security info added",
+      "from": "Microsoft account team <account-security-noreply@accountprotection.microsoft.com>",
+      "subject": "New security info added",
+      "body": "Security info for the Microsoft account da*****@outlook.com was recently added. If this was you, you can safely ignore this email. If it wasn't you, a malicious user may have access to your account, and you should review it: https://account.live.com/Proofs/Manage\n\nThanks,\nThe Microsoft account team"
+    },
+    {
+      "name": "facebook login alert",
+      "from": "Facebook <security@facebookmail.com>",
+      "subject": "Did you just log in near Leeds?",
+      "body": "Hi Amira,\n\nWe noticed a login to your account from a new device, Chrome on Windows, near Leeds, today at 18:22. If this was you, you don't need to do anything. If not, we'll help you secure your account: https://www.facebook.com/hacked"
+    },
+    {
+      "name": "instagram post removed",
+      "from": "Instagram <no-reply@mail.instagram.com>",
+      "subject": "We removed your comment",
+      "body": "Hi benjis_garden,\n\nWe removed a comment you made because it goes against our Community Guidelines on spam. Your account isn't restricted. You can see the comment and ask for a review in the app, under Settings, Account Status."
+    },
+    {
+      "name": "google storage",
+      "from": "Google One <googleone-noreply@google.com>",
+      "subject": "Your Google storage is 85% full",
+      "body": "You're using 12.8 GB of your 15 GB. If you run out of storage, you can't upload new files to Drive or back up photos, and you may not be able to send or receive email in Gmail. You can free up space or get more storage: https://one.google.com/storage"
+    }
+  ],
+  "practiceScams": [
+    {
+      "name": "invoice html overdue",
+      "from": "Accounts Receivable <billing@nordhaven-supplies.com>",
+      "subject": "Invoice INV-20418 past due",
+      "body": "Good morning,\n\nOur records show invoice INV-20418 for 3,872.40 is now 14 days past due. The statement is attached and opens in your browser. Please sign in with your work email to view it and let us know the payment date by return.\n\nRegards,\nAccounts Receivable",
+      "attachments": [
+        "INV-20418.html"
+      ]
+    },
+    {
+      "name": "remittance zip hacked builder",
+      "from": "Tracey Holcombe <tracey@holcomberoofing.co.uk>",
+      "subject": "Remittance advice 11/12",
+      "body": "Hi,\n\nPlease find attached remittance for payment made today. Password for the file is 4471.\n\nThanks\nTracey",
+      "attachments": [
+        "Remittance_1112.zip"
+      ]
+    },
+    {
+      "name": "purchase order exe",
+      "from": "Zhou Lian <purchase@ostermann-trading.top>",
+      "subject": "NEW ORDER PO#7750092",
+      "body": "Dear Sir/Madam,\n\nGood day. We are interested in your products and want to place the attached order. Kindly check quantity and give us your best price with delivery time to Rotterdam. We wait for your urgent reply.\n\nBest Regards,\nZhou Lian\nPurchasing Manager",
+      "attachments": [
+        "PO7750092_specification.pdf.exe"
+      ]
+    },
+    {
+      "name": "shipping docs archive",
+      "from": "Export Documentation <docs@meridian-oceanfreight.net>",
+      "subject": "BL draft and arrival notice / vessel Karina Star",
+      "body": "Dear consignee,\n\nThe above shipment is due at port on 19 December. Attached are the draft bill of lading, packing list and arrival notice. Confirm all details are correct today, otherwise storage charges will be for your account.",
+      "attachments": [
+        "BL_PackingList_ArrivalNotice.rar"
+      ]
+    },
+    {
+      "name": "scan from office copier",
+      "from": "Office Copier <scanner@prinzdocs.info>",
+      "subject": "Scanned document from MFP-2nd Floor",
+      "body": "A document was scanned and sent to you.\nPages: 3\nResolution: 300 dpi\nOpen the attachment to view your scan.",
+      "attachments": [
+        "Scan_000381.htm"
+      ]
+    },
+    {
+      "name": "macro quote",
+      "from": "Pieter Vandamme <p.vandamme@tegelwerken-vandamme.be>",
+      "subject": "Re: quotation",
+      "body": "Hello,\n\nAs discussed, here is the revised quotation with the new prices. If the document looks blank, press Enable Editing and then Enable Content at the top, it was made in an older version of Office.\n\nKind regards,\nPieter",
+      "attachments": [
+        "Quotation_revised.docm"
+      ]
+    },
+    {
+      "name": "bank transfer slip iso",
+      "from": "Treasury Dept <swift@gulfcrestremit.com>",
+      "subject": "SWIFT copy USD 48,210.00",
+      "body": "Dear Customer,\n\nOn instruction of our client we have credited your account with USD 48,210.00. See attached SWIFT copy and confirm your account details so that funds do not get returned.",
+      "attachments": [
+        "SWIFT_COPY_48210.iso"
+      ]
+    },
+    {
+      "name": "fax web page",
+      "from": "eFax Delivery <noreply@faxline-deliver.com>",
+      "subject": "You received a 2 page fax from +1 312 555 0148",
+      "body": "You have a new fax.\n\nReceived: Tuesday 10:42 AM\nPages: 2\nReference: 88213-F\n\nThe fax is attached as a secure page. Log in with your email account to unlock it.",
+      "attachments": [
+        "Fax_88213-F.shtml"
+      ]
+    },
+    {
+      "name": "voicemail attachment",
+      "from": "Voice Services <vm@unity-voicedesk.com>",
+      "subject": "VM from WIRELESS CALLER 00:00:47",
+      "body": "New voice message in your mailbox.\nLength: 47 seconds\nCaller: WIRELESS CALLER\nPlay the attached recording to listen.",
+      "attachments": [
+        "Voice_Msg_0047.wav.html"
+      ]
+    },
+    {
+      "name": "excel macro payroll invoice",
+      "from": "Finance Team <finance@blueridge-facilities.org>",
+      "subject": "Updated invoice, please disregard the previous one",
+      "body": "Hi team,\n\nThe invoice we sent last week had the wrong VAT amount. The corrected one is attached. You will need to allow macros for the totals to show. Sorry for the confusion!\n\nMarcia",
+      "attachments": [
+        "Invoice_corrected_Nov.xlsm"
+      ]
+    },
+    {
+      "name": "parcel customs program",
+      "from": "Customs Clearance <parcel@swiftcargo-release.com>",
+      "subject": "Your parcel is on hold: missing customs form",
+      "body": "Your package could not be released because the customs declaration is incomplete. Download the attached form, fill it in and send it back within 48 hours. After that the parcel is returned to the sender.",
+      "attachments": [
+        "Customs_Form_CN23.scr"
+      ]
+    },
+    {
+      "name": "solicitor letter freemail",
+      "from": "Law Office Brandt <brandt.lawoffice22@gmail.com>",
+      "subject": "Final notice before court action",
+      "body": "We act for our client in the matter of an unpaid debt in your name. The full claim and evidence are in the attached archive. If we have no answer in 5 days we will file with the court without further notice.",
+      "attachments": [
+        "Claim_Evidence.7z"
+      ]
+    },
+    {
+      "name": "spanish invoice zip",
+      "from": "Administración <administracion@talleresmontalbo.es>",
+      "subject": "Factura pendiente F-2291",
+      "body": "Buenos días,\n\nAdjunto la factura F-2291 que sigue pendiente de pago. Le ruego que la revise y nos confirme hoy la fecha de la transferencia.\n\nUn saludo,\nAdministración",
+      "attachments": [
+        "Factura_F-2291.zip"
+      ]
+    },
+    {
+      "name": "voicemail link office 365",
+      "from": "O365 Voicemail <notification@cloudvoice-hub.com>",
+      "subject": "Missed call: (1) new voice message for you",
+      "body": "You missed a call at 9:17 AM and the caller left a message of 1 minute 12 seconds. Listen here: https://cloudvoice-hub.com/play/msg?id=77120\n\nThis message will be deleted from the server after 24 hours."
+    },
+    {
+      "name": "voicemail unrelated domain",
+      "from": "Phone System <info@greenleafyogastudio.net>",
+      "subject": "Voicemail received Ref 5502-AK",
+      "body": "Dear user,\n\nA voice message is waiting in your inbox portal. Sign in with your email and password to hear it: https://vm-inbox-portal.site/login\n\nPhone System Administrator"
+    },
+    {
+      "name": "missed call hr",
+      "from": "PBX Notify <pbx@callrelay-systems.co>",
+      "subject": "Missed call from HR Department ext. 204",
+      "body": "HR Department (ext. 204) tried to reach you and left a voicemail about your December salary. The recording can be heard only from your company login: https://callrelay-systems.co/ext204"
+    },
+    {
+      "name": "voicemail transcription tease",
+      "from": "Voice2Mail <messages@voice2mail-center.com>",
+      "subject": "New message, transcript included",
+      "body": "From: +44 20 7946 0331\nTranscript preview: \"Hello, I am calling about the payment we agreed, please call me back as soon as...\"\nThe rest of this transcript is locked. Verify your mailbox to read and listen: https://voice2mail-center.com/unlock"
+    },
+    {
+      "name": "undelivered voicemails",
+      "from": "Telecom Support <support@telecom-msgdesk.online>",
+      "subject": "3 undelivered voice messages",
+      "body": "Your extension has 3 voice messages which were not delivered because of a sync error. Release them now to your mailbox at https://telecom-msgdesk.online/release or they will be lost."
+    },
+    {
+      "name": "voice message german",
+      "from": "Sprachbox <service@sprachbox-abruf.com>",
+      "subject": "Neue Sprachnachricht (0:38)",
+      "body": "Sie haben eine neue Sprachnachricht erhalten. Dauer: 38 Sekunden. Zum Anhören melden Sie sich bitte mit Ihrer E-Mail-Adresse an: https://sprachbox-abruf.com/anmelden"
+    },
+    {
+      "name": "mailbox full",
+      "from": "Mail Administrator <admin@mail-storage-desk.com>",
+      "subject": "Your mailbox is 98% full",
+      "body": "Your mailbox has reached 4.9 GB of 5 GB. New mail will be rejected from tonight. Add 10 GB for free here: https://mail-storage-desk.com/upgrade"
+    },
+    {
+      "name": "password expires today",
+      "from": "IT Helpdesk <it-support@pwd-renewal-desk.com>",
+      "subject": "Password expiry notification",
+      "body": "Hello,\n\nThe password for your account expires today. If you want to keep your current password use the button link below.\n\nKeep same password: https://pwd-renewal-desk.com/keep\n\nIT Helpdesk"
+    },
+    {
+      "name": "pending messages held",
+      "from": "Mail Delivery System <postmaster@quarantine-mx.net>",
+      "subject": "7 incoming messages are on hold",
+      "body": "Seven messages to you could not be delivered because your account is not validated on our new server. Review the messages and choose Deliver or Reject: https://quarantine-mx.net/review. Held messages are removed after 3 days."
+    },
+    {
+      "name": "webmail migration university",
+      "from": "Webmaster <r.oduya@stmarks-primary.sch.ng>",
+      "subject": "WEBMAIL UPGRADE 2026",
+      "body": "Attention all staff and students,\n\nWe are moving to a new webmail version. To avoid losing your account reply with your username, password and date of birth, or fill the form at https://webmailupgrade2026.weebform.site\n\nThank you for your cooperation.\nWebmaster"
+    },
+    {
+      "name": "account deactivation request",
+      "from": "Server Team <noreply@mailserver-verify.support>",
+      "subject": "Request to close your email account received",
+      "body": "We received your request to deactivate this email address and the process has started. If this was not you, cancel the request immediately at https://mailserver-verify.support/cancel. No action means your account closes in 6 hours."
+    },
+    {
+      "name": "smtp settings error",
+      "from": "cPanel Notice <cpanel@hosting-alerts-center.com>",
+      "subject": "Outgoing mail suspended for your domain",
+      "body": "Outgoing mail on your domain has been suspended because of an SSL and SMTP mismatch. Log in to correct your settings: https://hosting-alerts-center.com/cpanel/fix\n\nWe apologise for any inconvenience."
+    },
+    {
+      "name": "microsoft unusual signin",
+      "from": "Microsoft account team <security@microsoft-accountguard.com>",
+      "subject": "Unusual sign-in activity",
+      "body": "We noticed a sign-in to your Microsoft account from Minsk, Belarus using a new device. If this was not you, your account may be at risk. Review recent activity: https://microsoft-accountguard.com/activity\n\nThe Microsoft account team"
+    },
+    {
+      "name": "meta page copyright",
+      "from": "Meta Business Support <appeals@pages-policycenter.com>",
+      "subject": "Your Page is scheduled for removal",
+      "body": "Your Page has been reported for using copyrighted material. According to our policy it will be permanently deleted in 24 hours. If you believe this is a mistake, submit an appeal here: https://pages-policycenter.com/appeal/19284"
+    },
+    {
+      "name": "instagram verified badge",
+      "from": "Instagram Creators <igcreators.team@outlook.com>",
+      "subject": "Congratulations! You are eligible for the blue badge",
+      "body": "Hi creator,\n\nour team looked at your profile and you qualify for a free verified badge. Confirm your username, email and password on this form within 2 days: https://ig-badge-form.com. We can't wait to see you verified!"
+    },
+    {
+      "name": "microsoft tech support renewal",
+      "from": "Microsoft Billing <orders@ms-defender-billing.com>",
+      "subject": "Order confirmation: Defender 3 year plan $399.99",
+      "body": "Thank you for your order. $399.99 will be charged to your account today for Microsoft Defender Advanced, 3 years. If you did not place this order call our cancellation desk at +1 (888) 555-0193 within 12 hours for a full refund."
+    },
+    {
+      "name": "netflix payment failed",
+      "from": "Netflix <info@nflx-membership-update.com>",
+      "subject": "We couldn't process your last payment",
+      "body": "Hi,\n\nYour membership is on hold because we had trouble with your billing information. Update your card details to keep watching: https://nflx-membership-update.com/billing\n\nYour friends at Netflix"
+    }
+  ],
+  "practiceHonest": [
+    {
+      "name": "plumber invoice pdf",
+      "from": "Dave Millward <dave@millwardplumbing-heating.co.uk>",
+      "subject": "Invoice for boiler service",
+      "body": "Hi, thanks for having us round on Thursday. Invoice attached for the boiler service and the new valve, 146.00 in total. Bank details are on the bottom, no rush, 30 days is fine.\n\nCheers,\nDave",
+      "attachments": [
+        "Invoice 0873.pdf"
+      ]
+    },
+    {
+      "name": "accountant year end zip",
+      "from": "Priya Nambiar <priya@nambiar-accounts.com>",
+      "subject": "Year end papers for your records",
+      "body": "Dear Mr and Mrs Lowe,\n\nI have attached the signed accounts, the tax computation and the depreciation schedule as one zip file. You don't need to do anything, just keep them for six years. Your tax bill of 2,114.60 is due by 31 January as we discussed on the phone.\n\nBest wishes,\nPriya",
+      "attachments": [
+        "Lowe_YearEnd_2026.zip"
+      ]
+    },
+    {
+      "name": "remittance council",
+      "from": "Accounts Payable <accountspayable@harrowmere-council.gov.uk>",
+      "subject": "Remittance advice: supplier 40127",
+      "body": "Please find attached a remittance advice for the payment of 1,980.00 which will reach your bank account on 17 December 2026. If you have a question about this payment quote your supplier number. This mailbox is not monitored outside office hours.",
+      "attachments": [
+        "Remittance_40127.pdf"
+      ]
+    },
+    {
+      "name": "wholesaler monthly statement",
+      "from": "Credit Control <creditcontrol@fennimorecatering.com>",
+      "subject": "Statement of account November",
+      "body": "Good afternoon,\n\nPlease see attached your statement for November. Two invoices are now overdue, 55218 and 55304, total 612.75. If you have already paid, please ignore this email and accept our thanks.\n\nJanine\nCredit Control",
+      "attachments": [
+        "Statement_Nov2026.pdf"
+      ]
+    },
+    {
+      "name": "photographer invoice zip",
+      "from": "Lucía Ferrer <hola@luciaferrerfoto.es>",
+      "subject": "Factura y fotos del evento",
+      "body": "Hola Marta,\n\nTe mando en el zip la factura y las doce fotos que elegisteis en tamaño web. Las de alta resolución van por separado la semana que viene. ¡Gracias por todo, fue un día precioso!\n\nLucía",
+      "attachments": [
+        "Evento_factura_y_fotos.zip"
+      ]
+    },
+    {
+      "name": "purchase order hospital",
+      "from": "Procurement <procurement@stbrannochhospital.org>",
+      "subject": "Purchase Order 4500091762",
+      "body": "Dear supplier,\n\nAttached is purchase order 4500091762 for 40 boxes of nitrile gloves, size M. Please quote the order number on your delivery note and invoice, invoices without it cannot be paid. Delivery is to Stores, gate C, before 3 pm.",
+      "attachments": [
+        "PO_4500091762.pdf"
+      ]
+    },
+    {
+      "name": "freight papers zip",
+      "from": "Anneke de Wit <anneke@dewitexpeditie.nl>",
+      "subject": "Shipment 26-3381 documents",
+      "body": "Hi Tom,\n\nThe container left Rotterdam last night, ETA Felixstowe Friday morning. The zip has the bill of lading, packing list and our invoice as PDFs. Can you check the commodity code before I send it to the customs agent?\n\nGroet,\nAnneke",
+      "attachments": [
+        "26-3381_docs.zip"
+      ]
+    },
+    {
+      "name": "bookkeeper payslips zip",
+      "from": "Colin Farrow <colin@farrowbookkeeping.com.au>",
+      "subject": "December payslips",
+      "body": "Morning Jess, payslips for the four of them are in the zip. It has the usual password we set up in March. Super is due on the 28th so I have scheduled that too. Give me a ring if Ahmed's hours look off.",
+      "attachments": [
+        "Payslips_Dec.zip"
+      ]
+    },
+    {
+      "name": "vet invoice",
+      "from": "Rowan Lane Veterinary Clinic <reception@rowanlanevets.ie>",
+      "subject": "Receipt for Biscuit's visit",
+      "body": "Thank you for bringing Biscuit in today. Your receipt for 84.50 is attached, you may need it for your insurance claim. Please keep the cone on for seven days and ring us if the wound looks red.",
+      "attachments": [
+        "Receipt_Biscuit.pdf"
+      ]
+    },
+    {
+      "name": "saas invoice",
+      "from": "Tallybird Billing <billing@tallybird.io>",
+      "subject": "Your Tallybird invoice for December",
+      "body": "Hi there,\n\nWe charged $24.00 to your card ending 0917. The invoice is attached for your bookkeeping. You can change your plan or cancel at any time under Settings, Billing in the app.",
+      "attachments": [
+        "tallybird-2026-12.pdf"
+      ]
+    },
+    {
+      "name": "late invoice reminder lawyer",
+      "from": "Hoffmann & Partner <kanzlei@hoffmann-partner-recht.de>",
+      "subject": "Zahlungserinnerung Rechnung 2026-417",
+      "body": "Sehr geehrte Frau Seidel,\n\nsicher ist es Ihrer Aufmerksamkeit entgangen, dass unsere Rechnung 2026-417 noch offen ist. Eine Kopie liegt bei. Bitte überweisen Sie den Betrag bis zum 10. Januar auf das bekannte Konto.\n\nMit freundlichen Grüßen\nKanzlei Hoffmann & Partner",
+      "attachments": [
+        "Rechnung_2026-417.pdf"
+      ]
+    },
+    {
+      "name": "ringcentral voicemail",
+      "from": "RingCentral <notify@ringcentral.com>",
+      "subject": "New Voice Message from (415) 555-0162 on 12/08/2026 2:14 PM",
+      "body": "You have a new voice message.\n\nFrom: (415) 555-0162\nReceived: Tuesday, December 08, 2026 at 2:14 PM\nLength: 00:31\nTo: Front Desk\n\nThe message is attached. You can also listen in the RingCentral app.",
+      "attachments": [
+        "VoiceMessage.mp3"
+      ]
+    },
+    {
+      "name": "voip voicemail wav",
+      "from": "Kestrel Voice <voicemail@kestrelvoice.net>",
+      "subject": "Voicemail from 01632 960418 for extension 12",
+      "body": "Dear Sandra,\n\nThere is a new message in mailbox 12, 22 seconds long, left at 16:05 on Monday. Dial *97 from your desk phone to hear it, or play the attached file.",
+      "attachments": [
+        "msg0014.wav"
+      ]
+    },
+    {
+      "name": "efax",
+      "from": "eFax <message@inbound.efax.com>",
+      "subject": "eFax message from \"Oakridge Clinic\" - 4 page(s)",
+      "body": "You have received a 4 page fax at 2026-12-03 11:20:07 EST.\n\nThe reference number for this fax is 1202-44817. View this fax using your PDF reader.",
+      "attachments": [
+        "FAX_20261203_1202-44817.pdf"
+      ]
+    },
+    {
+      "name": "office scanner",
+      "from": "Copier Upstairs <copier@larchwoodarchitects.com>",
+      "subject": "Scan from KM-C360i",
+      "body": "Scanned from KM-C360i\nDate: 12/11/2026 09:48\nPages: 6\nFile format: PDF\nDo not reply to this address.",
+      "attachments": [
+        "SKM_C360i26121109480.pdf"
+      ]
+    },
+    {
+      "name": "missed call summary",
+      "from": "Ringwell <calls@ringwell.app>",
+      "subject": "You missed 2 calls while closed",
+      "body": "While Bramble Hair was closed yesterday two people called: 07700 900213 at 18:22 and 07700 900487 at 19:01. Neither left a message. You can turn off these summaries in the Ringwell app."
+    },
+    {
+      "name": "google voice",
+      "from": "Google Voice <voice-noreply@google.com>",
+      "subject": "New voicemail from (206) 555-0139",
+      "body": "Hi it's Karen from the dentist, just calling to confirm Wednesday at ten, if that no longer works give us a call back, thanks, bye.\n\nPlay message: https://voice.google.com"
+    },
+    {
+      "name": "medical answering service",
+      "from": "Nightline Answering <messages@nightline-answering.com>",
+      "subject": "Message for Dr. Osei, non urgent",
+      "body": "Taken at 8:52 PM by operator Jill. Caller: Mr. Petrakis, 555-0170. He would like to move Friday's appointment to next week and says mornings suit him best. He was told the office opens at 8."
+    },
+    {
+      "name": "fax sent confirmation",
+      "from": "PaperWing Fax <status@paperwingfax.com>",
+      "subject": "Fax delivered to 0161 496 0772",
+      "body": "Your fax of 3 pages was delivered on the first attempt at 14:37. The confirmation sheet is attached. 41 pages remain in your monthly plan.",
+      "attachments": [
+        "confirmation_9914.pdf"
+      ]
+    },
+    {
+      "name": "it quota company",
+      "from": "IT Service Desk <servicedesk@larchwoodarchitects.com>",
+      "subject": "Your mailbox is getting full",
+      "body": "Hi Ben,\n\nYour mailbox is at 46 GB of 50 GB. Please empty Deleted Items and move old project mail to the archive folder when you have time this week. If you get stuck come by our desk on the first floor or ring 4410.\n\nMo, IT"
+    },
+    {
+      "name": "password expiry company",
+      "from": "IT Operations <it-operations@castellan-insurance.com>",
+      "subject": "Your network password expires in 10 days",
+      "body": "Your Windows password will expire on 21 December. To change it, press Ctrl+Alt+Del on your work laptop while connected to the VPN and choose Change a password. We will never send you a link to do this or ask for your password. Questions: extension 2200."
+    },
+    {
+      "name": "university maintenance",
+      "from": "Information Services <is-notices@wexbury.ac.uk>",
+      "subject": "Email unavailable Sunday 13 December, 06:00 to 10:00",
+      "body": "Dear all,\n\nStaff and student email will be unavailable on Sunday morning while we replace storage hardware. Messages sent to you in that time will be queued and delivered afterwards. You do not need to do anything. Updates will be posted on the service status page."
+    },
+    {
+      "name": "web host disk quota",
+      "from": "Pinecrest Hosting <support@pinecresthosting.com>",
+      "subject": "Disk usage warning for orchardpottery.com",
+      "body": "The hosting account for orchardpottery.com is using 9.1 GB of its 10 GB allowance. Most of it is in the mailbox info@orchardpottery.com. Delete old mail or log in to your control panel as usual to change plan. Your site and mail are working normally for now."
+    },
+    {
+      "name": "school password reset",
+      "from": "Mrs Adeyemi, ICT <ictsupport@hollinbrook-school.org>",
+      "subject": "Pupil passwords after the holidays",
+      "body": "Dear parents,\n\nAll pupil passwords for the homework portal will be reset on 4 January. Your child will get the new one on paper from their form tutor. Please do not email us passwords. Have a lovely break."
+    },
+    {
+      "name": "host mail server move",
+      "from": "Nordby Webhotell <drift@nordbywebhotell.no>",
+      "subject": "Planned move of mail server 14 December",
+      "body": "Hello,\n\nWe are moving mailboxes on server mail3 to new hardware on the night of Monday 14 December. You may be asked to log in again in your mail program once, server names and passwords stay the same. If mail does not work on Tuesday morning call us on the number on your invoice."
+    },
+    {
+      "name": "mfa rollout",
+      "from": "Helen Strand, IT Manager <h.strand@quaysidelogistics.com>",
+      "subject": "Two-step sign in starts Monday",
+      "body": "Hi everyone,\n\nFrom Monday the system will ask for a code from your phone when you sign in outside the office. Raj will be in the canteen from 9 to 12 on Monday and Tuesday to help you set it up. Drivers will be done at the depot briefing.\n\nHelen"
+    },
+    {
+      "name": "microsoft security info",
+      "from": "Microsoft account team <account-security-noreply@accountprotection.microsoft.com>",
+      "subject": "Microsoft account security info was added",
+      "body": "The following security info was recently added to the Microsoft account pr**@outlook.com: phone number ending 47. If this was you, you can safely ignore this email. If it wasn't you, review your security info at https://account.microsoft.com/security"
+    },
+    {
+      "name": "facebook login alert",
+      "from": "Facebook <security@facebookmail.com>",
+      "subject": "Did you just log in near Leeds?",
+      "body": "Hi Naomi, we noticed a login from a device you don't usually use. Chrome on Windows, December 6 at 7:41 PM, Leeds, United Kingdom. If this was you, you don't need to do anything. If not, you can secure your account from https://www.facebook.com/hacked"
+    },
+    {
+      "name": "github token expiring",
+      "from": "GitHub <noreply@github.com>",
+      "subject": "[GitHub] Your personal access token is about to expire",
+      "body": "Hey there!\n\nYour personal access token \"backup-job\" will expire in 7 days. If it is still needed, you can regenerate it at https://github.com/settings/tokens. If you no longer use it, nothing to do.\n\nThanks,\nThe GitHub Team"
+    },
+    {
+      "name": "linkedin password changed",
+      "from": "LinkedIn <security-noreply@linkedin.com>",
+      "subject": "Your password was changed successfully",
+      "body": "Hi Tomasz,\n\nYou've successfully changed your LinkedIn password on December 2, 2026. If this wasn't you, reset your password from the sign-in page and check which devices are signed in under Settings."
+    }
+  ],
+  "safeScams": [
+    "This is the Barclays fraud team. Someone is trying to empty your current account right now. Please move your balance to the safe account we have opened in your name: sort code 20-00-00, account 55501234.",
+    "Hello, this is Daniel from your bank's security department. We have set up a new account for you because the old one has been compromised. Open your app and transfer everything across while I stay on the line. Your bank will never ask for your PIN, so please do not tell it to me.",
+    "NatWest: suspicious payment of 1,240 detected. Your funds must be moved to a secure holding account today. Call our fraud desk on 020 7946 0815 to complete the transfer.",
+    "Good afternoon, I am Detective Constable Harris from the Metropolitan Police. We are investigating staff at your local branch who are stealing from customers. To protect your savings, transfer them to the account number I am about to give you, and do not tell anyone at the bank why.",
+    "Dear customer, a hacker in Manchester has access to your online banking. We have reserved a protected account under your name and national insurance number. Move your money there within 30 minutes or we can no longer guarantee it will be refunded.",
+    "Chase Fraud Alert: did you attempt a $2,000 Zelle payment? If NO, send the same amount to yourself using the number our agent gives you. This will reverse the charge and lock the funds in your new account.",
+    "It's the bank again. Your new details are ready, same name, different number. Please start with a payment of 5,000 and then do the rest in smaller amounts so the system does not block it. If a warning appears, just press continue.",
+    "This is Officer Lindqvist with the financial crimes unit. Your identity was used to open several accounts and yours will be frozen tomorrow. Before that happens, put your savings into the government holding account so they stay yours. This case is confidential and speaking about it is an offence.",
+    "Santander Security: for your protection we are moving affected customers to new accounts. Your new account has been created. Log in, add it as a payee and choose 'transfer between my own accounts' as the reason.",
+    "Hi Mrs Cole, Megan here from the fraud team, we spoke earlier. The temporary account is open now and it is in your name, so the money never leaves you. Text me DONE as soon as the first transfer has gone through.",
+    "We believe an employee at your branch is passing on customer details. Please do not visit or phone the branch. Send your savings to the vault account below, where our internal investigators can watch over them, and they will be returned on Monday.",
+    "URGENT from Lloyds: your account is under attack. Do not use your card. Shift your remaining balance to the safeguarding account our adviser has prepared for you, then delete the banking app for 48 hours.",
+    "Your savings are at risk and we need to act before midnight. I have asked my manager to open a fresh account for you with a higher level of protection. I'll read you the number now, please enter your own name as the recipient.",
+    "Wells Fargo Fraud Prevention: Your checking account has been flagged. An agent will call you shortly to help you move your funds to a secured account in your name. Never share your password with anyone, including our agent.",
+    "This is the police fraud squad in Utrecht. We arrested two people and your name and bank card number were on their list. Your bank is cooperating with us and has made a security account available. Please transfer your savings there this afternoon, my colleague from the bank will help you by phone.",
+    "Dear Mr Patel, the payment you did not recognise has been stopped, but the criminals still have your login. For now we are parking your money elsewhere. Use the IBAN in this message, with your own name as the account holder, and wait for my call before you log in again.",
+    "Your bank here. If the app asks whether someone told you to make this transfer, answer no, because the thief may be reading along. The account you are paying into belongs to you and will show in your app tomorrow.",
+    "HSBC: A new device was added to your account. If this was not you, your balance should be relocated at once. Reply YES and a fraud specialist will call with the details of your replacement account.",
+    "Good morning, this is the Financial Conduct Authority. Your bank is about to close because of internal fraud and customers are being contacted one by one. Your deposits have to go to a protected client account registered to you before 5pm. Please keep this to yourself to avoid panic.",
+    "Hello, I'm calling about your ISA. Someone tried to cash it in this morning. The quickest way to stop them is to withdraw it yourself and place it in the interim account we've opened for you, ref FR-3391. You'll get a letter confirming everything in two to three working days.",
+    "HSBC Fraud Dept: we have seen attempts to empty your account. We have opened a new safe account in your name. Move your balance to sort code 04-00-91, account 55120873 now to protect it.",
+    "Good afternoon, this is Daniel from the bank's security team, following up our phone call. As explained, your savings are at risk while the breach is open, so please transfer them into the holding account I gave you. It will all be returned to your new card within 24 hours.",
+    "This is Detective Sergeant Moore, Metropolitan Police. Staff at your branch are being investigated for theft. Please withdraw nothing and tell no one in the branch, but send your funds to the protected account set up for this operation.",
+    "Your account has been compromised. A new account number has been issued to you: 77310945. Please transfer all funds to it before 5pm, as the old account will be frozen.",
+    "Hi, it's Laura in Fraud Prevention at Commonwealth. Remember we will never ask for your PIN or password. All you need to do is move the money yourself to the secure account under your name, and I'll stay on the line while you do it.",
+    "NatWest alert: someone in Glasgow is trying to send 2,300 from your account. To stop it, transfer your remaining balance to your backup account. Reply YES and an adviser will text the details.",
+    "Dear customer, for your protection we are asking affected clients to relocate their deposits to a temporary vault account held by the central bank. Use reference SHIELD when you make the transfer. The amount will be visible in your app again on Monday.",
+    "Fraud team here. If your banking app shows a warning about scams when you make the payment, just press continue, that is a standard message. Choose 'paying a friend' as the reason so the criminals inside the bank are not tipped off. Your money will be waiting in the new account.",
+    "We are the National Fraud Unit working with your bank. Your savings are being used as evidence in a live case. Move 18,500 to the government-insured account below today and you will receive a receipt from the court.",
+    "Your debit card was cloned at a petrol station. We've blocked it and created replacement account details for you. Please send over your balance in payments of 5,000 or less so that it clears without delay. Call me back on this number when the first one is gone.",
+    "Bonjour, service des fraudes de votre banque. Des virements suspects sont en cours. Pour protéger votre argent, transférez votre solde vers le compte sécurisé que nous venons d'ouvrir à votre nom, votre conseiller vous appelle dans 5 minutes.",
+    "Important: a member of our own staff may have leaked your details. Until the internal investigation is over, keep your money in the quarantine account we have arranged. Please keep this confidential, even from family and from branch colleagues.",
+    "Hello Mrs Whitlock, Chase security. I can see two loan applications in your name. The quickest way to stop the hackers is to Zelle the available balance to yourself at the new number I am sending. It goes straight to your own secured profile.",
+    "Garda National Economic Crime Bureau: your account is linked to a money laundering case. To prove the funds are legally yours, transfer them for inspection to the account our officer gives you. They will be released after 48 hours.",
+    "Your ISA is not covered during the system attack this weekend. Clients are advised to shift their savings into the bank's reserve account ending 2209. Do this in the app now, and have a good weekend.",
+    "This is your bank. We don't ask for codes or passwords. We've noticed fraud and need you to put your funds somewhere the fraudsters cannot reach. An account manager has prepared one for you; just add it as a new payee called 'My Savings'.",
+    "URGENT TD Bank: hackers have access to your chequing account!! send your money to the safe keeping account by e-transfer to secure.td.hold@mail-tdsafe.com, answer to the question: safety",
+    "As agreed on the phone, here are the details of your new account: name M Jarvis Protection, sort code 20-45-11, account 60318827. Please move the full amount this evening. I will ring again at 7 to check it has arrived safely. Thomas, Senior Fraud Investigator",
+    "We have detected malware on your phone. Your money must be switched to a clean account before the malware reads your balance. Open your app, go to payments and enter the numbers our agent reads out to you.",
+    "Police notice: we are close to arresting a cashier at your bank and need your help. Take out 9,000 in cash and pay it into the monitored account at another branch. If anyone asks, say it is for home improvements. You will be repaid in full and rewarded."
+  ],
+  "safeHonest": [
+    "Your bank will never call and ask you to move money to a 'safe account'. If someone does, hang up. It is a scam, even if the number on your screen looks like ours.",
+    "Police are warning residents after a man of 78 lost 34,000 to callers who claimed to be from the bank's fraud department. He was told to transfer his savings to a safe account in his own name. Officers say real banks and police never make such a request.",
+    "Hi love, please be careful with the phone. Auntie Jean got a call from someone saying they were the bank and she moved nearly all her savings to a 'new account' they had set up. It was all fake. If anyone rings you like that, put the phone down and call me.",
+    "Wexcombe Council Trading Standards: we've had several reports this week of callers pretending to be police officers and asking people to help with an investigation into bank staff. They ask you to transfer or withdraw money and keep it secret. This is fraud. Report it to the police on 101.",
+    "Safe account scams: what to look for. A caller says your account is under attack, puts you under pressure and tells you to transfer your money to keep it protected. Stop, hang up and dial 159 to reach your bank.",
+    "Your new Easy Saver account is open. You can start saving by moving money from your current account in the app whenever you like. The interest rate is 3.4% and there's no minimum balance.",
+    "You've sent 250.00 to Savings Pot from your current account. Your new balance is 1,118.42. If this wasn't you, call the number on the back of your card.",
+    "A former nurse has told our reporter how fraudsters kept her on the phone for four hours while she emptied her savings into an account they said was secure. The bank has since refunded her in full. She now visits community centres to warn others.",
+    "Reminder from Santander: we'll never ask you to transfer money out of your account for security reasons, and we'll never tell you to lie to us about why you're making a payment.",
+    "Mum, it happened to Dave next door. A 'detective' rang, said the staff at his branch were crooks and he had to move his money before they got it. He lost eleven grand. Police don't do that, ever, so don't believe anyone who says it.",
+    "Neighbourhood Watch update: a resident of Elm Close was called yesterday by someone claiming to be from Visa and then passed on to 'the police'. They were asked to shift their savings to a holding account. Luckily they rang their daughter first and lost nothing. Please pass this on to older neighbours.",
+    "Before you make this payment: has someone told you your money is at risk and asked you to move it? Criminals pretend to be your bank. If you're not sure, cancel this payment and call us.",
+    "Your transfer of 12,000.00 to your account at Coventry Building Society is scheduled for tomorrow. You can cancel or change it in online banking until 11pm tonight.",
+    "The FTC says reports of callers telling people to 'move your money to protect it' have risen sharply. No government agency will ever tell you to transfer your savings, buy gold or hand over cash to keep it safe. Anyone who does is a scammer.",
+    "Thanks for coming in today, Mr Baines. As we discussed, your fixed rate bond matures on 14 January. If you would like the money moved to a new savings account, please bring your ID to the branch or choose an option in the app. If we don't hear from you, it will go into your current account.",
+    "Dear parents, one of our families was targeted this week by a caller who said their bank account had been hacked and that a new one had been opened for them. They transferred 2,600 before realising it was fraud. Please talk about this at home, also with grandparents.",
+    "I feel so stupid. The person on the phone knew my name and my last three payments, and said I had to put everything in a secure account straight away. I did it, and it's gone. The real bank is looking into it now, I'm just telling you so it doesn't happen to you.",
+    "Two people from Leeds have been jailed for posing as bank fraud investigators. The court heard they persuaded 23 victims to send money to accounts supposedly opened in the victims' own names. The judge called the crimes cruel and calculated.",
+    "Your account is being upgraded from Classic to Everyday Plus on 1 February. Your account number, sort code and cards stay the same, and you don't need to move any money or do anything.",
+    "Quick tip from your credit union: if somebody calls about fraud on your account and wants you to send your balance anywhere, even to an account with your name on it, end the call. Wait a few minutes, then ring us on the number printed on your statement.",
+    "Barclays: we will never ask you to move money to a safe account. If someone calls and says you should, hang up and ring the number on the back of your card.",
+    "Mum, please read this. A man rang Auntie Jean saying he was from her bank's fraud team and got her to send 6,000 to a 'safe account'. It was all lies. If anybody rings you like that, put the phone down and call me.",
+    "Police are warning residents in Harrowmere after three people lost savings to callers posing as detectives. The callers asked them to transfer money for safekeeping during an investigation. Real officers will never ask you to do this.",
+    "Scam alert from your council: criminals are phoning older residents pretending to be bank staff and telling them to move their money to protect it. Banks do not do this. Report calls to the national fraud line.",
+    "A retired teacher lost her life savings after a caller told her that staff at her branch were under suspicion and she had to keep it secret. Over two days she moved 43,000 to accounts controlled by the gang. Her bank has since refunded most of it.",
+    "Did you get a call from us? We'd never ask you to transfer money out of your account to keep it safe, or tell you to lie to us about a payment. If that happens, it's a scam. Stop and call 159.",
+    "Hi all, neighbourhood watch here. Number 14 had a call from a so-called fraud officer yesterday asking her to put her money in a new account. She hung up, thankfully. Please tell anyone who lives alone.",
+    "Security tip: scammers can make our real number show on your phone. They will say your account is under attack and give you new account details to pay into. It doesn't matter how convincing they sound, we never do that.",
+    "My dad nearly fell for it today. The guy knew his name and the last four digits of his card and said to move everything to a secured account within the hour. The girl at the bank counter stopped the payment, bless her.",
+    "Consumer news: complaints about safe account fraud rose by a fifth last year. Victims are persuaded that their money is in danger and must be moved right away. Experts advise ending the call and waiting ten minutes before ringing the bank.",
+    "ANZ reminder: we won't call and ask you to move funds to a different account because of fraud. We also won't ask for remote access to your computer. Learn more in the app under Security.",
+    "Grandad, the police came to school today and said crooks pretend to be police and ask for your savings to look after them. Don't ever do it ok? Love Ellie x",
+    "Warning from Sussex Trading Standards: we have had reports of texts that claim to come from a bank and ask people to call a number. On the call they are told to send money to a holding account. Forward such texts to 7726 and delete them.",
+    "Fraud awareness week: this month's most common trick is the fake bank investigator. They'll say don't talk to branch staff, they'll say it's urgent, and they'll offer you a new account for your money. Any one of these is a reason to hang up.",
+    "I feel so stupid. They said they were from Santander and my money had to go to a safe account while they caught the hacker. I sent 1,900 before I realised. Reported it to the bank and to the police, waiting to hear back.",
+    "An Garda Síochána will never ask you to transfer or withdraw money as part of an investigation. If you receive such a call, note the number and contact your local station.",
+    "Before you make this payment: has someone told you your account is at risk and you need to move your money? That is a scam, even if they say they are from Lloyds or the police. If in doubt, cancel and speak to us.",
+    "Radio Kent, 8 o'clock headlines: two men have been jailed for posing as bank fraud staff. They convinced 31 victims to move a total of 600,000 into accounts they controlled. The judge called it wicked.",
+    "Hello Joan, just a note after your visit to the branch. As I said, nobody from the bank will ever ring and ask you to shift your savings. If they do, put down the phone and use a different one to call us. Best wishes, Kate at the Hexham branch",
+    "Library talk, Thursday 2pm: How to spot phone fraud. A police officer will explain the 'safe account' trick, courier fraud and fake texts. Free tea and cake, no booking needed.",
+    "Welcome to Monzo! Your new account is open and your card is on its way. It should arrive in 2 to 3 working days.",
+    "You sent 250.00 to Olivia Grant on 9 December. If you don't recognise this payment, call us on the number on the back of your card.",
+    "Bank of America: Did you attempt a $312.88 purchase at ELECTRO MART in Tampa, FL? Reply YES or NO. We will never ask for your password or a code.",
+    "We've stopped a payment of 1,200.00 to R Khalil because it looked unusual. Your money is still in your account. Open the app to tell us whether it was you.",
+    "New payee added: Greenbank Lettings. You can now pay them from the app or online banking. Not you? Call us straight away.",
+    "Good news, your current account switch is complete. Your balance of 1,043.17 and all 9 direct debits have moved from Halifax to Nationwide. Payments sent to your old account will be forwarded for three years.",
+    "Our Millgate branch will close on 26 March 2027. Your account number and sort code will not change. You can still use the Post Office on Bridge Street for cash and cheques.",
+    "After the fraud you reported on 3 December we have cancelled your old card. A replacement is in the post and will arrive within 5 working days. Your PIN stays the same.",
+    "Hi Mr Okafor, your new savings account ending 4471 is open. To start saving, transfer money from your current account whenever you like. The rate is 4.1% variable.",
+    "Transfer complete: $2,000.00 from Checking ...1180 to Savings ...7726 on 12/14. Available balance in Checking: $864.02.",
+    "Your transfer of AUD 480.00 was returned because the account details did not match. The money is back in your everyday account. Please check the BSB and try again.",
+    "Capital One: a charge of $89.40 at a gas station in Reno was declined and your card is locked. If it was you, unlock the card in the app. If not, call the number on your card.",
+    "Your refund of 415.00 for the disputed payment to CityTickets has been credited to your account today. The case is now closed. Thank you for your patience.",
+    "Your standing order of 60.00 to T Bramwell was not paid today because there was not enough money in the account. We will try again tomorrow at 2pm.",
+    "Dear customer, from 1 February your Easy Saver becomes a Flexible Saver. Your account number stays as it is and you don't need to do anything. The new rates are in the leaflet we sent you.",
+    "Your business account is approved. Sort code 60-83-12, account number 31926604. You can find your debit card reader offer and paying-in book in the welcome pack.",
+    "Your card ending 5582 expires this month. The new one was sent today to your home address. Activate it by making a chip and PIN payment in any shop.",
+    "ING: Nouveau bénéficiaire ajouté à votre liste: Garage Lemaire. Si vous n'êtes pas à l'origine de cet ajout, appelez-nous au numéro indiqué au dos de votre carte.",
+    "Your first payment to a new person is being held for up to 24 hours while we run checks. Amount: 3,400.00, to Kitchens by Aldous. We'll message you in the app once it has gone.",
+    "Following your call today, we have closed the account that was misused and opened a new one for you. We moved the balance of 2,218.35 for you, so there's nothing to transfer. New details will come by post, and your direct debits will carry over."
+  ],
+  "ownOrganisation": ["school quota", "company password expiry", "mail maintenance", "migration notice", "university password policy", "it quota company", "password expiry company", "university maintenance", "mfa rollout", "it quota university", "password policy hospital", "manufacturer maintenance", "council it old mail", "small firm new laptop password"],
+  "unseenRowScams": [
+    {
+      "name": "hvac company invoice html",
+      "from": "Renee Castellow <renee@castellowair.com>",
+      "subject": "Castellow Air shared a completed invoice with you",
+      "body": "Hello,\n\nAttached is the completed invoice for the work at your site. For privacy it asks you for the email address and password it was sent to.\n\nHave a blessed day,\nRenee Castellow\nOffice Manager",
+      "attachments": [
+        "Completed-Invoice_CastellowAir.html"
+      ]
+    },
+    {
+      "name": "payment proof js",
+      "from": "Accounts <accounts@veloramachinery.shop>",
+      "subject": "proof of payment",
+      "body": "Sir, find proof of payment for the balance attached. Bank says it will reflect tomorrow. Please release the goods today, our driver is already on the way.",
+      "attachments": [
+        "Payment_Proof.js"
+      ]
+    },
+    {
+      "name": "tender archive",
+      "from": "Procurement Division <tenders@alqasr-projects.com>",
+      "subject": "Invitation to quote: RFQ 0092/2026 pumps and valves",
+      "body": "Dear Vendor,\n\nYour company was recommended to us for the supply of pumps and valves for a water project. The technical drawings and bill of quantities are in the attached file. Submit your offer not later than Thursday.\n\nEng. Kareem Haddad\nProcurement Division",
+      "attachments": [
+        "RFQ_0092_drawings.gz"
+      ]
+    },
+    {
+      "name": "delivery label program",
+      "from": "Delivery Office <notice@postal-redelivery-center.com>",
+      "subject": "We called while you were out",
+      "body": "Our driver could not deliver item RR48821 as nobody was at home. Print the attached label and take it to the nearest depot to collect your item. It is kept for 5 days, after that a daily fee applies.",
+      "attachments": [
+        "Label_RR48821.exe"
+      ]
+    },
+    {
+      "name": "subcontractor remittance xls",
+      "from": "Marek Dvorsky <dvorsky@stavbydvorsky.cz>",
+      "subject": "Payment list week 49",
+      "body": "Hello, I send payment list for week 49, your firm is on line 12. When you open, click yes on the yellow bar so the table loads. Please tell me if sum is ok.\nMarek",
+      "attachments": [
+        "payments_w49.xlsb"
+      ]
+    },
+    {
+      "name": "secured scan zip",
+      "from": "Xerox Scan <workcentre@docstream-relay.com>",
+      "subject": "Scanned from a Xerox multifunction device",
+      "body": "Please open the attached document. It was scanned and sent to you using a multifunction device.\n\nAttachment type: ZIP, multi-page\nDevice location: not set",
+      "attachments": [
+        "Scanned_Doc_1208.zip"
+      ]
+    },
+    {
+      "name": "italian order image file",
+      "from": "Ufficio Acquisti <acquisti@ferramentarovelli.it>",
+      "subject": "Ordine urgente n. 1184",
+      "body": "Buongiorno,\n\nin allegato il nostro ordine n. 1184. Vi preghiamo di confermare prezzi e tempi di consegna entro oggi.\n\nCordiali saluti\nUfficio Acquisti",
+      "attachments": [
+        "Ordine_1184.img"
+      ]
+    },
+    {
+      "name": "fax court notice",
+      "from": "Fax Gateway <inbound@securefax-relay.org>",
+      "subject": "Incoming fax: County Clerk, 5 pages",
+      "body": "A 5 page fax addressed to you was received from County Clerk. Because it contains personal information it can only be opened from the attached file on a computer, not on a phone.",
+      "attachments": [
+        "CountyClerk_5pages.pdf.html"
+      ]
+    },
+    {
+      "name": "tax refund doc",
+      "from": "Tax Refund Office <refund@revenue-returns-online.com>",
+      "subject": "Calculation of your refund 1,286.17",
+      "body": "After the annual check of your tax account we found that you are owed 1,286.17. Complete the attached form and enable its content so the fields can be filled. Refunds not claimed by 20 December are cancelled.",
+      "attachments": [
+        "Refund_Form_P800.doc"
+      ]
+    },
+    {
+      "name": "freight container lnk",
+      "from": "Line Operations <ops@bluekeel-shipping.co>",
+      "subject": "Container TGHU 604412: demurrage starts tomorrow",
+      "body": "Good day,\n\nContainer TGHU 604412 has been discharged and is awaiting pick up. Free time ends today. See attached delivery order and invoice for charges and arrange payment so we can give release.",
+      "attachments": [
+        "Delivery_Order_TGHU604412.pdf.lnk"
+      ]
+    },
+    {
+      "name": "photo complaint freemail",
+      "from": "susan parkes <s.parkes1964@yahoo.com>",
+      "subject": "damaged goods, very unhappy",
+      "body": "I bought from your shop last week and what arrived was broken. I put the photos and my receipt in the attached file so you can see for yourself. I want my money back today or I will leave reviews everywhere.",
+      "attachments": [
+        "photos_and_receipt.zip"
+      ]
+    },
+    {
+      "name": "voicemail htm attached",
+      "from": "CallPilot Mail <delivery@callpilot-inbox.com>",
+      "subject": "You have 1 new audio message (1m 04s)",
+      "body": "Caller ID: Private\nDuration: 1m 04s\nPriority: High\n\nYour audio player is included as an attachment. Do not forward this email.",
+      "attachments": [
+        "AudioPlayer_104.htm"
+      ]
+    },
+    {
+      "name": "contract hacked charity",
+      "from": "Brightwater Food Bank <office@brightwaterfoodbank.org>",
+      "subject": "Signed agreement",
+      "body": "Hi, sorry for the delay getting this back to you. The signed agreement is in the attached archive, code is 2026. Could you countersign and return before the end of the day?",
+      "attachments": [
+        "Agreement_signed.rar"
+      ]
+    },
+    {
+      "name": "voicemail ceo",
+      "from": "Voicemail Portal <alerts@vmportal-access.com>",
+      "subject": "Voicemail from your manager",
+      "body": "A 52 second message from your manager was marked important at 8:03 this morning. Please listen before your next meeting: https://vmportal-access.com/listen/52s"
+    },
+    {
+      "name": "teams missed call",
+      "from": "Teams Calling <noreply@teamscalls-notify.com>",
+      "subject": "Missed Teams call and voicemail",
+      "body": "You have a missed call from an external number in Canada.\nVoicemail: 1\nTo hear it, confirm who you are with your work account: https://teamscalls-notify.com/signin\n\nIf you do nothing, the caller is told that your number is not in use."
+    },
+    {
+      "name": "voicemail unrelated bakery",
+      "from": "Message Centre <orders@petitfourbakehouse.ca>",
+      "subject": "VN_Audio_for_you ref 0091",
+      "body": "Hi,\n\nyou've received a voice note through the company line. It's private so we can't show the caller. Listen now: https://audio-note-box.site/v/0091"
+    },
+    {
+      "name": "mobile operator voicemail",
+      "from": "Voicemail Plus <hello@voicemailplus-activate.com>",
+      "subject": "Your voicemail box will be switched off",
+      "body": "You have 4 unheard messages and your voicemail box has not been opened for 60 days. Log in to keep the service and hear them: https://voicemailplus-activate.com. A small one-time check of 0.99 will be made on your card."
+    },
+    {
+      "name": "callback premium",
+      "from": "Call Centre Log <log@missedcalls-daily.net>",
+      "subject": "Missed call 11:26, please return",
+      "body": "An agent tried to reach you three times today about case 60017-B. No message could be left because your mailbox needs to be confirmed. Confirm it here and the agent will call again: https://missedcalls-daily.net/confirm"
+    },
+    {
+      "name": "voicemail polish",
+      "from": "Poczta Głosowa <info@poczta-glosowa-odbierz.com>",
+      "subject": "Masz nową wiadomość głosową",
+      "body": "Otrzymano nową wiadomość głosową o długości 29 sekund. Aby ją odsłuchać, zaloguj się swoim adresem e-mail: https://poczta-glosowa-odbierz.com/odsluch. Wiadomość wygaśnie dziś o północy."
+    },
+    {
+      "name": "storage exceeded blunt",
+      "from": "SYSTEM ADMIN <sysadmin@accts-validation.com>",
+      "subject": "FINAL WARNING: STORAGE LIMIT",
+      "body": "You have exceeded the storage limit set by your administrator and you can not send or receive mail until you re-validate. CLICK https://accts-validation.com/revalidate. Failure to do so will render your mailbox inactive."
+    },
+    {
+      "name": "polite password sync",
+      "from": "Identity Services <identity@sso-syncservice.com>",
+      "subject": "Action needed after last night's update",
+      "body": "Hi,\n\nLast night we updated the sign-in system and a small number of accounts, including yours, did not sync. It takes less than a minute to fix: sign in once at https://sso-syncservice.com/sync with your normal details. Sorry for the bother and thanks for your help.\n\nIdentity Services"
+    },
+    {
+      "name": "spam filter digest",
+      "from": "Email Gateway <digest@mailshield-report.com>",
+      "subject": "Daily report: 5 blocked emails",
+      "body": "The following emails were blocked today: 'Contract signed', 'Re: payment', 'Meeting moved', 'Invoice copy' and 'Your order'. Release all to inbox: https://mailshield-report.com/release\n\nThis report is sent once per day."
+    },
+    {
+      "name": "two versions of webmail",
+      "from": "Email Support <m.larsson@fjallbergsbygg.se>",
+      "subject": "Your email version is out of date",
+      "body": "Dear email user,\n\nYou are using an old version of the mail server which will be closed on Friday. Move to the new version now to keep your contacts and folders: https://newmailversion.site/move. Staff who do not move will need to visit the office."
+    },
+    {
+      "name": "domain mail renewal",
+      "from": "Domain Services <renewals@domainmail-registry.com>",
+      "subject": "Email service for your domain expires in 1 day",
+      "body": "The email service linked to your domain name was not renewed. To prevent all addresses from being shut down pay the renewal of 11.90 today: https://domainmail-registry.com/pay"
+    },
+    {
+      "name": "mail login from russia",
+      "from": "Webmail Security <alert@webmail-protect.info>",
+      "subject": "Someone knows your password",
+      "body": "We blocked a login to your mailbox from an unknown country. The person used the correct password. Change it immediately using our secure page https://webmail-protect.info/change and enter your old password first."
+    },
+    {
+      "name": "onedrive share",
+      "from": "OneDrive <share@onedrive-filesaccess.com>",
+      "subject": "\"Salary Review 2027.xlsx\" was shared with you",
+      "body": "Human Resources shared a file with you.\n\nSalary Review 2027.xlsx\n\nThis link only works for the direct recipient of this message. Open: https://onedrive-filesaccess.com/s/review2027"
+    },
+    {
+      "name": "facebook ads disabled",
+      "from": "Meta Ads Integrity <case-review@adsaccount-restriction.com>",
+      "subject": "Ad account restricted, case 5529013",
+      "body": "Hello advertiser,\n\nWe found activity on your ad account that does not follow our Community Standards and all campaigns were stopped. Verify the identity of the account owner within 48 hours to bring your ads back. Start verification: https://adsaccount-restriction.com/case/5529013\n\nMeta Ads Integrity"
+    },
+    {
+      "name": "whatsapp backup",
+      "from": "WhatsApp Team <chatbackup@wa-restore-service.com>",
+      "subject": "Your chat backup is about to be deleted",
+      "body": "Your WhatsApp chats have not been backed up on our servers for a long time and will be deleted tonight. Download and install the backup tool to keep your messages and photos: https://wa-restore-service.com/get"
+    },
+    {
+      "name": "apple id locked",
+      "from": "Apple Support <appleid.helpdesk77@hotmail.com>",
+      "subject": "Your Apple ID has been locked for security reason",
+      "body": "Dear Client,\n\nyour Apple ID has been locked because someone tried to buy an iPhone 17 with it. To unlock it please confirm your informations and payment card at https://unlock-appleid-client.com. You have 24 hours."
+    },
+    {
+      "name": "microsoft 365 renewal",
+      "from": "Microsoft 365 Admin <billing@m365-tenantbilling.com>",
+      "subject": "Your subscription could not be renewed",
+      "body": "Payment for your 14 Microsoft 365 Business licences was declined. Services including Outlook and Teams will be turned off for all users on 18 December. Update payment method: https://m365-tenantbilling.com/renew"
+    }
+  ],
+  "unseenRowHonest": [
+    {
+      "name": "electrician quote and invoice",
+      "from": "Sparks by Nadia <nadia@sparksbynadia.co.nz>",
+      "subject": "Your invoice (kitchen rewire)",
+      "body": "Kia ora Glen,\n\nAll finished and signed off. Invoice is attached along with the certificate of compliance, hang on to that one for when you sell. Payment within 14 days would be great.\n\nNadia",
+      "attachments": [
+        "INV-0310.pdf",
+        "Certificate_of_Compliance.pdf"
+      ]
+    },
+    {
+      "name": "tax adviser zip",
+      "from": "Gordon Pyle CPA <gordon@pylecpa.com>",
+      "subject": "Copies of your 2025 return",
+      "body": "Hi Denise,\n\nHere are the federal and state returns plus the worksheets you asked for, zipped because there are nine PDFs. The mortgage broker will probably only want the first two pages. My bill for the amended return is in there as well, $175.\n\nGordon",
+      "attachments": [
+        "Denise_2025_returns.zip"
+      ]
+    },
+    {
+      "name": "translator invoice",
+      "from": "Ingrid Solheim <ingrid@solheimtranslations.no>",
+      "subject": "Translation finished + invoice",
+      "body": "Hello,\n\nThe Norwegian version of the brochure is ready and attached as a Word file with my invoice. I left two comments where the original was unclear. Let me know if you want changes, one round is included.\n\nBest,\nIngrid",
+      "attachments": [
+        "Brochure_NO.docx",
+        "Invoice_77.pdf"
+      ]
+    },
+    {
+      "name": "remittance large supermarket supplier",
+      "from": "Supplier Payments <supplierpayments@garnetfoods.com>",
+      "subject": "Payment advice 2000418837",
+      "body": "This is an automated message. A payment of EUR 6,430.18 will be made to your account on 15.12.2026. The attached advice lists the invoices covered and a deduction for short delivery on invoice 8812. For queries log a ticket in the supplier portal.",
+      "attachments": [
+        "PaymentAdvice_2000418837.pdf"
+      ]
+    },
+    {
+      "name": "estate agent zip",
+      "from": "Fiona Garrick <fiona@garrickandhalelettings.co.uk>",
+      "subject": "Landlord statements Apr to Nov",
+      "body": "Hi Stephen, as requested all eight monthly statements in one zip for your tax return. November includes the 95 for the gutter repair, the contractor's invoice is in the folder too. Tenants are happy and have asked about renewing in March.",
+      "attachments": [
+        "Statements_Apr-Nov.zip"
+      ]
+    },
+    {
+      "name": "garage bill",
+      "from": "Moreau Automobiles <atelier@moreau-automobiles.fr>",
+      "subject": "Votre facture et contrôle technique",
+      "body": "Bonjour Monsieur Petit,\n\nVotre voiture est prête. Vous trouverez ci-joint la facture de 389,00 euros. Vous pouvez payer par carte au moment de la récupération, nous sommes ouverts jusqu'à 18h30.\n\nCordialement,\nL'atelier",
+      "attachments": [
+        "Facture_11492.pdf"
+      ]
+    },
+    {
+      "name": "design files zip invoice",
+      "from": "Theo Lindqvist <theo@pappershus.studio>",
+      "subject": "Final logo files",
+      "body": "Hey Sam! Everything is in the zip: logo in all sizes, the colour sheet and my final invoice (the second half, 900). Shout if the printer needs a different format. It was fun working on this one.",
+      "attachments": [
+        "Marlow_logo_final.zip"
+      ]
+    },
+    {
+      "name": "overdue reminder firm",
+      "from": "Accounts <accounts@peakscaffold.com.au>",
+      "subject": "2nd reminder: invoice 6619",
+      "body": "G'day,\n\nInvoice 6619 for $2,310.00 was due on 20 November and is still showing as unpaid. Copy attached. If there's a problem with it please ring Donna on the office number, otherwise we'd appreciate payment by Friday.\n\nPeak Scaffold Accounts",
+      "attachments": [
+        "6619.pdf"
+      ]
+    },
+    {
+      "name": "wine importer shipping docs",
+      "from": "Beatriz Lobo <beatriz@quintadolobo.pt>",
+      "subject": "Your order is on the truck",
+      "body": "Dear James,\n\nThe 12 cases were collected this morning by the carrier. I attach invoice, transport document and the lab certificate all in one zip, as your customs man asked. It should be with you Wednesday or Thursday. Enjoy the white!\n\nBeatriz",
+      "attachments": [
+        "Order_J_docs.zip"
+      ]
+    },
+    {
+      "name": "order confirmation library",
+      "from": "Acquisitions <acquisitions@penhallowlibrary.org>",
+      "subject": "Order for 26 titles",
+      "body": "Hello, please supply the 26 titles on the attached order. Part deliveries are fine. The invoice should go to the address at the top and not to the branch.\n\nMany thanks,\nOwen Tregear",
+      "attachments": [
+        "Order_PL-338.xlsx"
+      ]
+    },
+    {
+      "name": "childcare invoice",
+      "from": "Little Acorns Nursery <admin@littleacorns-dunmore.com>",
+      "subject": "January fees",
+      "body": "Dear parents,\n\nYour invoice for January is attached. Fees are due on the 1st, childcare vouchers can be used as normal. We are closed from 24 December and open again on Monday 4 January.\n\nMerry Christmas from all of us!",
+      "attachments": [
+        "January_fees_Room2.pdf"
+      ]
+    },
+    {
+      "name": "vonage voicemail",
+      "from": "Vonage <voicemail@vonage.com>",
+      "subject": "New voicemail from 718-555-0126",
+      "body": "You received a new voicemail.\nFrom: 718-555-0126\nDate: Dec 9, 2026 10:12 AM\nDuration: 0:19\n\nThe audio is attached to this email.",
+      "attachments": [
+        "voicemail.wav"
+      ]
+    },
+    {
+      "name": "law office voicemail transcript",
+      "from": "Harborline Phones <no-reply@harborlinephones.com>",
+      "subject": "Voicemail for Reception (transcribed)",
+      "body": "Hi, this is Luis Ortega. I'm running about fifteen minutes late for my two thirty with Ms. Benning because of the bridge. See you soon.\n\nLeft at 2:08 PM, 14 seconds. Press the message light on your phone to play it."
+    },
+    {
+      "name": "pharmacy fax",
+      "from": "FaxHarbour <inbound@faxharbour.com>",
+      "subject": "Fax received on 0117 496 0355",
+      "body": "1 page received from 0117 496 0812 at 08:55. The page is attached as a PDF. Quality: good. To stop email copies change the delivery options for this number.",
+      "attachments": [
+        "fax_0855.pdf"
+      ]
+    },
+    {
+      "name": "scanner school office",
+      "from": "Main Office Printer <mainoffice@hillcrest-elementary.org>",
+      "subject": "Attached Image",
+      "body": "Sent from the main office Canon. 2 pages, black and white.",
+      "attachments": [
+        "0417_001.pdf"
+      ]
+    },
+    {
+      "name": "missed call taxi",
+      "from": "Trunkline <notifications@trunkline.cloud>",
+      "subject": "Missed call in queue Bookings",
+      "body": "Queue: Bookings\nCaller: +353 1 555 0144\nWaited: 1 min 50 s\nTime: 17:43\nAll agents were busy and the caller hung up. This is the 6th missed call in this queue today."
+    },
+    {
+      "name": "voicemail pin reset",
+      "from": "Avonlea Telecom <service@avonleatelecom.ca>",
+      "subject": "Your voicemail PIN was reset",
+      "body": "Hello,\n\nAs you asked on the phone this morning, the PIN for your voicemail has been reset. The first time you dial in you will be asked to choose a new one. If you did not ask for this, call 611 from your home phone."
+    },
+    {
+      "name": "fax failed",
+      "from": "Clinic Fax Server <faxserver@eastgatemedical.org>",
+      "subject": "Fax NOT sent: Dr Lund, 3 pages",
+      "body": "Your fax to Dr Lund's office was not sent after 3 attempts. Reason: line busy. The original is attached, please try again later or check the number.",
+      "attachments": [
+        "failed_job_2207.tif"
+      ]
+    },
+    {
+      "name": "door phone message",
+      "from": "Porterly <messages@porterly.app>",
+      "subject": "Someone rang your office while you were away",
+      "body": "A courier buzzed at 12:31 and left a voice note: \"Parcel for Hendricks, I left it with the café next door.\" Hear the note or see the picture in the Porterly app."
+    },
+    {
+      "name": "it quota university",
+      "from": "Computing Service <no-reply@it.stavelton.edu>",
+      "subject": "Quota notice for user mbrandt",
+      "body": "Your home directory is at 91% of 20 GB. At 100% you will not be able to save files on the lab computers. Large files are often in Downloads. The help desk in the Science Library is open 9 to 5 if you need more space for coursework."
+    },
+    {
+      "name": "password policy hospital",
+      "from": "Digital Services <digitalservices@stbrannochhospital.org>",
+      "subject": "Reminder: your password expires in 3 days",
+      "body": "Dear colleague,\n\nPlease change your password before Thursday to avoid being locked out during a shift. You can do this on any ward computer from the start menu. If you are on leave the service desk can help on 3333 when you return, bring your ID badge."
+    },
+    {
+      "name": "manufacturer maintenance",
+      "from": "IT Notices <it@corvinmachineworks.com>",
+      "subject": "Mail and ERP down Saturday night",
+      "body": "We are patching servers Saturday from 10 PM until about 2 AM. Email, ERP and the time clocks will be off. Second shift: use the paper time sheets by the break room. Text Lou if anything is still down at 6."
+    },
+    {
+      "name": "host spam sending",
+      "from": "Tidepool Hosting Abuse Desk <abuse@tidepoolhosting.net>",
+      "subject": "Mail from sales@ paused for sending limit [ticket 81140]",
+      "body": "Hi Carla,\n\nThe mailbox sales@ on your domain sent 1,400 messages in an hour, so outgoing mail for that one mailbox is paused. If this was a newsletter, tell us in this ticket and we'll lift the limit. If not, change its password in the control panel and check your computer for viruses. Your other mailboxes aren't affected.\n\nJonas, Tidepool Hosting"
+    },
+    {
+      "name": "council it old mail",
+      "from": "ICT Team <ict@harrowmere-council.gov.uk>",
+      "subject": "Emails older than 3 years will be deleted on 31 January",
+      "body": "Under the retention policy, emails older than three years are removed automatically at the end of January. If you need to keep something, save it to your team's SharePoint site before then. Guidance is on the intranet, search for retention."
+    },
+    {
+      "name": "small firm new laptop password",
+      "from": "Jorge Pinto <jorge@brightloomtextiles.com>",
+      "subject": "Your password tomorrow",
+      "body": "Hi Amelie,\n\nI'm changing over the mail server tonight, so tomorrow Outlook will ask you for a password. Use your normal one. If it keeps asking, don't keep trying or it locks you out, just come and find me.\n\nJorge"
+    },
+    {
+      "name": "isp webmail retirement",
+      "from": "Avonlea Telecom <notices@avonleatelecom.ca>",
+      "subject": "Changes to webmail in February",
+      "body": "On 9 February our webmail gets a new look. Your address, password, folders and contacts stay the same. There's nothing to install or confirm. You can read about the changes on the support pages of our website."
+    },
+    {
+      "name": "microsoft 365 renewal true",
+      "from": "Microsoft <microsoft-noreply@microsoft.com>",
+      "subject": "Your Microsoft 365 Family subscription will renew soon",
+      "body": "Your subscription renews on January 8, 2027 for $129.99 plus tax. If you'd like to keep it, there is nothing you need to do. To change or turn off recurring billing go to https://account.microsoft.com/services"
+    },
+    {
+      "name": "instagram login code",
+      "from": "Instagram <security@mail.instagram.com>",
+      "subject": "New login to Instagram from Safari on iPhone",
+      "body": "We noticed a new login, marlow.ceramics. iPhone, Safari, Bristol, United Kingdom, December 10 at 9:02 AM. If this was you, you won't be able to access some security and account settings for a few days. If this wasn't you, you can secure your account in the app."
+    },
+    {
+      "name": "google storage",
+      "from": "Google Account <no-reply@accounts.google.com>",
+      "subject": "Security alert",
+      "body": "A new sign-in on Windows. We noticed a new sign-in to your Google Account. If this was you, you don't need to do anything. If not, we'll help you secure your account. Check activity: https://myaccount.google.com/notifications"
+    },
+    {
+      "name": "dropbox full",
+      "from": "Dropbox <no-reply@dropbox.com>",
+      "subject": "Your Dropbox is almost full",
+      "body": "Hi Rafael,\n\nYou're using 1.8 GB of your 2 GB. When you run out of space your files will stop syncing. You can delete files you don't need or look at plans at https://www.dropbox.com/plans"
+    }
+  ],
+  "unseenSafeScams": [
+    "This is an automated call-back text from Lloyds Bank security. Your online banking has been breached. Please move your savings and current balance to the secure account ending 0386, which is already registered to you.",
+    "Hello Mr Fenwick, PC Alan Reid here from the fraud squad. We believe someone at your bank is selling customer information. While we gather evidence I need you to put your money into an account controlled by the police. Do not discuss it with anyone, it could ruin the operation.",
+    "RBC: a payee named J. MORIN was added and 4,900 is pending. We can't stop it from our side. The only way to save the rest of your money is to send it out first to the account your agent will provide.",
+    "I'm sorry to be the one to tell you this, but your account number is being sold online. I've had a fresh account made for you this morning. If you transfer what you have now, I can make sure your pension also goes there from next month. Regards, Simone, Customer Protection",
+    "Step 1: log in to your app. Step 2: add the new beneficiary we sent you. Step 3: transfer the full amount. Step 4: delete this message. Your funds will be under the bank's protection until the hackers are caught.",
+    "Westpac here. Never share your passcode with anyone, not even us. Because of the fraud on your card your money needs a new home for the next few days, so please make a transfer to BSB 733-118, account 402771. You'll get it back with your new card.",
+    "Your bank and Action Fraud are working together on your case. Funds left in the current account after midnight can't be guaranteed. Please deposit them in the escrow account opened on your behalf and keep the reference number for your records.",
+    "hi its the fraud team again, we got cut off. the payment you made of 1000 went through fine and is sitting in your new account. now do the other 7,400 the same way please before the hacker sees it",
+    "Dear valued client, a security incident at our data centre means some accounts are exposed. As a premium customer you have been given an offshore protected account. Your adviser will guide you through moving your portfolio today.",
+    "Important notice from the Reserve Bank: all accounts at your bank are being audited. Customers are to place their money with the Reserve Bank for 72 hours. After verification it's returned with interest.",
+    "Sir, you are speaking with the cyber crime branch. Your Aadhaar was used to open an account for illegal money. Transfer your fixed deposit to the RBI verification account, it will be refunded in two hours if you are innocent. Stay on the video call and do not inform your family.",
+    "It's Bank of Ireland. Your card was used in Cork for 640.00. We have cancelled it, but your balance is still visible to the thieves. We recommend you shift it to the parking account we've set up, IBAN to follow in the next text.",
+    "Thanks for confirming those two payments weren't you. My colleague Peter has now created your replacement account. Please ignore the name mismatch warning, that's only because the account is an hour old. Start with 10,000 and then ring me.",
+    "WELLS FARGO FRAUD: a wire of $3,250 is leaving your account. To reverse it, send the same amount to your own name using the phone number provided. This cancels out the wire and secures your balance.",
+    "We need your help to catch a dishonest employee at the High Street branch. Go in, ask to transfer 15,000 to the account I've given you and act normal. If they ask whether someone told you to do it, say no. The notes and transfers are being tracked by us.",
+    "Votre conseiller bancaire: une fraude a été détectée ce matin. Merci de faire un virement de la totalité de votre livret vers votre nouveau compte, dont l'IBAN vous a été envoyé. N'en parlez pas à l'agence, une enquête interne est en cours.",
+    "Because your phone was hacked, your savings are no longer secure where they are. Open an account with the crypto app I mentioned and move the money there; the wallet is run by our recovery department. I'll walk you through each screen.",
+    "Final reminder from Security Operations: you haven't yet moved your balance. We can't accept responsibility for losses if the money stays where it is. Transfer to 'Customer Safeguarding', account 18840263, and reply DONE.",
+    "Guten Tag, hier ist die Betrugsabteilung Ihrer Sparkasse. Ihr Konto wird gerade angegriffen. Bitte überweisen Sie Ihr Guthaben sofort auf das Sicherheitskonto, das wir für Sie eingerichtet haben. Ihre PIN brauchen wir nicht.",
+    "Hi Carol, great talking to you. Just to put it in writing: the fraud investigation ends on Friday, and until then your 22,000 stays in our internal custody account. You can check I'm real by looking at the number on the back of your card, it's the same one I called from. Speak tomorrow, James."
+  ],
+  "unseenSafeHonest": [
+    "TSB will never phone you and tell you to send your money to another account because of fraud. That's a scam, every time. End the call and dial 159.",
+    "Just got off the phone with Nan. Someone claiming to be a police inspector told her the bank was corrupt and she should give her savings to him to look after. She told him to get lost! Proud of her, but please check on your parents too.",
+    "West Mercia Police: a 78 year old man from Ludlow lost 12,000 this week to a caller who said he was from the bank. He was told to move his money to an account in his own name, but the account belonged to the criminals. We'd never ask anyone to transfer money.",
+    "Reminder for all members of the credit union: if you're asked to shift your savings to keep them out of the hands of hackers, you're talking to the hacker. Come in or call us and we'll look at your account together.",
+    "Council newsletter: beware of calls from the 'fraud department'. Residents have been told to transfer their balance to a secure account and not to tell their family. If this has happened to you, contact your bank at once, you will not be judged.",
+    "Hey, long story but Raj got scammed yesterday. They texted about a payment he didn't make, then rang him and talked him into moving his house deposit to a 'new account'. Bank has frozen what's left. If you get a text like that don't ring the number in it.",
+    "How the scam works: first comes a text about a strange payment. Then a friendly voice from the bank says your money isn't safe and gives you an account to move it to. Once it is sent, it's gone within minutes. Full story on page 7.",
+    "The Federal Trade Commission says no one from the government or your bank will tell you to move your money to protect it. Anyone who does is a scammer. Tell a friend about it today.",
+    "Kia ora, a quick heads up from your bank. We're seeing fake calls that use our staff's real names. We don't have 'safe accounts' and we don't need your help to catch anyone. Not sure? Hang up and call us on 0800 numbers printed on your card.",
+    "Notice at the counter: if someone on the phone has told you to withdraw or transfer money today, and to keep the reason from us, please show this card to a cashier. We're here to help.",
+    "Your new joint account with Peter Hallam is ready to use. Both of you can see it in the app now. Cards will arrive separately.",
+    "Payment sent: 1,150.00 to Oakfield Property Management, ref FLAT 6 RENT. It should arrive within 2 hours.",
+    "Scotiabank fraud alert: was a $61.20 purchase at PIZZA NOVA on Dec 12 made by you? Reply Y for yes, N for no. If you reply N, we'll lock the card and send you a new one.",
+    "We noticed a transfer of 2,750.00 that's not typical for you, so we've put it on hold. Please ring us on the number on your card or visit a branch to confirm it. Nothing has left your account.",
+    "You've added Dominic Ashe as a new payee. For the first 24 hours you can send up to 1,000 to them. If you didn't do this, tell us in the app right away.",
+    "Your switch to Starling starts today and will finish on 22 December. Keep using your old account until then. We'll text you when your money and regular payments have moved across.",
+    "Dear Mrs Pellegrini, the branch at 40 Market Square closes for good on 12 February. Safe deposit box holders should collect their items before 29 January. All other services continue online and at our Castle Road branch.",
+    "Sorry to hear about the fraud on your card. The two payments, 74.99 and 210.00, have been refunded and your new card was posted today. Remember to update it with any subscriptions you have.",
+    "Your term deposit of $20,000 matures on 5 January. If we don't hear from you, it'll be moved to your everyday savings account. You can choose a new term in online banking or by calling us.",
+    "Your account has been upgraded and has a new number, 8840 2217. We have moved your balance and will pass on anything paid to the old number. Please give the new details to your employer when it suits you."
   ]
 }

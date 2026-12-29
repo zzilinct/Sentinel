@@ -39,7 +39,7 @@ test('each finding brings its own step', () => {
     assert.ok(has(list, /^Do not open the attachment/), id);
     assert.ok(has(list, /^Already opened it\?/), id);
   }
-  assert.ok(has(steps('E21'), /^Do not call the number in the email/));
+  assert.ok(has(steps('E21'), /^Do not call the number in the email\. Use the one on your card or bill, or the company's own app or official website\.$/));
   for (const id of ['E07', 'E19', 'E20', 'E23', 'E24', 'E25']) assert.ok(has(steps(id), /gift cards/), id);
 });
 

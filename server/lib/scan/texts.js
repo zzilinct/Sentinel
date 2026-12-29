@@ -41,11 +41,16 @@ function senderKind(from) {
 }
 
 const ADVICE = {
+  // Right for the bank's own message and for the scam that copies it: the level says how serious it is.
+  check: 'Do not use the number or link in this message. Use the number on your card or bill, or the company\'s own app or official website. If you already paid or shared details, call your bank now.',
+  bank: 'Check with your bank first, on the number on your card. No real bank asks you to move money to keep it safe.',
   danger: 'Do not tap the link, reply, call the number or pay. If it says it is from a company or an agency, open its app or type its address yourself. If you already did, call your bank or card issuer now.',
   warn: 'Do not tap the link or reply until you are sure who sent it. A company or an agency can be reached through its own app or website, not through a text.',
   family: 'Call them on the number you already have for them before you send anything. Family on a "new number" who soon need money is a well known text scam.',
   stranger: 'If you do not know them, do not reply. A friendly chat that starts with a wrong number often turns into an investment pitch.'
 };
+
+const CHECK_TITLE = 'Check with the company first';
 
 /**
  * One text message: is it a scam, and which links in it should be checked?
@@ -71,6 +76,8 @@ function judgeText(m) {
   const found = [];   // { points, detail }
   for (const c of mail.checks) {
     if (c.threat !== 'scam' || (c.status !== 'fail' && c.status !== 'warn')) continue;
+    // Never held against someone you saved, or a company's own short code.
+    if (c.id === 'E35' && (known || kind === 'shortcode')) continue;
     let points = c.points;
     // A short code is a business's own sending number: its "call us about this charge" and "confirm your card" texts are
     // how real bank alerts read. Noted, never decisive.
@@ -78,11 +85,11 @@ function judgeText(m) {
     if (kind === 'shortcode' && (c.id === 'E21' || c.id === 'E06' || c.id === 'E09' || c.id === 'E25')) points = Math.min(points, 10);
     // The email rule speaks of a sender's address: a text has a number.
     const detail = c.id === 'E25' ? `Demands an unpaid toll or fine by text from ${kind === 'number' || kind === 'shortcode' ? 'a phone number' : from || 'an unknown sender'}: toll agencies and courts ask you to pay on their own website or app` : c.detail;
-    found.push({ points, fail: c.status === 'fail', detail });
+    found.push({ points, fail: c.status === 'fail', detail, both: c.both, ask: c.ask });
   }
   if (REPLY_TO_LINK.test(text)) found.push({ points: 44, fail: true, detail: 'Asks you to reply so a blocked link starts working: the phone hides links from unknown senders for a reason' });
   if (PARCEL_ADDRESS.test(text) && links.length) found.push({ points: 40, fail: true, detail: 'Says a parcel could not be delivered and sends you to a link to update your address: the redelivery scam' });
-  if (ACCOUNT_TROUBLE.test(text) && links.length && !known) found.push({ points: 30, fail: true, detail: 'Says your account or card is in trouble and sends you to a link' });
+  if (ACCOUNT_TROUBLE.test(text) && links.length && !known) found.push({ points: 30, fail: true, beside: true, detail: 'Says your account or card is in trouble and sends you to a link' });
   // The sender's number, by its country's plan. A premium-rate sender can charge for a reply: that alone is a warning.
   // A made-up number (a film or drama range, all one digit) or an odd one (wrong length, another country under +1) adds
   // weight to what the words say, never decides by itself: test texts and some carriers' gateways show such numbers too.
@@ -110,10 +117,16 @@ function judgeText(m) {
   const level = strongest && strongest.points >= 40 ? 'danger' : (strongest && strongest.points >= 24) || total >= 30 ? 'warn' : null;
   let flag = null;
   if (level) {
-    const top = (strongest || found.slice().sort((a, b) => b.points - a.points)[0]).detail;
-    flag = { level, family: 'scam', title: level === 'danger' ? 'This text looks like a scam' : 'This text may be a scam', detail: `${top}.`.replace(/\.\.$/, '.'), advice: ADVICE[level] };
+    // Clear proof beside words an honest message uses too: the proof is what the person is told.
+    const proof = found.filter((f) => f.fail && !f.both && !f.beside).sort((a, b) => b.points - a.points)[0];
+    const top = ((strongest && strongest.both && proof) || strongest || found.slice().sort((a, b) => b.points - a.points)[0]).detail;
+    // `check`: an honest message reads the same, so it is told what to do, not that it is a scam.
+    const check = Boolean(strongest && strongest.both && !proof);
+    const bank = level === 'warn' && strongest && strongest.ask;
+    flag = { level, family: 'scam', ...(check ? { check } : {}), title: bank ? 'Check with your bank first' : check ? CHECK_TITLE : level === 'danger' ? 'This text looks like a scam' : 'This text may be a scam', detail: `${top}.`.replace(/\.\.$/, '.'), advice: ADVICE[bank ? 'bank' : check ? 'check' : level] };
   }
-  if (special && (!flag || (special.level === 'danger' && flag.level !== 'danger'))) flag = { family: 'scam', ...special };
+  if (special && flag && flag.check) flag = { family: 'scam', ...special, level: flag.level === 'danger' ? 'danger' : special.level };
+  else if (special && (!flag || (special.level === 'danger' && flag.level !== 'danger'))) flag = { family: 'scam', ...special };
   return { flag, links };
 }
 
@@ -135,10 +148,12 @@ function withLinks(result, verdicts) {
     const f = result.flag;
     const real = all.length > 0 && all.length >= result.links.length && all.every((v) => v && v.knowledge && v.knowledge.trusted === true);
     if (!f || f.words || !real) return f;
-    return f.level === 'danger' ? { ...f, level: 'warn', title: 'This text may be a scam', advice: ADVICE.warn } : null;
+    return f.level !== 'danger' ? null : f.check ? { ...f, level: 'warn' } : { ...f, level: 'warn', title: 'This text may be a scam', advice: ADVICE.warn };
   }
-  const level = worst.badge === 'red' ? 'danger' : 'warn';
-  if (result.flag && (result.flag.level === 'danger' || level === 'warn')) return result.flag;
+  // A bad link settles what the words left open: then it says so, and never at a lower level.
+  const open = Boolean(result.flag && result.flag.check);
+  const level = worst.badge === 'red' || (open && result.flag.level === 'danger') ? 'danger' : 'warn';
+  if (result.flag && !open && (result.flag.level === 'danger' || level === 'warn')) return result.flag;
   const reason = (worst.v.reasons && worst.v.reasons[0] && worst.v.reasons[0].text) || worst.v.overall.label || 'Flagged by Sentinel';
   return { level, family: 'scam', title: level === 'danger' ? 'This text links to a dangerous site' : 'This text links to a risky site', detail: `${worst.v.host || 'The link'}: ${reason}`, advice: ADVICE[level] };
 }
