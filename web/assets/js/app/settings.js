@@ -321,8 +321,8 @@
    * What is known: the add-ons signed in to this account (Signed-in devices), and the browsers one has spoken from since
    * the app started (handover.js). Brave and Vivaldi call themselves Chrome, and LibreWolf calls itself Firefox, so with
    * two of them here a sign-in may not say which one it is. 'account': the app uses a server that other computers use too.
-   * A removed add-on says nothing and its sign-in stays for up to 90 days, so one is connected only when it was active
-   * in the last day or heard since the app started. `old`: neither.
+   * A removed add-on says nothing and its sign-in stays for up to 90 days, so one is called connected only when the
+   * server heard it in the last day. `old`: not heard since; the row says when it was last seen, never that it is gone.
    */
   const addonFresh = (s) => Date.now() - (s.lastSeenAt || s.createdAt) < 24 * 60 * 60 * 1000;
   function addonRows(info, sessions) {
@@ -330,7 +330,7 @@
     const { links, heard } = info.addon || { links: {}, heard: [] };
     const has = (id) => here.some((b) => b.id === id);
     const FAMILY = [['Chrome', ['chrome', 'brave', 'vivaldi']], ['Edge', ['edge']], ['Firefox', ['firefox', 'librewolf']]];
-    const sure = { edge: heard.includes('msedge'), chrome: heard.includes('chrome') && !has('vivaldi'), brave: heard.includes('brave'), firefox: heard.includes('firefox') && !has('librewolf') };
+    const sure = { chrome: heard.includes('chrome') && !has('vivaldi'), brave: heard.includes('brave'), firefox: heard.includes('firefox') && !has('librewolf') };
     return here.filter((b) => ['chrome', 'edge', 'brave', 'firefox'].includes(b.id)).map((b) => {
       const [says, ids] = FAMILY.find((f) => f[1].includes(b.id));
       const could = here.filter((x) => ids.includes(x.id));
@@ -339,16 +339,16 @@
       const mine = fresh.length ? fresh : all;
       const state = !sessions ? 'unknown' : !mine.length ? 'none' : !info.embeddedServer ? 'account'
         : could.length === 1 || sure[b.id] ? 'connected' : mine.length <= could.filter((x) => sure[x.id]).length ? 'none' : 'unsure';
-      return { id: b.id, name: b.name, short: b.name.replace('Google ', '').replace('Microsoft ', ''), state, old: Boolean(all.length && !fresh.length && !sure[b.id]), link: links[b.id] || '',
+      return { id: b.id, name: b.name, short: b.name.replace('Google ', '').replace('Microsoft ', ''), state, old: Boolean(all.length && !fresh.length), link: links[b.id] || '',
         could: could.map((x) => x.name), at: Math.max(0, ...mine.map((s) => s.lastSeenAt || s.createdAt)) };
     });
   }
   /** What one browser's line says. */
   function addonSays(r) {
     if (r.old && r.state !== 'none') {
-      const days = Math.max(1, Math.floor((Date.now() - r.at) / (24 * 60 * 60 * 1000)));
-      const was = r.state === 'connected' ? 'Was connected.' : r.state === 'unsure' ? `An add-on was connected in ${r.could.join(' or ')}.` : `An add-on in ${r.short} was signed in to your account.`;
-      return `${was} Last active ${days} day${days === 1 ? '' : 's'} ago.`;
+      const day = new Date(r.at).toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
+      if (r.state === 'connected') return `Last seen on ${day}.`;
+      return r.state === 'unsure' ? `An add-on in ${r.could.join(' or ')} was last seen on ${day}. Sentinel cannot tell which.` : `An add-on in ${r.short}, signed in to your account, was last seen on ${day}.`;
     }
     if (r.state === 'connected') return `Connected. Last active ${ago(r.at)}.`;
     if (r.state === 'unsure') return `An add-on is connected in ${r.could.join(' or ')}. Sentinel cannot tell which.`;
@@ -357,14 +357,14 @@
     return r.state === 'unknown' ? 'Sentinel could not look up whether an add-on is connected.' : 'No add-on connected.';
   }
   const addonSessions = () => api('/account/sessions').then((r) => r.sessions, () => null);
-  // Said once on the Overview, only when a browser here can have it and no add-on is connected.
+  // Said once on the Overview, only when a browser here can have it and no add-on is signed in, however long ago it was seen.
   async function askAddon(slot) {
     if (!slot || !desktop || !desktop.openAddon || asked('addon')) return;
     let info;
     try { info = await desktop.info(); } catch { return; }
     if (!addonRows(info, []).some((r) => r.link)) return;
     const sessions = await addonSessions();
-    if (!sessions || sessions.some((s) => s.kind === 'extension' && (addonFresh(s) || info.addon.heard.length)) || !slot.isConnected) return;
+    if (!sessions || sessions.some((s) => s.kind === 'extension') || !slot.isConnected) return;
     askOnce(slot, {
       name: 'addon', title: 'An optional extra for your browser', yes: 'See the add-on',
       body: 'Sentinel works without it. In Gmail and Outlook on the web, a small browser add-on also sees who sent a message, and its marks stay in place while you scroll. Marks in email need Pro or higher.',

@@ -63,15 +63,32 @@ test('add-on: what each state says, word for word', () => {
   assert.deepEqual(say(info(['firefox'], { info: { embeddedServer: false } }), [add('Firefox on Windows')]), ['Firefox: An add-on in Firefox is signed in to your account. It may be on another computer.']);
 });
 
-test('add-on: one not active for a day was connected, unless it was heard since the app started', () => {
+test('add-on: one not active for a day is "last seen", also when it was heard since the app started, and still keeps the Overview\'s card away', () => {
   const say = (i, s) => addonRows(i, s).map((r) => `${r.old}: ${addonSays(r)}`);
-  assert.deepEqual(say(info(['edge']), [old('Edge on Windows')]), ['true: Was connected. Last active 12 days ago.']);
-  assert.deepEqual(say(info(['edge']), [old('Edge on Windows', 1)]), ['true: Was connected. Last active 1 day ago.']);
-  assert.deepEqual(say(info(['edge'], { heard: ['msedge'] }), [old('Edge on Windows')]), ['false: Connected. Last active 5m ago.']);
+  const day = new Date(Date.now() - 12 * DAY - 60000).toLocaleDateString(undefined, { month: 'long', day: 'numeric' });
+  assert.deepEqual(say(info(['edge']), [old('Edge on Windows')]), [`true: Last seen on ${day}.`]);
+  for (const id of ['edge', 'firefox', 'brave', 'chrome']) {
+    const s = old(`${{ edge: 'Edge', firefox: 'Firefox' }[id] || 'Chrome'} on Windows`);
+    assert.deepEqual(say(info([id], { heard: [id === 'edge' ? 'msedge' : id] }), [s]), [`true: Last seen on ${day}.`], `${id}, heard before, then silent`);
+  }
   assert.deepEqual(say(info(['edge']), [old('Edge on Windows'), add('Edge on Windows')]), ['false: Connected. Last active 5m ago.'], 'an old sign-in beside a live one');
-  assert.deepEqual(say(info(['chrome', 'brave']), [old('Chrome on Windows')])[1], 'true: An add-on was connected in Google Chrome or Brave. Last active 12 days ago.');
-  assert.deepEqual(say(info(['firefox'], { info: { embeddedServer: false } }), [old('Firefox on Windows')]), ['true: An add-on in Firefox was signed in to your account. Last active 12 days ago.']);
-  assert.match(fn('askAddon'), /addonFresh\(s\) \|\| info\.addon\.heard\.length/, 'the Overview goes by the same');
+  assert.deepEqual(say(info(['chrome', 'brave']), [old('Chrome on Windows')])[1], `true: An add-on in Google Chrome or Brave was last seen on ${day}. Sentinel cannot tell which.`);
+  assert.deepEqual(say(info(['firefox'], { info: { embeddedServer: false } }), [old('Firefox on Windows')]), [`true: An add-on in Firefox, signed in to your account, was last seen on ${day}.`]);
+});
+
+test('add-on: any add-on signed in, however old, keeps the Overview\'s card away', async () => {
+  const ask = async (sessions) => {
+    let asks = 0;
+    const askAddon = new Function('desktop', 'asked', 'addonRows', 'addonSessions', 'askOnce', 'navigate', `return async ${fn('askAddon')}`)(
+      { openAddon() {}, info: async () => info(['firefox']) }, () => false, addonRows, async () => sessions, () => { asks++; }, () => {});
+    await askAddon({ isConnected: true });
+    return asks;
+  };
+  assert.equal(await ask([]), 1);
+  assert.equal(await ask([{ ...add('Firefox on Windows'), kind: 'web' }]), 1);
+  assert.equal(await ask([add('Firefox on Windows')]), 0);
+  assert.equal(await ask([old('Firefox on Windows', 80)]), 0);
+  assert.equal(await ask(null), 0, 'not known: not asked');
 });
 
 test('add-on: the page names a browser, the app supplies the address', () => {

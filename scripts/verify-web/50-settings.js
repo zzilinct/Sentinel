@@ -437,12 +437,12 @@ async function checkSettings() {
     await sleep(300);
     const pressed = await evalIn(browser, s, 'window.__calls');
     result('settings: Add to Firefox asks the app for Firefox, and hands it no address', JSON.stringify(pressed.filter(([n]) => n === 'openAddon')) === '[["openAddon","firefox"]]', pressed);
-    // Not heard for 12 days (removed, perhaps): no longer called connected, offered again, and the Overview may mention it.
+    // Not heard for 12 days (removed, perhaps): no longer called connected, and offered again; the Overview stays quiet.
     await evalIn(browser, s, "localStorage.setItem('check:days', '12')");
     const gone = await addon('was', every);
-    result('settings: an add-on last active 12 days ago was connected, and can be added again',
-      same(gone, ['Google Chrome Was connected. Last active 12 days ago. Add to Chrome', "Microsoft Edge Not in the browser's store yet.", 'Firefox No add-on connected. Add to Firefox']), gone);
-    result('settings: the Overview counts such an old add-on as not connected', /An optional extra for your browser/.test(await card('was')));
+    result('settings: an add-on last active 12 days ago is last seen on that day, and can be added again',
+      same(gone, [`Google Chrome Last seen on ${await evalIn(browser, s, "new Date(Date.now() - 12 * 86400000 - 60000).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })")}. Add to Chrome`, "Microsoft Edge Not in the browser's store yet.", 'Firefox No add-on connected. Add to Firefox']), gone);
+    result('settings: the Overview does not offer the add-on to someone with such an old one', await card('was') === '');
     await evalIn(browser, s, "localStorage.removeItem('check:days')");
     await set({ browsers: b('chrome', 'brave'), addon: linked });
     const unsure = await addon('unsure', [['desktop', 1366, 'dark'], ['narrow', 360, 'light', 'larger']]);
