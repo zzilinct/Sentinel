@@ -22,3 +22,7 @@ jobs:
           node scripts/zz-levels.js "$PWD/../before" scripts/evaluate-emails.json a.json
           node scripts/zz-levels.js "$PWD" scripts/evaluate-emails.json b.json
           node scripts/zz-diff.js a.json b.json
+          git worktree add ../oldest 610f2ba
+          node scripts/zz-levels.js "$PWD/../oldest" scripts/evaluate-emails.json o.json
+          node scripts/zz-diff.js o.json b.json | grep -E "COMPARED|WEAKER"
+          node scripts/zz-diff.js o.json b.json | grep -iE "STRONGER (legit|.*honest|.*warnings)" || true
