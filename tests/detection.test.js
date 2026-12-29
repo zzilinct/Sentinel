@@ -1404,3 +1404,51 @@ test('the kind of file that comes with a claim about money or papers', async () 
     ]) assert.equal(await badgeOf(m, preview), null, m.subject + ' ' + m.attachments);
   }
 });
+
+// Invented from how such mails work, before the three checks they hold to account (E39 to E41) were written or scored.
+// [who and what, how it reads in the list, how it reads once open]
+const link = (href, text = 'Open') => ({ href, text });
+const HONEST_THIRD_PARTIES = [
+  ['a web host about a full mailbox', { fromName: 'Harbour Hosting', fromAddress: 'service@harbour-hosting.example', subject: 'Mailbox info@millerplumbing.example is almost full',
+    body: 'The mailbox info@millerplumbing.example uses 95% of its storage. Remove old mail or choose a larger plan in your control panel.', links: [link('https://panel.harbour-hosting.example/mail')] }],
+  ['a registrar about an expiring domain', { fromName: 'NameNorth', fromAddress: 'renewals@namenorth.example', subject: 'millerplumbing.example expires in 30 days, and its email accounts with it',
+    body: 'Your domain millerplumbing.example expires on 4 March. Renew it to keep your website and email working.', links: [link('https://www.namenorth.example/renew')] }],
+  ['a host whose links all go through a mailing service', { fromName: 'Harbour Hosting Support', fromAddress: 'support@harbourhosting.example', subject: 'Password changed for anna@lakeside-choir.example',
+    body: 'The password of the mailbox anna@lakeside-choir.example was changed today. If this was you there is nothing to do.', links: [link('https://track.little-mailer.example/c/81')] }],
+  ['a known registrar whose name is not its address', { fromName: 'Customer Care', fromAddress: 'noreply@name.com', subject: 'Email account anna@lakeside-choir.example is about to expire',
+    body: 'Your email plan renews on 4 March.', links: [link('https://www.name.com/account')] }],
+  ['a school\'s IT desk in an outside ticket system', { fromName: 'Lakeside College IT Desk', fromAddress: 'lakeside-college@lakesidehelp.freshdesk.com', subject: '[#4821] Password reset for sam@lakeside-college.example',
+    body: 'Your request 4821 was answered: the password of sam@lakeside-college.example has been reset. Come by room 12 with your card.', links: [link('https://lakesidehelp.freshdesk.com/tickets/4821')] }],
+  ['an employer\'s IT desk in an outside ticket system, answered by mail', { fromName: 'Millbrook IT', fromAddress: 'tickets@millbrook.deskline.example', subject: 'Re: [Ticket 77] mailbox storage of jo@millbrook.example',
+    body: 'We raised the storage of your mailbox to 50 GB. Reply to this mail if it still says full.', links: [] }],
+  ['a colleague who passes a notice on', { fromName: 'Anna Novak', fromAddress: 'anna.novak@northfield-partners.example', subject: 'Fwd: Mailbox info@millerplumbing.example is almost full',
+    body: 'Is this one yours? See below.\n\nThe mailbox info@millerplumbing.example uses 95% of its storage.', links: [link('https://panel.harbour-hosting.example/mail')] }],
+  ['a client who asks about a shared login', { fromName: 'Tom Berger', fromAddress: 'tom@berger-print.example', subject: 'Password for the orders@millerplumbing.example account?',
+    body: 'We cannot get into the shared account any more. Did you change it? The page I use is below.', links: [link('https://portal.printers-union.example/login')] }],
+  ['a shop that asks to confirm an address', { fromName: 'BookBarn', fromAddress: 'hello@bookbarn.example', subject: 'Confirm your email: sam@lakeside-college.example',
+    body: 'Click below to confirm your email address and finish your account.', links: [link('https://www.bookbarn.example/confirm/8123')] }],
+  ['a contact form', { fromName: 'Miller Plumbing website', fromAddress: 'forms@simpleform.example', subject: 'New message from jo@millbrook.example',
+    body: 'Name: Jo\nMessage: could you come by on Friday to look at a tap?', links: [] }],
+  ['a club\'s form at a form service', { fromName: 'Lakeside Rowing Club', fromAddress: 'secretary@lakeside-rowing.example', subject: 'New season',
+    body: 'Please confirm your details for the new season in this form by Sunday.', links: [link('https://simpleform.example/f/lakeside-rowing')] }],
+  ['a form sent by the form service itself', { fromName: 'Lakeside Rowing Club', fromAddress: 'noreply@simpleform.example', subject: 'Lakeside Rowing Club: please fill in',
+    body: 'Please confirm your details for the new season.', links: [link('https://simpleform.example/f/lakeside-rowing')] }],
+  ['a teacher\'s form at a form service', { fromName: 'Maria Lopez', fromAddress: 'm.lopez@lakeside-college.example', subject: 'School trip',
+    body: 'Could you confirm your account details for the trip in the form below?', links: [link('https://simpleform.example/f/trip')] }],
+  ['a small firm\'s invoice through a billing service', { fromName: 'Miller Plumbing', fromAddress: 'office@millerplumbing.example', subject: 'Invoice 2041',
+    body: 'Thank you for your order. You can see and pay invoice 2041 online.', links: [link('https://tinybilling.example/i/2041', 'View invoice')] }],
+  ['the billing service writing for the firm', { fromName: 'Miller Plumbing', fromAddress: 'invoices@tinybilling.example', subject: 'Invoice 2041 from Miller Plumbing',
+    body: 'Miller Plumbing sent you an invoice of 180.00.', links: [link('https://tinybilling.example/i/2041', 'View invoice')] }],
+  ['a bookkeeper who sends a contract to sign', { fromName: 'Eva Lind', fromAddress: 'eva.lind@lind-bookkeeping.example', subject: 'Contract for 2027',
+    body: 'Here is the contract we spoke about. Please sign when you have a minute.', links: [link('https://signlight.example/d/77', 'Open the contract')] }],
+  ['a colleague\'s shared document at a small service', { fromName: 'Jo Marsh', fromAddress: 'jo@millbrook.example', subject: 'Document for Monday',
+    body: 'The plan for Monday is here.', links: [link('https://padspace.example/p/monday')] }]
+];
+test('hosts, ticket systems, forms and billing services that write about somebody else\'s mail or papers are left alone', async () => {
+  const wrong = [];
+  for (const [who, m] of HONEST_THIRD_PARTIES) {
+    if (await badgeOf({ ...m, body: m.body.slice(0, 140), links: [] }, true)) wrong.push(`${who}, in the list`);
+    if (await badgeOf(m, false)) wrong.push(`${who}, opened`);
+  }
+  assert.deepEqual(wrong, []);
+});
