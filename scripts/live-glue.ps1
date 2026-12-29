@@ -158,6 +158,7 @@ $moves = [ordered]@{
   'turn mid scroll'  = @{ before = { Notches 3 60 }; go = { Notches 6 45; Notches 5 45 120 } }
   'scrollbar drag'   = @{ go = { [K]::SetCursorPos($s[0], $s[1]) | Out-Null; [K]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); for ($k = 1; $k -le 50; $k++) { [K]::SetCursorPos($s[0], $s[1] + 2 * $k) | Out-Null; [K]::mouse_event(1, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 16 }; [K]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) } }
   'Page Down'        = @{ go = { [K]::Tap(0x22); Start-Sleep -Milliseconds 900; [K]::Tap(0x22) } }
+  'Page Down jammed' = @{ go = { Notches 8 60; [K]::Tap(0x22); Start-Sleep -Milliseconds 900; [K]::Tap(0x22) } }
   'Page Up'          = @{ before = { [K]::Tap(0x22); Start-Sleep 1; [K]::Tap(0x22); Start-Sleep 1; [K]::Tap(0x22) }; go = { [K]::Tap(0x21); Start-Sleep -Milliseconds 900; [K]::Tap(0x21) } }
   'Space'            = @{ go = { [K]::Tap(0x20); Start-Sleep -Milliseconds 900; [K]::Tap(0x20) } }
   'Page Down held'   = @{ go = { for ($k = 0; $k -lt 6; $k++) { [K]::Tap(0x22); Start-Sleep -Milliseconds 33 } } }
@@ -239,7 +240,7 @@ GluePage 'results, sticky bar, Firefox' 'http://www.google.test/search/?q=librar
 GluePage 'results, hiding bar, Firefox' 'http://www.google.test/search/?q=library&bar=hide' $wheel 'firefox'
 GluePage 'inbox, Firefox' 'http://127.0.0.1:47900/mail/glue.html' $wheel 'firefox'
 GluePage 'inbox with many scams, Firefox' 'http://127.0.0.1:47900/mail/glue.html?scams=1' @('strokes down', 'strokes up', 'strokes down', 'strokes up') 'firefox'
-GluePage 'inbox that jams, Firefox' 'http://127.0.0.1:47900/mail/glue.html?jam=1' @('fast burst', 'turn mid scroll', 'long scroll') 'firefox'
+GluePage 'inbox that jams, Firefox' 'http://127.0.0.1:47900/mail/glue.html?jam=1' @('fast burst', 'turn mid scroll', 'long scroll', 'Page Down jammed') 'firefox'
 Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
 # Some people switch Windows' animation effects off: the browser then jumps a whole notch at once. Sentinel starts again
 # as it would on their computer: switched off under a running Sentinel (runs 51655296871 and 51656971006), the whole
