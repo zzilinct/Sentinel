@@ -83,6 +83,15 @@ async function main() {
     console.log(`${title} rows warned: ${warned.length}/${list.length}  ${warned.join(', ')}`);
   }
 
+  // Rows with an address, written by someone who had not seen the rules, after they were frozen (45ff0ec): 18 and 3 of 30.
+  for (const [title, list] of [['Fresh scam', CORPUS.freshRowScams], ['Fresh honest', CORPUS.freshRowHonest]]) {
+    for (const mode of ['gmail', 'gmail, file names not shown']) {
+      const marked = [];
+      for (const m of list) if ((await modes[mode](m)).overall.badge) marked.push(m.name);
+      console.log(`${title} rows, ${mode}, marked: ${marked.length}/${list.length}  ${marked.join(', ')}`);
+    }
+  }
+
   // The same for the safe account rule (E36), frozen at 7b0b9d6.
   for (const [title, list] of [['Safe account scams', CORPUS.freshSafeAccountScams], ['Honest warnings about them', CORPUS.freshSafeAccountWarnings]]) {
     let n = 0;

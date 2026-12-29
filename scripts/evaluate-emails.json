@@ -2156,5 +2156,460 @@
     "Please do not move money to a safe account if someone calls. Come to the branch and talk to us.",
     "Asked to send money to a safe account? Stop and call 159.",
     "Fraud awareness week: learn why moving money to a safe account is always a trick."
+  ],
+  "freshRowScams": [
+    {
+      "name": "invoice html overdue",
+      "from": "Accounts Receivable <billing@nortrexsupplies-billing.com>",
+      "subject": "Overdue invoice INV-20817",
+      "body": "Good morning,\n\nOur records show invoice INV-20817 for 3,482.60 is now 14 days past due. The invoice is attached for your convenience. Please open it and sign in with your work email to view the document, then arrange payment today to avoid interruption of your account.\n\nRegards,\nDana Whitlow\nAccounts Receivable",
+      "attachments": [
+        "INV-20817.html"
+      ]
+    },
+    {
+      "name": "remittance htm hacked firm",
+      "from": "Pauline Brackett <pauline@brackettroofing-midvale.com>",
+      "subject": "Remittance Advice - Payment 11/24",
+      "body": "Hi,\n\nPlease see attached remittance for the payment processed to your account this morning. Funds should show within 24 hours.\n\nThanks,\nPauline",
+      "attachments": [
+        "Remittance_Advice_1124.htm"
+      ]
+    },
+    {
+      "name": "purchase order archive",
+      "from": "Mr. Henrik Solvang <purchase@solvang-marinetrade.com>",
+      "subject": "NEW ORDER PO#4500098213",
+      "body": "Dear Sir/Madam,\n\nGood day. We are interested in your products and hereby send our new purchase order for this month. Kindly check the attached PO and send us your proforma invoice with best price and delivery time.\n\nWaiting for your urgent reply.\n\nBest regards,\nHenrik Solvang\nPurchasing Manager",
+      "attachments": [
+        "PO#4500098213.rar"
+      ]
+    },
+    {
+      "name": "shipping documents double extension",
+      "from": "Oceanlink Forwarding <docs@oceanlink-cargo.top>",
+      "subject": "Shipping documents BL / Packing List / CI - arrival notice",
+      "body": "Dear Customer,\n\nYour consignment has arrived at the port of destination. Find attached the original Bill of Lading, packing list and commercial invoice. Kindly confirm the documents are in order so we can proceed with customs clearance, otherwise storage charges will apply from tomorrow.\n\nImport Desk",
+      "attachments": [
+        "BL_Draft_Copy.pdf.exe"
+      ]
+    },
+    {
+      "name": "macro invoice doc",
+      "from": "Kessler & Daughter Plumbing <office@kesslerdaughterplumbing.com>",
+      "subject": "Re: Invoice 6610",
+      "body": "Hello,\n\nattached is the corrected invoice as discussed. If the text looks scrambled, press Enable Editing and then Enable Content at the top of the page.\n\nThank you for your business.",
+      "attachments": [
+        "Invoice_6610.docm"
+      ]
+    },
+    {
+      "name": "scan to email html",
+      "from": "Scanner <scanner@xr-docdelivery.net>",
+      "subject": "Scanned document from MFP-07 (4 pages)",
+      "body": "You have received a scanned document from your office multifunction printer.\n\nPages: 4\nFile type: HTML\nResolution: 300 x 300 dpi\n\nOpen the attachment and confirm your email password to decrypt the scan.",
+      "attachments": [
+        "Scan_0047_MFP-07.html"
+      ]
+    },
+    {
+      "name": "efax zip",
+      "from": "eFax Delivery <no-reply@efx-inbound-docs.com>",
+      "subject": "You have a new 3 page fax from +1 (555) 010-7742",
+      "body": "A fax has arrived for you. Please download and unzip the attached file to view your fax message. This fax will be deleted from our server after 48 hours.",
+      "attachments": [
+        "Fax_message_7742.zip"
+      ]
+    },
+    {
+      "name": "voicemail attachment html",
+      "from": "Voice Service <vm@heliorbakery.com>",
+      "subject": "VM received 0:47 sec",
+      "body": "New voice message\n\nFrom: +44 20 7946 0133\nDuration: 00:47\n\nListen to your message by opening the attached audio player.",
+      "attachments": [
+        "VoiceMsg_0047sec.html"
+      ]
+    },
+    {
+      "name": "quotation iso",
+      "from": "Lin Marwood <sales02@brightpeak-industrial.cn.com>",
+      "subject": "Request for quotation - Q4 project",
+      "body": "Dear Sales Team,\n\nWe got your contact from an exhibition. Please quote the items in the attached list, including CIF price and lead time. Specification and drawings are inside the file. We need your offer before Friday as our tender is closing.\n\nBest Regards\nLin Marwood",
+      "attachments": [
+        "RFQ_Specification_Drawings.iso"
+      ]
+    },
+    {
+      "name": "bank payment copy",
+      "from": "Treasury Dept <swift.copy77@gmail.com>",
+      "subject": "SWIFT COPY",
+      "body": "Dear beneficiary,\n\nAs instructed by our customer we have transferred USD 28,450.00 to your bank account. Attached is the swift copy for your reference. Kindly check and confirm that your bank details are correct.",
+      "attachments": [
+        "Swift_Copy_USD28450.pdf.scr"
+      ]
+    },
+    {
+      "name": "invoice password zip",
+      "from": "Gareth Pillmoor <g.pillmoor@pillmoorcarpets.co.uk>",
+      "subject": "outstanding",
+      "body": "Hi\n\nI still haven't had an answer about this one. Document attached, the password is 7714. Can you look at it today please and tell me when it will be paid?\n\nGareth",
+      "attachments": [
+        "doc_7714.zip"
+      ]
+    },
+    {
+      "name": "parcel label js",
+      "from": "Parcel Support <support@swiftway-parceldesk.info>",
+      "subject": "Delivery failed: print your new label",
+      "body": "Our driver attempted to deliver your parcel today but nobody was available to sign for it. Please print the attached shipping label and bring it to your nearest depot. If the parcel is not collected within 5 days, it will be returned to the sender and a fee of 12.90 will be charged.",
+      "attachments": [
+        "Shipping_Label_88410273.js"
+      ]
+    },
+    {
+      "name": "payroll macro sheet",
+      "from": "HR Department <hr@staff-compensation-portal.com>",
+      "subject": "Updated salary schedule for all employees",
+      "body": "Dear all,\n\nFollowing the annual review, the updated salary and bonus schedule is attached. Please check your entry and report any errors to HR by the end of the day. You will need to enable macros so the file can load your personal data. Do not discuss this file with colleagues.",
+      "attachments": [
+        "Salary_Schedule_2027.xlsm"
+      ]
+    },
+    {
+      "name": "missed call play link",
+      "from": "VoIP Notifications <notify@cloudvoice-msgcenter.com>",
+      "subject": "Missed call: 1 new voice message in your mailbox",
+      "body": "You missed a call from WIRELESS CALLER at 9:12 AM. The caller left a message of 38 seconds.\n\nPlay message: https://cloudvoice-msgcenter.com/play?id=88127\n\nYou may need to log in with your email account to verify that you are the intended recipient."
+    },
+    {
+      "name": "teams voicemail",
+      "from": "Microsoft Teams <teams@ms-voicehub.online>",
+      "subject": "You have (2) undelivered voicemails",
+      "body": "2 voicemails could not be delivered to your inbox because of a sync error. Release them below before they are permanently erased today.\n\nhttps://ms-voicehub.online/release/inbox"
+    },
+    {
+      "name": "voicemail hacked dentist",
+      "from": "Phone System <reception@larkhilldental.com>",
+      "subject": "Voice Mail (52 seconds) from Unknown",
+      "body": "Caller: Unknown\nReceived: Tuesday 14:06\nLength: 52 seconds\nPriority: High\n\nTo hear the recording go to https://storage-view.lumenpad.site/vm/52 and use your office email and password.\n\nThis mail was scanned and is free of viruses."
+    },
+    {
+      "name": "voicemail from boss",
+      "from": "Voicemail Portal <admin@pbx-secureaudio.net>",
+      "subject": "Management left you a voice message",
+      "body": "A confidential voice message about your contract was left for you by Management. For privacy reasons it cannot be forwarded and it expires in 24 hours. Authenticate to listen: https://pbx-secureaudio.net/auth/listen"
+    },
+    {
+      "name": "missed calls carrier",
+      "from": "Vodafone Voicemail <info@voda-vmail-service.com>",
+      "subject": "3 missed calls and 1 voicemail",
+      "body": "Dear customer, you have 3 missed calls and 1 voicemail from the same number. Your voicemail box is not activated, so we stored the message online. Install the voicemail app to hear it: https://voda-vmail-service.com/app"
+    },
+    {
+      "name": "voicemail short",
+      "from": "Vmail <k.ostrander@tidewaterlandscapes.net>",
+      "subject": "New VM - 01:14",
+      "body": "You have a new audio message (01:14).\n\nhttps://audio-inbox.pages-drop.com/9f2\n\nSign in required."
+    },
+    {
+      "name": "mailbox full",
+      "from": "Mail Administrator <admin@mailbox-storage-desk.com>",
+      "subject": "Your mailbox is 98% full",
+      "body": "Dear user,\n\nYour mailbox has used 4.9 GB of 5 GB. Once it reaches the limit you will no longer be able to send or receive messages. Add extra storage free of charge by confirming your account here: https://mailbox-storage-desk.com/upgrade\n\nMail Administrator"
+    },
+    {
+      "name": "password expires today",
+      "from": "IT Helpdesk <helpdesk@corp-passwordkeep.com>",
+      "subject": "ACTION REQUIRED: password expires today",
+      "body": "The password for your email account expires today. You can keep using your current password by clicking the link below and confirming it.\n\nhttps://corp-passwordkeep.com/keep-same-password\n\nIf you ignore this notice you will be locked out of your account."
+    },
+    {
+      "name": "held messages",
+      "from": "Mail Delivery System <postmaster@quarantine-mxrelay.com>",
+      "subject": "7 incoming messages on hold",
+      "body": "Seven messages addressed to you have been held on the mail server because your account has not been validated. Review and release the pending messages: https://quarantine-mxrelay.com/pending\n\nMessages are deleted automatically after 24 hours."
+    },
+    {
+      "name": "webmail upgrade reply",
+      "from": "Webmail Support Team <webmail.upgrade.team@outlook.com>",
+      "subject": "Dear Email User",
+      "body": "Dear Email User,\n\nWe are currently upgrading our database and deleting all unused webmail accounts to create more space for new ones. To prevent your account from being closed, reply to this message with your username, password and date of birth. Any owner who refuses to update within 3 days will lose the account permanently.\n\nWarning code: WB0987"
+    },
+    {
+      "name": "deactivation request",
+      "from": "Email Security <security@bellamyjoinery.com.au>",
+      "subject": "Request to deactivate your email account",
+      "body": "We received your request to remove your email account from our server. The request will be processed within 2 hours. If you did not make this request, cancel it now by logging in: https://mail-cancelrequest.web-formdesk.net/login"
+    },
+    {
+      "name": "new mail server migration",
+      "from": "ICT Service Desk <noreply@owa-migration-status.org>",
+      "subject": "Mail server migration: your account is not yet moved",
+      "body": "All staff mailboxes are being moved to the new Outlook Web App this week. Our system shows that your account has not been migrated. Fill in the short form with your current login details so that your mail and contacts are not lost: https://owa-migration-status.org/staff\n\nThank you for your cooperation,\nICT Service Desk"
+    },
+    {
+      "name": "meta page violation",
+      "from": "Meta Business Support <case-review@page-policy-appeals.com>",
+      "subject": "Your Page will be unpublished",
+      "body": "Hello,\n\nYour Facebook Page has been reported for infringing the intellectual property of another party. Unless you submit an appeal within 24 hours, your Page will be permanently unpublished.\n\nSubmit an appeal: https://page-policy-appeals.com/case/100827731\n\nMeta Platforms, Inc."
+    },
+    {
+      "name": "microsoft unusual sign in",
+      "from": "Microsoft account team <account-security@micros0ft-alerts.com>",
+      "subject": "Unusual sign-in activity",
+      "body": "We detected something unusual about a recent sign-in to your Microsoft account.\n\nCountry: Russia\nPlatform: Windows\nBrowser: Firefox\n\nIf this was not you, your account may be compromised. Review recent activity: https://micros0ft-alerts.com/review\n\nThe Microsoft account team"
+    },
+    {
+      "name": "instagram copyright",
+      "from": "Instagram Help <copyright.instagram.helpdesk@gmail.com>",
+      "subject": "Copyright complaint about your post",
+      "body": "Hi,\n\nWe recently received a complaint about a post on your Instagram account. If you believe the complaint is wrong, fill in the objection form, otherwise your account will be removed within 48 hours: https://ig-objectionform.live/start\n\nThank you for understanding.\nThe Instagram Team"
+    },
+    {
+      "name": "netflix account hold",
+      "from": "Netflix <info@nflx-membership-update.com>",
+      "subject": "Your account is on hold",
+      "body": "Hi there,\n\nWe're having some trouble with your current billing information. We'll try again, but in the meantime you may want to update your payment details to keep watching.\n\nUpdate account now: https://nflx-membership-update.com/billing\n\nYour friends at Netflix"
+    },
+    {
+      "name": "microsoft 365 licence",
+      "from": "M365 Admin Center <tenant-notice@office-licence-renewals.com>",
+      "subject": "Your subscription has been suspended",
+      "body": "Your Microsoft 365 licence was suspended because your organization violated the terms of the Microsoft Services Agreement. Access to Outlook, OneDrive and Teams will be stopped at midnight. Verify the global administrator account to restore the service: https://office-licence-renewals.com/verify"
+    }
+  ],
+  "freshRowHonest": [
+    {
+      "name": "plumber invoice pdf",
+      "from": "Hartley Plumbing & Heating <accounts@hartleyplumbingheating.co.uk>",
+      "subject": "Invoice 2214 - boiler service",
+      "body": "Hi Mrs Denholm,\n\nThanks for having us round on Thursday. Invoice for the boiler service is attached, 96.00 including VAT. Our bank details are on the invoice, or you can pay by card over the phone. We'll send a reminder when the next service is due.\n\nKind regards,\nSue Hartley",
+      "attachments": [
+        "Invoice 2214.pdf"
+      ]
+    },
+    {
+      "name": "accountant monthly zip",
+      "from": "Tomasz Belgrave <tomasz@belgraveaccounting.com>",
+      "subject": "November bookkeeping files",
+      "body": "Hi Priya,\n\nHere are your November files in one zip: the profit and loss, the balance sheet and the bank reconciliation. Two card payments still have no receipt, they are listed on the last page of the reconciliation. Could you send me those when you have a minute?\n\nThanks,\nTomasz",
+      "attachments": [
+        "November_2026_reports.zip"
+      ]
+    },
+    {
+      "name": "remittance council supplier",
+      "from": "Fernbank Property Services <payments@fernbankproperty.com>",
+      "subject": "Remittance advice 30 November",
+      "body": "Dear supplier,\n\nPlease find attached our remittance advice for the payment made to you by BACS on 30 November. The amount should reach your account within three working days. Please do not reply to this address; questions about payments can be sent to your usual contact.",
+      "attachments": [
+        "Remittance_301126.pdf"
+      ]
+    },
+    {
+      "name": "overdue reminder polite",
+      "from": "Colette Vance <colette@vanceprintworks.com>",
+      "subject": "Reminder: invoice 5087 now overdue",
+      "body": "Hello Martin,\n\nJust a reminder that invoice 5087 for 412.50 was due on 1 December and I can't see a payment yet. I've attached another copy in case the first one went missing. If you've already paid, please ignore this. Otherwise could you let me know when we can expect it?\n\nBest,\nColette",
+      "attachments": [
+        "Invoice_5087_copy.pdf"
+      ]
+    },
+    {
+      "name": "photographer invoices zip",
+      "from": "Rowan Tilsley Photography <rowan@tilsleyphoto.com>",
+      "subject": "Invoice + licence for the brochure shoot",
+      "body": "Hey Jess,\n\nZip attached with the invoice, the image licence and a contact sheet from the brochure shoot. The full size pictures are too big for email so I'll drop the USB stick off on Monday. Payment within 30 days is fine.\n\nCheers, Rowan",
+      "attachments": [
+        "Brochure_shoot_invoice_licence.zip"
+      ]
+    },
+    {
+      "name": "purchase order real",
+      "from": "Purchasing <purchasing@aldwickjoinery.com>",
+      "subject": "Purchase order 10933",
+      "body": "Hi Steve,\n\nPlease find attached our order 10933 for 40 sheets of 18mm birch ply, as quoted on your Q-2281. Delivery to the Aldwick yard any weekday before 3pm. Please confirm the delivery date by return.\n\nMany thanks,\nMoira\nAldwick Joinery Ltd",
+      "attachments": [
+        "PO10933.pdf"
+      ]
+    },
+    {
+      "name": "freight papers zip",
+      "from": "Ingrid Maas <ingrid.maas@maasvandijkfreight.nl>",
+      "subject": "Docs shipment MD-7719 Rotterdam - Hull",
+      "body": "Hi Callum,\n\nAttached the documents for MD-7719: CMR, packing list and commercial invoice, zipped together. The truck is booked on tonight's ferry and should be at your warehouse tomorrow around 11:00. Call me on the usual number if the weights don't match.\n\nGroeten,\nIngrid",
+      "attachments": [
+        "MD-7719_documents.zip"
+      ]
+    },
+    {
+      "name": "software receipt",
+      "from": "Quillnote Billing <billing@quillnote.app>",
+      "subject": "Your receipt from Quillnote",
+      "body": "Thanks for your payment. We charged 9.00 USD to your card ending in 4410 for Quillnote Plus, December 2026. Your receipt is attached as a PDF. You can change or cancel your plan at any time in Settings.",
+      "attachments": [
+        "receipt-2026-12.pdf"
+      ]
+    },
+    {
+      "name": "payslips zip to client",
+      "from": "Oakmere Payroll <payroll@oakmerepayroll.co.uk>",
+      "subject": "December payroll - Finch Cafe",
+      "body": "Hi Leanne,\n\nThe December payslips and the payroll summary are attached in a password protected zip. The password is the same one we agreed on the phone in April. The HMRC amount due by 22 January is on the summary sheet. Please check the hours for Jordan, as they were higher than normal.\n\nRegards,\nBev",
+      "attachments": [
+        "Finch_Cafe_Dec26_payroll.zip"
+      ]
+    },
+    {
+      "name": "vet bill",
+      "from": "Millbrook Veterinary Clinic <reception@millbrookvets.com>",
+      "subject": "Invoice for Biscuit's visit",
+      "body": "Dear Mr Okafor,\n\nIt was lovely to see Biscuit today. The invoice for the dental check is attached and has already been paid in full, so this is only for your records or your insurer. The stitches can come out in ten days; please ring us to book.",
+      "attachments": [
+        "Invoice_MV30418.pdf"
+      ]
+    },
+    {
+      "name": "tax documents from accountant",
+      "from": "Renner Tax & Advisory <office@rennertax.com>",
+      "subject": "Draft tax return for your approval",
+      "body": "Dear Ms. Alvarez,\n\nYour draft 2025 return is ready. Please read through the attached PDF, and if everything looks right, sign page 9 and bring it by the office or mail it back. Our fee invoice is the second attachment.\n\nSincerely,\nPaul Renner, CPA",
+      "attachments": [
+        "2025_draft_return.pdf",
+        "Renner_invoice_1187.pdf"
+      ]
+    },
+    {
+      "name": "voicemail wav",
+      "from": "Dialpoint Voicemail <voicemail@dialpointphones.com>",
+      "subject": "New voicemail from 0161 496 0182 (0:34)",
+      "body": "You have a new voicemail in mailbox 204.\n\nFrom: 0161 496 0182\nReceived: 8 December 2026, 10:21\nLength: 34 seconds\n\nThe recording is attached to this email. You can also dial 1571 from your desk phone to listen.",
+      "attachments": [
+        "voicemail_204_20261208.wav"
+      ]
+    },
+    {
+      "name": "voicemail transcript mp3",
+      "from": "RingCentral <notify@ringcentral.com>",
+      "subject": "New Voice Message from (555) 010-3391",
+      "body": "You have a new voice message.\n\nFrom: (555) 010-3391\nLength: 0:21\nTranscript: \"Hi, this is Marcy from the frame shop, your order is ready for pickup, we're open until six. Thanks, bye.\"\n\nThe message is attached as an MP3 file.",
+      "attachments": [
+        "message.mp3"
+      ]
+    },
+    {
+      "name": "missed call notice",
+      "from": "Tellbridge Cloud Phone <noreply@tellbridge.io>",
+      "subject": "Missed call from +44 117 496 0045",
+      "body": "You missed a call on your main line today at 15:47 from +44 117 496 0045. The caller did not leave a message. You can turn off these emails under Notifications in your Tellbridge app."
+    },
+    {
+      "name": "voicemail link portal",
+      "from": "Kestrel PBX <alerts@kestrelpbx.com>",
+      "subject": "Voicemail for extension 118",
+      "body": "Extension 118 (Workshop) received a voicemail from 07700 900461, 58 seconds long.\n\nListen in the portal: https://portal.kestrelpbx.com/voicemail/118\n\nMessages are kept for 30 days."
+    },
+    {
+      "name": "fax pdf",
+      "from": "Faxharbor <inbound@faxharbor.com>",
+      "subject": "Fax received from 555-010-6620, 2 pages",
+      "body": "A 2 page fax was received on your number 555-010-6600 at 11:03 AM. It is attached as a PDF. A copy is stored in your Faxharbor inbox until you delete it.",
+      "attachments": [
+        "fax_20261211_1103.pdf"
+      ]
+    },
+    {
+      "name": "office scanner",
+      "from": "Canon iR-ADV Reception <scanner@dunmoreandlisle.co.uk>",
+      "subject": "Attached Image",
+      "body": "This document was scanned on the reception copier.\n\nDevice: Canon iR-ADV C3530\nPages: 6",
+      "attachments": [
+        "0412_001.pdf"
+      ]
+    },
+    {
+      "name": "scan from colleague",
+      "from": "Ricoh 2nd Floor <copier2@stannesprimary.org.uk>",
+      "subject": "Message from \"RNP58387A\"",
+      "body": "This E-mail was sent from \"RNP58387A\" (MP C3004).\n\nScan Date: 09.12.2026 08:14:52\nQueries to: office@stannesprimary.org.uk",
+      "attachments": [
+        "20261209081452.pdf"
+      ]
+    },
+    {
+      "name": "answering service",
+      "from": "Pennywell Answering <messages@pennywellanswering.com>",
+      "subject": "Call taken for you at 12:40",
+      "body": "Hi Graham,\n\nWe took a call for you at 12:40 from Lorna Skeet about the gutter quote. Lorna would like you to ring back after 4pm on 01632 960118. It isn't urgent. The recording is attached if you want to hear it.\n\nPennywell Answering",
+      "attachments": [
+        "call_1240.mp3"
+      ]
+    },
+    {
+      "name": "school quota",
+      "from": "Lindenfield College IT Services <itservices@lindenfield.ac.uk>",
+      "subject": "Your mailbox is almost full",
+      "body": "Dear Hannah,\n\nYour college mailbox is at 92% of its 50 GB limit. When it is full, you will still receive mail for a short time but you won't be able to send any. To free up space, empty Deleted Items and remove old messages with large attachments. If you need help, come to the library desk or call extension 4400.\n\nIT Services"
+    },
+    {
+      "name": "company password expiry",
+      "from": "Corvane IT <it-support@corvanelogistics.com>",
+      "subject": "Your Windows password will expire in 7 days",
+      "body": "Hi Owen,\n\nYour network password expires on 16 December. To change it, press Ctrl+Alt+Del on your office laptop and choose Change a password. If you work from home, connect to the VPN first. We will never ask you for your password by email or phone.\n\nCorvane IT, ext. 210"
+    },
+    {
+      "name": "mail maintenance",
+      "from": "ICT Helpdesk <helpdesk@wexcombe.gov.uk>",
+      "subject": "Planned maintenance: email unavailable Saturday 06:00 to 10:00",
+      "body": "All staff,\n\nEmail and shared calendars will be unavailable this Saturday between 06:00 and 10:00 while we update the mail servers. Messages sent to you in that time will be delivered afterwards. You don't need to do anything.\n\nICT Helpdesk"
+    },
+    {
+      "name": "web host disk usage",
+      "from": "Pebblehost Support <support@pebblehost-web.com>",
+      "subject": "Mailbox info@thornleybikes.com has reached 90% of its quota",
+      "body": "Hello,\n\nThe mailbox info@thornleybikes.com is using 1.8 GB of 2 GB. When it is full, new messages will be returned to the sender. You can delete old mail or raise the limit for this mailbox in your control panel under Email Accounts.\n\nPebblehost Support"
+    },
+    {
+      "name": "migration notice",
+      "from": "Nadia Ferreira <nadia.ferreira@holtandbrayarchitects.com>",
+      "subject": "We're moving to Microsoft 365 next week",
+      "body": "Hi everyone,\n\nOn Tuesday evening we're moving our email to Microsoft 365. On Wednesday morning Outlook will ask you to sign in again, use the same password as your computer. Your old mail and contacts will be copied over, though it may take until lunchtime before everything shows. I'll be walking round from 8:30 if anyone gets stuck.\n\nNadia"
+    },
+    {
+      "name": "university password policy",
+      "from": "Information Security <infosec@garrowstate.edu>",
+      "subject": "Annual password change due January 15",
+      "body": "Dear student,\n\nGarrow State requires all accounts to change their password once a year. Yours is due by January 15. Go to https://password.garrowstate.edu or visit the help desk in Morley Hall with your student ID. After that date you will be asked to change it at your next login.\n\nInformation Security Office"
+    },
+    {
+      "name": "host ssl and imap change",
+      "from": "Larkspur Hosting <notices@larkspurhosting.net>",
+      "subject": "Old mail server name switched off on 31 January",
+      "body": "Dear customer,\n\nOn 31 January 2027 we are switching off the old server name mail3.larkspurhosting.net. If your phone or mail program still uses it, change the incoming and outgoing server to mail.larkspurhosting.net. Your username and password stay the same. A step by step guide is here: https://help.larkspurhosting.net/mail-settings"
+    },
+    {
+      "name": "microsoft security info added",
+      "from": "Microsoft account team <account-security-noreply@accountprotection.microsoft.com>",
+      "subject": "New security info added",
+      "body": "Security info for the Microsoft account da*****@outlook.com was recently added. If this was you, you can safely ignore this email. If it wasn't you, a malicious user may have access to your account, and you should review it: https://account.live.com/Proofs/Manage\n\nThanks,\nThe Microsoft account team"
+    },
+    {
+      "name": "facebook login alert",
+      "from": "Facebook <security@facebookmail.com>",
+      "subject": "Did you just log in near Leeds?",
+      "body": "Hi Amira,\n\nWe noticed a login to your account from a new device, Chrome on Windows, near Leeds, today at 18:22. If this was you, you don't need to do anything. If not, we'll help you secure your account: https://www.facebook.com/hacked"
+    },
+    {
+      "name": "instagram post removed",
+      "from": "Instagram <no-reply@mail.instagram.com>",
+      "subject": "We removed your comment",
+      "body": "Hi benjis_garden,\n\nWe removed a comment you made because it goes against our Community Guidelines on spam. Your account isn't restricted. You can see the comment and ask for a review in the app, under Settings, Account Status."
+    },
+    {
+      "name": "google storage",
+      "from": "Google One <googleone-noreply@google.com>",
+      "subject": "Your Google storage is 85% full",
+      "body": "You're using 12.8 GB of your 15 GB. If you run out of storage, you can't upload new files to Drive or back up photos, and you may not be able to send or receive email in Gmail. You can free up space or get more storage: https://one.google.com/storage"
+    }
   ]
 }
