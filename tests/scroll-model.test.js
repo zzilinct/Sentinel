@@ -76,19 +76,38 @@ test('Firefox shows the first notch of a scroll late: the marks do not leave bef
   assert.ok(ahead <= 16, `${ahead.toFixed(0)} px ahead (25 to 60 in runs 52034895320 and 52029110534)`);
 });
 
-test('Firefox eases in from rest too: the marks stay with its page as it was recorded', () => {
-  // Run 52415443052, recording 33: when the wheel turned, when each picture was shown and where the page was, when the follower looked.
-  const turns = [402, 814, 1216, 1626, 2026], looks = [474, 507, 539, 572, 604, 637, 669, 701, 733, 880, 912, 946, 978, 1011, 1043, 1075, 1107, 1139, 1318, 1351, 1384, 1416, 1448, 1480, 1512, 1544, 1709, 1740, 1773, 1806, 1838, 1871, 1903, 1935, 2116, 2148, 2180, 2212, 2245, 2277];
-  const shown = [[0, 0], [458, -6], [475, -14], [508, -37], [540, -62], [572, -82], [605, -97], [637, -102], [863, -105], [896, -122], [929, -146], [961, -172], [994, -190], [1027, -202], [1059, -204], [1270, -208], [1302, -227], [1335, -251], [1352, -263], [1384, -285], [1416, -300], [1449, -306], [1707, -326], [1724, -338], [1757, -363], [1789, -385], [1807, -394], [1839, -405], [1871, -408], [2099, -422], [2131, -445], [2149, -457], [2181, -481], [2213, -499], [2246, -509], [2261, -510]];
-  const page = (t) => shown.filter((p) => p[0] <= t).pop()[1], m = ScrollModel({ browser: 'firefox' }), off = [];
-  const due = [...turns.map((t) => [t + 3, () => m.wheel(t, -102)]), ...looks.map((t) => [t + 5, () => m.sample(t, page(t))])].sort((a, b) => a[0] - b[0]);
-  for (let t = 0; t < 2261; t += FRAME) {
+// Scrolls of the real Firefox, as recorded on GitHub's desktop: when the wheel turned and how many notches, when the follower
+// looked, when each picture was shown and how far the page was then. Every single notch of the first eight runs of a set of
+// sixteen, and the slow notches and the scrolls after a rest of its first two.
+const recorded = require('./firefox-scrolls.json');
+const last = (r) => r.shown[r.shown.length - 1], notch = (r) => last(r)[1] / r.turns.reduce((n, t) => n + t[1], 0);
+/** The marks of a freshly started app over a recorded scroll: how far ahead of the page they are in each of its pictures. */
+function over(r) {
+  const page = (t) => (r.shown.filter((p) => p[0] <= t).pop() || [0, 0])[1], m = ScrollModel({ browser: 'firefox' }), ahead = [];
+  const due = [...r.turns.map(([t, n]) => [t + 3, () => m.wheel(t, n * notch(r))]), ...r.looks.map((t) => [t + 5, () => m.sample(t, page(t))])].sort((a, b) => a[0] - b[0]);
+  for (let t = 0; t <= last(r)[0]; t += FRAME) {
     while (due.length && due[0][0] <= t) due.shift()[1]();
     const drawn = m.at(t);
-    for (const p of shown) if (p[0] >= t && p[0] < t + FRAME && p[1]) off.push(Math.abs(drawn - p[1]));
+    for (const p of r.shown) if (p[0] >= t && p[0] < t + FRAME) ahead.push((drawn - p[1]) * Math.sign(r.turns[0][1]));
   }
-  off.sort((a, b) => a - b);
-  assert.ok(middle(off) <= 2.5, `${middle(off).toFixed(1)} px off in the middle case; 3.0 when it left at full speed`);
+  return ahead;
+}
+const ranked = (a) => a.sort((x, y) => x - y);
+
+test('Firefox as recorded: the stand-in the other tests use scrolls as it does', () => {
+  const off = recorded.map((r) => { const page = firefox(r.turns.map((t) => t[0]), notch(r) * r.turns[0][1], 36); return middle(ranked(r.shown.map((p) => Math.abs(page(p[0]) - p[1])))); });
+  assert.ok(Math.max(...off) <= 3, `${off.join(' ')} px off in the middle case of each`);
+});
+
+test('Firefox as recorded: it eases in from rest too, and the marks stay with its page', () => {
+  const off = middle(ranked(recorded.map((r) => middle(ranked(over(r).map(Math.abs))))));
+  assert.ok(off <= 2.8, `${off.toFixed(1)} px off in the middle case`);
+});
+
+test('Firefox as recorded: the first scroll of all begins with the page, neither before it nor after', () => {
+  const starts = recorded.filter((r) => r.name === 'one notch').map((r) => over(r).slice(0, 3).reduce((a, e) => a + e / 3, 0));
+  const off = middle(ranked(starts));
+  assert.ok(starts.length >= 20 && Math.abs(off) <= 3.2, `${off.toFixed(1)} px ahead in its first three pictures`);
 });
 
 test('an inbox that Firefox scrolls too fast to say which row is which has no marks until it slows down', () => {
