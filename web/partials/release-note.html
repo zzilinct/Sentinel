@@ -1,31 +1,38 @@
-<!-- Generated from changelog/1.23.12.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.23.12">
+<!-- Generated from changelog/1.24.0.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.24.0">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.23.12 Argus</h2>
-    <p class="relnote__lead">In Firefox, marks keep closer to the page when you start to scroll.</p>
+    <h2 id="relnote-title">New in Sentinel 1.24.0 Argus</h2>
+    <p class="relnote__lead">The app offers the browser add-on, and the add-on asks before it reads anything.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
       <div class="relnote__groups">
         <section>
-          <h3>Live scanning in Firefox, with a mouse wheel</h3>
+          <h3>The browser add-on in the app</h3>
           <ul>
-            <li>Firefox eases into a scroll from rest, and Sentinel now does the same. Before, its marks ran ahead of the page and then fell behind.</li>
-            <li>In our tests, marks were more than 10 pixels off in the first three frames of a scroll about 9 percent of the time in search results, where it was 17 percent. In the inbox it is 8 percent, where it was 33.</li>
-            <li>Fewer marks stood beside the wrong email while scrolling in short strokes.</li>
+            <li>Settings has a row for the browser add-on. It shows whether one has been active in the last day, or when it was last seen.</li>
+            <li>The add-on is optional. The app works without it, but it finds more scam emails with it.</li>
+            <li>The button to add it appears for each browser once that browser's store or Mozilla has accepted the add-on.</li>
           </ul>
         </section>
         <section>
-          <h3>In the app and on the website</h3>
+          <h3>The add-on asks first</h3>
           <ul>
-            <li>The Overview no longer jumps while it loads on a slow connection.</li>
+            <li>It shows what it reads and where that goes, and stays off until you say yes.</li>
+            <li>If you already use it, it stops checking pages when it updates to this version, until you say yes once.</li>
           </ul>
         </section>
         <section>
-          <h3>Not solved yet</h3>
+          <h3>Privacy</h3>
           <ul>
-            <li>In fast bursts of the wheel, marks in Firefox search results are still often off for a moment.</li>
-            <li>Marks that are more than 20 pixels off are as rare as before in search results, but not rarer.</li>
+            <li>A link you checked from a private window through the add-on was saved in your history. It no longer is. Entries saved before stay until you delete them in History.</li>
+            <li>Those checks no longer look the site up in the public registry.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Said more plainly on the website</h3>
+          <ul>
+            <li>Many scam emails still get past Sentinel. On 96 real scam emails from one university, it marked 16 in the inbox list with the add-on. An email without a mask is not proven safe.</li>
           </ul>
         </section>
       </div>

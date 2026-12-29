@@ -1,27 +1,34 @@
 {
-  "version": "1.23.12",
+  "version": "1.24.0",
   "model": "Argus",
-  "summary": "In Firefox, marks keep closer to the page when you start to scroll",
+  "summary": "The app offers the browser add-on, and the add-on asks before it reads anything",
   "groups": [
     {
-      "title": "Live scanning in Firefox, with a mouse wheel",
+      "title": "The browser add-on in the app",
       "items": [
-        "Firefox eases into a scroll from rest, and Sentinel now does the same. Before, its marks ran ahead of the page and then fell behind.",
-        "In our tests, marks were more than 10 pixels off in the first three frames of a scroll about 9 percent of the time in search results, where it was 17 percent. In the inbox it is 8 percent, where it was 33.",
-        "Fewer marks stood beside the wrong email while scrolling in short strokes."
+        "Settings has a row for the browser add-on. It shows whether one has been active in the last day, or when it was last seen.",
+        "The add-on is optional. The app works without it, but it finds more scam emails with it.",
+        "The button to add it appears for each browser once that browser's store or Mozilla has accepted the add-on."
       ]
     },
     {
-      "title": "In the app and on the website",
+      "title": "The add-on asks first",
       "items": [
-        "The Overview no longer jumps while it loads on a slow connection."
+        "It shows what it reads and where that goes, and stays off until you say yes.",
+        "If you already use it, it stops checking pages when it updates to this version, until you say yes once."
       ]
     },
     {
-      "title": "Not solved yet",
+      "title": "Privacy",
       "items": [
-        "In fast bursts of the wheel, marks in Firefox search results are still often off for a moment.",
-        "Marks that are more than 20 pixels off are as rare as before in search results, but not rarer."
+        "A link you checked from a private window through the add-on was saved in your history. It no longer is. Entries saved before stay until you delete them in History.",
+        "Those checks no longer look the site up in the public registry."
+      ]
+    },
+    {
+      "title": "Said more plainly on the website",
+      "items": [
+        "Many scam emails still get past Sentinel. On 96 real scam emails from one university, it marked 16 in the inbox list with the add-on. An email without a mask is not proven safe."
       ]
     }
   ]
