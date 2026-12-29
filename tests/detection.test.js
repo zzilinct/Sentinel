@@ -1351,9 +1351,9 @@ test('the safe account trick without a plain order: enough of its signs together
   // Practice texts the rule was made with: 40 scams, 60 honest ones. It may not get worse on them.
   assert.ok(safeScams.filter(level).length >= 36, 'scams: ' + safeScams.filter((t) => !level(t)).join(' / '));
   assert.equal(safeHonest.filter((t) => level(t) === 'demand').length, 0);
-  assert.ok(safeHonest.filter(level).length <= 1, safeHonest.filter(level).join(' / '));
+  assert.deepEqual(safeHonest.filter(level), []);
   for (const t of ['We opened a new savings account in your name. Move your money there in the app whenever you like.', 'We stopped a suspicious transfer to a new account. If it was you, call us.',
-    'Never tell anyone your PIN. Your new account is ready to use.']) assert.equal(level(t), undefined, t);
+    'Never tell anyone your PIN. Your new account is ready to use.', 'Someone posing as the police rang a neighbour. She was asked to shift her savings to a holding account.']) assert.equal(level(t), undefined, t);
 });
 
 test('emails that end in giving away a login, or in switching a document\'s commands on', async () => {
@@ -1399,6 +1399,8 @@ test('news about your own mailbox is honest only from whoever runs it, or from y
       ['Email Support <kim@timber-yard.example>', ...full, 'gmail.com'],
       ['Email Support <kim@timber-yard.example>', ...full, 'harbour-school.example'],
       ['IT Service Desk <desk@timber-yard.example>', 'Your password expires today', 'Sign in to keep it.', 'harbour-school.example'],
+      // Neither the name nor the address says who it is.
+      ['Voicemail Center <no-reply@voicemail-alerts.example>', 'One new message', 'From your manager, 52 seconds.', 'harbour-school.example'],
       // A mailbox anybody can open is no organisation: sharing gmail.com with the sender says nothing.
       ['Mail Administrator <mail.admin.77@gmail.com>', ...full, 'gmail.com'],
       ['Mail Administrator <mail.admin.77@hotmail.co.uk>', ...full, 'hotmail.co.uk']

@@ -80,6 +80,7 @@ const MAILBOX_TROUBLE = /\b(?:full|exceed\w*|limit|suspen\w+|deactivat\w+|clos(?
 const NOTHING_WANTED = /\b(?:do not|don['’]?t|no) need (?:for you )?to do anything\b|\bno action (?:is )?(?:needed|required)\b|\bnothing (?:for you |you need )?to (?:do|install|confirm)\b/i;
 // A sender's name that is a department or a system, not a person ("your mailbox is full, my mail came back", says a friend).
 const DEPARTMENT = /\b(?:e-?mail|webmail|mail(?:box)?|it|ict|help ?desk|service ?desk|support|admin\w*|postmaster|security|systems?|servers?|hosting|domains?|accounts?|storage|messag\w+|voice ?-?mail|gateway|services?|cent(?:re|er)|team|notif\w+|alerts?)\b/i;
+const MAIL_OR_CALLS = /\b(?:voice ?-?mail|mailbox|messages?|e-?mails?|calls?|fax|scan(?:ned)?)\b/i;
 const IT_DEPARTMENT = /\b(?:e-?mail|webmail|mail(?:box)?|it|ict|help ?desk|service ?desk|admin\w*|postmaster|systems?|servers?)\b/i;
 // Mailboxes anybody can open, under their national endings too: sharing one with the sender says nothing.
 const ANYONES = /^(?:gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|aol|gmx|web|icloud|proton|protonmail|yandex|mail)\.[a-z]{2,4}(?:\.[a-z]{2})?$/;
@@ -229,7 +230,7 @@ const NOBODY = new Set(('mail email webmail mailbox inbox message messages messa
   + 'note notes notify notifier notification notifications notice notices alert alerts update updates reminder info information report reports '
   + 'admin admins administrator administration postmaster support help helpdesk desk service services center centre centres team teams dept department system systems server portal hub '
   + 'account accounts accounting billing bill bills invoice invoices invoicing payment payments pay payroll receipt receipts remittance finance statement statements order orders '
-  + 'doc docs document documents file files share shared sharing esign signature delivery deliver online web cloud digital secure secured security safe safety trust verify verification validate validation confirm '
+  + 'doc docs document documents file files share shared sharing esign signature delivery deliver online web cloud digital log daily activate activation listen sync secure secured security safe safety trust verify verification validate validation confirm '
   + 'auth authentication access login logon signin sign in password passwords quota storage limit upgrade renew renewal expiry policy violation appeal appeals review compliance copyright '
   + 'ict gateway vmail hosting host domain domains cpanel smtp imap exchange owa status migration relay mx quarantine inbound outbound recovery reset compensation salary bonus benefits '
   + 'noreply no reply user users customer customers client clients member staff employee hr it tech m365 o365 mfa sso the your my new and for of to').split(' '));
@@ -421,8 +422,10 @@ function analyzeEmail(mail, how = {}) {
   // A binary workbook (.xlsb) holds commands as an .xlsm does, without its name saying so.
   const macro = attachments.filter((n) => L.MACRO_DOC_EXT.has(n.toLowerCase().split('.').pop()) || /\.xlsb$/i.test(n));
   const office = attachments.filter((n) => OFFICE_DOC.test(n));
+  // Never held against a colleague: many a payroll is a workbook with commands.
+  const paid = Boolean(MONEY_PAPER.test(`${subject} ${body}`) && from.domain && !colleague);
   const html = attachments.filter((n) => /\.(html?|shtml|svg)$/i.test(n));
-  add('E15', 'malware', 'No macro-enabled documents', macro.length ? (ENABLE_MACROS.test(body) ? fail(46, `Macro-enabled document ${macro[0]}, and the message says how to switch its hidden commands on`) : fail(34, `Macro-enabled document: ${macro[0]}`))
+  add('E15', 'malware', 'No macro-enabled documents', macro.length ? (ENABLE_MACROS.test(body) ? fail(46, `Macro-enabled document ${macro[0]}, and the message says how to switch its hidden commands on`) : paid ? fail(38, `Speaks of money or papers, and ${macro[0]} can run commands`) : fail(34, `Macro-enabled document: ${macro[0]}`))
     : office.length && ENABLE_CONTENT.test(body) ? fail(38, `The message says how to switch hidden commands on in ${office[0]}`) : pass('None'), () => (macro.length ? macro : office).flatMap(attachmentAt));
   // A web page sent as a file opens a sign-in form from your own computer, where no address bar can give it away.
   add('E27', 'scam', 'No web page sent as an attachment', html.length ? fail(34, `HTML/SVG attachment ${html[0]}: often a hidden login page`) : pass('None'), () => html.flatMap(attachmentAt));
@@ -435,8 +438,8 @@ function analyzeEmail(mail, how = {}) {
     INVOICE.test(subject + ' ' + body) && (risky.length || macro.length || html.length || archived)
       ? fail(38, 'Invoice-themed message with a risky attachment')
       : LEGAL.test(`${subject} ${body}`) && (risky.length || macro.length || html.length || archived) ? fail(38, 'A legal threat with a risky attachment')
-        // Yellow together with what the file itself says (E15, E27), never from a colleague.
-        : MONEY_PAPER.test(`${subject} ${body}`) && (macro.length || html.length) && from.domain && !colleague ? fail(8, 'Speaks of money or papers, but the file is one that can run commands or show a login page')
+        // Yellow together with what the file itself says (E27).
+        : paid && html.length ? fail(8, 'Speaks of money or papers, but the file is one that can show a login page')
           : pass('No invoice lure'), () => locate([INVOICE, LEGAL, MONEY_PAPER].find((re) => re.test(`${subject} ${body}`)), [SUBJECT, BODY]));
 
   // What the message asks you to do, whoever sent it: a scam needs no link when it can get you to call, reply or pay.
@@ -571,7 +574,8 @@ function analyzeEmail(mail, how = {}) {
   add('E35', 'scam', 'No demand that real companies never make', wording(threat ? fail(Math.max(6, 38 - noted), threat[1]) : pass('None')), () => (threat[0] === SECRET_ASK ? requestSpan(SECRET_ASK, [SUBJECT, BODY], DENIAL) : locate(threat[0], [SUBJECT, BODY])));
 
   const stitched = senderUrl && /-/.test(senderUrl.sld) && !senderBrand.official ? [...hostWords(senderUrl.sld)] : [];
-  const nameless = stitched.length >= 3 && allOf(stitched) && allOf(nameWords) && !popularSites().has(senderUrl.registrable);
+  // Two such words are enough once it is known that the sender is a stranger to this mailbox and writes about mail or calls.
+  const nameless = (stitched.length >= 3 || (stitched.length === 2 && stranger && MAIL_OR_CALLS.test(text))) && allOf(stitched) && allOf(nameWords) && !popularSites().has(senderUrl.registrable);
   add('E18', 'scam', 'Sender domain is not freshly invented',
     nameless ? fail(38, `"${from.name}" at ${from.domain} names no company or person: only what the message is about`)
       : stitched.length >= 3
