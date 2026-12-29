@@ -137,7 +137,7 @@ function chatPage() {
     location: { hostname: 'discord.com', pathname: '/channels/1/2', href: 'https://discord.com/channels/1/2' },
     window: { addEventListener() {} },
     MutationObserver: class { constructor(f) { observer = f; } observe() {} },
-    SentinelMasks: { SEVERITY: {} }, chrome: { runtime: { sendMessage: async () => ({}) }, storage: { sync: { get: async () => ({ chatHints: true, enabled: true }) }, onChanged: { addListener() {} } } }
+    SentinelMasks: { SEVERITY: {} }, chrome: { runtime: { sendMessage: async () => ({}), getURL: () => 'chrome-extension://me/' }, storage: { local: { get: async () => ({ agreed: 1 }) }, sync: { get: async () => ({ chatHints: true, enabled: true }) }, onChanged: { addListener() {} } } }
   };
   ctx.globalThis = ctx;
   ctx.SentinelChat = { conversation: () => ({ add: ({ who, text }) => { ctx.judged.push([who, text]); return null; } }) };

@@ -74,6 +74,26 @@ async function launch(extraArgs = []) {
   ], { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'] });
   const browser = cdpPipe(child);
   const version = await Promise.race([browser.send('Browser.getVersion'), sleep(90000).then(() => { throw new Error('Chrome did not answer on its DevTools pipe'); })]);
+  // The companion does nothing until the person says yes (extension/src/options.html). Here that is said for them, right
+  // after it loads; 80-companion-consent.js, which is about the question, passes ask: true to answer it itself.
+  const send = browser.send.bind(browser);
+  browser.send = async (method, params, sessionId) => {
+    if (method !== 'Extensions.loadUnpacked') return send(method, params, sessionId);
+    const { ask, ...rest } = params;
+    const loaded = await send(method, rest, sessionId);
+    for (let i = 0; !ask && i < 40; i++) {
+      const sw = (await send('Target.getTargets')).targetInfos.find((t) => t.type === 'service_worker' && t.url.startsWith(`chrome-extension://${loaded.id}/`));
+      if (!sw) { await sleep(250); continue; }
+      const at = (await send('Target.attachToTarget', { targetId: sw.targetId, flatten: true })).sessionId;
+      // The worker's target is there a moment before its extension APIs are.
+      const said = await evalIn({ send }, at, "typeof chrome !== 'undefined' && chrome.storage ? chrome.storage.local.set({ agreed: 1 }).then(() => true) : false").catch(() => false);
+      await send('Target.detachFromTarget', { sessionId: at });
+      if (said) return loaded;
+      await sleep(250);
+    }
+    if (!ask) throw new Error('the companion loaded, but its yes could not be given: its worker never answered');
+    return loaded;
+  };
   const close = async () => { child.kill(); await sleep(800); try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* still letting go */ } };
   return { browser, version: version.product, close, profile, pid: child.pid };
 }

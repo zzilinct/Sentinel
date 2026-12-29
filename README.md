@@ -257,7 +257,8 @@ fails the build on a bare `chrome.*` call or a callback. Firefox has no
 content script, and it grants host access on request, so the popup asks for it
 the first time. Firefox also runs content scripts in a sandbox where
 `globalThis` is not `window`, so shared objects are read from `globalThis`.
-Sign the Firefox build with `npx web-ext sign` before distributing it outside
+Mozilla signs the Firefox build (`.github/workflows/sign-firefox.yml`, once the
+keys in `docs/stores/OWNER-STEPS.md` exist) before it can be used outside
 the app.
 
 ### What the companion's live scanning looks like

@@ -21,7 +21,18 @@
   // personalCommunications, scripts/build-extension.js). Other browsers have no such question.
   const MAIL_DATA = 'personalCommunications';
   const asksForData = () => String(ext.runtime.getURL('')).startsWith('moz-extension:');
+  // The person's yes to what Sentinel reads (options.html #data), kept in this browser only. Until it is there, and from
+  // the moment it is taken back, these settings read as off everywhere, whatever is saved. Raise the number when Sentinel
+  // starts to read or send something new: everybody is then asked again. Where Firefox asked by itself as it installed the
+  // add-on, the worker writes the yes down (background.js firefoxAsked); in every other case this add-on's page asks.
+  const AGREED = 1;
+  const NEEDS_YES = ['enabled', 'emailProtection', 'commandGuard', 'chatHints'];
+  let yes;   // the last answer read, for changed(), which cannot wait for one
   root.SentinelStore = {
+    AGREED, asksForData,
+    async agreed() {
+      try { return (yes = (await ext.storage.local.get('agreed')).agreed === AGREED); } catch { return (yes = false); }
+    },
     /** Asks for it, where the browser does. Only straight from a press, before anything is waited for. */
     askMail() {
       if (!asksForData()) return Promise.resolve(true);
@@ -43,6 +54,7 @@
         const from = fromLocal ? l : s;
         if (from && k in from) out[k] = from[k];
       }
+      if (NEEDS_YES.some((k) => k in out) && !(await this.agreed())) for (const k of NEEDS_YES) if (k in out) out[k] = false;
       return out;
     },
     /** Saved in sync, or in local when sync throws, with the time of the choice. Throws only when neither takes it. */
@@ -66,6 +78,11 @@
       if (area !== 'sync' && area !== 'local') return null;
       let out = null;
       for (const k of Object.keys(defaults)) if (k in changes) (out = out || {})[k] = changes[k].newValue;
+      // Taken back: off at once on every open page. (A yes reaches pages opened from then on.) Without a yes here, a
+      // switch turned on in another browser with the same sync stays off in this one.
+      const answered = area === 'local' && changes.agreed;
+      if (answered) yes = changes.agreed.newValue === AGREED;
+      if (yes === false && (answered || out)) for (const k of NEEDS_YES) if (k in defaults && (answered || k in out)) (out = out || {})[k] = false;
       return out;
     }
   };

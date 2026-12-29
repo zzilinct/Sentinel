@@ -719,6 +719,7 @@ const pwHandlers = {
   /** For the content script: whether this is a sign-in site to learn from, and the lengths worth checking. */
   async 'pw-config'(msg, sender) {
     fromPage(sender);
+    if (!(await Store.agreed())) return { learn: false, lengths: [], tell: null };
     const state = await pwState();
     const host = frameHost(sender);
     const tell = sender.frameId === 0 && session() ? (await session().get(tellKey(sender.tab.id)))[tellKey(sender.tab.id)] : null;
@@ -736,7 +737,7 @@ const pwHandlers = {
    */
   async 'pw-learn'({ password }, sender) {
     fromPage(sender);
-    if (typeof password !== 'string' || password.length < MIN_LENGTH || password.length > 512) return { learned: false };
+    if (typeof password !== 'string' || password.length < MIN_LENGTH || password.length > 512 || !(await Store.agreed())) return { learned: false };
     const state = await pwState();
     const account = homeAccount(state, frameHost(sender));
     if (!account) return { learned: false };
@@ -759,7 +760,7 @@ const pwHandlers = {
   /** A password typed anywhere else: is it one of the protected ones? On a match, the top frame shows the alarm. */
   async 'pw-check'({ password }, sender) {
     fromPage(sender);
-    if (typeof password !== 'string' || password.length < MIN_LENGTH || password.length > 512) return { match: null };
+    if (typeof password !== 'string' || password.length < MIN_LENGTH || password.length > 512 || !(await Store.agreed())) return { match: null };
     const state = await pwState();
     const host = frameHost(sender);
     for (const a of guardedHere(state, host)) {
@@ -812,9 +813,14 @@ async function siteAccess() {
   try { return await ext.permissions.contains({ origins: ['<all_urls>'] }); } catch { return true; }
 }
 
-/** A full scan of one link: the popup's button, and the right-click menu (which no web page can reach). */
-async function deepScan(url) {
-  const data = await apiFetch('/api/v1/scan/link', { method: 'POST', body: { url }, timeout: 90000 });
+/**
+ * A full scan of one link: the popup's button, and the right-click menu (which no web page can reach). With no mode named
+ * the scanner gives the best the plan has, which on Pro and higher asks the registry and the DNS about the site. From a
+ * private window it is always the fast one, without the part after ?, and nothing is kept.
+ */
+async function deepScan(url, isPrivate) {
+  const body = isPrivate ? { url: sendable(url, true), mode: 'fast', private: true } : { url };
+  const data = await apiFetch('/api/v1/scan/link', { method: 'POST', body, timeout: 90000 });
   account.usage = data.usage;
   return data;
 }
@@ -859,7 +865,7 @@ const handlers = {
     const settings = await getSettings();
     await refreshAccount();
     const { site, live: reachable } = account.signedIn ? { site: settings.apiBase, live: true } : await home(settings.apiBase);
-    return { settings, account, live, locked: liveBlockReason(), site, reachable, away: reach.away > 0, device: listInfo(), siteAccess: await siteAccess(), browser: globalThis.browser ? 'firefox' : 'chromium' };
+    return { settings, account, live, locked: liveBlockReason(), site, reachable, away: reach.away > 0, agreed: await Store.agreed(), device: listInfo(), siteAccess: await siteAccess(), browser: globalThis.browser ? 'firefox' : 'chromium' };
   },
   /**
    * The look (light or dark, and the accent) for the companion's own pages, which ask as they open (lib/lookhere.js).
@@ -880,6 +886,13 @@ const handlers = {
       for (const k of L.KEYS) if (k in change) rec = L.merge(rec, { [k]: change[k], at: { [k]: now } });
     }
     return { look: await keepLook(rec, kept && kept.rev) };
+  },
+  /** The answer on the settings page. A yes goes on where a fresh install would have: signing in. */
+  async agree({ yes }, sender) {
+    fromOptions(sender);
+    await ext.storage.local.set({ agreed: yes === true ? Store.AGREED : 0 });
+    if (yes === true && !account.signedIn) { await connect(); await welcome('install'); }
+    return {};
   },
   async connect(msg, sender) { fromOptions(sender); return { account: await connect() }; },
   async 'set-token'({ token }, sender) {
@@ -970,9 +983,9 @@ const handlers = {
     if (known || !(await getSettings()).enabled) return { verdict: known || null };
     return { verdict: lookalikeVerdict(url) || withLinkSignal(url) };
   },
-  async 'deep-scan'({ url }, sender) {
+  async 'deep-scan'({ url, private: isPrivate }, sender) {
     fromOptions(sender);
-    return deepScan(url);
+    return deepScan(url, isPrivate !== false);   // not told: treated as private
   },
   async report({ url, category }, sender) {
     // The block page; a search page (serp.js, about a result); or any page about itself (pwalarm.js).
@@ -1157,15 +1170,52 @@ ext.runtime.onInstalled.addListener(async (details) => {
     }
   } catch { /* asked again at the next update */ }
   await restore();
-  if (!account.signedIn) await connect();
-  if (await wantsConnectTab(details.reason, account.signedIn)) {
-    // Never a tab that would not open: with no Windows app here and no live site, the companion's own settings page
-    // (packaged with it, nothing fetched) shows the install worked and says how to sign in.
-    const { site, live: reachable } = await home((await getSettings()).apiBase);
-    if (reachable) ext.tabs.create({ url: siteUrl(site, '/connect') });
-    else ext.runtime.openOptionsPage();
+  if (await firefoxAsked(details)) await ext.storage.local.set({ agreed: Store.AGREED });
+  // Not asked yet, on a first run or after an update to the version that asks: the settings page is the question.
+  if (!(await Store.agreed())) {
+    if (/^(install|update)$/.test(details.reason) && await notAnswered()) ext.runtime.openOptionsPage();
+    return;
   }
+  if (!account.signedIn) await connect();
+  await welcome(details.reason);
 });
+/**
+ * Did Firefox itself just ask the person about the data (its built-in question)? Only where Mozilla says it does: at an
+ * ordinary first install, in Firefox 140 and later, on Android 142 and later (extensionworkshop.com, "Firefox built-in
+ * data consent"). Loaded by hand from about:debugging everything is granted silently ("Test permission requests"), and
+ * about a policy or another program putting it there Mozilla says nothing. In all of those Sentinel's own page asks.
+ */
+async function firefoxAsked({ reason, temporary }) {
+  if (!Store.asksForData() || reason !== 'install' || temporary !== false) return false;
+  try {
+    const [{ name, version }, { os }, { installType }] = await Promise.all([ext.runtime.getBrowserInfo(), ext.runtime.getPlatformInfo(), ext.management.getSelf()]);
+    return name === 'Firefox' && installType === 'normal' && parseInt(version, 10) >= (os === 'android' ? 142 : 140);
+  } catch { return false; }
+}
+async function welcome(reason) {
+  if (!(await wantsConnectTab(reason, account.signedIn))) return;
+  // Never a tab that would not open: with no Windows app here and no live site, the companion's own settings page
+  // (packaged with it, nothing fetched) shows the install worked and says how to sign in.
+  const { site, live: reachable } = await home((await getSettings()).apiBase);
+  if (reachable) ext.tabs.create({ url: siteUrl(site, '/connect') });
+  else ext.runtime.openOptionsPage();
+}
+
+/** Neither yes nor "Not now" yet. A "Not now" (0) is an answer: nothing asks again by itself, the popup says how. */
+async function notAnswered() {
+  if (await Store.agreed()) return false;
+  return (await ext.storage.local.get('agreed')).agreed !== 0;
+}
+/** The button in the toolbar says that Sentinel waits for an answer, in every tab, until there is one. */
+async function askBadge() {
+  const waiting = await notAnswered();
+  try {
+    await ext.action.setBadgeText({ text: waiting ? 'Yes?' : '' });
+    if (waiting) await ext.action.setBadgeBackgroundColor({ color: COLORS.yellow });
+    await ext.action.setTitle({ title: waiting ? 'Sentinel is off until you say yes' : 'Sentinel' });
+  } catch { /* the browser is closing */ }
+}
+notAnswered().then((waiting) => { if (waiting) askBadge(); });
 
 ext.runtime.onStartup.addListener(restore);
 
@@ -1209,6 +1259,11 @@ ext.storage.onChanged.addListener((changes, area) => {
   if ('commandGuard' in set) syncClipGuard();
   if ('enabled' in set || 'warnOnNavigate' in set) { syncDoor(); doorOffAddresses(); }
   if (area === 'local' && changes.account) syncDoor();
+  if (area === 'local' && changes.agreed) {
+    askBadge(); syncClipGuard(); syncDoor(); doorOffAddresses(); refreshList();
+    if (changes.agreed.newValue !== Store.AGREED) cacheReset();
+    pwState().then((s) => ext.storage.local.set({ pwalarmOn: pwOn(s) }));   // open pages ask again what to watch for
+  }
 });
 syncClipGuard();
 // Pages wait for this flag before asking anything; set it once (a new stamp at every start would reload every page).
@@ -1227,7 +1282,7 @@ ext.contextMenus.onClicked.addListener(async (info, tab) => {
   let title;
   let message;
   try {
-    const { verdict, usage } = await deepScan(info.linkUrl);
+    const { verdict, usage } = await deepScan(info.linkUrl, !tab || tab.incognito !== false);
     title = `Sentinel: ${verdict.overall.label}`;
     message = `${verdict.host}\n${verdict.reasons.slice(0, 2).map((r) => r.text).join('\n') || (verdict.pageOpened ? 'Nothing suspicious found.' : 'Nothing suspicious in its address. The page itself was not opened.')}\n${usage.linkScans.limit - usage.linkScans.used} scans left this week`;
     if (tab) paint(tab.id, verdict);
@@ -1282,6 +1337,7 @@ function askedFor(d) {
   if (d.frameId !== 0 || /[*^|]/.test(d.url) || d.url.length > 1800) return null;
   return inDoorOrder(async () => {
     await recalled;
+    if (!(await Store.agreed())) return;
     if (!localVerdict(d.url) && !(await doorOnFor(d.url))) return;
     const rules = await dnr().getSessionRules();
     await dnr().updateSessionRules({ removeRuleIds: rules.filter((r) => askedRule(r, d.tabId)).map((r) => r.id),
@@ -1308,7 +1364,7 @@ if (ext.webNavigation.onBeforeNavigate && dnr()) {
   ext.webNavigation.onBeforeNavigate.addListener(async (d) => {
     if (d.frameId !== 0) return;
     await recalled;
-    if (listed(hostOf(d.url))) doorOnAddress(d.url);
+    if (listed(hostOf(d.url)) && await Store.agreed()) doorOnAddress(d.url);
   }, { url: [{ schemes: ['http', 'https'] }] });
 }
 if (ext.webNavigation.onBeforeNavigate) ext.webNavigation.onBeforeNavigate.addListener(askedFor, { url: [{ schemes: ['http'] }] });
@@ -1329,6 +1385,7 @@ ext.tabs.onRemoved.addListener(async (tabId, info) => {
 });
 ext.tabs.onActivated.addListener((info) => { typedDeliver(info.tabId); });
 ext.webNavigation.onCompleted.addListener((details) => inTabOrder(details.tabId, async () => {
+  if (!(await Store.agreed())) return;
   // A frame of a flagged page (a payment provider's card box, often added late) looks for the boxes too.
   if (details.frameId !== 0) {
     const was = await sessionGet(typedKey(details.tabId));

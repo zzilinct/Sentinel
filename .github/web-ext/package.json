@@ -1,0 +1,8 @@
+{
+  "name": "sentinel-web-ext",
+  "private": true,
+  "description": "Mozilla's signing tool for .github/workflows/sign-firefox.yml, with everything it needs at locked versions. Never installed on a developer's computer.",
+  "dependencies": {
+    "web-ext": "10.10.0"
+  }
+}

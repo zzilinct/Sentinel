@@ -4,8 +4,8 @@
  * a minimal ZIP container directly (no build dependencies):
  *
  *   sentinel-companion-latest.zip           Chrome, Edge, Brave (Manifest V3, service worker)
- *   sentinel-companion-firefox-latest.zip   Firefox (Manifest V3, event page; sign with
- *                                           `npx web-ext sign` before distributing)
+ *   sentinel-companion-firefox-latest.zip   Firefox (Manifest V3, event page; signed after a
+ *                                           release by .github/workflows/sign-firefox.yml)
  *
  *   node scripts/build-extension.js [--production]
  */

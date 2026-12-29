@@ -92,6 +92,7 @@ function worker({ tabs = {} } = {}) {
   const on = {};
   const listener = (name) => ({ addListener: (f) => { on[name] = f; } });
   const store = {
+    agreed: 1,
     account: { signedIn: true, plan: { features: { liveFast: true } } },
     intel: { hosts: [{ host: 'paypa1-secure-login.com', threat: 'scam' }, { host: 'netflix-billing-update.top', threat: 'scam' }], at: Date.now() }
   };

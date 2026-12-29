@@ -263,6 +263,10 @@ test('pro plan: research + virus & malware on link scans, 40/week, 4 h delicate 
   assert.ok(next.data.byUrl['https://paypa1-unseen-login.com/'].threats.scam.badge);
   assert.equal(next.data.researched, false, 'no registry is asked about a site nobody has looked at');
   assert.equal((await c.get('/api/v1/account/history')).data.items.length, kept);
+  // A check the person asks for in a private window, as the companion sends it: fast, and not in the history.
+  const own = await c.post('/api/v1/scan/link', { url: 'https://paypa1-private-login.com/', mode: 'fast', private: true });
+  assert.deepEqual([own.status, own.data.scanMode, own.data.verdict.researched], [200, 'fast', false]);
+  assert.equal((await c.get('/api/v1/account/history')).data.items.length, kept);
   const email = await c.post('/api/v1/live/email', { emails: [{ key: 'm1', from: 'PayPal <help@paypa1-secure-login.com>', subject: 'Verify now', body: 'Verify your account https://paypa1-secure-login.com/' }] });
   assert.equal(email.status, 200);
   assert.ok(['likely', 'confirmed'].includes(email.data.results[0].verdict.threats.scam.level));

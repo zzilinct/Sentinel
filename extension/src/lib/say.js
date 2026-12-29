@@ -55,6 +55,11 @@
   const dayOf = (at) => new Date(at).toLocaleDateString(undefined, { weekday: 'long' });
 
   function protection(state) {
+    if (state && state.ok && state.agreed === false) {
+      return { tone: 'off', word: 'Off', title: 'Sentinel is off until you say yes', line: state.account && state.account.signedIn
+        ? 'This version asks before it reads anything, so it has stopped checking pages in this browser until you answer.'
+        : 'Until then it reads no page and sends no address anywhere.' };
+    }
     if (!state || !state.ok || !state.account || !state.account.signedIn) {
       // Signed out, the device still checks what it can without a server; it says exactly that, never "on".
       if (state && state.ok && state.settings && state.settings.enabled) {

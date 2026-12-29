@@ -11,6 +11,23 @@ body.options { width: auto; max-width: 880px; margin: 0 auto; padding: 48px clam
 .group h2 { font: 400 var(--t-title-s)/1.2 var(--display); margin: 0; }
 .rows { min-width: 0; }
 
+/* Before the yes the page is the question alone; after it, the same words sit last. */
+body.options { display: flex; flex-direction: column; }
+body.options:not([data-agreed]) .group, body.options[data-agreed="no"] .group:not(#data) { display: none; }
+body.options[data-agreed="yes"] #data { order: 1; }
+.data { max-width: 64ch; font-size: var(--t-text); }
+.data h3 { font: 500 var(--t-text)/1.3 inherit; font-family: inherit; margin: 20px 0 6px; }
+.data p { margin: 0 0 8px; }
+.data ul { margin: 0; padding-left: 20px; color: var(--text-2); }
+.data li { margin: 6px 0; }
+.data .actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 24px 0 10px; }
+.data .btn[hidden], .data .actions[hidden] { display: none; }
+/* While the question is open its two answers stay in sight. Sticky, so the bar has its own room at the end of the text
+   and never lies over the last line; what the keyboard reaches is scrolled clear of it. */
+body.options[data-agreed="no"] #askBar { position: sticky; bottom: 0; margin: 16px 0 10px; padding: 14px 0; background: var(--bg); border-top: 1px solid var(--line); }
+html:has(body.options[data-agreed="no"]) { scroll-padding-bottom: 96px; }
+.data a { color: var(--gold); text-underline-offset: 3px; }
+
 .opt { display: flex; justify-content: space-between; align-items: center; gap: 22px; padding: 11px 0; cursor: pointer; }
 .opt > span:first-child { min-width: 0; }
 .opt b { display: block; font-weight: 500; font-size: var(--t-text); }

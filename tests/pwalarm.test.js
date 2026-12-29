@@ -65,6 +65,7 @@ const area = (store) => ({
 
 /** The worker; pass the storage of an earlier one to start it again, as the browser does after it idles. */
 function worker(store = {}, session = {}) {
+  store.agreed = 1;   // the person said yes (lib/store.js)
   const sent = [];
   const noop = () => {};
   const listener = { addListener: noop };

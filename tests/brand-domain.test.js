@@ -66,7 +66,9 @@ test('the built website names only the address it is built for', { skip }, () =>
     const out = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-domain-'));
     execFileSync(process.execPath, [path.join(ROOT, 'scripts/build-static.js'), '--out', out, ...args], { cwd: ROOT, stdio: 'pipe' });
     const built = fs.readdirSync(out, { recursive: true }).map(String).filter((f) => TEXT.test(f));
-    for (const f of built) assert.ok(!fs.readFileSync(path.join(out, f), 'utf8').includes(NAME), `${f} names ${NAME}`);
+    // Firefox's update file names the add-on by its id, companion@ the domain: a name, never an address asked.
+    assert.doesNotMatch(fs.readFileSync(path.join(out, 'firefox-updates.json'), 'utf8').replaceAll(`companion@${NAME}`, ''), new RegExp(NAME));
+    for (const f of built.filter((x) => x !== 'firefox-updates.json')) assert.ok(!fs.readFileSync(path.join(out, f), 'utf8').includes(NAME), `${f} names ${NAME}`);
     for (const f of built.filter((x) => /^[a-z]+\.html$/.test(x))) {
       for (const [, url] of fs.readFileSync(path.join(out, f), 'utf8').matchAll(/(?:rel="canonical" href|property="og:(?:url|image)" content)="([^"]*)"/g)) assert.ok(url.startsWith(to), `${f}: ${url}`);
     }
@@ -77,6 +79,7 @@ test('the built website names only the address it is built for', { skip }, () =>
 
 /** The add-on's worker with these things saved; every address it asks for is kept. */
 function worker({ sync = {}, local = {} }) {
+  if (!('agreed' in local)) local.agreed = 1;   // the person said yes (lib/store.js); companion-consent.test.js covers the rest
   const asked = [], opened = [], on = {};
   const listener = (name) => ({ addListener: (f) => { on[name] = f; } });
   const area = (store) => ({

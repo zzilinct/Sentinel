@@ -149,7 +149,7 @@ async function main() {
     }
     if (!apisReady) throw new Error('the extension\'s options page never got its extension APIs (the browser may block extension pages in this mode)');
     const paired = await evalIn(optSession, `(async () => {
-      await chrome.storage.local.set({ authToken: ${JSON.stringify(token)} });
+      await chrome.storage.local.set({ agreed: 1, authToken: ${JSON.stringify(token)} });
       await chrome.storage.sync.set({ apiBase: ${JSON.stringify(SERVER)} });
       const r = await chrome.runtime.sendMessage({ type: 'refresh' });
       return { ok: r && r.ok, signedIn: Boolean(r && r.account && r.account.signedIn), plan: r && r.account && r.account.plan ? r.account.plan.id : null };
