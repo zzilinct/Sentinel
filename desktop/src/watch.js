@@ -443,7 +443,7 @@ public class Glide {
   // Told at every read of a page at rest: a header that shrinks to a bar as the page leaves its top is no taller than that
   // when it is next asked.
   public static void Whole(int bottom) { whole = bottom; }
-  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; stood = 0; rested.Clear(); lastRest = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
+  public static void NewPage(bool learnBar) { doubt = false; bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; stood = 0; rested.Clear(); lastRest = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
   // up: the page is on its way up, which is when a bar comes back. On the way down the first look at a bar is only the first
   // look: Google's header is 139 px at the page's top and a bar of 73 px from the first notch on.
   public static void Learn(int rows, bool jumped, bool up) {

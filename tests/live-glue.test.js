@@ -705,11 +705,12 @@ test('a Firefox inbox that stands elsewhere than was counted has no marks until 
     [Glide]::Drawn = [Environment]::TickCount; Told -729; "met on the way $([Glide]::Unsure)"
     [Glide]::Drawn = [Environment]::TickCount - 100; Told -729; "agree $([Glide]::Unsure)"
     Doubted -684; "just said $([Glide]::Unsure)"; Told -684; [Glide]::Right(-684); "read $([Glide]::Unsure)"
+    Told -500; [Glide]::NewPage($true); "another page $([Glide]::Unsure)"
     $url = 'x/search'; Told -100; "results $([Glide]::Unsure)"
     $url = 'mail'; $fname = 'msedge'; Told -100; "Edge $([Glide]::Unsure)"`);
-  assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['moving False', 'near False', 'stands elsewhere True', 'met on the way True', 'agree False', 'just said False', 'read False', 'results False', 'Edge False']);
+  assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['moving False', 'near False', 'stands elsewhere True', 'met on the way True', 'agree False', 'just said False', 'read False', 'another page False', 'results False', 'Edge False']);
   const said = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l));
-  assert.deepEqual(said.map((s) => (s.px ? ['lone', s.px.lone] : ['sure', s.shift.sure, s.shift.p])), [['lone', 1], ['sure', 1, -729], ['lone', 1]], 'told once each: away, back in place, away');
+  assert.deepEqual(said.map((s) => (s.px ? ['lone', s.px.lone] : ['sure', s.shift.sure, s.shift.p])), [['lone', 1], ['sure', 1, -729], ['lone', 1], ['lone', 1]], 'told once each: away, back in place, away, away');
   assert.match(script, /Doubted \(\$readP \+ \$dy\)/); assert.match(script, /Doubted \(\$deepAt \+ \$deep - \$deepWas\)/);
 });
 
