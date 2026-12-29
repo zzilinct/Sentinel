@@ -1,0 +1,93 @@
+# Has Mozilla sign the Firefox add-on, after a release and apart from it: a signature that fails or takes hours never
+# holds up the app. Nothing here runs until the repository has both secrets (docs/stores/OWNER-STEPS.md); until then the
+# run ends green after saying so, and releases are what they always were.
+#
+# The signed file goes on the release as sentinel-companion-firefox-<add-on version>.xpi, and the website is published
+# again so that installed copies are offered it. Mozilla takes each version number once: a release whose add-on version
+# is already signed is left alone, so a change in extension/ needs a new "version" in extension/manifest.json.
+name: Sign the Firefox add-on
+
+on:
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'The release whose add-on to sign, as v1.25.0'
+        required: true
+
+permissions:
+  contents: write   # puts the signed file on the release
+  actions: write    # starts pages.yml
+
+concurrency:
+  group: sign-firefox
+
+jobs:
+  sign:
+    if: ${{ github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      TAG: ${{ inputs.tag || github.event.workflow_run.head_branch }}
+    steps:
+      - name: Are both of Mozilla's keys in this repository
+        id: keys
+        env:
+          READY: ${{ secrets.WEB_EXT_API_KEY != '' && secrets.WEB_EXT_API_SECRET != '' }}
+        run: |
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
+          [ "$READY" = true ] || echo "::notice::No Mozilla keys in this repository: nothing is signed."
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.keys.outputs.ready == 'true'
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false   # Mozilla's tool gets no key to this repository
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        if: steps.keys.outputs.ready == 'true'
+        with:
+          node-version: '24'
+      # Built here from the tag, not taken from the release: that one is made on Windows, with Windows line ends, and
+      # Mozilla's reviewers compare what they build on Linux with what was sent, byte for byte.
+      - name: Is this version still to be signed
+        id: due
+        if: steps.keys.outputs.ready == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          git archive --format=zip -o source.zip HEAD
+          node scripts/build-extension.js --production
+          unzip -q web/downloads/sentinel-companion-firefox-latest.zip -d addon
+          if ! jq -e .browser_specific_settings.gecko.update_url addon/manifest.json > /dev/null; then
+            echo "::warning::The add-on in $TAG has no update address, so a signed copy could never update itself. Not signed."; exit 0
+          fi
+          file="sentinel-companion-firefox-$(jq -r .version addon/manifest.json).xpi"
+          names="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].assets[].name')"
+          if grep -qxF "$file" <<< "$names"; then echo "::notice::$file is signed already."; exit 0; fi
+          echo "file=$file" >> "$GITHUB_OUTPUT"
+      # Mozilla signs by machine first and may pick a version for a person to look at. After an hour the run ends red, the
+      # app's release stands as it is, and OWNER-STEPS.md says how to put the signed file up by hand.
+      - name: Signed by Mozilla
+        if: steps.due.outputs.file
+        env:
+          WEB_EXT_API_KEY: ${{ secrets.WEB_EXT_API_KEY }}
+          WEB_EXT_API_SECRET: ${{ secrets.WEB_EXT_API_SECRET }}
+          npm_config_ignore_scripts: 'true'
+        run: |
+          npx --yes web-ext@10.10.0 sign --no-input --no-config-discovery --channel unlisted --source-dir addon --artifacts-dir signed \
+            --amo-metadata docs/stores/firefox-review.json --upload-source-code source.zip --approval-timeout 3600000
+      - name: On the release, and offered to installed copies
+        if: steps.due.outputs.file
+        env:
+          FILE: ${{ steps.due.outputs.file }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mv signed/*.xpi "$FILE"
+          unzip -l "$FILE" | grep -q META-INF/mozilla.rsa
+          # Sent with Firefox's own type for add-ons, or a press on the link saves the file instead of installing it.
+          id="$(gh api "repos/$GH_REPO/releases/tags/$TAG" --jq .id)"
+          gh api --method POST -H 'Content-Type: application/x-xpinstall' "https://uploads.github.com/repos/$GH_REPO/releases/$id/assets?name=$FILE" --input "$FILE" --jq .browser_download_url
+          gh workflow run pages.yml --ref main

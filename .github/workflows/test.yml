@@ -52,8 +52,9 @@ jobs:
           path: '*flags.json'
           retention-days: 7
 
-  # The Firefox package as addons.mozilla.org would read it, with Mozilla's own linter at a pinned version. An error
-  # fails the job; a warning is printed. Nothing is submitted.
+  # The Firefox package as addons.mozilla.org would read it, with Mozilla's own tool at the version sign-firefox.yml
+  # signs with. An error fails the job; warnings are listed. Nothing is submitted. Then the package is built again from
+  # the source archive Mozilla's reviewers get, by the commands they get: it has to come out the same.
   firefox-addon:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -62,8 +63,17 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
-      - run: node scripts/build-extension.js --production
-      - run: npx --yes addons-linter@10.18.0 web/downloads/sentinel-companion-firefox-latest.zip
+      - run: |
+          git archive --format=zip -o source.zip HEAD
+          node scripts/build-extension.js --production
+          unzip -q web/downloads/sentinel-companion-firefox-latest.zip -d addon
+      - run: |
+          npx --yes web-ext@10.10.0 lint --self-hosted --source-dir addon --output json > lint.json || failed=1
+          jq -r '.summary, ((.errors + .warnings + .notices)[] | "\(._type) \(.code) \(.file // "-"):\(.line // "-") \(.message)")' lint.json
+          exit ${failed:-0}
+      - run: |
+          unzip -q source.zip -d again && cd again && node scripts/build-extension.js --production
+          unzip -q web/downloads/sentinel-companion-firefox-latest.zip -d addon && diff -r addon ../addon
 
   # web/assets/js/mask3d.js is built from scripts/mask3d/mask3d.src.js (three.js and esbuild are fetched at pinned
   # versions, here and never on a developer's computer). The build is kept as an artifact, and the job fails while the

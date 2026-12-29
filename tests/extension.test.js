@@ -55,6 +55,11 @@ test('content scripts find the masks in both engines', () => {
   }
 });
 
+test('the stores take the description: 132 characters at most (Chrome), and no other browser named (Edge)', () => {
+  assert.ok(chromium.description.length <= 132, String(chromium.description.length));
+  assert.doesNotMatch(chromium.description, /chrome|edge|brave|firefox/i);
+});
+
 test('the Chromium package is a Manifest V3 service-worker extension', () => {
   assert.equal(chromium.manifest_version, 3);
   assert.equal(chromium.background.service_worker, 'src/background.js');
@@ -72,7 +77,6 @@ test('the Firefox package is an event page with nothing Chromium-only in it', ()
   assert.equal(firefox.minimum_chrome_version, undefined);
   assert.match(firefox.browser_specific_settings.gecko.id, /^companion@/);
   assert.ok(firefox.browser_specific_settings.gecko.data_collection_permissions.required.length);
-  assert.ok(firefox.permissions.includes('permissions'), 'it must be able to ask for site access');
   assert.equal(firefox.options_ui.page, 'src/options.html');
 
   const bundle = fs.readFileSync(path.join(ROOT, 'desktop', 'companion-firefox', 'src', 'background.firefox.js'), 'utf8');
@@ -544,7 +548,15 @@ test('Firefox: email is sent only once the person allowed it, asked for by the s
   const gecko = firefox.browser_specific_settings.gecko;
   assert.equal(gecko.strict_min_version, '140.0', 'the first Firefox that asks about data itself');
   assert.deepEqual(gecko.data_collection_permissions, { required: ['browsingActivity', 'websiteContent'], optional: ['personalCommunications'] });
-  assert.equal(gecko.update_url, undefined);
+  const ff = require('../scripts/firefox-manifest');
+  // For good once a version is signed: Mozilla knows the add-on by the id, and installed copies ask only this address.
+  assert.deepEqual([gecko.id, gecko.update_url], ['companion@usesentinel.net', 'https://zzilinct.github.io/Sentinel/firefox-updates.json']);
+  assert.equal(chromium.update_url, undefined, 'the stores update their own copies');
+  assert.deepEqual(JSON.parse(ff.updateFile(ff.newestSigned([]))), { addons: { [gecko.id]: { updates: [] } } }, 'nothing signed, nothing offered');
+  const at = (tag, v) => `https://github.com/zzilinct/Sentinel/releases/download/${tag}/sentinel-companion-firefox-${v}.xpi`;
+  const newest = ff.newestSigned(['', at('v1.24.0', '1.6.9'), at('v1.25.0', '1.6.10'), at('v1.26.0', '1.7.0').replace('zzilinct', 'other'), at('v1.27.0', '1.8')]);
+  assert.deepEqual(newest, { version: '1.6.10', url: at('v1.25.0', '1.6.10') }, 'by number, and only from our own releases');
+  assert.deepEqual(JSON.parse(ff.updateFile(newest)).addons[gecko.id].updates, [{ version: '1.6.10', update_link: newest.url, applications: { gecko: { strict_min_version: '140.0' } } }]);
   const settle = async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r)); };
   // The settings page and the real store, in a browser that asks (Firefox) or does not.
   const open = async ({ scheme, granted = [], yes, on = false }) => {

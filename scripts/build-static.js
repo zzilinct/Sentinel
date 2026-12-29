@@ -3,7 +3,7 @@
  * Exports web/ as a plain static site, for hosts with no Node server
  * (GitHub Pages and the like).
  *
- *   node scripts/build-static.js [--out dist-static] [--origin https://example.com] [--launched] [--require-lists]
+ *   node scripts/build-static.js [--out dist-static] [--origin https://example.com] [--launched] [--require-lists] [--signed addresses.txt]
  *
  * The marketing pages are the same files the server renders, so the static
  * copy can never drift from the real one:
@@ -18,6 +18,9 @@
  *
  * --require-lists (the published build) fails when the public threat lists did
  * not load: the page would show the count typed in its markup as if it were live.
+ *
+ * --signed names a file with the addresses of the signed Firefox add-ons on the releases, one a line. Firefox's update
+ * file and the download page offer the newest; without one, neither offers any.
  */
 const fs = require('fs');
 const path = require('path');
@@ -35,6 +38,9 @@ const argOf = (name, fallback) => {
 const OUT = path.resolve(ROOT, argOf('--out', 'dist-static'));
 const brand = require('../server/lib/brand');
 const LAUNCHED = args.includes('--launched') || brand.launched;
+
+const firefox = require('./firefox-manifest');
+const SIGNED = argOf('--signed', '') ? firefox.newestSigned(fs.readFileSync(path.resolve(argOf('--signed', '')), 'utf8').split(/\s+/)) : null;
 
 const REQUIRE_LISTS = args.includes('--require-lists');
 
@@ -106,6 +112,14 @@ function rewriteLinks(html, origin, launched) {
     // Plain files (assets, downloads) just lose the leading slash.
     return keep(pathPart.replace(/^\//, ''));
   });
+}
+
+/** Once Mozilla has signed the add-on, the download page offers that one instead of the one to load by hand. */
+function signedFirefox(html) {
+  const swap = (from, to) => { if (!from.test(html)) throw new Error(`download.html: ${from} is gone`); html = html.replace(from, to); };
+  swap(/<span data-firefox>[^<]*<\/span>/, 'In Firefox, press the button and say yes when Firefox asks; it then updates itself.');
+  swap(/href="[^"]*\/sentinel-companion-firefox\.zip">[^<]*</, `href="${SIGNED.url}">Add to Firefox<`);
+  return html;
 }
 
 /* --------------------------------------------------- demo data snapshot */
@@ -256,6 +270,8 @@ async function main() {
     const from = path.join(WEB, extra);
     if (fs.existsSync(from)) fs.writeFileSync(path.join(OUT, extra), brand.toSite(fs.readFileSync(from, 'utf8'), origin));
   }
+  fs.writeFileSync(path.join(OUT, firefox.UPDATE_FILE), firefox.updateFile(SIGNED));
+  console.log(`  firefox add-on  ${SIGNED ? `${SIGNED.version}, signed` : 'none signed: the update file offers nothing'}`);
   // GitHub Pages otherwise treats leading-underscore paths as Jekyll sources.
   fs.writeFileSync(path.join(OUT, '.nojekyll'), '');
 
@@ -292,6 +308,7 @@ async function main() {
     html = brand.toSite(html, origin);
     html = rewriteLinks(html, origin, launched);
     if (!launched) html = prelaunch(html);
+    if (SIGNED && page === 'download.html') html = signedFirefox(html);
 
     // The config has to land before boot.js, the first script that reads it.
     const tag = '<script src="assets/js/static.js"></script>';
