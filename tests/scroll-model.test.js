@@ -76,6 +76,21 @@ test('Firefox shows the first notch of a scroll late: the marks do not leave bef
   assert.ok(ahead <= 16, `${ahead.toFixed(0)} px ahead (25 to 60 in runs 52034895320 and 52029110534)`);
 });
 
+test('Firefox eases in from rest too: the marks stay with its page as it was recorded', () => {
+  // Run 52415443052, recording 33: when the wheel turned, when each picture was shown and where the page was, when the follower looked.
+  const turns = [402, 814, 1216, 1626, 2026], looks = [474, 507, 539, 572, 604, 637, 669, 701, 733, 880, 912, 946, 978, 1011, 1043, 1075, 1107, 1139, 1318, 1351, 1384, 1416, 1448, 1480, 1512, 1544, 1709, 1740, 1773, 1806, 1838, 1871, 1903, 1935, 2116, 2148, 2180, 2212, 2245, 2277];
+  const shown = [[0, 0], [458, -6], [475, -14], [508, -37], [540, -62], [572, -82], [605, -97], [637, -102], [863, -105], [896, -122], [929, -146], [961, -172], [994, -190], [1027, -202], [1059, -204], [1270, -208], [1302, -227], [1335, -251], [1352, -263], [1384, -285], [1416, -300], [1449, -306], [1707, -326], [1724, -338], [1757, -363], [1789, -385], [1807, -394], [1839, -405], [1871, -408], [2099, -422], [2131, -445], [2149, -457], [2181, -481], [2213, -499], [2246, -509], [2261, -510]];
+  const page = (t) => shown.filter((p) => p[0] <= t).pop()[1], m = ScrollModel({ browser: 'firefox' }), off = [];
+  const due = [...turns.map((t) => [t + 3, () => m.wheel(t, -102)]), ...looks.map((t) => [t + 5, () => m.sample(t, page(t))])].sort((a, b) => a[0] - b[0]);
+  for (let t = 0; t < 2261; t += FRAME) {
+    while (due.length && due[0][0] <= t) due.shift()[1]();
+    const drawn = m.at(t);
+    for (const p of shown) if (p[0] >= t && p[0] < t + FRAME && p[1]) off.push(Math.abs(drawn - p[1]));
+  }
+  off.sort((a, b) => a - b);
+  assert.ok(middle(off) <= 2.5, `${middle(off).toFixed(1)} px off in the middle case; 3.0 when it left at full speed`);
+});
+
 test('an inbox that Firefox scrolls too fast to say which row is which has no marks until it slows down', () => {
   const during = (browser, row, apart, n = 8) => {
     const o = overlaySandbox(), seen = [];
@@ -153,7 +168,7 @@ test('the overlay follows each browser on its own curve', () => {
     o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: [{ k: 'a', x: 0, y: 0, w: 400, h: 28 }], ends: '11' });
     return o.run(last, (t) => { if (t === 16) o.send('overlay:wheel', { delta: -120, t }); }).pop();
   };
-  // As far into a notch of 100 px, which Firefox shows 38 ms later: it is off at once, Chromium eases in.
+  // As far into a notch of 100 px, which Firefox shows 38 ms later: it eases in less than Chromium.
   assert.ok(at('firefox') < at('msedge') - 10, `${at('firefox')} and ${at('msedge')}`);
   assert.equal(at('librewolf'), at('firefox'));
   assert.equal(at('firefox', 'msedge'), at('msedge'));
@@ -167,7 +182,7 @@ test('Firefox without smooth scrolling: the time to its first notch is learned, 
   assert.equal(m.state().jumps, true);
   m.jump(0); m.wheel(1e5, -114);
   // 30 ms, and at most a picture and a look at it more.
-  assert.ok(m.state().delay >= 30 && m.state().delay <= 63, `${m.state().delay} ms, 70 when nothing was learned`);
+  assert.ok(m.state().delay >= 30 && m.state().delay <= 58, `${m.state().delay} ms, 60 when nothing was learned`);
   const pace = (apart) => { const q = ScrollModel({ browser: 'firefox', jumps: true }); let most = 0; for (let t = 0; t < 1200; t += 16) { for (const n of every(5, apart)) if (n >= t && n < t + 16) q.wheel(n, -114); q.at(t); most = Math.max(most, q.pace(t)); } return most; };
   assert.ok(pace(200) < 1.5, `${pace(200)} px a ms`);
   assert.ok(pace(35) > 1.5, 'a fast burst is still fast');
