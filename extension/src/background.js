@@ -656,13 +656,20 @@ function urlMatches(pattern, url) {
   if (m[2] !== '*' && (m[2].startsWith('*.') ? host !== m[2].slice(2) && !host.endsWith(m[2].slice(1)) : host !== m[2])) return false;
   return new RegExp(`^${m[3].split('*').map((x) => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*')}$`).test(u.pathname + u.search);
 }
+/** Is this one of the pages the manifest gives any of these content scripts? */
+const runsOn = (url, ...files) => (ext.runtime.getManifest().content_scripts || []).some((c) => (c.js || []).some((f) => files.some((x) => f.endsWith(`/${x}`))) &&
+  (c.matches || []).some((p) => urlMatches(p, url)));
 /** Messages only a given content script sends: from a web page that script runs on, as the manifest says. */
 function fromScript(sender, ...files) {
   fromPage(sender);
-  const ok = (ext.runtime.getManifest().content_scripts || []).some((c) => (c.js || []).some((f) => files.some((x) => f.endsWith(`/${x}`))) &&
-    (c.matches || []).some((p) => urlMatches(p, sender.url)));
-  if (!ok) throw new ApiError('Not allowed', 403, 'forbidden');
+  if (!runsOn(sender.url, ...files)) throw new ApiError('Not allowed', 403, 'forbidden');
 }
+/**
+ * May anything of an email leave this browser? Only with email protection on, and where the browser has a question of
+ * its own about it (Firefox), only while that is answered yes: switched on in another browser, the setting arrives
+ * here without it.
+ */
+const mayMail = async (settings) => Boolean(settings.enabled && settings.emailProtection && (await Store.mayMail()));
 
 /** What the options page shows: never the hashes. */
 function pwList(state) {
@@ -923,6 +930,8 @@ const handlers = {
     const settings = await getSettings();
     if (!settings.enabled) return { locked: 'disabled' };
     if (typeof url !== 'string' || url.length > 2048 || !/^https?:\/\//i.test(url)) return { verdict: null };
+    // A link in an email is part of the email: without that permission this device alone answers for it.
+    if (runsOn(sender.url, 'mail.js') && !(await mayMail(settings))) return { verdict: deviceAnswer(url) };
     const isPrivate = Boolean(sender.tab && sender.tab.incognito);
     // The link's words go along so the scanner can see a link that shows one site and opens another. Never from a
     // private window, never kept.
@@ -933,11 +942,14 @@ const handlers = {
     const { verdicts, locked } = await liveBatch([url], 'quick', isPrivate, words ? { [url]: { text: words } } : null);
     return { verdict: (verdicts && verdicts[url]) || null, locked: locked || null };
   },
+  /** Asked by content/mail.js before it reads a single message. */
+  async 'may-mail'(msg, sender) {
+    fromScript(sender, 'mail.js');
+    return { may: await mayMail(await getSettings()) };
+  },
   async 'live-email'({ emails }, sender) {
     fromScript(sender, 'mail.js');
-    const settings = await getSettings();
-    // Switched on in another browser, the setting arrives here without this browser's own question having been asked.
-    if (!settings.enabled || !settings.emailProtection || !(await Store.mayMail())) return { locked: 'disabled' };
+    if (!(await mayMail(await getSettings()))) return { locked: 'disabled' };
     const blocked = liveBlockReason();
     if (blocked) return { locked: blocked };
     if (!features().emailLive) return { locked: 'plan' };
@@ -1156,6 +1168,11 @@ ext.runtime.onInstalled.addListener(async (details) => {
 });
 
 ext.runtime.onStartup.addListener(restore);
+
+// Allowed or taken back in the browser's own add-on settings: open mail pages cannot hear it, but they hear a write.
+for (const change of ['onAdded', 'onRemoved']) {
+  if (ext.permissions && ext.permissions[change]) ext.permissions[change].addListener(() => ext.storage.local.set({ permissionsAt: Date.now() }));
+}
 
 /*
  * Stop pasted commands: content/clipguard.js runs in the page's own world, where it cannot read the settings, so it

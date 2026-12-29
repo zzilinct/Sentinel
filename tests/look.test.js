@@ -557,6 +557,12 @@ test('1.21.1: the pasted-command alarm in the page\'s own world asks for the col
   assert.equal(left(), JSON.stringify([{}, {}, {}]), 'nothing on <html> before a warning');
   const page = world({});
   const { css, box } = draw(page);
+  // Every word of the "are you sure" box is a word, and a sign is one of masks.js's own by name, never markup.
+  world({ SentinelMasks: { svg: (name) => `(sign ${name})` } }).SentinelAlarm.show({ title: 'x', icon: 'scam', extra: { cls: 'sure', words: ['<i>one</i>', { b: '<i>two</i>' }], buttons: [{ text: '<i>three</i>', cls: 'allow' }] } });
+  const said = html.kids[html.kids.length - 1];
+  assert.doesNotMatch(said.root.innerHTML, /<i>|\[object/);
+  assert.match(said.root.innerHTML, /<div class="ring">\(sign scam\)<\/div>[\s\S]*<div class="sure" hidden>\s*<p>&lt;i&gt;one&lt;\/i&gt;<b>&lt;i&gt;two&lt;\/i&gt;<\/b><\/p>/);
+  said.remove();
   assert.match(css, new RegExp(`\\.go\\{background:${live.acc};`), 'the page world\'s alarm is in the colour');
   assert.equal(box.style.getPropertyValue('--sentinel-tone'), '', 'taken off its own box again');
   assert.equal(left(), JSON.stringify([{}, {}, {}]), 'and nothing on <html> after');

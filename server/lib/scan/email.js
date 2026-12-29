@@ -298,7 +298,8 @@ function analyzeEmail(mail, how = {}) {
     ? (how.preview ? warn(12, 'Asks you to verify or re-enter account details')
       // Real refunds go back to the card you paid with: none needs your card details first.
       : /\b(refund|overcharg\w*|reimburse\w*)\b/i.test(subject + ' ' + body) ? fail(34, 'Offers a refund but first wants your card or account details: real refunds go back to how you paid')
-      : fail(24, 'Asks you to verify or re-enter account details'))
+      // Nor has an email whose sender's address could not be read: its real sender is not there to clear it.
+      : from.domain ? fail(24, 'Asks you to verify or re-enter account details') : warn(12, 'Asks you to verify or re-enter account details'))
     : pass('No credential request')), () => locate(CREDENTIAL_ASK, [SUBJECT, BODY]));
   // Gift cards, crypto, wire transfers, "release fees": the one request a real company never makes by email. Weighted to
   // mark on its own, even in an inbox preview.

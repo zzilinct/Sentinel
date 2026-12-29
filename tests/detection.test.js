@@ -1145,3 +1145,16 @@ test('an old registration turns a warning that rests on one sign into a note, an
     assert.equal(v.threats.scam.badge, badge, host);
   }
 });
+
+test('an opened email whose sender address could not be read: no honest one gets a warning for that', async () => {
+  const { legit, scam } = require('../scripts/evaluate-emails.json');
+  const flag = async (m) => {
+    const v = await engine.scanEmail({ fromName: (/^\s*"?([^"<]*?)"?\s*</.exec(m.from) || [0, m.from])[1], subject: m.subject, body: m.body, attachments: m.attachments }, { mode: 'live', detail: 'compact', research: false });
+    return Boolean(v.overall && v.overall.badge);
+  };
+  const alarms = [], missed = [];
+  for (const m of legit) if (await flag(m)) alarms.push(m.name);
+  for (const m of scam) if (!(await flag(m))) missed.push(m.name);
+  assert.deepEqual(alarms, []);
+  console.log(`opened without an address: ${missed.length} of ${scam.length} scams without a warning: ${missed.join(', ')}`);
+});

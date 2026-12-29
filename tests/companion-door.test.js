@@ -17,7 +17,7 @@ const Say = require('../extension/src/lib/say.js');
 const RED = { url: 'http://bad.test/x', host: 'bad.test', threats: { scam: { badge: 'red' } }, reasons: [{ text: 'A fake sign-in' }, { text: 'Young address' }], overall: { badge: 'red', label: 'Confirmed scam' } };
 
 /** The worker with a browser that keeps its rules, like the real one. */
-function worker({ list = [], tabUrl = 'http://bad.test/x', fetchVerdict = null, pageRead = null, batchVerdict = null, incognito = false, signedOut = false, scannerDown = false } = {}) {
+function worker({ list = [], tabUrl = 'http://bad.test/x', fetchVerdict = null, pageRead = null, batchVerdict = null, incognito = false, signedOut = false, scannerDown = false, permissionEvents = null } = {}) {
   const batches = [];
   const asked = [];
   const dynamic = [];
@@ -44,7 +44,7 @@ function worker({ list = [], tabUrl = 'http://bad.test/x', fetchVerdict = null, 
     contextMenus: { create: noop, onClicked: listener('cm') },
     notifications: { create: noop },
     webNavigation: { onBeforeNavigate: listener('before'), onErrorOccurred: listener('error'), onCommitted: listener('committed'), onCompleted: listener('done'), onHistoryStateUpdated: listener('h'), onReferenceFragmentUpdated: listener('f') },
-    permissions: { contains: async () => true },
+    permissions: { contains: async () => true, ...(permissionEvents ? Object.fromEntries(['onAdded', 'onRemoved'].map((n) => [n, { addListener: (f) => { permissionEvents[n] = f; } }])) : {}) },
     scripting: { executeScript: async (o) => { scripts.push(o); return pageRead && /pagefacts/.test(String(o.files)) ? [{ result: pageRead }] : undefined; } },
     declarativeNetRequest: { getDynamicRules: async () => dynamic, updateDynamicRules: update(dynamic), getSessionRules: async () => session, updateSessionRules: update(session) }
   };
@@ -291,9 +291,8 @@ test('both browsers: Chrome shows the block page in a private window, Firefox ha
   assert.equal(manifest.incognito, 'split');
   assert.ok(manifest.permissions.includes('declarativeNetRequestWithHostAccess'), 'no new install warning: the sites are already granted');
   assert.deepEqual(manifest.web_accessible_resources[0].resources, ['src/block.html', 'src/masks/*.webp'], 'the block page, and the masks the warning over a page shows; nothing else a page can reach');
-  const build = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'build-extension.js'), 'utf8');
-  assert.match(build, /delete ff\.incognito/);
-  assert.match(fs.readFileSync(path.join(__dirname, '..', 'desktop', 'scripts', 'sync-shared.js'), 'utf8'), /delete manifest\.incognito/);
+  assert.equal(require('../scripts/firefox-manifest').firefoxManifest(manifest).incognito, undefined);
+  for (const f of ['scripts/build-extension.js', 'desktop/scripts/sync-shared.js']) assert.match(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), /firefoxManifest\(manifest\)/, `${f}: the one Firefox manifest`);
   assert.match(read('block.js'), /window\.top !== window/, 'never inside a frame');
 });
 
@@ -487,5 +486,46 @@ test('no email leaves Firefox before the person allowed it there, whatever the s
     const res = await w.ctx.handlers['live-email']({ emails: [{ key: 'a', subject: 'Hello' }] }, { id: 'me', url: 'https://mail.google.com/mail/u/0/', tab: { id: 7, active: true, url: 'https://mail.google.com/mail/u/0/' } });
     assert.equal(w.asked.some((u) => u.includes('/live/email')), want, `${scheme} ${data}: ${JSON.stringify(res)}`);
     if (!want) assert.equal(res.locked, 'disabled');
+  }
+});
+
+test('a link in an email goes to no scanner before email may be sent; this device answers, and other pages are as before', async () => {
+  const url = 'https://parcels.example/track';
+  for (const [name, page, on, scheme, data, want] of [
+    ['email protection off', 'https://mail.google.com/mail/u/0/', false, 'chrome-extension', undefined, false],
+    ['on, Firefox not asked', 'https://mail.google.com/mail/u/0/', true, 'moz-extension', [], false],
+    ['on, allowed in Firefox', 'https://mail.google.com/mail/u/0/', true, 'moz-extension', ['personalCommunications'], true],
+    ['on, a browser that does not ask', 'https://mail.google.com/mail/u/0/', true, 'chrome-extension', undefined, true],
+    ['not a mail page', 'https://forum.example/thread', false, 'moz-extension', [], true]
+  ]) {
+    const w = worker({ batchVerdict: { ok: true, url, host: 'parcels.example', threats: {}, reasons: [], overall: { badge: null, label: 'x' } } });
+    await w.ctx.recalled;
+    const ext = w.ctx.chrome;
+    ext.runtime.getURL = (p) => `${scheme}://me/${p}`;
+    ext.runtime.getManifest = () => ({ version: '1', content_scripts: [{ js: ['src/content/mail.js'], matches: ['https://mail.google.com/*'] }] });
+    ext.permissions.getAll = async () => ({ origins: [], permissions: [], data_collection: data });
+    const get = ext.storage.sync.get;
+    ext.storage.sync.get = async (k) => ({ ...(await get(k)), emailProtection: on });
+    const sender = { id: 'me', url: page, tab: { id: 7, active: true, url: page } };
+    const { verdict } = await w.ctx.handlers['hover-check']({ url, text: 'Track my parcel' }, sender);
+    assert.equal(w.batches.length, want ? 1 : 0, name);
+    assert.equal(Boolean(verdict && verdict.device), !want, `${name}: ${JSON.stringify(verdict)}`);
+    if (page.includes('mail')) assert.equal((await w.ctx.handlers['may-mail']({}, sender)).may, want, name);
+    else await assert.rejects(async () => w.ctx.handlers['may-mail']({}, sender), /Not allowed/);
+  }
+});
+
+test('the browser\'s permission given or taken back is written down, which open mail pages hear', async () => {
+  const listeners = {};
+  const w = worker({ permissionEvents: listeners });
+  await w.ctx.recalled;
+  const wrote = [];
+  const set = w.ctx.chrome.storage.local.set;
+  w.ctx.chrome.storage.local.set = async (o) => { wrote.push(...Object.keys(o)); return set(o); };
+  for (const change of ['onAdded', 'onRemoved']) {
+    wrote.length = 0;
+    assert.ok(listeners[change], `${change} is listened to`);
+    listeners[change]({ data_collection: ['personalCommunications'] });
+    assert.deepEqual(wrote, ['permissionsAt'], change);
   }
 });

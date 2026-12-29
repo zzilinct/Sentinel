@@ -298,21 +298,22 @@ test('1.21.3: marks never add a line to a title of two or more lines either: it 
 });
 
 /** mail.js as a browser runs it, in a mail page made of these parts. `answer` is the scanner. */
-function mailPage({ hostname, rows = [], one = {}, many = {}, answer }) {
-  const timers = [], sent = [], made = [], watching = [];
-  const page = { sent, answered: 0 };
+function mailPage({ hostname, rows = [], one = {}, many = {}, answer, may = true }) {
+  const timers = [], sent = [], made = [], watching = [], stored = [];
+  const page = { sent, answered: 0, may, clearing: false };
   const ctx = {
     window: { addEventListener() {} }, location: { hostname }, innerWidth: 1200, innerHeight: 800,
     document: { visibilityState: 'visible', hasFocus: () => true, body: {}, querySelector: (s) => one[s] || null,
-      querySelectorAll: (s) => (s === 'tr.zA' || /data-convid/.test(s) ? rows : many[s] || []), addEventListener() {},
+      querySelectorAll: (s) => (s === 'tr.zA' || /data-convid/.test(s) ? rows : s === '.sentinel-masks--mail' ? (page.clearing ? made.filter((e) => e.dataset.level && !e.gone) : []) : many[s] || (one[s] ? [one[s]] : [])), addEventListener() {},
       createElement: () => { const e = mailEl(); made.push(e); return e; }, createTreeWalker: () => ({ nextNode: () => null }), createRange: () => ({}) },
     NodeFilter: {}, getComputedStyle: () => ({ position: 'relative' }),
     MutationObserver: class { constructor(f) { this.f = f; } observe(node) { if (node === ctx.document.body) watching.push(this.f); } disconnect() {} },
     setTimeout: (f) => { timers.push(f); return timers.length; }, clearTimeout() {}, setInterval: () => 1, clearInterval() {},
     SentinelMasks: { shows: () => true, level: () => 'all', tick: () => '', tile: () => '', reasonLine: () => '', SEVERITY: {} },
-    SentinelHandover: { drawn() {}, stop() {}, seen: () => true },
+    SentinelHandover: { drawn() {}, stop(fn) { if (fn) fn(); }, seen: () => true },
     SentinelStore: { get: async (d) => ({ ...d, emailProtection: true }), changed: () => null },
-    chrome: { storage: { onChanged: { addListener() {} } }, runtime: { id: 'companion', sendMessage: async (m) => {
+    chrome: { storage: { onChanged: { addListener: (f) => stored.push(f) } }, runtime: { id: 'companion', sendMessage: async (m) => {
+      if (m.type === 'may-mail') return { ok: true, may: page.may };
       if (m.type !== 'live-email') return { ok: true };
       const emails = JSON.parse(JSON.stringify(m.emails));
       sent.push(...emails);
@@ -334,6 +335,8 @@ function mailPage({ hostname, rows = [], one = {}, many = {}, answer }) {
     }
   };
   page.change = (node) => { for (const f of watching) f([{ target: node, type: 'characterData', addedNodes: [], removedNodes: [] }]); };
+  /** The worker wrote these to the browser's storage. */
+  page.wrote = async (changes) => { page.clearing = true; for (const f of stored) f(changes, 'local'); await new Promise((r) => setTimeout(r, 20)); page.clearing = false; };
   page.marks = () => made.filter((e) => e.dataset.level && !e.gone).map((e) => e.dataset.level);
   return page;
 }
@@ -398,6 +401,90 @@ test('an opened Outlook email: a displayed name is never taken for the sender\'s
     assert.equal(got.fromAddress, '', title);
     assert.ok(['orange', 'red'].includes(got.level), `${title}: ${got.level}`);
   }
+});
+
+test('an opened Outlook email: nothing inside the message says who sent it, or takes the real address away', async () => {
+  const BODY = '[aria-label="Message body"], div[role="document"]', FROM = '[aria-label^="From:"]', TITLED = 'span[title*="@"]';
+  const opened = async ({ from = null, around = [], inside = [], insideFrom = null }) => {
+    const body = mailEl({ text: 'Pay the $499 security fee with gift cards today and send us the codes, or your account will be closed.' });
+    const put = (list, el) => list.map(([text, title, label]) => Object.assign(mailEl({ text, title, ...(label ? { 'aria-label': label } : {}) }), el ? { closest: (s) => (s === BODY ? el : null) } : {}));
+    const mine = put(inside, body), fake = insideFrom && put([insideFrom], body)[0], real = from && put([from])[0], shown = put(around);
+    const lines = [real, fake].filter(Boolean);
+    const page = mailPage({ hostname: 'outlook.live.com', one: { [BODY]: body, [FROM]: lines[0] || null }, many: { [FROM]: lines, [TITLED]: [real, ...shown, fake, ...mine].filter(Boolean) },
+      answer: () => ({ threats: {}, reasons: [], overall: { badge: null } }) });
+    await page.run();
+    return [page.sent[0].fromAddress, page.sent[0].fromName];
+  };
+  const brand = ['PayPal', 'service@paypal.com'], desk = ['Desk', 'desk@elsewhere.example'];
+  assert.deepEqual(await opened({ inside: [brand] }), ['', ''], 'no line of its own: an address written in the message is not the sender\'s');
+  assert.deepEqual(await opened({ around: [desk], inside: [brand] }), ['desk@elsewhere.example', 'Desk'], 'and does not cancel the real one');
+  assert.deepEqual(await opened({ insideFrom: [...brand, 'From: PayPal'] }), ['', ''], 'a From line written in the message is not one');
+  assert.deepEqual(await opened({ from: [...desk, 'From: Desk'], inside: [brand] }), ['desk@elsewhere.example', 'Desk']);
+});
+
+/** One Gmail row whose parts are `m`, counting how often its sender is looked at. */
+function gmailRowOf(m) {
+  const looks = { n: 0 };
+  const sender = mailEl({ text: m.fromName, name: m.fromName });
+  sender.getAttribute = (k) => { looks.n++; return { email: m.fromAddress, name: m.fromName }[k] || null; };
+  const parts = { 'span[email]': [sender], '.bog': [mailEl({ text: m.subject })], '.y2': [mailEl({ text: m.body })], '.yW': [mailEl()] };
+  const row = mailEl({}, (s) => parts[s] || []);
+  row.matches = (s) => s === 'tr.zA';
+  return { row, looks };
+}
+const PARCEL = { fromAddress: 'desk@parcels.example', fromName: 'Parcel Desk', subject: 'One parcel', body: 'Pay the fee' };
+const red = () => ({ threats: { scam: { badge: 'red', label: 'Scam' } }, reasons: [], overall: { badge: 'red' } });
+
+test('mail is not even read while the browser does not allow it, and marks and memory go when that is taken back', async () => {
+  const no = gmailRowOf(PARCEL);
+  const synced = mailPage({ hostname: 'mail.google.com', rows: [no.row], answer: red, may: false });
+  await synced.run(false);
+  assert.deepEqual([no.looks.n, synced.sent.length], [0, 0], 'switched on in another browser, never allowed here');
+  const yes = gmailRowOf(PARCEL);
+  const page = mailPage({ hostname: 'mail.google.com', rows: [yes.row], answer: red });
+  await page.run();
+  assert.deepEqual([page.marks(), page.sent.length], [['red'], 1]);
+  page.may = false;
+  await page.wrote({ permissionsAt: { newValue: 1 } });
+  assert.deepEqual(page.marks(), [], 'its marks go');
+  const before = yes.looks.n;
+  page.change(yes.row);
+  await page.run(false);
+  assert.deepEqual([page.marks(), page.sent.length, yes.looks.n - before], [[], 1, 0], 'nothing is remembered, read again or sent');
+});
+
+test('newer threat lists: a message coming back into view is asked about again', async () => {
+  const other = { ...PARCEL, subject: 'Practice' };
+  for (const list of ['intel', 'listEtag']) {
+    let now = PARCEL;
+    const part = (f) => { const e = mailEl(); Object.defineProperty(e, 'textContent', { get: () => f(now) }); e.getAttribute = (k) => ({ email: now.fromAddress, name: now.fromName }[k] || null); return e; };
+    const parts = { 'span[email]': [part((m) => m.fromName)], '.bog': [part((m) => m.subject)], '.y2': [part((m) => m.body)], '.yW': [mailEl()] };
+    const row = mailEl({}, (s) => parts[s] || []);
+    row.matches = (s) => s === 'tr.zA';
+    const page = mailPage({ hostname: 'mail.google.com', rows: [row], answer: red });
+    await page.run();
+    now = other; page.change(row); await page.run();
+    assert.equal(page.sent.length, 2);
+    for (const f of [{ live: {} }, { [list]: { newValue: 1 } }]) {
+      await page.wrote(f);
+      now = now === PARCEL ? other : PARCEL;
+      page.change(row);
+      assert.deepEqual(page.marks(), f.live ? ['red'] : [], f.live ? 'any other write changes nothing' : `${list}: not from memory`);
+    }
+    await page.run();
+    assert.equal(page.sent.length, 3, list);
+  }
+});
+
+test('nothing the scanner or a page says reaches the companion\'s own pages as markup', () => {
+  const file = (f) => fs.readFileSync(path.join(SRC, f), 'utf8');
+  assert.match(file('content/serp.js'), /<span>\$\{Number\(th\.score\) \|\| 0\}\/100<\/span>/);
+  assert.match(file('content/serp.js'), /\$\{Number\(v\.checklist\.failed\) \+ Number\(v\.checklist\.warned\)\} of \$\{Number\(v\.checklist\.total\) - Number\(/);
+  const popup = file('popup.js');
+  const left = vm.runInNewContext(`${popup.slice(popup.indexOf('  function timeLeftText'), popup.indexOf('  /** One quiet line under the answer'))}; timeLeftText`);
+  for (const odd of ['<b>9</b>', '10<b>']) assert.doesNotMatch(left(odd, odd), /</);
+  assert.equal(left(30, 120), '1.5 of 2 hours left');
+  assert.match(popup, /const left = Number\(state\.account\.usage\.linkScans\.limit\) - Number\(/);
 });
 
 test('an opened Gmail email: the address comes from Gmail\'s own field, and a name that looks like one stays a name', async () => {

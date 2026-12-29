@@ -175,12 +175,10 @@
 
   function alarm(msg) {
     const Alarm = globalThis.SentinelAlarm;
-    const Masks = globalThis.SentinelMasks || window.SentinelMasks;
     const verdict = msg.verdict && msg.verdict.overall && msg.verdict.overall.badge ? msg.verdict.overall.label : '';
     const real = msg.bank ? msg.name : `${/^[aeiou]/i.test(msg.name) ? 'an' : 'a'} ${msg.name} site`;
-    const name = Alarm.esc(msg.name);
     return Alarm.show({
-      icon: Masks ? Masks.svg('scam') : '',
+      icon: 'scam',
       title: `This is your ${msg.name} password, and this is not ${real}`,
       chip: msg.host,
       verdict,
@@ -196,10 +194,11 @@
         { text: 'I use this password here on purpose', kind: 'quiet', on: (ev, ctl) => { ctl.$('.sure').hidden = false; ctl.$('.allow').focus(); } }
       ],
       // Wired below: the buttons in this box are not in the list above.
-      extra: `<div class="sure" hidden>
-          <p>Only if you are sure this site is yours or your company's. From now on Sentinel will not stop your ${name} password on <b>${Alarm.esc(msg.host)}</b>. You can undo this in the companion's settings.</p>
-          <div class="row"><button type="button" class="allow">Yes, I use it here</button><button type="button" class="quiet keep">Keep protecting me</button></div>
-        </div>`,
+      extra: {
+        cls: 'sure',
+        words: [`Only if you are sure this site is yours or your company's. From now on Sentinel will not stop your ${msg.name} password on `, { b: msg.host }, '. You can undo this in the companion\'s settings.'],
+        buttons: [{ text: 'Yes, I use it here', cls: 'allow' }, { text: 'Keep protecting me', cls: 'quiet keep' }]
+      },
       link: msg.recover ? { href: msg.recover, text: 'Typed it on a site like this before? Open the recovery guide' } : null,
       foot: 'Your password never leaves this computer. Sentinel keeps only a scrambled form of it.'
     });
