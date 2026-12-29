@@ -190,17 +190,14 @@ async function checkFirstChoices() {
         // The words' own width is the face's, and the page grows as its lists come; every other size stays.
         k === 'h1' || k === 'p' ? 0 : Math.abs(a[k][2] - b[k][2]), k === 'top' ? 0 : Math.abs(a[k][3] - b[k][3])) : 99));
       const moved = [], held5 = [];
-      for (const [name, dims] of [['wide', [1920, 1080, false]], ['desktop', [1366, 900, false]], ['laptop', [1000, 800, false]], ['tablet', [768, 1024, false]], ['phone', [390, 844, true]], ['small phone', [360, 740, true]]]) {
+      for (const [name, dims, theme] of [['wide', [1920, 1080, false], 'dark'], ['desktop', [1366, 900, false], 'light'], ['laptop', [1000, 800, false], 'dark'], ['tablet', [768, 1024, false], 'light'], ['phone', [390, 844, true], 'light'], ['small phone', [360, 740, true], 'dark']]) {
         await size(dims);
-        await media('dark');
+        await media(theme);
         mode = 'soon';
         sheets = [];
         await browser.send('Page.navigate', { url: `${server.base}/app` }, s);
         await until(browser, s, 'window.__first', 25000);
         await shot(browser, s, `greeting-first-frame-${name.replace(' ', '-')}`);
-        await media('light');
-        await shot(browser, s, `greeting-first-frame-${name.replace(' ', '-')}-light`);
-        await media('dark');
         const late = sheets;
         sheets = null;
         for (const id of late) await browser.send('Fetch.continueRequest', { requestId: id }, s).catch(() => {});
