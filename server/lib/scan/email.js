@@ -9,6 +9,7 @@ const { analyze, brandInfo, bareSites, hostWords, popularSites, shownVersusReal 
 const { classify: classifyQr } = require('./qr');
 const { senderProof } = require('./sender');
 const { safeAccount } = require('./safeaccount');
+const { moneyTricks } = require('./moneytricks');
 
 // These are visible names, never attachment contents. Keep both ends of a
 // long label so shortening it cannot turn "statement.pdf.exe" into a PDF.
@@ -90,6 +91,10 @@ const FAVOR = /\b(gift ?cards?)\b[\s\S]{0,160}\b(client|asap|meeting|can'?t talk
 const STRANGER_MONEY = /\b(help|lend|send|need)\b[^.!?]{0,40}\b(small amount|money|funds)\b[^.!?]{0,40}\b(flight|ticket|visa|hospital|customs|travel)\b|\b(estate|inheritance)\b[\s\S]{0,200}\b(unclaimed|sum of|million)\b|\bunclaimed\b[\s\S]{0,200}\b(estate|inheritance|next of kin)\b/i;
 // Unpaid tolls and traffic fines demanded by email: toll agencies and courts write from their own or .gov addresses.
 const TOLL_FINE = /\b(unpaid|outstanding|overdue)\b[^.!?]{0,30}\btolls?\b|\btoll (balance|notice|violation|invoice)\b|\btraffic (violation|citation|ticket|fine)\b|\b(dmv|motor vehicles?)\b[^.!?]{0,60}\b(fine|citation|fee|suspend)/i;
+// Mailboxes anybody can open, under their national endings too.
+const ANYONES = /^(?:gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|aol|gmx|web|icloud|proton|protonmail|yandex|mail)\.[a-z]{2,4}(?:\.[a-z]{2})?$/;
+// A free mailbox dressed up as a post in a company: "anna.lee.managing.director@", "talent.acquisition.hr@".
+const POST = /(?:^|[._+-])(?:ceo|cfo|coo|cto|president|chairman|director|executive|managing|manager|hr|human|recruit\w*|talent|hiring|payroll|careers|official|personal|private)(?=$|[._+\d-])/i;
 const OFFICIAL_NAME =/\b(bank|support|security|billing|invoice|account|hr|human resources|recruit(ment|er|ing)?|careers?|payroll|windows|defender|microsoft|apple|amazon|irs|revenue|power|utility|electric|water|gas company|dept|department|office|police|court|customs)\b/i;
 // Its password, given in the same message: "Password: Ab12", "the password is 7714". Not "the one we agreed on".
 const ARCHIVE_PASSWORD =/(password|pwd|pass)\s*[:=]\s*\S{3,}|\b(password|passcode|pwd|code)( to open it| for (it|the (file|zip|archive|document)))? is:?\s+["']?(?=\S*\d)[\w!@#$%&*-]{3,}/i;
@@ -225,7 +230,7 @@ const allOf = (words) => words.length > 0 && words.every((w) => NOBODY.has(w) ||
 const READS = {
   E01: 'address', E04: 'address', E18: 'address', E05: 'subject', E08: 'body', E12: 'body', E10: 'links', E11: 'links', E29: 'links',
   E13: 'attachments', E14: 'attachments', E15: 'attachments', E16: ['attachments', 'body'], E17: ['attachments', 'text'], E27: 'attachments',
-  E06: 'text', E07: 'text', E09: 'text', E19: 'text', E20: 'text', E21: 'text', E22: 'text', E23: 'text', E24: 'text', E25: 'text', E28: 'text', E32: 'text', E33: 'text', E34: 'text', E35: 'text', E36: 'text', E37: 'text'
+  E06: 'text', E07: 'text', E09: 'text', E19: 'text', E20: 'text', E21: 'text', E22: 'text', E23: 'text', E24: 'text', E25: 'text', E28: 'text', E32: 'text', E33: 'text', E34: 'text', E35: 'text', E36: 'text', E37: 'text', E39: 'text', E40: 'text', E41: 'text'
 };
 const NOTHING = { address: 'No sender address', subject: 'No subject', body: 'No text', text: 'No text', links: 'No links', attachments: 'No attachments' };
 
@@ -339,9 +344,11 @@ function analyzeEmail(mail, how = {}) {
     return site(replyTo.domain) !== site(from.domain) ? fail(22, `Replies are redirected to ${replyTo.address}`) : pass('Same organisation');
   })(), () => span('replyTo', String(mail.replyTo), 0, String(mail.replyTo).length));
 
+  const free = L.FREE_MAIL_PROVIDERS.has(from.domain) || ANYONES.test(from.domain);
+  const dressed = free && POST.test(from.address.split('@')[0]);
   add('E04', 'scam', 'A company is not writing from a free mailbox', (() => {
-    if (!L.FREE_MAIL_PROVIDERS.has(from.domain)) return pass('Not a free mailbox');
-    return claimed || OFFICIAL_NAME.test(from.name) || AUTHORITY.test(from.name)
+    if (!free) return pass('Not a free mailbox');
+    return claimed || OFFICIAL_NAME.test(from.name) || AUTHORITY.test(from.name) || dressed
       ? fail(26, `"${from.name}" writing from a free ${from.domain} address`) : pass('Personal mailbox');
   })(), () => inFrom(from.domain));
 
@@ -536,6 +543,22 @@ function analyzeEmail(mail, how = {}) {
   add('E36', 'scam', 'No request to move money to a "safe account"', !told ? pass('None')
     : told[2].level === 'demand' ? fail(70, 'Tells you to move your money to a "safe account": no real bank asks this')
       : { ...fail(38, 'Speaks of moving your money to an account said to be safe or made ready for you'), ask: true }, () => span(told[0], told[1], told[2].start, told[2].end));
+
+  // What a diverted payment, a job that costs you and a refund nobody asked for must contain to work (moneytricks.js).
+  const trick = ABOUT_SCAMS.test(opening) ? {} : moneyTricks({ name: from.name, subject, body, freeMailbox: free, dressed });
+  const pointed = (t) => () => (t.text ? [SUBJECT, BODY].flatMap(([field, s]) => { const i = s.indexOf(t.text); return i < 0 ? [] : span(field, s, i, i + t.text.length); }).slice(0, 1) : []);
+  add('E39', 'scam', 'No payment sent somewhere new', wording(!trick.payment ? pass('None')
+    : trick.payment.kind === 'account' ? { ...fail(38, 'Asks for payment into a new or changed account. Call the person on a number you already have before you pay'), both: true }
+      : trick.payment.strong ? fail(38, 'Asks for a payment or gift cards, and not to talk about it or not to call. Check with that person on a number you already have')
+        : warn(12, 'Wants a favour from you, but cannot be called')), pointed(trick.payment || {}));
+  add('E40', 'scam', 'Not a job that costs you', wording(!trick.job ? pass('None')
+    : trick.job.kind === 'cost' ? fail(40, 'A job that wants a fee, a cheque spent or parcels sent on: no real employer does')
+      : trick.job.strong ? fail(38, 'A job offer with several signs of a scam, such as no real interview, a chat app, or a lot of pay for little work')
+        : warn(12, 'A job offer with one sign that job scams share')), pointed(trick.job || {}));
+  add('E41', 'scam', 'Not a refund nobody asked for', wording(!trick.refund ? pass('None')
+    : trick.refund.kind === 'needs' ? fail(40, 'Offers you money, but first wants your computer, your card or a fee: real refunds go back to how you paid')
+      : trick.refund.strong ? fail(38, 'Offers you money that could not be paid as usual, and does not say which company owes it')
+        : warn(8, 'Speaks of money owed to you')), pointed(trick.refund || {}));
 
   const noted = checks.reduce((n, c) => n + (c.threat === 'scam' && (c.status === 'warn' || c.status === 'fail') ? c.points : 0), 0);
   add('E35', 'scam', 'No demand that real companies never make', wording(threat ? fail(Math.max(6, 38 - noted), threat[1]) : pass('None')), () => (threat[0] === SECRET_ASK ? requestSpan(SECRET_ASK, [SUBJECT, BODY], DENIAL) : locate(threat[0], [SUBJECT, BODY])));

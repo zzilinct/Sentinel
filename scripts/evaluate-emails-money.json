@@ -1,0 +1,558 @@
+{
+ "scam": [
+  {
+   "name": "landlord account",
+   "kind": "payment",
+   "from": "Dieter Lange <dieter.lange.private@gmx.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Rent from March",
+   "preview": "Hello, our account at the savings bank was closed. From March please send the rent to the new account in the attached note. Do not use the o",
+   "body": "Hello, our account at the savings bank was closed. From March please send the rent to the new account in the attached note. Do not use the old one any more, the money would come back.",
+   "links": [],
+   "attachments": [
+    "Note.pdf"
+   ]
+  },
+  {
+   "name": "builder invoice twice",
+   "kind": "payment",
+   "from": "Oakridge Roofing <accounts@oakridge-roofing-ltd.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Revised invoice 311",
+   "preview": "Hi, ignore the invoice from this morning, it showed the wrong bank. We have updated our payment details, see the corrected copy. We need it ",
+   "body": "Hi, ignore the invoice from this morning, it showed the wrong bank. We have updated our payment details, see the corrected copy. We need it settled today so the tiles can be ordered.",
+   "links": [],
+   "attachments": [
+    "Invoice_311_v2.pdf"
+   ]
+  },
+  {
+   "name": "solicitor completion",
+   "kind": "payment",
+   "from": "Marsh and Dale Conveyancing <completions@marshdale-law.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Completion funds",
+   "preview": "Dear Ms Reid, for Friday please remit the balance to our new client account below. Our usual account can not receive large sums this week. C",
+   "body": "Dear Ms Reid, for Friday please remit the balance to our new client account below. Our usual account can not receive large sums this week. Confirm by email once sent.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "pay slip change teacher",
+   "kind": "payment",
+   "from": "Lucy Hart <lucyhart.personal.invented.example@outlook.com>",
+   "to": "sam@brightmoor.example",
+   "subject": "Payroll",
+   "preview": "Morning, could you update my bank account for the November salary? I switched banks last week and the old card is already blocked. I can sen",
+   "body": "Morning, could you update my bank account for the November salary? I switched banks last week and the old card is already blocked. I can send the numbers now.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "chair of club",
+   "kind": "payment",
+   "from": "Peter Vance <peter.vance.chairman.invented.example@gmail.com>",
+   "to": "sam@brightmoor.example",
+   "subject": "Quick favour",
+   "preview": "Hi Joan, are you around this morning? I am at the hospital with my sister and can not talk. There is something I need you to pay for the clu",
+   "body": "Hi Joan, are you around this morning? I am at the hospital with my sister and can not talk. There is something I need you to pay for the club, I will explain by email.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "boss vouchers staff",
+   "kind": "payment",
+   "from": "Carla Moss <carla.moss@executive-desk.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Small task",
+   "preview": "I want to thank the team with gift cards this week and it should be a surprise, so do not tell anyone yet. Can you buy eight and send me a p",
+   "body": "I want to thank the team with gift cards this week and it should be a surprise, so do not tell anyone yet. Can you buy eight and send me a photo of each? I will sign the expense form on Monday.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "director transfer",
+   "kind": "payment",
+   "from": "Tom Berger <t.berger@brightmoor-holding.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Payment today",
+   "preview": "I need you to make a transfer to a law firm before three. This is not public yet, so keep it to yourself for now. I am boarding, write by em",
+   "body": "I need you to make a transfer to a law firm before three. This is not public yet, so keep it to yourself for now. I am boarding, write by email only.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "shipping agent account",
+   "kind": "payment",
+   "from": "Mei Tan <mei.tan@harbourline-agency.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Freight charges",
+   "preview": "Dear customer, we are changing our bank because of a tax inspection. Kindly pay the freight charges to the new account of our partner compan",
+   "body": "Dear customer, we are changing our bank because of a tax inspection. Kindly pay the freight charges to the new account of our partner company in the letter, then send the slip.",
+   "links": [],
+   "attachments": [
+    "Letter.pdf"
+   ]
+  },
+  {
+   "name": "mystery shopper cheque",
+   "kind": "job",
+   "from": "Shopper Panel <team@store-visits.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "You are accepted",
+   "preview": "Your application was approved. We post you a cheque for 1,950. Keep 300 as your pay and use the rest to buy cards at three shops, then repor",
+   "body": "Your application was approved. We post you a cheque for 1,950. Keep 300 as your pay and use the rest to buy cards at three shops, then report how the staff treated you. It is a part-time job.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "training kit fee",
+   "kind": "job",
+   "from": "Career Office <start@office-from-home.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Your place as an office assistant",
+   "preview": "Good news, the position is yours. Before the first day a training fee of 60 is due, it is returned with your first pay. Reply to get the lin",
+   "body": "Good news, the position is yours. Before the first day a training fee of 60 is due, it is returned with your first pay. Reply to get the link.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "chat interview",
+   "kind": "job",
+   "from": "Daniel Moor <daniel.moor.hiring.invented.example@gmail.com>",
+   "to": "sam@brightmoor.example",
+   "subject": "Customer support role",
+   "preview": "We saw your resume and want to hire quickly. The interview is done by text on Telegram today, please add our manager. The pay is 34 an hour ",
+   "body": "We saw your resume and want to hire quickly. The interview is done by text on Telegram today, please add our manager. The pay is 34 an hour from day one.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "like videos",
+   "kind": "job",
+   "from": "Mia <mia@media-tasks.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Work in your spare time",
+   "preview": "We pay 120 to 300 euro for an hour a day. You press like on videos, that is all. This is a remote job and you only need a phone. Message me ",
+   "body": "We pay 120 to 300 euro for an hour a day. You press like on videos, that is all. This is a remote job and you only need a phone. Message me on WhatsApp to begin.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "parcels at home",
+   "kind": "job",
+   "from": "Blue Route HR <hr@blue-route-jobs.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Logistics assistant from home",
+   "preview": "You will get packages at your home, check them, print new labels and forward them to our customers. 2,900 a month for ten hours a week. No i",
+   "body": "You will get packages at your home, check them, print new labels and forward them to our customers. 2,900 a month for ten hours a week. No interview is needed, start on Monday.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "money agent",
+   "kind": "job",
+   "from": "Finance Partner <jobs@payment-partner.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Part-time finance assistant",
+   "preview": "As our assistant you receive payments from customers in your own bank account and send them on to our partners. You keep 5 percent of every ",
+   "body": "As our assistant you receive payments from customers in your own bank account and send them on to our partners. You keep 5 percent of every transfer. Write back with your bank name.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "cruise ship visa",
+   "kind": "job",
+   "from": "Crew Department <crew@ocean-staff.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Employment on board",
+   "preview": "Dear candidate, you have been chosen for a job as a waiter. Pay 3,900 a month. To hold your place the visa processing fee must arrive by Fri",
+   "body": "Dear candidate, you have been chosen for a job as a waiter. Pay 3,900 a month. To hold your place the visa processing fee must arrive by Friday. Send a copy of your passport as well.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "offer with bank login",
+   "kind": "job",
+   "from": "Greenfield HR <people@greenfield-offer.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Offer letter",
+   "preview": "Congratulations, you are hired as a remote assistant without an interview. Please return the form with a photo of your driving license and y",
+   "body": "Congratulations, you are hired as a remote assistant without an interview. Please return the form with a photo of your driving license and your bank user name for the salary.",
+   "links": [],
+   "attachments": [
+    "Form.docx"
+   ]
+  },
+  {
+   "name": "support plan ended",
+   "kind": "refund",
+   "from": "Refund Team <team@plan-returns.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "We owe you 349",
+   "preview": "Our company is closing and all customers get a refund of the support plan. Please call 1-888-555-0161. A technician connects to your compute",
+   "body": "Our company is closing and all customers get a refund of the support plan. Please call 1-888-555-0161. A technician connects to your computer to send the money, it takes ten minutes.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "energy double",
+   "kind": "refund",
+   "from": "Customer Accounts <accounts@energy-back.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "You were charged twice",
+   "preview": "We found a double payment in May and want to give $64.10 back to you. The transfer could not be completed automatically. Enter your card num",
+   "body": "We found a double payment in May and want to give $64.10 back to you. The transfer could not be completed automatically. Enter your card number so we can try again: https://energy-back.example/card",
+   "links": [
+    "https://energy-back.example/card"
+   ],
+   "attachments": []
+  },
+  {
+   "name": "lawsuit payout fee",
+   "kind": "refund",
+   "from": "Claims Office <office@payout-claims.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Unclaimed payment",
+   "preview": "You are on the list for a settlement payment of $780. To release it a processing fee of $12 is needed. Choose your bank here: https://payout",
+   "body": "You are on the list for a settlement payment of $780. To release it a processing fee of $12 is needed. Choose your bank here: https://payout-claims.example/bank",
+   "links": [
+    "https://payout-claims.example/bank"
+   ],
+   "attachments": []
+  },
+  {
+   "name": "antivirus uninstall",
+   "kind": "refund",
+   "from": "Billing Department <billing@secure-returns.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Refund ready",
+   "preview": "Your refund of $279 is ready. To receive it install the small support program and leave your online banking open while our agent sends the m",
+   "body": "Your refund of $279 is ready. To receive it install the small support program and leave your online banking open while our agent sends the money. Phone 1-877-555-0144.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "hotel booking refund",
+   "kind": "refund",
+   "from": "Reservation Refunds <refunds@stay-returns.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Refund could not be sent",
+   "preview": "We tried to return 212.00 for your cancelled stay but the payment could not be processed. Please confirm your card and its security code wit",
+   "body": "We tried to return 212.00 for your cancelled stay but the payment could not be processed. Please confirm your card and its security code within a day.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "tv licence overpaid",
+   "kind": "refund",
+   "from": "Refunds Department <notice@licence-overpaid.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "You have overpaid",
+   "preview": "After a check of your account you have overpaid 41.75. We were unable to return the amount in the usual way. Choose how you want it: https:/",
+   "body": "After a check of your account you have overpaid 41.75. We were unable to return the amount in the usual way. Choose how you want it: https://licence-overpaid.example/form",
+   "links": [
+    "https://licence-overpaid.example/form"
+   ],
+   "attachments": []
+  },
+  {
+   "name": "bank error refund",
+   "kind": "refund",
+   "from": "Payment Services <desk@payment-correction.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Too much refunded",
+   "preview": "By mistake our agent refunded 3,000 and not 300. Please stay calm, open your banking on your computer and call 1-866-555-0129 so we can corr",
+   "body": "By mistake our agent refunded 3,000 and not 300. Please stay calm, open your banking on your computer and call 1-866-555-0129 so we can correct it together.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "ticket refund card",
+   "kind": "refund",
+   "from": "Event Refunds <hello@event-money-back.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Concert moved, refund",
+   "preview": "The concert was moved and you can have your money back. Give us the card you want the refund on: https://event-money-back.example/card",
+   "body": "The concert was moved and you can have your money back. Give us the card you want the refund on: https://event-money-back.example/card",
+   "links": [
+    "https://event-money-back.example/card"
+   ],
+   "attachments": []
+  }
+ ],
+ "legit": [
+  {
+   "name": "landlord same account",
+   "kind": "payment",
+   "from": "Dieter Lange <dieter@lange-immo.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Rent from March",
+   "preview": "Hello, from March the rent is 780. The account stays the same as before. If anything is unclear ring me in the evening.",
+   "body": "Hello, from March the rent is 780. The account stays the same as before. If anything is unclear ring me in the evening.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "supplier never changes",
+   "kind": "payment",
+   "from": "Fenton Tools <accounts@fenton-tools.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "December statement",
+   "preview": "The statement is attached. Our bank details have not changed and we will never change them by email. If you get such a message please ring u",
+   "body": "The statement is attached. Our bank details have not changed and we will never change them by email. If you get such a message please ring us.",
+   "links": [],
+   "attachments": [
+    "Statement.pdf"
+   ]
+  },
+  {
+   "name": "staff bank true",
+   "kind": "payment",
+   "from": "Nora Quist <nora.quist@brightmoor.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Bank for my salary",
+   "preview": "Hi, I have a new bank account from January. I filled in the form in the staff portal, the number is in there. Do I need to do anything else?",
+   "body": "Hi, I have a new bank account from January. I filled in the form in the staff portal, the number is in there. Do I need to do anything else?",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "club gift",
+   "kind": "payment",
+   "from": "Anke Vos <anke.vos@brightmoor.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Present for Jo",
+   "preview": "We are getting a gift card for Jo who leaves on Friday. The envelope is at the front desk if you want to add something. Card is there to sig",
+   "body": "We are getting a gift card for Jo who leaves on Friday. The envelope is at the front desk if you want to add something. Card is there to sign too.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "boss normal payment",
+   "kind": "payment",
+   "from": "Tom Berger <t.berger@brightmoor.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Van repair",
+   "preview": "Can you do the payment for the van repair this week? The invoice is approved. Call me if the garage has questions, I am in all day.",
+   "body": "Can you do the payment for the van repair this week? The invoice is approved. Call me if the garage has questions, I am in all day.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "deal confidential footer",
+   "kind": "payment",
+   "from": "Hanna Roth <roth@roth-notary.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Deed of sale",
+   "preview": "The draft is attached. Please transfer the notary fee to the account on our invoice by the 20th. You can reach me by phone any day until fiv",
+   "body": "The draft is attached. Please transfer the notary fee to the account on our invoice by the 20th. You can reach me by phone any day until five.\n\nThis e-mail and its attachments are confidential and meant for the addressee only.",
+   "links": [],
+   "attachments": [
+    "Draft.pdf"
+   ]
+  },
+  {
+   "name": "friend can not talk",
+   "kind": "payment",
+   "from": "Mira Holt <mira.holt.invented.example@gmail.com>",
+   "to": "sam@brightmoor.example",
+   "subject": "tonight",
+   "preview": "Can not talk, I am in class. Are you free tonight? We are eating at Paolo at seven.",
+   "body": "Can not talk, I am in class. Are you free tonight? We are eating at Paolo at seven.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "charity new account",
+   "kind": "payment",
+   "from": "Hillside Food Bank <office@hillside-foodbank.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Our new bank account",
+   "preview": "Dear friends, our bank closes its branch so we have a new account for donations. You find it on our website and in the parish letter. Standi",
+   "body": "Dear friends, our bank closes its branch so we have a new account for donations. You find it on our website and in the parish letter. Standing orders to the old account still work until June.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "interview invite",
+   "kind": "job",
+   "from": "Karin Beck <k.beck@vale-library.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Interview for library assistant",
+   "preview": "Dear Ms Reader, thank you for applying. We would like to meet you on Tuesday at 10 at the library. Please bring your certificates. If the ti",
+   "body": "Dear Ms Reader, thank you for applying. We would like to meet you on Tuesday at 10 at the library. Please bring your certificates. If the time does not suit you, call me.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "selected for interview",
+   "kind": "job",
+   "from": "Recruiting Stadtwerke <karriere@stadtwerke-lindau.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Your application",
+   "preview": "You have been selected for an interview for the position of electrician. Pick a time here: https://stadtwerke-lindau.example/termin The talk",
+   "body": "You have been selected for an interview for the position of electrician. Pick a time here: https://stadtwerke-lindau.example/termin The talk is on site and takes about an hour.",
+   "links": [
+    "https://stadtwerke-lindau.example/termin"
+   ],
+   "attachments": []
+  },
+  {
+   "name": "job alert",
+   "kind": "job",
+   "from": "Jobfinder <alerts@jobfinder.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "12 new jobs near you",
+   "preview": "New today: warehouse worker, 15.20 an hour, full-time. Night nurse, 4,100 a month. Office help, 12 hours a week. See all jobs: https://jobfi",
+   "body": "New today: warehouse worker, 15.20 an hour, full-time. Night nurse, 4,100 a month. Office help, 12 hours a week. See all jobs: https://jobfinder.example/new",
+   "links": [
+    "https://jobfinder.example/new"
+   ],
+   "attachments": []
+  },
+  {
+   "name": "babysitter",
+   "kind": "job",
+   "from": "Lena Fuchs <lena.fuchs.invented.example@gmail.com>",
+   "to": "sam@brightmoor.example",
+   "subject": "Babysitting on Fridays",
+   "preview": "Hi, Tina gave me your address. We look for someone for the kids on Fridays, 3 hours a week, 14 an hour. Shall we meet for a coffee first? Yo",
+   "body": "Hi, Tina gave me your address. We look for someone for the kids on Fridays, 3 hours a week, 14 an hour. Shall we meet for a coffee first? You can also WhatsApp me.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "hr onboarding real",
+   "kind": "job",
+   "from": "Vale Clinic HR <hr@vale-clinic.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Your first day",
+   "preview": "Welcome to the team. On Monday bring your ID and your bank details on paper for payroll. Your laptop is ready at the front desk. Please do n",
+   "body": "Welcome to the team. On Monday bring your ID and your bank details on paper for payroll. Your laptop is ready at the front desk. Please do not send papers by email.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "staff discount",
+   "kind": "job",
+   "from": "People Team <people@brightmoor.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "New laptops for employees",
+   "preview": "All employees can order a laptop from our supplier until Friday, the company pays. Choose one in the staff shop. Questions to Jo in the offi",
+   "body": "All employees can order a laptop from our supplier until Friday, the company pays. Choose one in the staff shop. Questions to Jo in the office.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "agency no fee",
+   "kind": "job",
+   "from": "Harbour Staffing <hello@harbour-staffing.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Kitchen helper wanted",
+   "preview": "We look for a kitchen helper, 13.80 an hour, start next week. We never charge applicants a registration fee. Come by for a talk or call 0163",
+   "body": "We look for a kitchen helper, 13.80 an hour, start next week. We never charge applicants a registration fee. Come by for a talk or call 01632 960 311.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "volunteer reply",
+   "kind": "job",
+   "from": "City Museum <volunteers@citymuseum.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Your application was accepted",
+   "preview": "Thank you, your application was accepted. The first meeting for new volunteers is on the 4th in the main hall. It is unpaid, travel costs ar",
+   "body": "Thank you, your application was accepted. The first meeting for new volunteers is on the 4th in the main hall. It is unpaid, travel costs are covered.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "shoe return done",
+   "kind": "refund",
+   "from": "Nordstep Shoes <service@nordstep-shoes.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Your refund is on its way",
+   "preview": "We received your return. The refund of 84.90 goes back to the card you paid with and takes up to five days. You do not need to do anything.",
+   "body": "We received your return. The refund of 84.90 goes back to the card you paid with and takes up to five days. You do not need to do anything.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "train delay claim",
+   "kind": "refund",
+   "from": "Regio Rail Customer Service <service@regio-rail.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Your claim 5521",
+   "preview": "Your claim for the delay on 2 December was approved. You get 11.40 back to your bank account in about two weeks, as you asked in the form.",
+   "body": "Your claim for the delay on 2 December was approved. You get 11.40 back to your bank account in about two weeks, as you asked in the form.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "cancelled class",
+   "kind": "refund",
+   "from": "Hillside Swim School <office@hillside-swim.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Course cancelled",
+   "preview": "Sorry, the Monday course is cancelled. You can move to Wednesday or have a refund. Tell us which one, or call the office between 9 and 12.",
+   "body": "Sorry, the Monday course is cancelled. You can move to Wednesday or have a refund. Tell us which one, or call the office between 9 and 12.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "tax office letter",
+   "kind": "refund",
+   "from": "Accounting Lindt <office@lindt-tax.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Your tax return",
+   "preview": "The tax office has confirmed a refund of 312.00. It will be paid to your account in the next weeks. My invoice follows separately.",
+   "body": "The tax office has confirmed a refund of 312.00. It will be paid to your account in the next weeks. My invoice follows separately.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "broken app shop",
+   "kind": "refund",
+   "from": "Pixel Garden Support <support@pixel-garden.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Refund or new version",
+   "preview": "Sorry that the game crashes. You can download the new version from the shop where you bought it, or ask for a refund there within 14 days.",
+   "body": "Sorry that the game crashes. You can download the new version from the shop where you bought it, or ask for a refund there within 14 days.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "electric bill lower",
+   "kind": "refund",
+   "from": "Vale Energy <service@vale-energy.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Your yearly bill",
+   "preview": "You used less than expected, so you have a credit of 58.20. We take it off your next bill. The full bill is in your account.",
+   "body": "You used less than expected, so you have a credit of 58.20. We take it off your next bill. The full bill is in your account.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "class action court",
+   "kind": "refund",
+   "from": "Settlement Administrator <info@router-settlement.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Notice about the router settlement",
+   "preview": "A court has approved a settlement. If you bought a router between 2019 and 2022 you may claim a payment. It costs nothing to claim. If you d",
+   "body": "A court has approved a settlement. If you bought a router between 2019 and 2022 you may claim a payment. It costs nothing to claim. If you do nothing you get no money.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "card replaced refund",
+   "kind": "refund",
+   "from": "Tile Shop <hello@tile-shop.example>",
+   "to": "sam@brightmoor.example",
+   "subject": "Your refund came back",
+   "preview": "Your refund of 23.00 came back to us because the card has expired. Call us or come by the shop with the receipt and we give you cash.",
+   "body": "Your refund of 23.00 came back to us because the card has expired. Call us or come by the shop with the receipt and we give you cash.",
+   "links": [],
+   "attachments": []
+  }
+ ]
+}

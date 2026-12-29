@@ -62,6 +62,7 @@ jobs:
           set -o pipefail
           node desktop/scripts/sync-shared.js
           node scripts/evaluate-emails.js | tee -a evaluation.txt
+          node scripts/evaluate-emails.js --set scripts/evaluate-emails-money.json | tee -a evaluation.txt
       # Every name in the honest free-host set must be a real, answering site (the set was first written from memory).
       - shell: bash
         run: |

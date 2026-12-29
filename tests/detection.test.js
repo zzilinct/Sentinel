@@ -1404,3 +1404,36 @@ test('the kind of file that comes with a claim about money or papers', async () 
     ]) assert.equal(await badgeOf(m, preview), null, m.subject + ' ' + m.attachments);
   }
 });
+
+test('a payment sent somewhere new, a job that costs you, a refund nobody asked for: what each needs to work decides', async () => {
+  const ids = async (m) => (await engine.scanEmail(m, { mode: 'live', detail: 'compact', research: false, preview: m.preview })).checklist.items.filter((c) => c.status === 'fail').map((c) => c.id);
+  const mail = (subject, body, more = {}) => ({ fromName: 'Front desk', fromAddress: 'desk@harbour.example', subject, body, ...more });
+  for (const [id, subject, body, more] of [
+    ['E39', 'Invoice 12', 'We have changed our bank details. Please pay this invoice to the new account.'],
+    ['E39', 'Payroll', 'I switched banks. Can my salary go to my new account number?'],
+    ['E39', 'A task', 'I need you to make a payment today. Keep it between us.'],
+    ['E40', 'Remote job', 'We mail you a check to buy your equipment from our vendor.'],
+    ['E40', 'Job from home', 'Receive parcels at home, put new labels on the parcels and forward them.'],
+    ['E40', 'A position', 'A registration fee of 40 is due before you start.'],
+    ['E40', 'Part-time work', 'No interview. Message me on WhatsApp.'],
+    ['E41', 'Refund of $300', 'Our agent connects to your computer to finish it.'],
+    ['E41', 'Refund', 'Enter your card so we can send it.'],
+    ['E41', 'Refund', 'We could not send it back automatically.', { fromName: 'Refund Department' }]
+  ]) assert.ok((await ids(mail(subject, body, more))).includes(id), subject + ': ' + body);
+  for (const [subject, body, more] of [
+    ['Invoice 12', 'Our bank details have not changed. Please pay within 14 days.'], ['Invoice 12', 'Our bank details are on the invoice.'],
+    ['Your account', 'Your bank details were changed in the app. Payments go there from May.'], ['Van repair', 'Can you do the payment this week? Call me with questions.'],
+    ['The deed', 'Please transfer the fee by Friday. This e-mail is confidential and meant for you only.'],
+    ['Your application', 'You have been selected for an interview for the position. Bring your papers.'], ['A job', 'We never charge a registration fee.'],
+    ['Shifts', 'We need people for packing jobs. Reply with the days, or on WhatsApp.'], ['New laptops for employees', 'Order a laptop from our supplier, the company pays.'],
+    ['Confirm your payment', 'Please confirm the payment of $40 with this code. Do not tell anyone this code.'],
+    ['Holiday ideas', 'Want to surprise someone? Our gift cards arrive by email in minutes.'],
+    ['Invoices', 'Please send the payment within 30 days. We send invoices only by email.'],
+    ['Thank you', 'We received your new bank details. Your next payment goes to that account.'],
+    ['Your subscription', 'Your old account can no longer be used for billing.'],
+    ['Training for all employees', 'The registration fee is 40 per person, the company pays.'], ['Your new job', 'Please check the laptop and the software on your first day. The background check is done.'],
+    ['Your refund', 'It was sent today. Download our app to follow your orders.'], ['Tickets refunded', 'Your refund of $80 is on its way to your card. Service fees are not refunded.'],
+    ['Refund sent', 'We confirm that your refund went to your card. Open your bank app to see it.'],
+    ['Your refund', 'It goes back to the card you paid with.'], ['Your refund', 'We could not refund it automatically. Come by with the receipt.', { fromName: 'Tile Shop' }]
+  ]) assert.deepEqual((await ids(mail(subject, body, more))).filter((i) => ['E39', 'E40', 'E41'].includes(i)), [], subject + ': ' + body);
+});
