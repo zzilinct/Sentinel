@@ -260,7 +260,7 @@ test('an inbox first opened in a background tab is checked once the person looks
     setTimeout: (f) => { timers.push(f); return timers.length; },
     clearTimeout: () => {},
     SentinelStore: { get: async (defaults) => ({ ...defaults, emailProtection: true }) },
-    chrome: { storage: { onChanged: { addListener() {} } }, runtime: { id: 'companion', sendMessage: async (m) => { sent.push(m.type); return { ok: true, results: [] }; } } }
+    chrome: { storage: { onChanged: { addListener() {} } }, runtime: { id: 'companion', sendMessage: async (m) => { sent.push(m.type); return { ok: true, may: true, results: [] }; } } }
   };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
@@ -270,11 +270,11 @@ test('an inbox first opened in a background tab is checked once the person looks
   const run = async () => { while (timers.length) { timers.shift()(); await new Promise((r) => setImmediate(r)); } };
   await new Promise((r) => setImmediate(r)); // The asynchronous opt-in check completes in the background.
   await run();
-  assert.deepEqual(sent, [], 'nothing is asked while the tab is not looked at');
+  assert.deepEqual(sent.filter((t) => t !== 'may-mail'), [], 'nothing is asked while the tab is not looked at');
   focused = true;
   on['window:focus']();
   await run();
-  assert.deepEqual(sent, ['live-email'], 'the inbox is checked as soon as it is looked at');
+  assert.deepEqual(sent.filter((t) => t !== 'may-mail'), ['live-email'], 'the inbox is checked as soon as it is looked at');
   // Search results keep what they could not ask for while hidden, for the same moment.
   const serp = strip(fs.readFileSync(path.join(SRC, 'content', 'serp.js'), 'utf8'));
   assert.match(serp, /quick\.locked === 'inactive'\) \{ queue = urls\.concat\(queue\); waiting = true; return; \}/);

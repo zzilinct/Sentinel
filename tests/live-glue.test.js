@@ -670,7 +670,8 @@ test('a Firefox inbox is placed by two reads that agree with nothing drawn betwe
 
 test('in Firefox the word of the browser settles a results page the pixels have lost, once both have stood', WINDOWS, () => {
   const out = reader(`
-    ${fn('Gecko')}${fn('Settled')}
+    # One clock for the whole test: with the real one a slow machine made "20 ms ago" 150 ms ago before it was asked.
+    ${fn('Gecko')}${fn('Settled').replace('[Environment]::TickCount', '$now')}
     $search = 'results'; $mail = 'mail'; $readP = -200; $now = [Environment]::TickCount
     function Case($name, $browser, $page, $total, $moved, $drawn, $wheel) {
       $script:fname = $browser; $script:url = $page; [Glide]::Right($total); [Glide]::Drawn = $now - $drawn; $script:lastMoveAt = $now - $moved
