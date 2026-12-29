@@ -118,6 +118,14 @@ async function main() {
   const step = async (name, n) => { await sleep(5000); const focus = await rest(n); await sleep(3000); console.log(`email permission ${name}: ${await marks()} marks, ${await asked()}, focus ${focus}`); };
   await step('never given', 1);
   for (const [i, word, name] of [[2, 'add', 'given'], [3, 'remove', 'taken back'], [4, 'add', 'given again']]) { const r = await allow(word); if (r !== true) console.log(JSON.stringify(r)); await step(name, i); }
+  // The event itself, heard by a page of the add-on while only the email permission is taken back, and what its worker wrote.
+  await options();
+  const hear = () => run("const at = async () => (await b.storage.local.get('permissionsAt')).permissionsAt || 0; const was = await at(); let heard = 'nothing'; const f = (p) => { heard = JSON.stringify(p); }; b.permissions.onRemoved.addListener(f); window.addEventListener('bench-end', async () => { document.title = heard + ' | worker wrote ' + ((await at()) > was); }, { once: true }); return true;");
+  await hear(); await sleep(1000);
+  await allow('remove'); await sleep(3000);
+  await run("window.dispatchEvent(new Event('bench-end')); return true;"); await sleep(500);
+  console.log(`permissions.onRemoved with only email taken back: ${await run('return document.title;')}, left ${JSON.stringify(await data())}`);
+  await allow('add');
   await options();
   console.log(`data permissions: before ${JSON.stringify(before)}, after ${JSON.stringify(await data())}`);
 
