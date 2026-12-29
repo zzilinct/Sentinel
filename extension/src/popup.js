@@ -134,7 +134,7 @@
     btn.onclick = async () => {
       btn.disabled = true;
       btn.innerHTML = '<span class="spin" style="width:14px;height:14px"></span> Checking';
-      const res = await send({ type: 'deep-scan', url });
+      const res = await send({ type: 'deep-scan', url, private: tab.incognito });
       if (!res.ok) {
         // Said beside the button, which goes back to how it was: a sentence crammed into a dead button could not be read or retried.
         render(shown, `<p class="small note scan-error" role="alert">${esc(res.error || 'Sentinel could not check this page. Try again in a moment.')}</p>`);

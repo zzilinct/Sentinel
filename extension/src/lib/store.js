@@ -23,14 +23,15 @@
   const asksForData = () => String(ext.runtime.getURL('')).startsWith('moz-extension:');
   // The person's yes to what Sentinel reads (options.html #data), kept in this browser only. Until it is there, and from
   // the moment it is taken back, these settings read as off everywhere, whatever is saved. Raise the number when Sentinel
-  // starts to read or send something new: everybody is then asked again. Firefox asks by itself at install.
+  // starts to read or send something new: everybody is then asked again. Where Firefox asked by itself as it installed the
+  // add-on, the worker writes the yes down (background.js firefoxAsked); in every other case this add-on's page asks.
   const AGREED = 1;
   const NEEDS_YES = ['enabled', 'emailProtection', 'commandGuard', 'chatHints'];
   let yes;   // the last answer read, for changed(), which cannot wait for one
   root.SentinelStore = {
     AGREED, asksForData,
     async agreed() {
-      try { return (yes = asksForData() || (await ext.storage.local.get('agreed')).agreed === AGREED); } catch { return (yes = false); }
+      try { return (yes = (await ext.storage.local.get('agreed')).agreed === AGREED); } catch { return (yes = false); }
     },
     /** Asks for it, where the browser does. Only straight from a press, before anything is waited for. */
     askMail() {
@@ -80,7 +81,7 @@
       // Taken back: off at once on every open page. (A yes reaches pages opened from then on.) Without a yes here, a
       // switch turned on in another browser with the same sync stays off in this one.
       const answered = area === 'local' && changes.agreed;
-      if (answered) yes = asksForData() || changes.agreed.newValue === AGREED;
+      if (answered) yes = changes.agreed.newValue === AGREED;
       if (yes === false && (answered || out)) for (const k of NEEDS_YES) if (k in defaults && (answered || k in out)) (out = out || {})[k] = false;
       return out;
     }

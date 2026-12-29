@@ -2,7 +2,8 @@
 /**
  * The Firefox counterpart of verify-companion.js: installs the Firefox build of
  * the companion as a temporary add-on in a headless Firefox with a throwaway
- * profile, and checks that it marks every result on a search page.
+ * profile, and checks that it asks before it reads anything (Firefox asks nothing
+ * for a temporary add-on), and then that it marks every result on a search page.
  *
  *   node scripts/verify-companion-firefox.js [--firefox "C:\path\firefox.exe"] [--server http://127.0.0.1:47821]
  *
@@ -286,6 +287,24 @@ async function main() {
     // Firefox keeps an add-on out of private windows until the person allows it: the settings page says so then.
     result.privateAtFirst = ext.privateAtFirst;
     result.privateNote = (await m.send('WebDriver:ExecuteScript', { script: "const n = document.getElementById('privateNote'); return n ? !n.hidden : null;", args: [] })).value;
+    // The question. Firefox asked nothing, so the add-on is off and its own page asks: a results page gets no mark, the
+    // list is not downloaded. Then the yes is pressed, as a person would.
+    const here = await m.send('WebDriver:GetWindowHandle');
+    const asks = async () => (await m.send('WebDriver:ExecuteScript', { script: "const seen = (id) => document.getElementById(id).getClientRects().length > 0; return { agreed: document.body.dataset.agreed, yes: seen('askYes'), notNow: seen('askNo'), title: document.getElementById('headline').textContent };", args: [] })).value;
+    result.question = { before: await asks() };
+    await m.send('WebDriver:ExecuteAsyncScript', { script: `const [url, done] = arguments; const b = window.browser || window.wrappedJSObject.browser;
+      b.storage.local.set({ listUrl: url }).then(() => b.alarms.create('sentinel:intel', { when: Date.now() + 200 })).then(() => done(true), (e) => done(String(e)));`, args: ['http://sentinel-list.test/threats.bin'], sandbox: null });
+    await m.send('WebDriver:Navigate', { url: 'http://html.duckduckgo.com/html/?q=before+the+yes' });
+    await sleep(4000);
+    result.question.marks = (await m.send('WebDriver:ExecuteScript', { script: "return document.querySelectorAll('.sentinel-masks, .sentinel-mask').length;", args: [] })).value;
+    result.question.listAsked = listAsked.length;
+    await m.send('WebDriver:Navigate', { url: `moz-extension://${ext.host}/src/options.html` });
+    await sleep(1200);
+    const yesButton = await m.send('WebDriver:FindElement', { using: 'css selector', value: '#askYes' });
+    await m.send('WebDriver:ElementClick', { id: Object.values(yesButton.value || yesButton)[0] });
+    for (let i = 0; i < 40 && !(result.question.after && result.question.after.agreed === 'yes'); i++) { await sleep(250); result.question.after = await asks().catch(() => null); }
+    await sleep(1500);
+    await m.send('WebDriver:SwitchToWindow', { handle: here.value || here, focus: true }).catch(() => {});
     // Signed out first: no account and no scanner, the threat list from the proxy, and the marks on the same page say what
     // was checked and where. Never "no warning signs" for an address only this device looked at.
     await m.send('WebDriver:ExecuteAsyncScript', {
@@ -416,9 +435,12 @@ async function main() {
   const doorOk = door.hits === 0 && /^moz-extension:\/\/.*block\.html#http:/.test(door.href || '') && /confirmed scam/.test(door.title || '');
   const dv = result.device || {};
   const deviceOk = dv.listAsked > 0 && dv.listed >= 1 && dv.here >= 1 && dv.clean === 0;
-  const ok = deviceOk && result.results > 0 && result.marked >= result.results && result.seenOverlay && privateOk && noteOk && doorOk;
+  const q = result.question || {};
+  const askedOk = Boolean(q.before && q.before.agreed === 'no' && q.before.yes && q.before.notNow && q.after && q.after.agreed === 'yes' && !q.after.yes) && q.marks === 0 && q.listAsked === 0;
+  const ok = askedOk && deviceOk && result.results > 0 && result.marked >= result.results && result.seenOverlay && privateOk && noteOk && doorOk;
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${result.version || 'firefox'}`);
   console.log(`      signed out, on this device only (firefox device): ${deviceOk ? 'ok' : 'WRONG'} ${JSON.stringify(dv)}`);
+  console.log(`      a temporary add-on asks for itself (firefox question): ${askedOk ? 'ok' : 'WRONG'} ${JSON.stringify(q)}`);
   console.log(`      the door: ${JSON.stringify(door)}`);
   console.log(`      companion ${result.companion || '-'} installed as a temporary add-on (event page), signed in on the ${result.paired ? result.paired.plan : '?'} plan`);
   console.log(`      results on the page: ${result.results}, marked: ${result.marked} (clear ${result.kinds ? result.kinds.clear : 0}, yellow ${result.kinds ? result.kinds.yellow : 0}, orange ${result.kinds ? result.kinds.orange : 0}, red ${result.kinds ? result.kinds.red : 0})`);

@@ -18,6 +18,7 @@ on:
       - 'brand.json'
       - 'scripts/build-static.js'
       - 'scripts/firefox-manifest.js'
+      - 'scripts/signed-firefox.js'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -56,11 +57,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].assets[].browser_download_url | select(endswith(".xpi"))' > signed.txt; then
+          if ! gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].assets[].browser_download_url | select(endswith(".xpi"))' > addresses.txt; then
             echo "::warning::GitHub did not list the releases, so this build offers no Firefox update."
-            : > signed.txt
+            : > addresses.txt
           fi
-          cat signed.txt
+          # A name is not proof: each file is opened, newest first, until one is Mozilla's and ours.
+          node scripts/signed-firefox.js addresses.txt > signed.txt
+          echo "Offered: $(cat signed.txt)"
       # --origin makes social previews and any live links point at where this
       # actually lands, which is the Pages URL until the domain is pointed.
       - run: node scripts/build-static.js --out dist-static --require-lists --signed signed.txt --origin "${{ steps.pages.outputs.base_url }}"

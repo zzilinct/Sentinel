@@ -813,9 +813,14 @@ async function siteAccess() {
   try { return await ext.permissions.contains({ origins: ['<all_urls>'] }); } catch { return true; }
 }
 
-/** A full scan of one link: the popup's button, and the right-click menu (which no web page can reach). */
-async function deepScan(url) {
-  const data = await apiFetch('/api/v1/scan/link', { method: 'POST', body: { url }, timeout: 90000 });
+/**
+ * A full scan of one link: the popup's button, and the right-click menu (which no web page can reach). With no mode named
+ * the scanner gives the best the plan has, which on Pro and higher asks the registry and the DNS about the site. From a
+ * private window it is always the fast one, without the part after ?, and nothing is kept.
+ */
+async function deepScan(url, isPrivate) {
+  const body = isPrivate ? { url: sendable(url, true), mode: 'fast', private: true } : { url };
+  const data = await apiFetch('/api/v1/scan/link', { method: 'POST', body, timeout: 90000 });
   account.usage = data.usage;
   return data;
 }
@@ -978,9 +983,9 @@ const handlers = {
     if (known || !(await getSettings()).enabled) return { verdict: known || null };
     return { verdict: lookalikeVerdict(url) || withLinkSignal(url) };
   },
-  async 'deep-scan'({ url }, sender) {
+  async 'deep-scan'({ url, private: isPrivate }, sender) {
     fromOptions(sender);
-    return deepScan(url);
+    return deepScan(url, isPrivate !== false);   // not told: treated as private
   },
   async report({ url, category }, sender) {
     // The block page; a search page (serp.js, about a result); or any page about itself (pwalarm.js).
@@ -1165,6 +1170,7 @@ ext.runtime.onInstalled.addListener(async (details) => {
     }
   } catch { /* asked again at the next update */ }
   await restore();
+  if (await firefoxAsked(details)) await ext.storage.local.set({ agreed: Store.AGREED });
   // Not asked yet, on a first run or after an update to the version that asks: the settings page is the question.
   if (!(await Store.agreed())) {
     if (/^(install|update)$/.test(details.reason) && await notAnswered()) ext.runtime.openOptionsPage();
@@ -1173,6 +1179,19 @@ ext.runtime.onInstalled.addListener(async (details) => {
   if (!account.signedIn) await connect();
   await welcome(details.reason);
 });
+/**
+ * Did Firefox itself just ask the person about the data (its built-in question)? Only where Mozilla says it does: at an
+ * ordinary first install, in Firefox 140 and later, on Android 142 and later (extensionworkshop.com, "Firefox built-in
+ * data consent"). Loaded by hand from about:debugging everything is granted silently ("Test permission requests"), and
+ * about a policy or another program putting it there Mozilla says nothing. In all of those Sentinel's own page asks.
+ */
+async function firefoxAsked({ reason, temporary }) {
+  if (!Store.asksForData() || reason !== 'install' || temporary !== false) return false;
+  try {
+    const [{ name, version }, { os }, { installType }] = await Promise.all([ext.runtime.getBrowserInfo(), ext.runtime.getPlatformInfo(), ext.management.getSelf()]);
+    return name === 'Firefox' && installType === 'normal' && parseInt(version, 10) >= (os === 'android' ? 142 : 140);
+  } catch { return false; }
+}
 async function welcome(reason) {
   if (!(await wantsConnectTab(reason, account.signedIn))) return;
   // Never a tab that would not open: with no Windows app here and no live site, the companion's own settings page
@@ -1263,7 +1282,7 @@ ext.contextMenus.onClicked.addListener(async (info, tab) => {
   let title;
   let message;
   try {
-    const { verdict, usage } = await deepScan(info.linkUrl);
+    const { verdict, usage } = await deepScan(info.linkUrl, !tab || tab.incognito !== false);
     title = `Sentinel: ${verdict.overall.label}`;
     message = `${verdict.host}\n${verdict.reasons.slice(0, 2).map((r) => r.text).join('\n') || (verdict.pageOpened ? 'Nothing suspicious found.' : 'Nothing suspicious in its address. The page itself was not opened.')}\n${usage.linkScans.limit - usage.linkScans.used} scans left this week`;
     if (tab) paint(tab.id, verdict);

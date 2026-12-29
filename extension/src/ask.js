@@ -1,6 +1,6 @@
 /*
  * "What Sentinel reads", on the settings page: asked once before anything is read (lib/store.js agreed), and kept there
- * afterwards with the way to take the yes back. Firefox asks by itself when the add-on is installed, so there it only tells.
+ * afterwards with the way to take the yes back. Where Firefox asked by itself as it installed the add-on, it only tells.
  */
 (async () => {
   'use strict';
@@ -11,7 +11,7 @@
   el('askFirefox').hidden = !SentinelStore.asksForData();
   if (!yes) el('askSaid').textContent = 'Pages that are already open are checked once you reload them.';
   el('askYes').hidden = el('askNo').hidden = yes;
-  el('askBack').hidden = !yes || SentinelStore.asksForData();
+  el('askBack').hidden = !yes;
   // Said under the bar, which may be far down the page: focused, so it is in sight and read out.
   const tell = (text) => { el('askSaid').textContent = text; el('askSaid').tabIndex = -1; el('askSaid').focus(); };
   const answer = (say) => async () => {

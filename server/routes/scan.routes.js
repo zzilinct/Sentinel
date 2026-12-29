@@ -164,7 +164,7 @@ function register(router) {
         research: scanMode === 'delicate' && plan.features.research,
         threats: plan.features.virusMalwareOnLinks ? ALL : ['scam'],
         mode: 'manual',
-        record: true,
+        record: body.private !== true,   // asked for in a private window (the companion says so): not in the history
         onStage
       }), (v) => {
         // A delicate scan that researched nothing (a well-known, verified site skips research) is a fast scan: it is

@@ -544,6 +544,38 @@ test('the short digest that tells messages apart is SHA-256', () => {
   }
 });
 
+test('Firefox: only a file with Mozilla\'s signature files, our id and the version in its name is offered', async () => {
+  const { notOurs, pick } = require('../scripts/signed-firefox');
+  // A zip as small as one can be: stored files, no checksums (nothing here reads them).
+  const zip = (files) => {
+    const parts = [], table = [];
+    let at = 0;
+    for (const [name, text] of Object.entries(files)) {
+      const n = Buffer.from(name), body = Buffer.from(text), head = Buffer.alloc(30), row = Buffer.alloc(46);
+      head.writeUInt32LE(0x04034b50, 0); head.writeUInt32LE(body.length, 18); head.writeUInt32LE(body.length, 22); head.writeUInt16LE(n.length, 26);
+      row.writeUInt32LE(0x02014b50, 0); row.writeUInt32LE(body.length, 20); row.writeUInt32LE(body.length, 24); row.writeUInt16LE(n.length, 28); row.writeUInt32LE(at, 42);
+      parts.push(head, n, body); table.push(row, n); at += 30 + n.length + body.length;
+    }
+    const end = Buffer.alloc(22), rows = Buffer.concat(table), count = Object.keys(files).length;
+    end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(count, 8); end.writeUInt16LE(count, 10); end.writeUInt32LE(rows.length, 12); end.writeUInt32LE(at, 16);
+    return Buffer.concat([...parts, rows, end]);
+  };
+  const signature = { 'META-INF/manifest.mf': 'x', 'META-INF/mozilla.sf': 'x', 'META-INF/mozilla.rsa': 'x' };
+  const manifest = (version, id = 'companion@usesentinel.net') => ({ 'manifest.json': JSON.stringify({ version, browser_specific_settings: { gecko: { id } } }) });
+  const good = zip({ ...manifest('1.7.0'), ...signature });
+  assert.equal(notOurs(good, '1.7.0'), '');
+  assert.match(notOurs(zip(manifest('1.7.0')), '1.7.0'), /not signed by Mozilla/);
+  assert.match(notOurs(zip({ ...manifest('1.7.0', 'other@example.com'), ...signature }), '1.7.0'), /not ours/);
+  assert.match(notOurs(good, '1.8.0'), /not the 1\.8\.0/);
+  assert.match(notOurs(Buffer.from('not a zip'), '1.7.0'), /cannot be read/);
+  const at = (v) => `https://github.com/zzilinct/Sentinel/releases/download/v1/sentinel-companion-firefox-${v}.xpi`;
+  const said = [];
+  const load = async (url) => (url === at('1.7.0') ? good : url === at('1.8.0') ? zip(manifest('1.8.0')) : Promise.reject(new Error('status 404')));
+  assert.equal(await pick([at('1.7.0'), at('1.9.0'), at('1.8.0')], load, (l) => said.push(l)), at('1.7.0'), 'the newest that holds up');
+  assert.deepEqual([said.length, /1\.9\.0.*404/.test(said[0]), /1\.8\.0.*not signed/.test(said[1])], [2, true, true]);
+  assert.equal(await pick([at('1.8.0')], load, () => {}), '');
+});
+
 test('Firefox: email is sent only once the person allowed it, asked for by the switch itself', async () => {
   const gecko = firefox.browser_specific_settings.gecko;
   assert.equal(gecko.strict_min_version, '140.0', 'the first Firefox that asks about data itself');

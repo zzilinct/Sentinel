@@ -1,7 +1,8 @@
 'use strict';
 // The companion asks before it reads anything (extension/src/options.html, lib/store.js agreed): until the yes it sends
 // no address, search result or email, downloads nothing, holds no page and marks nothing; "Not now" keeps it so without
-// asking again; an update does not switch protection off in silence; Firefox, which asks by itself, is not asked twice.
+// asking again; an update does not switch protection off in silence; Firefox's own question counts only where Mozilla says
+// it is shown. And a check the person asks for is as deep as the plan allows, but always fast from a private window.
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
@@ -14,7 +15,7 @@ const flat = (f) => read(f).replace(/^import\s+[^;]+;\s*$/gm, '').replace(/^expo
 const FILES = ['lib/store.js', 'lib/look.js', 'lib/say.js', 'lib/brand.js', 'lib/api.js', 'lib/engine.js', 'lib/device.js', 'lib/pwalarm.js', 'background.js'];
 const wait = (ms = 30) => new Promise((r) => setTimeout(r, ms));
 
-function worker({ local = {}, sync = {}, firefox = false } = {}) {
+function worker({ local = {}, sync = {}, firefox = null } = {}) {
   const asked = [], opened = [], badge = [], registered = [], rules = [], on = {};
   const listener = (name) => ({ addListener: (f) => { (on[name] = on[name] || []).push(f); } });
   const fire = async (name, ...a) => { for (const f of on[name] || []) await f(...a); };
@@ -27,12 +28,14 @@ function worker({ local = {}, sync = {}, firefox = false } = {}) {
   const root = firefox ? 'moz-extension://me/' : 'chrome-extension://me/';
   const ext = {
     runtime: { id: 'me', getURL: (p) => root + p, getManifest: () => ({ content_scripts: [], version: '1' }), openOptionsPage: () => opened.push('options'),
+      getBrowserInfo: async () => ({ name: firefox.name || 'Firefox', version: firefox.version || '140.0.2' }), getPlatformInfo: async () => ({ os: firefox.os || 'win' }),
       onMessage: listener('message'), onMessageExternal: listener('external'), onInstalled: listener('installed'), onStartup: listener('startup') },
     storage: { local: area(local, 'local'), session: area({}), sync: area(sync, 'sync'), onChanged: listener('changed') },
     tabs: { sendMessage: async () => null, get: async () => ({ id: 7, url: 'https://plain.example/' }), create: async ({ url }) => opened.push(url), query: async () => [], update: async () => {}, onRemoved: listener('removed'), onActivated: listener('activated') },
     action: { setBadgeText: async (o) => badge.push(o), setBadgeBackgroundColor: noop, setTitle: noop },
     alarms: { create: noop, onAlarm: listener('alarm') }, contextMenus: { create: noop, onClicked: listener('menu') }, notifications: { create: noop },
     webNavigation: Object.fromEntries(['onBeforeNavigate', 'onErrorOccurred', 'onCommitted', 'onCompleted', 'onHistoryStateUpdated', 'onReferenceFragmentUpdated'].map((n) => [n, listener(n)])),
+    management: { getSelf: async () => ({ installType: (firefox && firefox.installType) || 'normal' }) },
     permissions: { contains: async () => true, getAll: async () => ({ data_collection: [] }) },
     scripting: { executeScript: async () => undefined, getRegisteredContentScripts: async () => registered, registerContentScripts: async (s) => { registered.push(...s); }, unregisterContentScripts: async () => { registered.length = 0; } },
     declarativeNetRequest: { getDynamicRules: async () => rules, updateDynamicRules: async ({ removeRuleIds = [], addRules = [] }) => { for (const id of removeRuleIds) { const i = rules.findIndex((r) => r.id === id); if (i >= 0) rules.splice(i, 1); } rules.push(...addRules); }, getSessionRules: async () => [], updateSessionRules: async () => {} }
@@ -120,13 +123,43 @@ test('"Not now" stays off, takes the badge away and never opens the question by 
   assert.equal((await w.call('state')).agreed, false, 'the popup still says so, with the way back');
 });
 
-test('Firefox asked at install: no question here, and it works at once', async () => {
-  const w = worker({ local: signedIn(), sync: { ...on }, firefox: true });
-  await w.fire('installed', { reason: 'update' });
-  await w.browse();
-  assert.deepEqual(w.opened, []);
-  assert.ok(!w.badge.some((b) => b.text === 'Yes?'));
-  assert.ok(w.about().some(([u]) => u.includes('/live/visit')));
+test('Firefox asked by itself at an ordinary install: no second question, and it works at once', async () => {
+  for (const firefox of [{}, { version: '142.0', os: 'android' }]) {
+    const w = worker({ local: signedIn(), sync: { ...on }, firefox });
+    await w.fire('installed', { reason: 'install', temporary: false });
+    await w.browse();
+    assert.deepEqual(w.opened, []);
+    assert.notEqual((w.badge.at(-1) || {}).text, 'Yes?');
+    assert.equal((await w.call('state')).agreed, true);
+    assert.ok(w.about().some(([u]) => u.includes('/live/visit')));
+  }
+});
+
+test('Firefox where its own question is not known to be shown: ours is, and nothing goes before it', async () => {
+  const cases = { 'loaded by hand': [{}, { reason: 'install', temporary: true }], 'not said whether by hand': [{}, { reason: 'install' }], 'an update': [{}, { reason: 'update', temporary: false }],
+    'before 140': [{ version: '139.0' }, { reason: 'install', temporary: false }], 'Android before 142': [{ version: '141.0', os: 'android' }, { reason: 'install', temporary: false }],
+    'put there by a policy': [{ installType: 'admin' }, { reason: 'install', temporary: false }], 'another browser made from it': [{ name: 'LibreWolf' }, { reason: 'install', temporary: false }] };
+  for (const [name, [firefox, details]] of Object.entries(cases)) {
+    const w = worker({ local: signedIn(), sync: { ...on }, firefox });
+    await w.fire('installed', details);
+    await w.browse();
+    assert.deepEqual([w.opened, w.about(), w.local.agreed], [['options'], [], undefined], name);
+  }
+});
+
+test('a check the person asks for: no mode named in an ordinary window, always fast from a private one', async () => {
+  const w = worker({ local: { ...signedIn(), agreed: 1 }, sync: { ...on } });
+  const url = 'https://plain.example/a?token=secret';
+  const sent = async (go) => { w.asked.length = 0; await go(); return w.asked.filter(([u]) => u.endsWith('/scan/link')).map(([, b]) => JSON.parse(b)); };
+  const menu = (tab) => sent(() => w.fire('menu', { menuItemId: 'sentinel-check-link', linkUrl: url }, tab));
+  const quiet = [{ url: 'https://plain.example/a', mode: 'fast', private: true }];
+  assert.deepEqual(await menu({ id: 7, incognito: false }), [{ url }]);
+  assert.deepEqual(await menu({ id: 7, incognito: true }), quiet);
+  assert.deepEqual(await menu(undefined), quiet, 'no tab to tell by: as private');
+  assert.deepEqual(await sent(() => w.call('deep-scan', { url, private: false })), [{ url }]);
+  assert.deepEqual(await sent(() => w.call('deep-scan', { url, private: true })), quiet);
+  assert.deepEqual(await sent(() => w.call('deep-scan', { url })), quiet);
+  assert.match(read('popup.js'), /type: 'deep-scan', url, private: tab\.incognito/);
 });
 
 test('only the settings page can answer, and a switch synced from another browser does not count as a yes', async () => {

@@ -67,6 +67,11 @@ jobs:
           names="$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq '.[].assets[].name')"
           if grep -qxF "$file" <<< "$names"; then echo "::notice::$file is signed already."; exit 0; fi
           echo "file=$file" >> "$GITHUB_OUTPUT"
+      # Mozilla's tool and all it needs, at the versions and checksums in the lock file, with no script of theirs run. No
+      # key is in this step.
+      - name: Mozilla's signing tool
+        if: steps.due.outputs.file
+        run: npm ci --ignore-scripts --no-audit --no-fund --prefix .github/web-ext
       # Mozilla signs by machine first and may pick a version for a person to look at. After an hour the run ends red, the
       # app's release stands as it is, and OWNER-STEPS.md says how to put the signed file up by hand.
       - name: Signed by Mozilla
@@ -74,9 +79,8 @@ jobs:
         env:
           WEB_EXT_API_KEY: ${{ secrets.WEB_EXT_API_KEY }}
           WEB_EXT_API_SECRET: ${{ secrets.WEB_EXT_API_SECRET }}
-          npm_config_ignore_scripts: 'true'
         run: |
-          npx --yes web-ext@10.10.0 sign --no-input --no-config-discovery --channel unlisted --source-dir addon --artifacts-dir signed \
+          node .github/web-ext/node_modules/web-ext/bin/web-ext.js sign --no-input --no-config-discovery --channel unlisted --source-dir addon --artifacts-dir signed \
             --amo-metadata docs/stores/firefox-review.json --upload-source-code source.zip --approval-timeout 3600000
       - name: On the release, and offered to installed copies
         if: steps.due.outputs.file

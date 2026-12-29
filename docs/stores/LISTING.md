@@ -36,7 +36,7 @@ No other browser is named in it: Edge's rules forbid that.
 >
 > Before it starts, Sentinel shows you what it reads and where that goes, and asks for your yes. Until then it reads no page. You can take the yes back at any time.
 >
-> Your data: addresses go to the Sentinel app on your own computer, not to us. Nothing is sold, there are no ads and no analytics. The privacy policy lists everything.
+> Your data: addresses go to the Sentinel app on your own computer, not to us. If you choose Delicate, or ask for a check yourself on Pro or higher, the app also asks a public registry and DNS about the site's name, never for a private window. Nothing is sold, there are no ads and no analytics. The privacy policy lists everything.
 >
 > No tool catches every scam. A page with no warning can still be a bad one.
 >
@@ -128,7 +128,13 @@ What the stores ask for, read on 29 December 2026:
 So the add-on is fully off before the yes, the checks made on the device included: Chrome's rule makes no exception for
 them. It asks on the first run, and once after an update from a version that did not ask. Until there is an answer the
 toolbar button carries "Yes?", and the popup says that checking has stopped. "Not now" is an answer: the button is plain
-again, and the popup keeps the way back. Firefox is not asked a second time.
+again, and the popup keeps the way back.
+
+In Firefox the browser's own question counts only where Mozilla says it is shown: an ordinary first install in Firefox 140
+or later, 142 on Android ([built-in data consent](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/)).
+An add-on loaded by hand is given everything silently
+([test permission requests](https://extensionworkshop.com/documentation/develop/test-permission-requests/)), so there, and
+in every other case, the add-on asks for itself.
 
 ## What a reviewer is most likely to refuse
 
