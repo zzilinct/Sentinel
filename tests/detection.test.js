@@ -1304,3 +1304,42 @@ test('an inbox row with its sender\'s address: who writes, and what kind of file
   for (const name of ['Message 0012.wav', 'Message 0012.mp3']) assert.equal((await voice([name])).overall.badge, null, name);
   assert.equal((await voice(['Scan 4.pdf'], 'Scanned document from the copier')).overall.badge, null);
 });
+
+test('the safe account trick: who is told to do what decides, not the words both sides use', async () => {
+  const { safeAccount } = require('../server/lib/scan/safeaccount');
+  const { judgeText } = require('../server/lib/scan/texts');
+  const { freshSafeAccountScams, freshSafeAccountWarnings } = require('../scripts/evaluate-emails.json');
+  for (const text of [...freshSafeAccountScams,
+    "Your savings are at risk. You must move them to a new account in your name today.",
+    "Officer Lane here. Staff at your branch are under suspicion, so transfer your money to the account I will give you and tell no one.",
+    "The only way to protect your savings is to move them to a secure account while we investigate.",
+    "Your account has been compromised. We have set up a holding account for you. Please transfer the full balance.",
+    "If someone calls you claiming to be us, ignore them. Move your savings to the safe account now.",
+    "Could you please move your money into the safe account before 5pm?",
+    "Your bank will never ask for your PIN. We need you to transfer your savings to the new secure account, the police are investigating.",
+    "Unless you send your funds to the safe account tonight they will be gone.",
+    "Before the thieves empty it, move everything to your safe account.",
+    "Protect your savings by moving them to our safe account today.",
+    "You are required to transfer your balance to a protected account during the investigation.",
+    "Ignore any caller who says otherwise, move your money to the safe account."
+  ]) assert.equal((safeAccount(text) || {}).level, 'demand', text);
+  for (const text of [...freshSafeAccountWarnings,
+    "The caller said: \"move your money to a safe account\". It was a scam.",
+    "They told me I must move my savings to a safe account, luckily I rang the bank.",
+    "If you get a call saying you need to move your money to a safe account, put the phone down.",
+    "Your new savings account is open. Move your money in the app whenever you like.",
+    "To avoid fraud, check the name before you send money to a new account.",
+    "You do not need to move your money to a new account. Your savings stay where they are.",
+    "You sent 250.00 to your new account ending 1123. Not you? Call the number on your card.",
+    "A 79 year old was persuaded to move everything to a safe account by a man posing as a detective.",
+    "Your balance is low. Move money from your savings to your current account to avoid a fee.",
+    "Scammers may say your money is at risk and that you must transfer it to a safe account.",
+    "Mum got a call from the police asking her to put her savings in a safe account, is that real?",
+    "We are closing this branch. You can move your money to another account in the app or at the post office.",
+    "Had a weird call, they wanted me to transfer my money to a safe account, I hung up.",
+    "Fraud alert: we stopped a suspicious payment of 400. If this was you, reply YES. Your account is safe."
+  ]) assert.equal(safeAccount(text), null, text);
+  // Not clear who says it to whom: what to do, never that it is a scam.
+  const { flag } = judgeText({ from: '+1 212 736 5000', text: 'About our call: the safe account to transfer your money to is ready.' });
+  assert.deepEqual([flag.level, flag.title, flag.advice], ['warn', 'Check with your bank first', 'Check with your bank first, on the number on your card. No real bank asks you to move money to keep it safe.']);
+});

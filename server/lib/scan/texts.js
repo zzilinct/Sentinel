@@ -43,6 +43,7 @@ function senderKind(from) {
 const ADVICE = {
   // Right for the bank's own message and for the scam that copies it: the level says how serious it is.
   check: 'Do not use the number or link in this message. Use the number on your card or bill, or the company\'s own app or official website. If you already paid or shared details, call your bank now.',
+  bank: 'Check with your bank first, on the number on your card. No real bank asks you to move money to keep it safe.',
   danger: 'Do not tap the link, reply, call the number or pay. If it says it is from a company or an agency, open its app or type its address yourself. If you already did, call your bank or card issuer now.',
   warn: 'Do not tap the link or reply until you are sure who sent it. A company or an agency can be reached through its own app or website, not through a text.',
   family: 'Call them on the number you already have for them before you send anything. Family on a "new number" who soon need money is a well known text scam.',
@@ -84,7 +85,7 @@ function judgeText(m) {
     if (kind === 'shortcode' && (c.id === 'E21' || c.id === 'E06' || c.id === 'E09' || c.id === 'E25')) points = Math.min(points, 10);
     // The email rule speaks of a sender's address: a text has a number.
     const detail = c.id === 'E25' ? `Demands an unpaid toll or fine by text from ${kind === 'number' || kind === 'shortcode' ? 'a phone number' : from || 'an unknown sender'}: toll agencies and courts ask you to pay on their own website or app` : c.detail;
-    found.push({ points, fail: c.status === 'fail', detail, both: c.both });
+    found.push({ points, fail: c.status === 'fail', detail, both: c.both, ask: c.ask });
   }
   if (REPLY_TO_LINK.test(text)) found.push({ points: 44, fail: true, detail: 'Asks you to reply so a blocked link starts working: the phone hides links from unknown senders for a reason' });
   if (PARCEL_ADDRESS.test(text) && links.length) found.push({ points: 40, fail: true, detail: 'Says a parcel could not be delivered and sends you to a link to update your address: the redelivery scam' });
@@ -121,7 +122,8 @@ function judgeText(m) {
     const top = ((strongest && strongest.both && proof) || strongest || found.slice().sort((a, b) => b.points - a.points)[0]).detail;
     // `check`: an honest message reads the same, so it is told what to do, not that it is a scam.
     const check = Boolean(strongest && strongest.both && !proof);
-    flag = { level, family: 'scam', ...(check ? { check } : {}), title: check ? CHECK_TITLE : level === 'danger' ? 'This text looks like a scam' : 'This text may be a scam', detail: `${top}.`.replace(/\.\.$/, '.'), advice: ADVICE[check ? 'check' : level] };
+    const bank = level === 'warn' && strongest && strongest.ask;
+    flag = { level, family: 'scam', ...(check ? { check } : {}), title: bank ? 'Check with your bank first' : check ? CHECK_TITLE : level === 'danger' ? 'This text looks like a scam' : 'This text may be a scam', detail: `${top}.`.replace(/\.\.$/, '.'), advice: ADVICE[bank ? 'bank' : check ? 'check' : level] };
   }
   if (special && flag && flag.check) flag = { family: 'scam', ...special, level: flag.level === 'danger' ? 'danger' : special.level };
   else if (special && (!flag || (special.level === 'danger' && flag.level !== 'danger'))) flag = { family: 'scam', ...special };

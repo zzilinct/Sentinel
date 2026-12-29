@@ -8,6 +8,7 @@ const L = require('./lists');
 const { analyze, brandInfo, bareSites, hostWords, popularSites, shownVersusReal } = require('./url');
 const { classify: classifyQr } = require('./qr');
 const { senderProof } = require('./sender');
+const { safeAccount } = require('./safeaccount');
 
 // These are visible names, never attachment contents. Keep both ends of a
 // long label so shortening it cannot turn "statement.pdf.exe" into a PDF.
@@ -69,30 +70,6 @@ const ADVICE = /\b(?:(?:never|do not|don['’]?t|will not|won['’]?t|should not
 // "We will never ask you to confirm your password": only this clause is not a request. Not ADVICE, whose "do not" also
 // begins "if you do not verify your account".
 const DENIAL = /\b(?:never|not|won['’]?t|don['’]?t|doesn['’]?t|wouldn['’]?t)\s+(?:ever\s+)?ask\s+(?:you|anyone|customers)\s+(?:to|for)\s+$/i;
-// Told to move money to a "safe account". Not when the clause itself is a warning: "no bank will ask you to", "never move",
-// or someone else says it and the message calls that a scam. Anything unclear counts as the scam: each request in the
-// message is judged by its own sentence, so a denial beside it hides nothing.
-const SAFE_ACCOUNT = /\b(?:move|transfer|send)\b[^.!?]{0,40}(?:\b(?:money|funds|savings|balance|cash|it|everything)\b|[$£€]\s?\d)[^.!?]{0,40}\bsafe["'\u2019\u201d]? account\b/i;
-const NEVER_ASKS = /\b(?:never|not|no (?:\w+ )?banks?|\w+n['\u2019]t)\b[^.!?,;]{0,40}\b(?:ask|tell|call|phone|instruct|pressure)s?\b(?: (?:you|anyone|people|customers))?[^.!?,;]{0,16}\bto\s+$/i;
-const NEVER_DO = /\b(?:never|do not|don['\u2019]t)\s+$/i;
-const CONDITION = /\b(?:if|when|because|since|unless)\s+(?:you|we)\b[^.!?,;]*$/i;
-const EXCEPTION = /^[^.!?]*\b(?:but|unless|except|until|however)\b/i;
-const CROOK_SAYS = /\b(?:scammers?|fraudsters?|criminals?|thieves)\s+(?:(?!(?:we|our|i|police|bank|officers?|team|so)\b)[\w'\u2019]+\s+){0,8}(?:ask|tell|told|trick|persuade|convince)(?:s|ed|d)?\s+(?:\w+\s+){0,2}to\s+$/i;
-const SOMEONE_SAYS = /\b(?:anyone|someone|somebody|callers?|they|you|being)\b[^.!?]{0,60}\b(?:asks?|asked|tells?|told|says?|wants?)\b[^.!?,;]{0,20}\bto\s+$/i;
-const CALLED_SCAM = /(?:\b(?:it|this|that)(?: is|['\u2019]s)|\bis)\s+(?:(?:always|probably|just|a|an|known|common)\s+)*(?:scam|fraud)\b(?!\s+(?:prevention|team|department|alert|squad|office|on|in|at))|(?<!\bnot )(?<!n['\u2019]t )(?<!\bnever )\bhang up\b/i;
-function safeAccount(fields) {
-  for (const [field, text] of fields) {
-    for (const m of text.matchAll(new RegExp(SAFE_ACCOUNT.source, 'gi'))) {
-      const before = text.slice(Math.max(0, m.index - 140), m.index);
-      const after = text.slice(m.index + m[0].length);
-      const warned = NEVER_ASKS.test(before) || (NEVER_DO.test(before) && !CONDITION.test(before)) || CROOK_SAYS.test(before)
-        || (SOMEONE_SAYS.test(before) && CALLED_SCAM.test((/^(?:[^.!?]*[.!?]){1,3}/.exec(after) || [after])[0]));
-      if (warned && !EXCEPTION.test(after)) continue;
-      return span(field, text, m.index, m.index + m[0].length);
-    }
-  }
-  return [];
-}
 function requestSpan(re, fields, unless = ADVICE) {
   for (const [field, text] of fields) {
     for (const m of text.matchAll(new RegExp(re.source, 'gi'))) {
@@ -505,10 +482,13 @@ function analyzeEmail(mail, how = {}) {
         : TAX_OFFICE.test(sentBy) && TAX_FORM.test(opening) ? [TAX_FORM, 'Presents as a tax office and offers a refund for filling in a form: tax offices do not send these']
           : CARRIER.test(sentBy) && ADDRESS_FEE.test(opening) ? [ADDRESS_FEE, 'Presents as a parcel service and wants your address and a fee: the redelivery scam']
             : CUT_OFF_SOON.test(opening) && UNPAID.test(opening) ? [CUT_OFF_SOON, 'Threatens to cut off your power or water within hours unless you pay: real utilities send dated notices'] : null;
-  // Not softened for a company's own address: a bank's name on a text or an email is easily borrowed, and no bank asks this.
-  const safe = safeAccount([SUBJECT, BODY]);
-  add('E36', 'scam', 'No request to move money to a "safe account"', safe.length
-    ? fail(70, 'Tells you to move your money to a "safe account": no real bank asks this') : pass('None'), () => safe);
+  // Who is told to do what (safeaccount.js). A clear demand is not softened for a company's own address: a bank's name on a
+  // text or an email is easily borrowed, and no bank asks this. Unclear: what to do, which is right for both.
+  const told = [SUBJECT, BODY].map(([field, t]) => [field, t, safeAccount(t)]).find(([, , r]) => r && r.level === 'demand')
+    || [['body', body, safeAccount(body)]].find(([, , r]) => r && !fromOfficial);
+  add('E36', 'scam', 'No request to move money to a "safe account"', !told ? pass('None')
+    : told[2].level === 'demand' ? fail(70, 'Tells you to move your money to a "safe account": no real bank asks this')
+      : { ...fail(38, 'Speaks of moving money to a "safe account"'), ask: true }, () => span(told[0], told[1], told[2].start, told[2].end));
 
   const noted = checks.reduce((n, c) => n + (c.threat === 'scam' && (c.status === 'warn' || c.status === 'fail') ? c.points : 0), 0);
   add('E35', 'scam', 'No demand that real companies never make', wording(threat ? fail(Math.max(6, 38 - noted), threat[1]) : pass('None')), () => (threat[0] === SECRET_ASK ? requestSpan(SECRET_ASK, [SUBJECT, BODY], DENIAL) : locate(threat[0], [SUBJECT, BODY])));
