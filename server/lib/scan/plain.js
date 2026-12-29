@@ -194,7 +194,7 @@ const SENTENCES = {
 
   /* Emails */
   E31: ['sender', null],
-  E01: ['sender', 'The sender claims to be a company but wrote from a different address.', /^Claims to be (\S+) but was sent from (\S+)/, 'The sender claims to be $1 but wrote from $2.'],
+  E01: ['sender', 'The sender claims to be a company but wrote from a different address.', /^Claims to be (.+?) but was sent from (\S+)/, 'The sender claims to be $1 but wrote from $2.', /^Uses the name of (.+?), from (\S+)/, 'The sender uses the name of $1 and wrote from $2.'],
   E02: ['sender', 'The sender\'s address looks like a well-known company but is not theirs.', /^(\S+) imitates (\S+)/, 'The sender\'s address, $1, imitates $2.'],
   E03: ['sender', 'Replies to this email would go to a different address.', /redirected to (\S+)/, 'Replies to this email would go to $1, not the sender.'],
   E04: ['sender', 'A company is writing from a free personal mailbox.'],

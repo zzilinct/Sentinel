@@ -1404,3 +1404,24 @@ test('the kind of file that comes with a claim about money or papers', async () 
     ]) assert.equal(await badgeOf(m, preview), null, m.subject + ' ' + m.attachments);
   }
 });
+
+test('a company or authority named as the sender of a mail from elsewhere that wants something; its own mail and those who write about it left alone', async () => {
+  const set = require('../scripts/evaluate-emails-companies.json');
+  const e01 = async (m) => (await engine.scanEmail({ from: m.from, subject: m.subject, body: m.preview }, { mode: 'live', detail: 'compact', research: false, preview: true })).checklist.items.find((c) => c.id === 'E01' && c.status === 'fail');
+  const missed = []; const wrong = [];
+  for (const m of set.scam) if (!await e01(m)) missed.push(m.name);
+  for (const m of set.legit) if (await e01(m)) wrong.push(m.name);
+  // The reseller is an older rule's: a brand of brands.js in the subject counts as a claim (seen before this list was made).
+  assert.deepEqual({ missed, wrong }, { missed: [], wrong: ['it reseller'] });
+});
+
+test('the names of companies.js are no everyday words, and each has a domain', () => {
+  const { COMPANIES, wordsOf } = require('../server/lib/scan/companies');
+  const W = require('../server/lib/scan/url').ordinaryWords();
+  // Looked at one by one: short for a bank, a union of states and a phone company, or a firm far better known than the word.
+  const KNOWN = new Set(['un', 'td', 'o2', 'synchrony', 'coned', 'telia', 'audible', 'avast', 'lowes', 'kohls', 'decathlon', 'carrefour', 'gumtree', 'twitter']);
+  for (const c of COMPANIES) {
+    assert.ok(c.domains.length && c.domains.every((d) => /^[a-z0-9.-]+$/.test(d)), c.names[0]);
+    for (const n of c.names) { const w = wordsOf(n); assert.ok(w.length > 1 || KNOWN.has(w[0]) || (w[0].length > 2 && !W.has(w[0])), n); }
+  }
+});

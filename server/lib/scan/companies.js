@@ -41,8 +41,8 @@ MyGovID|Department of Social Protection : gov.ie mygovid.ie welfare.ie
 HSE|Health Service Executive : hse.ie hse.gov.uk hseland.ie healthservice.ie
 RTE TV Licence|TV Licence Ireland : tvlicence.ie anpost.ie anpost.com
 Bundeszentralamt fur Steuern|Bundeszentralamt|ELSTER : bzst.de bund.de elster.de
-DGFiP|Impots.gouv|Direction generale des Finances publiques|Ameli.fr|Assurance Maladie|CAF|ANTAI : gouv.fr ameli.fr assurance-maladie.fr caf.fr antai.fr
-Agencia Tributaria|AEAT|Seguridad Social|DGT : agenciatributaria.gob.es agenciatributaria.es gob.es seg-social.es dgt.es
+DGFiP|Impots.gouv|Direction generale des Finances publiques|Ameli.fr|Assurance Maladie|ANTAI : gouv.fr ameli.fr assurance-maladie.fr antai.fr
+Agencia Tributaria|AEAT|Seguridad Social : agenciatributaria.gob.es agenciatributaria.es gob.es seg-social.es
 Agenzia delle Entrate|INPS : agenziaentrate.it agenziaentrate.gov.it gov.it inps.it
 Belastingdienst|DigiD|MijnOverheid|CJIB : belastingdienst.nl digid.nl mijnoverheid.nl overheid.nl cjib.nl
 FOD Financien|SPF Finances|itsme : fgov.be minfin.fgov.be belgium.be itsme-id.com itsme.be
@@ -76,7 +76,7 @@ Swiss Post|Die Post|La Poste Suisse : post.ch postfinance.ch swisspost.ch
 Osterreichische Post : post.at
 Posten Norge : posten.no bring.no bring.com posten.se
 SEUR|MRW : seur.com seur.net mrw.es mrw.com
-GLS|GLS Group : gls-group.com gls-group.eu gls-pakete.de gls-italy.com gls-netherlands.com gls-spain.es gls-us.com gls-canada.com
+GLS Group|GLS Paket|GLS Parcel : gls-group.com gls-group.eu gls-pakete.de gls-italy.com gls-netherlands.com gls-spain.es gls-us.com gls-canada.com
 # Banks and payments
 Barclaycard|Barclays Bank : barclays.co.uk barclays.com barclaycard.co.uk barclaycard.com
 Lloyds Bank|Halifax Bank|Bank of Scotland|Scottish Widows|MBNA : lloydsbank.com lloydsbank.co.uk lloydsbanking.com lloydsbankinggroup.com halifax.co.uk halifax-online.co.uk bankofscotland.co.uk scottishwidows.co.uk mbna.co.uk
@@ -92,7 +92,7 @@ First Direct : firstdirect.com
 AIB|Allied Irish Banks|AIB Bank : aib.ie aibgb.co.uk aibni.co.uk
 Bank of Ireland : bankofireland.com boi.com boi.ie 365online.com bankofirelanduk.com
 Permanent TSB|PTSB : permanenttsb.ie ptsb.ie
-Credit Union Ireland|Avant Money : creditunion.ie avantmoney.ie
+Avant Money : avantmoney.ie
 TD|TD Bank|TD Canada Trust|TD EasyWeb : td.com tdbank.com tdbank.ca tdcanadatrust.com tdassurance.com tdinsurance.com
 RBC|Royal Bank of Canada|RBC Royal Bank : rbc.com royalbank.com rbcroyalbank.com
 BMO|Bank of Montreal : bmo.com
@@ -101,9 +101,9 @@ National Bank of Canada|Banque Nationale : nbc.ca bnc.ca
 Tangerine Bank : tangerine.ca
 Interac e-Transfer : interac.ca payments.interac.ca
 EQ Bank : eqbank.ca
-CommBank|Commonwealth Bank|Commonwealth Bank of Australia|CBA|NetBank : commbank.com.au cba.com.au
+CommBank|Commonwealth Bank|Commonwealth Bank of Australia|NetBank : commbank.com.au cba.com.au
 ANZ|ANZ Bank : anz.com anz.com.au anz.co.nz
-NAB|National Australia Bank : nab.com.au
+NAB Bank|National Australia Bank : nab.com.au
 Westpac|St.George Bank|Bank of Melbourne|BankSA : westpac.com.au stgeorge.com.au bankofmelbourne.com.au banksa.com.au
 Bendigo Bank|Macquarie Bank|Suncorp|Suncorp Bank|Bankwest : bendigobank.com.au macquarie.com macquarie.com.au suncorp.com.au suncorpbank.com.au bankwest.com.au
 Afterpay|Zip Pay : afterpay.com zip.co
@@ -130,14 +130,14 @@ Western Union|MoneyGram : westernunion.com moneygram.com
 Visa Card : visa.com visa.co.uk visa.ca visaeurope.com
 Klarna|Clearpay|Affirm Inc : klarna.com klarna.co.uk clearpay.co.uk clearpay.com affirm.com affirm.ca
 Payoneer|GoCardless|SumUp|Skrill|Neteller|Paysafe|Paysafecard : payoneer.com gocardless.com sumup.com skrill.com neteller.com paysafe.com paysafecard.com
-Sparkasse|Volksbank|Volksbanken Raiffeisenbanken|Commerzbank|Deutsche Bank|Postbank|N26|DKB|Comdirect|Targobank : sparkasse.de s-finanzgruppe.de volksbank.de vr.de vr-bank.de commerzbank.de commerzbank.com deutsche-bank.de db.com postbank.de n26.com dkb.de comdirect.de targobank.de
+Commerzbank|Deutsche Bank|Postbank|N26|DKB|Comdirect|Targobank : commerzbank.de commerzbank.com deutsche-bank.de db.com postbank.de n26.com dkb.de comdirect.de targobank.de
 ING|ING Bank|ING-DiBa : ing.com ing.de ing.nl ing.be ing.es ing.it ing.com.au ing-diba.de ing.pl ing.ro
 ABN AMRO|Rabobank|SNS Bank|ASN Bank|bunq|Tikkie : abnamro.nl abnamro.com rabobank.nl rabobank.com snsbank.nl asnbank.nl bunq.com tikkie.me
 KBC|KBC Bank|Belfius|BNP Paribas Fortis : kbc.be kbc.com belfius.be bnpparibasfortis.be bnpparibasfortis.com
-BNP Paribas|Credit Agricole|Societe Generale|La Banque Postale|Caisse d'Epargne|Banque Populaire|Credit Mutuel|BoursoBank|Boursorama|CIC : bnpparibas.com bnpparibas.net bnpparibas credit-agricole.fr credit-agricole.com ca-paris.fr societegenerale.fr societegenerale.com sg.fr labanquepostale.fr caisse-epargne.fr banquepopulaire.fr creditmutuel.fr creditmutuel.com boursobank.com boursorama.fr boursorama.com cic.fr
+BNP Paribas|Societe Generale|La Banque Postale|Caisse d'Epargne|Banque Populaire|Credit Mutuel|BoursoBank|Boursorama : bnpparibas.com bnpparibas.net bnpparibas societegenerale.fr societegenerale.com sg.fr labanquepostale.fr caisse-epargne.fr banquepopulaire.fr creditmutuel.fr creditmutuel.com boursobank.com boursorama.fr boursorama.com
 BBVA|CaixaBank|Banco Sabadell|Bankinter|ImaginBank|Bizum : bbva.com bbva.es caixabank.es caixabank.com bancsabadell.com bancosabadell.com sabadell.com bankinter.com bankinter.es imagin.com imaginbank.com bizum.es
 Intesa Sanpaolo|UniCredit|Banca Nazionale del Lavoro|Nexi|FinecoBank|Banco BPM : intesasanpaolo.com unicredit.it unicredit.eu unicreditgroup.eu bnl.it nexi.it nexigroup.com finecobank.com fineco.it bancobpm.it
-UBS|PostFinance|Raiffeisen|Erste Bank|Bank Austria|TWINT : ubs.com postfinance.ch raiffeisen.ch raiffeisen.at rbinternational.com erstebank.at sparkasse.at bankaustria.at twint.ch
+UBS|PostFinance|Erste Bank|Bank Austria|TWINT : ubs.com postfinance.ch erstebank.at sparkasse.at bankaustria.at twint.ch
 Nordea|Danske Bank|Swedbank|Handelsbanken|SEB Bank|DNB Bank|BankID|Swish Betalningar|MobilePay|Vipps : nordea.com nordea.se nordea.fi nordea.dk nordea.no danskebank.com danskebank.dk danskebank.co.uk danskebank.se swedbank.se swedbank.com handelsbanken.se handelsbanken.com handelsbanken.co.uk seb.se dnb.no bankid.com bankid.no swish.nu mobilepay.dk mobilepay.fi vipps.no vippsmobilepay.com
 # Energy and water
 British Gas|Scottish Gas|Centrica : britishgas.co.uk centrica.com scottishgas.co.uk bgas.co.uk hivehome.com
@@ -151,7 +151,7 @@ Thames Water|Severn Trent|Severn Trent Water|Anglian Water|United Utilities|York
 Electric Ireland|ESB Networks|Bord Gais Energy|Bord Gais|Uisce Eireann|Irish Water : electricireland.ie electricireland.com esb.ie esbnetworks.ie bordgaisenergy.ie bordgais.ie water.ie
 AGL|AGL Energy|Origin Energy|EnergyAustralia|Red Energy|Alinta Energy|Sydney Water : agl.com.au originenergy.com.au origin.com.au energyaustralia.com.au redenergy.com.au alintaenergy.com.au sydneywater.com.au
 Hydro One|BC Hydro|Hydro-Quebec|Toronto Hydro|Enbridge Gas|FortisBC : hydroone.com bchydro.com hydroquebec.com torontohydro.com enbridgegas.com enbridge.com fortisbc.com
-Con Edison|ConEd|PG&E|Pacific Gas and Electric|Duke Energy|Florida Power & Light|FPL|Dominion Energy|National Grid|Xcel Energy|Southern California Edison|PSEG|ComEd : coned.com conedison.com pge.com duke-energy.com fpl.com dominionenergy.com nationalgrid.com nationalgridus.com nationalgrid.co.uk xcelenergy.com sce.com pseg.com comed.com exeloncorp.com
+Con Edison|ConEd|PG&E|Pacific Gas and Electric|Duke Energy|Florida Power & Light|Dominion Energy|National Grid|Xcel Energy|Southern California Edison|PSEG|ComEd : coned.com conedison.com pge.com duke-energy.com fpl.com dominionenergy.com nationalgrid.com nationalgridus.com nationalgrid.co.uk xcelenergy.com sce.com pseg.com comed.com exeloncorp.com
 Engie|TotalEnergies|Enel|Endesa|Naturgy|Vattenfall|EnBW|RWE|Eneco|Essent|Luminus|Fortum : engie.com engie.fr engie.be engie.it engie.nl totalenergies.com totalenergies.fr totalenergies.be totalenergies.co.uk enel.it enel.com endesa.com endesa.es endesaclientes.com naturgy.es naturgy.com vattenfall.com vattenfall.de vattenfall.nl vattenfall.se enbw.com rwe.com eneco.nl eneco.be eneco.com essent.nl luminus.be fortum.com fortum.se fortum.fi
 # Phone, internet, television
 AT&T|ATT : att.com att.net att-mail.com attmail.com directv.com cricketwireless.com
@@ -211,7 +211,7 @@ Tesco|Tesco Clubcard|Sainsbury's|Asda|Morrisons|Waitrose|John Lewis|Marks and Sp
 Dunnes Stores|SuperValu Ireland|Brown Thomas|Harvey Norman : dunnesstores.com supervalu.ie brownthomas.com harveynorman.ie harveynorman.com.au
 Woolworths|Everyday Rewards|Coles Online|Flybuys|Coles Supermarkets|Bunnings|JB Hi-Fi|Kmart Australia|Big W : woolworths.com.au woolworthsrewards.com.au everyday.com.au woolworthsgroup.com.au coles.com.au flybuys.com.au bunnings.com.au jbhifi.com.au kmart.com.au bigw.com.au
 Canadian Tire|Loblaws|PC Optimum|Shoppers Drug Mart|Tim Hortons|Hudson's Bay : canadiantire.ca triangle.com loblaws.ca loblaw.ca pcoptimum.ca pcfinancial.ca shoppersdrugmart.ca timhortons.ca timhortons.com thebay.com
-Home Depot|The Home Depot|Lowe's|Walgreens|CVS Pharmacy|CVS Health|Kroger|Sam's Club|Target Circle|Kohl's|Macy's|Wayfair|Ace Hardware|Harbor Freight|Starbucks|McDonald's|Publix|Rite Aid : homedepot.com homedepot.ca lowes.com walgreens.com cvs.com cvshealth.com kroger.com samsclub.com target.com kohls.com macys.com wayfair.com wayfair.co.uk wayfair.ca acehardware.com harborfreight.com starbucks.com starbucks.co.uk starbucks.ca mcdonalds.com mcdonalds.co.uk publix.com riteaid.com
+Home Depot|The Home Depot|Lowe's|Walgreens|CVS Pharmacy|CVS Health|Kroger|Sam's Club|Target Circle|Kohl's|Macy's|Wayfair|Harbor Freight|Starbucks|McDonald's|Publix|Rite Aid : homedepot.com homedepot.ca lowes.com walgreens.com cvs.com cvshealth.com kroger.com samsclub.com target.com kohls.com macys.com wayfair.com wayfair.co.uk wayfair.ca harborfreight.com starbucks.com starbucks.co.uk starbucks.ca mcdonalds.com mcdonalds.co.uk publix.com riteaid.com
 IKEA|Zalando|H&M|Zara Online|Decathlon|MediaMarkt|Otto Versand|Bol.com|Coolblue|Carrefour|E.Leclerc|Leroy Merlin|El Corte Ingles|Mercadona|Vinted|Leboncoin|Allegro.pl|Cdiscount|Fnac|Darty|Samsung|Dell Technologies|Sony|Huawei|Dyson : ikea.com ikea.co.uk ingka.com ikea.de zalando.com zalando.de zalando.co.uk zalando.fr zalando.nl zalando.it zalando.es hm.com zara.com inditex.com decathlon.com decathlon.fr decathlon.co.uk decathlon.de mediamarkt.de mediamarkt.nl mediamarkt.es mediamarkt.com saturn.de otto.de ottogroup.com bol.com coolblue.nl coolblue.be coolblue.de carrefour.fr carrefour.es carrefour.com carrefour.it carrefour.be e.leclerc leclerc leroymerlin.fr leroymerlin.es elcorteingles.es mercadona.es vinted.com vinted.co.uk vinted.fr vinted.de leboncoin.fr allegro.pl cdiscount.com fnac.com darty.com samsung.com dell.com sony.com sony.co.uk huawei.com dyson.co.uk dyson.com
 Marktplaats|Gumtree|Facebook Marketplace|Craigslist|OfferUp|Kijiji|DoneDeal|Adverts.ie|Kleinanzeigen|Wallapop|Subito.it : marktplaats.nl gumtree.com gumtree.com.au facebook.com facebookmail.com craigslist.org offerup.com kijiji.ca donedeal.ie adverts.ie distilled.ie kleinanzeigen.de wallapop.com subito.it
 Rightmove|Zoopla|Zillow|Daft.ie : rightmove.co.uk rightmove.com zoopla.co.uk zillow.com daft.ie
@@ -219,7 +219,7 @@ Publishers Clearing House|PCH : pch.com
 National Lottery|The National Lottery|EuroMillions|Mega Millions|Powerball|Health Lottery|Postcode Lottery|People's Postcode Lottery : national-lottery.co.uk national-lottery.com allwyn.co.uk lottery.ie euro-millions.com megamillions.com powerball.com healthlottery.co.uk postcodelottery.co.uk
 Aviva|Admiral Insurance|Direct Line|Churchill Insurance|LV Insurance|Allianz|AXA|Zurich Insurance|Bupa|Laya Healthcare|VHI|Vhi Healthcare|Irish Life|Generali : aviva.co.uk aviva.com aviva.ie aviva.ca admiral.com directline.com churchill.com lv.com allianz.com allianz.co.uk allianz.de allianz.ie allianz.fr allianz.it allianz.es allianz.com.au axa.com axa.co.uk axa.ie axa.fr axa.de axa.be zurich.com zurich.co.uk zurich.ie zurich.ch bupa.co.uk bupa.com bupa.com.au layahealthcare.ie vhi.ie irishlife.ie generali.com generali.it generali.de
 Medibank|NRMA|RACV|RACQ|AustralianSuper|Hostplus|HCF : medibank.com.au nrma.com.au mynrma.com.au racv.com.au racq.com.au australiansuper.com hostplus.com.au hcf.com.au
-State Farm|GEICO|Allstate|Progressive Insurance|Aetna|UnitedHealthcare|Blue Cross Blue Shield|Humana|Kaiser Permanente|MetLife|Cigna|Liberty Mutual : statefarm.com geico.com allstate.com progressive.com aetna.com cvshealth.com uhc.com unitedhealthcare.com optum.com unitedhealthgroup.com bcbs.com humana.com kp.org kaiserpermanente.org metlife.com cigna.com libertymutual.com
+State Farm|GEICO|Allstate|Progressive Insurance|Aetna|UnitedHealthcare|Humana|Kaiser Permanente|MetLife|Cigna|Liberty Mutual : statefarm.com geico.com allstate.com progressive.com aetna.com cvshealth.com uhc.com unitedhealthcare.com optum.com unitedhealthgroup.com humana.com kp.org kaiserpermanente.org metlife.com cigna.com libertymutual.com
 Manulife|Sun Life|Canada Life|Blue Cross Canada : manulife.com manulife.ca sunlife.com sunlife.ca canadalife.com canadalife.co.uk medaviebc.ca
 Meta for Business|Meta Business|Facebook Business|Instagram Business|WhatsApp Business|Facebook Messenger|Threads by Instagram|Pinterest|Reddit|Twitter|X Corp|Signal Messenger|Skype|Viber : meta.com facebook.com facebookmail.com metamail.com fb.com instagram.com whatsapp.com messenger.com pinterest.com reddit.com redditmail.com twitter.com x.com signal.org skype.com microsoft.com viber.com
 Mastercard Rewards|Trust Wallet|Crypto.com|Gemini Exchange|eToro|KuCoin|OKX|Bitstamp|Trading 212 : mastercard.com trustwallet.com crypto.com gemini.com etoro.com kucoin.com okx.com bitstamp.net trading212.com
@@ -244,6 +244,17 @@ for (const line of LINES.split('\n')) {
 }
 for (const list of BY_WORD.values()) list.sort((a, b) => b.words.length - a.words.length);
 
+// What stands beside a company's name when nobody else is named: "British Gas Refunds", never "Tony at British Gas" or
+// "Xero Partner Lunn & Co". With email.js's own list of such words.
+const BESIDE = new Set(('group plc ltd limited inc corp company co uk gb ireland usa us canada australia europe global international bank banking card cards credit debit energy gas '
+  + 'refund refunds rebate claim claims licence license membership memberships subscription subscriptions rewards reward prize prizes winner winners lottery booking bookings reservation reservations '
+  + 'flight flights travel loyalty points tracking parcel parcels package packages shipping shipment courier fraud prevention detection official app care direct digital branch tax taxes revenue fines penalty '
+  + 'enforcement page pages case cases office offices authority agency government federal identity id total protection representative manager management relations com net org www hq head premium plus pro '
+  + 'transaction transactions transfer transfers loan loans mortgage mortgages insurance pension wallet').split(' '));
+
+// A council writes from a government address (Ireland's from its own .ie).
+const COUNCIL = /\b(?:city|borough|county|district|metropolitan) council\b|^council tax\b/i;
+
 /** Every company named in these words, with the words left over: { found: [{ name, domains }], rest: [word] }. */
 function companiesIn(words) {
   const found = [];
@@ -258,4 +269,17 @@ function companiesIn(words) {
   return { found, rest };
 }
 
-module.exports = { COMPANIES, wordsOf, companiesIn };
+/**
+ * The company a sender calls itself, or null: its name, and beside it only words that name nobody else.
+ * nobody: is this a word that names no one (email.js)?
+ */
+function companyClaim(name, nobody) {
+  if (COUNCIL.test(name)) return { name: 'a council', domains: ['gov', 'ie'] };
+  const { found, rest } = companiesIn(wordsOf(name));
+  return found.length && rest.every((w) => BESIDE.has(w) || nobody(w)) ? { name: found[0].name, domains: found.flatMap((f) => f.domains) } : null;
+}
+/** Is this address the company's? A government's own ending counts as every authority's. */
+const isTheirs = (domain, company) => company.domains.some((d) => domain === d || domain.endsWith('.' + d))
+  || (company.domains.some((d) => /(?:^|\.)(?:gov|gouv|gob|gc)(?:\.[a-z]+)?$/.test(d)) && /(?:^|\.)(?:gov|govt|gouv|gob|gc|mil)(?:\.[a-z]{2,5})?$/.test(domain));
+
+module.exports = { COMPANIES, BESIDE, wordsOf, companiesIn, companyClaim, isTheirs };

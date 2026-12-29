@@ -5,10 +5,11 @@
  * full URL pipeline separately; this module covers the message itself.
  */
 const L = require('./lists');
-const { analyze, brandInfo, bareSites, hostWords, popularSites, shownVersusReal } = require('./url');
+const { analyze, brandInfo, bareSites, deskin, hostWords, isWellKnown, popularSites, shownVersusReal, skeleton } = require('./url');
 const { classify: classifyQr } = require('./qr');
 const { senderProof } = require('./sender');
 const { safeAccount } = require('./safeaccount');
+const { BESIDE, wordsOf, companiesIn, companyClaim, isTheirs } = require('./companies');
 
 // These are visible names, never attachment contents. Keep both ends of a
 // long label so shortening it cannot turn "statement.pdf.exe" into a PDF.
@@ -220,6 +221,21 @@ const NOBODY = new Set(('mail email webmail mailbox inbox message messages messa
   + 'noreply no reply user users customer customers client clients member staff employee hr it tech m365 o365 mfa sso the your my new and for of to').split(' '));
 const allOf = (words) => words.length > 0 && words.every((w) => NOBODY.has(w) || /^\d+$/.test(w));
 
+/** A brand's name written with digits or another alphabet's letters in place of its own ("N0RT0N"), in a sender's name. */
+function disguisedBrand(name) {
+  for (const word of String(name || '').split(/[\s,.|/-]+/)) {
+    if (!/[^a-z]/i.test(word) || !/\p{L}/u.test(word)) continue;
+    const plain = /^[\x21-\x7e]+$/.test(word) ? deskin(word) : String((skeleton(word) || {}).text || '').toLowerCase();
+    const hit = plain.length >= 5 && plain !== word.toLowerCase().replace(/[^a-z]/g, '') && L.PROTECTED_BRANDS.find((b) => b.token === plain);
+    if (hit) return hit;
+  }
+  return null;
+}
+// What a message must want before a company's name at a stranger's address is held against it.
+const WANTS = /\b(?:pay(?:ments?|able|ing)?|paid|refund\w*|rebate|in credit|compensation|claim\w*|ow(?:e|ed|ing)|overdue|outstanding|fees?|fines?|penalty|invoice|charge[ds]?|renew\w*|expir\w*|cancel\w*|verif\w*|confirm|validate|update your|sign(?:ed)?[ -]?in|log(?:ged)?[ -]?in|password|suspen\w+|locked|restrict\w*|blocked|unpublish\w*|removed|unusual|unauthori[sz]ed|deadline|within \d+|final notice|urgent\w*|action (?:is )?(?:required|needed)|wire|transfer\w*|prize|won|winner|rewards?|gift|voucher|bank details|call (?:us|now|\+?\d))\b/i;
+// A plan or an account of yours with someone: a small shop that names PayPal or Apple in an order says neither.
+const YOUR_PLAN = /\b(?:renew(?:ed|al|s)?|auto-?renew\w*|subscription|membership|annual plan|(?:be|been) (?:charged|debited)|(?:account|page|profile)\b[^.!?]{0,40}\b(?:suspended|locked|restricted|unpublished|disabled|removed))\b/i;
+
 // What each check looks at. A message that came without it (an inbox row has no address, links or attachments; a blank
 // email has no text) gave the check nothing to look at: it is skipped, never passed. A finding always stands.
 const READS = {
@@ -301,7 +317,22 @@ function analyzeEmail(mail, how = {}) {
   const senderBrand = senderUrl ? brandInfo(senderUrl) : { official: null };
   // A company's own address naming another company in the subject ("Receipt for your payment to Spotify" from
   // paypal.com) is not claiming to be it: only the sender's name counts then.
-  const claimed = brandIn(from.name) || (META_NAME.test(from.name) ? META : null) || (senderBrand.official ? null : brandIn(subject, { asName: true }));
+  const free = L.FREE_MAIL_PROVIDERS.has(from.domain);
+  const nobody = (w) => NOBODY.has(w) || BESIDE.has(w) || /^\d+$/.test(w);
+  const unnamed = wordsOf(from.name).length > 0 && wordsOf(from.name).every(nobody);
+  const claimed = brandIn(from.name) || (META_NAME.test(from.name) ? META : null) || disguisedBrand(from.name) || (senderBrand.official ? null : brandIn(subject, { asName: true }));
+  // Companies known by name only (companies.js), and a "desk" or "centre" at a mailbox anybody can open whose address or
+  // text says which company it plays.
+  const company = claimed ? null : companyClaim(from.name, nobody) || (free && unnamed ? (() => {
+    const parts = from.address.split('@')[0].split(/[^a-z]+/).filter((w) => w.length > 1);
+    const own = brandIn(parts.join(' ')) || (parts.includes('meta') ? META : null);
+    if (own && parts.every((w) => nobody(w) || w.startsWith(own.token))) return { name: own.token, domains: own.domains };
+    const local = companyClaim(parts.join(' '), nobody);
+    if (local) return local;
+    if (!YOUR_PLAN.test(first)) return null;
+    const told = brandIn(first, { asName: true });
+    return told ? { name: told.token, domains: told.domains } : companiesIn(wordsOf(first)).found[0] || null;
+  })() : null);
 
   // Pasted with its headers: whether the mail service that received it found it really came from the From domain.
   const proof = senderProof(mail.headers, from.domain);
@@ -317,8 +348,15 @@ function analyzeEmail(mail, how = {}) {
   })(), () => inFrom(from.domain));
 
   add('E01', 'scam', 'Sender name matches the sending domain', (() => {
-    if (!claimed) return pass('Sender does not claim a brand');
+    if (!claimed && !company) return pass('Sender does not claim a brand');
     if (!from.domain) return skip('No sender address');
+    if (company) {
+      if (!free && isTheirs(from.domain, company)) return pass(`Really from ${from.domain}`);
+      // Its own name under another country's ending is most likely the company there; a popular site sends for others.
+      if (!free && senderUrl && wordsOf(company.name).join('') === senderUrl.sld && /(?:^|\.)[a-z]{2}$/.test(senderUrl.suffix) && !L.RISKY_TLDS[senderUrl.suffix]) return skip(`${from.domain} carries its name in another country`);
+      if (!free && isWellKnown(senderUrl, popularSites())) return skip(`Sent through ${from.domain}`);
+      return WANTS.test(first) ? fail(38, `Claims to be ${company.name} but was sent from ${from.domain}`) : warn(12, `Uses the name of ${company.name}, from ${from.domain}`);
+    }
     const official = claimed.domains.some((d) => from.domain === d || from.domain.endsWith('.' + d));
     return official ? pass(`Really from ${from.domain}`) : fail(38, `Claims to be ${claimed.token} but was sent from ${from.domain}`);
   })(), () => inFrom(from.name, true));
@@ -340,8 +378,8 @@ function analyzeEmail(mail, how = {}) {
   })(), () => span('replyTo', String(mail.replyTo), 0, String(mail.replyTo).length));
 
   add('E04', 'scam', 'A company is not writing from a free mailbox', (() => {
-    if (!L.FREE_MAIL_PROVIDERS.has(from.domain)) return pass('Not a free mailbox');
-    return claimed || OFFICIAL_NAME.test(from.name) || AUTHORITY.test(from.name)
+    if (!free) return pass('Not a free mailbox');
+    return claimed || company || OFFICIAL_NAME.test(from.name) || AUTHORITY.test(from.name)
       ? fail(26, `"${from.name}" writing from a free ${from.domain} address`) : pass('Personal mailbox');
   })(), () => inFrom(from.domain));
 
