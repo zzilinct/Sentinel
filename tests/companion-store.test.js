@@ -26,9 +26,9 @@ const area = (box, name, changes) => ({
 });
 
 function store(sync) {
-  const local = {};
+  const local = { agreed: 1 };
   const changes = [];
-  const ctx = { chrome: { runtime: {}, storage: { local: area(local, 'local', changes),...(sync ? { sync } : {}) } } };
+  const ctx = { chrome: { runtime: { getURL: () => 'chrome-extension://me/' }, storage: { local: area(local, 'local', changes),...(sync ? { sync } : {}) } } };
   ctx.globalThis = ctx;
   vm.createContext(ctx);
   vm.runInContext(read('lib/store.js'), ctx);

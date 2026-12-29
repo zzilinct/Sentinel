@@ -34,6 +34,8 @@ No other browser is named in it: Edge's rules forbid that.
 >
 > Plans: search and page checks through the app are in the Free plan, within a weekly allowance. Email marks need Pro or higher. Paid plans are not on sale yet: until they are, changing plan in the app is free.
 >
+> Before it starts, Sentinel shows you what it reads and where that goes, and asks for your yes. Until then it reads no page. You can take the yes back at any time.
+>
 > Your data: addresses go to the Sentinel app on your own computer, not to us. Nothing is sold, there are no ads and no analytics. The privacy policy lists everything.
 >
 > No tool catches every scam. A page with no warning can still be a bad one.
@@ -85,9 +87,10 @@ Privacy policy address: `https://zzilinct.github.io/Sentinel/privacy`
 
 > The add-on works alone on its own device checks. Everything else needs the Sentinel app for Windows: https://github.com/zzilinct/Sentinel/releases/latest
 > 1. Install and open the app, and create an account in it. The account is made on that computer only, so there is no shared test account to give you.
-> 2. Open the add-on's popup and choose Sign in. The browser is paired with the app.
-> 3. Search for anything: marks appear beside the results.
-> 4. For email marks, choose the Pro plan in the app (free of charge while paid plans are not on sale), then turn on Email protection in the add-on's settings and open Gmail or Outlook on the web.
+> 2. When the add-on is installed its settings page opens and asks for consent. Press "Yes, turn Sentinel on". Until then it reads nothing and sends nothing about any page.
+> 3. If the app's connect page did not open by itself, open the add-on's popup and choose Sign in. The browser is paired with the app.
+> 4. Search for anything: marks appear beside the results.
+> 5. For email marks, choose the Pro plan in the app (free of charge while paid plans are not on sale), then turn on Email protection in the add-on's settings and open Gmail or Outlook on the web.
 > The app's installer is not code-signed yet, so Windows SmartScreen asks first: More info, Run anyway.
 
 ## Pictures
@@ -95,26 +98,64 @@ Privacy policy address: `https://zzilinct.github.io/Sentinel/privacy`
 | Picture | Edge | Chrome | Have it? |
 |---|---|---|---|
 | Logo or icon | 1:1, 300 x 300 advised, at least 128 x 128 | 128 x 128 PNG, the drawing 96 x 96 with a clear edge around it | Edge: `extension/icons/icon512.png`. Chrome: `extension/icons/icon128.png`, to be checked for the clear edge |
-| Screenshots | optional, up to 6, 1280 x 800 or 640 x 480 | at least 1, up to 5, 1280 x 800 or 640 x 400 | No. Make them 1280 x 800, so both stores take them |
+| Screenshots | optional, up to 6, 1280 x 800 or 640 x 480 | at least 1, up to 5, 1280 x 800 or 640 x 400 | Yes, three of 1280 x 800, so both stores take them (below) |
 | Small tile | optional, 440 x 280 | optional, 440 x 280 | No |
 | Large tile | optional, 1400 x 560 | optional, 1400 x 560 | No |
 
-Screenshots to make, with invented mail and no real person's name: marks on a search page, the warning page, the popup
-on a safe page, a hint in a web chat, the settings page. An email picture must say "Pro or higher".
+The screenshots are taken by GitHub from the real add-on (`scripts/verify-web/80-companion-consent.js`): run **Website, QR and companion in a real browser**
+with checks `companion-consent`, then download **verify-web-features** from the run's page. The sites, names and mails in
+them are invented.
+
+| File | Shows | Caption |
+|---|---|---|
+| `store-1-search-results.png` | marks beside search results | See a risky result before you open it |
+| `store-2-warning-page.png` | the warning page | A site on the danger list is stopped |
+| `store-3-email-marks.png` | marks in an inbox | Email marks, with the Pro plan or higher |
+
+## The question before anything is read
+
+What the stores ask for, read on 29 December 2026:
+
+- **Chrome.** An add-on that handles user data must disclose it prominently and get consent
+  ([disclosure requirements](https://developer.chrome.com/docs/webstore/program-policies/disclosure-requirements)). The
+  disclosure has to be in the add-on's own screens, closing it is not a yes, and data that is only looked at on the device
+  counts too ([user data FAQ](https://developer.chrome.com/docs/webstore/program-policies/user-data-faq)).
+- **Edge.** It must be clear at installation what data is handled, and why
+  ([developer policies](https://learn.microsoft.com/en-us/legal/microsoft-edge/extensions/developer-policies), 1.5.1).
+- **Firefox.** Its built-in question is enough when the manifest names the data correctly
+  ([add-on policies](https://extensionworkshop.com/documentation/publish/add-on-policies/)).
+
+So the add-on is fully off before the yes, the checks made on the device included: Chrome's rule makes no exception for
+them. It asks on the first run, and once after an update from a version that did not ask. Until there is an answer the
+toolbar button carries "Yes?", and the popup says that checking has stopped. "Not now" is an answer: the button is plain
+again, and the popup keeps the way back. Firefox is not asked a second time.
 
 ## What a reviewer is most likely to refuse
 
-1. **Chrome and Edge: no question inside the add-on before addresses are sent.** Both want the person told, in the add-on,
-   what is sent, and Chrome wants a yes first. A privacy policy or store page does not count. Today, signing in through
-   the app starts it with no such screen. Firefox asks by itself. **Build this before sending the add-on to Chrome or Edge.**
-2. **Access to all websites.** It cannot be made smaller without leaving pages unchecked. Expect a longer review.
-3. **Single purpose.** Pasted commands, the pay pause, chat hints and the password alarm can look like several products.
+1. **Access to all websites.** It cannot be made smaller without leaving pages unchecked. Expect a longer review.
+2. **Single purpose.** Pasted commands, the pay pause, chat hints and the password alarm can look like several products.
    The answer is that each one warns about scams.
-4. **Hard to test.** The reviewer has to install an unsigned Windows program. A refusal for "does not work" is likely if
+3. **Hard to test.** The reviewer has to install an unsigned Windows program. A refusal for "does not work" is likely if
    they skip that step.
-5. **The name.** Microsoft sells a product called Microsoft Sentinel. Edge may ask for another name.
-6. **Links in web chats, in Firefox.** Their addresses are sent without the separate question asked for email. Mozilla could
+4. **The name**, at Edge. See below.
+5. **Links in web chats, in Firefox.** Their addresses are sent without the separate question asked for email. Mozilla could
    count them as personal communications.
-7. **The privacy policy** calls itself a draft that no lawyer has read, and it covers the whole product, not the add-on.
-8. **Other browsers named inside.** The settings page explains private windows for three browsers. Edge's rule is about
+6. **The privacy policy** calls itself a draft that no lawyer has read, and it covers the whole product, not the add-on.
+7. **Other browsers named inside.** The settings page explains private windows for three browsers. Edge's rule is about
    the add-on as a whole.
+
+## The name at Edge (for the owner to decide)
+
+Microsoft sells Microsoft Sentinel, a security product for companies. Edge's policies refuse names that are confusingly like
+another product's and names that use someone else's trademark (1.1.2 and 2.2). The people deciding work for the owner of
+the other name, so a refusal is possible. This is not legal advice.
+
+**Send it first as Sentinel Companion.** "Sentinel" is an ordinary word for a guard, the description says who the add-on is
+for, and the long description already says that Sentinel is not connected with Microsoft. If Edge asks, answer:
+
+> Sentinel Companion is the browser add-on of Sentinel, a free scam warning app for home computers. It is not connected with Microsoft and does not say or suggest that it is. It shares no logo, colour or wording with Microsoft Sentinel, which is a cloud service for company security teams. The long description says so. If you still want another name, we will send a version named "Scam Link Companion".
+
+**One fallback, for Edge only: "Scam Link Companion".** It leaves the word out: any name with "Sentinel" in it would meet the
+same objection. The description keeps "Works with the Sentinel app". Whether another add-on has that name was not
+checked. The store takes the name from the package, so this needs a second zip with that one line changed. It is not
+built: ask for it if Edge refuses.

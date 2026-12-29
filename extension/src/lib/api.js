@@ -100,6 +100,8 @@ export const reach = { away: 0 };
 /** Call the API with the stored bearer token (or the site session cookie as a fallback). */
 export async function apiFetch(path, { method = 'GET', body, timeout = 20000 } = {}) {
   const { apiBase } = await getSettings();
+  // Whatever asks: no address, page or email goes anywhere before the yes (store.js agreed). Signing in may.
+  if (/^\/api\/v1\/(live|scan|report|sites)\b/.test(path) && !(await globalThis.SentinelStore.agreed())) throw new ApiError('Open Sentinel’s settings and say yes first', 403, 'not_agreed');
   if (!apiBase) throw new ApiError('Open the Sentinel app on this computer and connect this add-on to it first', 401, 'no_server');
   const token = await getToken();
   const headers = { 'X-Sentinel-Client': 'extension' };

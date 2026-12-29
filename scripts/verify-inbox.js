@@ -60,7 +60,7 @@ async function mail(browser, { mode = 'light', compact = false, width = 1000, co
     const listeners = [];
     let mailOn = false;
     window.chrome.storage = {
-      sync: { get: async () => ({ emailProtection: mailOn }) }, local: { get: async () => ({}) },
+      sync: { get: async () => ({ emailProtection: mailOn }) }, local: { get: async () => ({ agreed: 1 }) },
       onChanged: { addListener: (f) => listeners.push(f) }
     };
     window.toggleMail = (value) => {
@@ -73,7 +73,7 @@ async function mail(browser, { mode = 'light', compact = false, width = 1000, co
     new MutationObserver((recs) => {
       for (const rec of recs) for (const n of rec.addedNodes) if (n.classList?.contains('sentinel-masks') && n.dataset.level !== 'clear') window.redraws++;
     }).observe(document.body, { subtree: true, childList: true });
-    window.chrome.runtime = { sendMessage: async ({ emails }) => {
+    window.chrome.runtime = { getURL: () => 'chrome-extension://me/', sendMessage: async ({ emails }) => {
       window.lastScan = emails;
       window.sent.push(emails.map((m) => m.key));
       return { ok: true, results: emails.map(({ key, body, attachments = [], attachmentsTruncated }) => {

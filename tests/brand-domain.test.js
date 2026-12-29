@@ -79,6 +79,7 @@ test('the built website names only the address it is built for', { skip }, () =>
 
 /** The add-on's worker with these things saved; every address it asks for is kept. */
 function worker({ sync = {}, local = {} }) {
+  if (!('agreed' in local)) local.agreed = 1;   // the person said yes (lib/store.js); companion-consent.test.js covers the rest
   const asked = [], opened = [], on = {};
   const listener = (name) => ({ addListener: (f) => { on[name] = f; } });
   const area = (store) => ({

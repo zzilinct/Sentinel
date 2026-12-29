@@ -14,6 +14,7 @@
 
   /** One line on the password alarm, with a link to its setting: what it protects, or that nothing is chosen yet. */
   async function pwLine() {
+    if (!(await SentinelStore.agreed())) return;
     const el = document.getElementById('pwLine');
     let accounts = [];
     try { const { pwalarm } = await ext.storage.local.get('pwalarm'); accounts = Object.values((pwalarm && pwalarm.accounts) || {}).filter((a) => a.on); } catch { /* storage unreadable */ }
@@ -30,6 +31,7 @@
 
   /** Once after the update that made email protection a choice: say so, and offer it back in one press. */
   async function emailNote() {
+    if (!(await SentinelStore.agreed())) return;
     const el = document.getElementById('emailNote');
     try { if (!(await ext.storage.local.get('emailNoteDue')).emailNoteDue) return; } catch { return; }
     el.innerHTML = 'Email checking is now off until you turn it on. <button class="link" type="button" id="emailOn">Turn it back on</button> <button class="link" type="button" id="emailOff">Keep it off</button>';
@@ -154,6 +156,13 @@
     const openApp = document.getElementById('openApp');
     openApp.href = `${site}/app`;
     openApp.hidden = state.reachable === false;
+
+    if (state.agreed === false) {
+      const said = Say.protection(state);
+      view.innerHTML = `${hero({ tone: 'none', mask: 'onyx', title: said.title, line: said.line, reason: '' })}<div class="do"><button class="btn gold block" id="ask" type="button">See what it reads</button></div>`;
+      document.getElementById('ask').onclick = () => { ext.runtime.openOptionsPage(); window.close(); };
+      return;
+    }
 
     if (!state.ok || !state.account || !state.account.signedIn) {
       const connected = await send({ type: 'connect' });

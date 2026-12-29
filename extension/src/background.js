@@ -719,6 +719,7 @@ const pwHandlers = {
   /** For the content script: whether this is a sign-in site to learn from, and the lengths worth checking. */
   async 'pw-config'(msg, sender) {
     fromPage(sender);
+    if (!(await Store.agreed())) return { learn: false, lengths: [], tell: null };
     const state = await pwState();
     const host = frameHost(sender);
     const tell = sender.frameId === 0 && session() ? (await session().get(tellKey(sender.tab.id)))[tellKey(sender.tab.id)] : null;
@@ -736,7 +737,7 @@ const pwHandlers = {
    */
   async 'pw-learn'({ password }, sender) {
     fromPage(sender);
-    if (typeof password !== 'string' || password.length < MIN_LENGTH || password.length > 512) return { learned: false };
+    if (typeof password !== 'string' || password.length < MIN_LENGTH || password.length > 512 || !(await Store.agreed())) return { learned: false };
     const state = await pwState();
     const account = homeAccount(state, frameHost(sender));
     if (!account) return { learned: false };
@@ -759,7 +760,7 @@ const pwHandlers = {
   /** A password typed anywhere else: is it one of the protected ones? On a match, the top frame shows the alarm. */
   async 'pw-check'({ password }, sender) {
     fromPage(sender);
-    if (typeof password !== 'string' || password.length < MIN_LENGTH || password.length > 512) return { match: null };
+    if (typeof password !== 'string' || password.length < MIN_LENGTH || password.length > 512 || !(await Store.agreed())) return { match: null };
     const state = await pwState();
     const host = frameHost(sender);
     for (const a of guardedHere(state, host)) {
@@ -859,7 +860,7 @@ const handlers = {
     const settings = await getSettings();
     await refreshAccount();
     const { site, live: reachable } = account.signedIn ? { site: settings.apiBase, live: true } : await home(settings.apiBase);
-    return { settings, account, live, locked: liveBlockReason(), site, reachable, away: reach.away > 0, device: listInfo(), siteAccess: await siteAccess(), browser: globalThis.browser ? 'firefox' : 'chromium' };
+    return { settings, account, live, locked: liveBlockReason(), site, reachable, away: reach.away > 0, agreed: await Store.agreed(), device: listInfo(), siteAccess: await siteAccess(), browser: globalThis.browser ? 'firefox' : 'chromium' };
   },
   /**
    * The look (light or dark, and the accent) for the companion's own pages, which ask as they open (lib/lookhere.js).
@@ -880,6 +881,13 @@ const handlers = {
       for (const k of L.KEYS) if (k in change) rec = L.merge(rec, { [k]: change[k], at: { [k]: now } });
     }
     return { look: await keepLook(rec, kept && kept.rev) };
+  },
+  /** The answer on the settings page. A yes goes on where a fresh install would have: signing in. */
+  async agree({ yes }, sender) {
+    fromOptions(sender);
+    await ext.storage.local.set({ agreed: yes === true ? Store.AGREED : 0 });
+    if (yes === true && !account.signedIn) { await connect(); await welcome('install'); }
+    return {};
   },
   async connect(msg, sender) { fromOptions(sender); return { account: await connect() }; },
   async 'set-token'({ token }, sender) {
@@ -1157,15 +1165,38 @@ ext.runtime.onInstalled.addListener(async (details) => {
     }
   } catch { /* asked again at the next update */ }
   await restore();
-  if (!account.signedIn) await connect();
-  if (await wantsConnectTab(details.reason, account.signedIn)) {
-    // Never a tab that would not open: with no Windows app here and no live site, the companion's own settings page
-    // (packaged with it, nothing fetched) shows the install worked and says how to sign in.
-    const { site, live: reachable } = await home((await getSettings()).apiBase);
-    if (reachable) ext.tabs.create({ url: siteUrl(site, '/connect') });
-    else ext.runtime.openOptionsPage();
+  // Not asked yet, on a first run or after an update to the version that asks: the settings page is the question.
+  if (!(await Store.agreed())) {
+    if (/^(install|update)$/.test(details.reason) && await notAnswered()) ext.runtime.openOptionsPage();
+    return;
   }
+  if (!account.signedIn) await connect();
+  await welcome(details.reason);
 });
+async function welcome(reason) {
+  if (!(await wantsConnectTab(reason, account.signedIn))) return;
+  // Never a tab that would not open: with no Windows app here and no live site, the companion's own settings page
+  // (packaged with it, nothing fetched) shows the install worked and says how to sign in.
+  const { site, live: reachable } = await home((await getSettings()).apiBase);
+  if (reachable) ext.tabs.create({ url: siteUrl(site, '/connect') });
+  else ext.runtime.openOptionsPage();
+}
+
+/** Neither yes nor "Not now" yet. A "Not now" (0) is an answer: nothing asks again by itself, the popup says how. */
+async function notAnswered() {
+  if (await Store.agreed()) return false;
+  return (await ext.storage.local.get('agreed')).agreed !== 0;
+}
+/** The button in the toolbar says that Sentinel waits for an answer, in every tab, until there is one. */
+async function askBadge() {
+  const waiting = await notAnswered();
+  try {
+    await ext.action.setBadgeText({ text: waiting ? 'Yes?' : '' });
+    if (waiting) await ext.action.setBadgeBackgroundColor({ color: COLORS.yellow });
+    await ext.action.setTitle({ title: waiting ? 'Sentinel is off until you say yes' : 'Sentinel' });
+  } catch { /* the browser is closing */ }
+}
+notAnswered().then((waiting) => { if (waiting) askBadge(); });
 
 ext.runtime.onStartup.addListener(restore);
 
@@ -1209,6 +1240,11 @@ ext.storage.onChanged.addListener((changes, area) => {
   if ('commandGuard' in set) syncClipGuard();
   if ('enabled' in set || 'warnOnNavigate' in set) { syncDoor(); doorOffAddresses(); }
   if (area === 'local' && changes.account) syncDoor();
+  if (area === 'local' && changes.agreed) {
+    askBadge(); syncClipGuard(); syncDoor(); doorOffAddresses(); refreshList();
+    if (changes.agreed.newValue !== Store.AGREED) cacheReset();
+    pwState().then((s) => ext.storage.local.set({ pwalarmOn: pwOn(s) }));   // open pages ask again what to watch for
+  }
 });
 syncClipGuard();
 // Pages wait for this flag before asking anything; set it once (a new stamp at every start would reload every page).
@@ -1282,6 +1318,7 @@ function askedFor(d) {
   if (d.frameId !== 0 || /[*^|]/.test(d.url) || d.url.length > 1800) return null;
   return inDoorOrder(async () => {
     await recalled;
+    if (!(await Store.agreed())) return;
     if (!localVerdict(d.url) && !(await doorOnFor(d.url))) return;
     const rules = await dnr().getSessionRules();
     await dnr().updateSessionRules({ removeRuleIds: rules.filter((r) => askedRule(r, d.tabId)).map((r) => r.id),
@@ -1308,7 +1345,7 @@ if (ext.webNavigation.onBeforeNavigate && dnr()) {
   ext.webNavigation.onBeforeNavigate.addListener(async (d) => {
     if (d.frameId !== 0) return;
     await recalled;
-    if (listed(hostOf(d.url))) doorOnAddress(d.url);
+    if (listed(hostOf(d.url)) && await Store.agreed()) doorOnAddress(d.url);
   }, { url: [{ schemes: ['http', 'https'] }] });
 }
 if (ext.webNavigation.onBeforeNavigate) ext.webNavigation.onBeforeNavigate.addListener(askedFor, { url: [{ schemes: ['http'] }] });
@@ -1329,6 +1366,7 @@ ext.tabs.onRemoved.addListener(async (tabId, info) => {
 });
 ext.tabs.onActivated.addListener((info) => { typedDeliver(info.tabId); });
 ext.webNavigation.onCompleted.addListener((details) => inTabOrder(details.tabId, async () => {
+  if (!(await Store.agreed())) return;
   // A frame of a flagged page (a payment provider's card box, often added late) looks for the boxes too.
   if (details.frameId !== 0) {
     const was = await sessionGet(typedKey(details.tabId));

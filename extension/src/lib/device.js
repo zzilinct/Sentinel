@@ -20,6 +20,7 @@ export async function recallList() {
 
 /** The newest list, when there is one: a conditional request, so an unchanged file costs a short answer. */
 export async function refreshList() {
+  if (!(await globalThis.SentinelStore.agreed())) return;
   try {
     const { listEtag, listUrl } = await ext.storage.local.get(['listEtag', 'listUrl']);
     const res = await fetch(listUrl || LIST_URL, { credentials: 'omit', headers: listEtag ? { 'If-None-Match': listEtag } : {}, signal: AbortSignal.timeout(60000) });

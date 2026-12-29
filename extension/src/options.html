@@ -20,6 +20,39 @@
     </div>
   </header>
 
+  <section class="group" id="data">
+    <h2>What Sentinel reads</h2>
+    <div class="rows data">
+      <p>To warn you, Sentinel has to look at what you open. This is all of it.</p>
+      <h3>What it looks at</h3>
+      <ul>
+        <li>The address of each page you open, each search result, each link in a web chat, and a link you rest your pointer on, with the words on it.</li>
+        <li>On a page that already looks suspect: whether it has a password box, where its form goes, whether it is one big frame, and which well-known company its title names.</li>
+        <li>In web chats (Discord, WhatsApp, Messenger, Telegram, X): the messages on screen, to put a hint under a risky one. They are read in the page and go nowhere.</li>
+        <li>What a page copies, and what you copy, to stop a harmful command. It goes nowhere.</li>
+        <li>After a warning: whether that page has a password or card box, never what is typed in it. For the next hour also the title and labels of other pages, to see whether one sells gift cards or sends crypto. None of it goes anywhere.</li>
+        <li>Email in Gmail and Outlook, and the passwords you choose to protect: only if you turn those on yourself, further down in these settings.</li>
+      </ul>
+      <h3>Where it goes</h3>
+      <ul>
+        <li><b>The Sentinel app on this computer</b>, once you connect it. It gets addresses without the part after a question mark (unless the address looks wrong), the words on a link you point at, the facts about a suspect page, how many marks are on the page in front, and emails if you turn that on. It also gets a link you ask it to check or report, and a site you trust or block. It gives this add-on your name, email address, plan and colours.</li>
+        <li><b>Nobody else.</b> Not us, and no advertiser. Without the app, everything is checked inside this browser.</li>
+        <li>Two things are fetched or asked that say nothing about your browsing: once an hour a public list of dangerous sites from GitHub, which sees your internet address as with any download; and this add-on's settings, which your browser may copy to your other computers if you have its own sync on.</li>
+        <li id="askFirefox" hidden>Firefox itself asks Sentinel's website about once a day whether there is a newer version of this add-on.</li>
+        <li>If you choose Delicate, the app asks the public registry how old a site is, never for a private window. The registry sees the site's name and your internet address. The name is also looked up in the internet's address book (DNS).</li>
+        <li>If you enter a Sentinel server of your own under Advanced, it takes the place of the app.</li>
+      </ul>
+      <h3>What is never kept</h3>
+      <p>This add-on keeps no list of the pages you visit, and no message, email or password. A protected password is kept only as a scrambled form, on this computer. The app keeps its own history of risky results, also on this computer. <a href="https://zzilinct.github.io/Sentinel/privacy" target="_blank" rel="noopener">The privacy policy</a> has every detail.</p>
+      <div class="actions">
+        <button class="btn gold" id="askYes" type="button" hidden>Yes, turn Sentinel on</button>
+        <button class="btn" id="askNo" type="button" hidden>Not now</button>
+        <button class="btn" id="askBack" type="button" hidden>Take back my yes and turn Sentinel off</button>
+      </div>
+      <p class="small" id="askSaid" role="status"></p>
+    </div>
+  </section>
+
   <section class="group" id="look">
     <h2>Look</h2>
     <div class="rows">
@@ -78,6 +111,7 @@
   <p class="small saved" id="saved" role="status"></p>
   <script src="lib/lookhere.js"></script>
   <script src="lib/say.js"></script>
+  <script src="ask.js"></script>
   <script src="options.js"></script>
 </body>
 </html>

@@ -13,9 +13,8 @@ key or password to anyone, and never paste one into a chat, a file or an issue.
 
 Afterwards the add-on stays installed when Firefox closes, and updates itself. It is not listed in Mozilla's store.
 
-**Before you start.** The add-on's id, `companion@usesentinel.net`, becomes permanent with the first signature. It works
-without owning that domain. If you plan to use usesentinel.net, register it first, so that nobody else holds a name your
-add-on carries for good.
+**Before you start.** The add-on's id, `companion@usesentinel.net`, becomes permanent with the first signature. It is only
+a label tied to your Mozilla account. You do not need to own that domain.
 
 1. Open https://addons.mozilla.org/developers/ and press **Register** (or **Log in**). Make a Mozilla account and confirm
    your email address.
@@ -42,10 +41,11 @@ add-on carries for good.
 
 ## Before Edge and Chrome
 
-Two things have to be made first. Ask for them:
-- a screen inside the add-on that says what it sends and asks for a yes (`LISTING.md`, "What a reviewer is most likely to
-  refuse", point 1);
-- the screenshots (`LISTING.md`, "Pictures").
+1. Get the three screenshots: open https://github.com/zzilinct/Sentinel/actions/workflows/verify-web.yml, press **Run
+   workflow**, type `companion-consent` in the checks box, press the green button. When the run is green, open it and
+   download **verify-web-features**. The files are named `store-1`, `store-2` and `store-3`.
+2. Decide what to do if Edge refuses the name (`LISTING.md`, "The name at Edge").
+3. Send only a release whose add-on is version 1.6.5 or newer. Older ones do not ask before they read.
 
 ## 2. Edge
 

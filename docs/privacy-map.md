@@ -62,6 +62,13 @@ reports or analytics. There are none of the last two. The app never opens a susp
 
 ## 2. Requests that leave the browser: companion
 
+Nothing in this table that concerns a page, a search result, a link, an email or the threat list happens before the person
+says yes on the companion's settings page (`extension/src/options.html#data`; `agreed()` in `extension/src/lib/store.js`,
+checked again in `apiFetch()` and `refreshList()`). Firefox asks by itself at install, so there the yes is taken as given.
+Before the yes only the look, the account and the app's own confirmed list may be asked of a Windows app that is already
+connected. The answer is kept in `storage.local`, never synced. `tests/companion-consent.test.js` and
+`scripts/verify-web/80-companion-consent.js` prove it.
+
 | What is sent | Where | Why | When | Can it be turned off |
 |---|---|---|---|---|
 | The site and path of each page you open. The part after `?` only when local signs say the site may not be what it seems (a raw IP, a punycode name, a name and password in the address, another address in the query, or an earlier flagged verdict for the site), never from a private window. The part after `#` never (`sendable()` and `looksOff()` in `extension/src/background.js`) | Your scanner: the Windows app on `127.0.0.1` once paired; before that, nobody (Sentinel's servers once they are live) | Check the page | Signed in, live scanning on | Live scanning switch in the companion |
@@ -73,6 +80,7 @@ reports or analytics. There are none of the last two. The app never opens a susp
 | Your sign-in token | Your scanner | Know your plan and allowances | Every 15 minutes while signed in; the threat list every hour | Sign out |
 | Nothing about you is sent. The companion downloads one public file, the threat list: every host on the lists Sentinel reads, as a sorted file the same for everybody (`threats.bin` on the `threat-list` branch of Sentinel's repository, made daily by `.github/workflows/threat-list.yml`). The request carries no cookie, no account and nothing about you; it asks again only whether the file changed (an `If-None-Match` header holding the file's own tag) | `raw.githubusercontent.com` (GitHub) | Check a listed site or a copy of a well-known brand on this device, with no scanner. An address found this way is answered there and is not sent to a scanner. A listed site you open by hand can still receive your browser's own request before the block page replaces it, as any site you visit does | The hourly alarm, signed in or not | Live scanning switch |
 | Nothing about you beyond what any download shows (your IP address, the browser's name). Firefox itself asks, not the companion's code | `zzilinct.github.io/Sentinel/firefox-updates.json`, then GitHub Releases (`update_url` in `scripts/firefox-manifest.js`) | Offer a newer signed companion | About once a day, only in Firefox and only for a companion installed there for good | Automatic updates in Firefox's add-on settings |
+| The companion's settings (switches, marks level, motion level, a server address of your own), never the sign-in token, the account or the password hashes | The browser maker's own sync service, by the browser itself (`storage.sync`) | The same settings on your other computers | Only if you have your browser's sync on | Your browser's sync settings |
 | Nothing (asks for the look) | `127.0.0.1:47821` | Use the theme chosen in the Windows app | When one of the companion's own pages opens | No switch, never leaves the computer |
 | That its marks are drawn on the results page or inbox list you are looking at: a SHA-256 hash of the page's address, the browser's name, whether the window is private, how many red, orange and yellow marks there are, and your Marks beside links choice | The Windows app on `127.0.0.1`, only when it paired the companion, never Sentinel's servers | The app's own marks stand back, so there is one mark per result | Every 2.5 seconds while a marked results page or inbox is on screen in the window in front. Held in memory for 6 seconds, never written down | Live scanning switch in the companion; never leaves the computer |
 

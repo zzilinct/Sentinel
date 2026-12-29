@@ -47,7 +47,7 @@ test('companion: the install tab opens only for a new install that is not signed
   assert.equal(await wantsConnectTab('install', false), false, 'paired by the desktop app or settings page meanwhile');
   stored = {};
   assert.equal(await wantsConnectTab('update', false), false, 'an update never opens it');
-  assert.match(read('background.js'), /if \(await wantsConnectTab\(details\.reason, account\.signedIn\)\)/);
+  assert.match(read('background.js'), /if \(!\(await wantsConnectTab\(reason, account\.signedIn\)\)\) return;/);
 });
 
 // Bing redraws its results a moment after loading; the redrawn links must get the verdicts already known, or every
