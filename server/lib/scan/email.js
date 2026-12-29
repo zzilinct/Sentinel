@@ -291,6 +291,8 @@ function analyzeEmail(mail, how = {}) {
   // Not a free mailbox: gmail.com and outlook.com belong to Google and Microsoft, but anyone can write from them.
   // Not when the pasted headers show the message did not come from there.
   const fromOfficial = Boolean(from.domain && !L.FREE_MAIL_PROVIDERS.has(from.domain) && !(proof && proof.status === 'not') && (senderBrand.official || (claimed && claimed.domains.some((d) => from.domain === d || from.domain.endsWith('.' + d)))));
+  // It gives a company's name and its address could not be read: whether it is that company is not known either way.
+  const unproven = Boolean(claimed && !from.domain);
   const wording = (check) => (fromOfficial && check.status !== 'pass' ? pass(`Sent from ${from.domain}: ${check.detail}`) : check);
   add('E05', 'scam', 'Subject is not built to rush you', wording(URGENT_SUBJECT.test(subject) ? warn(10, `"${subject.slice(0, 80)}"`) : pass('Calm subject')), () => locate(URGENT_SUBJECT, [SUBJECT]));
   add('E06', 'scam', 'Does not ask you to confirm login or payment details', wording(CREDENTIAL_ASK.test(subject + ' ' + body)
@@ -298,8 +300,8 @@ function analyzeEmail(mail, how = {}) {
     ? (how.preview ? warn(12, 'Asks you to verify or re-enter account details')
       // Real refunds go back to the card you paid with: none needs your card details first.
       : /\b(refund|overcharg\w*|reimburse\w*)\b/i.test(subject + ' ' + body) ? fail(34, 'Offers a refund but first wants your card or account details: real refunds go back to how you paid')
-      // Nor has an email whose sender's address could not be read: its real sender is not there to clear it.
-      : from.domain ? fail(24, 'Asks you to verify or re-enter account details') : warn(12, 'Asks you to verify or re-enter account details'))
+      : unproven ? warn(12, 'Asks you to verify or re-enter account details')
+        : fail(24, 'Asks you to verify or re-enter account details'))
     : pass('No credential request')), () => locate(CREDENTIAL_ASK, [SUBJECT, BODY]));
   // Gift cards, crypto, wire transfers, "release fees": the one request a real company never makes by email. Weighted to
   // mark on its own, even in an inbox preview.
@@ -372,7 +374,8 @@ function analyzeEmail(mail, how = {}) {
     // Banks write "if you did not make this charge, call us": from their own address that is a real alert. Only an
     // invoice or money request sent through it (scammers send real PayPal invoices carrying their number) counts.
     if (fromOfficial) return /\binvoice\b|money request|payment request/i.test(text) ? fail(44, `An invoice sent through ${from.domain} that asks you to phone a number to cancel or get a refund: the callback scam`) : pass(`Sent from ${from.domain}`);
-    if (how.preview) return warn(14, 'Asks you to phone a number about a charge or refund');
+    // "We locked your card, sign on or call" is also how a bank writes. With an amount in it, it stays what it is.
+    if (how.preview || (unproven && !/[$£€]\s?\d/.test(text))) return warn(14, 'Asks you to phone a number about a charge or refund');
     return fail(44, 'Asks you to phone a number about a charge, refund or cut-off: the callback scam');
   })(), () => PHONE.test(text) ? locate(PHONE, [SUBJECT, BODY]) : callback);
   const privateReply = requestSpan(SENSITIVE_REPLY, [BODY, SUBJECT]);

@@ -1156,5 +1156,8 @@ test('an opened email whose sender address could not be read: no honest one gets
   for (const m of legit) if (await flag(m)) alarms.push(m.name);
   for (const m of scam) if (!(await flag(m))) missed.push(m.name);
   assert.deepEqual(alarms, []);
-  console.log(`opened without an address: ${missed.length} of ${scam.length} scams without a warning: ${missed.join(', ')}`);
+  assert.ok(missed.length <= 2, `${missed.length} of ${scam.length} scams without a warning: ${missed.join(', ')}`);
+  // The same words with an amount are the callback scam, whatever company it names.
+  const call = (body) => engine.scanEmail({ fromName: 'Wells Fargo Online', subject: 'Your debit card has been temporarily locked', body }, { mode: 'live', detail: 'compact', research: false });
+  assert.ok((await call('Your card was charged $499.99. To cancel, call 1-800-555-0142.')).overall.badge);
 });
