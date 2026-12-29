@@ -147,6 +147,8 @@ Say $(if ($i -lt 40) { "threat lists ready after another $($i * 5) s" } else { "
 # How the page itself drew the last scroll, as it told the test's web server.
 function PageFrames { $l = Select-String -Path "$Out\web.txt" -Pattern 'fps\?frames=(\d+)&ms=(\d+)' -ErrorAction SilentlyContinue | Select-Object -Last 1; if ($l) { $f = $l.Matches[0].Groups; "the page drew $($f[1].Value) frames in $($f[2].Value) ms" } else { 'the page did not say' } }
 function Notches($n, $gap, $delta = -120) { for ($k = 0; $k -lt $n; $k++) { [K]::mouse_event(0x0800, 0, 0, $delta, [UIntPtr]::Zero); Start-Sleep -Milliseconds $gap } }
+# As people scroll an inbox: strokes of 4 to 6 notches, and a pause of 0.2 to 0.4 s between them.
+function Strokes($delta) { $gap = 200, 400, 300, 200, 400, 0; $j = 0; foreach ($c in 5, 4, 6, 5, 4, 6) { Notches $c 40 $delta; Start-Sleep -Milliseconds $gap[$j]; $j++ } }
 # The movements. before: made and settled before the recording; go: while it runs. $s: where the scrollbar's thumb is.
 $moves = [ordered]@{
   'fast burst'       = @{ go = { Notches 12 30 } }
@@ -156,12 +158,15 @@ $moves = [ordered]@{
   'turn mid scroll'  = @{ before = { Notches 3 60 }; go = { Notches 6 45; Notches 5 45 120 } }
   'scrollbar drag'   = @{ go = { [K]::SetCursorPos($s[0], $s[1]) | Out-Null; [K]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); for ($k = 1; $k -le 50; $k++) { [K]::SetCursorPos($s[0], $s[1] + 2 * $k) | Out-Null; [K]::mouse_event(1, 0, 0, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 16 }; [K]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) } }
   'Page Down'        = @{ go = { [K]::Tap(0x22); Start-Sleep -Milliseconds 900; [K]::Tap(0x22) } }
+  'Page Down jammed' = @{ go = { Notches 8 60; [K]::Tap(0x22); Start-Sleep -Milliseconds 900; [K]::Tap(0x22) } }
   'Page Up'          = @{ before = { [K]::Tap(0x22); Start-Sleep 1; [K]::Tap(0x22); Start-Sleep 1; [K]::Tap(0x22) }; go = { [K]::Tap(0x21); Start-Sleep -Milliseconds 900; [K]::Tap(0x21) } }
   'Space'            = @{ go = { [K]::Tap(0x20); Start-Sleep -Milliseconds 900; [K]::Tap(0x20) } }
   'Page Down held'   = @{ go = { for ($k = 0; $k -lt 6; $k++) { [K]::Tap(0x22); Start-Sleep -Milliseconds 33 } } }
   'touchpad steps'   = @{ go = { Notches 80 12 -15 } }
   'after a rest'     = @{ rest = 13; go = { Notches 3 120 } }
   'long scroll'      = @{ go = { Notches 40 60 } }
+  'strokes down'     = @{ go = { Strokes -120 } }
+  'strokes up'       = @{ before = { Notches 40 60 }; go = { Strokes 120 } }
 }
 $n = 0
 function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
@@ -176,6 +181,7 @@ function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
     Start-Sleep 1
   }
   if ($n) { Say "${page}: $browser had its window $n s later than usual" | Out-Null }
+  if ($p -and $browser -eq 'firefox' -and -not $script:ffAt) { $script:ffAt = Get-Date }
   if ($p) { [K]::ShowWindow($p.MainWindowHandle, 3) | Out-Null; [K]::SetForegroundWindow($p.MainWindowHandle) | Out-Null }
   [K]::Tap(0x11); [K]::SetCursorPos(300, 420) | Out-Null
   Start-Sleep 10
@@ -225,10 +231,16 @@ $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Fo
 @('user_pref("browser.aboutwelcome.enabled", false);', 'user_pref("trailhead.firstrun.didSeeAboutWelcome", true);', 'user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);',
   'user_pref("browser.startup.homepage_override.mstone", "ignore");', 'user_pref("browser.shell.checkDefaultBrowser", false);', 'user_pref("browser.termsofuse.prompt.enabled", false);',
   'user_pref("termsofuse.acceptedDate", "1735689600000");', 'user_pref("termsofuse.acceptedVersion", 999);', 'user_pref("dom.security.https_first", false);') | Set-Content -Path (Join-Path $ffGlue 'user.js') -Encoding ascii
+# Firefox does work of its own a minute after its window is up, and answers the reader late or, with Windows busy too, not
+# for seconds (14.4 s at worst in 70 runs). A minute of scrolling on purpose, which is told and never fails the run; the
+# recordings that count begin 90 s after the window. A block of 2 s or more in them has a line of its own (glue-check.js).
+GluePage 'results, first minute, Firefox' 'http://www.google.test/search/?q=library&bar=sticky' @('slow notches', 'slow notches up', 'slow notches', 'slow notches up', 'turn mid scroll') 'firefox'
+if ($ffAt) { $left = 90 - ((Get-Date) - $ffAt).TotalSeconds; if ($left -gt 0) { Start-Sleep ([int][Math]::Ceiling($left)) }; Say "Firefox's window has been up for $([int]((Get-Date) - $ffAt).TotalSeconds) s or more" | Out-Null }
 GluePage 'results, sticky bar, Firefox' 'http://www.google.test/search/?q=library&bar=sticky' $wheel 'firefox' $true
 GluePage 'results, hiding bar, Firefox' 'http://www.google.test/search/?q=library&bar=hide' $wheel 'firefox'
 GluePage 'inbox, Firefox' 'http://127.0.0.1:47900/mail/glue.html' $wheel 'firefox'
-GluePage 'inbox that jams, Firefox' 'http://127.0.0.1:47900/mail/glue.html?jam=1' @('fast burst', 'turn mid scroll', 'long scroll') 'firefox'
+GluePage 'inbox with many scams, Firefox' 'http://127.0.0.1:47900/mail/glue.html?scams=1' @('strokes down', 'strokes up', 'strokes down', 'strokes up') 'firefox'
+GluePage 'inbox that jams, Firefox' 'http://127.0.0.1:47900/mail/glue.html?jam=1' @('fast burst', 'turn mid scroll', 'long scroll', 'Page Down jammed') 'firefox'
 Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
 # Some people switch Windows' animation effects off: the browser then jumps a whole notch at once. Sentinel starts again
 # as it would on their computer: switched off under a running Sentinel (runs 51655296871 and 51656971006), the whole

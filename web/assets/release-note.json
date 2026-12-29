@@ -1,29 +1,28 @@
 {
-  "version": "1.23.9",
+  "version": "1.23.11",
   "model": "Argus",
-  "summary": "No green tick on an email Sentinel cannot vouch for",
+  "summary": "More scam emails and texts get a warning",
   "groups": [
     {
-      "title": "Email in your inbox list",
+      "title": "Browser add-on 1.6.4, in Gmail and Outlook on the web",
       "items": [
-        "An email whose sender address Sentinel cannot see no longer gets a green tick. Until now it could get one even when it was a scam. The Windows app never sees that address in the list, so there it now shows warnings only.",
-        "No mark does not mean an email is safe. It means Sentinel found nothing in the little the list shows.",
-        "Sentinel now reads the subject and first line of each email properly, and checks websites named in them. More scams get their warning before you open them.",
-        "A sender who uses a company's address as their display name is no longer taken for that company."
+        "It now reads the names of attached files in your Gmail list, and warns about risky ones: a web page posing as an invoice, a program with a document's name, a fax or voicemail that is really a web page. Outlook is built the same way but has not been tried on a real Outlook page.",
+        "On 60 new scam emails that the people writing the rules had not seen, it now warns about 35 in the list, where 1.23.10 warned about 28. None of 60 new honest emails was marked in the list.",
+        "A warning in the list now stays when you open the email."
       ]
     },
     {
-      "title": "Live scanning in Firefox",
+      "title": "In the app",
       "items": [
-        "In your inbox, marks come back about a third of a second after you stop scrolling, instead of about 0.8 seconds.",
-        "During a long scroll through your inbox, marks are still away until you slow down.",
-        "About a minute after you open Firefox it can be busy with work of its own. Marks can then be missing for about a second while you scroll, and rarely for ten seconds or more."
+        "Threats that you will lose something within hours are now marked in your inbox, without an address to go by.",
+        "When an honest message and a scam can read alike, the warning now says what to do, such as calling the number on your card, and does not claim it is a scam."
       ]
     },
     {
-      "title": "Live scanning everywhere",
+      "title": "Not solved yet",
       "items": [
-        "After a scroll in which the browser stalled, marks no longer drift in the next ones."
+        "Fake job offers, fake refunds and requests to pay a new bank account are still missed in the list.",
+        "The app on its own sees no sender address in your inbox list and misses most scams there. A missing mark is no proof that an email is safe."
       ]
     }
   ]

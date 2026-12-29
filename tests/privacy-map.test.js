@@ -182,7 +182,7 @@ test('privacy page: no third-party script, style or font on the website', () => 
 
 // The policy's own words and the date at its top move together: section 11 promises the date changes with the policy.
 // Changed privacy.html? Set "last updated" to today, then put the new date and fingerprint (printed below) here.
-const POLICY = { date: '29 December 2026', fingerprint: '5bee3c13f95240ce' };
+const POLICY = { date: '29 December 2026', fingerprint: '5fee9f9799301041' };
 test('privacy page: its "last updated" date was set the last time its words changed', () => {
   const html = read('web/privacy.html').replace(/\r\n/g, '\n');
   const date = (/last updated (\d{1,2} [A-Z][a-z]+ \d{4})/.exec(html) || [])[1];
@@ -194,12 +194,14 @@ test('privacy page: its "last updated" date was set the last time its words chan
 test('contact: before launch no page offers an email address on the domain that is not live yet', () => {
   const brand = JSON.parse(read('brand.json'));
   if (brand.launched) return;
-  const dead = new RegExp(`mailto:[^"]*@${brand.apexDomain.replace(/\./g, '\\.')}`);
+  const dead = new RegExp(`mailto:[^"]*@(${[brand.apexDomain, ...brand.former].join('|').replace(/\./g, '\\.')})`);
   const pages = [...fs.readdirSync(path.join(ROOT, 'web')).filter((x) => x.endsWith('.html')).map((f) => `web/${f}`),
     ...fs.readdirSync(path.join(ROOT, 'web/partials')).map((f) => `web/partials/${f}`)];
   for (const f of pages) assert.doesNotMatch(read(f), dead, `${f} offers a mailbox on ${brand.apexDomain}, which has no mail yet`);
-  // The app's Settings, Help: the server offers the mailbox only once the domain is live.
-  assert.match(read('server/routes/auth.routes.js'), /supportEmail: config\.brand\.launched \? config\.brand\.supportEmail : null/);
+  // The three legal pages and the app's Settings, Help name the one mailbox in brand.json.
+  for (const f of ['privacy', 'terms', 'refunds']) assert.ok(read(`web/${f}.html`).includes(`mailto:${f === 'privacy' ? brand.privacyEmail : brand.supportEmail}"`), f);
+  assert.match(read('server/routes/auth.routes.js'), /supportEmail: config\.brand\.supportEmail,/);
+  assert.doesNotMatch(brand.supportEmail, dead);
 });
 
 test('privacy: the inbox rows read outside the screen are the ones the policy, the map and Settings name, no more', () => {

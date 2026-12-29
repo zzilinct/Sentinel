@@ -1,11 +1,11 @@
 # Automatic HTTPS (Let's Encrypt) for Sentinel.
 
 # The bare domain always forwards to www.
-usesentinel.technology {
-	redir https://www.usesentinel.technology{uri} permanent
+usesentinel.net {
+	redir https://www.usesentinel.net{uri} permanent
 }
 
-www.usesentinel.technology {
+www.usesentinel.net {
 	# A scan's stage lines (Accept: application/x-ndjson) must leave as they are written: a compressor would hold them.
 	@compress not header Accept *application/x-ndjson*
 	encode @compress zstd gzip

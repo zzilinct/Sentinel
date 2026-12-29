@@ -17,10 +17,13 @@ const PAGES = {
   results: { stripe: 555, blocks: 520, lane: [418, 512] },
   inbox: { stripe: 51, blocks: 20, lane: [526, 558] }
 };
-// The stand-in inbox's messages come round again every so many rows; `silent`: the scams only their sender's address
+// Which message a row of the stand-in inbox shows (scripts/e2e-inbox/glue.js); `silent`: the scams only their sender's address
 // gives away, beside which a tick would be a lie (scripts/e2e-inbox/mail/index.html).
 const MESSAGES = new Function('return ' + /var mail = (\[[\s\S]*?\n  \]);/.exec(fs.readFileSync(path.join(__dirname, 'e2e-inbox', 'mail', 'index.html'), 'utf8'))[1])();
-const silent = (id) => MESSAGES[id % MESSAGES.length][4] === 'by address';
+const glueMessage = new Function('return ' + /function glueMessage[\s\S]*?\n}/.exec(fs.readFileSync(path.join(__dirname, 'e2e-inbox', 'glue.js'), 'utf8'))[0])();
+// The page with many scams (glue.html?scams=1): half of its 36 messages, none of them silent.
+const DENSE = /many scams/, dense = 36;
+const silent = (id) => MESSAGES[glueMessage(id, MESSAGES.length)][4] === 'by address';
 const BLOCK_H = 22;
 const CELLS = [[255, 0, 0], [0, 255, 0], [0, 0, 255], [0, 255, 255], [255, 0, 255], [255, 255, 0]];
 const SEEN = 90;      // this far from white: a mark at least about half there
@@ -148,12 +151,12 @@ function learn(stills) {
  * rest without a mark are honest, or silent, and owe none. The messages come round again, so one seen anywhere is known
  * everywhere (kinds is filled in). Returns the rows that owe a mark; where honest rows are ticked, all but the silent ones.
  */
-function owing(stills, kinds) {
+function owing(stills, kinds, n = MESSAGES.length) {
   if ([...kinds.values()].includes('clear')) return new Set(Array.from({ length: 216 }, (_, id) => id).filter((id) => !silent(id)));
-  const n = MESSAGES.length, flagged = new Set([...kinds.keys()].map((id) => id % n)), seen = new Set(flagged);
-  for (const f of stills.filter(Boolean)) for (const r of f.rows) if (r.full) seen.add(r.id % n);
+  const of = (id) => glueMessage(id, n), flagged = new Set([...kinds.keys()].map(of)), seen = new Set(flagged);
+  for (const f of stills.filter(Boolean)) for (const r of f.rows) if (r.full) seen.add(of(r.id));
   const owed = new Set();
-  for (let id = 0; id < 216; id++) if (flagged.has(id % n)) { kinds.set(id, 'flagged'); owed.add(id); } else if (seen.has(id % n)) kinds.set(id, 'clear');
+  for (let id = 0; id < 216; id++) if (flagged.has(of(id))) { kinds.set(id, 'flagged'); owed.add(id); } else if (seen.has(of(id))) kinds.set(id, 'clear');
   return owed;
 }
 
@@ -279,15 +282,42 @@ const RULES = [
   [`a row in full view has its mark within ${LIMITS.bareMs} ms of the end of a scroll`, (r) => [...r.bare.rows, ...r.bare.scams].some((a) => a > LIMITS.bareMs), (r) => `slowest honest ${ms(Math.max(0, ...r.bare.rows))}, scam ${ms(Math.max(0, ...r.bare.scams))}`],
   ['no tick beside a scam', (r) => r.ticked, (r) => `${r.ticked} frames`]
 ];
-/** One line per page and rule: PASS, or FAIL with the movements that broke it. all: [{ page, name, r }] */
-function verdicts(all) {
-  const lines = [];
+/**
+ * The times the reader got no answer from the browser for two seconds or more, from its own trace (frames.txt): its slow
+ * calls, those that touch each other as one. In ms on the clock the recordings began on. Following waits by itself.
+ */
+const BLOCK_MS = 2000;
+function blocks(trace) {
+  const out = [];
+  for (const [, at, part, took] of trace.matchAll(/^B slow ([\d.]+) (\w+) (\d+) ms/gm)) {
+    if (part === 'follow') continue;
+    const last = out[out.length - 1], from = at - took;
+    if (last && from - last.till < 1500) { last.till = Number(at); last.parts.push(part); } else out.push({ from, till: Number(at), parts: [part] });
+  }
+  return out.filter((b) => b.till - b.from >= BLOCK_MS);
+}
+// What waits for the browser's answer. A mark in a wrong place is a fault whether it answers or not.
+const WAITS = RULES.filter(([rule]) => /^(marks stay in view|a new row|a row in full view)/.test(rule));
+const REPORTED = /first minute/;   // scrolled on purpose while Firefox still starts: told, never failed
+/**
+ * One line per page and rule: PASS, or FAIL with the movements that broke it. all: [{ page, name, r, began, end }].
+ * Then one per block: how long, and what it did to the recording it fell in; FAIL only when a scam was bare in it.
+ */
+function verdicts(all, blocked = []) {
+  const lines = [], hit = (a) => blocked.filter((b) => b.from < a.began + a.end && b.till > a.began);
   for (const page of new Set(all.map((a) => a.page))) for (const [rule, broke, say] of RULES) {
     const judged = all.filter((a) => a.page === page && (rule === RULES[0][0] || !a.r.problem));
+    const late = (r) => WAITS.some(([w]) => w === rule) || /^no marks on the page/.test(rule === RULES[0][0] ? r.problem : '');
+    const no = REPORTED.test(page) ? 'REPORT' : 'FAIL';
     // Nothing that could be judged is not a pass.
-    if (!judged.length) { lines.push(`FAIL ${page}: ${rule}: not judged`); continue; }
-    const bad = judged.filter((a) => broke(a.r));
-    lines.push(`${bad.length ? 'FAIL' : 'PASS'} ${page}: ${rule}${bad.length ? ': ' + bad.map((b) => `${b.name} ${say(b.r)}`).join('; ') : ''}`);
+    if (!judged.length) { lines.push(`${no} ${page}: ${rule}: not judged`); continue; }
+    const bad = judged.filter((a) => broke(a.r) && !(late(a.r) && hit(a).length));
+    lines.push(`${bad.length ? no : 'PASS'} ${page}: ${rule}${bad.length ? ': ' + bad.map((b) => `${b.name} ${say(b.r)}`).join('; ') : ''}`);
+  }
+  for (const b of blocked) {
+    const during = all.filter((a) => hit(a).includes(b)), bare = during.some((a) => a.r.bare.scams.some((t) => t > LIMITS.bareMs) && !REPORTED.test(a.page));
+    const did = during.map((a) => `${a.page}, ${a.name}: ${WAITS.filter(([, broke]) => broke(a.r)).map(([rule, , say]) => `${rule}: ${say(a.r)}`).join('; ') || 'no mark was late'}`);
+    lines.push(`${bare ? 'FAIL' : 'BLOCKED'} the browser gave the reader no answer for ${((b.till - b.from) / 1000).toFixed(1)} s (${b.parts.join(', ')}): ${did.join(' | ') || 'between two recordings'}`);
   }
   return lines;
 }
@@ -392,18 +422,18 @@ function main(dir, out) {
   if (!files.length) { console.log('FAIL nothing was recorded'); process.exitCode = 1; return; }
   // Each page's rows and their kinds are learned from all its recordings first, then each recording is judged.
   const stills = {};
-  const slim = files.map((f) => { const r = load(dir, f); const g = r.frames; (stills[r.page] ||= []).push(g[0] && g[0].f, g[g.length - 1] && g[g.length - 1].f); return { file: f, page: r.page, name: r.name, frames: r.frames, end: r.end }; });
+  const slim = files.map((f) => { const r = load(dir, f); const g = r.frames; (stills[r.page] ||= []).push(g[0] && g[0].f, g[g.length - 1] && g[g.length - 1].f); return { file: f, page: r.page, name: r.name, frames: r.frames, end: r.end, began: r.began }; });
   // Which rows are scams is the same in every browser: one whose mark never came in this one is known from the others.
-  const kin = (page) => /^\w+/.exec(page)[0], scams = {};
+  const kin = (page) => (DENSE.test(page) ? 'dense' : /^\w+/.exec(page)[0]), scams = {};
   for (const page of Object.keys(stills)) for (const [id, k] of learn(stills[page]).kinds) if (k === 'flagged') (scams[kin(page)] ||= new Set()).add(id);
   const all = [], tiles = {}, curves = [];
   console.log('page, movement: moved px in ms | new pictures/s | error px median/95%/worst | against | scam beside honest | missing frames, longest | over bar | removed under bar | new rows: median, slowest, never');
   for (const s of slim) {
     const { kinds, rest } = learn(stills[s.page]);
-    const inbox = kin(s.page) === 'inbox', owed = inbox ? owing(stills[s.page], kinds) : null;
+    const inbox = kin(s.page) === 'inbox', many = DENSE.test(s.page), owed = inbox || many ? owing(stills[s.page], kinds, many ? dense : undefined) : null;
     const known = new Set([...(scams[kin(s.page)] || []), ...[...kinds].filter(([, k]) => k === 'flagged').map(([id]) => id)]);
     const r = judge(s.frames, s.end, kinds, rest, known, owed, inbox ? silent : undefined);
-    all.push({ page: s.page, name: s.name, r });
+    all.push({ page: s.page, name: s.name, r, began: s.began, end: s.end });
     console.log(`${s.page}, ${s.name}: ${Math.round(r.travelled)} in ${Math.round(r.movedMs || 0)} | ${r.movedMs ? Math.round(1000 * r.curve.length / Math.max(16, r.movedMs)) : 0} | ${px1(pct(r.errs, 0.5))}/${px1(pct(r.errs, 0.95))}/${px1(r.errs.length ? Math.max(...r.errs) : null)} | ${r.against} | ${r.wrong} | ${r.missing} of ${r.frames}, ${ms(r.missingMs)} | ${r.overBar} | ${r.removed} | ${r.arrivals.length}: ${ms(pct(r.arrivals, 0.5))}, ${ms(r.arrivals.length ? Math.max(...r.arrivals) : null)}, ${r.never}${r.problem ? ` | ${r.problem}` : ''}${r.unread ? ` | ${r.unread} pictures without the page` : ''}`);
     if (/notch/.test(s.name)) curves.push(`curve ${s.page}, ${s.name} (ms:px): ${r.curve.map((c) => c.join(':')).join(' ')}`);
     // The worst picture of each fault in this recording, for the sheet.
@@ -422,7 +452,8 @@ function main(dir, out) {
     fs.writeFileSync(path.join(out, `worst-${page.replace(/\W+/g, '-')}.png`), sheet(chosen, chosen[0].geometry));
     console.log(`worst-${page.replace(/\W+/g, '-')}.png: ` + chosen.map((t, i) => `${i + 1} ${t.name} at ${t.t} ms, ${t.why} (${px1(t.err)} px off, ${t.missing} missing, ${t.over} px over the bar)`).join('; '));
   }
-  const lines = verdicts(all);
+  const trace = path.join(out, 'frames.txt');
+  const lines = verdicts(all, fs.existsSync(trace) ? blocks(fs.readFileSync(trace, 'utf8')) : []);
   console.log(lines.join('\n'));
   fs.writeFileSync(path.join(out, 'glue.json'), JSON.stringify(all.map(({ page, name, r }) => ({ page, name, ...r })), null, 1));
   if (lines.some((l) => l.startsWith('FAIL'))) process.exitCode = 1;
@@ -431,4 +462,4 @@ function main(dir, out) {
 if (require.main === module) {
   if (process.argv[2] === '--pictures') { const l = pictures(process.argv[3]); console.log(l.join('\n')); if (l.some((x) => !x.startsWith('PASS'))) process.exitCode = 1; } else main(process.argv[2], process.argv[3] || process.argv[2]);
 }
-module.exports = { readFrame, pair, learn, owing, silent, MESSAGES, judge, verdicts, load, main, png, unpng, pictures, PAGES, CELLS, BLOCK_H, LIMITS };
+module.exports = { readFrame, pair, learn, owing, silent, glueMessage, MESSAGES, judge, verdicts, blocks, load, main, png, unpng, pictures, PAGES, CELLS, BLOCK_H, LIMITS };

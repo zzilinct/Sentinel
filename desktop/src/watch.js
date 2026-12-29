@@ -289,7 +289,7 @@ public class Glide {
   public static volatile int LastMove = Environment.TickCount - 1000;
   // Put right further up than was counted, the way up is still to come: taken for it, the next wheel up was not cut for, and
   // a mark lay on the bar that came back (run 52165289484).
-  public static void Right(int p) { headAt += p - Total; if (p > Total + 2) { Up(); upSeen = false; } word = wordWas = p; fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; jumps = 0; }
+  public static void Right(int p) { headAt += p - Total; if (p > Total + 2) { Up(); upSeen = false; } word = wordWas = p; fresh = lost; System.Threading.Interlocked.Add(ref total, p - Total); lone = false; lost = false; doubt = false; jumps = 0; }
   // Nobody has touched the mouse or keyboard for a while and the page has not moved (the reader decides): nothing can
   // scroll it, so the band is looked at once a second. A wheel turning (Poke) wakes the look at once.
   public static volatile bool Quiet;
@@ -303,7 +303,13 @@ public class Glide {
   // The page moved further than the band can line up: the count is short by an unknown distance until an older copy
   // lines up after all, or the reader puts it right.
   static volatile bool lost;
-  public static bool Unsure { get { return lone || lost; } }
+  // The browser says the page stands somewhere else than was counted (Doubted): marks step aside until the two agree, or the
+  // reader puts the count right.
+  static volatile bool doubt;
+  public static bool Doubt { get { return doubt; } set { if (value == doubt) return; doubt = value; if (value) Say(0); } }
+  // Pictures came that could not be lined up, so the count is where the page was before them.
+  public static bool Behind { get { return lost || unsureAt != 0; } }
+  public static bool Unsure { get { return lone || lost || doubt; } }
   // With Windows' animation effects off, Page Down moves the page a whole step between two pictures: too far to line up,
   // but the band changed once and then stood. How often it has changed since the page was lost, and when last.
   // Where the browser last said the page is (the reader's Word), and what it said before the last picture from before the
@@ -437,7 +443,7 @@ public class Glide {
   // Told at every read of a page at rest: a header that shrinks to a bar as the page leaves its top is no taller than that
   // when it is next asked.
   public static void Whole(int bottom) { whole = bottom; }
-  public static void NewPage(bool learnBar) { bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; stood = 0; rested.Clear(); lastRest = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
+  public static void NewPage(bool learnBar) { doubt = false; bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; stood = 0; rested.Clear(); lastRest = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
   // up: the page is on its way up, which is when a bar comes back. On the way down the first look at a bar is only the first
   // look: Google's header is 139 px at the page's top and a bar of 73 px from the first notch on.
   public static void Learn(int rows, bool jumped, bool up) {
@@ -653,7 +659,7 @@ public class Glide {
   // cannot be lined up keeps the older copy, so the next one still counts the whole distance.
   // When two copies in a row last differed (TickCount): the page has stood on the screen since.
   public static volatile int Drawn = Environment.TickCount;
-  static int[] prev; static int atX, atY; static int unsureAt; static bool rolled;
+  static int[] prev; static int atX, atY; static volatile int unsureAt; static bool rolled;
   static string copied;   // when the copy looked at was made: a movement is said with the time it was on the screen
   static int took;        // and how long making it took (for the trace)
   // A band of another size is compared with nothing from before, the last copy looked at included: put right after a jump
@@ -842,7 +848,7 @@ $readMs = 0; $scrollEl = $null; $hidden = @{}; $askedAt = 0
 # What scrolls inside that scroller, and where it stood (Deep) at the last read at rest, with the place of that read.
 $inEl = $null; $deepWas = $null; $deepAt = 0
 # Where each message of the last read stands on the page (Matched); and the ones seen there once, in a read made on the way (Sure).
-$known = @{}; $maybe = @{}; $spots = @{}; $stoodSig = ''; $stoodAt = 0
+$known = @{}; $maybe = @{}; $spots = @{}
 $appCheckFor = [IntPtr]::Zero; $isApp = $false
 $browsers = @('chrome', 'msedge', 'brave', 'opera', 'vivaldi', 'duckduckgo', 'firefox', 'librewolf')
 # A private window, by the words each browser puts in its title, in the languages most people use (English, German,
@@ -982,7 +988,7 @@ function TitleReach($el, $b, $name) {
 }
 # Where the browser says the page is. sure: its word can be trusted at once, for the pixels say the same; settle: a read
 # of the page at rest found every link where it was, which outranks the pixels (they saw a repaint, not a scroll).
-function Shifted($kind = '') { Write-Output ('{"shift":{"dx":' + $script:lastDx + ',"dy":' + $script:lastDy + ',"p":' + ($script:readP + $script:lastDy) + ',"t":' + [SW]::Now() + $(if ($kind) { ',"' + $kind + '":1' } else { '' }) + '}}') }
+function Shifted($kind = '', $at = $script:readP + $script:lastDy) { Write-Output ('{"shift":{"dx":' + $script:lastDx + ',"dy":' + $script:lastDy + ',"p":' + $at + ',"t":' + [SW]::Now() + $(if ($kind) { ',"' + $kind + '":1' } else { '' }) + '}}') }
 # How far the anchor has moved since the last read, or nothing when it cannot say (gone, or its row now holds another
 # message: webmail reuses rows as the list scrolls).
 function AnchorDy {
@@ -1200,6 +1206,19 @@ function Settled($dy) {
   if ([Math]::Abs($script:readP + $dy - [Glide]::Total) -le 2 -and (-not [Glide]::Unsure -or $n - $script:lastMoveAt -ge 1000)) { return $false }
   return $n - $script:lastMoveAt -ge 150 -and $n - [Glide]::Drawn -ge 150 -and $n - [Wheel]::LastWheel -ge 250
 }
+# In a Firefox inbox that word only takes marks away. A torn copy had the count 45 px off, or 480 where the list looks alike, and
+# scam marks stood beside other emails in every pause of the scroll until the page rested (0.4 s in one recording). The word is
+# not used as the place: an inbox that is busy goes on saying where it was (GluePage 'inbox that jams'), and there the count is
+# right. $at: where the browser has the page. Asked only once the picture and the word have both stood for 60 ms: a word can meet a
+# wrong count by chance on the way, and it is the first to say that a scroll begins (every slow notch hid the marks for 0.3 s).
+$toldAt = $null; $toldOn = 0
+function Doubted($at) {
+  $n = [Environment]::TickCount
+  if ($at -ne $script:toldAt) { $script:toldAt = $at; $script:toldOn = $n }
+  if (-not (Gecko) -or $url -match $search -or $n - $script:toldOn -lt 60 -or $n - [Glide]::Drawn -lt 60) { return }
+  $off = [Math]::Abs($at - [Glide]::Total)
+  if ($off -gt 10) { [Glide]::Doubt = $true } elseif ($off -le 2 -and [Glide]::Doubt) { [Glide]::Doubt = $false; if (-not [Glide]::Unsure) { Shifted 'sure' ([Glide]::Total) } }
+}
 # Whether what was read ahead is running out: less than half a screen of it is left the way the page goes. The next read
 # then need not wait its quarter of a second: in runs 51690973400 and 51690985691 one came 220 px into a burst of 1200,
 # and the last rows waited half a second for the one after. It only ever brings a read forward. Holding the first one back
@@ -1346,6 +1365,7 @@ while ($true) {
             if (Jumped $dy) { [Glide]::Right($readP + $dy); Shifted 'sure' }
           }
           if (Settled $dy) { [Glide]::Right($readP + $dy); Shifted 'settle' }
+          Doubted ($readP + $dy)
           # The page has moved and new rows have come in: read them now, so they get their marks on the way. The marks on
           # screen are not disturbed (the read is stamped with its own place), and reading takes a fifth of the time at most,
           # or half of it while what was read ahead runs out.
@@ -1729,6 +1749,7 @@ while ($true) {
     if (-not $scrollEl) { $deepWas = $null }
     # Asked before the rows: rows from before with a place from after would pass for new ones.
     $deep = $(if ($owed -and $null -ne $deepWas) { Deep })
+    if ($null -ne $deep) { Doubted ($deepAt + $deep - $deepWas) }
     $before = AnchorDy; $drawn = [Glide]::Drawn
     $rows = $null
     $scope = $rowCache.Activate()
@@ -1785,15 +1806,15 @@ while ($true) {
     }) -join ';'
     $at = PageAt $before (AnchorDy)
     # A long scroll gives the row that was followed another message, and only a page at rest for 700 ms could be placed then. In
-    # Firefox two whole reads in a row that found the same, with not one new picture of the list from before the first until
-    # after the second, say the same sooner (in 15 stops of 15 the places the read at rest found, 0.3 to 0.8 s later). That read
-    # still comes (owed). Two answers of a page too busy to scroll its rows agree as well (15 of 16 bursts with the page held for
-    # half a second, marks beside other emails for 0.6 s): so the list must have gone as far as the pixels did.
+    # Firefox a whole read is as good, with not one new picture while it went on and the list where the pixels have it, before and
+    # after: in 419 such reads of 7 runs not one of 10894 rows was out of place. A second one that found the same was waited for
+    # until 1.23.9, and most pauses of a scroll were over by then. The read at rest still comes (owed). A page too busy to scroll
+    # its rows says where they were: the list has not gone as far as the pixels then, and the read is not used.
+    # Nor is it while the pixels have lost the page (Behind): count and list are both from before the jump then, and agree.
     $sure = Resting; $agreed = $false
-    $whole = (Gecko) -and -not $torn -and -not $went -and $list.Count -and [Glide]::Drawn -eq $drawn
-    $new = $null -ne $deep -and [Math]::Abs(($deep - $deepWas) - ([Glide]::Total - $deepAt)) -le 12
-    if ($null -eq $at -and $owed -and $whole -and $new -and $sig -eq $stoodSig -and $drawn -eq $stoodAt) { $at = [Glide]::Total; $agreed = $true }
-    $stoodSig = $(if ($whole) { $sig } else { '' }); $stoodAt = $drawn
+    $whole = (Gecko) -and -not $torn -and -not $went -and $list.Count -and [Glide]::Drawn -eq $drawn -and -not [Glide]::Behind
+    $new = $null -ne $deep -and [Math]::Abs(($deep - $deepWas) - ([Glide]::Total - $deepAt)) -le 2
+    if ($null -eq $at -and $owed -and $whole -and $new -and (Deep) -eq $deep) { $at = [Glide]::Total; $agreed = $true }
     if ($null -eq $at -and -not $torn) {
       $at = Matched (@($list) + @($ahead))
       # Which rows are sure is asked in Firefox only: Edge drops a read at the first row that moved, and with this and the

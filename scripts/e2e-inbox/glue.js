@@ -14,6 +14,14 @@ function glueBlock(id) {
   gluePaint(el, id);
   return el;
 }
+// Which of `size` messages row n of the inbox shows. All of them come round again every `size` rows, but never twice in one order:
+// a list that repeats looks the same a whole round further on, so a page counted 480 px off had its marks beside scams, and
+// passed. Nor in a rhythm: every second row a scam hides 80 px. Read by scripts/glue-check.js too.
+function glueMessage(n, size) {
+  var round = Math.floor(n / size), seed = round * 7919 + size, keys = [];
+  for (var i = 0; i < size; i++) { seed = (seed * 48271 + 11) % 2147483647; keys.push([i + seed / 2147483647 * 12, i]); }
+  return keys.sort(function (a, b) { return a[0] - b[0]; })[n % size][1];
+}
 // A page that is busy for half a second while it scrolls: 300 ms into every scroll, and every 900 ms of a longer one. The browser
 // draws the scroll on without it, but what it says of the page's rows can be from before.
 function glueJam(target) {

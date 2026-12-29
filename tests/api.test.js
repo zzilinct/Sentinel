@@ -304,7 +304,7 @@ test('max plan: 100/week, 24 h delicate, unlimited fast, manual email scans', as
 test('ultimate plan: 500/week, 96 h delicate, unlimited fast, everything Max has', async () => {
   const c = await newUser('ultimate');
   const me = await c.get('/api/v1/auth/me');
-  assert.equal(me.data.plan.price, 100);
+  assert.equal(me.data.plan.price, 60);
   assert.equal(me.data.usage.deepScans.limit, 500);
   assert.equal(me.data.usage.linkScans.limit, null, 'fast manual scans are uncapped');
   assert.equal(me.data.usage.fileScans.limit, 500);

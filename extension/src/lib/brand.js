@@ -4,5 +4,8 @@ export const BRAND = {
   "site": "https://zzilinct.github.io/Sentinel",
   "origin": "",
   "launched": false,
-  "retired": "usesentinel.technology"
+  "retired": [
+    "usesentinel.net",
+    "usesentinel.technology"
+  ]
 };

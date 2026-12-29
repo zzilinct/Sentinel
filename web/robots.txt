@@ -11,4 +11,4 @@ Disallow: /verify
 Disallow: /connect
 Disallow: /guest
 
-Sitemap: https://www.usesentinel.technology/sitemap.xml
+Sitemap: https://www.usesentinel.net/sitemap.xml

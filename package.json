@@ -1,6 +1,6 @@
 {
   "name": "sentinel",
-  "version": "1.23.9",
+  "version": "1.23.11",
   "private": true,
   "description": "Sentinel - real-time scam, virus and malware protection",
   "type": "commonjs",

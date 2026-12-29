@@ -95,12 +95,15 @@ async function checkInbox({ browser, s, name, url, heard }) {
 
   // Rows reused as a list does while it scrolls: each takes the next one's message, scams and honest mail changing places.
   const reused = await evalIn(browser, s, `(async () => {
+    const wrongOnes = (rows) => rows.map(markOf).filter((m) => m.n && !right(m)).length;
     const view = inView(), still = view[0], used = view.slice(1), was = still.querySelector('.sentinel-masks');
     let kept = 0, wrong = 0, frames = 0;
     for (let k = 1; k <= 12; k++) {
+      const old = used.map((r) => r.querySelector('.sentinel-masks'));
       used.forEach((r, i) => fill(r, 200 + i + k));
       await new Promise((r) => requestAnimationFrame(r));   // before this frame is painted
-      kept += used.map(markOf).filter((m) => m.n && !right(m)).length;   // a message seen before may have its own mark at once
+      // A mark the row wears already is its own new one (a message checked before), never the one it wore for the last.
+      kept += used.filter((r, i) => old[i] && r.contains(old[i])).length; wrong += wrongOnes(used);
       for (let f = 0; f < 20; f++) { await new Promise((r) => requestAnimationFrame(r)); frames++; wrong += used.map(markOf).filter((m) => m.n && !right(m)).length; }
     }
     const end = performance.now() + 15000;

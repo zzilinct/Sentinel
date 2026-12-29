@@ -64,7 +64,7 @@ function register(router) {
       // For Settings, Help: the version this server runs and who answers when Sentinel is wrong. The mailbox only once
       // its domain is live (brand.json launched); until then Help points to the GitHub page, where a message arrives.
       version: require('../../package.json').version,
-      supportEmail: config.brand.launched ? config.brand.supportEmail : null,
+      supportEmail: config.brand.supportEmail,
       plans: plans.publicPlans()
     });
   });

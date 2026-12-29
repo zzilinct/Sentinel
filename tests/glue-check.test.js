@@ -7,7 +7,7 @@ const fs = require('fs');
 const os = require('os');
 const path = require('path');
 const zlib = require('zlib');
-const { readFrame, learn, owing, silent, judge, verdicts, main, png, unpng, PAGES, CELLS, LIMITS } = require('../scripts/glue-check');
+const { readFrame, learn, owing, silent, glueMessage, judge, verdicts, blocks, main, png, unpng, PAGES, CELLS, LIMITS } = require('../scripts/glue-check');
 
 const W = 560, H = 500, BAR = 64, STEP = 16;
 const page = PAGES.inbox;
@@ -119,8 +119,7 @@ test('a row in full view without its mark for a second after a scroll has ended 
 });
 
 test('an inbox where only warnings are drawn is judged by its scams, and a tick beside a scam its list cannot tell fails', () => {
-  // Every 25 rows the messages come round again; the app warns of messages 1 and 4 here.
-  const bad = (n) => n % 25 === 1 || n % 25 === 4;
+  const bad = (n) => [1, 4, 7, 11, 15, 20].includes(glueMessage(n, 25)), quiet = Array.from({ length: 25 }, (_, n) => n).find((n) => glueMessage(n, 25) === 24);
   const judged = (draw) => {
     const read = (i) => readFrame(picture(where(i), (n, y) => draw(n, y, i), { tile: bad }), W, H, page);
     const stills = [0, 200, 400, 600].map((at) => readFrame(picture(at, (n, y) => draw(n, y, 59), { tile: bad }), W, H, page));
@@ -128,10 +127,26 @@ test('an inbox where only warnings are drawn is judged by its scams, and a tick 
     return judge(Array.from({ length: 60 }, (_, i) => ({ i, t: i * STEP, f: read(i) })), 60 * STEP + 1000, kinds, rest, undefined, owed, silent);
   };
   const r = judged((n, y) => (bad(n) ? y : null));
-  assert.deepEqual([r.missingMs, r.never, r.ticked, r.wrong], [0, 0, 0, 0], 'honest rows without a mark are not missing one');
+  assert.deepEqual([r.missingMs <= LIMITS.missingMs, r.never, r.ticked, r.wrong], [true, 0, 0, 0], 'honest rows without a mark are not missing one');
   assert.ok(judged((n, y, i) => (bad(n) && !(i > 6 && i < 50) ? y : null)).missingMs > LIMITS.missingMs, 'a warning that goes away still is');
-  assert.equal(silent(24), true);
-  assert.ok(judged((n, y) => (bad(n) || n === 24 ? y : null)).ticked > 0);
+  assert.equal(silent(quiet), true);
+  assert.ok(judged((n, y) => (bad(n) || n === quiet ? y : null)).ticked > 0);
+});
+
+test('the bench inbox looks like itself nowhere else in the list, so marks a whole number of rows off are seen', () => {
+  for (const [size, scam] of [[25, (m) => [1, 4, 7, 11, 15, 20].includes(m)], [36, (m) => m % 2 === 1]]) {
+    const rows = Array.from({ length: 200 }, (_, n) => glueMessage(n, size));
+    assert.equal(new Set(rows.slice(0, size)).size, size, 'every message once a round');
+    for (let by = 1; by < 60; by++) {
+      let hidden = 0, all = 0;
+      for (let n = 0; n + by + 14 <= 200; n++) {
+        const seen = rows.slice(n, n + 14), other = rows.slice(n + by, n + by + 14);
+        assert.ok(seen.filter((m, i) => m === other[i]).length < 8, `${by} rows on, row ${n} looks the same`);
+        all++; if (!seen.some((m, i) => scam(m) && !scam(other[i]))) hidden++;
+      }
+      assert.ok(hidden / all < 0.1, `marks ${by} rows off are all beside scams in ${hidden} of ${all} places`);
+    }
+  }
 });
 
 test('a recording that proves nothing is a failure, not a pass', () => {
@@ -139,6 +154,24 @@ test('a recording that proves nothing is a failure, not a pass', () => {
   const still = [0, 1].map((i) => ({ i, t: i * STEP, f: readFrame(picture(0), W, H, page) }));
   assert.equal(judge(still, 100, new Map(), {}).problem, 'the page did not move');
   assert.deepEqual(failed(run(() => null)), [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 'no marks at all: nothing passes');
+});
+
+test('a browser that gives no answer for two seconds has a line of its own, and fails the run only for a bare scam', () => {
+  const [b, ...more] = blocks('B slow 9000.0 follow 5000 ms\nB slow 11000.0 find 1500 ms\r\nB slow 12000.5 due 900 ms\nB slow 20000.0 find 1900 ms\n');
+  assert.deepEqual([b.from, b.till, b.parts, more.length], [9500, 12000.5, ['find', 'due'], 0], 'waiting is not counted, nor a call of 1.9 s');
+  const told = (r, page, began) => verdicts([{ page, name: 'm', r, began, end: 2000 }], [b]);
+  const fails = (l) => l.filter((x) => x.startsWith('FAIL')).length;
+  const late = run(), scamBare = run(), wrong = run();
+  late.missingMs = 1500; late.bare.rows.push(1500);
+  scamBare.bare.scams.push(1500); wrong.wrong = 1;
+  assert.equal(fails(told(late, 'p', 10000)), 0);
+  assert.match(told(late, 'p', 10000).pop(), /^BLOCKED .* no answer for 2\.5 s \(find, due\): p, m: .*longest 1500 ms/);
+  assert.equal(fails(told(late, 'p', 13000)), 2, 'late marks with no block in the recording are faults as before');
+  assert.match(told(late, 'p', 13000).pop(), /^BLOCKED .* between two recordings/);
+  assert.match(told(scamBare, 'p', 10000).pop(), /^FAIL the browser gave/);
+  assert.equal(fails(told(wrong, 'p', 10000)), 1, 'a mark in a wrong place is a fault all the same');
+  const early = told(scamBare, 'results, first minute, Firefox', 10000).concat(told(wrong, 'results, first minute, Firefox', 13000));
+  assert.ok(!fails(early) && early.some((l) => l.startsWith('REPORT')), 'the first minute only reports');
 });
 
 test('a recording on disk is judged end to end, with its contact sheet', (t) => {

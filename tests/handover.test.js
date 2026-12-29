@@ -177,5 +177,5 @@ test('handover: the companion tells only the app on this computer, and takes the
   assert.match(handler, /^async 'marks-drawn'\(\{ marks, level \}, sender\) \{\n {4}fromScript\(sender, 'serp\.js', 'mail\.js'\);/);
   assert.match(handler, /pageHash\(sender\.tab\.url\)/);
   const own = new RegExp(/if \(!\/(.+)\/\.test\(apiBase\)\) return \{ app: false \}/.exec(handler)[1]);
-  assert.ok(own.test('http://127.0.0.1:47821') && !own.test('https://www.usesentinel.technology') && !own.test('http://127.0.0.1:47821.evil.example'));
+  assert.ok(own.test('http://127.0.0.1:47821') && !own.test('https://www.usesentinel.net') && !own.test('https://www.usesentinel.technology') && !own.test('http://127.0.0.1:47821.evil.example'));
 });

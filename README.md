@@ -36,7 +36,7 @@ extension/         Browser companion (MV3): search masks, email masks, page warn
 desktop/           Sentinel desktop app (Electron): tray, download protection, unlocks live features
 tests/             node:test suites with local scam/malware fixture sites
 scripts/           evaluate, admin, icons, fonts, packaging
-deploy/            docker-compose + Caddy (automatic HTTPS for www.usesentinel.technology)
+deploy/            docker-compose + Caddy (automatic HTTPS for www.usesentinel.net)
 ```
 
 ## Run locally
@@ -317,13 +317,13 @@ push, whatever the tests say.
 The site used to be served from `wyattbombara/sentinel`. The pages that send
 visitors of that address here are in [deploy/old-site](deploy/old-site/README.md).
 
-## Deploy to www.usesentinel.technology
+## Deploy to www.usesentinel.net
 
 ```bash
 cd deploy && docker compose up -d --build
 ```
 
-Before that: point DNS for `usesentinel.technology` and `www.usesentinel.technology` at the server, copy `.env.example` to `.env`, and set `SESSION_SECRET`. Optional: `GOOGLE_CLIENT_ID/SECRET`, `SAFE_BROWSING_API_KEY`, `RESEND_API_KEY` (password-reset emails).
+Before that: point DNS for `usesentinel.net` and `www.usesentinel.net` at the server, copy `.env.example` to `.env`, and set `SESSION_SECRET`. Optional: `GOOGLE_CLIENT_ID/SECRET`, `SAFE_BROWSING_API_KEY`, `RESEND_API_KEY` (password-reset emails).
 
 ## Accounts and sessions
 
