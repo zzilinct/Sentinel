@@ -5,7 +5,8 @@
  *   node scripts/evaluate-emails.js
  *
  * Scans every email in evaluate-emails.json as the full message, a Gmail-style
- * preview with a sender address, a desktop preview with only a name, and the
+ * preview with a sender address, a desktop preview with only a name, the full
+ * message without its sender's address (Outlook may not show one), and the
  * row as the Windows app reads it where the list has no label of its own.
  * Reports false alarms on ordinary mail and missed scams.
  * Research is off, so nothing is fetched. Uses a throwaway database.
@@ -40,6 +41,7 @@ async function main() {
 
   const modes = {
     full: (m) => engine.scanEmail({ from: m.from, replyTo: m.replyTo, subject: m.subject, body: m.body, attachments: m.attachments }, base),
+    unaddressed: (m) => engine.scanEmail({ fromName: displayName(m.from), subject: m.subject, body: m.body, attachments: m.attachments }, base),
     gmail: (m) => engine.scanEmail({ fromName: displayName(m.from), fromAddress: address(m.from), subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true }),
     preview: (m) => engine.scanEmail({ fromName: displayName(m.from), subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true }),
     row: (m) => engine.scanEmail(mailFromRow(`${displayName(m.from)} ${m.subject} - ${previewBody(m.body)} 9:14`), { ...base, preview: true })

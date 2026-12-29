@@ -182,7 +182,7 @@ test('privacy page: no third-party script, style or font on the website', () => 
 
 // The policy's own words and the date at its top move together: section 11 promises the date changes with the policy.
 // Changed privacy.html? Set "last updated" to today, then put the new date and fingerprint (printed below) here.
-const POLICY = { date: '28 December 2026', fingerprint: 'b93b364b4bf42fca' };
+const POLICY = { date: '28 December 2026', fingerprint: '0e863627f3eb980f' };
 test('privacy page: its "last updated" date was set the last time its words changed', () => {
   const html = read('web/privacy.html').replace(/\r\n/g, '\n');
   const date = (/last updated (\d{1,2} [A-Z][a-z]+ \d{4})/.exec(html) || [])[1];
@@ -254,4 +254,10 @@ test('privacy: the question about the middle of a page that has stopped is in th
   for (const f of ['docs/privacy-map.md', 'web/privacy.html']) {
     assert.match(read(f).replace(/\s+/g, ' '), /When a results page or an inbox has just stopped moving, [^.]* what is at the middle of the page, [^.]*the answer is not used, kept or sent\./, f);
   }
+});
+
+test('privacy: a link in an email is sent only when email is, and the map and the policy say so', () => {
+  assert.match(read('extension/src/background.js'), /if \(runsOn\(sender\.url, 'mail\.js'\) && !\(await mayMail\(settings\)\)\) return \{ verdict: deviceAnswer\(url\) \};/);
+  assert.match(read('docs/privacy-map.md'), /On Gmail and Outlook on the web such a link is part of an email, so neither goes unless email protection is on and, in Firefox, allowed/);
+  assert.match(read('web/privacy.html'), /a link your pointer rests on is part of an email: its address and words are sent only while email protection is on/);
 });

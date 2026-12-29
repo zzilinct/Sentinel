@@ -35,6 +35,7 @@
     el.innerHTML = 'Email checking is now off until you turn it on. <button class="link" type="button" id="emailOn">Turn it back on</button> <button class="link" type="button" id="emailOff">Keep it off</button>';
     el.hidden = false;
     const answer = (on) => async () => {
+      if (on && !(await SentinelStore.askMail())) return;   // Firefox's own question, answered no: the note stays
       // Either answer is a choice, saved as one, so the note never comes back.
       try { await SentinelStore.set({ emailProtection: on }); await ext.storage.local.remove('emailNoteDue'); } catch { return; }
       el.textContent = on ? 'Email checking is on.' : 'Email checking stays off. You can turn it on in Settings.';
@@ -52,6 +53,8 @@
   /** "1.5 of 4 hours" or "12 of 15 minutes": short allowances read better in minutes. */
   function timeLeftText(used, limit) {
     if (limit === null) return 'No weekly limit';
+    used = Number(used) || 0;
+    limit = Number(limit) || 0;
     if (limit < 60) return `${Math.max(0, limit - used)} of ${limit} minutes left`;
     const hoursLeft = Math.max(0, (limit - used) / 60);
     return `${hoursLeft.toFixed(hoursLeft < 10 ? 1 : 0)} of ${limit / 60} hours left`;
@@ -104,7 +107,7 @@
   function render(verdict, note = '') {
     const blocked = tab.url !== url;
     const said = Say.page(verdict, { stopped: blocked, off: !state.settings.enabled, paused: state.locked === 'hours' || Boolean(state.account.plan.modelLocked) });
-    const left = state.account.usage.linkScans.limit - state.account.usage.linkScans.used;
+    const left = Number(state.account.usage.linkScans.limit) - Number(state.account.usage.linkScans.used);
     // Nobody has looked yet: checking is the one thing to do. Anything else already has its answer, and Check again stays quiet.
     const first = said.tone === 'none';
     const main = said.action.kind === 'check' ? '' : `<button class="btn gold block" id="act" type="button">${esc(said.action.text)}</button>`;
@@ -138,8 +141,8 @@
       state.account.usage = res.usage;
       shown = res.verdict;
       // Only those that had something to look at.
-      const ran = (res.verdict.checklist || {}).total - ((res.verdict.checklist || {}).skipped || 0);
-      const left = res.usage.linkScans.limit - res.usage.linkScans.used;
+      const ran = Number((res.verdict.checklist || {}).total) - Number((res.verdict.checklist || {}).skipped || 0);
+      const left = Number(res.usage.linkScans.limit) - Number(res.usage.linkScans.used);
       render(shown, `<p class="small note">${ran > 0 ? ran : 'All the'} checks done. ${left} page check${left === 1 ? '' : 's'} left this week.</p>`);
     };
   }

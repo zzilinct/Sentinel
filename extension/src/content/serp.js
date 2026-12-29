@@ -395,14 +395,14 @@
     const rows = THREATS.filter((t) => v.threats[t]).map((t) => {
       const th = v.threats[t];
       const color = th.badge ? Masks.COLORS[th.badge] : Masks.COLORS.clear;
-      return `<div class="t" style="color:${color}">${Masks.svg(t)}<b>${esc(th.label)}</b><span>${th.score}/100</span></div>`;
+      return `<div class="t" style="color:${color}">${Masks.svg(t)}<b>${esc(th.label)}</b><span>${Number(th.score) || 0}/100</span></div>`;
     }).join('');
     card.innerHTML = `
       <div class="brand">SENTINEL<button class="x" aria-label="Close">&times;</button></div>
       <div class="host">${esc(v.host)}</div>
       <div class="threats">${rows}</div>
       <ul>${(v.reasons || []).slice(0, 4).map((r) => `<li>${esc(r.text)}</li>`).join('') || '<li>No specific warning signs</li>'}</ul>
-      <div class="meta">${v.pageOpened ? 'Page opened and read' : v.researched ? 'Address and site records checked, page not opened' : 'Address checked, page not opened'} &middot; ${v.checklist ? `${v.checklist.failed + v.checklist.warned} of ${v.checklist.total - (v.checklist.skipped || 0)} checks raised concerns` : 'confirmed threat list'}</div>
+      <div class="meta">${v.pageOpened ? 'Page opened and read' : v.researched ? 'Address and site records checked, page not opened' : 'Address checked, page not opened'} &middot; ${v.checklist ? `${Number(v.checklist.failed) + Number(v.checklist.warned)} of ${Number(v.checklist.total) - Number(v.checklist.skipped || 0)} checks raised concerns` : 'confirmed threat list'}</div>
       <div class="row"><button class="a p" data-act="report">Report</button><button class="a" data-act="trust">Trust this site</button></div>`;
     card.hidden = false;
     const r = anchorEl.getBoundingClientRect();
