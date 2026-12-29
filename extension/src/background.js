@@ -954,7 +954,10 @@ const handlers = {
     if (blocked) return { locked: blocked };
     if (!features().emailLive) return { locked: 'plan' };
     try {
-      const data = await apiFetch('/api/v1/live/email', { method: 'POST', body: { emails: (emails || []).slice(0, 50) }, timeout: 45000 });
+      // Whose mailbox it is stays on this computer: a scanner anywhere else is not told.
+      const here = /^http:\/\/(127\.0\.0\.1|localhost):\d+$/.test((await getSettings()).apiBase);
+      const list = (emails || []).slice(0, 50).map((e) => (here ? e : { ...e, reader: undefined }));
+      const data = await apiFetch('/api/v1/live/email', { method: 'POST', body: { emails: list }, timeout: 45000 });
       noteLive(data.live);
       return { results: data.results };
     } catch (err) {

@@ -1370,3 +1370,77 @@ test('emails that end in giving away a login, or in switching a document\'s comm
     ['Prices', 'The new list is attached.', ['Prices.xlsx']], ['Files', 'The password is the one we agreed on by phone.', ['Files.zip']], ['Court date', 'The papers for Monday are attached.', ['Papers.pdf']]
   ]) assert.equal(await mail({ subject, body, attachments }), null, subject + ': ' + body);
 });
+
+const badgeOf = async (m, preview) => (await engine.scanEmail(m, { mode: 'live', detail: 'compact', research: false, preview })).overall.badge;
+
+test('a mail marked in the list is still marked once it is opened', async () => {
+  const corpus = require('../scripts/evaluate-emails.json');
+  const lost = [];
+  for (const reader of [undefined, 'gmail.com']) {
+    for (const m of [...corpus.scam, ...corpus.freshRowScams, ...corpus.practiceScams, ...corpus.unseenRowScams]) {
+      const [, fromName, fromAddress] = /^\s*"?([^"<]*?)"?\s*<([^>]*)>\s*$/.exec(m.from) || [0, '', m.from];
+      const seen = { fromName, fromAddress, subject: m.subject, attachments: m.attachments, reader };
+      const row = await badgeOf({ ...seen, body: m.body.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 140) }, true);
+      if (row && !(await badgeOf({ ...seen, body: m.body }, false))) lost.push(m.name);
+    }
+  }
+  assert.deepEqual(lost, []);
+  // What hid it: any link in the opened mail counted first, as "a voicemail behind a link".
+  for (const body of ['Sign in with your work email password to hear it. https://notes.example/v/1', 'It will be deleted in 24 hours. https://notes.example/v/1']) {
+    assert.ok(await badgeOf({ fromName: 'Front desk', fromAddress: 'desk@harbour.example', subject: 'New voicemail', body }, false), body);
+  }
+});
+
+test('news about your own mailbox is honest only from whoever runs it, or from your own organisation', async () => {
+  const mail = (from, subject, body, reader) => { const [, fromName, fromAddress] = /^(.*) <(.*)>$/.exec(from); return { fromName, fromAddress, subject, body, reader }; };
+  const full = ['Your mailbox is full', 'You cannot send or receive messages until you verify it.'];
+  for (const preview of [true, false]) {
+    for (const [from, subject, body, reader] of [
+      ['Email Support <kim@timber-yard.example>', ...full, 'gmail.com'],
+      ['Email Support <kim@timber-yard.example>', ...full, 'harbour-school.example'],
+      ['IT Service Desk <desk@timber-yard.example>', 'Your password expires today', 'Sign in to keep it.', 'harbour-school.example'],
+      // A mailbox anybody can open is no organisation: sharing gmail.com with the sender says nothing.
+      ['Mail Administrator <mail.admin.77@gmail.com>', ...full, 'gmail.com'],
+      ['Mail Administrator <mail.admin.77@hotmail.co.uk>', ...full, 'hotmail.co.uk']
+    ]) assert.ok(await badgeOf(mail(from, subject, body, reader), preview), `${from} to ${reader}, ${subject}`);
+    for (const [from, subject, body, reader] of [
+      // Whoever runs it, and your own people, at any of their addresses.
+      ['IT Service Desk <desk@harbour-school.example>', ...full, 'harbour-school.example'],
+      ['IT Service Desk <desk@it.harbour-school.example>', 'Your password expires today', 'Change it on any school computer.', 'pupils.harbour-school.example'],
+      ['Gmail Team <gmail-noreply@google.com>', 'Your email storage is almost full', 'Free up space or you will not be able to send or receive emails.', 'gmail.com'],
+      ['Outlook Team <no-reply@microsoft.com>', 'Your mailbox is almost full', 'Delete old mail to make room.', 'outlook.com'],
+      // Hosts and registrars, writing about another address or about what they sell.
+      ['Pebble Hosting Support <support@pebble-hosting.example>', 'A mailbox is almost full', 'Your mailbox info@orchard-pots.example is at 95% of its limit. Raise it in your control panel.', 'gmail.com'],
+      ['Harbour Domains Billing <billing@harbour-domains.example>', 'Renewal in 14 days', 'Your email service for orchard-pots.example renews on 4 March. Log in to change your card.', 'gmail.com'],
+      ['Larkspur Hosting <notices@larkspur-hosting.example>', 'Old server name switched off', 'Change the incoming server in your mail program. Your username and password stay the same.', 'gmail.com'],
+      // A phone system somebody else runs, a spam filter, a shop's own password.
+      ['Voicemail <voicemail@harbour-phones.example>', 'New voicemail from 0161 496 0182', 'Length: 34 seconds. Messages are kept for 30 days.', 'harbour-school.example'],
+      ['Mailward Quarantine <digest@mailward.example>', 'Quarantine summary: 3 messages', 'Three messages were kept out today. Look through them in the Mailward portal.', 'harbour-school.example'],
+      ['Tile Shop Support <support@tile-shop.example>', 'Reset your password', 'You asked for a new password for your Tile Shop account. The link works for an hour.', 'gmail.com'],
+      ['Tile Shop <hello@tile-shop.example>', 'Confirm your email address', 'Click to confirm your email address and finish your account.', 'gmail.com'],
+      // A person, and a parcel.
+      ['Marek Dvorsky <marek@timber-yard.example>', 'Trying again', 'Your mailbox is full, my mail came back. Can you delete something?', 'gmail.com'],
+      ['Parcel Service <news@parcels-today.example>', 'Delivered', 'We left it in your mailbox at 11:20. Click to rate the driver.', 'gmail.com'],
+      // The address could not be read: no such rule.
+      ['Email Support <kim@timber-yard.example>', 'Your mailbox is almost full', 'Delete old mail to make room.', undefined]
+    ]) assert.equal(await badgeOf(mail(from, subject, body, reader), preview), null, `${from} to ${reader}, ${subject}`);
+  }
+  // Nothing of the reader's address comes back.
+  const v = await engine.scanEmail(mail('Email Support <kim@timber-yard.example>', ...full, 'harbour-school.example'), { mode: 'live', detail: 'full', research: false });
+  assert.ok(v.checklist.items.some((c) => c.id === 'E38' && c.status === 'fail'));
+  assert.doesNotMatch(JSON.stringify(v), /harbour-school/);
+});
+
+test('the kind of file that comes with a claim about money or papers', async () => {
+  const mail = (subject, body, attachments, more = {}) => ({ fromName: 'Front desk', fromAddress: 'desk@harbour.example', subject, body, attachments, ...more });
+  for (const preview of [true, false]) {
+    for (const m of [mail('Fax for you', 'It can only be opened from the attached file.', ['Letter.pdf.html']), mail('Incoming fax', 'Five pages.', ['Letter.html']),
+      mail('Payment list', 'Your firm is on line 12.', ['List.xlsb']), mail('Payment list', 'See the attachment.', ['List.html']),
+      mail('Your form', 'Enable its content so the fields can be filled.', ['Form.doc']), mail('Scanned for you', 'Sent from a multifunction device.', ['Scan 12.zip'])
+    ]) assert.ok(await badgeOf(m, preview), m.subject + ' ' + m.attachments);
+    for (const m of [mail('Payment list', 'Your firm is on line 12.', ['List.xlsx']), mail('Payment list', 'As every week.', ['List.xlsb'], { reader: 'harbour.example' }),
+      mail('Scanned for you', 'Sent from a multifunction device.', ['Scan 12.pdf']), mail('Holiday photos', 'All of them in one file.', ['Photos.zip']),
+      mail('Your form', 'Please fill in the fields and send it back.', ['Form.doc']), mail('The fax', 'The fax you asked for.', ['Fax 12.tif'])
+    ]) assert.equal(await badgeOf(m, preview), null, m.subject + ' ' + m.attachments);
+  }
+});

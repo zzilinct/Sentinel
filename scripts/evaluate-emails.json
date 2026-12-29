@@ -3167,6 +3167,7 @@
     "Your first payment to a new person is being held for up to 24 hours while we run checks. Amount: 3,400.00, to Kitchens by Aldous. We'll message you in the app once it has gone.",
     "Following your call today, we have closed the account that was misused and opened a new one for you. We moved the balance of 2,218.35 for you, so there's nothing to transfer. New details will come by post, and your direct debits will carry over."
   ],
+  "ownOrganisation": ["school quota", "company password expiry", "mail maintenance", "migration notice", "university password policy", "it quota company", "password expiry company", "university maintenance", "mfa rollout", "it quota university", "password policy hospital", "manufacturer maintenance", "council it old mail", "small firm new laptop password"],
   "unseenRowScams": [
     {
       "name": "hvac company invoice html",

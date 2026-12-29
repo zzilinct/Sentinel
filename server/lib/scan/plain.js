@@ -219,6 +219,7 @@ const SENTENCES = {
     /^Speaks of/, 'Check with your bank first, because no real bank asks you to move money to keep it safe.'],
   E37: ['asks', 'It says your mail is held or your mailbox is closing, to get you to sign in through its link.',
     /^Wants your/, 'It wants your username or password in a form or a reply, which no real IT desk asks for.'],
+  E38: ['sender', 'It writes about your own mailbox or login, but comes from neither your email provider nor your organisation.'],
   E35: ['asks', 'It uses a threat or an offer that real companies do not send in these words, to make you act at once.'],
   E28: ['money', 'It promises daily pay for simple online tasks, a scam that ends with you paying to unlock your earnings.'],
   E21: ['phone', 'Use the number on your card or bill, or the company\'s own app or official website, not the number in this email.',
@@ -230,6 +231,7 @@ const SENTENCES = {
     /^A voicemail sent as/, 'The voicemail comes as a web page or an archive, but a real one is a sound file.',
     /within hours/, 'It says a voicemail is gone within hours, to make you hurry to its link.',
     /email login/, 'It wants your email login before you can hear a voicemail, which a real phone service does not.',
+    /names nobody/, 'A voicemail from nobody in particular links to a site that is not the sender\'s own.',
     /^A fax or scan/, 'The fax or scan comes as a web page or an archive, but a real one is a PDF or a picture.'],
   E30: ['links', 'The QR code in this email is not what it seems.',
     /a (\S+) sign-in code/, 'Its QR code would sign the sender into your $1 account.',
@@ -241,9 +243,11 @@ const SENTENCES = {
   E13: ['attachment', 'The email has a program attached.', /^Attached program: (.+)$/, 'The attachment $1 is a program.'],
   E14: ['attachment', 'An attachment hides what kind of file it is.', FILE, 'The attachment "$1" hides what kind of file it is.'],
   E15: ['attachment', 'An attached document can run hidden commands.',
+    /^The message says how/, 'The email tells you to switch on hidden commands in its document, which is how it would take over your computer.',
     /switch its hidden/, 'The email tells you to switch on hidden commands in its document, which is how it would take over your computer.'],
   E16: ['attachment', 'The email sends a locked file together with its password, a way to hide malware from scanners.'],
-  E17: ['attachment', 'An invoice-themed message comes with a risky attachment.', /^A legal/, 'A legal threat comes with a risky attachment, which is how scammers get you to open it.'],
+  E17: ['attachment', 'An invoice-themed message comes with a risky attachment.', /^A legal/, 'A legal threat comes with a risky attachment, which is how scammers get you to open it.',
+    /^Speaks of money/, 'It speaks of money or papers, but the attachment is a kind that can run commands or show a login page.'],
   E27: ['attachment', 'The attachment is a web page, which is often a hidden login form.'],
 
   /* Files */

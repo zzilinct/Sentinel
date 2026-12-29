@@ -488,6 +488,8 @@ function register(router) {
     const results = [];
     for (const item of list) {
       const mail = cleanMail(item);
+      // The domain of the reader's own mailbox, from the companion on this computer only. Read in memory, never stored.
+      if (local(req)) mail.reader = String((item && item.reader) || '').slice(0, 255);
       // An inbox row is a preview (sender name, subject, a line of text): no address, no links. Desktop clients say
       // so; anything that sends a whole message is checked as one.
       const verdict = await engine.scanEmail(mail, { userId: user.id, planId: plan.id, research: false, mode: 'live', detail: 'compact', preview: body.preview === true || (item && item.preview === true) });

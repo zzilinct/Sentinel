@@ -68,7 +68,22 @@ const KEEP_PASSWORD = /\b(?:keep|retain|reuse)(?: using)? (?:my|your|the) (?:cur
 const MAIL_HELD = /\b(?:messages?|e-?mails?|mails?)\b[^!?]{0,80}\b(?:on hold|held|not (?:be )?delivered|undelivered|quarantined|pending|blocked)\b[^!?]{0,60}\bbecause\b[^.!?]{0,20}\b(?:account|mailbox|e-?mail address|domain)\b[^.!?]{0,30}\b(?:validated|verified|confirmed|updated|synchroni[sz]ed)\b/i;
 const MAIL_CLOSE = /\brequest to (?:deactivate|remove|delete|close|terminate|cancel|shut down) (?:your|this) (?:e-?mail|mail|mailbox|webmail)(?: account| address)?\b/i;
 const LOGIN_FORM = /\b(?:form|page|link|message|e-?mail|reply)\b[^.!?]{0,30}\bwith your (?:current |full |e-?mail |mail )*(?:login (?:details|credentials)|user ?name(?:,| and) (?:\w+ )?password|credentials|e-?mail (?:address )?and (?:\w+ )?password)\b/i;
-const VOICE_LOGIN = /\b(?:sign|log) ?(?:in|on)\b[^.!?]{0,30}\b(?:e-?mail|office|work|company|microsoft|outlook)\b[^.!?]{0,24}\b(?:account|password|address|login|credentials)\b|\b(?:office|work|e-?mail|company) (?:e-?mail )?(?:and )?(?:password|login|credentials)\b|\bsign[ -]?in (?:is )?required\b|\b(?:authenticate|verify|validate|confirm) (?:your (?:mailbox|e-?mail|identity|account) )?to (?:read|listen|hear|play|access)\b|\b(?:verify|validate) your (?:mailbox|e-?mail|identity)\b/i;
+const VOICE_LOGIN = /\b(?:sign|log) ?(?:in|on)\b[^.!?]{0,30}\b(?:e-?mail|office|work|company|microsoft|outlook)\b[^.!?]{0,24}\b(?:account|password|address|login|credentials)\b|\b(?:office|work|e-?mail|company) (?:e-?mail )?(?:and )?(?:password|login|credentials)\b|\bwith your (?:office|work|e-?mail|company|microsoft) (?:account|password|login|credentials)\b|\bsign[ -]?in (?:is )?required\b|\b(?:authenticate|verify|validate|confirm) (?:your (?:mailbox|e-?mail|identity|account) )?to (?:read|listen|hear|play|access)\b|\b(?:verify|validate) your (?:mailbox|e-?mail|identity)\b/i;
+// The reader's own mailbox, and what is said to be wrong with it or wanted for it. Honest from two senders only: whoever
+// runs that mailbox, and the reader's own organisation (E38). Not "your email address", which every shop asks to confirm,
+// not "your email service", which a registrar honestly renews, and not a parcel left in your mailbox.
+const OWN_MAILBOX = /(?<!\b(?:in|into|inside|from|at|by|near|(?:delivered|sent|straight|posted|right) to) )\byour (?:[\w.-]+ ){0,2}?(?:mailbox|mail box|webmail|e-?mail (?:account|box|version|storage|password|access)|mail (?:account|server|storage))\b|\bversion of (?:the|your) (?:e-?mail|mail|webmail)\b|\bsend (?:or|and) receive (?:any |new )?(?:e-?mails?|mails?|messages)\b|\bdear (?:e-?mail|webmail|mailbox) (?:user|owner)\b/i;
+const OWN_LOGIN = /\b(?:password|login (?:details|credentials)|credentials|sign[ -]?in (?:system|details))\b/i;
+const MAILBOX_WANTS = /\b(?:re-?)?(?:validat|verif|confirm|activat|authenticat)\w*|\b(?:sign|log) ?(?:in|on)\b|\bupgrad\w+|\bclick\b|\bmove to the new\b|\b(?:change|enter|update|keep) (?:it|your|using)\b|\brelease\b/i;
+const MAILBOX_TROUBLE = /\b(?:full|exceed\w*|limit|suspen\w+|deactivat\w+|clos(?:ed|ing|ure)|expir\w+|out of date|out-?dated|old version|on hold|held|blocked|inactive|shut down|switched off|disabled|locked|deleted|terminated|unusual|unknown)\b/i;
+// An honest notice of a mail host that wants nothing: no login follows from it.
+const NOTHING_WANTED = /\b(?:do not|don['’]?t|no) need (?:for you )?to do anything\b|\bno action (?:is )?(?:needed|required)\b|\bnothing (?:for you |you need )?to (?:do|install|confirm)\b/i;
+// A sender's name that is a department or a system, not a person ("your mailbox is full, my mail came back", says a friend).
+const DEPARTMENT = /\b(?:e-?mail|webmail|mail(?:box)?|it|ict|help ?desk|service ?desk|support|admin\w*|postmaster|security|systems?|servers?|hosting|domains?|accounts?|storage|messag\w+|voice ?-?mail|gateway|services?|cent(?:re|er)|team|notif\w+|alerts?)\b/i;
+const IT_DEPARTMENT = /\b(?:e-?mail|webmail|mail(?:box)?|it|ict|help ?desk|service ?desk|admin\w*|postmaster|systems?|servers?)\b/i;
+// Mailboxes anybody can open, under their national endings too: sharing one with the sender says nothing.
+const ANYONES = /^(?:gmail|googlemail|outlook|hotmail|live|msn|yahoo|ymail|aol|gmx|web|icloud|proton|protonmail|yandex|mail)\.[a-z]{2,4}(?:\.[a-z]{2})?$/;
+const anyones = (domain) => L.FREE_MAIL_PROVIDERS.has(domain) || ANYONES.test(domain);
 // Read the clause before a request too. "Never reply with your password"
 // used to match from "reply", cutting the most important word off.
 const ADVICE = /\b(?:(?:never|do not|don['’]?t|will not|won['’]?t|should not|shouldn['’]?t|no need to)\s+(?:(?:ever|ask|asks|asking|you|anyone|please|to|have|need|be|required|for|or|and)\s+){0,9}|(?:beware of|watch out for) (?:requests? to )?)$/i;
@@ -94,7 +109,10 @@ const OFFICIAL_NAME =/\b(bank|support|security|billing|invoice|account|hr|human 
 // Its password, given in the same message: "Password: Ab12", "the password is 7714". Not "the one we agreed on".
 const ARCHIVE_PASSWORD =/(password|pwd|pass)\s*[:=]\s*\S{3,}|\b(password|passcode|pwd|code)( to open it| for (it|the (file|zip|archive|document)))? is:?\s+["']?(?=\S*\d)[\w!@#$%&*-]{3,}/i;
 // Told how to switch a document's hidden commands on: no sender of an honest document has to.
-const ENABLE_MACROS = /\b(?:enable|allow|activate|turn on|press|click|choose)\b[^.!?]{0,30}\b(?:macros|content|editing)\b/i;
+const ENABLE_MACROS = /\b(?:enable|allow|activate|turn on|press|click|choose)\b[^.!?]{0,30}\b(?:macros|content|editing)\b|\b(?:yellow|security) (?:bar|banner)\b/i;
+// The same for a document whose name does not say it can hold commands (an old .doc can): only the plain instruction.
+const ENABLE_CONTENT = /\benable\b[^.!?]{0,30}\b(?:macros|content)\b|\b(?:yellow|security) (?:bar|banner)\b/i;
+const OFFICE_DOC = /\.(?:docx?|xlsx?|pptx?|rtf)$/i;
 // What no real company or agency writes, in words that hold together, so it counts in an inbox row without an address
 // (E35). Hours alone, a lock alone, "address and pay" alone are everyday mail (honestRows in scripts/evaluate-emails.json):
 // scams that say no more than those stay unmarked on purpose. Do not widen it for a scam without new honest rows.
@@ -112,9 +130,11 @@ const ABOUT_SCAMS = /\b(?:scams?|scammers?|phishing|fraudsters?)\b/i;
 const VOICE_HURRY = /\b(?:deleted|expires?|removed|erased|lost)\b[^.!?]{0,40}\b(?:\d+ ?(?:hours?|hrs?|h)|today|tonight)\b|\bor (?:they|it) will be (?:lost|deleted|removed)\b/i;
 const LEGAL = /\b(?:court action|legal action|final notice before|we will (?:file|sue|start proceedings|take you to court)|file with the court)\b/i;
 const INVOICE = /invoice|receipt|payment advice|remittance|purchase order/i;
+const MONEY_PAPER = /\b(?:payments?|salary|payroll|payslips?|refund|quotation|contract|bank (?:details|transfer)|statement)\b/i;
 // Fax services and office scanners attach a picture or a PDF, never a web page.
+const SCANNER = /\bmultifunction (?:device|printer)\b|\bscan ?to ?e?-?mail\b|\bcopier\b|\bworkcent(?:re|er)\b/i;
 const FAX = /\be-?fax\b|\bfax (?:message|received|document)\b|\bnew fax\b|\bscan(?:ned)? (?:document|copy|file|from)\b/i;
-const VOICEMAIL = /\bvoice ?-?mails?\b|\bvoice messages?\b|\b(?:audio|recorded) message\b|\btranscript\b|\bmissed call\b/i;
+const VOICEMAIL = /\bvoice ?-?mails?\b|\bvoice (?:messages?|notes?)\b|\b(?:audio|recorded) message\b|\btranscript\b|\bmissed call\b/i;
 
 /**
  * Where a finding sits in the message, so the app can mark it in the email itself: [{ field, start, end }], with
@@ -211,7 +231,7 @@ const NOBODY = new Set(('mail email webmail mailbox inbox message messages messa
   + 'account accounts accounting billing bill bills invoice invoices invoicing payment payments pay payroll receipt receipts remittance finance statement statements order orders '
   + 'doc docs document documents file files share shared sharing esign signature delivery deliver online web cloud digital secure secured security safe safety trust verify verification validate validation confirm '
   + 'auth authentication access login logon signin sign in password passwords quota storage limit upgrade renew renewal expiry policy violation appeal appeals review compliance copyright '
-  + 'hosting host domain domains cpanel smtp imap exchange owa status migration relay mx quarantine inbound outbound recovery reset compensation salary bonus benefits '
+  + 'ict gateway vmail hosting host domain domains cpanel smtp imap exchange owa status migration relay mx quarantine inbound outbound recovery reset compensation salary bonus benefits '
   + 'noreply no reply user users customer customers client clients member staff employee hr it tech m365 o365 mfa sso the your my new and for of to').split(' '));
 const allOf = (words) => words.length > 0 && words.every((w) => NOBODY.has(w) || /^\d+$/.test(w));
 
@@ -220,12 +240,13 @@ const allOf = (words) => words.length > 0 && words.every((w) => NOBODY.has(w) ||
 const READS = {
   E01: 'address', E04: 'address', E18: 'address', E05: 'subject', E08: 'body', E12: 'body', E10: 'links', E11: 'links', E29: 'links',
   E13: 'attachments', E14: 'attachments', E15: 'attachments', E16: ['attachments', 'body'], E17: ['attachments', 'text'], E27: 'attachments',
-  E06: 'text', E07: 'text', E09: 'text', E19: 'text', E20: 'text', E21: 'text', E22: 'text', E23: 'text', E24: 'text', E25: 'text', E28: 'text', E32: 'text', E33: 'text', E34: 'text', E35: 'text', E36: 'text', E37: 'text'
+  E06: 'text', E07: 'text', E09: 'text', E19: 'text', E20: 'text', E21: 'text', E22: 'text', E23: 'text', E24: 'text', E25: 'text', E28: 'text', E32: 'text', E33: 'text', E34: 'text', E35: 'text', E36: 'text', E37: 'text', E38: ['address', 'text']
 };
 const NOTHING = { address: 'No sender address', subject: 'No subject', body: 'No text', text: 'No text', links: 'No links', attachments: 'No attachments' };
 
 /**
  * @param {object} mail
+ * @param {string} [mail.reader] the domain of the mailbox this mail is in, when the companion can see it (E38)
  * @param {{preview?: boolean}} [how] preview: what an inbox list shows (sender name, subject, a line of text), with
  *   no sender address and no links. Checks that need those are skipped, not guessed (see READS).
  * @returns {{checks: object[], links: string[], sender: object}}
@@ -235,6 +256,9 @@ function analyzeEmail(mail, how = {}) {
   const replyTo = mail.replyTo ? parseAddress(mail.replyTo) : null;
   const subject = String(mail.subject || '').slice(0, 500);
   const body = String(mail.body || '').slice(0, 20000);
+  // What a list shows of the mail is read the same way once it is open: opening adds to what is known, so a mark given in
+  // the list goes only when something further down explains it.
+  const first = how.preview ? `${subject} ${body}` : `${subject} ${body.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 300)}`;
   const links = (Array.isArray(mail.links) ? mail.links : []).slice(0, 60).filter(l => l && typeof l === 'object');
   // The API and mailbox previews may provide plain text without parsed anchors.
   for (const m of body.matchAll(/https?:\/\/[^\s<>"']+/gi)) {
@@ -257,7 +281,7 @@ function analyzeEmail(mail, how = {}) {
   // real one is not known: it can only add a warning.
   const named = [];
   const shownAs = from.domain ? [] : [...from.name.matchAll(/@((?:[\p{L}\p{N}-]+\.)+[a-z]{2,24})/giu)].map((m) => `https://${m[1]}`);
-  for (const site of [...(how.preview ? bareSites(`${subject} ${body}`) : []), ...shownAs]) {
+  for (const site of [...(from.domain || how.preview ? bareSites(first) : []), ...shownAs]) {
     const url = analyze(site)?.url;
     if (url && !targets.includes(url)) { targets.push(url); named.push(url); }
   }
@@ -342,6 +366,12 @@ function analyzeEmail(mail, how = {}) {
   // Not a free mailbox: gmail.com and outlook.com belong to Google and Microsoft, but anyone can write from them.
   // Not when the pasted headers show the message did not come from there.
   const fromOfficial = Boolean(from.domain && !L.FREE_MAIL_PROVIDERS.has(from.domain) && !(proof && proof.status === 'not') && (senderBrand.official || (claimed && claimed.domains.some((d) => from.domain === d || from.domain.endsWith('.' + d)))));
+  // Whose mailbox this is, when the companion could read it from the page: only its domain is ever sent (mail.js).
+  const siteOf = (domain) => (analyze(`https://${domain}`) || {}).registrable || domain;
+  const reader = (/^(?:[^\s@]+@)?((?:[a-z0-9-]+\.)+[a-z]{2,24})$/i.exec(String(mail.reader || '').trim()) || [])[1]?.toLowerCase() || '';
+  const colleague = Boolean(reader && from.domain && !anyones(reader) && siteOf(reader) === siteOf(from.domain));
+  const stranger = Boolean(reader && from.domain && !colleague && !fromOfficial && (anyones(from.domain) || !popularSites().has(siteOf(from.domain))));
+  const nameWords = from.name.toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean);
   const wording = (check) => (fromOfficial && check.status !== 'pass' ? pass(`Sent from ${from.domain}: ${check.detail}`) : check);
   add('E05', 'scam', 'Subject is not built to rush you', wording(URGENT_SUBJECT.test(subject) ? warn(10, `"${subject.slice(0, 80)}"`) : pass('Calm subject')), () => locate(URGENT_SUBJECT, [SUBJECT]));
   const details = requestSpan(CREDENTIAL_ASK, [SUBJECT, BODY], DENIAL);
@@ -385,12 +415,15 @@ function analyzeEmail(mail, how = {}) {
   const risky = attachments.filter((n) => { const x = n.toLowerCase().split('.'); return x.length > 1 && (L.EXECUTABLE_EXT.has(x.pop()) ); });
   add('E13', 'virus', 'No program attachments', risky.length ? fail(45, `Attached program: ${risky[0]}`) : pass(`No program extension among ${attachments.length} checked attachment name${attachments.length === 1 ? '' : 's'}`), () => risky.flatMap(attachmentAt));
 
-  const doubled = attachments.filter((n) => { const x = n.toLowerCase().split('.'); return x.length > 2 && L.DOC_EXT.has(x[x.length - 2]) && (L.EXECUTABLE_EXT.has(x[x.length - 1]) || L.ARCHIVE_EXT.has(x[x.length - 1])); });
+  const doubled = attachments.filter((n) => { const x = n.toLowerCase().split('.'); return x.length > 2 && L.DOC_EXT.has(x[x.length - 2]) && (L.EXECUTABLE_EXT.has(x[x.length - 1]) || L.ARCHIVE_EXT.has(x[x.length - 1]) || /^s?html?$/.test(x[x.length - 1])); });
   add('E14', 'virus', 'No disguised attachment names', doubled.length ? fail(50, `"${doubled[0]}" hides its real type`) : pass('No disguised extension found in the names checked'), () => doubled.flatMap(attachmentAt));
 
-  const macro = attachments.filter((n) => L.MACRO_DOC_EXT.has(n.toLowerCase().split('.').pop()));
+  // A binary workbook (.xlsb) holds commands as an .xlsm does, without its name saying so.
+  const macro = attachments.filter((n) => L.MACRO_DOC_EXT.has(n.toLowerCase().split('.').pop()) || /\.xlsb$/i.test(n));
+  const office = attachments.filter((n) => OFFICE_DOC.test(n));
   const html = attachments.filter((n) => /\.(html?|shtml|svg)$/i.test(n));
-  add('E15', 'malware', 'No macro-enabled documents', macro.length ? (ENABLE_MACROS.test(body) ? fail(46, `Macro-enabled document ${macro[0]}, and the message says how to switch its hidden commands on`) : fail(34, `Macro-enabled document: ${macro[0]}`)) : pass('None'), () => macro.flatMap(attachmentAt));
+  add('E15', 'malware', 'No macro-enabled documents', macro.length ? (ENABLE_MACROS.test(body) ? fail(46, `Macro-enabled document ${macro[0]}, and the message says how to switch its hidden commands on`) : fail(34, `Macro-enabled document: ${macro[0]}`))
+    : office.length && ENABLE_CONTENT.test(body) ? fail(38, `The message says how to switch hidden commands on in ${office[0]}`) : pass('None'), () => (macro.length ? macro : office).flatMap(attachmentAt));
   // A web page sent as a file opens a sign-in form from your own computer, where no address bar can give it away.
   add('E27', 'scam', 'No web page sent as an attachment', html.length ? fail(34, `HTML/SVG attachment ${html[0]}: often a hidden login page`) : pass('None'), () => html.flatMap(attachmentAt));
 
@@ -402,7 +435,9 @@ function analyzeEmail(mail, how = {}) {
     INVOICE.test(subject + ' ' + body) && (risky.length || macro.length || html.length || archived)
       ? fail(38, 'Invoice-themed message with a risky attachment')
       : LEGAL.test(`${subject} ${body}`) && (risky.length || macro.length || html.length || archived) ? fail(38, 'A legal threat with a risky attachment')
-        : pass('No invoice lure'), () => locate(INVOICE.test(`${subject} ${body}`) ? INVOICE : LEGAL, [SUBJECT, BODY]));
+        // Yellow together with what the file itself says (E15, E27), never from a colleague.
+        : MONEY_PAPER.test(`${subject} ${body}`) && (macro.length || html.length) && from.domain && !colleague ? fail(8, 'Speaks of money or papers, but the file is one that can run commands or show a login page')
+          : pass('No invoice lure'), () => locate([INVOICE, LEGAL, MONEY_PAPER].find((re) => re.test(`${subject} ${body}`)), [SUBJECT, BODY]));
 
   // What the message asks you to do, whoever sent it: a scam needs no link when it can get you to call, reply or pay.
   // Not softened for a company's own address: scammers send real PayPal invoices that carry their phone number.
@@ -418,7 +453,7 @@ function analyzeEmail(mail, how = {}) {
       return { ...fail(42, CALL_ASKED), both: true };
     }
     if (!callback.length || !CALLBACK_REASON.test(text)) return pass('No callback request');
-    if (!PHONE.test(text) && !(how.preview && /\bcall\b[^.!?]{0,32}\bsupport\b/i.test(text)
+    if (!PHONE.test(text) && !(/\bcall\b[^.!?]{0,32}\bsupport\b/i.test(first)
       && /\b(?:your computer|your pc|your device)\b/i.test(text) && /\b(infected|trojan|spyware)\b/i.test(text))) return pass('No callback number');
     // "Your computer is infected, call us": no real company or antivirus sends that, from any address.
     if (/\b(infected|virus|trojan|spyware|hacked)\b/i.test(text)) return fail(44, 'Says your computer is infected and asks you to phone a number: the tech-support scam');
@@ -447,6 +482,17 @@ function analyzeEmail(mail, how = {}) {
   add('E37', 'scam', 'No mailbox trouble that ends in giving away your login', wording(mailbox
     ? fail(38, mailbox === LOGIN_FORM ? 'Wants your username or password sent in a form or a reply: no real IT desk does' : 'Says your mail is held or your mailbox is being closed, so that you sign in through its link')
     : pass('None')), () => locate(mailbox, [BODY, SUBJECT]));
+  if (reader) {
+    const start = `${subject} ${body.slice(0, 300)}`.replace(/"[^"]*"|\u201c[^\u201d]*\u201d/g, ' ');
+    const about = OWN_MAILBOX.test(start) && DEPARTMENT.test(from.name) ? OWN_MAILBOX
+      : OWN_LOGIN.test(start) && allOf(nameWords) && IT_DEPARTMENT.test(from.name) ? OWN_LOGIN : null;
+    // A host writing about another address ("info@your-shop.com is almost full") does not mean this mailbox.
+    const another = [...start.matchAll(/@((?:[a-z0-9-]+\.)+[a-z]{2,24})/gi)].some((m) => ![siteOf(reader), siteOf(from.domain)].includes(siteOf(m[1].toLowerCase())));
+    const lure = stranger && about && !another && !NOTHING_WANTED.test(start) && (MAILBOX_WANTS.test(start) || MAILBOX_TROUBLE.test(start));
+    add('E38', 'scam', 'News about your mailbox comes from whoever runs it', lure
+      ? fail(38, `Writes about your own mailbox or login, but ${from.domain} is neither your email provider nor your own organisation`)
+      : pass(stranger ? 'Not about your mailbox' : 'From your own organisation or a known company'), () => [...locate(about, [SUBJECT, BODY]), ...inFrom(from.domain)]);
+  }
   add('E23', 'scam', 'Not an urgent favour with gift cards or a wire', FAVOR.test(text)
     ? fail(44, 'An urgent, private favour involving gift cards or a wire transfer: how impostors of a boss or colleague work') : pass('No favour request'), () => locate(FAVOR, [SUBJECT, BODY]));
   add('E25', 'scam', 'No toll or fine demanded from an unofficial address', (() => {
@@ -485,14 +531,24 @@ function analyzeEmail(mail, how = {}) {
   // A voicemail you can only hear through a link, which will be "deleted" soon: the sign-in page waiting behind it.
   // Office phone systems do email voicemail with a link, so the link alone is only noted.
   // One sent as a web page or an archive is no recording: those services attach a sound file.
-  const voicemail = VOICEMAIL.test(text) && (links.length || html.length || archived) && !fromOfficial;
-  add('E29', 'scam', 'Not a voicemail lure', voicemail
-    ? (html.length || archived ? fail(38, 'A voicemail sent as a web page or an archive: a real one is a sound file')
-      : /\b(deleted|expire[sd]?|removed)\b.{0,40}\b(\d+\s*(hours?|days?)|today|soon)\b/i.test(text) ? fail(30, 'A voicemail behind a link that will "expire": a sign-in page posing as a message') : warn(10, 'A voicemail you can only hear through a link'))
-    : !fromOfficial && VOICEMAIL.test(text) && VOICE_HURRY.test(text) && how.preview && from.domain ? fail(38, 'A voicemail that is gone within hours: a real one waits, this wants you to hurry to its link')
-    : !fromOfficial && VOICEMAIL.test(text) && VOICE_LOGIN.test(text) ? fail(38, 'A voicemail that wants your email login before you can hear it: a sign-in page posing as a message')
-    : (html.length || (archived && /\bfax\b/i.test(text))) && FAX.test(text) ? fail(38, 'A fax or scan sent as a web page or an archive: a real one is a PDF or a picture')
-      : pass('None'), () => locate(voicemail ? VOICEMAIL : FAX, [SUBJECT, BODY]));
+  // The strongest sign counts, strongest first. The link used to be looked at first, and hid the others in an opened mail.
+  const voicemail = !fromOfficial && (VOICEMAIL.test(text) || VOICEMAIL.test(from.name));
+  // "Message Centre" at a bakery's address, with a link to a third site: a phone system links to itself.
+  const elsewhere = from.domain && allOf(nameWords) && links.length > 0 && links.every((l) => {
+    const to = analyze(String(l.href || ''))?.registrable;
+    return to && to !== siteOf(from.domain) && to !== siteOf(reader || from.domain) && !popularSites().has(to);
+  });
+  const paper = FAX.test(text) || SCANNER.test(text) || /\bfax\b/i.test(text);
+  add('E29', 'scam', 'Not a voicemail lure',
+    voicemail && (html.length || archived) ? fail(38, 'A voicemail sent as a web page or an archive: a real one is a sound file')
+      : voicemail && from.domain && VOICE_HURRY.test(first) ? fail(38, 'A voicemail that is gone within hours: a real one waits, this wants you to hurry to its link')
+        // A school's transcript behind the student's own sign-in is no voicemail.
+        : voicemail && VOICE_LOGIN.test(text) && VOICEMAIL.test(`${from.name} ${text}`.replace(/\btranscripts?\b/gi, ' ')) ? fail(38, 'A voicemail that wants your email login before you can hear it: a sign-in page posing as a message')
+          : voicemail && elsewhere ? fail(38, `A voicemail from "${from.name}", which names nobody, with a link to neither its own site nor yours`)
+            : voicemail && links.length && /\b(deleted|expire[sd]?|removed)\b.{0,40}\b(\d+\s*(hours?|days?)|today|soon)\b/i.test(text) ? fail(30, 'A voicemail behind a link that will "expire": a sign-in page posing as a message')
+              : (html.length && paper) || (archived && (SCANNER.test(text) || (/\bfax\b/i.test(text) && FAX.test(text)))) ? fail(38, 'A fax or scan sent as a web page or an archive: a real one is a PDF or a picture')
+                : voicemail && links.length ? warn(10, 'A voicemail you can only hear through a link')
+                  : pass('None'), () => { const at = locate(voicemail ? VOICEMAIL : FAX.test(text) ? FAX : SCANNER.test(text) ? SCANNER : /\bfax\b/i, [SUBJECT, BODY]); return at.length ? at : inFrom(from.name, true); });
 
   // Only the opening is read: in a long mail the parts could come from anywhere. What stands in quotes is someone else's.
   // Yellow, never more by itself: it fills up what the wording rules above noted to just over the line, not on top of it.
@@ -515,7 +571,7 @@ function analyzeEmail(mail, how = {}) {
   add('E35', 'scam', 'No demand that real companies never make', wording(threat ? fail(Math.max(6, 38 - noted), threat[1]) : pass('None')), () => (threat[0] === SECRET_ASK ? requestSpan(SECRET_ASK, [SUBJECT, BODY], DENIAL) : locate(threat[0], [SUBJECT, BODY])));
 
   const stitched = senderUrl && /-/.test(senderUrl.sld) && !senderBrand.official ? [...hostWords(senderUrl.sld)] : [];
-  const nameless = stitched.length >= 3 && allOf(stitched) && allOf(from.name.toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean)) && !popularSites().has(senderUrl.registrable);
+  const nameless = stitched.length >= 3 && allOf(stitched) && allOf(nameWords) && !popularSites().has(senderUrl.registrable);
   add('E18', 'scam', 'Sender domain is not freshly invented',
     nameless ? fail(38, `"${from.name}" at ${from.domain} names no company or person: only what the message is about`)
       : stitched.length >= 3

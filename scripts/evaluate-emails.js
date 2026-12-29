@@ -3,6 +3,13 @@
  * Email accuracy check.
  *
  *   node scripts/evaluate-emails.js
+ *   node scripts/evaluate-emails.js --set <file.json>    (or MAIL_SET=<file.json>) only that set, results per kind
+ *   node scripts/evaluate-emails.js --set practice       the same with the practice mails below, to rehearse it
+ *
+ * A set is { "scam": [...], "legit": [...] }, each mail { name, kind, from, to, subject, preview, body, links,
+ * attachments }: "to" is the reader's own address, "preview" what the list shows after the subject, "links" addresses or
+ * { href, text }. A row is given the preview and never the body or the links; an opened mail the body and the links.
+ * Only names are printed, so a set nobody has seen stays unseen.
  *
  * Scans every email in evaluate-emails.json as the full message, a Gmail-style
  * preview with a sender address (twice: with the names of its files, as Gmail's list shows them in its default and
@@ -13,7 +20,9 @@
  * scams that words alone give away. They run where no address is needed, and every mail is also read as a text.
  * honestTexts and scamTexts are short texts as people get them, from a number nobody saved, judged as Check my texts
  * does it: the words, then the addresses in them.
- * Reports false alarms on ordinary mail and missed scams.
+ * "Reader known" is the same with the domain of the mailbox the mail is in, as the companion reads it from the page:
+ * each mail once in a gmail.com mailbox and once in a company's, and mails of ownOrganisation in the sender's own.
+ * Reports false alarms on ordinary mail and missed scams, and every mail marked in the list but not once opened.
  * Research is off, so nothing is fetched. Uses a throwaway database.
  */
 const path = require('path');
@@ -38,16 +47,80 @@ const previewBody = (body) => body.replace(/https?:\/\/\S+/g, '').replace(/\s+/g
 const failing = (v) => v.checklist.items.filter((c) => c.status === 'fail' || c.status === 'warn')
   .map((c) => `      ${c.id} ${c.status} ${c.points}: ${c.detail}`).join('\n');
 
+const SET = process.argv.includes('--set') ? process.argv[process.argv.indexOf('--set') + 1] : process.env.MAIL_SET;
+
+/** The practice mails with the fields of a set: an address of the reader's own, and what the list shows of each. */
+function practiceSet() {
+  const own = new Set(CORPUS.ownOrganisation);
+  const as = (kind, list) => list.map((m, i) => ({ name: m.name, kind, from: m.from, subject: m.subject, body: m.body, attachments: m.attachments || [],
+    to: 'reader@' + (own.has(m.name) ? address(m.from).split('@').pop() : i % 2 ? 'gmail.com' : 'hollis-and-pike.example'),
+    preview: previewBody(m.body), links: m.body.match(/https?:\/\/[^\s<>"')]+/g) || [] }));
+  return { scam: [...as('first', CORPUS.freshRowScams), ...as('second', CORPUS.practiceScams), ...as('third', CORPUS.unseenRowScams)],
+    legit: [...as('first', CORPUS.freshRowHonest), ...as('second', CORPUS.practiceHonest), ...as('third', CORPUS.unseenRowHonest)] };
+}
+
+async function runSet(engine) {
+  const set = SET === 'practice' ? practiceSet() : JSON.parse(fs.readFileSync(SET, 'utf8').replace(/^\uFEFF/, ''));
+  // A field left out would quietly test less than the page shows.
+  for (const list of ['scam', 'legit']) {
+    if (!Array.isArray(set[list]) || !set[list].length) throw new Error(`The set has no "${list}" list`);
+    set[list].forEach((m, i) => {
+      for (const k of ['name', 'kind', 'from', 'to', 'subject', 'preview', 'body']) if (typeof m[k] !== 'string') throw new Error(`${list} mail ${i + 1}: "${k}" is missing or no text`);
+      for (const k of ['links', 'attachments']) if (m[k] !== undefined && !Array.isArray(m[k])) throw new Error(`${list} mail ${i + 1}: "${k}" is no list`);
+      if (!/@/.test(m.to)) throw new Error(`${list} mail ${i + 1}: "to" is no address`);
+    });
+  }
+  const base = { research: false, mode: 'live', detail: 'compact' };
+  const links = (m) => (m.links || []).map((l) => (typeof l === 'string' ? { href: l, text: '' } : { href: String(l.href || ''), text: String(l.text || '') }));
+  // As extension/src/content/mail.js sends it: the domain of the reader's address, never the address.
+  const seen = (m, reader = address(m.to).split('@').pop()) => ({ fromName: address(m.from) === m.from ? '' : displayName(m.from), fromAddress: address(m.from), subject: m.subject, reader });
+  const row = (m, more) => engine.scanEmail({ ...seen(m), body: m.preview, links: [], attachments: m.attachments || [], ...more }, { ...base, preview: true });
+  const opened = (m, more) => engine.scanEmail({ ...seen(m), body: m.body.slice(0, 6000), links: links(m), attachments: m.attachments || [], ...more }, base);
+  const views = {
+    'list (Gmail and Outlook, companion)': row,
+    'list, file names not shown': (m) => row(m, { attachments: [] }),
+    'list, reader not known': (m) => row(m, { reader: '' }),
+    opened,
+    'opened, reader not known': (m) => opened(m, { reader: '' }),
+    'list as the Windows app reads it (no address)': (m) => engine.scanEmail({ fromName: displayName(m.from), subject: m.subject, body: m.preview }, { ...base, preview: true })
+  };
+  const marks = {};
+  for (const [view, scan] of Object.entries(views)) {
+    marks[view] = {};
+    console.log(`\n=== ${view} ===`);
+    for (const list of ['scam', 'legit']) {
+      const kinds = new Map(), wrong = [], colours = {};
+      marks[view][list] = [];
+      for (const m of set[list]) {
+        const { badge } = (await scan(m)).overall;
+        const k = kinds.get(m.kind) || { all: 0, marked: 0 };
+        k.all++;
+        if (badge) { k.marked++; colours[badge] = (colours[badge] || 0) + 1; }
+        kinds.set(m.kind, k);
+        marks[view][list].push(Boolean(badge));
+        if (Boolean(badge) !== (list === 'scam')) wrong.push(badge ? `${m.name} [${badge}]` : m.name);
+      }
+      const n = marks[view][list].filter(Boolean).length;
+      console.log(`${list === 'scam' ? 'Scams' : 'Honest mails'} marked: ${n}/${set[list].length}  ${JSON.stringify(colours)}`);
+      for (const [kind, k] of kinds) console.log(`    ${kind}: ${k.marked}/${k.all}`);
+      console.log(`  ${list === 'scam' ? 'missed' : 'FALSE ALARMS'}: ${wrong.join(', ') || 'none'}`);
+    }
+  }
+  const [list, open] = [marks['list (Gmail and Outlook, companion)'], marks.opened];
+  for (const l of ['scam', 'legit']) console.log(`\n${l}: marked in the list, not once opened: ${set[l].filter((m, i) => list[l][i] && !open[l][i]).map((m) => m.name).join(', ') || 'none'}`);
+}
+
 async function main() {
   require('../server/seed').run({ quiet: true });
   const engine = require('../server/lib/scan/engine');
+  if (SET) return runSet(engine);
   const { mailFromRow } = require('../desktop/src/watch.js')._test;
   const base = { research: false, mode: 'live', detail: 'compact' };
 
   const modes = {
-    full: (m) => engine.scanEmail({ from: m.from, replyTo: m.replyTo, subject: m.subject, body: m.body, attachments: m.attachments }, base),
+    full: (m) => engine.scanEmail({ from: m.from, replyTo: m.replyTo, subject: m.subject, body: m.body, attachments: m.attachments, reader: m.reader }, base),
     unaddressed: (m) => engine.scanEmail({ fromName: displayName(m.from), subject: m.subject, body: m.body, attachments: m.attachments }, base),
-    gmail: (m) => engine.scanEmail({ fromName: displayName(m.from), fromAddress: address(m.from), subject: m.subject, body: previewBody(m.body), attachments: m.attachments }, { ...base, preview: true }),
+    gmail: (m) => engine.scanEmail({ fromName: displayName(m.from), fromAddress: address(m.from), subject: m.subject, body: previewBody(m.body), attachments: m.attachments, reader: m.reader }, { ...base, preview: true }),
     'gmail, file names not shown': (m) => modes.gmail({ ...m, attachments: [] }),
     preview: (m) => engine.scanEmail({ fromName: displayName(m.from), subject: m.subject, body: previewBody(m.body) }, { ...base, preview: true }),
     row: (m) => engine.scanEmail(mailFromRow(`${displayName(m.from)} ${m.subject} - ${previewBody(m.body)} 9:14`), { ...base, preview: true })
@@ -83,22 +156,45 @@ async function main() {
     console.log(`${title} rows warned: ${warned.length}/${list.length}  ${warned.join(', ')}`);
   }
 
-  // Rows with an address, written by someone who had not seen the rules, after they were frozen (45ff0ec): 18 and 3 of 30; since
-  // then practice. The unseen ones came after a2386d2: 13 and 2 of 30, which is how well it does on wording it never saw.
-  for (const [title, list] of [['Practice scam', CORPUS.freshRowScams], ['Practice honest', CORPUS.freshRowHonest], ['Unseen scam', CORPUS.unseenRowScams], ['Unseen honest', CORPUS.unseenRowHonest]]) {
-    for (const mode of ['gmail', 'gmail, file names not shown']) {
-      const marked = [];
-      for (const m of list) if ((await modes[mode](m)).overall.badge) marked.push(m.name);
-      console.log(`${title} rows, ${mode}, marked: ${marked.length}/${list.length}  ${marked.join(', ')}`);
+  // Rows with an address, all practice by now. First measured unseen: the first set 18 and 3 of 30 (45ff0ec), the third 13 and
+  // 2 of 30 (a2386d2). The figures here say nothing about mail the rules never saw.
+  const own = new Set(CORPUS.ownOrganisation);
+  const at = (reader) => (m) => ({ ...m, reader: reader && (own.has(m.name) ? address(m.from) : reader) });
+  const READERS = [['', ''], [', reader at gmail.com', 'gmail.com'], [', reader at a company', 'hollis-and-pike.example']];
+  const sets = [['First scam', CORPUS.freshRowScams], ['First honest', CORPUS.freshRowHonest], ['Second scam', CORPUS.practiceScams], ['Second honest', CORPUS.practiceHonest],
+    ['Third scam', CORPUS.unseenRowScams], ['Third honest', CORPUS.unseenRowHonest]];
+  for (const [title, list] of sets) {
+    for (const mode of ['gmail', 'gmail, file names not shown', 'full']) {
+      for (const [who, reader] of READERS) {
+        const hit = [], not = [];
+        for (const m of list.map(at(reader))) { const { badge } = (await modes[mode](m)).overall; (badge ? hit : not).push(badge ? `${m.name} [${badge}]` : m.name); }
+        const scam = /scam/.test(title);
+        console.log(`${title} set, ${mode}${who}, marked: ${hit.length}/${list.length}  ${scam ? 'not: ' + not.join(', ') : hit.join(', ')}`);
+      }
+    }
+  }
+  // The same for the mails below, and what opening a mail takes away.
+  for (const [title, list] of [...sets, ['Legit', CORPUS.legit], ['Scam', CORPUS.scam]]) {
+    for (const [who, reader] of READERS) {
+      const lost = [];
+      let row = 0, open = 0;
+      for (const m of list.map(at(reader))) {
+        const a = (await modes.gmail(m)).overall.badge, b = (await modes.full(m)).overall.badge;
+        if (a) row++;
+        if (b) open++;
+        if (a && !b) lost.push(m.name);
+      }
+      console.log(`${title}${who}: marked in the list ${row}, opened ${open}, of ${list.length}; LOST ONCE OPENED ${lost.length} ${lost.join(', ')}`);
     }
   }
 
   // The same for the safe account rule (E36): the unseen ones came after a2386d2 (4 and 0 of 20), the rest is practice.
   for (const [title, list] of [['Safe account scams', CORPUS.freshSafeAccountScams], ['Honest warnings about them', CORPUS.freshSafeAccountWarnings],
+    ['Practice safe account scams', CORPUS.safeScams], ['Practice honest bank messages', CORPUS.safeHonest],
     ['Unseen safe account scams', CORPUS.unseenSafeScams], ['Unseen honest bank messages', CORPUS.unseenSafeHonest]]) {
-    let n = 0;
-    for (const text of list) if ((await checked(text)).overall.badge) n++;
-    console.log(`${title}, marked: ${n}/${list.length}`);
+    const hit = [];
+    for (const text of list) if ((await checked(text)).overall.badge) hit.push(text);
+    console.log(`${title}, marked: ${hit.length}/${list.length}${/scam accounts?|scams$/.test(title) ? '' : hit.map((t) => `\n    ${t}`).join('')}`);
   }
 
   for (const [mode, scan] of Object.entries(modes)) {

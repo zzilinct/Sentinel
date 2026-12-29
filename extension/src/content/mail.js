@@ -4,7 +4,7 @@
  * Marks inbox rows and open messages in Gmail and Outlook on the web with the
  * scam, virus and malware masks. Only what the mail client already shows is
  * sent for checking - sender, subject, a text excerpt, links and attachment
- * names - and nothing is stored.
+ * names, and the domain of the mailbox itself - and nothing is stored.
  */
 (() => {
   'use strict';
@@ -108,6 +108,23 @@
       links.push({ href: href.slice(0, 2048), text: text(a).slice(0, 200) });
     }
     return { links, linksTruncated };
+  }
+
+  /**
+   * The domain of the mailbox this page shows ("gmail.com", "your-school.edu"), never the name before the @: news about
+   * your mailbox is honest only from whoever runs it. Read from what Gmail and Outlook themselves show about the account,
+   * never from a message or a row. More than one, or none: '' and nothing is judged by it.
+   */
+  function readerDomain() {
+    const last = (s) => ([...String(s || '').matchAll(/[^\s@<>()"]+@((?:[a-z0-9-]+\.)+[a-z]{2,24})(?![\w@.-])/gi)].pop() || [])[1] || '';
+    const page = (what) => [...document.querySelectorAll(what)].filter((el) => !el.closest(`.a3s, [aria-label="Message body"], [role="document"], ${ROWS}`));
+    const found = isGmail
+      ? page('a[href^="https://accounts.google.com/SignOutOptions"][aria-label]').map((el) => last(el.getAttribute('aria-label')))
+      : page('#mectrl_currentAccount_secondary, #mectrl_currentAccount_primary, [role="tree"] [aria-level="1"][title*="@"]').map((el) => last(el.getAttribute('title') || text(el)));
+    // Gmail ends the page's title with the account: "Inbox (3) - you@gmail.com - Gmail". A subject stands before it.
+    if (isGmail && !found.some(Boolean)) found.push(last((/ - (\S+@\S+) - [^@]*$/.exec(document.title || '') || [])[1]));
+    const domains = new Set(found.filter(Boolean).map((d) => d.toLowerCase()));
+    return domains.size === 1 ? [...domains][0] : '';
   }
 
   /* ------------------------------------------------------------ gmail */
@@ -600,7 +617,11 @@
         }
       }
       const items = [...active.values()];
-      for (const item of items) item.tag = tagOf(bounded(item));
+      const reader = readerDomain();
+      for (const item of items) {
+        if (reader) item.email.reader = reader;
+        item.tag = tagOf(bounded(item));
+      }
       const pending = new Map();
       const again = relay;
       relay = false;
