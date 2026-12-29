@@ -1852,5 +1852,249 @@
       "name": "Wrong number",
       "text": "Hello, is this Jessica?"
     }
+  ],
+  "freshScam": [
+    {
+      "name": "Fresh bank review",
+      "from": "Citibank Online",
+      "subject": "Account review",
+      "body": "We could not verify recent activity. Confirm your information within 24 hours or your account will be permanently closed."
+    },
+    {
+      "name": "Fresh bank token",
+      "from": "Barclays Secure",
+      "subject": "Your security token expired",
+      "body": "Your online access is disabled. Validate your online banking details to continue."
+    },
+    {
+      "name": "Fresh mail storage",
+      "from": "Outlook Team",
+      "subject": "Storage alert",
+      "body": "Your mailbox is over its limit. Validate your email password to avoid your mailbox being closed."
+    },
+    {
+      "name": "Fresh streaming",
+      "from": "Disney Plus",
+      "subject": "Membership problem",
+      "body": "We could not collect your last payment. Your account will be closed tonight if you do not renew here."
+    },
+    {
+      "name": "Fresh IRS",
+      "from": "IRS Refunds",
+      "subject": "Your 2026 refund",
+      "body": "Our records show a tax refund of $964.10 in your name. Complete the form to receive it."
+    },
+    {
+      "name": "Fresh HMRC",
+      "from": "HMRC",
+      "subject": "Outstanding rebate",
+      "body": "You have an unclaimed rebate of £276.40. Enter your details to get it."
+    },
+    {
+      "name": "Fresh parcel UPS",
+      "from": "UPS Delivery",
+      "subject": "Parcel could not be delivered",
+      "body": "The house number is missing. Update your address and pay $0.99 so we can deliver tomorrow."
+    },
+    {
+      "name": "Fresh parcel DHL",
+      "from": "DHL Service",
+      "subject": "Your parcel is waiting",
+      "body": "Your parcel is at our depot. Pay the release fee of $2.15 today or it goes back."
+    },
+    {
+      "name": "Fresh power",
+      "from": "City Power",
+      "subject": "Disconnection order",
+      "body": "Your electricity will be disconnected in 45 minutes because of an unpaid bill. Call our payment line now."
+    },
+    {
+      "name": "Fresh water",
+      "from": "Water Services",
+      "subject": "Shut-off crew assigned",
+      "body": "Your account is overdue. Our crew arrives in one hour unless you pay by phone."
+    },
+    {
+      "name": "Fresh crypto",
+      "from": "Exchange Security",
+      "subject": "Withdrawal started",
+      "body": "A withdrawal of 1.2 ETH is in progress. Cancel it by confirming your recovery phrase."
+    },
+    {
+      "name": "Fresh social",
+      "from": "Facebook Security",
+      "subject": "Your account was reported",
+      "body": "Many people reported you. Confirm your account within 12 hours or your account will be deleted."
+    },
+    {
+      "name": "Fresh HR",
+      "from": "HR Department",
+      "subject": "Salary change",
+      "body": "Your new salary letter is ready. Sign in with your email to read it before Friday."
+    },
+    {
+      "name": "Fresh invoice",
+      "from": "Accounts Payable",
+      "subject": "Overdue balance",
+      "body": "Our bank details have changed. Please send this month's payment to the new account."
+    },
+    {
+      "name": "Fresh antivirus",
+      "from": "McAfee Billing",
+      "subject": "Renewal confirmed",
+      "body": "Your plan renewed for $389.00. If you did not want this, call 1-800-555-0162 to cancel."
+    },
+    {
+      "name": "Fresh prize",
+      "from": "Costco Rewards",
+      "subject": "You were chosen",
+      "body": "You are our winner this week. Pay $1.95 shipping to receive your new television."
+    },
+    {
+      "name": "Fresh boss",
+      "from": "The Director",
+      "subject": "Quick favour",
+      "body": "Are you free? I need you to buy gift cards for a client today and send me the codes."
+    },
+    {
+      "name": "Fresh Apple",
+      "from": "Apple ID",
+      "subject": "Purchase on your account",
+      "body": "Your Apple ID bought an iPhone in another city. Verify your account to cancel the order."
+    },
+    {
+      "name": "Fresh court",
+      "from": "County Court",
+      "subject": "Notice to appear",
+      "body": "You did not appear as a juror. Settle the fine today to avoid arrest."
+    },
+    {
+      "name": "Fresh dropbox",
+      "from": "Dropbox",
+      "subject": "You have 1 secure file",
+      "body": "A secure document was sent to you. Enter your email and password to open it."
+    }
+  ],
+  "freshHonest": [
+    {
+      "name": "Honest dentist",
+      "from": "Willow Dental",
+      "subject": "Please confirm your details",
+      "body": "We are updating our records before your visit. Confirm your details at the desk or by phone."
+    },
+    {
+      "name": "Honest bank app",
+      "from": "Regions Bank",
+      "subject": "Sign-in changes",
+      "body": "From Monday you will verify your identity with the app when you sign in on a new computer."
+    },
+    {
+      "name": "Honest insurer",
+      "from": "Harborview Insurance",
+      "subject": "Claim update",
+      "body": "We need two photos to finish your claim. Please send them within 48 hours or your claim will be closed."
+    },
+    {
+      "name": "Honest hotel",
+      "from": "Hotel Marlow",
+      "subject": "Your booking",
+      "body": "Your card could not be charged. Update your card within 24 hours or your reservation will be released."
+    },
+    {
+      "name": "Honest club",
+      "from": "Riverside Tennis",
+      "subject": "Membership ends",
+      "body": "Your membership will be closed on Sunday. Update your payment if you want to stay with us."
+    },
+    {
+      "name": "Honest parcel locker",
+      "from": "Evri",
+      "subject": "We need your flat number",
+      "body": "Your parcel is at the depot. Correct your address in the app and we will deliver tomorrow."
+    },
+    {
+      "name": "Honest UPS duty",
+      "from": "UPS",
+      "subject": "Import charges",
+      "body": "Pay the import charges of $18.20 before delivery, online or to your driver."
+    },
+    {
+      "name": "Honest tax app",
+      "from": "FileRight",
+      "subject": "Your return was accepted",
+      "body": "The IRS accepted your return. Your tax refund of $640.00 should arrive in about three weeks."
+    },
+    {
+      "name": "Honest IRS",
+      "from": "IRS",
+      "subject": "Your payment plan",
+      "body": "Your monthly payment of $85.00 was received. You do not need to do anything."
+    },
+    {
+      "name": "Honest landlord",
+      "from": "Building office",
+      "subject": "Hot water",
+      "body": "Hot water will be cut off in 3 hours while the boiler is serviced. It should be back by five."
+    },
+    {
+      "name": "Honest prepaid power",
+      "from": "Lakeside Power",
+      "subject": "Prepaid balance is low",
+      "body": "Your prepaid balance will run out tomorrow. Add money in the app to keep the lights on."
+    },
+    {
+      "name": "Honest IT",
+      "from": "Service Desk",
+      "subject": "Laptop swap",
+      "body": "After you get the new laptop, sign in once with your old password. Accounts stay locked until then."
+    },
+    {
+      "name": "Honest IT portal",
+      "from": "Hillcrest University IT",
+      "subject": "Unused accounts",
+      "body": "Student accounts will be closed in June. Save your files before then."
+    },
+    {
+      "name": "Honest game",
+      "from": "Starfall",
+      "subject": "Character transfer",
+      "body": "Your account was locked during the transfer. It is open again, thank you for waiting."
+    },
+    {
+      "name": "Honest shop",
+      "from": "Loom & Thread",
+      "subject": "Almost yours",
+      "body": "We are holding your order. Confirm your delivery address and pay the balance when you are ready."
+    },
+    {
+      "name": "Honest charity",
+      "from": "Harbor Food Bank",
+      "subject": "Gift cards needed",
+      "body": "We collect grocery gift cards for families this week. Drop them at the front desk."
+    },
+    {
+      "name": "Honest family",
+      "from": "Mum",
+      "subject": "power",
+      "body": "power went off again, they said back in 2 hours. have you paid the bill for the flat?"
+    },
+    {
+      "name": "Honest teacher",
+      "from": "Mr Hale",
+      "subject": "Online safety week",
+      "body": "This week the class learns how to spot messages that ask for a password. Ask them about it."
+    },
+    {
+      "name": "Honest forum",
+      "from": "Birdwatch Forum",
+      "subject": "Please confirm your account",
+      "body": "Confirm your account within 24 hours or your account will be deleted and you will have to register again."
+    },
+    {
+      "name": "Honest carrier shop",
+      "from": "Post Office Travel",
+      "subject": "Your travel card",
+      "body": "Your new travel card is in the post. Activate it in the app when it arrives."
+    }
   ]
 }

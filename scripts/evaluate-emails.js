@@ -74,6 +74,13 @@ async function main() {
     console.log(`${title} short texts warned: ${warned.length}/${list.length}  ${warned.join(', ')}\n  quiet: ${quiet.join(', ')}`);
   }
 
+  // Written after E35 was frozen (5b5a16d), so they say how it does on mail it was not made for. Do not tune to them.
+  for (const [title, list] of [['Fresh honest', CORPUS.freshHonest], ['Fresh scam', CORPUS.freshScam]]) {
+    const warned = [];
+    for (const m of list) if ((await modes.row(m)).overall.badge) warned.push(m.name);
+    console.log(`${title} rows warned: ${warned.length}/${list.length}  ${warned.join(', ')}`);
+  }
+
   for (const [mode, scan] of Object.entries(modes)) {
     const alarms = [];
     for (const m of CORPUS.legit) {
