@@ -656,12 +656,15 @@ test('a Firefox inbox is placed by one read with nothing drawn meanwhile and the
     Read 'drawn meanwhile' -751 -751 $true $false 0
     Read 'torn' -751 -751 $false $true 0
     Read 'moved in it' -751 -751 $false $false 4
+    $private = [Reflection.BindingFlags]'NonPublic,Static'
+    [Glide].GetField('lost', $private).SetValue($null, $true); Read 'lost' -751 -751 $false $false 0; [Glide].GetField('lost', $private).SetValue($null, $false)
+    [Glide].GetField('unsureAt', $private).SetValue($null, 5); Read 'jumped' -751 -751 $false $false 0; [Glide].GetField('unsureAt', $private).SetValue($null, 0)
     $fname = 'msedge'
     Read 'Edge' -751 -751 $false $false 0
     $script:resting = $true
     Read 'at rest' $null $null $false $false 0`);
   assert.deepEqual(out, ['stood [-900] True True', 'the page was busy [] False True', 'three px off [] False True', 'went on in it [] False True', 'no word of the list [] False True', 'drawn meanwhile [] False True',
-    'torn [] False True', 'moved in it [] False True', 'Edge [] False True', 'at rest [-900] True False']);
+    'torn [] False True', 'moved in it [] False True', 'lost [] False True', 'jumped [] False True', 'Edge [] False True', 'at rest [-900] True False']);
 });
 
 test('in Firefox the word of the browser settles a results page the pixels have lost, once both have stood', WINDOWS, () => {
@@ -703,11 +706,12 @@ test('a Firefox inbox that stands elsewhere than was counted has no marks until 
     [Glide]::Drawn = [Environment]::TickCount; Told -729; "met on the way $([Glide]::Unsure)"
     [Glide]::Drawn = [Environment]::TickCount - 100; Told -729; "agree $([Glide]::Unsure)"
     Doubted -684; "just said $([Glide]::Unsure)"; Told -684; [Glide]::Right(-684); "read $([Glide]::Unsure)"
+    Told -500; [Glide]::NewPage($true); "another page $([Glide]::Unsure)"
     $url = 'x/search'; Told -100; "results $([Glide]::Unsure)"
     $url = 'mail'; $fname = 'msedge'; Told -100; "Edge $([Glide]::Unsure)"`);
-  assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['moving False', 'near False', 'stands elsewhere True', 'met on the way True', 'agree False', 'just said False', 'read False', 'results False', 'Edge False']);
+  assert.deepEqual(out.filter((l) => !l.startsWith('{')), ['moving False', 'near False', 'stands elsewhere True', 'met on the way True', 'agree False', 'just said False', 'read False', 'another page False', 'results False', 'Edge False']);
   const said = out.filter((l) => l.startsWith('{')).map((l) => JSON.parse(l));
-  assert.deepEqual(said.map((s) => (s.px ? ['lone', s.px.lone] : ['sure', s.shift.sure, s.shift.p])), [['lone', 1], ['sure', 1, -729], ['lone', 1]], 'told once each: away, back in place, away');
+  assert.deepEqual(said.map((s) => (s.px ? ['lone', s.px.lone] : ['sure', s.shift.sure, s.shift.p])), [['lone', 1], ['sure', 1, -729], ['lone', 1], ['lone', 1]], 'told once each: away, back in place, away, away');
   assert.match(script, /Doubted \(\$readP \+ \$dy\)/); assert.match(script, /Doubted \(\$deepAt \+ \$deep - \$deepWas\)/);
 });
 
