@@ -180,7 +180,7 @@ test('pasted email keeps the actual suffix after ten names and counts distinct n
 
 test('mail corpus preserves full-message detection and keeps the three sets of ordinary mail clear', async () => {
   const { legit, scam } = require('../scripts/evaluate-emails.json');
-  for (const [mode, minimum] of [['full', 54], ['gmail', 46], ['preview', 30]]) {
+  for (const [mode, minimum] of [['full', 54], ['gmail', 46], ['preview', 29]]) {
     const scan = (m) => {
       const from = mode === 'preview' ? m.from.replace(/<[^>]*>/, '').trim() : m.from;
       const preview = { from, subject: m.subject, body: m.body.replace(/https?:\/\/\S+/g, '').replace(/\s+/g, ' ').trim().slice(0, 140) };

@@ -50,6 +50,8 @@ test('an ordinary message with a phone number is not a scam, and the number is o
 test('a phone number in a message that looks like a scam: do not call it', () => {
   const r = judge('Your Norton subscription renewed for $399.99. If you did not authorize this charge call 1-888-555-0123 to cancel', []);
   assert.equal(r.level, 'danger');
+  assert.equal(r.title, 'Check with the company first', 'a real renewal reads the same');
+  assert.doesNotMatch(JSON.stringify(r), /looks like a scam|is likely part of it/);
   assert.equal(r.findings.find((f) => f.kind === 'phone').level, 'warn');
 });
 

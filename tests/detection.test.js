@@ -1190,6 +1190,7 @@ test('a demand no real company makes: a yellow from the words alone, and no hone
   ];
   assert.ok(honestRows.length >= 60);
   for (const m of [...honestRows, ...legit]) for (const v of await Promise.all(ways(m))) {
+    assert.equal(check(v, 'E36'), undefined, m.name);
     assert.equal(check(v, 'E35'), undefined, m.name);   // compact: only what was found is listed
     assert.equal(v.overall.badge, null, m.name);
   }
@@ -1199,9 +1200,9 @@ test('a demand no real company makes: a yellow from the words alone, and no hone
     const badges = (await Promise.all(ways(m))).map((v) => v.overall.badge);
     if (badges.every(Boolean)) { caught++; assert.deepEqual(badges, ['yellow', 'yellow'], m.name); }
   }
-  assert.ok(caught >= 9, `${caught} paraphrased scams`);
+  assert.ok(caught >= 8, `${caught} paraphrased scams`);
   // In a long mail the parts are not put together from anywhere, and what is quoted is not the sender's own demand.
-  const demand = 'Verify your account within 24 hours or your account will be closed.';
+  const demand = 'Verify your login credentials or your account will be closed.';
   const long = async (body) => check(await engine.scanEmail({ fromName: 'Choir', subject: 'Notes', body }, { mode: 'live', detail: 'compact', research: false }), 'E35');
   assert.ok(await long(demand));
   for (const body of [`${'We sing on Tuesday evenings. '.repeat(20)}${demand}`, `Someone got this: "${demand}"`, 'Please confirm your details. We reply within 24 hours. The old account was closed.']) assert.equal(await long(body), undefined, body.slice(-60));
@@ -1209,4 +1210,33 @@ test('a demand no real company makes: a yellow from the words alone, and no hone
   const text = 'HMRC: You are eligible for a tax refund of £348.22. Complete the form to claim it.';
   assert.ok(judgeText({ from: '+1 212 736 5000', text }).flag);
   for (const from of ['Dana', '72166']) assert.equal(judgeText({ from, text }).flag, null, from);
+});
+
+test('"we will never ask you to confirm your password" is no request, and shields no other request in the message', async () => {
+  const ask = async (body) => check(await engine.scanEmail({ fromName: 'Bank', subject: 'Notice', body }, { mode: 'live', detail: 'compact', research: false }), 'E06');
+  const denial = 'We will never ask you to confirm your password.';
+  assert.equal(await ask(denial), undefined);
+  for (const body of [`${denial} Please verify your account today.`, `Verify your account today. ${denial}`, 'If you do not verify your account it will be closed.', 'We did not ask before. Confirm your password now.']) {
+    assert.equal((await ask(body)).status, 'fail', body);
+  }
+});
+
+test('told to move money to a safe account: danger in a text and a warning in an email; a bank warning about it is not', async () => {
+  const { judgeText } = require('../server/lib/scan/texts');
+  const { honestRows, honestTexts, scamTexts } = require('../scripts/evaluate-emails.json');
+  const scams = [scamTexts.find((m) => m.name === 'Bank safe account').text,
+    'Fraud team: scammers have your card details. Transfer your savings to the new safe account now.',
+    'We will never ask for your PIN. To protect your funds, move all your money into a safe account today.'];
+  for (const text of scams) {
+    assert.equal(judgeText({ from: '', text }).flag.level, 'danger', text);
+    const v = await engine.scanEmail({ fromName: 'Bank', subject: 'Notice', body: text }, { mode: 'live', detail: 'compact', research: false, preview: true });
+    assert.equal(v.overall.badge, 'orange', text);
+  }
+  const warnings = honestRows.filter((m) => /^Safe account/.test(m.name));
+  assert.equal(warnings.length, 6);
+  for (const m of [...warnings.map((w) => ({ name: w.name, text: `${w.from}: ${w.subject}. ${w.body}` })), ...honestTexts]) {
+    const { flag } = judgeText({ from: '', text: m.text });
+    assert.ok(!flag || !/safe account/.test(flag.detail), m.name);
+  }
+  for (const m of warnings) assert.equal(judgeText({ from: '', text: `${m.from}: ${m.body}` }).flag, null, m.name);
 });

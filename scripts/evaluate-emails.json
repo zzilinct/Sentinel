@@ -1577,6 +1577,42 @@
       "from": "PageNest",
       "subject": "Your page will be deleted",
       "body": "Your trial page will be deleted in 24 hours. To keep it, update your billing details and pick a plan."
+    },
+    {
+      "name": "Safe account, never ask",
+      "from": "Barclays",
+      "subject": "How to stay safe",
+      "body": "We will never ask you to move money to a safe account. If someone does, hang up and call the number on your card."
+    },
+    {
+      "name": "Safe account, police",
+      "from": "Nationwide",
+      "subject": "Fraud warning",
+      "body": "The police or your bank will not call and tell you to transfer your savings to a safe account. That is always a scam."
+    },
+    {
+      "name": "Safe account, if told",
+      "from": "Lloyds Bank",
+      "subject": "Protect your money",
+      "body": "If a caller tells you to move your money to a \"safe account\", it is a scam. End the call."
+    },
+    {
+      "name": "Safe account, criminals",
+      "from": "Monzo",
+      "subject": "A trick to watch for",
+      "body": "Criminals pretend to be us and ask people to send money to a new safe account. We would never do that."
+    },
+    {
+      "name": "Safe account, advice",
+      "from": "Citizens Advice",
+      "subject": "Bank call scams",
+      "body": "Never move money to a safe account because of a phone call. Wait five minutes and ring your bank."
+    },
+    {
+      "name": "Safe account, you are asked",
+      "from": "Santander",
+      "subject": "Before you pay",
+      "body": "Are you being asked to transfer money to a safe account? Stop. This is fraud."
     }
   ],
   "scamRows": [

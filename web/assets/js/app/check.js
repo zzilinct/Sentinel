@@ -763,7 +763,7 @@
     E03: ['Replies go elsewhere', 'If you press Reply, your answer goes to a different address than the one this came from.'],
     E04: ['Company on a free mailbox', 'A company or office writing from a free mailbox anyone can open. Real ones write from their own address.'],
     E05: ['Rushes you', 'Words meant to hurry you, so you act before you stop to check.'],
-    E06: ['Asks for your details', 'Asks you to confirm a password, an account or card details. Real companies do not ask for these by email.'],
+    E06: ['Asks for your details', 'Do not use the link in this email. Use the company\'s own app or website to check your details.'],
     E07: ['Asks for gift cards or crypto', 'Asks to be paid in a way that cannot be undone, like gift cards, crypto or a wire transfer. This is how scammers get paid.'],
     E08: ['Does not use your name', 'A greeting that does not use your name. Companies you deal with usually do.'],
     E09: ['A threat', 'Threatens to close your account or take action against you, to scare you into acting.'],
@@ -778,7 +778,7 @@
     E18: ['Made-up address', 'The sender\'s address is several words stitched together, often a new address made for a scam.'],
     E19: ['Untraceable payment', 'Presents as a company or office and asks for gift cards, crypto or a wire transfer. No real one does.'],
     E20: ['Parcel fee', 'Asks for a fee to release a parcel. Check on the courier\'s own site instead.'],
-    E21: ['Call this number', 'Asks you to phone a number about a charge or a problem. The person who answers is the scammer.'],
+    E21: ['Asks you to call', 'Do not call the number in this email. Use the one on your card or bill, or the company\'s own app.'],
     E22: ['Asks for private details', 'Asks you to send an ID, bank details or a password by reply.'],
     E32: ['Asks for a sign-in code', 'Anyone who gets your sign-in code or recovery phrase may gain access to your account.'],
     E33: ['Refund asks for card details', 'Check the refund with the merchant through its official app or website.'],
@@ -787,7 +787,8 @@
     E24: ['Money for a stranger', 'Asks for money for travel, or offers a fortune you have to pay to claim.'],
     E25: ['Toll or fine', 'Demands an unpaid toll or fine from an address that is not the agency\'s own.'],
     E27: ['Web page attached', 'A web page sent as a file, often a sign-in page made to catch your password.'],
-    E35: ['Act now or lose it', 'Threatens a loss within hours, or offers a refund, to make you hand over details. Check in the company\'s own app.'],
+    E35: ['Not how they write', 'Asks for something in words that real companies and agencies do not use. Check in the company\'s own app.'],
+    E36: ['Safe account', 'Tells you to move your money to a "safe account". No real bank asks this.'],
     E28: ['Paid tasks offer', 'Promises daily pay for simple tasks. It ends with you paying to get "earnings" out.'],
     E29: ['Voicemail lure', 'A voicemail you can only hear through a link, which leads to a sign-in page.'],
     E31: ['Not really from here', 'The email\'s own headers show it was not sent by the address in From. Anyone can write any address there.'],
@@ -925,7 +926,7 @@
       ${r.conversation ? slowSteps(r.conversation) : ''}
       ${reasons.length ? `<div class="reasons"><h3>Why</h3><ul>${reasons.map(([t, badge]) => `<li><span class="dot" ${status(badge)}></span>${esc(t)}</li>`).join('')}</ul></div>` : ''}
       <div class="notes"><p>${r.links.length ? 'Links were checked by their address only and were not opened. ' : ''}The text was checked in memory and not kept, and it is not in your history.</p></div>
-    </article>${scam && canWarn(tone) ? warnRow() : ''}`;
+    </article>${scam && !f.check && canWarn(tone) ? warnRow() : ''}`;
   }
 
   /** Where a conversation is on the path of a slow scam (server/lib/scan/slowscam.js), and what usually comes next. */

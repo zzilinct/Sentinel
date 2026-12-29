@@ -488,7 +488,7 @@ window.UI = (() => {
    * about web pages. Each step only when its part of the email raised a concern; reply and how to check always.
    */
   const EMAIL_FOUND = {
-    replyTo: /^E(03|22)$/, link: /^(E1[012]|E29|EL-)/, attachment: /^E(1[3-7]|27)$/, phone: /^E21$/, money: /^E(07|19|2[03-5])$/
+    replyTo: /^E(03|22)$/, link: /^(E1[012]|E29|EL-)/, attachment: /^E(1[3-7]|27)$/, phone: /^E21$/, money: /^E(07|19|2[03-5]|36)$/
   };
   function emailSteps(v) {
     const ids = ((v.checklist && v.checklist.items) || []).filter((c) => c.status === 'fail' || c.status === 'warn').map((c) => c.id);
@@ -497,7 +497,7 @@ window.UI = (() => {
       found('replyTo') ? 'Do not reply. Your answer would go to the people who sent it, not to the company.' : 'Do not reply to it.',
       ...(found('link') ? ['Do not open its links. To check your account, type the company\'s address yourself.', S.password && `Already entered a password? ${S.password}`] : []),
       ...(found('attachment') ? ['Do not open the attachment. Delete the email.', FILE[1]] : []),
-      found('phone') && 'Do not call the number in the email. The person who answers is the scammer.',
+      found('phone') && 'Do not call the number in the email. Use the one on your card or bill, or the company\'s own app.',
       found('money') && 'Do not send money, gift cards or codes, whatever the email says will happen.',
       'Not sure? Contact the company the way you normally do: its own app, its site typed in yourself, or the number on your card or statement.'
     ].filter(Boolean);

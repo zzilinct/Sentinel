@@ -165,6 +165,17 @@ async function checkCheck() {
         }
       }
     }
+    // The advice an honest bank text and a scam share, whole on a phone's screen.
+    await browser.send('Emulation.setDeviceMetricsOverride', { width: 360, height: 740, deviceScaleFactor: 1, mobile: true }, s);
+    await goto(browser, s, `${base}/app/check`, ready);
+    await put('Citi: Your card has been locked. Please call us at 800-555-0177.');
+    await clickSel(browser, s, '.ask__go');
+    await until(browser, s, "document.querySelector('[data-out] [data-text-result]')", 30000);
+    await sleep(900);
+    const shared = await evalIn(browser, s, `(() => { const r = document.querySelector('[data-out] [data-text-result]'); const parts = [r.querySelector('h2'), r.querySelector('.next-steps li'), r.querySelector('.reasons li')];
+      return { words: parts.map((e) => e.textContent.trim()), cut: parts.filter((e) => { const b = e.getBoundingClientRect(); return b.left < 0 || b.right > innerWidth || e.scrollWidth > e.clientWidth + 1; }).length, over: document.documentElement.scrollWidth - innerWidth, card: Boolean(document.querySelector('[data-out] [data-warn]')) }; })()`);
+    await shot(browser, s, 'check-shared-words-phone', true);
+    result('check: a card text with a number to call says what to do, not that it is a scam, and fits a 360 px phone', shared.words[0] === 'Check with the company first' && /^Do not use the number or link in this message\./.test(shared.words[1]) && !shared.cut && shared.over <= 0 && !shared.card, shared);
     await browser.send('Emulation.clearDeviceMetricsOverride', {}, s);
     result('check: no sideways scroll at phone or desktop size, and Check sits in the phone\'s bottom bar, current', !wide.length, wide);
     result('check: no console errors', !errors.length, errors.slice(0, 5));
