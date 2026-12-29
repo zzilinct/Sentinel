@@ -62,6 +62,9 @@ body.app::after {
   content: ''; position: fixed; inset: 0; z-index: 0; pointer-events: none;
   background: radial-gradient(38vmax 30vmax at 18% 4%, rgb(var(--gold-rgb) / .08), transparent 70%);
 }
+/* The scroll bar's place is kept from the first frame: it comes when the page grows past the window, and everything's right
+   edge used to step 15px to the left then. */
+.lux-app { scrollbar-gutter: stable; }
 .lux-app .shell { position: relative; z-index: 1; }
 .lux-app .main { position: relative; }
 
