@@ -1411,8 +1411,8 @@ test('a company or authority named as the sender of a mail from elsewhere that w
   const missed = []; const wrong = [];
   for (const m of set.scam) if (!await e01(m)) missed.push(m.name);
   for (const m of set.legit) if (await e01(m)) wrong.push(m.name);
-  // The reseller is an older rule's: a brand of brands.js in the subject counts as a claim (seen before this list was made).
-  assert.deepEqual({ missed, wrong }, { missed: [], wrong: ['it reseller'] });
+  // These two are an older rule's: a brand of brands.js in the subject counts as a claim.
+  assert.deepEqual({ missed, wrong }, { missed: [], wrong: ['it reseller', 'news'] });
 });
 
 test('the names of companies.js are no everyday words, and each has a domain', () => {

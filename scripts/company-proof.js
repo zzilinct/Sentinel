@@ -5,6 +5,8 @@
  *   page     the site on it says one of the names in its title
  *   list     a public list gives it to the same company: Wikidata's official website, 2fa.directory's services, Apple's
  *            list of sites that share one login, DuckDuckGo's list of who owns which domain
+ *   mail     its own mail records (SPF, DMARC) send reports to, or trust, a domain proven above: how a domain used for
+ *            nothing but mail shows whose it is
  *   proof    brand-proof.js ties it to a domain proven above (redirect, link, certificate, name servers, registrant)
  * It also prints the domains those lists give a company that companies.js does not have, to be looked at by a person.
  *
@@ -13,6 +15,8 @@
  * Opens sites, so it runs on GitHub's machines only. Exits 1 when a domain has no proof.
  */
 const { COMPANIES, wordsOf } = require('../server/lib/scan/companies');
+const fs = require('fs');
+const dns = require('dns').promises;
 const { finalHost, cert, prove } = require('./brand-proof');
 const { analyze } = require('../server/lib/scan/url');
 
@@ -20,6 +24,7 @@ const AGENT = { 'user-agent': 'Mozilla/5.0 (company proof check)' };
 const json = async (url, how = {}) => { try { const r = await fetch(url, { ...how, headers: { ...AGENT, ...how.headers }, signal: AbortSignal.timeout(60000) }); return r.ok ? await r.json() : null; } catch { return null; } };
 const site = (d) => (analyze(`https://${d}`) || {}).registrable || d;
 const flat = (s) => wordsOf(s).join('');
+const records = async (d) => (await Promise.all([d, `_dmarc.${d}`].map((h) => dns.resolveTxt(h).catch(() => [])))).flat(2).join(' ').toLowerCase();
 const pool = async (items, n, work) => { const queue = [...items]; await Promise.all(Array.from({ length: n }, async () => { while (queue.length) await work(queue.shift()); })); };
 
 async function main() {
@@ -47,6 +52,8 @@ async function main() {
   await pool(COMPANIES, 24, async (c) => {
     const keys = c.names.map(flat).filter((k) => k.length > 1);
     const says = (text, loose = false) => { const t = flat(text); const w = wordsOf(text); return keys.some((k) => (k.length < 5 && !loose ? w.includes(k) : t.includes(k))); };
+    // "Visa" on visa.com proves "Visa Card": the site's own name, when it is part of one of the names.
+    const ownName = (d, text) => { const k = flat((analyze(`https://${d}`) || {}).sld || ''); return k.length > 1 && keys.some((n) => n.includes(k) || (n.length > 3 && k.includes(n))) && (k.length < 4 ? wordsOf(text).includes(k) : flat(text).includes(k)); };
     const proven = [];
     const left = [];
     const note = (d, how) => { proven.push(d); lines.push(`proven   ${d} (${c.names[0]}): ${how}`); };
@@ -57,14 +64,15 @@ async function main() {
       if (!page.host) page = await finalHost(`https://www.${d}/`);
       const title = (/<title[^>]*>([\s\S]*?)<\/title>/i.exec(page.html) || [])[1] || '';
       const brand = (/property="og:site_name"[^>]*content="([^"]*)"/i.exec(page.html) || [])[1] || '';
-      if (page.host && c.domains.some((x) => page.host === x || page.host.endsWith(`.${x}`)) && says(`${title} ${brand}`)) { note(d, `page "${title.trim().slice(0, 60)}" on ${page.host}`); continue; }
+      if (page.host && c.domains.some((x) => page.host === x || page.host.endsWith(`.${x}`)) && (says(`${title} ${brand}`) || ownName(d, `${title} ${brand}`))) { note(d, `page "${title.trim().slice(0, 60)}" on ${page.host}`); continue; }
       const own = await cert(d);
-      if (own.org && says(own.org)) { note(d, `certificate "${own.org}"`); continue; }
+      if (own.org && (says(own.org) || ownName(d, own.org))) { note(d, `certificate "${own.org}"`); continue; }
       left.push([d, `${page.host || 'no answer'} "${title.trim().slice(0, 60)}" certificate "${own.org}"`]);
     }
     for (const [d, seen] of left) {
       const group = groups.find(([, g]) => g.has(d) && proven.some((p) => g.has(p)));
       let how = group && `${group[0]} gives it to the owner of ${proven.find((p) => group[1].has(p))}`;
+      if (!how) { const text = await records(d); const by = proven.find((p) => new RegExp(`[@:=.]${p.replace(/\./g, '\\.')}(?![a-z0-9.-]*[a-z])`).test(text)); if (by) how = `its mail records name ${by}`; }
       if (!how && proven.length) how = await prove({ token: keys[0], domain: d, proven: [...proven] }).catch(() => null);
       if (how) note(d, how);
       else { missing++; lines.push(`UNPROVEN ${d} (${c.names[0]}): ${seen}`); }
@@ -72,7 +80,9 @@ async function main() {
     const more = new Set(groups.filter(([, g]) => g.size < 80 && proven.some((p) => g.has(p))).flatMap(([, g]) => [...g]).filter((d) => !c.domains.some((x) => d === x || d.endsWith(`.${x}`))));
     if (more.size) lines.push(`MORE     ${c.names[0]}: ${[...more].slice(0, 40).join(' ')}`);
   });
-  console.log(lines.sort().join('\n'));
+  fs.writeFileSync('company-proof.txt', lines.sort().join('\n'));
+  for (const l of lines) if (!l.startsWith('proven')) fs.writeSync(1, `${l}\n`);
+  fs.writeSync(1, `${lines.filter((l) => l.startsWith('proven')).length} proven\n`);
   console.log(`${COMPANIES.length} companies, ${missing} domain(s) without proof`);
   if (missing) process.exitCode = 1;
 }

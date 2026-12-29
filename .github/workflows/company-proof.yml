@@ -17,3 +17,5 @@ jobs:
         with:
           node-version: '24'
       - run: node scripts/company-proof.js
+      - if: always()
+        run: cat company-proof.txt

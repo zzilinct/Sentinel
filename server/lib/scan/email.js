@@ -222,15 +222,18 @@ const NOBODY = new Set(('mail email webmail mailbox inbox message messages messa
 const allOf = (words) => words.length > 0 && words.every((w) => NOBODY.has(w) || /^\d+$/.test(w));
 
 /** A brand's name written with digits or another alphabet's letters in place of its own ("N0RT0N"), in a sender's name. */
+const sameEye = (s) => s.replace(/i/g, 'l');   // a 1 stands for either
 function disguisedBrand(name) {
   for (const word of String(name || '').split(/[\s,.|/-]+/)) {
     if (!/[^a-z]/i.test(word) || !/\p{L}/u.test(word)) continue;
     const plain = /^[\x21-\x7e]+$/.test(word) ? deskin(word) : String((skeleton(word) || {}).text || '').toLowerCase();
-    const hit = plain.length >= 5 && plain !== word.toLowerCase().replace(/[^a-z]/g, '') && L.PROTECTED_BRANDS.find((b) => b.token === plain);
+    const hit = plain.length >= 5 && !L.PROTECTED_BRANDS.some((b) => b.token === word.toLowerCase()) && L.PROTECTED_BRANDS.find((b) => sameEye(b.token) === sameEye(plain));
     if (hit) return hit;
   }
   return null;
 }
+// Named in any shop's or club's mail as the way to pay.
+const PAY_WITH = new Set(['paypal', 'venmo', 'zelle', 'cashapp', 'stripe', 'interac', 'americanexpress', 'amex', 'mastercard', 'wise', 'revolut']);
 // What a message must want before a company's name at a stranger's address is held against it.
 const WANTS = /\b(?:pay(?:ments?|able|ing)?|paid|refund\w*|rebate|in credit|compensation|claim\w*|ow(?:e|ed|ing)|overdue|outstanding|fees?|fines?|penalty|invoice|charge[ds]?|renew\w*|expir\w*|cancel\w*|verif\w*|confirm|validate|update your|sign(?:ed)?[ -]?in|log(?:ged)?[ -]?in|password|suspen\w+|locked|restrict\w*|blocked|unpublish\w*|removed|unusual|unauthori[sz]ed|deadline|within \d+|final notice|urgent\w*|action (?:is )?(?:required|needed)|wire|transfer\w*|prize|won|winner|rewards?|gift|voucher|bank details|call (?:us|now|\+?\d))\b/i;
 // A plan or an account of yours with someone: a small shop that names PayPal or Apple in an order says neither.
@@ -331,7 +334,8 @@ function analyzeEmail(mail, how = {}) {
     if (local) return local;
     if (!YOUR_PLAN.test(first)) return null;
     const told = brandIn(first, { asName: true });
-    return told ? { name: told.token, domains: told.domains } : companiesIn(wordsOf(first)).found[0] || null;
+    if (told) return PAY_WITH.has(told.token) ? null : { name: told.token, domains: told.domains };
+    return companiesIn(wordsOf(first)).found[0] || null;
   })() : null);
 
   // Pasted with its headers: whether the mail service that received it found it really came from the From domain.
@@ -353,7 +357,7 @@ function analyzeEmail(mail, how = {}) {
     if (company) {
       if (!free && isTheirs(from.domain, company)) return pass(`Really from ${from.domain}`);
       // Its own name under another country's ending is most likely the company there; a popular site sends for others.
-      if (!free && senderUrl && wordsOf(company.name).join('') === senderUrl.sld && /(?:^|\.)[a-z]{2}$/.test(senderUrl.suffix) && !L.RISKY_TLDS[senderUrl.suffix]) return skip(`${from.domain} carries its name in another country`);
+      if (!free && senderUrl && wordsOf(company.name).some((w, i, all) => all.slice(0, i + 1).join('') === senderUrl.sld) && /(?:^|\.)[a-z]{2}$/.test(senderUrl.suffix) && !L.RISKY_TLDS[senderUrl.suffix]) return skip(`${from.domain} carries its name in another country`);
       if (!free && isWellKnown(senderUrl, popularSites())) return skip(`Sent through ${from.domain}`);
       return WANTS.test(first) ? fail(38, `Claims to be ${company.name} but was sent from ${from.domain}`) : warn(12, `Uses the name of ${company.name}, from ${from.domain}`);
     }
