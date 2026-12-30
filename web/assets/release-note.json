@@ -18,6 +18,12 @@
       ]
     },
     {
+      "title": "Check",
+      "items": [
+        "The words under a scam, virus or malware answer no longer jump down when its mask appears."
+      ]
+    },
+    {
       "title": "Website",
       "items": [
         "On a phone that cannot show the 3D masks, the orange mask no longer lies over the words.",

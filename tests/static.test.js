@@ -173,6 +173,25 @@ test('scroll motion: GSAP, ScrollTrigger and Lenis ship with their licences and 
   }
 });
 
+test('mask pictures: each is declared at its own shape, so nothing below it moves when it arrives', () => {
+  const size = (f) => {
+    const b = fs.readFileSync(path.join(ROOT, 'web/assets/img/masks', f)), kind = b.toString('latin1', 12, 16);
+    if (kind === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)];
+    if (kind === 'VP8L') { const n = b.readUInt32LE(21); return [(n & 0x3fff) + 1, ((n >> 14) & 0x3fff) + 1]; }
+    return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff];
+  };
+  const files = ['web', 'web/partials', 'web/assets/js', 'web/assets/js/app'].flatMap((d) => fs.readdirSync(path.join(ROOT, d)).filter((f) => /\.(html|js)$/.test(f) && f !== 'mask3d.js').map((f) => `${d}/${f}`));
+  let seen = 0;
+  for (const f of files) for (const [tag, name] of fs.readFileSync(path.join(ROOT, f), 'utf8').matchAll(/<img[^>]*?src="[^"]*\/masks\/([^"]+?\.webp)"[^>]*>/g)) {
+    const [, w, h] = /width="(\d+)" height="(\d+)"/.exec(tag) || [];
+    if (!w) continue;
+    const [rw, rh] = size(/\$\{/.test(name) ? 'scam-red.webp' : name);
+    assert.ok(Math.abs(w / h - rw / rh) < 0.005, `${f}: ${name} is ${rw} by ${rh}, declared ${w} by ${h}`);
+    seen++;
+  }
+  assert.ok(seen >= 5, `${seen} pictures read`);
+});
+
 test('home masks: every rendered mask the pages point at exists', () => {
   const web = path.join(ROOT, 'web');
   for (const page of ['index.html', 'pricing.html', 'download.html', '404.html']) {

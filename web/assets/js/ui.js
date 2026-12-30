@@ -526,7 +526,7 @@ window.UI = (() => {
    */
   function resultGlyph(threat, tone) {
     if (tone === 'clear' || tone === 'partial') return `<div class="result__glyph" ${status(tone === 'partial' ? 'unsure' : null)}>${Masks.svg(threat)}</div>`;
-    return `<div class="result__glyph result__glyph--mask" aria-hidden="true"><span class="m3" data-verdict-mask="${esc(threat)}" data-tint="${esc(tone)}"><img src="/assets/img/masks/${esc(threat)}-${esc(tone)}.webp" width="788" height="896" alt=""></span></div>`;
+    return `<div class="result__glyph result__glyph--mask" aria-hidden="true"><span class="m3" data-verdict-mask="${esc(threat)}" data-tint="${esc(tone)}"><img src="/assets/img/masks/${esc(threat)}-${esc(tone)}.webp" width="700" height="1000" alt=""></span></div>`;
   }
 
   function verdict(v, { lockedLabel } = {}) {
