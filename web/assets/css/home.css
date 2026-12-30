@@ -383,7 +383,7 @@ html.vt-gold::view-transition-new(root) { animation: gold-down .9s cubic-bezier(
 .js:not(.no-io) .flip__stick { position: sticky; top: 0; height: 100vh; overflow: hidden; display: grid; align-items: center; padding-inline: max(24px, 6vw); }
 .js:not(.no-io) .flip__stage { display: block; position: absolute; inset: 0; --m3w: 100%; --m3h: 100%; pointer-events: none; }
 .js:not(.no-io) .flip__stage::before { display: none; }
-.js:not(.no-io) .flip__stage img { position: absolute; left: 20%; top: 50%; width: var(--fw); translate: -50% -50%; opacity: 0; transition: opacity .5s var(--ease-out); filter: drop-shadow(0 18px 18px rgb(0 0 0 / .4)); }
+.js:not(.no-io) .flip__stage img { position: absolute; left: 20%; top: 50%; width: var(--fw); height: auto; translate: -50% -50%; opacity: 0; transition: opacity .5s var(--ease-out); filter: drop-shadow(0 18px 18px rgb(0 0 0 / .4)); }
 .js:not(.no-io) .flip__stage img.is-on { opacity: 1; }
 .js:not(.no-io) .flip__list { position: relative; display: grid; padding: 0; margin: 0; gap: 0; width: 100%; max-width: none; }
 .js:not(.no-io) .flip__item { grid-area: 1 / 1; justify-self: end; opacity: 0; transform: translateY(24px); transition: opacity .35s var(--ease-out), transform .6s var(--ease-out); pointer-events: none; }
