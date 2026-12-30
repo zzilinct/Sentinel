@@ -91,6 +91,14 @@ const post = async (p, body) => {
 };
 const chat = async (user, system = SYSTEM) => (await post('/apply-template', { messages: [{ role: 'system', content: system }, { role: 'user', content: user }], add_generation_prompt: true, chat_template_kwargs: { enable_thinking: false } })).prompt;
 let odd = 0;
+/* The instructions are read once and their state is kept; every mail starts from it. These models cannot go back to an
+   earlier point by themselves, and without this the instructions are read again for each mail. */
+async function keepInstructions() {
+  if (MODEL === 'd3nano') return; // reads each prompt in one piece
+  const p = await chat('@@'), start = p.slice(0, p.indexOf('@@'));
+  await post('/completion', { prompt: start, n_predict: 0, cache_prompt: true });
+  await post('/slots/0?action=save', { filename: 'start' });
+}
 async function judge(text) {
   const t = process.hrtime.bigint();
   let p, tokens;
@@ -98,7 +106,8 @@ async function judge(text) {
     const r = await post('/v1/systemone', { state: text, questions: { q: { type: 'choice', instructions: SYSTEM.replace(/\n?Answer with one word.*$/s, ''), criteria: { SCAM: 'phishing, fraud or a trick', HONEST: 'a real notice, receipt, newsletter, advert or personal mail' } } } });
     p = r.answers.q.probabilities.SCAM; tokens = r.usage.input_tokens;
   } else {
-    const r = await post('/completion', { prompt: await chat(text + '\n\nOne word, SCAM or HONEST:'), n_predict: 1, temperature: 0, n_probs: 50, cache_prompt: true });
+    await post('/slots/0?action=restore', { filename: 'start' });
+    const r = await post('/completion', { id_slot: 0, prompt: await chat(text + '\n\nOne word, SCAM or HONEST:'), n_predict: 1, temperature: 0, n_probs: 50, cache_prompt: true });
     let s = 0, h = 0;
     for (const x of r.completion_probabilities[0].top_logprobs) {
       const w = x.token.replace(/[^a-z]/gi, '').toUpperCase(); if (!w) continue;
@@ -110,7 +119,7 @@ async function judge(text) {
   return { p: +p.toFixed(5), ms: Math.round(Number(process.hrtime.bigint() - t) / 1e6), tokens };
 }
 async function startServer() {
-  const flags = ['-m', arg('gguf'), '--port', String(PORT), '--host', '127.0.0.1', '-c', '4096', '-np', '1', '-t', '4', '-ub', MODEL === 'd3nano' ? '4096' : '512', '-b', MODEL === 'd3nano' ? '4096' : '2048', '--no-webui'];
+  const flags = ['-m', arg('gguf'), '--port', String(PORT), '--host', '127.0.0.1', '-c', '4096', '-np', '1', '-t', '4', '-ub', MODEL === 'd3nano' ? '4096' : '512', '-b', MODEL === 'd3nano' ? '4096' : '2048', '--no-webui', '--slot-save-path', '.'];
   const log = fs.openSync('server.log', 'w'), child = spawn(arg('server'), flags, { stdio: ['ignore', log, log] }), t = Date.now();
   for (;;) {
     if (child.exitCode !== null || Date.now() - t > 240000) { console.log(fs.readFileSync('server.log', 'utf8').slice(-3000)); throw new Error('server did not start'); }
@@ -137,6 +146,7 @@ const median = (l) => [...l].sort((a, b) => a - b)[l.length >> 1], p90 = (l) => 
   const all = mails.length; mails = mails.filter((_, i) => i % OF === SHARD);
   console.log(`${mails.length} of ${all} mails, prompt round ${ROUND}`);
   const server = await startServer(), out = [];
+  await keepInstructions();
   try {
     if (STAGE === 'inject') return void await inject(mails, out);
     for (const m of mails) {
