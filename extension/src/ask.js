@@ -7,6 +7,7 @@
   const ext = globalThis.browser && globalThis.browser.runtime ? globalThis.browser : globalThis.chrome;
   const el = (id) => document.getElementById(id);
   const yes = await SentinelStore.agreed();
+  if (yes) await new Promise((r) => setTimeout(r, 1500));
   document.body.dataset.agreed = yes ? 'yes' : 'no';
   el('askFirefox').hidden = !SentinelStore.asksForData();
   if (!yes) el('askSaid').textContent = 'Pages that are already open are checked once you reload them.';
