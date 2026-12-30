@@ -133,7 +133,8 @@ async function goto(browser, sessionId, url, ready = 'true') {
     ]).finally(() => clearTimeout(timer));
     if (ok) return;
   }
-  throw new Error(`${url} did not finish loading in a minute (or the page stopped answering)`);
+  const at = await Promise.race([evalIn(browser, sessionId, "[location.href, document.readyState, (document.body || {}).innerText?.slice(0, 200)].join(' | ')").catch((e) => e.message), sleep(5000)]);
+  throw new Error(`${url} did not finish loading in a minute (or the page stopped answering): ${at || 'no answer'}`);
 }
 
 /** Everything a person would read on the page, closed shadow roots included (where the companion's warnings live). */

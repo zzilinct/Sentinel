@@ -4,7 +4,8 @@
  *              top to bottom, a third of a screen at a time, and again with each scam message unmasked and each of the
  *              three mask cards chosen. At each stop it is photographed three times, the second with its masks hidden: what
  *              is gone only then is what the masks really paint, whatever their boxes say, and that may not touch a line of
- *              text. The small flat masks beside results and messages count too; a mask on its way off a message does not. A
+ *              text. The small flat masks beside results and messages count too; a mask on its way off a message does not.
+ *              The parts with a large mask are read again with less motion asked for, and with no 3D (the stills). A
  *              control lays the hero's mask on the headline and must be caught.
  *              Pictures: phone-masks-<width>-<scheme>-<stop>.png.
  */
@@ -33,18 +34,19 @@ async function checkPhoneMasks() {
   const files = await serveFiles({ '/': STATIC });
   const { browser, close } = await launch();
   try {
-    for (const [width, height] of [[390, 844], [360, 740]]) for (const scheme of ['dark', 'light']) {
+    for (const [width, height] of [[390, 844], [360, 740]]) for (const [scheme, mode] of [['dark', ''], ['light', ''], ['dark', 'calm'], ['light', 'stills'], ['dark', 'calm-stills']]) {
       const { targetId, sessionId: s } = await openPage(browser);
       const ev = (e) => evalIn(browser, s, e);
       await browser.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true }, s);
       await browser.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 }, s);
-      await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: 'no-preference' }] }, s);
+      await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }, { name: 'prefers-reduced-motion', value: /calm/.test(mode) ? 'reduce' : 'no-preference' }] }, s);
+      if (/stills/.test(mode)) await browser.send('Page.addScriptToEvaluateOnNewDocument', { source: 'const g = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (t) { return /webgl/.test(t) ? null : g.apply(this, arguments); };' }, s);
       await goto(browser, s, `${files.base}/index.html`, "document.querySelector('[data-hero-mask]')");
-      await until(browser, s, "!document.documentElement.classList.contains('intro') && document.querySelector('[data-hero-mask] .mask3d--ready')", 20000);
+      await until(browser, s, "!document.documentElement.classList.contains('intro') && document.querySelector('[data-hero-mask] .mask3d--ready')", mode ? 5000 : 20000);
       await ev(`document.head.append(Object.assign(document.createElement('style'), { id: 'hide-masks', media: 'not all', textContent: ${JSON.stringify(HIDE)} })); true`);
       const picture = async () => Buffer.from((await browser.send('Page.captureScreenshot', { format: 'png' }, s)).data, 'base64');
       const hide = (on) => ev(`document.querySelector('#hide-masks').media = '${on ? 'all' : 'not all'}'; new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(true))))`);
-      const read = async (stop) => {
+      const look = async (stop) => {
         const withMasks = await picture();
         const lines = await ev(LINES);
         await hide(true);
@@ -62,13 +64,15 @@ async function checkPhoneMasks() {
           for (let y = Math.max(0, Math.ceil(l.y + inset)); y < Math.min(a.h, l.b - inset); y++) for (let x = Math.max(0, Math.ceil(l.x)); x < Math.min(a.w, l.r); x++) if (painted(x, y)) n++;
           if (n > 12) hit.push(`${stop}: ${n} px of a mask on "${l.t}" at ${Math.round(l.x)},${Math.round(l.y)}`);
         }
-        fs.writeFileSync(path.join(OUT, `phone-masks-${width}-${scheme}-${stop}.png`), withMasks);
+        fs.writeFileSync(path.join(OUT, `phone-masks-${width}-${scheme}${mode && `-${mode}`}-${stop}.png`), withMasks);
         return hit;
       };
+      // A mask on words stays on them; the demo's scan line, passing between two pictures, does not.
+      const read = async (stop) => { const hit = await look(stop); if (!hit.length) return hit; await sleep(2500); return look(stop); };
       const hits = [];
       const step = Math.round(height / 3);
       let stops = 0;
-      for (let y = 0; y < await ev('document.documentElement.scrollHeight - innerHeight') + step; y += step) {
+      for (let y = 0; !mode && y < await ev('document.documentElement.scrollHeight - innerHeight') + step; y += step) {
         await ev(`scrollTo({ top: ${y}, behavior: 'instant' }); true`);
         await sleep(1300);
         hits.push(...await read(`y${String(y).padStart(5, '0')}`));
@@ -93,9 +97,9 @@ async function checkPhoneMasks() {
         await sleep(2500);
         hits.push(...await read(`card-${id}`));
       }
-      result(`phone-masks: ${width} px, ${scheme}: no mask lies on words, anywhere on the home page`, stops > 10 && !hits.length, hits.length ? hits : { stops });
+      result(`phone-masks: ${width} px, ${scheme}${mode && `, ${mode}`}: no mask lies on words ${mode ? 'where the page has a large one' : 'anywhere on the home page'}`, (mode || stops > 10) && !hits.length, hits.length ? hits : { stops });
 
-      if (width === 390 && scheme === 'dark') {
+      if (width === 390 && scheme === 'dark' && !mode) {
         await ev("scrollTo({ top: 0, behavior: 'instant' }); document.querySelector('[data-hero-mask]').style.translate = '0 160px'; true");
         await sleep(1300);
         const caught = await read('control');
