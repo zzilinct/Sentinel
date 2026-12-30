@@ -27,7 +27,7 @@ a label tied to your Mozilla account. You do not need to own that domain.
    Mozilla page.
 8. The next release is signed by itself. To sign the newest release now: open
    https://github.com/zzilinct/Sentinel/actions/workflows/sign-firefox.yml, press **Run workflow**, type the release's tag
-   (for example `v1.25.0`) and press the green button. Releases made before this page existed cannot be signed.
+   (for example `v1.24.0`) and press the green button. Releases made before this page existed cannot be signed.
 9. When that run is green, wait for **Publish site** to be green too. Then open the website's download page in Firefox and
    press **Add to Firefox**.
 

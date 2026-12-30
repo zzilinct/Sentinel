@@ -81,17 +81,19 @@ async function launch(extraArgs = []) {
     if (method !== 'Extensions.loadUnpacked') return send(method, params, sessionId);
     const { ask, ...rest } = params;
     const loaded = await send(method, rest, sessionId);
+    let last = '';
     for (let i = 0; !ask && i < 40; i++) {
       const sw = (await send('Target.getTargets')).targetInfos.find((t) => t.type === 'service_worker' && t.url.startsWith(`chrome-extension://${loaded.id}/`));
-      if (!sw) { await sleep(250); continue; }
+      if (!sw) { last = 'no worker'; await sleep(250); continue; }
       const at = (await send('Target.attachToTarget', { targetId: sw.targetId, flatten: true })).sessionId;
       // The worker's target is there a moment before its extension APIs are.
-      const said = await evalIn({ send }, at, "typeof chrome !== 'undefined' && chrome.storage ? chrome.storage.local.set({ agreed: 1 }).then(() => true) : false").catch(() => false);
+      const said = await evalIn({ send }, at, "typeof chrome !== 'undefined' && chrome.storage ? chrome.storage.local.set({ agreed: 1 }).then(() => true) : 'no storage in it'").catch((e) => String(e.message || e));
       await send('Target.detachFromTarget', { sessionId: at });
-      if (said) return loaded;
+      if (said === true) return loaded;
+      last = String(said);
       await sleep(250);
     }
-    if (!ask) throw new Error('the companion loaded, but its yes could not be given: its worker never answered');
+    if (!ask) throw new Error(`the companion loaded, but its yes could not be given: its worker never answered (${last})`);
     return loaded;
   };
   const close = async () => { child.kill(); await sleep(800); try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* still letting go */ } };

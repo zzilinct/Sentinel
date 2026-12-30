@@ -310,7 +310,11 @@ async function main() {
     if (!open.yes) throw new Error(`the question never showed: ${JSON.stringify(open)}`);
     if (LOOK) console.error(`question shown within ${result.question.shownMs} ms`);
     const yesButton = await m.send('WebDriver:FindElement', { using: 'css selector', value: '#askYes' });
-    await m.send('WebDriver:ElementClick', { id: Object.values(yesButton.value || yesButton)[0] });
+    try { await m.send('WebDriver:ElementClick', { id: Object.values(yesButton.value || yesButton)[0] }); } catch (e) {
+      // Seen once in 55 (run 52659692245): say what the page looked like at that moment.
+      const now = (await m.send('WebDriver:ExecuteScript', { script: "const b = document.getElementById('askYes'), r = b.getBoundingClientRect(), at = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return { agreed: document.body.dataset.agreed, rect: [r.x, r.y, r.width, r.height].map(Math.round), window: [innerWidth, innerHeight], scroll: Math.round(scrollY), page: document.documentElement.scrollHeight, there: at && (at.id || at.tagName), ready: document.readyState, seen: document.visibilityState };", args: [] }).catch(() => ({}))).value;
+      throw new Error(`the question's yes could not be pressed: ${e.message} ${JSON.stringify(now)}`);
+    }
     for (let i = 0; i < 40 && !(result.question.after && result.question.after.agreed === 'yes'); i++) { await sleep(250); result.question.after = await asks().catch(() => null); }
     await sleep(1500);
     await m.send('WebDriver:SwitchToWindow', { handle: here.value || here, focus: true }).catch(() => {});
