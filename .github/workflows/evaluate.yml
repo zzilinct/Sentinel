@@ -9,6 +9,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
@@ -16,7 +18,11 @@ jobs:
       - if: always()
         run: node --test --test-name-pattern="hosts, ticket|still marked once|kind of file|E10|link" tests/detection.test.js tests/shown.test.js | head -60
       - if: always()
-        run: node desktop/scripts/sync-shared.js && node scripts/evaluate-emails.js | grep -E 'FALSE ALARM|Honest|honest|Legit|marked:|LOST' | cut -c1-250
+        run: |
+          node desktop/scripts/sync-shared.js >/dev/null && node scripts/evaluate-emails.js > new.txt
+          git fetch -q --depth=1 origin 016ca957 2>/dev/null || git fetch -q --unshallow; git worktree add -q ../before $(git rev-parse 016ca957 2>/dev/null || git log --all --format=%H | grep ^016ca957)
+          (cd ../before && node desktop/scripts/sync-shared.js >/dev/null && node scripts/evaluate-emails.js > ../old.txt)
+          echo "practice mails, before and after:"; diff ../old.txt new.txt && echo same || true
       - if: always()
         run: node scripts/mailhosts.js
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
