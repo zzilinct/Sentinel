@@ -8,6 +8,9 @@ $form.FormBorderStyle = 'None'; $form.TopMost = $true; $form.StartPosition = 'Ma
 $form.Size = New-Object System.Drawing.Size(120, 60); $form.Location = New-Object System.Drawing.Point(($area.Right - 120), ($area.Bottom - 60))
 $button = New-Object System.Windows.Forms.Button
 $button.Dock = 'Fill'; $button.Text = 'Open'
-$button.Add_Click({ $exe, $rest = (Get-Content -Raw $File).Trim() -split '\|', 2; Add-Content "$File.log" "$(Get-Date -Format HH:mm:ss.fff) $rest"; Start-Process $exe -ArgumentList $rest })
+$button.Add_Click({ $exe, $rest = (Get-Content -Raw $File).Trim() -split '\|', 2; if (Test-Path "$File.hide") { $form.Hide() }; Add-Content "$File.log" "$(Get-Date -Format HH:mm:ss.fff) $rest"; Start-Process $exe -ArgumentList $rest })
 $form.Controls.Add($button)
+# Told to close as it opens the link (a notification, Windows' Run box): it hides, and is back once the opening is over.
+$again = New-Object System.Windows.Forms.Timer; $again.Interval = 300
+$again.Add_Tick({ if (-not $form.Visible -and -not (Test-Path "$File.hide")) { $form.Show() } }); $again.Start()
 [System.Windows.Forms.Application]::Run($form)

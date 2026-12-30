@@ -251,7 +251,7 @@ function OpenPage($page, $how) {
   Start-Sleep 1
 }
 # A page in a new tab, and how long until its address is known (-Mode tab): opened by another program that has the keyboard (as
-# a mail program or a chat does), by a program that has not, or by hand with Ctrl+T. No key and no movement comes after it.
+# a mail program or a chat does), by one that closes as it does so, by a program that has not the keyboard, or by hand with Ctrl+T. No key and no movement comes after it.
 # Still no address after 20 s: one thing a person might do after another, in turn, until there is one.
 if ($Mode -eq 'tab') {
   # Firefox as people have it, on its own profile, so that links reach it by the very command Windows has for them.
@@ -262,20 +262,22 @@ if ($Mode -eq 'tab') {
   $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $button = @(($area.Right - 60), ($area.Bottom - 30))
   function Wall { [long]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalMilliseconds }
   function Known($id, $s) { $w = [Diagnostics.Stopwatch]::StartNew(); while ($w.Elapsed.TotalSeconds -lt $s) { if (Select-String -Path "$Out\frames.txt" -Pattern "^B look \d+ address \S*fresh=$id " -Quiet) { return $true }; Start-Sleep -Milliseconds 200 }; return $false }
+  # Its first click was lost in two runs of two: one that opens nothing.
+  Set-Content "$Out\open-this.txt" 'cmd|/c exit'; Start-Sleep 5; [K]::Click($button[0], $button[1]); Start-Sleep 5; [K]::Click($button[0], $button[1]); Start-Sleep 2
   $id = 1000
   foreach ($b in 'firefox', 'msedge') {
     GluePage "tab, $b" "http://www.google.test/search/?q=library&bar=hide&fresh=$id" @() $b
     # Firefox is busy with work of its own a minute after its window is up (see below): not measured.
     if ($b -eq 'firefox') { Start-Sleep 80 }
-    $ways = if ($b -eq 'firefox') { @('program', 'by hand', 'behind') * 4 } else { @('program') * 4 }
+    $ways = if ($b -eq 'firefox') { @('program', 'by hand', 'behind', 'closing') * 4 } else { @('program', 'behind') * 4 }
     foreach ($way in $ways) {
       $id++; $url = "http://www.google.test/search/?q=library&bar=hide&tab=1&fresh=$id"
       $x, $y, $null = $script:corner
       [K]::Click(($x + 620), ($y + 300)); Start-Sleep 5
       $line = if ($b -eq 'firefox') { "$ffExe|-osint -url `"$url`"" } else { "$edgeExe|--single-argument $url" }
-      if ($way -eq 'program') { Set-Content "$Out\open-this.txt" $line; [K]::SetCursorPos($button[0], $button[1]) | Out-Null; Start-Sleep 1 }
+      if ($way -in 'program', 'closing') { if ($way -eq 'closing') { Set-Content "$Out\open-this.txt.hide" 1 }; Set-Content "$Out\open-this.txt" $line; [K]::SetCursorPos($button[0], $button[1]) | Out-Null; Start-Sleep 1 }
       Add-Content "$Out\frames.txt" "# tab $id $b, $way wall $(Wall)"
-      if ($way -eq 'program') { [K]::Click($button[0], $button[1]) }
+      if ($way -in 'program', 'closing') { [K]::Click($button[0], $button[1]) }
       elseif ($way -eq 'behind') { $exe, $rest = $line -split '\|', 2; Start-Process $exe -ArgumentList $rest }
       else { [K]::Combo(0x11, 0x54); Start-Sleep -Milliseconds 700; [System.Windows.Forms.SendKeys]::SendWait($url); Add-Content "$Out\frames.txt" "# enter $id wall $(Wall)"; [System.Windows.Forms.SendKeys]::SendWait('~') }
       if (-not (Known $id 20)) {
@@ -287,6 +289,7 @@ if ($Mode -eq 'tab') {
           if (Known $id 5) { break }
         }
       } else { Start-Sleep 3 }
+      Remove-Item "$Out\open-this.txt.hide" -ErrorAction SilentlyContinue; Start-Sleep 1
       # Back to the tab from before. A page that never opened has no tab to close: the only one there is would end the browser.
       [K]::Click(($x + 620), ($y + 300)); Start-Sleep -Milliseconds 500
       if (Select-String -Path "$Out\web.txt" -Pattern "tab=1&fresh=$id " -Quiet) { [K]::Combo(0x11, 0x57) } elseif ($way -eq 'by hand') { [K]::Combo(0x11, 0x57) } else { Say "${b}, ${way}: page $id never opened" | Out-Null }

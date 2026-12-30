@@ -68,6 +68,7 @@ public static class SW {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [StructLayout(LayoutKind.Sequential)] public struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
   // One clock for every message about movement: the one the app's own process and the overlay count by too (Windows'
@@ -1267,7 +1268,7 @@ function SameAgain {
 # Trace only: what the browser said when it was asked for its pages, whenever that differs from the time before.
 function Looked {
   $all = @($docs | ForEach-Object { $q = $_.GetCachedPropertyValue($A::BoundingRectangleProperty); "$(if ($_.GetCachedPropertyValue($A::IsOffscreenProperty)) { 'off' } else { 'on' })/$(if ([double]::IsInfinity($q.Width)) { 'none' } else { [int]$q.Width })" })
-  $what = "$(if ($url) { 'address ' + ($url -replace '[^\w:/.?=&-]', '') } else { 'none' }) docs $($all.Count) $($all -join ' ') title $($title -replace '[^\w ]', '') window $([long]$h) front $([long][SW]::GetForegroundWindow()) idle $([int]([SW]::IdleMs() / 1000))"
+  $what = "$(if ($url) { 'address ' + ($url -replace '[^\w:/.?=&-]', '') } else { 'none' }) docs $($all.Count) $($all -join ' ') title $($title -replace '[^\w ]', '') window $([long]$h) front $([long][SW]::GetForegroundWindow()) $(if ([SW]::IsWindowVisible([SW]::GetForegroundWindow())) { 'shown' } else { 'hidden ' + ($A::FromHandle([SW]::GetForegroundWindow()).Current.ClassName -replace '[^\w]', '') }) idle $([int]([SW]::IdleMs() / 1000))"
   if (($what -replace ' idle .*') -ne $script:looked) { $script:looked = $what -replace ' idle .*'; [Glide]::Note("look $([long]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalMilliseconds) $what") }
 }
 function Resting { $n = [Environment]::TickCount; return ($n - [Glide]::LastMove) -ge 700 -and ($n - [Wheel]::LastWheel) -ge 300 }
