@@ -35,6 +35,14 @@ function glueJam(target) {
     last = performance.now(); due = now + 900;
   }, { passive: true });
 }
+// The next page in the same tab, as after a search or a link (live-glue.ps1 -Mode open): N with addresses not seen before, B with
+// the same ones again.
+addEventListener('keydown', function (ev) {
+  if (ev.key !== 'n' && ev.key !== 'b') return;
+  var q = new URLSearchParams(location.search), what = ev.key === 'n' ? 'fresh' : 'again';
+  q.set(what, String(Number(q.get(what) || 0) + 1));
+  location.search = q.toString();
+});
 // How many frames the page itself drew during each scroll, told to the test's own web server (its log), so the cost of
 // recording the screen can be seen: the same burst is made once with the recorder off.
 function glueWatch(target) {
