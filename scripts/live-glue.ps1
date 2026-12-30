@@ -172,7 +172,7 @@ $moves = [ordered]@{
 $n = 0
 function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
   $exe = $browser; $open = @('--no-first-run', '--start-maximized', '--hide-crash-restore-bubble', $url)
-  if ($browser -eq 'firefox') { $exe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"; $open = @('-profile', $ffGlue, '-new-tab', $url) }
+  if ($browser -eq 'firefox') { $exe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"; $open = @(if ($ffGlue) { '-profile', $ffGlue }) + @('-new-tab', $url) }
   Start-Process $exe -ArgumentList $open
   Start-Sleep 14
   # Firefox takes its time on some runners (no window after 24 s in run 52003657898): waited for, 60 s more at most.
@@ -254,8 +254,9 @@ function OpenPage($page, $how) {
 # a mail program or a chat does), by a program that has not, or by hand with Ctrl+T. No key and no movement comes after it.
 # Still no address after 20 s: one thing a person might do after another, in turn, until there is one.
 if ($Mode -eq 'tab') {
-  $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Force $ffGlue | Out-Null
-  [regex]::Matches((Get-Content -Raw $PSCommandPath), "'(user_pref\([^']*;)'") | ForEach-Object { $_.Groups[1].Value } | Set-Content -Path (Join-Path $ffGlue 'user.js') -Encoding ascii
+  # Firefox as people have it, on its own profile, so that links reach it by the very command Windows has for them.
+  $ffGlue = $null
+  [regex]::Matches((Get-Content -Raw $PSCommandPath), "'user_(pref\([^']*;)'") | ForEach-Object { $_.Groups[1].Value } | Set-Content -Path "$env:ProgramFiles\Mozilla Firefox\defaults\pref\sentinel-test.js" -Encoding ascii
   $helper = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'tab-opener.ps1'), "$Out\open-this.txt" -PassThru -WindowStyle Hidden
   $edgeExe = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"; $ffExe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"
   $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $button = @(($area.Right - 60), ($area.Bottom - 30))
@@ -271,7 +272,7 @@ if ($Mode -eq 'tab') {
       $id++; $url = "http://www.google.test/search/?q=library&bar=hide&tab=1&fresh=$id"
       $x, $y, $null = $script:corner
       [K]::Click(($x + 620), ($y + 300)); Start-Sleep 5
-      $line = if ($b -eq 'firefox') { "$ffExe|-profile `"$ffGlue`" -url `"$url`"" } else { "$edgeExe|--single-argument $url" }
+      $line = if ($b -eq 'firefox') { "$ffExe|-osint -url `"$url`"" } else { "$edgeExe|--single-argument $url" }
       if ($way -eq 'program') { Set-Content "$Out\open-this.txt" $line; [K]::SetCursorPos($button[0], $button[1]) | Out-Null; Start-Sleep 1 }
       Add-Content "$Out\frames.txt" "# tab $id $b, $way wall $(Wall)"
       if ($way -eq 'program') { [K]::Click($button[0], $button[1]) }
@@ -286,8 +287,10 @@ if ($Mode -eq 'tab') {
           if (Known $id 5) { break }
         }
       } else { Start-Sleep 3 }
-      # Back to the tab from before.
-      [K]::Click(($x + 620), ($y + 300)); Start-Sleep -Milliseconds 500; [K]::Combo(0x11, 0x57); Start-Sleep 4
+      # Back to the tab from before. A page that never opened has no tab to close: the only one there is would end the browser.
+      [K]::Click(($x + 620), ($y + 300)); Start-Sleep -Milliseconds 500
+      if (Select-String -Path "$Out\web.txt" -Pattern "tab=1&fresh=$id " -Quiet) { [K]::Combo(0x11, 0x57) } elseif ($way -eq 'by hand') { [K]::Combo(0x11, 0x57) } else { Say "${b}, ${way}: page $id never opened" | Out-Null }
+      Start-Sleep 4
     }
     Get-Process $b -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
   }
