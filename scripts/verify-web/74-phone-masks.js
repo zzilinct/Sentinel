@@ -2,22 +2,23 @@
 /**
  * phone-masks  The home page on phones 390 and 360 px wide, dark and light: no mask lies on words. The page is read from
  *              top to bottom, a third of a screen at a time, and again with each scam message unmasked and each of the
- *              three mask cards chosen. At each stop it is photographed twice, once with its masks hidden: what differs
- *              is what the masks really paint, whatever their boxes say, and that may not touch a line of text. A
+ *              three mask cards chosen. At each stop it is photographed three times, the second with its masks hidden: what
+ *              is gone only then is what the masks really paint, whatever their boxes say, and that may not touch a line of
+ *              text. The small flat masks beside results and messages count too; a mask on its way off a message does not. A
  *              control lays the hero's mask on the headline and must be caught.
- *              Pictures: phone-masks-<width>-<scheme>-<stop>.png, for each stop with a mask on it.
+ *              Pictures: phone-masks-<width>-<scheme>-<stop>.png.
  */
 const fs = require('fs');
 const path = require('path');
 const { STATIC, OUT, sleep, result, serveFiles, launch, evalIn, openPage, goto, until, readPng } = require('./_shared');
 
-const HIDE = `[data-mask3d] canvas, [data-mask3d] img, .mq__back { visibility: hidden !important; }`;
+const HIDE = `[data-mask3d] canvas, [data-mask3d] img, .mq__back, .m, .masks, [data-glyph] svg { visibility: hidden !important; }`;
 /** Every line of text a person can see now: its box, and its words. */
 const LINES = `(() => {
   const out = [], w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   for (let n; (n = w.nextNode());) {
     const e = n.parentElement;
-    if (!n.data.trim() || e.closest('.nav, script, style, noscript, .sr-only, svg') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+    if (!n.data.trim() || e.closest('.nav, script, style, noscript, .sr-only, svg') || e.closest('.is-bare .mq__front') || !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     // Words on their way in or out (a reading of the falling mask) are not being read yet.
     let o = 1; for (let p = e; p; p = p.parentElement) o *= Number(getComputedStyle(p).opacity);
     if (o < 0.9) continue;
@@ -49,9 +50,10 @@ async function checkPhoneMasks() {
         await hide(true);
         const a = readPng(withMasks), b = readPng(await picture());
         await hide(false);
-        const painted = (x, y) => { let d = 0; for (let c = 0; c < 3; c++) d += Math.abs(a.px[(y * a.w + x) * a.bpp + c] - b.px[(y * b.w + x) * b.bpp + c]); return d > 60; };
-        let any = 0;
-        for (let y = 0; y < a.h; y += 4) for (let x = 0; x < a.w; x += 4) if (painted(x, y)) any++;
+        const again = readPng(await picture());
+        const off = (p, q, x, y) => { let d = 0; for (let c = 0; c < 3; c++) d += Math.abs(p.px[(y * p.w + x) * p.bpp + c] - q.px[(y * q.w + x) * q.bpp + c]); return d; };
+        // Gone without the masks and back with them: not something else that moved (the demo's scan line).
+        const painted = (x, y) => off(a, b, x, y) > 60 && off(again, b, x, y) > 60 && off(a, again, x, y) < 60;
         const hit = [];
         for (const l of lines) {
           let n = 0;
@@ -60,7 +62,7 @@ async function checkPhoneMasks() {
           for (let y = Math.max(0, Math.ceil(l.y + inset)); y < Math.min(a.h, l.b - inset); y++) for (let x = Math.max(0, Math.ceil(l.x)); x < Math.min(a.w, l.r); x++) if (painted(x, y)) n++;
           if (n > 12) hit.push(`${stop}: ${n} px of a mask on "${l.t}" at ${Math.round(l.x)},${Math.round(l.y)}`);
         }
-        if (any > 20) fs.writeFileSync(path.join(OUT, `phone-masks-${width}-${scheme}-${stop}.png`), withMasks);
+        fs.writeFileSync(path.join(OUT, `phone-masks-${width}-${scheme}-${stop}.png`), withMasks);
         return hit;
       };
       const hits = [];
@@ -71,6 +73,12 @@ async function checkPhoneMasks() {
         await sleep(1300);
         hits.push(...await read(`y${String(y).padStart(5, '0')}`));
         stops++;
+      }
+      // The falling mask, closer: it passes the words of each colour as it turns.
+      for (let i = 0; i <= 24; i++) {
+        await ev(`(() => { const f = document.querySelector('[data-flip]'); scrollTo({ top: scrollY + f.getBoundingClientRect().top + ${i / 24} * (f.offsetHeight - innerHeight), behavior: 'instant' }); return true; })()`);
+        await sleep(1300);
+        hits.push(...await read(`fall-${String(i).padStart(2, '0')}`));
       }
       for (const id of ['parcel', 'bank', 'family']) {
         await ev(`document.querySelector('.mq__pick [value="${id}"]').click(); document.querySelector('.mq').scrollIntoView({ block: 'center', behavior: 'instant' }); true`);

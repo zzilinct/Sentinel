@@ -42,8 +42,8 @@ async function checkNotFound() {
           home: home.left >= 0 && home.right <= innerWidth && home.bottom <= innerHeight };
       })()`);
       await shot(browser, s, `not-found-${width}-${scheme}-${depth}`);
-      // The page's own 404 answer is not a fault of the page.
-      const failed = errors.filter((e) => !e.includes(`${BASE}${at}`) || /\.(js|css)/.test(e));
+      // The page's own 404 answer is not a fault of the page, nor is the icon the manifest names, the same on every page.
+      const failed = errors.filter((e) => !e.includes('/assets/img/icon-') && (!e.includes(`${BASE}${at}`) || /\.(js|css)/.test(e)));
       let went = '';
       if (!m.dead.length) { await clickSel(browser, s, 'main .hero__cta a'); went = await until(browser, s, `location.pathname === '${BASE}index.html' && document.querySelector('.hero h1') && location.pathname`, 15000); }
       result(`not-found: ${width} px, ${scheme}, ${at}: styled, whole, every link leads somewhere, and Back home goes home`,
