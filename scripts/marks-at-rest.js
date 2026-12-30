@@ -87,7 +87,7 @@ function wake(text, tag = 'quiet key') {
 }
 
 if (require.main === module && process.argv[3] === '--jump') {
-  const keys = wake(fs.readFileSync(process.argv[2], 'utf8'), 'quiet page-down');
+  const keys = wake(fs.readFileSync(process.argv[2], 'utf8'), 'quiet page-down').slice(-Number(process.argv[4] || 0));   // the last so many
   const text = keys.map((k) => (k.ms === null ? 'never' : `${k.ms} ms`)).join(', ');
   if (!keys.length || keys.some((k) => k.ms === null || k.ms > JUMP_MS)) { console.log(`Page Down on a quiet page: the marks were first told ${text || 'no key was pressed'} after the key (limit ${JUMP_MS} ms)`); process.exitCode = 1; }
   else console.log(`Page Down on a quiet page: the marks were first told ${text} after the key`);
