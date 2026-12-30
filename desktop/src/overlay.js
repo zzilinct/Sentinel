@@ -89,7 +89,7 @@ function ensure() {
   if (trace) {
     win.webContents.on('console-message', (...args) => {
       const message = typeof args[0] === 'object' && args[0] && 'message' in args[0] ? args[0].message : args[2];
-      if (/^[FRMKT] /.test(String(message))) { try { require('fs').appendFileSync(trace, `${message}\n`); } catch { /* best effort */ } }
+      if (/^[FRMKTH] /.test(String(message))) { try { require('fs').appendFileSync(trace, `${message}\n`); } catch { /* best effort */ } }
     });
   }
   win.loadFile(path.join(__dirname, 'pages', 'overlay.html'), { query: { theme: look.mode, accent: look.accent, ...(trace ? { trace: '1' } : {}) } });
@@ -137,6 +137,7 @@ function setWindow(rect) {
 /** The gold line and tint over the page in front. */
 function sweep(kind, opts = {}) {
   if (!area) return;
+  if (process.env.SENTINEL_OVERLAY_TRACE) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `Z ${Date.now()} ${kind}\n`); } catch { /* best effort */ } }
   // binary: delicate scanning digs in (binary.js) after the gold line, on the results until they are checked.
   send('overlay:sweep', { kind: kind || 'search', binary: Boolean(opts.binary) });
 }
@@ -256,6 +257,7 @@ function setMarks({ marks, checking, epoch, p, rest, clip, ends, room }) {
     const inside = local.filter((m) => m.x >= 0 && m.y >= 0 && m.x <= area.w / scale && m.y <= area.h / scale).length;
     dryRun(`marks: ${local.length} (${local.filter((m) => m.badge).length} flagged, ${local.filter((m) => m.pending).length} waiting), ${inside} inside the page area; first at ${Math.round(local[0].x)},${Math.round(local[0].y)}`);
   }
+  if (process.env.SENTINEL_OVERLAY_TRACE) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `L ${Date.now()} ${local.length} ${local.filter((m) => m.pending).length}${rest ? ' rest' : ''}\n`); } catch { /* best effort */ } }
   const band = clip ? { top: (clip.top - area.y) / scale, bottom: (clip.bottom - area.y) / scale } : null;
   send('overlay:marks', { marks: local, checking: checking || 0, epoch: epoch || 0, p: place(p), rest: Boolean(rest), clip: band, ends: /^[01]{2}$/.test(ends) ? ends : '', room: room ? { up: room.up / scale, down: room.down / scale } : null, level: marksLevel });
 }

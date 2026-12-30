@@ -619,6 +619,7 @@
     if (on === moving) return;
     moving = on;
     marksEl.classList.toggle('is-moving', on);
+    if (tracing) console.log('H ' + Date.now() + (on ? ' 1' : ' 0'));
     if (on) tip.classList.remove('is-on');
   }
   // An inbox that Firefox scrolls fast has no marks for as long. Its pages come 32 ms apart on a runner, and in one run of

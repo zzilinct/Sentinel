@@ -57,6 +57,8 @@
   var WORDS = ['Opening hours and visits', 'Plan your visit today', 'Hours, location and map', 'Contact and opening times', 'Holiday hours this year'];
   var TEXT = 'The building is open on weekdays and on Saturday mornings. Check the notice board for changes, and ask at the desk about study rooms, printing and the reading group on Thursday evenings.';
   var list = document.getElementById('list');
+  // ?fresh=n: the same results at addresses not seen before, so each has to be checked again.
+  var fresh = (/[?&]fresh=(\w+)/.exec(location.search) || [])[1];
   SITES.forEach(function (host, i) {
     // Results of unlike heights, as on a real page: a mark on the wrong result can then never look right.
     var head = kind === 'sticky' ? 70 : 26, lines = [2, 3, 1, 4, 2, 1, 3][i % 7];
@@ -64,7 +66,7 @@
     r.className = 'r';
     r.style.height = head + 4 + lines * 22 + 24 + (i * 5) % 17 + 'px';
     var a = document.createElement('a');
-    a.href = 'https://' + host + '/visit';
+    a.href = 'https://' + host + '/visit' + (fresh ? '-' + fresh : '');
     a.innerHTML = '<h3></h3>' + (kind === 'sticky' ? '<small></small><small></small>' : '');
     a.children[0].textContent = WORDS[i % 5];
     if (kind === 'sticky') { a.children[1].textContent = ' https://' + host + ' › visit'; a.children[2].textContent = ' ' + host.replace(/^www\.|\..*$/g, ''); }

@@ -11,6 +11,7 @@ public static class Rec {
   [DllImport("msvcrt.dll", CallingConvention = CallingConvention.Cdecl)] static extern int memcmp(byte[] a, byte[] b, UIntPtr n);
   static List<byte[]> pics; static StringBuilder seen; static Thread thread; static volatile bool stop; static int W, H;
   public static int Copies; public static double CopyMs;
+  public static double Began { get { return began; } }
   static double began;   // when the recording began, on the clock of the reader's own trace (frames.txt)
   // Desktop Duplication: every picture Windows puts on the screen, once, with the moment it was shown. Copying the screen
   // the old way (below, the fallback) waited 25-33 ms a copy on GitHub's desktop and saw one picture in four.
@@ -193,6 +194,7 @@ function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
   $x = $at[0]; $x -= $(if ($inbox) { 48 } else { 552 })
   $y = $at[1]; $h = $at[2] - $y
   Say "${page}: the page's corner is at $x,$y, $h px tall" | Out-Null
+  $script:corner = $x, $y, $h
   # A click on an empty spot gives the scrolling part the keyboard; then the pointer waits where no mark comes.
   $spot = if ($inbox) { @(($x + 13), ($y + 300)) } else { @(($x + 620), ($y + 300)) }
   $wait = if ($inbox) { @(($x + 300), ($y + 300)) } else { $spot }
@@ -220,6 +222,56 @@ function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
 $wheel = 'fast burst', 'one notch', 'slow notches', 'slow notches up', 'turn mid scroll', 'after a rest', 'long scroll'
 $usual = 'fast burst', 'one notch', 'slow notches', 'slow notches up', 'turn mid scroll', 'scrollbar drag', 'Page Down', 'touchpad steps', 'after a rest'
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+# Pages opening, one tab after another, recorded from before the browser is asked for them (-Mode open). A person has just
+# clicked or pressed Enter: a hand that stays on the mouse moves it a little, one that lies still does not. The page scrolls
+# (wheel or Page Down) as soon as the app has said where the marks go, while the sweep still plays.
+function OpenPage($page, $url, $how, $browser = 'msedge') {
+  $x, $y, $h = $script:corner
+  $script:n++
+  $file = '{0:D2}-{1}-{2}' -f $script:n, ($page -replace '[^\w]+', '-'), ($how -replace ' ', '-')
+  $at = if ($page -like 'inbox*') { ($x + 300), ($y + 300) } else { ($x + 620), ($y + 300) }
+  [K]::SetCursorPos($at[0], $at[1]) | Out-Null
+  $exe = $browser; $open = @($url + $script:n)
+  if ($browser -eq 'firefox') { $exe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"; $open = @('-profile', $ffGlue, '-new-tab', $open[0]) }
+  $seen = @(Get-Content "$Out\frames.txt" -ErrorAction SilentlyContinue).Count
+  [Rec]::Start($x, $y, 560, $h)
+  Start-Sleep -Milliseconds 200
+  $wall = ([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalMilliseconds; $perf = [Diagnostics.Stopwatch]::GetTimestamp() * 1000.0 / [Diagnostics.Stopwatch]::Frequency
+  Add-Content "$Out\frames.txt" ("# open $file wall {0:0.0} perf {1:0.0}" -f $wall, $perf)
+  Start-Process $exe -ArgumentList $open
+  [K]::Tap(0x11)
+  $clock = [Diagnostics.Stopwatch]::StartNew(); $went = $how -notmatch 'scroll|Page Down'; $k = 0
+  while ($clock.ElapsedMilliseconds -lt 9000) {
+    if ($how -match 'moving') { $k++; [K]::mouse_event(1, $(if ($k % 2) { 1 } else { -1 }), 0, 0, [UIntPtr]::Zero) }
+    if (-not $went -and ((Get-Content "$Out\frames.txt" | Select-Object -Skip $seen | Where-Object { $_ -match '^L ' }) -join ' ') -match 'L \d+ 0 0.* L \d+ [1-9]') {
+      $went = $true
+      if ($how -match 'Page Down') { [K]::Tap(0x22) } else { Notches 6 60 }
+    }
+    Start-Sleep -Milliseconds 40
+  }
+  $took = [Rec]::Save($raw, $file, $page, $how)
+  Say "${page}, ${how}: $took" | Out-Null
+  Start-Sleep 1
+}
+if ($Mode -eq 'open') {
+  $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Force $ffGlue | Out-Null
+  $prefs = [regex]::Matches((Get-Content -Raw $PSCommandPath), "'(user_pref\([^']*;)'") | ForEach-Object { $_.Groups[1].Value }
+  $prefs | Set-Content -Path (Join-Path $ffGlue 'user.js') -Encoding ascii
+  foreach ($b in 'firefox', 'msedge') {
+    $as = if ($b -eq 'firefox') { ', Firefox' } else { '' }
+    GluePage "results$as" 'http://www.google.test/search/?q=library&bar=sticky' @() $b
+    if ($b -eq 'firefox') { Start-Sleep 60 }   # its own work after a start (see below)
+    foreach ($how in 'hand moving', 'hand still', 'hand moving', 'scroll', 'hand moving', 'hand still', 'scroll', 'Page Down', 'hand moving') { OpenPage "results$as" 'http://www.google.test/search/?q=library&bar=sticky&fresh=' $how $b }
+    OpenPage "results$as" 'http://www.google.test/search/?q=library&bar=sticky&again=' 'hand moving, checked before' $b
+    GluePage "inbox$as" 'http://127.0.0.1:47900/mail/glue.html' @() $b
+    foreach ($how in 'hand moving', 'hand still', 'hand moving', 'scroll') { OpenPage "inbox$as" 'http://127.0.0.1:47900/mail/glue.html?fresh=' $how $b }
+    Get-Process $b -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+  }
+  foreach ($s in $web, $inboxServer) { if ($s) { Stop-Process -Id $s.Id -Force -ErrorAction SilentlyContinue } }
+  node (Join-Path $PSScriptRoot 'open-check.js') $Out | ForEach-Object { Say $_ }
+  if ($LASTEXITCODE) { $glueFailed = $true }
+  return
+}
 GluePage 'results, sticky bar' 'http://www.google.test/search/?q=library&bar=sticky' ($usual + 'long scroll') 'msedge' $true
 GluePage 'results, hiding bar' 'http://www.google.test/search/?q=library&bar=hide' ($usual + 'long scroll')
 GluePage 'inbox' 'http://127.0.0.1:47900/mail/glue.html' ($usual + 'long scroll')

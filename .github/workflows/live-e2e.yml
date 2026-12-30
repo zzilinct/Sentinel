@@ -9,7 +9,7 @@ on:
         description: 'Released version to test instead of building this commit (empty: build this commit)'
         required: false
       mode:
-        description: 'Only one part. glue: whether marks stay glued to their links while scrolling, in Edge and in Firefox (scripts/live-glue.ps1). motion: whether everything Sentinel draws can still be seen when animation effects are switched while it runs (scripts/live-motion.ps1). still: only what the reader uses while a results page stands still, this commit, v1.23.2 and v1.23.4 in turns (scripts/still-cost.js), without the app. both: the app and the add-on in one browser (scripts/live-both.ps1)'
+        description: 'Only one part. glue: whether marks stay glued to their links while scrolling, in Edge and in Firefox (scripts/live-glue.ps1). motion: whether everything Sentinel draws can still be seen when animation effects are switched while it runs (scripts/live-motion.ps1). open: how long marks wait when a page opens, told and never failed (scripts/open-check.js). still: only what the reader uses while a results page stands still, this commit, v1.23.2 and v1.23.4 in turns (scripts/still-cost.js), without the app. both: the app and the add-on in one browser (scripts/live-both.ps1)'
         required: false
   push:
     branches: ['work/e2e**']

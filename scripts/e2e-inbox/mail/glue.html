@@ -57,7 +57,7 @@
         var p = pool[n % POOL];
         if (p.n === n) continue;
         p.n = n;
-        var m = mail[glueMessage(n, mail.length)], subject = m[1] + ' (' + (n + 1) + ')';
+        var m = mail[glueMessage(n, mail.length)], subject = m[1] + ' (' + (n + 1) + (/[?&]fresh=(\w+)/.exec(location.search) || ['', ''])[1] + ')';
         p.tr.children[0].textContent = m[0];
         p.tr.children[1].textContent = subject + ' - ' + m[3];
         p.tr.children[2].textContent = m[2].replace('Yesterday', 'Sep 28');

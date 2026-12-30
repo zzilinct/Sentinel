@@ -3,7 +3,8 @@
 # switch live scanning on, search in Edge, scroll and photograph the whole screen along the way. Screenshots and
 # Sentinel's logs go to $Out for review. -Mode glue: only whether the marks stay glued to their links while a page
 # scrolls, measured on stand-in pages (scripts/live-glue.ps1). -Mode motion: only whether everything Sentinel draws can
-# still be seen when Windows' animation effects are switched while it runs (scripts/live-motion.ps1).
+# still be seen when Windows' animation effects are switched while it runs (scripts/live-motion.ps1). -Mode open: how long
+# marks wait when a page opens (scripts/open-check.js); told, never failed.
 param([string]$Version = '', [string]$Installer = '', [string]$Out = 'e2e', [string]$Mode = '')
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -54,7 +55,7 @@ function Shot($name) {
 
 Say "screen: $([System.Windows.Forms.Screen]::PrimaryScreen.Bounds); Windows' animation effects: $([K]::Animations())"
 # As on most people's computers, before Sentinel or a browser starts.
-if ($Mode -eq 'glue') { [K]::SetAnimations($true); Say "Windows' animation effects now: $([K]::Animations())" }
+if ($Mode -in 'glue', 'open') { [K]::SetAnimations($true); Say "Windows' animation effects now: $([K]::Animations())" }
 # 1. The installer: built from this commit, or a released one exactly as people get it.
 if ($Installer) { $setup = $Installer; $tag = 'this commit' }
 else {
@@ -94,7 +95,7 @@ $up = $false
 for ($i = 0; $i -lt 90 -and -not $up; $i++) { Start-Sleep 2; try { $up = (Invoke-WebRequest 'http://127.0.0.1:47821/api/v1/auth/config' -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch {} }
 Say "scanner up again: $up"
 Start-Sleep 15
-if ($Mode -eq 'glue') {
+if ($Mode -in 'glue', 'open') {
   . (Join-Path $PSScriptRoot 'live-glue.ps1')
   if ($glueFailed) { Say 'FAILED: the marks are not glued to their links (see the FAIL lines)'; exit 1 }
   exit 0
