@@ -56,6 +56,20 @@ test('static build: every page ships, every relative link resolves, nothing poin
   }
 });
 
+test('static build: a link a script writes stays inside the site\'s own folder, and the site does not offer to install itself as the app', () => {
+  const { read } = build(['--origin', 'https://zzilinct.github.io/Sentinel']);
+  const heard = {};
+  require('vm').runInNewContext(read('assets/js/static.js'), { window: {}, document: { addEventListener: (t, f) => { heard[t] = f; } } });
+  const press = (href) => { const a = { getAttribute: () => href, setAttribute: (_, v) => { href = v; } }; heard.click({ target: { closest: () => a } }); return href; };
+  assert.equal(press('/recover?happened=card'), '/Sentinel/recover.html?happened=card');
+  assert.equal(press('/'), '/Sentinel/index.html');
+  assert.equal(press('/app/check'), '/Sentinel/download.html', 'only the app has it');
+  assert.equal(press('/Sentinel/recover.html'), '/Sentinel/recover.html');
+  assert.equal(press('//example.com/x'), '//example.com/x');
+  assert.ok(heard.pointerdown, 'before a middle click opens its tab');
+  assert.doesNotMatch(read('number.html'), /rel="manifest"/);
+});
+
 test('static build: pre-launch defuses account and download links instead of leaving them dead', () => {
   assert.equal(brand.launched, false, 'this test describes the pre-launch build; update it when launched flips');
   const { read } = build();
