@@ -260,6 +260,25 @@ test('the opening sweep over a page that stands is not the page jumping: the mar
   assert.ok(Number(/learnBar \? (\d+) : 0/.exec(script)[1]) >= plays + 500);
 });
 
+test('a hidden window of the browser in front (a link brought to a running Firefox) is not where its page is looked for', WINDOWS, () => {
+  // Nothing is shown: a window that is only made, and the desktop itself as one that can be seen.
+  const out = reader(`${fn('Shown')}
+    $form = New-Object System.Windows.Forms.Form; $hidden = $form.Handle; $seen = [SW]::GetAncestor($hidden, 1)
+    $p = New-Object PSObject -Property @{ MainWindowHandle = [IntPtr]::Zero; now = [IntPtr]77 }
+    $p | Add-Member ScriptMethod Refresh { $this.MainWindowHandle = $this.now }
+    $fp = 5; $browserPid = 5; $browserH = $seen
+    "in front and seen: $((Shown $seen $p) -eq $seen)"
+    "watched before: $((Shown $hidden $p) -eq $seen)"
+    $browserPid = 6
+    "another program's before: $(Shown $hidden $p)"
+    $browserPid = 5; $browserH = $hidden
+    "watched one hidden too: $(Shown $hidden $p)"
+    $p.now = [IntPtr]::Zero
+    "none to be seen: $((Shown $hidden $p) -eq $hidden)"`);
+  assert.deepEqual(out, ['in front and seen: True', 'watched before: True', "another program's before: 77", 'watched one hidden too: 77', 'none to be seen: True']);
+  assert.match(script, /\$h = Shown \$h \$p\n  if \(\[SW\]::IsIconic\(\$h\)\)/);
+});
+
 test('the band the page is followed by ends where the shortest title does: none of our own marks is in it (run 52006001593: marks went and came 44 times in 6 s)', WINDOWS, () => {
   // The results of that run: x, the box's width, and how far the title reaches where that was asked.
   const rows = [[40, 94], [40, 294, 294], [40, 67], [40, 597, 81], [40, 57], [40, 73], [96, 20]];

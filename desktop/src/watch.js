@@ -1265,6 +1265,16 @@ function SameAgain {
   if (-not $script:anchor -and $firstEl) { $script:anchor = $firstEl; $script:anchorX = $fx; $script:anchorY = $fy; $script:anchorName = $fn; $script:lastDx = 0; $script:lastDy = 0 }
   if ($rest -and ($glideOff -or $moved -or $wasOwed)) { $script:lastDy = 0; [Glide]::Right($readP); Shifted 'settle' }
 }
+# The browser window the person sees, when the one in front is none. A link opened by another program is brought to a running Firefox
+# by a second one, which puts a hidden window of the first in front (nsWinRemoteClient.cpp). With Firefox in front already it stayed
+# there: no page, no address and no marks until the next click. The window watched before, which is where the link opens, or the topmost.
+function Shown($h, $p) {
+  if ([SW]::IsWindowVisible($h)) { return $h }
+  if ($browserPid -eq $fp -and [SW]::IsWindowVisible($browserH)) { return $browserH }
+  $p.Refresh()
+  if ($p.MainWindowHandle -ne [IntPtr]::Zero) { return $p.MainWindowHandle }
+  return $h
+}
 # Trace only: what the browser said when it was asked for its pages, whenever that differs from the time before.
 function Looked {
   $all = @($docs | ForEach-Object { $q = $_.GetCachedPropertyValue($A::BoundingRectangleProperty); "$(if ($_.GetCachedPropertyValue($A::IsOffscreenProperty)) { 'off' } else { 'on' })/$(if ([double]::IsInfinity($q.Width)) { 'none' } else { [int]$q.Width })" })
@@ -1451,6 +1461,7 @@ while ($true) {
   # No browser in front: asleep, and woken the moment one is (the helper in browsers.js hears it, main.js says "wake").
   # The slow look is only for a helper that has died.
   if (-not $p -or ($browsers -notcontains $fname)) { Off 'not in front'; $pause = $(if ($testName) { 1000 } else { 5000 }); continue }
+  $h = Shown $h $p
   if ([SW]::IsIconic($h)) { Off 'minimised'; continue }
   if (-not $testName -and [SW]::IdleMs() -gt 120000) { if (-not $wasIdle) { $wasIdle = $true; Write-Output '{"idle":true}' }; Off 'idle'; continue }
   if ($wasIdle) { $wasIdle = $false; Write-Output '{"awake":true}' }
