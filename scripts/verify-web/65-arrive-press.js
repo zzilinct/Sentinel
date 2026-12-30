@@ -45,7 +45,7 @@ const PUBLIC = [
 ];
 // Arriving at /app has no animation: its stylesheet lands after its first frame (server/lib/critical.js), and none of 32
 // arrivals ran one (run 51191339009). Leaving it does.
-const FROM_APP = ['/app', '.side__link[href="/call"]', '/call', '.nav .logo'];
+const FROM_APP = ['/app', '.guard__go', '/download', '.nav .logo'];
 // The pages' own panels, on a page that stays: they are drawn over it and never take the pointer.
 const PANELS = [
   ['the home page under a tab\'s panels', '/', '.nav__links a[href="/#how"]', '.nav__links a[href="/pricing"]', '.wipe.is-cover']

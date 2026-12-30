@@ -320,6 +320,9 @@ async function main() {
       "img-src 'self' data: blob:", `connect-src 'self' blob: ${origin} https://api.github.com`, "object-src 'none'", "base-uri 'none'",
       `form-action 'self' ${origin}`].join('; ');
     html = html.replace('<meta charset="utf-8">', `<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="${csp}">\n<meta name="referrer" content="strict-origin-when-cross-origin">`);
+    // The host shows this page at whatever address was asked for, folders deep too, where a relative link points nowhere:
+    // its links start from the site's own folder (/Sentinel/ on GitHub Pages).
+    if (page === '404.html') html = html.replace(/(href|src)="(?!#|\/|[a-z]+:)/g, `$1="${new URL(`${origin}/`).pathname}`);
     fs.writeFileSync(path.join(OUT, page), html);
     console.log(`  ${page.padEnd(15)} ${(html.length / 1024).toFixed(1)} KB`);
   }

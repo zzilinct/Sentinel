@@ -32,7 +32,13 @@ test('static build: every page ships, every relative link resolves, nothing poin
     assert.match(html, /<meta name="referrer" content="strict-origin-when-cross-origin">/, `${page} lost its referrer policy`);
     for (const href of hrefs(html)) {
       if (/^(#|mailto:|https?:)/.test(href)) continue;
-      const file = href.split('#')[0].split('?')[0];
+      let file = href.split('#')[0].split('?')[0];
+      if (page === '404.html') {
+        // Shown at any address, folders deep too: only links from the site's own folder still lead somewhere.
+        const home = new URL(`${brand.site}/`).pathname;
+        assert.ok(file.startsWith(home), `404.html: ${href} is lost at a deeper address`);
+        file = file.slice(home.length);
+      }
       assert.ok(fs.existsSync(path.join(out, file)), `${page} links to missing ${href}`);
     }
     // /app, /login, /signup and friends have no static equivalent.

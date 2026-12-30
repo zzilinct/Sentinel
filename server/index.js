@@ -27,7 +27,7 @@ function buildRouter() {
 }
 
 // Clean URLs for the app shell: /app/scan, /app/settings ... all serve app.html.
-const APP_ROUTES = /^\/app(\/(check|scan|week|threats|email|text|history|sites|protection|plan|settings|security|assistants|download|checkup|recover|share))?\/?$/;
+const APP_ROUTES = /^\/app(\/(check|scan|week|threats|email|text|history|sites|protection|plan|settings|security|assistants|download|checkup|recover|share|call|number))?\/?$/;
 
 function createServer() {
   const router = buildRouter();
@@ -84,8 +84,13 @@ function createServer() {
         send(res, 302, null, { Location: auth.safeNext(url.searchParams.get('next') || plan), 'Cache-Control': 'no-store' });
         return;
       }
-      // The call check is public now: someone on the phone with a scammer cannot stop to sign in.
-      if (/^\/app\/call\/?$/.test(url.pathname)) { send(res, 302, null, { Location: '/call' }); return; }
+      // The call and number checks are open to anyone: someone on the phone with a scammer cannot stop to sign in. Signed
+      // in, the app has both inside its own frame, and the Windows app's window (its menu opens /call and /number) goes there.
+      const check = /^(\/app)?(\/call|\/number)\/?$/.exec(url.pathname);
+      if (check && (check[1] || /\bElectron\//.test(req.headers['user-agent'] || ''))) {
+        const inApp = Boolean(auth.currentUser(req));
+        if (inApp !== Boolean(check[1])) { send(res, 302, null, { Location: `${inApp ? '/app' : ''}${check[2]}`, 'Cache-Control': 'no-store' }); return; }
+      }
       if (APP_ROUTES.test(url.pathname)) {
         // The Overview comes with its first view drawn, for someone signed in (lib/appshell.js).
         const home = /^\/app\/?$/.test(url.pathname);

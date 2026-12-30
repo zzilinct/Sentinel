@@ -291,7 +291,8 @@
   const HOW = [['call', 'It called me'], ['text', 'It texted me'], ['missed', 'It rang once']];
   const DID = [['', 'Nothing yet'], ['called', 'I called it back'], ['talked', 'I answered and talked'], ['gave', 'I gave a code, card or password']];
 
-  function mount(root) {
+  /** guide: where the recovery guide is, the website's page or the app's own (app/call.js). */
+  function mount(root, guide = '/recover') {
     root.innerHTML = `
       <div class="call__answer" data-call-answer data-number-answer aria-live="polite" aria-atomic="true">
         <i class="call__plate"></i>
@@ -348,7 +349,7 @@
       after.hidden = !r.after;
       after.textContent = r.after;
       // Someone who gave a code, a card or a password needs every step, in order: the recovery guide has them.
-      if (did === 'gave') after.append(' ', Object.assign(document.createElement('a'), { href: '/recover', textContent: 'Open the recovery guide' }), '.');
+      if (did === 'gave') after.append(' ', Object.assign(document.createElement('a'), { href: guide, textContent: 'Open the recovery guide' }), '.');
       root.querySelector('[data-text-link]').hidden = r.kind !== 'number' && r.kind !== 'name' && r.kind !== 'short';
     };
 
@@ -363,5 +364,5 @@
   }
 
   if (typeof module === 'object' && module.exports) module.exports = { judge, homeOf, CODES };
-  else { window.SentinelNumber = { judge, homeOf }; const root = document.querySelector('[data-number]'); if (root) mount(root); }
+  else { window.SentinelNumber = { judge, homeOf, mount }; const root = document.querySelector('[data-number]'); if (root) mount(root); }
 })();
