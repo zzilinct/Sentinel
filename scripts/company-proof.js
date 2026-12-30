@@ -29,7 +29,7 @@ const LOOKED_AT = {
   'infos-airfrance.com': 'airfrance.co.uk, page on phishing: its own list of senders', 'service-airfrance.com': 'airfrance.co.uk, page on phishing', 'sofi.org': 'sofi.com/newsroom/beware-of-scammers',
   'tescoinsurance.com': 'page of Tesco Insurance', 'tescoims.com': 'named by tescoinsurance.com as its address for reports', 'sainsburysbank.co.uk': 'page of Sainsbury\'s Bank', 'sainsburysenergy.com': 'its own page on safe emails',
   'samsungusa.com': 'asked for in Samsung\'s own US newsletter ("add to your address book")', 'indeedmail.com': 'indeed.com/help, article 211829163', 'hostingerdomains.com': 'Hostinger\'s own list', 'hostinger-domains.com': 'Hostinger\'s own list', 'hostingermedia.com': 'Hostinger\'s own list',
-  'centrica.co.uk': 'British Gas\'s own list', 'bgrewards.co.uk': 'British Gas\'s own list', 'homecarebgcard.co.uk': 'British Gas\'s own list', 'britishgas.flexmr.email': 'British Gas\'s own list',
+  'centrica.com': 'owner of British Gas; its site turns machines away', 'centrica.co.uk': 'British Gas\'s own list', 'bgrewards.co.uk': 'British Gas\'s own list', 'homecarebgcard.co.uk': 'British Gas\'s own list', 'britishgas.flexmr.email': 'British Gas\'s own list',
   'airbnb.zendesk.com': 'Airbnb\'s own list', 'grammarly.zendesk.com': 'Grammarly\'s own list', 'securenorton.com': 'Norton\'s own list',
   'who.int': 'World Health Organization, a United Nations agency', 'nhs.net': 'NHSmail, the NHS staff mail service', 'hscni.net': 'Health and Social Care, Northern Ireland', 'hseland.ie': 'the HSE\'s training site',
   'anpost.ie': 'opens anpost.com; An Post collects the Irish TV licence', 'anpost.com': 'An Post collects the Irish TV licence', 'tvlicence.ie': 'page "TV Licence Home"',
