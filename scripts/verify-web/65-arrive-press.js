@@ -119,8 +119,9 @@ module.exports = async function checkArrivePress() {
       const PRICING = '.nav__links a[href="/pricing"]';
       const leave = async (still) => {
         await goto(browser, s, `${server.base}/`, `document.querySelector('${PRICING}')`);
-        // Calm: the bar is compared with itself, so nothing on the page may move by itself.
-        await ev(`localStorage.setItem('sentinel:motion', 'calm'); ${still ? "sessionStorage.setItem('still', '1')" : "sessionStorage.removeItem('still')"}; scrollTo({ top: 9000, behavior: 'instant' }); true`);
+        // Calm: the bar is compared with itself, so nothing on the page may move by itself. To a section's own top, not a number
+        // of pixels: a paragraph added above once put the chapter's mask, still arriving, behind the bar.
+        await ev(`localStorage.setItem('sentinel:motion', 'calm'); ${still ? "sessionStorage.setItem('still', '1')" : "sessionStorage.removeItem('still')"}; scrollTo({ top: document.getElementById('how').getBoundingClientRect().top + scrollY, behavior: 'instant' }); true`);
         await sleep(1200);
         const rest = still && await photo('before');
         await clickSel(browser, s, PRICING);
