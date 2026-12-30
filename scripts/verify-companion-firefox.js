@@ -135,6 +135,8 @@ async function lookPhotos(m, host) {
     L.paint(html, JSON.parse(localStorage.getItem('sentinel:look')));
     return seen;`);
 
+  // The switches are shown once the stored yes is read (ask.js): photographed before that, there is nothing there.
+  out.shown = await wait("return document.body.dataset.agreed === 'yes' && document.getElementById('enabled').checked && document.getElementById('enabled').getClientRects().length > 0;");
   // A checked switch, photographed on its own: a drawn thumb is a second colour far from the track's.
   const sw = await m.send('WebDriver:FindElement', { using: 'css selector', value: '#enabled' });
   const swPng = await m.send('WebDriver:TakeScreenshot', { id: Object.values(sw.value || sw)[0] });
@@ -147,7 +149,7 @@ async function lookPhotos(m, host) {
     await run(`${here} return H.set({ mode: 'auto' }).then(() => H.set({ accent: '${accent}' })).then(() => true);`).catch(() => {});
     await size(1280, 900);
     await m.send('WebDriver:Navigate', { url: `moz-extension://${host}/src/options.html` });
-    await wait(`return document.documentElement.dataset.accent === '${accent}' && document.fonts.status === 'loaded';`);
+    await wait(`return document.documentElement.dataset.accent === '${accent}' && document.body.dataset.agreed === 'yes' && document.fonts.status === 'loaded';`);
     await sleep(400);
     out[`options-${scheme}-wide`] = await wide();
     await photo(`companion-look-firefox-options-${scheme}`);
@@ -195,7 +197,7 @@ function lookReport(r) {
   // The popup measured at its own 360 px (a frame of that size), with nothing inside it running past its edge.
   const fits = ['dark', 'light'].every((s) => r[`options-${s}-wide`] <= 0 && r[`popup-${s}-wide`] <= 0 && r[`popup-${s}-width`] === 360 && Array.isArray(r[`popup-${s}-over`]) && !r[`popup-${s}-over`].length);
   const block = ['dark', 'light'].every((s) => r[`block-${s}-accent`] === (s === 'dark' ? 'teal' : 'sapphire'));
-  const ok = r.fromApp && /sapphire/.test(r.ticked) && /light/.test(r.ticked) && same('dark') && same('light') && r.thumb >= 120 && fits && block && r.photos.length === 6;
+  const ok = r.fromApp && r.shown && /sapphire/.test(r.ticked) && /light/.test(r.ticked) && same('dark') && same('light') && r.thumb >= 120 && fits && block && r.photos.length === 6;
   console.log(`${ok ? 'PASS' : 'FAIL'}  firefox look`);
   console.log(`      ${JSON.stringify(r)}`);
   return ok ? 0 : 1;
