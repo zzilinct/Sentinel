@@ -199,7 +199,7 @@ if ($Part -eq 'install') {
   $ok = Until 15 { (AppWindow) -match '^shown\|/app/check' }
   Check 'tray-scan-file' $ok "Check a link or file...: $(AppWindow)"
   Say "tray click: $(TrayClick 'Is this call a scam')"
-  $ok = Until 15 { (AppWindow) -match '^shown\|/call' }
+  $ok = Until 15 { (AppWindow) -match '^shown\|/app/call' }
   Check 'tray-call' $ok "Is this call a scam?: $(AppWindow)"
   # The app open on Settings while the tray changes things: the switches there should follow.
   Page '/app/settings'
