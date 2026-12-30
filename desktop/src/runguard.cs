@@ -36,7 +36,7 @@ public static class Guard {
   [DllImport("wintrust.dll")] static extern int WinVerifyTrust(IntPtr w, ref Guid action, ref Trust data);
 
   const uint LOOK = 0x1000;                  // PROCESS_QUERY_LIMITED_INFORMATION
-  const int TICK = 50, SWEEP_MS = 10000;
+  const int TICK = 20, SWEEP_MS = 10000;
   const int NO_MORE = unchecked((int)0x8000001A);
 
   class P { public int pid; public long start; public string path, what; public P parent; public bool windows, signed, cleared; public IntPtr handle, state; public DateTime until; public long heldTicks, heldFrom; }
