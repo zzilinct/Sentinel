@@ -236,6 +236,30 @@ test('a page that stands and draws something on itself again does not make the b
   assert.ok(Math.abs(out[6] - 73) <= 1 && out[7] >= 63 && out[7] <= 67, `a jump still says it: ${out.slice(6)}`);
 });
 
+test('the opening sweep over a page that stands is not the page jumping: the marks stay; a page that jumps under it still hides them', WINDOWS, () => {
+  // Rows of a real results page (run 51490622530). The sweep's tint grows over all of them, its line and the light behind it
+  // go down 90 rows from copy to copy.
+  const file = path.join(__dirname, 'live-bars.json');
+  const out = reader(`
+    $p = [IO.File]::ReadAllText('${file}') | ConvertFrom-Json
+    function Rows($a) { return [int[]]($p.$a | ForEach-Object { $_ * 10 }) }
+    function Swept($rows, $k) { $n = [int[]]$rows.Clone(); for ($i = 0; $i -lt $n.Length; $i++) { $n[$i] -= 300 * $k; if ($i -gt 90 * $k - 60 -and $i -le 90 * $k) { $n[$i] -= 9000 + 150 * ($i - 90 * $k + 60) } }; return ,$n }
+    foreach ($s in 'google', 'bing') {
+      $stands = Rows $(if ($s -eq 'google') { 'google-page1' } else { 'bing-page2' }); $jumped = Rows $(if ($s -eq 'google') { 'google-page2' } else { 'bing-page3' })
+      foreach ($search in $true, $false) {
+        [Glide]::Right([Glide]::Total); [Glide]::NewPage($search); [Glide].GetMethod('Anew', [Reflection.BindingFlags]'NonPublic,Static').Invoke($null, @()); [Glide]::Poke(60000)
+        [Glide]::Look($stands, 10, 80)
+        for ($k = 1; $k -le 6; $k++) { [Glide]::Look((Swept $stands $k), 10, 80); Start-Sleep -Milliseconds 60 }
+        "$s search $search stands: $([Glide]::Unsure)"
+        if ($search) { for ($k = 1; $k -le 4; $k++) { [Glide]::Look((Swept $jumped $k), 10, 80); Start-Sleep -Milliseconds 60 }; "$s jumps: $([Glide]::Unsure)" }
+      }
+    }`).filter((l) => !l.startsWith('{'));
+  assert.deepEqual(out, ['google', 'bing'].flatMap((s) => [`${s} search True stands: False`, `${s} jumps: True`, `${s} search False stands: True`]));
+  // The time the sweep is given covers the sweep.
+  const plays = Number(/classList\.remove\('sweeping'\); \}, (\d+)\)/.exec(fs.readFileSync(path.join(__dirname, '../desktop/src/pages/overlay-page.js'), 'utf8'))[1]);
+  assert.ok(Number(/learnBar \? (\d+) : 0/.exec(script)[1]) >= plays + 500);
+});
+
 test('the band the page is followed by ends where the shortest title does: none of our own marks is in it (run 52006001593: marks went and came 44 times in 6 s)', WINDOWS, () => {
   // The results of that run: x, the box's width, and how far the title reaches where that was asked.
   const rows = [[40, 94], [40, 294, 294], [40, 67], [40, 597, 81], [40, 57], [40, 73], [96, 20]];

@@ -443,7 +443,7 @@ public class Glide {
   // Told at every read of a page at rest: a header that shrinks to a bar as the page leaves its top is no taller than that
   // when it is next asked.
   public static void Whole(int bottom) { whole = bottom; }
-  public static void NewPage(bool learnBar) { doubt = false; bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; stood = 0; rested.Clear(); lastRest = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
+  public static void NewPage(bool learnBar) { veil = Environment.TickCount + (learnBar ? 2500 : 0); doubt = false; bar = -1; less = 0; whole = -1; was = 0; keep = 0; stays = 0; headEnd = 0; lowAt = 0; told = 0; stood = 0; rested.Clear(); lastRest = 0; upSeen = false; learn = learnBar; Without(0, 0); Wheel.Over(0, 0, 0, 0); Wheel.Bar(0, 0, 0, 0); }
   // up: the page is on its way up, which is when a bar comes back. On the way down the first look at a bar is only the first
   // look: Google's header is 139 px at the page's top and a bar of 73 px from the first notch on.
   public static void Learn(int rows, bool jumped, bool up) {
@@ -616,6 +616,10 @@ public class Glide {
   // the bar, and the result in it had no mark until the page next moved (run 52007872114: 119 rows for a bar of 70; on
   // the real pages 159 to 186 rows were told that way in 3 of 11 runs). Of the rows below that are unlike the one above them, a jump leaves few as they
   // were (22% at most in 11 runs of the real pages), a change in place most.
+  static long Near(int[] b) { long lo = long.MaxValue, hi = 0; for (int i = 0; i < b.Length; i += 4) { lo = Math.Min(lo, b[i]); hi = Math.Max(hi, b[i]); } return 60 + (hi - lo) / 50; }
+  // Until when the opening sweep can be on the page: 1.7 s (pages/overlay-page.js sweep()), and what the app takes to begin it.
+  static volatile int veil = Environment.TickCount;
+  static int wentAt = Environment.TickCount - 1000;   // when two copies last showed the page moving (LastMove: also when they could not say)
   static bool Stood(int[] a, int[] b, int first, long near) {
     int rows = 0, same = 0;
     for (int i = first + 1; i < Math.Min(a.Length, b.Length); i++) {
@@ -676,6 +680,12 @@ public class Glide {
     bool caused = cause - now > 0;
     bool sure;
     int s = Shift(prev, cur, Math.Min(400, cur.Length / 2), out sure);
+    // Our own opening sweep crosses a results page as it opens: its tint and its line change every row, and no movement lines
+    // the two copies up. That is not the page jumping, for which all marks stepped aside until the sweep was over and the page
+    // had rested. In the pictures of run 52824916243 a page that stood under the sweep had 60% or more of its rows as they
+    // were, 5728 pairs of pictures, and one that had moved 25% at most, 635 pairs. Not in the middle of a scroll, where half
+    // of a torn copy is as it was too.
+    if (!sure && veil - now > 0 && now - wentAt > 300 && Stood(prev, cur, 0, Near(cur))) sure = true;
     if (sure) {
       if (s != 0) { if (s < 0) Up(); else upSeen = false; Edge(prev, cur, s, false); }
       bool found = lost && unsureAt != 0;
@@ -687,7 +697,7 @@ public class Glide {
       said = Old();
       if (s != 0) {
         // Content moved up by s rows: the page's links moved by -s, as the anchor reports them.
-        Sent++; System.Threading.Interlocked.Add(ref total, -s); LastMove = now;
+        Sent++; System.Threading.Interlocked.Add(ref total, -s); LastMove = wentAt = now;
         if (s > 0 && told != 0) headAt -= s;
         if (s < 0) LetUp();   // a header on its way back is cut for in the same picture
         // Still moving on its own after what set it going (a touchpad's glide), or with nothing behind it: watch every
