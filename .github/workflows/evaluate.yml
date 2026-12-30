@@ -16,7 +16,7 @@ jobs:
           node-version: '24'
       - run: node scripts/realmail-dev.js
       - if: always()
-        run: node --test --test-name-pattern="hosts, ticket|still marked once|kind of file|E10|link" tests/detection.test.js tests/shown.test.js | head -60
+        run: node --test --test-name-pattern="hosts, ticket|a stranger|email check does not pass|still marked once|kind of file|E10|link" tests/detection.test.js tests/shown.test.js tests/honestpass.test.js tests/email-marks.test.js tests/plain.test.js | head -60
       - if: always()
         run: |
           node desktop/scripts/sync-shared.js >/dev/null && node scripts/evaluate-emails.js > new.txt

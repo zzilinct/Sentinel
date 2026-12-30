@@ -1444,6 +1444,24 @@ const HONEST_THIRD_PARTIES = [
   ['a colleague\'s shared document at a small service', { fromName: 'Jo Marsh', fromAddress: 'jo@millbrook.example', subject: 'Document for Monday',
     body: 'The plan for Monday is here.', links: [link('https://padspace.example/p/monday')] }]
 ];
+// The mails those checks are for, invented too: a stranger's address, and links that lead to somebody else.
+const STRANGERS = [
+  ['E39', { fromName: 'info@millerplumbing.example', fromAddress: 'office@quiet-orchard.example', subject: 'Mailbox info@millerplumbing.example is almost full', body: 'Read more below.', links: [link('https://north-pier.example/a')] }],
+  ['E39', { fromName: 'millerplumbing.example', fromAddress: 'office@quiet-orchard.example', subject: 'Password notice', body: 'Read more below.', links: [link('https://north-pier.example/a')] }],
+  ['E40', { fromName: 'Service Desk', fromAddress: 'office@quiet-orchard.example', subject: 'Notice', body: 'Please confirm your password on the page below.', links: [link('https://north-pier.example/a')] }],
+  ['E41', { fromName: 'Accounting', fromAddress: 'office@quiet-orchard.example', subject: 'Signed contract', body: 'The file is ready.', links: [link('https://north-pier.example/a')] }]
+];
+test('a stranger who writes about your mailbox, asks for details elsewhere or sends a paper from elsewhere is a yellow mark with its reason', async () => {
+  const seen = async (m, preview) => { const v = await engine.scanEmail(m, { mode: 'live', detail: 'compact', research: false, preview }); return [v.overall.badge, v.checklist.items.find((c) => /^E(?:39|40|41)$/.test(c.id))]; };
+  for (const [id, m] of STRANGERS) {
+    const [badge, c] = await seen(m, false);
+    assert.deepEqual([badge, c && c.id], ['yellow', id], m.subject);
+    if (id === 'E39') assert.deepEqual([(await seen({ ...m, links: [] }, true))[0], /does not come from there$/.test(c.detail)], ['yellow', true], m.subject);
+    // A link to the sender's own site is what an honest mail has.
+    assert.equal((await seen({ ...m, links: [link('https://www.quiet-orchard.example/a')] }, false))[1], undefined, m.subject);
+  }
+});
+
 test('hosts, ticket systems, forms and billing services that write about somebody else\'s mail or papers are left alone', async () => {
   const wrong = [];
   for (const [who, m] of HONEST_THIRD_PARTIES) {
