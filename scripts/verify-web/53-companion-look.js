@@ -197,7 +197,7 @@ async function checkCompanionLook() {
     const ff = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'verify-companion-firefox.js'), '--server', sentinel.base, '--look', '--out', OUT], { cwd: ROOT, encoding: 'utf8', timeout: 300000 });
     const ffOut = `${ff.stdout || ''}${ff.stderr || ''}`.trim().split(/\r?\n/);
     result('companion-look: in Firefox, the same pages take the app\'s look, keep danger, warning and safe, draw the switches and fit, dark and light',
-      ff.status === 0, { sync: sync.status, exit: ff.status, out: ffOut.slice(0, 6) });
+      ff.status === 0, { sync: sync.status, exit: ff.status, out: ffOut.slice(0, 6), asked: ffOut.filter((l) => /question/.test(l)) });
   } finally {
     delete process.env.SENTINEL_LOOK_FILE;
     await close();

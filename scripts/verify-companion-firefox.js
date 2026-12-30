@@ -302,6 +302,13 @@ async function main() {
     result.question.listAsked = listAsked.length;
     await m.send('WebDriver:Navigate', { url: `moz-extension://${ext.host}/src/options.html` });
     await sleep(1200);
+    // How long the page takes to show its question, from the end of loading: written down, and waited for up to 15 s.
+    const asked = Date.now();
+    let open = await asks();
+    while (!open.yes && Date.now() - asked < 15000) { await sleep(100); open = await asks(); }
+    result.question.shownMs = 1200 + Date.now() - asked;
+    if (!open.yes) throw new Error(`the question never showed: ${JSON.stringify(open)}`);
+    if (LOOK) console.error(`question shown within ${result.question.shownMs} ms`);
     const yesButton = await m.send('WebDriver:FindElement', { using: 'css selector', value: '#askYes' });
     await m.send('WebDriver:ElementClick', { id: Object.values(yesButton.value || yesButton)[0] });
     for (let i = 0; i < 40 && !(result.question.after && result.question.after.agreed === 'yes'); i++) { await sleep(250); result.question.after = await asks().catch(() => null); }
