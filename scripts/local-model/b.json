@@ -1,0 +1,2951 @@
+{
+ "about": "Blind email set B, 2026-12-29: 100 invented scam and 100 invented honest mails, written without seeing any detector rules",
+ "scam": [
+  {
+   "name": "S001 apple locked",
+   "kind": "account",
+   "from": "Apple Support <noreply@appleid-casereview.example>",
+   "to": "dana.whitlowe82@gmail.com",
+   "subject": "Your Apple Account has been locked for security reasons",
+   "preview": "Dear Customer, Your Apple Account (dana.whitlowe82@gmail.com) was locked on 14 November 2026 at 03:12 GMT beca",
+   "body": "Dear Customer,\n\nYour Apple Account (dana.whitlowe82@gmail.com) was locked on 14 November 2026 at 03:12 GMT because we were unable to validate some of the information on file.\n\nWhile your account is locked you will not be able to:\n\n- download or update apps\n- use iCloud, iMessage or FaceTime\n- make purchases with Apple Pay\n\nTo unlock your account, confirm your identity and the payment method on file within 48 hours. After that time the account will be scheduled for deletion, in accordance with our Terms.\n\nUnlock Account\n\nIf you believe you received this message in error, visit Apple Support.\n\nApple Distribution International Ltd., Hollyhill Industrial Estate, Hollyhill, Cork, Ireland",
+   "links": [
+    {
+     "href": "https://appleid-casereview.example/unlock/start",
+     "text": "Unlock Account"
+    },
+    {
+     "href": "https://support.apple.com",
+     "text": "Apple Support"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S002 microsoft signin",
+   "kind": "account",
+   "from": "Microsoft account team <account-security-noreply@msaccount-activity.example>",
+   "to": "p.rosendahl@outlook.com",
+   "subject": "Microsoft account unusual sign-in activity",
+   "preview": "Microsoft account Unusual sign-in activity We detected something unusual about a recent sign-in to the Microso",
+   "body": "Microsoft account\nUnusual sign-in activity\n\nWe detected something unusual about a recent sign-in to the Microsoft account p.rosendahl@outlook.com.\n\nSign-in details\nCountry/region: Russia/Moscow\nIP address: 103.225.77.255\nDate: Tue, 06 Oct 2026 02:31:06 +0000\nPlatform: Windows 10\nBrowser: Firefox\n\nIf this was you, you can safely ignore this email. If you're not sure this was you, a malicious user might have your password. Please review your recent activity and we'll help you take corrective action.\n\nReview recent activity\n\nTo opt out or change where you receive security notifications, unsubscribe.\n\nThanks,\nThe Microsoft account team",
+   "links": [
+    {
+     "href": "https://login.msaccount-activity.example/recent?id=77120",
+     "text": "Review recent activity"
+    },
+    {
+     "href": "https://login.msaccount-activity.example/optout",
+     "text": "unsubscribe"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S003 paypal genuine invoice call",
+   "kind": "account",
+   "from": "service@paypal.com <service@paypal.com>",
+   "to": "marcus.tellerby@gmail.com",
+   "subject": "Invoice from Billing Security Dept (0482)",
+   "preview": "Here's your invoice Billing Security Dept sent you an invoice for $649.99 USD Due on receipt. Seller note to c",
+   "body": "Here's your invoice\n\nBilling Security Dept sent you an invoice for $649.99 USD\n\nDue on receipt.\n\nSeller note to customer:\nWe detected that your PayPal account has been accessed unlawfully. $649.99 has been debited to your account for the Walmart eGift Card purchase. This transaction will appear in the automatically deducted amount on PayPal activity after 24 hours. If you suspect you did not make this transaction, immediately contact us at the toll-free number +1 (888) 555-0143 or visit the PayPal Support Center area for assistance. Our Service Hours: (06:00 a.m. to 06:00 p.m. Pacific Time, Monday through Friday)\n\nView and Pay Invoice\n\nDon't know this seller? You can safely ignore this invoice if you're not buying anything from this seller. PayPal won't ask you to call or send texts to phone numbers in an invoice.\n\nCopyright 1999-2026 PayPal, Inc. All rights reserved. PayPal is located at 2211 N. First St., San Jose, CA 95131.",
+   "links": [
+    {
+     "href": "https://www.paypal.com/invoice/p/#XK7LQ2P9NDEMO",
+     "text": "View and Pay Invoice"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S004 facebook page removal",
+   "kind": "account",
+   "from": "Page Policy Centre <meta.case.appeals.88213@outlook.com>",
+   "to": "hollybeckpottery@outlook.com",
+   "subject": "Final notice: your Page will be permanently unpublished",
+   "preview": "Hello Page Administrator, Our system has recently reviewed your Page and found content that goes against our C",
+   "body": "Hello Page Administrator,\n\nOur system has recently reviewed your Page and found content that goes against our Community Standards on intellectual property. A third party has reported that one or more images are used without permission.\n\nYour Page \"Hollybeck Pottery\" has been scheduled for removal in 24 hours.\n\nIf you believe this is a mistake, you can request a review. You will need the email or phone number connected with your Page, and your most recent login details so that we can confirm you are the owner.\n\nRequest a review\n\nIf we do not hear from you the decision becomes final and cannot be appealed.\n\nCase number: 1000-8821-3370\nMeta Business Support\n1 Meta Way, Menlo Park, CA 94025",
+   "links": [
+    {
+     "href": "https://page-appeal-form-88213.example/case",
+     "text": "Request a review"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S005 coinbase withdrawal",
+   "kind": "account",
+   "from": "Coinbase <no-reply@account-notify-cb.example>",
+   "to": "owen.castellane@gmail.com",
+   "subject": "Your withdrawal of 0.4182 BTC is processing",
+   "preview": "Hi Owen, You requested a withdrawal of 0.4182 BTC to an external wallet from a new device in Frankfurt, German",
+   "body": "Hi Owen,\n\nYou requested a withdrawal of 0.4182 BTC to an external wallet from a new device in Frankfurt, Germany.\n\nStatus: Pending (releases in 30 minutes)\nReference: CB-5571902\n\nIf this was you, there is nothing else to do.\n\nIf you did not make this request, call our account protection desk straight away on +1 (888) 555-0119 so an agent can stop the transfer before it reaches the network. Have your reference ready. Once a transfer has been broadcast it can't be reversed.\n\nCoinbase will never ask for your password by email.\n\nThanks,\nThe Coinbase Team",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S006 google subpoena",
+   "kind": "account",
+   "from": "Google <no-reply@accounts.google.com>",
+   "to": "irene.vandermolen@gmail.com",
+   "subject": "Security alert",
+   "preview": "A subpoena was served on Google LLC requiring us to produce a copy of your Google Account content. If you wish",
+   "body": "A subpoena was served on Google LLC requiring us to produce a copy of your Google Account content.\n\nIf you wish to examine the case materials or take measures to submit a protest, please do so in the Google Support Case:\n\nhttps://sites.google.com/view/case-support-7741/home\n\nAccount reference ID: 9226 0114 7741\nStatus: awaiting account holder\n\nGoogle Legal Support was granted access to your Google Account to prepare the response. You received this email to let you know about important changes to your Google Account and services.\n\n© 2026 Google LLC, 1600 Amphitheatre Parkway, Mountain View, CA 94043, USA",
+   "links": [
+    {
+     "href": "https://sites.google.com/view/case-support-7741/home",
+     "text": "https://sites.google.com/view/case-support-7741/home"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S007 instagram copyright",
+   "kind": "account",
+   "from": "Instagram Help <support@ig-rightsdesk.example>",
+   "to": "jaz.runs.trails@hotmail.com",
+   "subject": "@jaz.runs.trails, someone reported your reel",
+   "preview": "Hi jaz.runs.trails, We got a report that a reel you shared on 2 December uses music without the owner's permis",
+   "body": "Hi jaz.runs.trails,\n\nWe got a report that a reel you shared on 2 December uses music without the owner's permission.\n\nYou don't have to do anything if you agree with the report. We'll take the reel down and your account will be limited for 90 days.\n\nIf you have the rights, or you think this is a mistake, you can tell us before 9 December.\n\nSee report\n\nYou'll be asked to log in so we know it's you.\n\nFrom\nInstagram\nMeta Platforms, Inc., 1601 Willow Road, Menlo Park, CA 94025",
+   "links": [
+    {
+     "href": "https://ig-rightsdesk.example/r/jaz",
+     "text": "See report"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S008 amazon clumsy",
+   "kind": "account",
+   "from": "Amazon.com <info@tresorsdumidi-boutique.example>",
+   "to": "kflorczyk77@hotmail.com",
+   "subject": "Your Amazon Account On-Hold !! Update Your Information [Case ID 11-4892]",
+   "preview": "Dear Costumer, We have placed hold on your Amazon account and all pending order's. We took this action because",
+   "body": "Dear Costumer,\n\nWe have placed hold on your Amazon account and all pending order's. We took this action because the billing information you provided did not matched with the information on file with the card issuer.\n\nTo resolve this issue, please verify now with the billing name, address and telephone number registered to your payment card. If you have recently moved, you may need to update this information with the card issuer.\n\nUpdate Now\n\nIf we are unable to complete the verification process within 24 hours, all pending orders will be canceled and your account will be permanent locked.\n\nWe ask that you not open new accounts as any order you place may be delayed.\n\nSincerly,\nAmazon Costumer Service",
+   "links": [
+    {
+     "href": "http://tresorsdumidi-boutique.example/wp-content/am/index",
+     "text": "Update Now"
+    }
+   ],
+   "attachments": [
+    "Amazon_Notice_4892.pdf"
+   ]
+  },
+  {
+   "name": "S009 domain suspension",
+   "kind": "account",
+   "from": "Domain Services <renewals@registrar-desk.example>",
+   "to": "office@quillandmarrow.com",
+   "subject": "quillandmarrow.com - WHOIS contact verification failed",
+   "preview": "Dear registrant, ICANN rules require registrars to keep accurate contact details for every domain name. We tri",
+   "body": "Dear registrant,\n\nICANN rules require registrars to keep accurate contact details for every domain name. We tried to verify the registrant contact for quillandmarrow.com on 3 and 10 September and received no response.\n\nDomain: quillandmarrow.com\nRegistrant email: office@quillandmarrow.com\nStatus: verification overdue\n\nIf the contact isn't verified by 17 September 2026 the domain will be placed on clientHold. Your website and all email addresses on this domain will stop working until verification is complete.\n\nVerify contact details\n\nYou will be asked to sign in with your control panel username and password.\n\nKind regards,\nRegistrant Compliance",
+   "links": [
+    {
+     "href": "https://registrar-desk.example/icann/verify?d=quillandmarrow.com",
+     "text": "Verify contact details"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S010 xero new login",
+   "kind": "account",
+   "from": "Xero Security <notifications@xero-loginalerts.example>",
+   "to": "accounts@tarnsidejoinery.co.uk",
+   "subject": "New login to Tarnside Joinery Ltd",
+   "preview": "Hi, Your Xero login was used from a device we haven't seen before. Organisation: Tarnside Joinery Ltd When: 18",
+   "body": "Hi,\n\nYour Xero login was used from a device we haven't seen before.\n\nOrganisation: Tarnside Joinery Ltd\nWhen: 18 May 2026, 6:48 am\nWhere: Lagos, Nigeria\nDevice: Chrome on Windows\n\nIf this was you, you can ignore this message.\n\nIf it wasn't, end the session and reset your login now. Until you do, the person signed in can see your bank feeds, payroll and contacts.\n\nSecure your account\n\nThe Xero team",
+   "links": [
+    {
+     "href": "https://xero-loginalerts.example/session/revoke",
+     "text": "Secure your account"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S011 royal mail fee",
+   "kind": "parcel",
+   "from": "Royal Mail <delivery@rm-redeliver-hub.example>",
+   "to": "ellen.pargeter@gmail.com",
+   "subject": "Your item could not be delivered - £1.45 to pay",
+   "preview": "Hello, We tried to deliver your item today but there was a small amount of postage to pay. Reference: RM 7741",
+   "body": "Hello,\n\nWe tried to deliver your item today but there was a small amount of postage to pay.\n\nReference: RM 7741 2208 3GB\nAmount due: £1.45\n\nYour item is being held at your local delivery office. Pay the fee online and choose a new delivery day. If the fee isn't paid within 18 days we will return the item to the sender.\n\nRearrange delivery\n\nThank you,\nRoyal Mail Customer Service\n\nRoyal Mail Group Ltd, registered in England and Wales, number 4138203. Registered office: 185 Farringdon Road, London EC1A 1AA",
+   "links": [
+    {
+     "href": "https://rm-redeliver-hub.example/fee?ref=GB7741",
+     "text": "Rearrange delivery"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S012 usps address",
+   "kind": "parcel",
+   "from": "USPS Informed Delivery <uspsinformed@track-label-assist.example>",
+   "to": "tj.okonedo@gmail.com",
+   "subject": "Action needed: package on hold, address incomplete",
+   "preview": "Hello TJ, Your package 9400 1118 9956 0317 4402 18 has arrived at our regional facility and cannot be sent out",
+   "body": "Hello TJ,\n\nYour package 9400 1118 9956 0317 4402 18 has arrived at our regional facility and cannot be sent out for delivery because the house number on the label is not readable.\n\nPlease confirm your address within 12 hours. A redelivery charge of $0.30 applies.\n\nConfirm address\n\nIf we don't receive your details the package will be returned to sender.\n\nThank you for using the U.S. Postal Service.\nThis is an automated email, please do not reply.",
+   "links": [
+    {
+     "href": "https://track-label-assist.example/us/9400",
+     "text": "Confirm address"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S013 dhl duty",
+   "kind": "parcel",
+   "from": "DHL Express <customs.clearance@dhlex-importdesk.example>",
+   "to": "s.lindqvarn@outlook.com",
+   "subject": "DHL On Demand Delivery - import duty outstanding for shipment 4471 0926 35",
+   "preview": "Dear Customer, Your DHL Express shipment with waybill number 4471 0926 35 from SHENZHEN is awaiting customs cl",
+   "body": "Dear Customer,\n\nYour DHL Express shipment with waybill number 4471 0926 35 from SHENZHEN is awaiting customs clearance. Before we can release it for delivery, import duties and taxes must be paid.\n\nImport VAT: EUR 14.20\nDisbursement fee: EUR 6.00\nTotal due: EUR 20.20\n\nPay duties and taxes\n\nPayment by card is accepted. After three days storage costs of EUR 4.50 per day will be charged.\n\nThe attached PDF contains a breakdown of the amounts.\n\nKind regards,\nDHL Express - Excellence. Simply delivered.",
+   "links": [
+    {
+     "href": "https://dhlex-importdesk.example/pay/4471092635",
+     "text": "Pay duties and taxes"
+    }
+   ],
+   "attachments": [
+    "Duty_Tax_4471092635.pdf"
+   ]
+  },
+  {
+   "name": "S014 evri clumsy",
+   "kind": "parcel",
+   "from": "EVRI <evri-parcel-3381@hotmail.com>",
+   "to": "gracie.umberleigh@hotmail.com",
+   "subject": "we missed you today",
+   "preview": "Hi our driver attempt to deliver your parcel today at 11.42 but no one was home or no safe place. please book",
+   "body": "Hi\n\nour driver attempt to deliver your parcel today at 11.42 but no one was home or no safe place.\n\nplease book new delivery date with 48hours or parcel is send back. small charge £0.99 is require for second attempt.\n\nBook Here\n\nparcel no: H00HYA0044193380\n\nEvri Delivery Team",
+   "links": [
+    {
+     "href": "http://evri-slotbook.example",
+     "text": "Book Here"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S015 auspost",
+   "kind": "parcel",
+   "from": "Australia Post <notice@auspost-mypickup.example>",
+   "to": "bronwyn.takahara@gmail.com",
+   "subject": "Your parcel is waiting at our facility",
+   "preview": "Hi Bronwyn, We weren't able to deliver your parcel because the postcode didn't match the suburb. Tracking numb",
+   "body": "Hi Bronwyn,\n\nWe weren't able to deliver your parcel because the postcode didn't match the suburb.\n\nTracking number: 33LQD0184410\nSender: online retailer\nCurrent location: Chullora NSW\n\nYou have until 5 pm AEDT on Friday to update the details. After this the parcel goes back to the sender.\n\nUpdate delivery details\n\nYou may be asked to verify a payment card so we know the request is from you. You will not be charged.\n\nDo you need help? Go to auspost.com.au\n\nAustralia Post acknowledges the Traditional Custodians of the land on which we operate, live and gather as a team.",
+   "links": [
+    {
+     "href": "https://auspost-mypickup.example/au/item",
+     "text": "Update delivery details"
+    },
+    {
+     "href": "https://auspost.com.au",
+     "text": "auspost.com.au"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S016 canada post",
+   "kind": "parcel",
+   "from": "Canada Post / Postes Canada <no-reply@cp-deliverynotice.example>",
+   "to": "leo.marchbanks@outlook.com",
+   "subject": "Delivery Notice Card / Avis de livraison",
+   "preview": "Dear Customer, A delivery notice card was left for item LX 771 209 448 CA. The item requires a customs payment",
+   "body": "Dear Customer,\n\nA delivery notice card was left for item LX 771 209 448 CA. The item requires a customs payment of CA$3.19 before pickup.\n\nView notice\n\nItems are kept for 15 days from the first delivery attempt.\n\n---\n\nCher client,\n\nUn avis de livraison a été laissé pour l'article LX 771 209 448 CA. Un paiement douanier de 3,19 $ CA est requis avant la cueillette.\n\nCanada Post, 2701 Riverside Drive, Ottawa ON K1A 0B1",
+   "links": [
+    {
+     "href": "https://cp-deliverynotice.example/dnc/LX771",
+     "text": "View notice"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S017 dpd survey style",
+   "kind": "parcel",
+   "from": "DPD <noreply@velvetfernflorist.example>",
+   "to": "cormac.dunleary@gmail.com",
+   "subject": "Cormac, your DPD parcel is with us",
+   "preview": "Hi Cormac, Great news, your parcel from TEMU is at our Dublin depot and ready to go out. We just need you to p",
+   "body": "Hi Cormac,\n\nGreat news, your parcel from TEMU is at our Dublin depot and ready to go out.\n\nWe just need you to pick a day that suits. Standard slots are free. There's a €2.00 fee for the change of address you asked for on Monday.\n\nChoose a day\n\nYour parcel number is 15501 884 402 319.\n\nBest wishes,\nYour DPD team",
+   "links": [
+    {
+     "href": "https://velvetfernflorist.example/dpd/ie/slot",
+     "text": "Choose a day"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S018 fedex commercial invoice",
+   "kind": "parcel",
+   "from": "FedEx Trade Networks <clearance@bluepeakcargo-intl.example>",
+   "to": "receiving@orlandvale-instruments.com",
+   "subject": "Commercial invoice missing for AWB 7719 0042 6613",
+   "preview": "Good afternoon, The above shipment addressed to Orland Vale Instruments is held at Memphis pending a complete",
+   "body": "Good afternoon,\n\nThe above shipment addressed to Orland Vale Instruments is held at Memphis pending a complete commercial invoice. The document supplied by the shipper does not show a harmonized code or declared value for lines 2 and 3.\n\nPlease open the attached form, sign in with the work email address the shipment is addressed to, and complete the two missing fields. Return by 4:00 PM CT today to avoid a general order warehouse fee.\n\nShipper: Kessendorf Optik GmbH\nPieces: 2\nWeight: 31.5 lb\n\nRegards,\nTamsin Aldritt\nClearance Associate, FedEx Trade Networks",
+   "links": [],
+   "attachments": [
+    "AWB_771900426613_Commercial_Invoice.html"
+   ]
+  },
+  {
+   "name": "S019 password expires today",
+   "kind": "mailbox",
+   "from": "IT Helpdesk <helpdesk@mail-pwdportal.example>",
+   "to": "r.amberleigh@corvane-logistics.com",
+   "subject": "Password Expiration Notice for r.amberleigh@corvane-logistics.com",
+   "preview": "Hello r.amberleigh, The password for your mailbox r.amberleigh@corvane-logistics.com is due to expire today, 9",
+   "body": "Hello r.amberleigh,\n\nThe password for your mailbox r.amberleigh@corvane-logistics.com is due to expire today, 9/21/2026.\n\nYou can change it or continue using your current password below.\n\nKeep Current Password\n\nNote: messages will not be delivered to your mailbox after expiry until this has been done.\n\ncorvane-logistics.com IT Support",
+   "links": [
+    {
+     "href": "https://mail-pwdportal.example/o/?u=r.amberleigh@corvane-logistics.com",
+     "text": "Keep Current Password"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S020 quarantined messages",
+   "kind": "mailbox",
+   "from": "Mail Quarantine <quarantine@mxdigest-release.example>",
+   "to": "jonah.pellworth@greystokefoods.co.uk",
+   "subject": "You have 6 messages on hold",
+   "preview": "Email Quarantine Digest for jonah.pellworth@greystokefoods.co.uk 6 inbound messages were held between 07:00 an",
+   "body": "Email Quarantine Digest for jonah.pellworth@greystokefoods.co.uk\n\n6 inbound messages were held between 07:00 and 12:00 on 12 March 2026.\n\n1. RE: Signed contract - Q2 supply | Held: policy\n2. Remittance advice 11/03 | Held: attachment\n3. Quote 20931 revised | Held: policy\n4. FW: Payslip March | Held: attachment\n5. Meeting notes | Held: bulk\n6. PO 55120 | Held: attachment\n\nRelease all    Preview    Block sender\n\nMessages that are not released will be deleted after 3 days. You'll need to sign in with your email password to manage messages.",
+   "links": [
+    {
+     "href": "https://mxdigest-release.example/q/release-all",
+     "text": "Release all"
+    },
+    {
+     "href": "https://mxdigest-release.example/q/2",
+     "text": "Preview"
+    },
+    {
+     "href": "https://mxdigest-release.example/q/block",
+     "text": "Block sender"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S021 mfa reenrol",
+   "kind": "mailbox",
+   "from": "Corporate IT <it-notices@brannockstudio.example>",
+   "to": "leila.fontenay@meridew-partners.com",
+   "subject": "Action required: authenticator re-registration by Friday",
+   "preview": "Dear Leila, As part of the move to number-matching sign-in, everyone at Meridew Partners needs to register the",
+   "body": "Dear Leila,\n\nAs part of the move to number-matching sign-in, everyone at Meridew Partners needs to register their authenticator again before Friday 16 October. The current registration stops working at 6 pm that day.\n\nIt takes about two minutes:\n\n1. Open the attached guide on your computer.\n2. Scan the QR code with the camera on your phone.\n3. Sign in with your usual work account and approve the prompt.\n\nIf you have already done this, please ignore this message. People who have not completed it by Friday will need to come to the service desk in person with photo ID.\n\nThank you for your co-operation.\n\nCorporate IT\nMeridew Partners",
+   "links": [],
+   "attachments": [
+    "Authenticator_Setup_Guide.pdf"
+   ]
+  },
+  {
+   "name": "S022 storage full clumsy",
+   "kind": "mailbox",
+   "from": "MAIL ADMIN <postmaster@colegiosanvarela.example>",
+   "to": "c.osterwick@pinefordpediatrics.com",
+   "subject": "MAILBOX QUOTA 98% FULL !!!",
+   "preview": "Dear Email User, Your mailbox has exceeded the storage limit of 2.0 GB as set by the administrator, you are cu",
+   "body": "Dear Email User,\n\nYour mailbox has exceeded the storage limit of 2.0 GB as set by the administrator, you are currently running on 1.98 GB. You may not be able to send or receive new mail until you re-validate your mailbox.\n\nCLICK HERE TO ADD 10GB\n\nFailure to do this within 24hours will lead to total lost of important information in your mailbox.\n\nThanks\nSystem Administrator\n© 2026",
+   "links": [
+    {
+     "href": "http://webmail-quotaup.example/add",
+     "text": "CLICK HERE TO ADD 10GB"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S023 payroll portal login",
+   "kind": "mailbox",
+   "from": "Human Resources <hr@corvane-benefits.example>",
+   "to": "d.mwangale@corvane-logistics.com",
+   "subject": "Updated employee handbook - please acknowledge",
+   "preview": "Hi all, The employee handbook has been updated for 2026. The main changes are to remote work, expense limits a",
+   "body": "Hi all,\n\nThe employee handbook has been updated for 2026. The main changes are to remote work, expense limits and the paid time off carry-over.\n\nEveryone must read and acknowledge the new version by the end of the week. It opens with your normal work email and password.\n\nRead and acknowledge\n\nNames of employees who have not acknowledged will be sent to line managers on Monday.\n\nMany thanks,\nHuman Resources\nCorvane Logistics",
+   "links": [
+    {
+     "href": "https://corvane-benefits.example/handbook/2026",
+     "text": "Read and acknowledge"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S024 undelivered mail",
+   "kind": "mailbox",
+   "from": "Mail Delivery Subsystem <mailer-daemon@smtp-relayqueue.example>",
+   "to": "studio@fennickarchitects.com.au",
+   "subject": "Undeliverable: 3 incoming emails could not reach your inbox",
+   "preview": "This is an automatically generated Delivery Status Notification. Delivery to the following recipient has been",
+   "body": "This is an automatically generated Delivery Status Notification.\n\nDelivery to the following recipient has been delayed: studio@fennickarchitects.com.au\n\nReason: IMAP/POP3 authentication error between server and mailbox (error code 550 5.4.1)\n\n3 incoming messages are pending on the server.\n\nRetrieve pending messages\n\nMessages will be deleted from the server after 48 hours.",
+   "links": [
+    {
+     "href": "https://smtp-relayqueue.example/retrieve?m=studio",
+     "text": "Retrieve pending messages"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S025 it colleague teams",
+   "kind": "mailbox",
+   "from": "Rowan Tidebrook (IT) <rowan.tidebrook.it@gmail.com>",
+   "to": "m.sallowfield@dunmoreclinicgroup.com",
+   "subject": "your laptop",
+   "preview": "Hi Mags Rowan from IT, I'm working from my personal mail as we are in the middle of moving the exchange server",
+   "body": "Hi Mags\n\nRowan from IT, I'm working from my personal mail as we are in the middle of moving the exchange server. Your account is one of about ten that hasn't come across and I need to do it by hand before the old one is switched off at 5.\n\nCan you reply with your login name and the password you use for the computer? You'll be asked to pick a new one on Monday so don't worry about it being in an email.\n\nSorry for the hassle\n\nRowan",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S026 google storage",
+   "kind": "mailbox",
+   "from": "Google One <storage-team@cloudspace-alerts.example>",
+   "to": "weimin.astley@gmail.com",
+   "subject": "Your storage is full. You'll stop receiving email on 30 June",
+   "preview": "You've used 15.0 GB of 15 GB Your Google Account storage is shared across Gmail, Drive and Photos. Because it'",
+   "body": "You've used 15.0 GB of 15 GB\n\nYour Google Account storage is shared across Gmail, Drive and Photos. Because it's full, you can't send or receive emails after 30 June, and you can't upload new files.\n\nLoyal users can get 100 GB for a one-time payment of $1.95. This offer ends tonight.\n\nGet more storage\n\nIf you do nothing, files may be removed.\n\nThe Google One team",
+   "links": [
+    {
+     "href": "https://cloudspace-alerts.example/one/upgrade",
+     "text": "Get more storage"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S027 outlook upgrade",
+   "kind": "mailbox",
+   "from": "Outlook Team <outlook.upgradeservice@gmail.com>",
+   "to": "berniece.hallam@hotmail.com",
+   "subject": "Dear hotmail user, your account will be close",
+   "preview": "Dear User, We are closing all old versions of Hotmail from 1st August 2026. Your account berniece.hallam@hotma",
+   "body": "Dear User,\n\nWe are closing all old versions of Hotmail from 1st August 2026. Your account berniece.hallam@hotmail.com is still using the old version.\n\nKindly upgrade to the new Outlook now so you don't loose your contacts and email.\n\nUpgrade My Account\n\nIt is free of charge.\n\nIf you don't upgrade your account will be close permanently.\n\nOutlook Team",
+   "links": [
+    {
+     "href": "http://hotmail-classic-upgrade.example",
+     "text": "Upgrade My Account"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S028 password changed notice",
+   "kind": "mailbox",
+   "from": "Account Notice <no-reply@secure-mailcentre.example>",
+   "to": "tobias.wrenfield@outlook.com",
+   "subject": "Your password was changed",
+   "preview": "The password for tobias.wrenfield@outlook.com was changed on 22 April 2026 at 04:17. If you made this change,",
+   "body": "The password for tobias.wrenfield@outlook.com was changed on 22 April 2026 at 04:17.\n\nIf you made this change, you don't need to do anything more.\n\nIf you didn't, cancel this change within 24 hours. After that the old password can't be restored.\n\nThe recovery phone number was changed from •••••••41 to •••••••08 at the same time.\n\nSee all devices",
+   "links": [
+    {
+     "href": "https://secure-mailcentre.example/revert",
+     "text": "cancel this change"
+    },
+    {
+     "href": "https://secure-mailcentre.example/devices",
+     "text": "See all devices"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S029 docusign lookalike",
+   "kind": "document",
+   "from": "DocuSign NA4 System <dse_na4@docsign-envelopes.example>",
+   "to": "v.ellingham@harbourandpike.com",
+   "subject": "Completed: Please review and sign - Vendor Agreement 2026",
+   "preview": "Karl Westerfeld sent you a document to review and sign. REVIEW DOCUMENT Karl Westerfeld karl.westerfeld@wester",
+   "body": "Karl Westerfeld sent you a document to review and sign.\n\nREVIEW DOCUMENT\n\nKarl Westerfeld\nkarl.westerfeld@westerfeld-supply.com\n\nHi,\n\nPlease review the attached vendor agreement and return a signed copy by the end of the day so we can keep the January start date.\n\nThank you, Karl\n\nDo Not Share This Email\nThis email contains a secure link to DocuSign. Please do not share this email, link, or access code with others.\n\nAlternate Signing Method\nVisit DocuSign.com, click 'Access Documents', and enter the security code: 7C1D90B2E44A4E1\n\nAbout DocuSign\nSign documents electronically in just minutes. It's safe, secure, and legally binding.",
+   "links": [
+    {
+     "href": "https://docsign-envelopes.example/e/a81f",
+     "text": "REVIEW DOCUMENT"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S030 genuine docusign misuse",
+   "kind": "document",
+   "from": "Accounts Payable via Docusign <dse@docusign.net>",
+   "to": "n.trevanion@ashgrovepackaging.co.uk",
+   "subject": "Complete with Docusign: Remittance_Approval_Ashgrove.pdf",
+   "preview": "Accounts Payable sent you a document to review and sign. REVIEW DOCUMENT Accounts Payable settlements.desk.417",
+   "body": "Accounts Payable sent you a document to review and sign.\n\nREVIEW DOCUMENT\n\nAccounts Payable\nsettlements.desk.417@gmail.com\n\nDear Ashgrove Packaging,\n\nA payment of GBP 18,440.00 has been approved to your company. Open the document, follow the link on page one and sign in with your Microsoft work account to confirm the receiving bank details. The payment is cancelled if not confirmed today.\n\nPowered by Docusign\n\nDo Not Share This Email\nThis email contains a secure link to Docusign. Please do not share this email, link, or access code with others.\n\nIf you would rather not receive email from this sender you may contact the sender with your request.",
+   "links": [
+    {
+     "href": "https://eu.docusign.net/Signing/EmailStart.aspx?a=demo-0000",
+     "text": "REVIEW DOCUMENT"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S031 sharepoint hacked partner",
+   "kind": "document",
+   "from": "Philippa Garrowby <philippa@garrowbysurveyors.example>",
+   "to": "h.mistry@latchmereestates.co.uk",
+   "subject": "Philippa Garrowby shared \"Latchmere - Phase 2 Valuation\" with you",
+   "preview": "Philippa Garrowby shared a file with you Hi, here is the valuation we spoke about. Let me know if you have any",
+   "body": "Philippa Garrowby shared a file with you\n\nHi, here is the valuation we spoke about. Let me know if you have any questions, happy to go through it on a call.\n\nLatchmere - Phase 2 Valuation\n\nOpen\n\nThis link only works for h.mistry@latchmereestates.co.uk. You will be asked to verify your email and password before the file opens.\n\nPhilippa Garrowby MRICS\nDirector\nGarrowby Surveyors",
+   "links": [
+    {
+     "href": "https://garrowbysurveyors-files.example/s/phase2",
+     "text": "Open"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S032 google drive genuine misuse",
+   "kind": "document",
+   "from": "Payroll Office (via Google Drive) <drive-shares-dm-noreply@google.com>",
+   "to": "a.kowalenko@brightacre-homes.ca",
+   "subject": "Item shared with you: \"Salary Review 2026 - Confidential\"",
+   "preview": "Payroll Office shared an item Payroll Office (payroll.office.reviews26@gmail.com) has invited you to view the",
+   "body": "Payroll Office shared an item\n\nPayroll Office (payroll.office.reviews26@gmail.com) has invited you to view the following item:\n\nDear employee, your salary adjustment letter is ready. Open the document and use the button inside to log in and view your new amount.\n\nSalary Review 2026 - Confidential\n\nOpen\n\nPayroll Office is outside your organization.\n\nIf you don't want to receive files from this person, block the sender from Drive.\n\nGoogle LLC, 1600 Amphitheatre Parkway, Mountain View, CA 94043, USA",
+   "links": [
+    {
+     "href": "https://docs.google.com/document/d/1DEMOxxxxxxxxxxxx/edit?usp=sharing_eil",
+     "text": "Open"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S033 wedding invite",
+   "kind": "document",
+   "from": "Fern Abernale <fern.abernale.home@gmail.com>",
+   "to": "cora.stanbrough@gmail.com",
+   "subject": "Fern Abernale invited you to a celebration",
+   "preview": "You're invited! Fern Abernale would love for you to be there. Open your invitation to see the date, place and",
+   "body": "You're invited!\n\nFern Abernale would love for you to be there.\n\nOpen your invitation to see the date, place and to RSVP.\n\nView Invitation\n\nBest viewed on a computer. Sign in with your email to see the guest list.",
+   "links": [
+    {
+     "href": "https://partycard-rsvp.example/i/fern",
+     "text": "View Invitation"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S034 adobe sign loan",
+   "kind": "document",
+   "from": "Adobe Acrobat Sign <sign@acrobat-esigndesk.example>",
+   "to": "gideon.marsworth@outlook.com",
+   "subject": "Signature requested on \"Settlement Statement - Final\"",
+   "preview": "Fairhaven Title & Escrow has requested your signature on Settlement Statement - Final Review and sign After yo",
+   "body": "Fairhaven Title & Escrow has requested your signature on Settlement Statement - Final\n\nReview and sign\n\nAfter you sign, all parties will receive a final PDF copy by email.\n\nPlease note the wiring information on page 4 has been revised since the version you received last week. Use the details in this document for your closing funds.\n\nDon't forward this email: if you don't want to sign, you can delegate to someone else.\n\nBy proceeding, you agree that this agreement may be signed using electronic or handwritten signatures.\n\n© 2026 Adobe. All rights reserved.",
+   "links": [
+    {
+     "href": "https://acrobat-esigndesk.example/sign/fs",
+     "text": "Review and sign"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S035 dropbox photos",
+   "kind": "document",
+   "from": "Dropbox <no-reply@boxshare-transfer.example>",
+   "to": "hesper.lindale@gmail.com",
+   "subject": "Ruth sent you \"Scans_Dad.zip\"",
+   "preview": "Hi, Ruth sent you 14 files with Dropbox Transfer. Scans_Dad.zip 38.2 MB Expires in 2 days Message from Ruth: t",
+   "body": "Hi,\n\nRuth sent you 14 files with Dropbox Transfer.\n\nScans_Dad.zip\n38.2 MB\nExpires in 2 days\n\nMessage from Ruth: these are the ones I told you about, have a look when you get a minute x\n\nDownload files\n\nEnjoy!\nThe Dropbox team",
+   "links": [
+    {
+     "href": "https://boxshare-transfer.example/t/9912",
+     "text": "Download files"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S036 legal pdf svg",
+   "kind": "document",
+   "from": "Notice Department <notice@lexcourt-serving.example>",
+   "to": "wes.carradale@hotmail.com",
+   "subject": "Document served: Case No. 26-CV-01984",
+   "preview": "You are hereby notified that a document has been filed in the above case in which you are named as a party. Th",
+   "body": "You are hereby notified that a document has been filed in the above case in which you are named as a party.\n\nThe document is attached. Open it on a desktop computer to view the hearing date and the claim against you. A response is needed within 10 calendar days from the date of this email. If you do not respond a default judgment may be entered.\n\nClerk's Office\nElectronic Service Unit",
+   "links": [],
+   "attachments": [
+    "Summons_26CV01984.svg"
+   ]
+  },
+  {
+   "name": "S037 invoice overdue html",
+   "kind": "invoice",
+   "from": "Accounts Dept <accounts@tilleryandsonscarpets.example>",
+   "to": "purchasing@orlandvale-instruments.com",
+   "subject": "Overdue invoice INV-20418",
+   "preview": "Good morning, Our records show that invoice INV-20418 for $3,284.60 is now 14 days past due. A copy is attache",
+   "body": "Good morning,\n\nOur records show that invoice INV-20418 for $3,284.60 is now 14 days past due.\n\nA copy is attached. Please let me know when we can expect payment, or if there's a query on it.\n\nKind regards,\nShelley\nAccounts Receivable",
+   "links": [],
+   "attachments": [
+    "INV-20418.html"
+   ]
+  },
+  {
+   "name": "S038 rfq zip",
+   "kind": "invoice",
+   "from": "Emre Kaldirim <emre.k@anadoluflange-export.example>",
+   "to": "sales@tarnsidejoinery.co.uk",
+   "subject": "RFQ 2026/0914 - urgent quotation needed",
+   "preview": "Dear Sir/Madam, Greetings of the day. We are interested in your products and would like to place a trial order",
+   "body": "Dear Sir/Madam,\n\nGreetings of the day.\n\nWe are interested in your products and would like to place a trial order for our client in Ankara. Please find attached our RFQ with specification and drawings. Kindly quote your best price with delivery time and payment terms.\n\nPassword for the file: 2026\n\nWe await your urgent reply.\n\nBest Regards,\nEmre Kaldirim\nProcurement Manager\nAnadolu Flange Export",
+   "links": [],
+   "attachments": [
+    "RFQ_2026-0914_drawings.zip"
+   ]
+  },
+  {
+   "name": "S039 reply chain invoice",
+   "kind": "invoice",
+   "from": "Dev Harcastle <dev@harcastle-hvac.example>",
+   "to": "j.lorrimer@pinefordpediatrics.com",
+   "subject": "RE: Quarterly service - rooftop units",
+   "preview": "Hi Janine, See attached for the last visit. If the sheet looks empty just press Enable Content at the top and",
+   "body": "Hi Janine,\n\nSee attached for the last visit. If the sheet looks empty just press Enable Content at the top and it fills in.\n\nThanks\nDev\n\n> On Thu, Aug 6, 2026 at 10:22 AM Janine Lorrimer wrote:\n> Hi Dev, Thursday works. The side door will be open from 7. Can you let me know the cost for the second unit too?\n> Janine",
+   "links": [],
+   "attachments": [
+    "Service_Invoice_Q3.xlsm"
+   ]
+  },
+  {
+   "name": "S040 geek squad",
+   "kind": "invoice",
+   "from": "Order Desk <kimmyjo.barlett4471@gmail.com>",
+   "to": "harold.pensworth@gmail.com",
+   "subject": "Order Confirmation #GS-88213-70",
+   "preview": "Dear Customer, Thank you for your order. Your annual plan with Geek Squad Total Protection has been renewed an",
+   "body": "Dear Customer,\n\nThank you for your order. Your annual plan with Geek Squad Total Protection has been renewed and $399.99 will be debited from your account within 24 hours.\n\nInvoice No: GS-88213-70\nProduct: Total Protection 3 Year / 5 Devices\nPayment mode: Auto debit\n\nThe invoice is attached for your reference.\n\nIf you did not authorize this charge or wish to cancel, call our billing team at +1 (805) 555-0167.\n\nRegards,\nBilling Team",
+   "links": [],
+   "attachments": [
+    "GS-88213-70.pdf"
+   ]
+  },
+  {
+   "name": "S041 council planning fee",
+   "kind": "invoice",
+   "from": "Planning Services <planning.invoices@borough-permits.example>",
+   "to": "design@fennickarchitects.com.au",
+   "subject": "Outstanding assessment fee - DA-2026/0417",
+   "preview": "Dear Applicant, Thank you for your development application DA-2026/0417 for the property at 18 Corella Street.",
+   "body": "Dear Applicant,\n\nThank you for your development application DA-2026/0417 for the property at 18 Corella Street.\n\nThe application has been reviewed by the assessment team and is recommended to go to the October panel. Before it can be listed, the assessment and advertising fee of $4,120.00 has to be settled.\n\nThe fee notice with bank transfer details is attached. To avoid moving to the November meeting, please pay by close of business Wednesday and send the transfer receipt by replying to this email. Please don't telephone the counter, as staff there cannot see panel payments.\n\nYours faithfully,\nMarguerite Oslow\nSenior Planning Officer\nDevelopment Assessment",
+   "links": [],
+   "attachments": [
+    "DA-2026-0417_Fee_Notice.pdf"
+   ]
+  },
+  {
+   "name": "S042 purchase order doc",
+   "kind": "invoice",
+   "from": "Celine Vautrier <c.vautrier@groupe-maisonclaire.example>",
+   "to": "orders@ashgrovepackaging.co.uk",
+   "subject": "Purchase order PO-771902",
+   "preview": "Hello, Please find our purchase order at the link below. We need 4,000 units of the item on line 1 delivered t",
+   "body": "Hello,\n\nPlease find our purchase order at the link below. We need 4,000 units of the item on line 1 delivered to our UK warehouse, 30 days credit.\n\nPO-771902.pdf\n\nThe file is protected, so you'll have to enter your email and email password to open it.\n\nConfirm the lead time when you've had a chance to look.\n\nBest regards,\nCeline Vautrier\nAcheteuse Senior",
+   "links": [
+    {
+     "href": "https://groupe-maisonclaire-docs.example/po/771902",
+     "text": "PO-771902.pdf"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S043 toner invoice",
+   "kind": "invoice",
+   "from": "Office Supply Billing <billing@northline-imaging.example>",
+   "to": "frontdesk@dunmoreclinicgroup.com",
+   "subject": "Invoice 60911 - toner, final reminder before collections",
+   "preview": "ATTN: Accounts Payable Invoice 60911 2 x maintenance toner kit, shipped as agreed by phone with your front des",
+   "body": "ATTN: Accounts Payable\n\nInvoice 60911\n2 x maintenance toner kit, shipped as agreed by phone with your front desk\nAmount: $897.00\nTerms: due on receipt\n\nThis is our third notice. If payment isn't received within 5 business days your account will be forwarded to our collections partner and a $75 fee added.\n\nYou may pay by check or by card, please see the attached form.\n\nNorthline Imaging Supply",
+   "links": [],
+   "attachments": [
+    "Invoice_60911.pdf"
+   ]
+  },
+  {
+   "name": "S044 icloud receipt",
+   "kind": "invoice",
+   "from": "App Store <receipts@itn-orderinfo.example>",
+   "to": "quinn.abbotsleigh@outlook.com",
+   "subject": "Your receipt from Apple",
+   "preview": "Receipt APPLE ACCOUNT quinn.abbotsleigh@outlook.com DATE: 7 Feb 2026 ORDER ID: MN4X77Q2 DOCUMENT NO.: 18820441",
+   "body": "Receipt\n\nAPPLE ACCOUNT\nquinn.abbotsleigh@outlook.com\n\nDATE: 7 Feb 2026\nORDER ID: MN4X77Q2\nDOCUMENT NO.: 188204417762\n\nApp Store\nCoin Rush: 12,000 Gems\nIn-App Purchase\n£79.99\n\nTOTAL £79.99\n\nIf you didn't make this purchase, or believe an unauthorised person is accessing your account, use the link to report a problem or cancel within 12 hours.\n\nReport a problem or cancel\n\nCopyright © 2026 Apple Distribution International Ltd.",
+   "links": [
+    {
+     "href": "https://itn-orderinfo.example/cancel",
+     "text": "Report a problem or cancel"
+    }
+   ],
+   "attachments": [
+    "Receipt_MN4X77Q2.pdf"
+   ]
+  },
+  {
+   "name": "S045 car repair estimate",
+   "kind": "invoice",
+   "from": "Autobody Estimates <estimates@redfernautobody.example>",
+   "to": "sami.oakhanger@gmail.com",
+   "subject": "estimate as requested",
+   "preview": "Hello as requested please find attached the estimate for your vehicle. price is valid 14 days. open in Word on",
+   "body": "Hello\n\nas requested please find attached the estimate for your vehicle. price is valid 14 days.\n\nopen in Word on computer, not phone\n\nthank you",
+   "links": [],
+   "attachments": [
+    "estimate_0331.docx"
+   ]
+  },
+  {
+   "name": "S046 event stall invoice",
+   "kind": "invoice",
+   "from": "Lara Finchampton <events@countyfayre-bookings.example>",
+   "to": "hedgerowsoaps@outlook.com",
+   "subject": "Stall booking confirmed - Christmas Fayre, invoice attached",
+   "preview": "Hi there, Thanks for getting in touch on the Facebook group about our Christmas Fayre. I'm pleased to say we h",
+   "body": "Hi there,\n\nThanks for getting in touch on the Facebook group about our Christmas Fayre. I'm pleased to say we have had two cancellations so I can offer you a 3m x 3m pitch indoors on both days, table and power included.\n\nThe cost is £85 for the weekend. Because of the late date I can only hold it until 8 tonight. The invoice with the bank details is attached. The account is in my husband's name as the events account is being switched.\n\nOnce paid, send me a screenshot and I'll add you to the traders' map.\n\nBest wishes\nLara Finchampton\nEvents Co-ordinator",
+   "links": [],
+   "attachments": [
+    "Stall_Invoice_CF26.pdf"
+   ]
+  },
+  {
+   "name": "S047 voicemail html",
+   "kind": "voicemail",
+   "from": "Voice Message <voicemail@callcentral-msg.example>",
+   "to": "r.amberleigh@corvane-logistics.com",
+   "subject": "New voice message from +1 (312) 555-0188 (0:47)",
+   "preview": "You have received a new voice message. From: +1 (312) 555-0188 To: r.amberleigh Duration: 00:47 Date: 10/08/20",
+   "body": "You have received a new voice message.\n\nFrom: +1 (312) 555-0188\nTo: r.amberleigh\nDuration: 00:47\nDate: 10/08/2026 9:14 AM\n\nListen to the message by opening the attachment. You may be asked to sign in to your mailbox to confirm it's you.\n\nThis message was sent by your phone system.",
+   "links": [],
+   "attachments": [
+    "VM_03125550188_0047.html"
+   ]
+  },
+  {
+   "name": "S048 efax",
+   "kind": "voicemail",
+   "from": "eFax Corporate <message@faxinbound-hub.example>",
+   "to": "c.osterwick@pinefordpediatrics.com",
+   "subject": "Corporate eFax message - 3 page(s), Caller-ID: 1-555-010-4477",
+   "preview": "Fax Message [Caller-ID: 1-555-010-4477] You have received a 3 page fax at 2026-07-14 11:05:22 EST. * The refer",
+   "body": "Fax Message [Caller-ID: 1-555-010-4477]\n\nYou have received a 3 page fax at 2026-07-14 11:05:22 EST.\n\n* The reference number for this fax is atl_did14-1784052204-15550104477-61.\n\nView fax online\n\nThis fax will be available for 7 days. Log in with your Microsoft or Google work account to view.\n\nThank you for using the eFax Corporate service!",
+   "links": [
+    {
+     "href": "https://faxinbound-hub.example/view?f=204477",
+     "text": "View fax online"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S049 missed call bank teams",
+   "kind": "voicemail",
+   "from": "Microsoft Teams <noreply@teams-missedactivity.example>",
+   "to": "jonah.pellworth@greystokefoods.co.uk",
+   "subject": "You missed a call and have 1 voicemail from Martin (Finance)",
+   "preview": "Hi Jonah, Your teammates are trying to reach you in Microsoft Teams. Martin (Finance) called you at 16:52 and",
+   "body": "Hi Jonah,\n\nYour teammates are trying to reach you in Microsoft Teams.\n\nMartin (Finance) called you at 16:52 and left a voicemail (0:31).\n\nTranscript preview: \"Jonah, it's Martin, can you ring me back about the payment run before...\"\n\nListen in Teams\n\nInstall Microsoft Teams now: iOS | Android\n\nThis email was sent from an unmonitored mailbox. © 2026 Microsoft Corporation, One Microsoft Way, Redmond WA 98052",
+   "links": [
+    {
+     "href": "https://teams-missedactivity.example/vm",
+     "text": "Listen in Teams"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S050 ringcentral pdf qr",
+   "kind": "voicemail",
+   "from": "Office PBX <pbx@voicelink-audio.example>",
+   "to": "h.mistry@latchmereestates.co.uk",
+   "subject": "Voicemail 01:12 - ref 88201",
+   "preview": "Caller left a voicemail for extension 204. Length: 01:12 Received: Tuesday 3 February, 08:41 For privacy the r",
+   "body": "Caller left a voicemail for extension 204.\n\nLength: 01:12\nReceived: Tuesday 3 February, 08:41\n\nFor privacy the recording can only be played on a mobile. Open the PDF and point your phone camera at the code.\n\n-- Office PBX",
+   "links": [],
+   "attachments": [
+    "Voicemail_88201.pdf"
+   ]
+  },
+  {
+   "name": "S051 voicemail personal",
+   "kind": "voicemail",
+   "from": "Voicemail Service <vm-alert@telmessage-inbox.example>",
+   "to": "tobias.wrenfield@outlook.com",
+   "subject": "1 unheard message is about to expire",
+   "preview": "Dear customer You have 1 unheard voice message. Caller: Private number Received: yesterday Will be deleted: to",
+   "body": "Dear customer\n\nYou have 1 unheard voice message.\n\nCaller: Private number\nReceived: yesterday\nWill be deleted: today 23:59\n\nPlay message\n\nWe will never charge you to listen to your messages.",
+   "links": [
+    {
+     "href": "https://telmessage-inbox.example/p/1",
+     "text": "Play message"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S052 hmrc refund",
+   "kind": "tax",
+   "from": "HM Revenue & Customs <refunds@hmrc-taxreturn-unit.example>",
+   "to": "ellen.pargeter@gmail.com",
+   "subject": "You are due a tax refund of £318.42",
+   "preview": "GOV.UK Dear Ellen, After the last annual calculation of your fiscal activity we have worked out that you are e",
+   "body": "GOV.UK\n\nDear Ellen,\n\nAfter the last annual calculation of your fiscal activity we have worked out that you are eligible to receive a tax refund of £318.42.\n\nReference: P800-2026-77412\n\nClaim your refund online. It normally takes 3 to 5 working days to reach your bank account. If you do not claim before 28 February the amount will be returned to the Treasury.\n\nClaim your refund\n\nYou will need your National Insurance number and the card you want the money paid to.\n\nFrom HMRC",
+   "links": [
+    {
+     "href": "https://hmrc-taxreturn-unit.example/claim",
+     "text": "Claim your refund"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S053 irs transcript",
+   "kind": "tax",
+   "from": "IRS Online Services <no-reply@irs-idverify-center.example>",
+   "to": "tj.okonedo@gmail.com",
+   "subject": "We received a 2025 tax return with your SSN",
+   "preview": "Department of the Treasury Internal Revenue Service We received a federal income tax return, Form 1040, filed",
+   "body": "Department of the Treasury\nInternal Revenue Service\n\nWe received a federal income tax return, Form 1040, filed under your Social Security number. To protect you from identity theft, we need to verify your identity before we process the return.\n\nTax year: 2025\nNotice: 5071C\nDate: March 9, 2026\n\nIf you filed this return: verify your identity to receive your refund of $2,914.00.\n\nIf you did not file this return: verify your identity so we can remove it from your account.\n\nVerify your identity\n\nYou must respond within 30 days from the date of this notice. If we don't hear from you, we won't be able to process the return, issue refunds, or credit any overpayments to your account.",
+   "links": [
+    {
+     "href": "https://irs-idverify-center.example/5071c",
+     "text": "Verify your identity"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S054 ato clumsy",
+   "kind": "tax",
+   "from": "myGov ATO <mygov.ato.notify@gmail.com>",
+   "to": "leilani.crossthwaite@outlook.com",
+   "subject": "You have (1) new message in myGov inbox from ATO",
+   "preview": "Dear taxpayer, You have 1 new message from Australian Taxation Office regarding your refund notification of AU",
+   "body": "Dear taxpayer,\n\nYou have 1 new message from Australian Taxation Office regarding your refund notification of AUD 1,204.88.\n\nPlease login to your myGov account to accept.\n\nLog in to myGov\n\nNote: For security reason, we will record your ip-address, the date and time. Deliberate wrong inputs are criminally pursued and indicted.\n\nAustralian Goverment",
+   "links": [
+    {
+     "href": "http://mygov-atoinbox.example/login",
+     "text": "Log in to myGov"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S055 cra benefit",
+   "kind": "tax",
+   "from": "Canada Revenue Agency <cra-arc@benefit-epayment.example>",
+   "to": "leo.marchbanks@outlook.com",
+   "subject": "INTERAC e-Transfer: CRA sent you $486.30 (Grocery Rebate)",
+   "preview": "Hi LEO MARCHBANKS, CANADA REVENUE AGENCY has sent you a money transfer for the amount of $486.30 (CAD). Messag",
+   "body": "Hi LEO MARCHBANKS,\n\nCANADA REVENUE AGENCY has sent you a money transfer for the amount of $486.30 (CAD).\n\nMessage: Grocery and Essentials Benefit\n\nExpiry date: 2 April 2026\n\nDeposit your money\n\nFAQs | This is a secure transaction\n\n© 2000-2026 Interac Corp. All rights reserved.\n® Trade-mark of Interac Corp.",
+   "links": [
+    {
+     "href": "https://benefit-epayment.example/etransfer/deposit",
+     "text": "Deposit your money"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S056 companies house",
+   "kind": "tax",
+   "from": "Companies House <filings@companyregister-notice.example>",
+   "to": "accounts@tarnsidejoinery.co.uk",
+   "subject": "Identity verification for directors - deadline passed",
+   "preview": "Company: TARNSIDE JOINERY LTD Directors and people with significant control must verify their identity with Co",
+   "body": "Company: TARNSIDE JOINERY LTD\n\nDirectors and people with significant control must verify their identity with Companies House. Our records show that at least one director of the company has not done this.\n\nIt's an offence to act as a director without being verified. The company may have to pay a penalty of up to £5,000.\n\nA processing charge of £37.50 applies to late verifications.\n\nVerify a director\n\nYou need:\n- your personal code or passport\n- the company authentication code\n- a credit or debit card\n\nCompanies House, Crown Way, Cardiff CF14 3UZ",
+   "links": [
+    {
+     "href": "https://companyregister-notice.example/verify",
+     "text": "Verify a director"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S057 toll fine",
+   "kind": "tax",
+   "from": "Toll Violations Unit <service@tollroads-paydesk.example>",
+   "to": "corinne.haverstraw@gmail.com",
+   "subject": "Unpaid toll - avoid DMV registration suspension",
+   "preview": "Our records show an unpaid toll of $6.99 on your vehicle dated 05/30/2026. If not settled by June 12, 2026: 1.",
+   "body": "Our records show an unpaid toll of $6.99 on your vehicle dated 05/30/2026.\n\nIf not settled by June 12, 2026:\n\n1. A $50.00 late fee will be added\n2. Your vehicle registration may be suspended by the DMV\n3. The violation will be sent to a collection agency\n\nPay $6.99 now\n\nPlease don't reply to this message.",
+   "links": [
+    {
+     "href": "https://tollroads-paydesk.example/pay",
+     "text": "Pay $6.99 now"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S058 w9 request",
+   "kind": "tax",
+   "from": "Tax Compliance <compliance@w9-vendorforms.example>",
+   "to": "office@quillandmarrow.com",
+   "subject": "Form W-9 needed to release 1099 for 2026",
+   "preview": "Hello, We are preparing 1099-NEC forms for vendors paid in 2026 and have no current W-9 on file for Quill & Ma",
+   "body": "Hello,\n\nWe are preparing 1099-NEC forms for vendors paid in 2026 and have no current W-9 on file for Quill & Marrow.\n\nPlease fill in the attached form and return it by reply. In addition to page 1 we need a voided check or your bank login page screenshot so that we can match the account the payments were sent to.\n\nVendors with no W-9 on file will have 24% backup withholding taken from the next payment.\n\nRegards,\nVendor Tax Compliance",
+   "links": [],
+   "attachments": [
+    "W-9_Request_Form.pdf"
+   ]
+  },
+  {
+   "name": "S059 barclays payee",
+   "kind": "bank",
+   "from": "Barclays <alerts@barclays-payeecheck.example>",
+   "to": "ellen.pargeter@gmail.com",
+   "subject": "A new payee was added to your account",
+   "preview": "Hello Ellen, You've added a new payee. Name: MR J HOLLOWAY Date: 11 August 2026, 21:06 First payment: £940.00,",
+   "body": "Hello Ellen,\n\nYou've added a new payee.\n\nName: MR J HOLLOWAY\nDate: 11 August 2026, 21:06\nFirst payment: £940.00, scheduled for tomorrow\n\nIf you recognise this, there's nothing you need to do.\n\nIf you don't, tell us straight away and we'll stop the payment.\n\nThis wasn't me\n\nBarclays Bank UK PLC. Authorised by the Prudential Regulation Authority. Registered in England. Registered No. 9740322. Registered Office: 1 Churchill Place, London E14 5HP.",
+   "links": [
+    {
+     "href": "https://barclays-payeecheck.example/stop",
+     "text": "This wasn't me"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S060 chase clumsy",
+   "kind": "bank",
+   "from": "CHASE ONLINE <chaseonline@bodegalosmirtos.example>",
+   "to": "harold.pensworth@gmail.com",
+   "subject": "Important: Your Access Has Been Limited",
+   "preview": "Dear Chase Client, During our regular check we noticed that your online banking has multiple failed login. For",
+   "body": "Dear Chase Client,\n\nDuring our regular check we noticed that your online banking has multiple failed login. For your protection your access was limited.\n\nPlease restore your access by confirm your informations (user ID, password, card number, and email access).\n\nRestore my access\n\nWe are sorry for any inconvenience this may cause you.\n\nJPMorgan Chase Bank, N.A. Member FDIC",
+   "links": [
+    {
+     "href": "http://bodegalosmirtos.example/chs/secure",
+     "text": "Restore my access"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S061 commbank card",
+   "kind": "bank",
+   "from": "CommBank <noreply@commbank-cardcare.example>",
+   "to": "leilani.crossthwaite@outlook.com",
+   "subject": "Your card ending 4471 is on hold",
+   "preview": "Hi Leilani, We've placed a temporary hold on your Debit Mastercard ending 4471 after noticing a transaction th",
+   "body": "Hi Leilani,\n\nWe've placed a temporary hold on your Debit Mastercard ending 4471 after noticing a transaction that didn't look like you.\n\nJB HI-FI ONLINE\n$1,289.00\nDeclined\n\nLet us know if it was you and we'll take the hold off. It takes about a minute in NetBank.\n\nCheck transactions\n\nThanks for helping us keep your money safe.\n\nCommonwealth Bank of Australia ABN 48 123 123 124",
+   "links": [
+    {
+     "href": "https://commbank-cardcare.example/nb/check",
+     "text": "Check transactions"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S062 revolut safe account",
+   "kind": "bank",
+   "from": "Revolut Fraud Team <case-team@revolut-safecase.example>",
+   "to": "s.lindqvarn@outlook.com",
+   "subject": "Case RV-20771: please keep this confidential",
+   "preview": "Hello, Following our phone conversation a moment ago, this confirms that a temporary protected account has bee",
+   "body": "Hello,\n\nFollowing our phone conversation a moment ago, this confirms that a temporary protected account has been opened in your name while we investigate the attempted fraud at your bank.\n\nBeneficiary: S Lindqvarn (protected)\nIBAN: LT00 0000 0000 0000 0000\nReference: RV-20771\n\nPlease move your balance in amounts of no more than €4,900 so that the transfers are not delayed. Staff at your bank may be involved in the investigation, so if they ask, say that the transfer is for a car purchase.\n\nYour case manager Daniel will call again in 15 minutes.\n\nRevolut Fraud Team",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S063 amex points",
+   "kind": "bank",
+   "from": "American Express <membership@amx-pointsrewards.example>",
+   "to": "corinne.haverstraw@gmail.com",
+   "subject": "Your 48,250 Membership Rewards points expire tonight",
+   "preview": "Hello Corinne, You have 48,250 Membership Rewards® points that expire at midnight. That's worth up to $482.50",
+   "body": "Hello Corinne,\n\nYou have 48,250 Membership Rewards® points that expire at midnight.\n\nThat's worth up to $482.50 as a statement credit. To use your points before they go, log in and choose how you want to redeem.\n\nRedeem points\n\nPoints that aren't redeemed cannot be reinstated.\n\nThank you for your Membership.\nAmerican Express Customer Care",
+   "links": [
+    {
+     "href": "https://amx-pointsrewards.example/redeem",
+     "text": "Redeem points"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S064 mortgage payoff bank wire",
+   "kind": "bank",
+   "from": "TD Alerts <alerts@td-easyweb-notice.example>",
+   "to": "gideon.marsworth@outlook.com",
+   "subject": "Wire transfer of $12,600.00 scheduled",
+   "preview": "A wire transfer was requested through EasyWeb. Amount: $12,600.00 To: Everline Trading LLC From account ending",
+   "body": "A wire transfer was requested through EasyWeb.\n\nAmount: $12,600.00\nTo: Everline Trading LLC\nFrom account ending: 2093\nScheduled for: today, 3:30 PM ET\n\nWe'll process this request automatically. If you did not authorize it, call our wire desk before the cut-off time at 1-866-555-0131. You will be asked to confirm the one-time code we send to your phone.\n\nPlease do not reply to this email.\n\nTD Bank Group",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S065 monzo statement",
+   "kind": "bank",
+   "from": "Monzo <hello@monzo-statement-ready.example>",
+   "to": "cormac.dunleary@gmail.com",
+   "subject": "Your details need a quick refresh 🏦",
+   "preview": "Hey Cormac, Every so often we've got to check that what we know about you is still right. It's a legal thing a",
+   "body": "Hey Cormac,\n\nEvery so often we've got to check that what we know about you is still right. It's a legal thing all banks have to do.\n\nIt'll take two minutes. You'll need your card, your PIN and a photo ID.\n\nIf we don't hear from you by Sunday we'll have to pause your card, and we'd hate to do that.\n\nRefresh my details\n\nThanks,\nThe Monzo Team",
+   "links": [
+    {
+     "href": "https://monzo-statement-ready.example/kyc",
+     "text": "Refresh my details"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S066 zelle upgrade",
+   "kind": "bank",
+   "from": "Zelle Payments <zelle.payment.confirm@outlook.com>",
+   "to": "kflorczyk77@hotmail.com",
+   "subject": "Zelle: You received $550.00 (pending - business account needed)",
+   "preview": "Hello, BRIAN DELACOURT sent you $550.00 for the couch. This payment is on hold because your Zelle account is a",
+   "body": "Hello,\n\nBRIAN DELACOURT sent you $550.00 for the couch.\n\nThis payment is on hold because your Zelle account is a personal account and has a limit. To expand your limit and receive the payment, the sender must send an additional $300.00. Once this is received you must refund $300.00 to the sender and the full amount will be credit to your bank.\n\nStatus: PENDING\n\nWe have contacted the buyer with this information. Please check your spam folder also.\n\nZelle Payment Team",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S067 netflix payment",
+   "kind": "subscription",
+   "from": "Netflix <info@nf-memberbilling.example>",
+   "to": "hesper.lindale@gmail.com",
+   "subject": "We're having some trouble with your current billing information",
+   "preview": "Please update your payment details Hi Hesper, We're having some trouble with your current billing information.",
+   "body": "Please update your payment details\n\nHi Hesper,\n\nWe're having some trouble with your current billing information. We'll try again, but in the meantime you may want to update your payment details.\n\nUPDATE ACCOUNT NOW\n\nNeed help? We're here if you need it. Visit the Help Centre or contact us now.\n\n– Your friends at Netflix",
+   "links": [
+    {
+     "href": "https://nf-memberbilling.example/youraccount",
+     "text": "UPDATE ACCOUNT NOW"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S068 norton renewal call",
+   "kind": "subscription",
+   "from": "N0RT0N LlFELOCK <renewal.desk.usa0921@gmail.com>",
+   "to": "berniece.hallam@hotmail.com",
+   "subject": "Thank you for your renew - $489.99",
+   "preview": "Dear Member, Your subscription with NORTON LIFELOCK 360 is going to be auto renew today for 3 years. The amoun",
+   "body": "Dear Member,\n\nYour subscription with NORTON LIFELOCK 360 is going to be auto renew today for 3 years. The amount of $489.99 will be charge from your saved account.\n\nOrder ID : NTL-7729-31\nQuantity : 1\nTenure : 3 years\n\nIf you wish to cancel this subcription please feel free to call us on our helpdesk +1 808 555 0126 within 24 hour.\n\nThanks & Regards\nNorton Team\nHelpdesk +1 808 555 0126",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S069 disney trial",
+   "kind": "subscription",
+   "from": "Disney+ <membership@dsplus-renewals.example>",
+   "to": "quinn.abbotsleigh@outlook.com",
+   "subject": "Your Disney+ subscription has ended",
+   "preview": "Your subscription has ended We couldn't take your payment on 1 October, so your Disney+ subscription has ended",
+   "body": "Your subscription has ended\n\nWe couldn't take your payment on 1 October, so your Disney+ subscription has ended.\n\nAs a valued member, you can come back today for £1.99 for three months. Your profiles and watchlist are still saved.\n\nRenew for £1.99\n\nOffer available until midnight. £12.99 per month afterwards. Cancel any time.\n\n© 2026 Disney and its related entities. All Rights Reserved.",
+   "links": [
+    {
+     "href": "https://dsplus-renewals.example/offer",
+     "text": "Renew for £1.99"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S070 domain slamming",
+   "kind": "subscription",
+   "from": "Domain Listing Services <expiration@domainlisting-us.example>",
+   "to": "hedgerowsoaps@outlook.com",
+   "subject": "Expiration notice: hedgerowsoaps.com",
+   "preview": "Attention: Important Notice DOMAIN SERVICE NOTICE Domain name: hedgerowsoaps.com Search engine submission peri",
+   "body": "Attention: Important Notice\nDOMAIN SERVICE NOTICE\n\nDomain name: hedgerowsoaps.com\nSearch engine submission period: 11/2026 to 11/2027\nPrice: $86.00\nTerm: 1 year\n\nFailure to complete your domain name search engine registration by the expiration date may result in cancellation of this offer, making it difficult for your customers to locate you on the web.\n\nSecure online payment\n\nYou must renew your domain listing to retain exclusive rights to it.\n\nThis is a solicitation. This notice is not a bill. You are under no obligation to pay the amount stated unless you accept this offer.",
+   "links": [
+    {
+     "href": "https://domainlisting-us.example/pay/hedgerow",
+     "text": "Secure online payment"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S071 tv licence",
+   "kind": "subscription",
+   "from": "TV Licensing <renewals@tvl-licencedesk.example>",
+   "to": "cora.stanbrough@gmail.com",
+   "subject": "Your TV Licence could not be renewed",
+   "preview": "Dear Cora, We're sorry to let you know that your TV Licence could not be automatically renewed. Something has",
+   "body": "Dear Cora,\n\nWe're sorry to let you know that your TV Licence could not be automatically renewed. Something has gone wrong with your Direct Debit.\n\nLicence number: 31•••••772\nExpires: 31 January 2026\n\nAs you're at risk of being unlicensed, please update your details so that we can put a new Direct Debit in place.\n\nUpdate your Direct Debit\n\nIt's against the law to watch live TV on any channel or service without a licence. You could be prosecuted and fined up to £1,000.\n\nYours sincerely,\nTV Licensing",
+   "links": [
+    {
+     "href": "https://tvl-licencedesk.example/dd",
+     "text": "Update your Direct Debit"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S072 mcafee popup style",
+   "kind": "subscription",
+   "from": "McAfee Total <offer@pc-shield-expired.example>",
+   "to": "weimin.astley@gmail.com",
+   "subject": "⚠️ Your device has been unprotected for 3 days",
+   "preview": "Your McAfee subscription EXPIRED on 02/11/2026 Your PC may be infected with (5) viruses. Without protection yo",
+   "body": "Your McAfee subscription EXPIRED on 02/11/2026\n\nYour PC may be infected with (5) viruses. Without protection your photos, banking and passwords are at risk.\n\nRenew today to stay safe.\n\nRENEW WITH 80% OFF\n\nDiscount valid today only\n\nTo stop these emails click here or write to PO Box 991, Cheyenne WY.",
+   "links": [
+    {
+     "href": "https://pc-shield-expired.example/80",
+     "text": "RENEW WITH 80% OFF"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S073 spotify family",
+   "kind": "subscription",
+   "from": "Spotify <no-reply@premium-spotifybill.example>",
+   "to": "jaz.runs.trails@hotmail.com",
+   "subject": "Payment failed - you're about to lose Premium",
+   "preview": "Oh no, your payment failed We tried to charge your card for Spotify Premium Individual, but it didn't go throu",
+   "body": "Oh no, your payment failed\n\nWe tried to charge your card for Spotify Premium Individual, but it didn't go through.\n\nAmount: $11.99\nNext attempt: 24 Aug\n\nIf we can't collect the payment we'll move you to Spotify Free, and your downloads will go.\n\nTry payment again\n\nGet Spotify for: iPhone | iPad | Android | Other\nThis message was sent to jaz.runs.trails@hotmail.com.\nSpotify USA Inc., 4 World Trade Center, 150 Greenwich Street, 62nd Floor, New York, NY 10007",
+   "links": [
+    {
+     "href": "https://premium-spotifybill.example/retry",
+     "text": "Try payment again"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S074 task job",
+   "kind": "job",
+   "from": "Ivy Marlowe <ivy.marlowe.recruit@gmail.com>",
+   "to": "marcus.tellerby@gmail.com",
+   "subject": "Remote position, 60-90 minutes a day",
+   "preview": "Hi, I'm Ivy from Randstad. Your resume was recommended to us by several online recruitment companies, so we'd",
+   "body": "Hi, I'm Ivy from Randstad. Your resume was recommended to us by several online recruitment companies, so we'd like to offer you a flexible part-time job.\n\nYou help merchants improve their product ratings. The work can be done in 60 to 90 minutes a day from your phone, and training is free.\n\n- Daily pay $100 to $400\n- Base pay of $1,000 for every 5 days worked\n- 15 days paid leave a year\n\nYou must be at least 24 years old. If you're interested, send me a message on WhatsApp at +1 (929) 555-0172 and I'll share the details.\n\nIvy",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S075 check equipment job",
+   "kind": "job",
+   "from": "Dr. Helena Corvath <h.corvath@biosyn-careers.example>",
+   "to": "kendra.ellismoor@outlook.com",
+   "subject": "Offer of employment - Remote Data Entry Clerk",
+   "preview": "Dear Kendra, Congratulations! Following your text interview on Tuesday the hiring board has selected you for t",
+   "body": "Dear Kendra,\n\nCongratulations! Following your text interview on Tuesday the hiring board has selected you for the position of Remote Data Entry Clerk at BioSyn Therapeutics, starting at $34.50 an hour with benefits after 30 days.\n\nBefore your start date on Monday, please:\n\n1. Sign and return the attached offer letter\n2. Fill in the direct deposit form\n3. Send a clear photo of the front and back of your driver's license\n\nYou will be sent a check to buy your home office equipment from our approved vendor (MacBook Pro, printer, time-tracking software). Deposit it with your mobile banking app and email me the receipt. As soon as the funds show, forward them to the vendor so your equipment ships on time.\n\nI look forward to working with you.\n\nDr. Helena Corvath\nHead of Talent Acquisition",
+   "links": [],
+   "attachments": [
+    "Offer_Letter_Ellismoor.pdf",
+    "Direct_Deposit_Form.pdf"
+   ]
+  },
+  {
+   "name": "S076 linkedin executive",
+   "kind": "job",
+   "from": "Alistair Penhallow <alistair@penhallow-search.example>",
+   "to": "v.ellingham@harbourandpike.com",
+   "subject": "Confidential: Finance Director brief",
+   "preview": "Hi Verity, I came across your profile while working on a retained search for a Finance Director at a PE-backed",
+   "body": "Hi Verity,\n\nI came across your profile while working on a retained search for a Finance Director at a PE-backed packaging group in the north of England. It's a £130-145k base, 30% bonus and equity. Your time at Harbour & Pike looks very relevant.\n\nThe incumbent doesn't know yet, so I can't name the client over email. I've put the full brief behind a sign-in so we can see who has read it:\n\nRole brief (Google sign-in)\n\nIf it's of interest, let me have two or three times this week for a quick call.\n\nBest,\nAlistair Penhallow\nPartner, Penhallow Search",
+   "links": [
+    {
+     "href": "https://penhallow-search.example/brief/fd",
+     "text": "Role brief (Google sign-in)"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S077 crypto job test",
+   "kind": "job",
+   "from": "Nikolai Brandt <n.brandt@orbitalswap-hiring.example>",
+   "to": "owen.castellane@gmail.com",
+   "subject": "Senior Frontend Engineer - next step",
+   "preview": "Hey Owen, Thanks for the chat on LinkedIn. The team liked your GitHub a lot and we'd like to skip the first ro",
+   "body": "Hey Owen,\n\nThanks for the chat on LinkedIn. The team liked your GitHub a lot and we'd like to skip the first round.\n\nNext step is a short take-home. The project is attached. Please install it, get it running on your own machine and fix the wallet connect bug on the dashboard, should be 40 minutes max. Do it on the computer you normally work from because the test needs a wallet extension to be there.\n\nWe're then doing a live call in our own interview room, link below. It'll ask you to install a small camera update the first time.\n\nInterview room\n\nComp is $180-220k plus tokens, fully remote. We want to close this by Thursday.\n\nNikolai\nHead of Engineering, OrbitalSwap",
+   "links": [
+    {
+     "href": "https://orbitalswap-hiring.example/room/owen",
+     "text": "Interview room"
+    }
+   ],
+   "attachments": [
+    "orbital-frontend-task.zip"
+   ]
+  },
+  {
+   "name": "S078 mystery shopper",
+   "kind": "job",
+   "from": "Quality Shoppers Panel <qualityshoppers.panel@outlook.com>",
+   "to": "kflorczyk77@hotmail.com",
+   "subject": "You Have Been Selected As A Secret Shopper",
+   "preview": "Hello, We are accepting applications for qualified individuals to become a Mystery Shopper. It is fun and rewa",
+   "body": "Hello,\n\nWe are accepting applications for qualified individuals to become a Mystery Shopper. It is fun and rewarding, you choose when and where you want to shop. You are never obligated to accept an assignment. There is no charge to become a shopper and you do not need previous experience.\n\nYou will earn $450 per assignment. Your first assignment is to evaluate the gift card service at a Walmart or Target near you.\n\nSend the following to apply:\n\nFull name:\nFull address (no P.O. box):\nCell number:\nAge:\nOccupation:\nName of bank:\n\nWe will respond to you as soon as we receive your information.\n\nRegards,\nRecruiting Manager",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S079 visa sponsorship",
+   "kind": "job",
+   "from": "HR Department NHS Trust <recruitment@nhs-overseaspost.example>",
+   "to": "adaeze.mbanefo@gmail.com",
+   "subject": "Your application: Health Care Assistant (Band 3) with visa sponsorship",
+   "preview": "Dear Applicant, We are pleased to inform you that your CV was shortlisted by the panel and you are offered a c",
+   "body": "Dear Applicant,\n\nWe are pleased to inform you that your CV was shortlisted by the panel and you are offered a conditional appointment as Health Care Assistant, Band 3, £26,900 per annum, at our hospital in Leeds. Accommodation for the first 8 weeks is included.\n\nA Certificate of Sponsorship will be issued once the following are complete:\n\n- passport data page\n- two references\n- payment of the CoS assignment and TB clearance fee of £465, refundable with your first salary\n\nAs there are 4 certificates left for this quarter, applicants who complete payment first will be given priority. Our visa officer, Mr Clement, will send the account to be used.\n\nCongratulations once again.\n\nHR Department",
+   "links": [],
+   "attachments": [
+    "NHS_Conditional_Offer.pdf"
+   ]
+  },
+  {
+   "name": "S080 brand ambassador",
+   "kind": "job",
+   "from": "Tamara @ Lumelle Athletics <collabs@lumelle-athletics.example>",
+   "to": "jaz.runs.trails@hotmail.com",
+   "subject": "paid collab? love your trail content 🏃‍♀️",
+   "preview": "Hey Jaz! I look after creators at Lumelle Athletics and I've been watching your trail reels for a while. The o",
+   "body": "Hey Jaz!\n\nI look after creators at Lumelle Athletics and I've been watching your trail reels for a while. The one in the rain was brilliant.\n\nWe'd like to have you in the spring campaign: 2 reels and 3 stories, $1,400 flat, and you keep the kit.\n\nThe contract and brief are here, best opened on a PC or Mac because it's a packaged file:\n\nContract + brief\n\nPassword: lumelle26\n\nWe're locking names on Friday so shout if you're in.\n\nTamara xx\nCreator Partnerships",
+   "links": [
+    {
+     "href": "https://lumelle-creatorkit.example/dl/jaz",
+     "text": "Contract + brief"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S081 parcel reshipping",
+   "kind": "job",
+   "from": "Greenway Logistics HR <vacancies@greenway-homehub.example>",
+   "to": "tomasz.birchwood@hotmail.com",
+   "subject": "Home-based Quality Inspector, £2,300 per month",
+   "preview": "Good day Tomasz, We found your CV on a job site and would like to offer the vacancy of Home-based Quality Insp",
+   "body": "Good day Tomasz,\n\nWe found your CV on a job site and would like to offer the vacancy of Home-based Quality Inspector.\n\nDuties: receive parcels at your home address, check that the content is not damaged, take photos, attach the new label that we send you by email and take the parcel to the post office. About 2-3 hours a day.\n\nSalary: £2,300 per month plus £20 for every parcel. Payment on the 30th day.\n\nNo experience necessary, no costs for you. To register, reply with a photo of your ID card and a utility bill so we can make the contract.\n\nRegards,\nMarta Vellin\nHR Greenway Logistics",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S082 energy rebate",
+   "kind": "refund",
+   "from": "British Gas <service@energyrebate-bgas.example>",
+   "to": "cora.stanbrough@gmail.com",
+   "subject": "You're in credit: £126.80 to claim",
+   "preview": "Hi Cora, Good news. We've looked at your last 12 months of energy use and you've paid more than you needed to.",
+   "body": "Hi Cora,\n\nGood news. We've looked at your last 12 months of energy use and you've paid more than you needed to.\n\nCredit on your account: £126.80\n\nYou can leave it there to go towards your next bill, or have it back. To have it paid back, tell us which card to send it to.\n\nRequest my refund\n\nRequests need to be in by 20 March.\n\nThanks for being with us,\nBritish Gas",
+   "links": [
+    {
+     "href": "https://energyrebate-bgas.example/credit",
+     "text": "Request my refund"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S083 compensation fund clumsy",
+   "kind": "refund",
+   "from": "UN Compensation Office <barr.johnsonwhyte@gmail.com>",
+   "to": "harold.pensworth@gmail.com",
+   "subject": "ATTENTION BENEFICIARY: YOUR COMPENSATION PAYMENT OF $2.5 MILLION USD",
+   "preview": "Attention: Beneficiary, This is to bring to your notice that we are delegated from the UNITED NATIONS in Centr",
+   "body": "Attention: Beneficiary,\n\nThis is to bring to your notice that we are delegated from the UNITED NATIONS in Central Bank to pay 150 victims of internet scam $2,500,000.00 USD each. You are listed and approved for this payment as one of the scammed victims.\n\nYour payment will be release by ATM VISA CARD which you will use to withdraw in any ATM machine in your country with maximum $5,000 daily.\n\nYou are to reconfirm the followings:\n\nYour full name\nYour home address\nYour direct phone number\nCopy of your ID\n\nYou are only required to pay $95 for the delivery of your card by courier. Any other person contacting you is an impostor.\n\nYours faithfully,\nBarrister Johnson Whyte",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S084 airline refund",
+   "kind": "refund",
+   "from": "Ryanair Customer Service <refunds@ryr-claimcentre.example>",
+   "to": "cormac.dunleary@gmail.com",
+   "subject": "Your refund for booking K7QWLD is ready",
+   "preview": "Dear Cormac, We're sorry that your flight was disrupted. Under EU Regulation 261/2004 you're entitled to compe",
+   "body": "Dear Cormac,\n\nWe're sorry that your flight was disrupted. Under EU Regulation 261/2004 you're entitled to compensation of €250 per passenger.\n\nBooking: K7QWLD\nPassengers: 1\nAmount: €250.00\n\nThe refund could not be made to the original card. Please accept the refund and enter a valid card to receive it.\n\nAccept refund\n\nIf not accepted within 7 days, the compensation will be issued as a travel voucher.\n\nCustomer Service",
+   "links": [
+    {
+     "href": "https://ryr-claimcentre.example/eu261",
+     "text": "Accept refund"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S085 class action",
+   "kind": "refund",
+   "from": "Settlement Administrator <claims@datasettlement-payout.example>",
+   "to": "kendra.ellismoor@outlook.com",
+   "subject": "Notice of class action settlement: your payment of $187.36",
+   "preview": "LEGAL NOTICE If your personal information was involved in the 2024 data security incident, you are entitled to",
+   "body": "LEGAL NOTICE\n\nIf your personal information was involved in the 2024 data security incident, you are entitled to a payment from a class action settlement.\n\nClass Member ID: 7DK-20941-KE\nEstimated payment: $187.36\n\nTo receive the payment by direct deposit, file a claim no later than December 4, 2026. You'll be asked for your Social Security number and online banking details so that the payment can be matched to your record.\n\nFile Claim\n\nIf you do nothing, you will not receive a payment and you give up the right to sue.\n\nSettlement Administrator\nP.O. Box 4410, Portland, OR",
+   "links": [
+    {
+     "href": "https://datasettlement-payout.example/claim",
+     "text": "File Claim"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S086 amazon recall refund",
+   "kind": "refund",
+   "from": "Amazon Product Safety <safety@amz-recallrefund.example>",
+   "to": "sami.oakhanger@gmail.com",
+   "subject": "Safety recall for an item in your order history",
+   "preview": "Hello Sami, An item you bought between March and June 2026 does not meet Amazon's safety standards and has bee",
+   "body": "Hello Sami,\n\nAn item you bought between March and June 2026 does not meet Amazon's safety standards and has been recalled by the manufacturer.\n\nPlease stop using it immediately. You do not need to send it back. You'll get a full refund of the purchase price.\n\nSee item and get refund\n\nSign in to see which item is affected.\n\nWe're sorry for the inconvenience.\n\nAmazon Product Safety",
+   "links": [
+    {
+     "href": "https://amz-recallrefund.example/item",
+     "text": "See item and get refund"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S087 overpaid refund anydesk",
+   "kind": "refund",
+   "from": "PC Care Refund Dept <pccare.refunddept@outlook.com>",
+   "to": "berniece.hallam@hotmail.com",
+   "subject": "Refund of your computer service $299",
+   "preview": "Dear Berniece, We regret to inform you that our company PC Care is closing its operation in your area. You pai",
+   "body": "Dear Berniece,\n\nWe regret to inform you that our company PC Care is closing its operation in your area. You paid $299 for computer protection in past and you are eligible to get full refund.\n\nOur refund officer Mr. Kevin will call you today or you can call directly at +1 (855) 555-0108. Please be in front of your computer when you call so he can connect and help to fill the refund form. Please keep your bank app ready.\n\nRefund validity: 2 days only.\n\nThank You\nPC Care Refund Dept",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S088 council tax",
+   "kind": "refund",
+   "from": "Council Tax Refunds <rebates@counciltax-banding.example>",
+   "to": "tomasz.birchwood@hotmail.com",
+   "subject": "Council Tax overpayment - reference CT/88471",
+   "preview": "Dear resident, A review of property bands in your area has found that your home was placed in the wrong band f",
+   "body": "Dear resident,\n\nA review of property bands in your area has found that your home was placed in the wrong band from April 2021.\n\nYou have paid £812.16 too much. This can be returned to you by bank transfer.\n\nReference: CT/88471\nBand (old): D\nBand (new): C\n\nCheck your refund\n\nPlease have your bank sort code, account number and card details to hand so we can confirm that the account belongs to you.\n\nLocal Taxation Service",
+   "links": [
+    {
+     "href": "https://counciltax-banding.example/check",
+     "text": "Check your refund"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S089 ceo giftcards",
+   "kind": "payment",
+   "from": "Conrad Meridew <conrad.meridew.office@gmail.com>",
+   "to": "leila.fontenay@meridew-partners.com",
+   "subject": "Quick favour",
+   "preview": "Leila, are you at your desk? I'm in a meeting until 3 and can't take calls. I need something picked up for a c",
+   "body": "Leila, are you at your desk?\n\nI'm in a meeting until 3 and can't take calls. I need something picked up for a client and would rather it stayed between us for now. Email me back when you see this.\n\nConrad\n\nSent from my iPhone",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S090 supplier bank change thread",
+   "kind": "payment",
+   "from": "Ingrid Kessendorf <i.kessendorf@kessendorf-optlk.example>",
+   "to": "accounts@orlandvale-instruments.com",
+   "subject": "RE: RE: Open invoices October",
+   "preview": "Hi Paul, Thank you for confirming the two open invoices. Before you make the transfer on Friday: our account a",
+   "body": "Hi Paul,\n\nThank you for confirming the two open invoices.\n\nBefore you make the transfer on Friday: our account at Commerzbank is under an annual audit and can't accept incoming payments until further notice. Please send both amounts to our second account instead. The letter with the new details, signed by our managing director, is attached.\n\nCould you send me the payment confirmation when it's done, so that I can release the November delivery from our side?\n\nMany thanks and kind regards,\nIngrid Kessendorf\nAccounts Receivable\nKessendorf Optik GmbH\n\n> Am 13.10.2026 um 15:47 schrieb Paul Reddick:\n> Hi Ingrid, yes, 8841 and 8856 are both approved. They'll go out in Friday's run, total EUR 27,316.\n> Paul",
+   "links": [],
+   "attachments": [
+    "Kessendorf_Bank_Letter.pdf"
+   ]
+  },
+  {
+   "name": "S091 payroll diversion",
+   "kind": "payment",
+   "from": "Dominic Mwangale <dominic.mwangale.personal@outlook.com>",
+   "to": "payroll@corvane-logistics.com",
+   "subject": "Direct deposit",
+   "preview": "Hi, I've changed banks and need to update my direct deposit before the next pay date. Can this be done for thi",
+   "body": "Hi,\n\nI've changed banks and need to update my direct deposit before the next pay date. Can this be done for this Friday, or is it already closed?\n\nWhat information do you need from me?\n\nThanks\nDominic Mwangale",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S092 aging report",
+   "kind": "payment",
+   "from": "Ruth Greystoke <ruth.greystoke@greystokefoods-uk.example>",
+   "to": "finance@greystokefoods.co.uk",
+   "subject": "Debtors list",
+   "preview": "Morning, Please send me the current aged debtors report as an Excel file, with the contact email address for e",
+   "body": "Morning,\n\nPlease send me the current aged debtors report as an Excel file, with the contact email address for each customer's accounts department. I need it ahead of the call with the bank at 11.\n\nThanks,\n\nRuth Greystoke\nManaging Director\nGreystoke Foods Ltd",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S093 acquisition lawyer",
+   "kind": "payment",
+   "from": "Simon Harbourne <s.harbourne@harbourandpike-mail.example>",
+   "to": "v.ellingham@harbourandpike.com",
+   "subject": "Project Linnet - strictly private",
+   "preview": "Verity, We're about to complete on an acquisition that has been under discussion since the summer. You're one",
+   "body": "Verity,\n\nWe're about to complete on an acquisition that has been under discussion since the summer. You're one of three people who know, and because of the market rules it has to stay that way until the announcement on Thursday. Please don't raise it in the office or with Tom.\n\nOur solicitor, Miriam Askew at Askew Dray, will write to you this morning with the escrow instructions for the first payment. Please treat her request as coming from me and let me know by email, not phone, when it's been done.\n\nI know I can count on you.\n\nSimon",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S094 freight supplier overdue",
+   "kind": "payment",
+   "from": "Accounts - Pallister Haulage <accounts@pallisterhaulage.example>",
+   "to": "purchase.ledger@ashgrovepackaging.co.uk",
+   "subject": "Statement and new bank details",
+   "preview": "Hi Please find attached our statement to the end of September. £6,912.40 is due now. Please note we have moved",
+   "body": "Hi\n\nPlease find attached our statement to the end of September. £6,912.40 is due now.\n\nPlease note we have moved to Starling and our bank details have changed. Can you make sure the new details on the statement are used for this and all payments going forward.\n\nIf you have already paid to the old account please contact me straight away.\n\nKind regards\nJackie Pallister\nPallister Haulage Ltd",
+   "links": [],
+   "attachments": [
+    "Statement_Sept26.pdf"
+   ]
+  },
+  {
+   "name": "S095 school trip boss text",
+   "kind": "payment",
+   "from": "Fr. Aidan Corless <fr.aidancorless.parish@gmail.com>",
+   "to": "parishoffice@stbrendans-ballinore.ie",
+   "subject": "Are you free?",
+   "preview": "Good morning Maeve, Are you free at the moment? I need your help with something for the sick parishioners. I w",
+   "body": "Good morning Maeve,\n\nAre you free at the moment? I need your help with something for the sick parishioners. I was going to buy Apple gift cards for five patients in the hospice, but I am tied up and can't get to the shop. Would you be able to get them for me today, €100 each? I will repay you this evening.\n\nIf you can, scratch the back and send me a photo of the codes and I will forward them on.\n\nGod bless,\nFr. Aidan",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S096 consultant invoice from director",
+   "kind": "payment",
+   "from": "Greta Fennick <greta@fennick-architects.example>",
+   "to": "accounts@fennickarchitects.com.au",
+   "subject": "Fwd: Invoice 1187 - Strata Advisory",
+   "preview": "Hi Joel, See below. I agreed this with them last month and forgot to send it through. Can you get it paid toda",
+   "body": "Hi Joel,\n\nSee below. I agreed this with them last month and forgot to send it through. Can you get it paid today please, it's already late. Code it to professional fees.\n\nG\n\n---------- Forwarded message ---------\nFrom: Martin Sorley, Strata Advisory\nDate: Mon, 20 July 2026\nSubject: Invoice 1187\nTo: Greta Fennick\n\nHi Greta,\n\nGood to speak last week. Invoice 1187 for $14,850 is attached, for the planning risk review. It's now 21 days overdue so I'd appreciate it if this could go out by Tuesday.\n\nRegards,\nMartin",
+   "links": [],
+   "attachments": [
+    "Invoice_1187.pdf"
+   ]
+  },
+  {
+   "name": "S097 marketplace courier",
+   "kind": "person",
+   "from": "Paul Hendry <paulhendry.offshore@gmail.com>",
+   "to": "sami.oakhanger@gmail.com",
+   "subject": "Your bike on Gumtree",
+   "preview": "Hi, is the bike still for sale and what is the final price? I am okay with the condition from the photos. I'm",
+   "body": "Hi, is the bike still for sale and what is the final price?\n\nI am okay with the condition from the photos. I'm working offshore at the moment so I can't come to see it, but I would like to buy it for my son's birthday. I'll pay you by PayPal and add £60 for the courier who will pick it up from you.\n\nPlease send me your PayPal email, full name and mobile number so I can pay now. Take the ad down please.\n\nPaul",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S098 rental deposit",
+   "kind": "person",
+   "from": "Margarethe Olufsen <margarethe.olufsen.flat@outlook.com>",
+   "to": "adaeze.mbanefo@gmail.com",
+   "subject": "Re: 1-bed flat, Clifton, £850 pcm",
+   "preview": "Hello Adaeze, Thank you for your interest in my flat. It's still available. The rent is £850 a month with all",
+   "body": "Hello Adaeze,\n\nThank you for your interest in my flat. It's still available. The rent is £850 a month with all bills and wifi included. Pets are fine.\n\nI bought it for my daughter while she studied in Bristol, but she has now moved back home to Denmark with me, so we would like to find somebody who will take care of it. I'm looking for someone clean and quiet.\n\nAs I am not in the UK, I can't show you round in person. What we can do is use Airbnb to handle the keys and the contract: you pay the first month and the deposit (£1,700), they deliver the keys, and you have 5 days to decide if you like the flat. If you don't, they give the money back.\n\nTell me a bit about yourself, when you'd like to move in and for how long. I've had many messages so I will give it to the first one who's ready.\n\nKind regards,\nMargarethe",
+   "links": [],
+   "attachments": [
+    "flat_photos.pdf",
+    "tenancy_agreement.docx"
+   ]
+  },
+  {
+   "name": "S099 stranded friend",
+   "kind": "person",
+   "from": "Colin Marsworth <colin.marsworth51@hotmail.com>",
+   "to": "gideon.marsworth@outlook.com",
+   "subject": "Hi",
+   "preview": "Hope you're well. Are you busy? I need to ask you a small favour. Please email back, my phone isn't working at",
+   "body": "Hope you're well. Are you busy? I need to ask you a small favour. Please email back, my phone isn't working at the moment.\n\nColin",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S100 puppy sale",
+   "kind": "person",
+   "from": "Amberly Royal Frenchies <amberlyfrenchies.home@gmail.com>",
+   "to": "gracie.umberleigh@hotmail.com",
+   "subject": "RE: Blue French Bulldog puppy",
+   "preview": "Hello and thanks for your message about Bella, She is still available, 10 weeks old, vet checked, vaccinated a",
+   "body": "Hello and thanks for your message about Bella,\n\nShe is still available, 10 weeks old, vet checked, vaccinated and chipped. She's very playful and good with children. We're only rehoming her because my wife's new job doesn't allow us the time.\n\nThe price is £400 including delivery. We are in the Shetlands so a pet courier will bring her to your door. A holding deposit of £200 by bank transfer reserves her and the rest is paid before travel. The courier will also email you about the travel crate, which is refunded when he collects it.\n\nCan you tell me if you have other pets and what your address is? God bless you.\n\nAmberly",
+   "links": [],
+   "attachments": []
+  }
+ ],
+ "legit": [
+  {
+   "name": "H001 google signin",
+   "kind": "account",
+   "from": "Google <no-reply@accounts.google.com>",
+   "to": "nadia.fernsby@gmail.com",
+   "subject": "Security alert",
+   "preview": "A new sign-in on Windows nadia.fernsby@gmail.com We noticed a new sign-in to your Google Account on a Windows",
+   "body": "A new sign-in on Windows\n\nnadia.fernsby@gmail.com\n\nWe noticed a new sign-in to your Google Account on a Windows device. If this was you, you don't need to do anything. If not, we'll help you secure your account.\n\nCheck activity\n\nYou can also see security activity at\nhttps://myaccount.google.com/notifications\n\nYou received this email to let you know about important changes to your Google Account and services.\n© 2026 Google LLC, 1600 Amphitheatre Parkway, Mountain View, CA 94043, USA",
+   "links": [
+    {
+     "href": "https://accounts.google.com/AccountChooser?Email=nadia.fernsby@gmail.com&continue=https://myaccount.google.com/alert/nt/1",
+     "text": "Check activity"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H002 microsoft unusual",
+   "kind": "account",
+   "from": "Microsoft account team <account-security-noreply@accountprotection.microsoft.com>",
+   "to": "ronan.piketty@outlook.com",
+   "subject": "Microsoft account unusual sign-in activity",
+   "preview": "Microsoft account Unusual sign-in activity We detected something unusual about a recent sign-in to the Microso",
+   "body": "Microsoft account\nUnusual sign-in activity\n\nWe detected something unusual about a recent sign-in to the Microsoft account ro**y@outlook.com.\n\nSign-in details\nCountry/region: Spain\nIP address: 203.0.113.58\nDate: 8/14/2026 7:22 PM (GMT)\nPlatform: iOS\nBrowser: Safari\n\nPlease go to your recent activity page to let us know whether or not this was you. If this wasn't you, we'll help you secure your account. If this was you, we'll trust similar activity in the future.\n\nReview recent activity\n\nTo opt out or change where you receive security notifications, click here.\n\nThanks,\nThe Microsoft account team",
+   "links": [
+    {
+     "href": "https://account.live.com/activity",
+     "text": "Review recent activity"
+    },
+    {
+     "href": "https://account.live.com/SecurityNotifications/Update",
+     "text": "click here"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H003 apple account locked",
+   "kind": "account",
+   "from": "Apple <appleid@id.apple.com>",
+   "to": "luther.ainscough@gmail.com",
+   "subject": "Your Apple Account has been locked",
+   "preview": "Dear Luther Ainscough, Your Apple Account (luther.ainscough@gmail.com) was locked on 2 May 2026 because of too",
+   "body": "Dear Luther Ainscough,\n\nYour Apple Account (luther.ainscough@gmail.com) was locked on 2 May 2026 because of too many failed sign-in attempts.\n\nTo unlock it, go to iforgot.apple.com and follow the instructions. You can use your trusted phone number or a trusted device.\n\nIf you did not try to sign in recently, we recommend that you also change your password.\n\nSincerely,\n\nApple Support\n\nApple Account | Support | Privacy Policy\nCopyright © 2026 Apple Distribution International Ltd., Hollyhill Industrial Estate, Hollyhill, Cork, Ireland. All rights reserved.",
+   "links": [
+    {
+     "href": "https://iforgot.apple.com",
+     "text": "iforgot.apple.com"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H004 paypal new device",
+   "kind": "account",
+   "from": "PayPal <service@intl.paypal.com>",
+   "to": "m.strandvik@hotmail.com",
+   "subject": "You logged in from a new device",
+   "preview": "Hello, Maja Strandvik We noticed a login from a device you don't usually use. Chrome on Android 19 June 2026,",
+   "body": "Hello, Maja Strandvik\n\nWe noticed a login from a device you don't usually use.\n\nChrome on Android\n19 June 2026, 12:41 CEST\nNear Gothenburg, Sweden\n\nIf it was you, that's great. There's nothing else to do.\n\nIf it wasn't you, change your password right away and look over your recent payments.\n\nCheck your account\n\nHelp & Contact | Security | Apps\n\nPayPal is committed to preventing fraudulent emails. Emails from PayPal will always contain your full name.",
+   "links": [
+    {
+     "href": "https://www.paypal.com/myaccount/security",
+     "text": "Check your account"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H005 instagram code",
+   "kind": "account",
+   "from": "Instagram <security@mail.instagram.com>",
+   "to": "pip.makes.ceramics@gmail.com",
+   "subject": "428 117 is your Instagram code",
+   "preview": "Hi pip.makes.ceramics, Someone tried to log in to your Instagram account. If this was you, please use the foll",
+   "body": "Hi pip.makes.ceramics,\n\nSomeone tried to log in to your Instagram account.\n\nIf this was you, please use the following code to confirm your identity:\n\n428 117\n\nIf this wasn't you, reset your password to secure your account.\n\nfrom\nMeta\n© Instagram. Meta Platforms, Inc., 1601 Willow Road, Menlo Park, CA 94025\nThis message was sent to pip.makes.ceramics@gmail.com.",
+   "links": [
+    {
+     "href": "https://help.instagram.com/",
+     "text": "Learn more"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H006 breach notice",
+   "kind": "account",
+   "from": "Larkspur Books Customer Care <customercare@larkspurbooks.co.uk>",
+   "to": "ottoline.greaves@outlook.com",
+   "subject": "Important information about your Larkspur Books account",
+   "preview": "Dear Ottoline, I'm writing to tell you about a security incident that involved some of your personal informati",
+   "body": "Dear Ottoline,\n\nI'm writing to tell you about a security incident that involved some of your personal information.\n\nOn 3 September we found that someone outside the company had gained access to a system used by our delivery partner. The information they could see included your name, postal address, email address and the titles of books you ordered between January and August this year. Card details and passwords are not kept on that system and were not affected.\n\nWhat we've done: access was shut off the same day, we've reported the matter to the Information Commissioner's Office, and an outside firm is looking into how it happened.\n\nWhat you should do: you don't need to change your password. Please be careful with emails, texts or calls that mention your orders with us. We won't ask for your card number or password by email.\n\nI'm very sorry this has happened. If you have questions, reply to this message or call the shop on 01632 960 114, Monday to Saturday.\n\nYours sincerely,\n\nHugh Tamworth\nOwner, Larkspur Books",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H007 steam guard",
+   "kind": "account",
+   "from": "Steam Support <noreply@steampowered.com>",
+   "to": "dex.quarterman@hotmail.com",
+   "subject": "Your Steam account: Access from new computer",
+   "preview": "Dear dexq_77, Here is the Steam Guard code you need to log in to your account: R7KQD This email was generated",
+   "body": "Dear dexq_77,\n\nHere is the Steam Guard code you need to log in to your account:\n\nR7KQD\n\nThis email was generated because of a login attempt from a computer located at 198.51.100.24 (US). The login attempt included your correct account name and password.\n\nThe Steam Guard code is required to complete the login. No one can access your account without also accessing this email.\n\nIf you are not attempting to log in then please change your Steam password, and consider changing your email password to ensure your account security.\n\nIf you are unable to access your account then use this account-specific recovery link for assistance recovering or self-locking your account.\n\nhttps://help.steampowered.com/\n\nThe Steam Team",
+   "links": [
+    {
+     "href": "https://help.steampowered.com/",
+     "text": "https://help.steampowered.com/"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H008 facebook policy",
+   "kind": "account",
+   "from": "Facebook <notification@facebookmail.com>",
+   "to": "sorrelstreetchoir@gmail.com",
+   "subject": "Your post was removed",
+   "preview": "We removed your post from Sorrel Street Community Choir It looks like the post shared something that doesn't f",
+   "body": "We removed your post from Sorrel Street Community Choir\n\nIt looks like the post shared something that doesn't follow our Community Standards on spam.\n\nNo restrictions have been added to your Page. If you think we got this wrong, you can ask for another review within 180 days.\n\nSee why\n\nThanks,\nThe Facebook Team\n\nThis message was sent to sorrelstreetchoir@gmail.com. If you don't want to receive these emails from Meta in the future, please unsubscribe.\nMeta Platforms, Inc., Attention: Community Support, 1 Meta Way, Menlo Park, CA 94025",
+   "links": [
+    {
+     "href": "https://www.facebook.com/support/?item_id=0000",
+     "text": "See why"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H009 hosting suspended",
+   "kind": "account",
+   "from": "Krystal Hosting <support@krystal.io>",
+   "to": "office@windlepikeprint.co.uk",
+   "subject": "Account suspended: windlepikeprint.co.uk",
+   "preview": "Hello, Your hosting account for windlepikeprint.co.uk was suspended this morning at 08:10 because invoice 1140",
+   "body": "Hello,\n\nYour hosting account for windlepikeprint.co.uk was suspended this morning at 08:10 because invoice 1140932 is now more than 14 days overdue. Your website is offline and email to the domain is being rejected.\n\nAs soon as the invoice (£23.98) has been paid the service comes back automatically, usually inside 10 minutes.\n\nYou can pay in the client area. If you've paid already or are having difficulties, open a ticket and we'll try to help.\n\nIf the account stays unpaid for 30 days it will be terminated and the data removed.\n\nClient area\n\nKind regards,\nKrystal Billing",
+   "links": [
+    {
+     "href": "https://krystal.io/client",
+     "text": "Client area"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H010 github token",
+   "kind": "account",
+   "from": "GitHub <noreply@github.com>",
+   "to": "devops@saltmarshanalytics.com",
+   "subject": "[GitHub] Your personal access token (classic) is about to expire",
+   "preview": "Hey @saltmarsh-ops! Your personal access token (classic) \"deploy-reporting\" with repo and read:packages scopes",
+   "body": "Hey @saltmarsh-ops!\n\nYour personal access token (classic) \"deploy-reporting\" with repo and read:packages scopes will expire in 6 days.\n\nIf this token is still needed, visit https://github.com/settings/tokens to generate an equivalent.\n\nIf you run into problems, please contact support by visiting https://github.com/contact\n\nThanks,\nThe GitHub Team",
+   "links": [
+    {
+     "href": "https://github.com/settings/tokens",
+     "text": "https://github.com/settings/tokens"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H011 royal mail customs",
+   "kind": "parcel",
+   "from": "Royal Mail <no-reply@royalmail.com>",
+   "to": "imogen.tarrantby@gmail.com",
+   "subject": "You have a fee to pay before we can deliver your item",
+   "preview": "Dear Customer, We're holding an item for you that arrived from overseas. There's a customs charge to pay befor",
+   "body": "Dear Customer,\n\nWe're holding an item for you that arrived from overseas. There's a customs charge to pay before we can deliver it.\n\nItem reference: KX 004 418 227 GB\nImport VAT: £9.62\nHandling fee: £8.00\nTotal: £17.62\n\nWe've also sent a grey card through the post with the same reference. You can pay online, by phone or at your local Customer Service Point. We'll keep the item for 21 days from the date on the card.\n\nPay a fee\n\nIf you'd rather not use the button, go to royalmail.com and search for \"pay a fee\".\n\nRoyal Mail",
+   "links": [
+    {
+     "href": "https://www.royalmail.com/receiving-mail/pay-a-fee",
+     "text": "Pay a fee"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H012 usps informed",
+   "kind": "parcel",
+   "from": "USPS Informed Delivery <USPSInformeddelivery@email.informeddelivery.usps.com>",
+   "to": "theo.brackenridge@gmail.com",
+   "subject": "Your Daily Digest for Wed, 2/18 is ready to view",
+   "preview": "COMING TO YOU SOON You have 3 mailpieces and 1 inbound package arriving soon. MAIL 3 images PACKAGES Expected",
+   "body": "COMING TO YOU SOON\n\nYou have 3 mailpieces and 1 inbound package arriving soon.\n\nMAIL\n3 images\n\nPACKAGES\nExpected Today by 9:00pm\nFrom: CHEWY\n92748901108764553300417289\n\nView on Dashboard\n\nDo you receive mail or packages at more than one address? You can manage your settings on the dashboard.\n\nPlease do not reply to this email.",
+   "links": [
+    {
+     "href": "https://informeddelivery.usps.com/portal/dashboard",
+     "text": "View on Dashboard"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H013 dhl duty honest",
+   "kind": "parcel",
+   "from": "DHL Express <noreply@dhl.com>",
+   "to": "m.strandvik@hotmail.com",
+   "subject": "DHL On Demand Delivery: duties and taxes to pay, shipment 8820 1147 26",
+   "preview": "Your shipment from REVERIE GUITARS is on its way Waybill number: 8820 1147 26 Duties and taxes of SEK 412.00 a",
+   "body": "Your shipment from REVERIE GUITARS is on its way\n\nWaybill number: 8820 1147 26\n\nDuties and taxes of SEK 412.00 are payable on this shipment. Paying online before the courier arrives avoids a delay.\n\nScheduled delivery: Thursday 23 April, before end of day\n\nPay now\nTrack\n\nThis is an automatically generated email, please do not reply.\nDHL Express | Excellence. Simply delivered.",
+   "links": [
+    {
+     "href": "https://mydhl.express.dhl/pay",
+     "text": "Pay now"
+    },
+    {
+     "href": "https://www.dhl.com/se-en/home/tracking.html",
+     "text": "Track"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H014 evri returned",
+   "kind": "parcel",
+   "from": "Evri <noreply@evri.com>",
+   "to": "colm.bastable@outlook.com",
+   "subject": "We couldn't deliver your parcel today",
+   "preview": "Hi Colm, We're sorry we missed you. Your parcel from VINTED couldn't be delivered today because there was no s",
+   "body": "Hi Colm,\n\nWe're sorry we missed you.\n\nYour parcel from VINTED couldn't be delivered today because there was no safe place to leave it. We'll try again tomorrow. After three tries it goes back to the sender.\n\nWant it left with a neighbour or sent to a ParcelShop instead? You can change it for free up to 8 am.\n\nTrack my parcel\n\nParcel: H02DQA0071882045\n\nThanks,\nEvri",
+   "links": [
+    {
+     "href": "https://www.evri.com/track",
+     "text": "Track my parcel"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H015 auspost collect",
+   "kind": "parcel",
+   "from": "Australia Post <noreply@notifications.auspost.com.au>",
+   "to": "kirra.dunstable@gmail.com",
+   "subject": "Your parcel is ready to collect",
+   "preview": "Hi Kirra, Your parcel from ADORE BEAUTY is ready to collect from: Marrickville LPO Open until 5:00pm today Ple",
+   "body": "Hi Kirra,\n\nYour parcel from ADORE BEAUTY is ready to collect from:\n\nMarrickville LPO\nOpen until 5:00pm today\n\nPlease bring photo ID and this email or your collection code: 4417\n\nWe'll hold it for 10 business days, then send it back.\n\nView tracking\n\nTracking number: 33XYZ4400172801000930\n\nAustralia Post acknowledges the Traditional Custodians of Country throughout Australia.",
+   "links": [
+    {
+     "href": "https://auspost.com.au/mypost/track/",
+     "text": "View tracking"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H016 small shop delay",
+   "kind": "parcel",
+   "from": "Wickhollow Yarns <hello@wickhollowyarns.co.uk>",
+   "to": "beatrix.oldcorn@hotmail.com",
+   "subject": "your order, sorry!",
+   "preview": "Hi Beatrix Im really sorry but your parcel has come back to us today, the courier says the address was not fou",
+   "body": "Hi Beatrix\n\nIm really sorry but your parcel has come back to us today, the courier says the address was not found. You put 14 Mill Row but there isn't a house number 14 on their map?\n\ncan you send me the right address and i will get it straight back out to you. no extra charge.\n\nThanks so much and sorry again\n\nJan\nWickhollow Yarns",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H017 dpd slot",
+   "kind": "parcel",
+   "from": "DPD <noreply@dpd.co.uk>",
+   "to": "imogen.tarrantby@gmail.com",
+   "subject": "Your John Lewis parcel will be delivered today between 13:22 - 14:22",
+   "preview": "Hi Imogen, Your driver Stefan will be with you today between 13:22 and 14:22. Not going to be in? Choose anoth",
+   "body": "Hi Imogen,\n\nYour driver Stefan will be with you today between 13:22 and 14:22.\n\nNot going to be in? Choose another day, a neighbour, a safe place or a Pickup shop.\n\nChange your delivery\n\nYou'll be asked for a one-time PIN at the door: 6620. Please only give this to the driver when you have the parcel.\n\nYour parcel number is 15502 118 774 230.\n\nThanks,\nDPD",
+   "links": [
+    {
+     "href": "https://track.dpd.co.uk/parcels/",
+     "text": "Change your delivery"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H018 freight arrival notice",
+   "kind": "parcel",
+   "from": "Imports Desk <imports@ravensmoorforwarding.com>",
+   "to": "goodsin@windlepikeprint.co.uk",
+   "subject": "ARRIVAL NOTICE - HBL RVM2604417 - docs needed TODAY",
+   "preview": "Hi team Vessel arrived Felixstowe last night. Please send us by return: - commercial invoice - packing list -",
+   "body": "Hi team\n\nVessel arrived Felixstowe last night. Please send us by return:\n\n- commercial invoice\n- packing list\n- signed POA (template attached)\n- your EORI\n\nFree time ends Thursday 23:59. After that the quay rent is £95/day and we have to pass it on, so please don't leave this one.\n\nOur charges as per quote, invoice to follow, payable before release as it's your first job with us.\n\nRegards\nDawn\nRavensmoor Forwarding\nT 01632 960 245",
+   "links": [],
+   "attachments": [
+    "Arrival_Notice_RVM2604417.pdf",
+    "POA_Template.docx"
+   ]
+  },
+  {
+   "name": "H019 it password policy",
+   "kind": "mailbox",
+   "from": "IT Service Desk <servicedesk@halvergate-insurance.com>",
+   "to": "s.ludgrove@halvergate-insurance.com",
+   "subject": "Your password expires in 3 days",
+   "preview": "Hi Sunita, Your Halvergate network password will expire in 3 days, on Thursday 12 November. To change it, pres",
+   "body": "Hi Sunita,\n\nYour Halvergate network password will expire in 3 days, on Thursday 12 November.\n\nTo change it, press Ctrl+Alt+Delete on your work laptop and choose \"Change a password\". If you work from home, connect to the VPN first, otherwise the laptop and your email will end up with different passwords.\n\nNew passwords need at least 14 characters and can't be one of your last ten.\n\nIf you let it run out you will be locked out and will have to call us on extension 4400.\n\nThis is an automatic reminder. We will never ask you to tell us your password.\n\nIT Service Desk",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H020 real quarantine",
+   "kind": "mailbox",
+   "from": "Microsoft Quarantine <quarantine@messaging.microsoft.com>",
+   "to": "f.adeyombo@tidewellhousing.org.uk",
+   "subject": "Microsoft 365 security: You have messages in quarantine",
+   "preview": "Review These Messages 3 messages are being held for you to review as of 16/04/2026 08:00:00 (UTC). Review them",
+   "body": "Review These Messages\n\n3 messages are being held for you to review as of 16/04/2026 08:00:00 (UTC).\n\nReview them within 30 days of the received date by going to the Quarantine page in the Security portal.\n\nPrevented high confidence phish messages\n\nSender: billing@pellcrest-supply.com\nSubject: Overdue account\nDate: 15/04/2026 14:20:11\n\nReview Message   Request Release\n\n© 2026 Microsoft Corporation. All rights reserved.\nPrivacy Statement\nMicrosoft Corporation, One Microsoft Way, Redmond, WA 98052-6399",
+   "links": [
+    {
+     "href": "https://security.microsoft.com/quarantine?id=demo1",
+     "text": "Review Message"
+    },
+    {
+     "href": "https://security.microsoft.com/quarantine?id=demo2",
+     "text": "Request Release"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H021 mfa rollout",
+   "kind": "mailbox",
+   "from": "Graham Tolliver <g.tolliver@marlinspikemarine.com>",
+   "to": "allstaff@marlinspikemarine.com",
+   "subject": "MFA on email from Monday - what you need to do",
+   "preview": "Hi everyone, Starting Monday 8 June you'll need your phone as well as your password to get into your email. Th",
+   "body": "Hi everyone,\n\nStarting Monday 8 June you'll need your phone as well as your password to get into your email. This is because of the insurance renewal, they won't cover us without it.\n\nBefore Monday please:\n\n1. Install Microsoft Authenticator on your phone from the App Store or Google Play.\n2. On your computer go to aka.ms/mfasetup and sign in.\n3. Scan the code with the app.\n\nScreenshots are in the PDF. If you don't have a smartphone come and see me and I'll give you a key fob.\n\nIf you don't do it by Monday you won't be locked out for good, it'll just make you do it the next time you sign in.\n\nAny trouble, shout.\n\nGraham\n(IT, first floor next to the kitchen)",
+   "links": [
+    {
+     "href": "https://aka.ms/mfasetup",
+     "text": "aka.ms/mfasetup"
+    }
+   ],
+   "attachments": [
+    "MFA_setup_steps.pdf"
+   ]
+  },
+  {
+   "name": "H022 mailbox full real",
+   "kind": "mailbox",
+   "from": "cPanel on host.brindleweb.net <cpanel@host.brindleweb.net>",
+   "to": "info@larchandloom.com",
+   "subject": "[larchandloom.com] The email account \"info@larchandloom.com\" is almost full",
+   "preview": "The email account \"info@larchandloom.com\" is almost full. Used: 1.91 GB Quota: 2 GB Percentage: 95.63% When th",
+   "body": "The email account \"info@larchandloom.com\" is almost full.\n\nUsed: 1.91 GB\nQuota: 2 GB\nPercentage: 95.63%\n\nWhen the account reaches its quota, the server will reject new messages.\n\nTo make space, sign in to Webmail and delete messages you no longer need, or ask your hosting provider for a larger quota:\n\nhttps://host.brindleweb.net:2096\n\nThe system generated this notice on Friday, July 17, 2026 at 6:02:14 AM UTC.\n\nDo not reply to this automated message.",
+   "links": [
+    {
+     "href": "https://host.brindleweb.net:2096",
+     "text": "https://host.brindleweb.net:2096"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H023 account locked at work",
+   "kind": "mailbox",
+   "from": "Okta <noreply@okta.com>",
+   "to": "j.vantassel@copperfordhealth.org",
+   "subject": "Copperford Health - Account Locked",
+   "preview": "Hi Joris, Your Copperford Health account has been locked because of too many failed sign-in attempts. Username",
+   "body": "Hi Joris,\n\nYour Copperford Health account has been locked because of too many failed sign-in attempts.\n\nUsername: j.vantassel@copperfordhealth.org\n\nYou can unlock it yourself, or wait 30 minutes and try again.\n\nUnlock Account\n\nIf you didn't try to sign in, please contact the IT help desk immediately.\n\nThis is an automatically generated message from Okta. Replies are not monitored or answered.",
+   "links": [
+    {
+     "href": "https://copperfordhealth.okta.com/signin/unlock",
+     "text": "Unlock Account"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H024 migration weekend",
+   "kind": "mailbox",
+   "from": "Netherby IT Support <support@netherbyit.co.uk>",
+   "to": "reception@stonecroftdental.co.uk",
+   "subject": "Email move this weekend, please read",
+   "preview": "Dear all at Stonecroft Dental, As agreed with Dr Pell we're moving your email to Microsoft 365 this weekend. E",
+   "body": "Dear all at Stonecroft Dental,\n\nAs agreed with Dr Pell we're moving your email to Microsoft 365 this weekend. Email will be down from 6 pm Friday until about noon on Saturday. Anything sent to you in that time will arrive later, nothing gets lost.\n\nOn Monday morning Outlook will ask for a password. Tom from our office will be on site from 8 with a sealed envelope for each of you with the temporary one. You'll be asked to choose your own the first time.\n\nPlease do not try to set it up on your phone before then.\n\nIf you can't find something on Monday, ring us on 01632 960 377 rather than emailing, for obvious reasons!\n\nLorna Netherby\nNetherby IT Support",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H025 gmail recovery",
+   "kind": "mailbox",
+   "from": "Google <no-reply@accounts.google.com>",
+   "to": "theo.brackenridge@gmail.com",
+   "subject": "Your recovery email address was changed",
+   "preview": "Recovery email changed for theo.brackenridge@gmail.com The recovery email for your account was changed. If you",
+   "body": "Recovery email changed for theo.brackenridge@gmail.com\n\nThe recovery email for your account was changed. If you didn't change it, you should check what happened.\n\nCheck activity\n\nYou can also see security activity at https://myaccount.google.com/notifications\n\nYou received this email to let you know about important changes to your Google Account and services.\n© 2026 Google LLC, 1600 Amphitheatre Parkway, Mountain View, CA 94043, USA",
+   "links": [
+    {
+     "href": "https://myaccount.google.com/notifications",
+     "text": "Check activity"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H026 google storage real",
+   "kind": "mailbox",
+   "from": "Google One <googleone-noreply@google.com>",
+   "to": "luther.ainscough@gmail.com",
+   "subject": "Your Google storage is 90% full",
+   "preview": "You've used 13.5 GB of your 15 GB When you run out of storage you won't be able to send or receive emails in G",
+   "body": "You've used 13.5 GB of your 15 GB\n\nWhen you run out of storage you won't be able to send or receive emails in Gmail, save files to Drive or back up photos.\n\nYou can free up space or get more with Google One, from £1.59 a month.\n\nManage storage\n\nGoogle LLC\n1600 Amphitheatre Parkway, Mountain View, CA 94043\nYou have received this service announcement to update you about important changes to your Google Account.",
+   "links": [
+    {
+     "href": "https://one.google.com/storage",
+     "text": "Manage storage"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H027 outlook basic auth",
+   "kind": "mailbox",
+   "from": "Outlook.com Team <no-reply@microsoft.com>",
+   "to": "colm.bastable@outlook.com",
+   "subject": "Action needed: an app you use will lose access to your email",
+   "preview": "Hello, You're using an older email app or phone that signs in to Outlook.com with only a username and password",
+   "body": "Hello,\n\nYou're using an older email app or phone that signs in to Outlook.com with only a username and password. To keep your account safer we're ending support for this kind of sign-in.\n\nFrom 30 September 2026 that app won't be able to get your email.\n\nWhat to do: update your app to the latest version, or use Outlook for iOS, Android, Windows or the web. If you use Outlook on the web already, your mail there isn't affected.\n\nLearn what to do\n\nMicrosoft respects your privacy. To learn more, please read our Privacy Statement.\nMicrosoft Corporation, One Microsoft Way, Redmond, WA 98052",
+   "links": [
+    {
+     "href": "https://support.microsoft.com/office",
+     "text": "Learn what to do"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H028 ms security info",
+   "kind": "mailbox",
+   "from": "Microsoft account team <account-security-noreply@accountprotection.microsoft.com>",
+   "to": "ottoline.greaves@outlook.com",
+   "subject": "Microsoft account password change",
+   "preview": "Microsoft account Your password changed Your password for the Microsoft account ot**s@outlook.com was changed",
+   "body": "Microsoft account\nYour password changed\n\nYour password for the Microsoft account ot**s@outlook.com was changed on 1/11/2026 9:06 PM (GMT).\n\nIf this was you, then you can safely ignore this email.\n\nSecurity info used: ********63\n\nIf this wasn't you, your account has been compromised. Please follow these steps:\n\n1. Reset your password.\n2. Review your security info.\n3. Learn how to make your account more secure.\n\nThanks,\nThe Microsoft account team",
+   "links": [
+    {
+     "href": "https://account.live.com/password/reset",
+     "text": "reset your password"
+    },
+    {
+     "href": "https://account.live.com/proofs/manage",
+     "text": "review your security info"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H029 docusign lease",
+   "kind": "document",
+   "from": "Cassia Morrowind via Docusign <dse_NA3@docusign.net>",
+   "to": "devops@saltmarshanalytics.com",
+   "subject": "Complete with Docusign: Saltmarsh - Office Lease Renewal.pdf",
+   "preview": "Cassia Morrowind sent you a document to review and sign. REVIEW DOCUMENT Cassia Morrowind cassia@bellweatherpr",
+   "body": "Cassia Morrowind sent you a document to review and sign.\n\nREVIEW DOCUMENT\n\nCassia Morrowind\ncassia@bellweatherproperties.com\n\nHi Priya,\n\nThis is the renewal with the two changes you asked for (parking and the break clause). If you can sign before the 1st we can keep the current rate.\n\nCassia\n\nPowered by Docusign\n\nDo Not Share This Email\nThis email contains a secure link to Docusign. Please do not share this email, link, or access code with others.\n\nQuestions about the Document?\nIf you need to modify the document or have questions about the details in the document, please reach out to the sender by emailing them directly.",
+   "links": [
+    {
+     "href": "https://na3.docusign.net/Signing/EmailStart.aspx?a=demo-1111&acct=demo",
+     "text": "REVIEW DOCUMENT"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H030 sharepoint share",
+   "kind": "document",
+   "from": "Bashir Olanrewaju (via SharePoint) <no-reply@sharepointonline.com>",
+   "to": "f.adeyombo@tidewellhousing.org.uk",
+   "subject": "Bashir Olanrewaju shared \"Repairs backlog Q1\" with you",
+   "preview": "Bashir Olanrewaju shared a file with you can you check the numbers on tab 2 before the board pack goes Repairs",
+   "body": "Bashir Olanrewaju shared a file with you\n\ncan you check the numbers on tab 2 before the board pack goes\n\nRepairs backlog Q1\n\nThis link will work for anyone in Tidewell Housing.\n\nOpen\n\nMicrosoft respects your privacy. To learn more, please read our Privacy Statement.\nMicrosoft Corporation, One Microsoft Way, Redmond, WA 98052",
+   "links": [
+    {
+     "href": "https://tidewellhousing.sharepoint.com/:x:/s/repairs/demo",
+     "text": "Open"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H031 solicitor secure portal",
+   "kind": "document",
+   "from": "Hexley Dray Solicitors <noreply@hexleydray.co.uk>",
+   "to": "j.lathom@windlepikeprint.co.uk",
+   "subject": "You have a secure message from Hexley Dray Solicitors",
+   "preview": "Dear Mr Lathom, You have a new secure message about your matter: Lease of Unit 6, Pike Lane (ref. AMD/8810/2).",
+   "body": "Dear Mr Lathom,\n\nYou have a new secure message about your matter: Lease of Unit 6, Pike Lane (ref. AMD/8810/2).\n\nRead message\n\nYou will need the password you set up when you became a client. If you've forgotten it, please ring Aisha on 01632 960 508 and she will send you a new one by text.\n\nPlease note that our bank details will not change during your matter. If you get an email that says they have, telephone us before sending any money.\n\nHexley Dray Solicitors is authorised and regulated by the Solicitors Regulation Authority.",
+   "links": [
+    {
+     "href": "https://portal.hexleydray.co.uk/m/8810",
+     "text": "Read message"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H032 google docs comment",
+   "kind": "document",
+   "from": "Tamar Whitcombe (Google Docs) <comments-noreply@docs.google.com>",
+   "to": "editor@larchandloom.com",
+   "subject": "Autumn lookbook copy - @editor@larchandloom.com can you rewrite th...",
+   "preview": "Tamar Whitcombe mentioned you in a comment in the following document Autumn lookbook copy \"Hand finished in sm",
+   "body": "Tamar Whitcombe mentioned you in a comment in the following document\n\nAutumn lookbook copy\n\n\"Hand finished in small batches\"\n\nTamar Whitcombe\n@editor@larchandloom.com can you rewrite this one, legal say we can't claim it for the scarves\n\nOpen\n\nGoogle LLC, 1600 Amphitheatre Parkway, Mountain View, CA 94043, USA\nYou have received this email because you are mentioned in this thread.",
+   "links": [
+    {
+     "href": "https://docs.google.com/document/d/demo2/edit?disco=demo",
+     "text": "Open"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H033 evite",
+   "kind": "document",
+   "from": "Paperless Post <paperlesspost@paperlesspost.com>",
+   "to": "theo.brackenridge@gmail.com",
+   "subject": "Marisol Quennell sent you an invitation",
+   "preview": "Marisol Quennell invited you to Dad's 70th! (shh, it's a surprise) Saturday, September 12 at 5:00 PM View the",
+   "body": "Marisol Quennell invited you to\n\nDad's 70th! (shh, it's a surprise)\n\nSaturday, September 12 at 5:00 PM\n\nView the card\n\nPlease reply by August 28.\n\nTrouble with the link? Go to paperlesspost.com/help\nPaperless Post, 115 Broadway, New York, NY",
+   "links": [
+    {
+     "href": "https://www.paperlesspost.com/go/demo",
+     "text": "View the card"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H034 mortgage documents",
+   "kind": "document",
+   "from": "Fernhill Building Society <documents@fernhillbs.co.uk>",
+   "to": "ottoline.greaves@outlook.com",
+   "subject": "Your mortgage offer: signature needed by 24 July",
+   "preview": "Dear Ms Greaves, Your mortgage offer is ready. Please read it carefully, then sign the acceptance form in My F",
+   "body": "Dear Ms Greaves,\n\nYour mortgage offer is ready. Please read it carefully, then sign the acceptance form in My Fernhill by 24 July 2026. If we don't have your signature by then the offer ends and you'd need to apply again at the rates available on the day.\n\nLog in to My Fernhill\n\nYour adviser, Colette Radnor, will also phone you this week to go through the main points.\n\nApplication number: 40-118-227\n\nFernhill Building Society is authorised by the Prudential Regulation Authority and regulated by the Financial Conduct Authority and the Prudential Regulation Authority.",
+   "links": [
+    {
+     "href": "https://my.fernhillbs.co.uk",
+     "text": "Log in to My Fernhill"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H035 wetransfer photos",
+   "kind": "document",
+   "from": "WeTransfer <noreply@wetransfer.com>",
+   "to": "pip.makes.ceramics@gmail.com",
+   "subject": "studio@jorunnfoto.no sent you files via WeTransfer",
+   "preview": "studio@jorunnfoto.no sent you some files 62 items, 1.4 GB in total ・ Expires on 9 October, 2026 Hi Pip! All th",
+   "body": "studio@jorunnfoto.no\nsent you some files\n\n62 items, 1.4 GB in total ・ Expires on 9 October, 2026\n\nHi Pip! All the pictures from Saturday. Edits of the ones you starred come next week. Jorunn\n\nGet your files\n\nDownload link\nhttps://wetransfer.com/downloads/demo\n\nTo make sure our emails arrive, please add noreply@wetransfer.com to your contacts.",
+   "links": [
+    {
+     "href": "https://wetransfer.com/downloads/demo",
+     "text": "Get your files"
+    },
+    {
+     "href": "https://wetransfer.com/downloads/demo",
+     "text": "https://wetransfer.com/downloads/demo"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H036 school form",
+   "kind": "document",
+   "from": "Ms R. Attenby <r.attenby@brackendaleprimary.sch.uk>",
+   "to": "beatrix.oldcorn@hotmail.com",
+   "subject": "URGENT consent form - farm trip tomorrow",
+   "preview": "Dear parents and carers of Year 3, We still don't have a consent form for a few children for tomorrow's trip t",
+   "body": "Dear parents and carers of Year 3,\n\nWe still don't have a consent form for a few children for tomorrow's trip to the farm. Yours is one of them.\n\nPlease fill in the attached form and email it back, or send a signed note in with your child. We can't take anybody without one and they would have to stay in school with Year 4.\n\nSorry to chase!\n\nMs Attenby\nYear 3",
+   "links": [],
+   "attachments": [
+    "Farm trip consent.docx"
+   ]
+  },
+  {
+   "name": "H037 supplier invoice overdue",
+   "kind": "invoice",
+   "from": "Carol Bexhill <accounts@bexhillbolts.co.uk>",
+   "to": "accounts@windlepikeprint.co.uk",
+   "subject": "OVERDUE - Invoice 33871 - account on stop",
+   "preview": "Good morning Invoice 33871 for £642.18 was due on 31 May and is still showing as unpaid. I have emailed twice",
+   "body": "Good morning\n\nInvoice 33871 for £642.18 was due on 31 May and is still showing as unpaid. I have emailed twice and left a message.\n\nYour account has been put on stop and the order you placed yesterday won't leave us until this is sorted.\n\nPlease can you let me know today when payment will be made. Bank details are on the invoice and have not changed.\n\nIf you have paid please ignore and accept my apologies.\n\nRegards\nCarol\nBexhill Bolts & Fixings",
+   "links": [],
+   "attachments": [
+    "Inv33871.pdf",
+    "Statement.pdf"
+   ]
+  },
+  {
+   "name": "H038 xero invoice",
+   "kind": "invoice",
+   "from": "Tidemark Cleaning Services <messaging-service@post.xero.com>",
+   "to": "office@stonecroftdental.co.uk",
+   "subject": "Invoice INV-0772 from Tidemark Cleaning Services for Stonecroft Dental",
+   "preview": "Hi Stonecroft Dental, Here's invoice INV-0772 for GBP 386.40. The amount outstanding of GBP 386.40 is due on 2",
+   "body": "Hi Stonecroft Dental,\n\nHere's invoice INV-0772 for GBP 386.40.\n\nThe amount outstanding of GBP 386.40 is due on 28 Mar 2026.\n\nView your bill online: view invoice\n\nFrom your online bill you can print a PDF, export a CSV, or create a free login and view your outstanding bills.\n\nIf you have any questions, please let us know.\n\nThanks,\nTidemark Cleaning Services",
+   "links": [
+    {
+     "href": "https://in.xero.com/demo0772",
+     "text": "View invoice"
+    }
+   ],
+   "attachments": [
+    "Invoice INV-0772.pdf"
+   ]
+  },
+  {
+   "name": "H039 quote with excel",
+   "kind": "invoice",
+   "from": "Yusuf Demirsoy <yusuf@demirsoymakina.com.tr>",
+   "to": "purchasing@marlinspikemarine.com",
+   "subject": "RE: RE: Offer for bronze bushings, 40 pcs",
+   "preview": "Dear Neil, Good day. Please find attach our revised offer. Price is valid until end of month because copper is",
+   "body": "Dear Neil,\n\nGood day.\n\nPlease find attach our revised offer. Price is valid until end of month because copper is going up very fast now. If you confirm this week we can ship with the other goods at 15 May.\n\nPayment: 30% advance by TT, balance before shipment, same as last time.\n\nWaiting your kind confirmation.\n\nBest regards / Saygılarımla\nYusuf Demirsoy\nExport Sales",
+   "links": [],
+   "attachments": [
+    "Offer_2026-118_rev2.xlsx",
+    "Drawing_BB40.pdf"
+   ]
+  },
+  {
+   "name": "H040 quickbooks receipt plumber",
+   "kind": "invoice",
+   "from": "Gallowhill Plumbing Inc. <quickbooks@notification.intuit.com>",
+   "to": "theo.brackenridge@gmail.com",
+   "subject": "Invoice 1093 from Gallowhill Plumbing Inc.",
+   "preview": "INVOICE 1093 Gallowhill Plumbing Inc. DUE 11/19/2026 $1,140.00 Review and pay Powered by QuickBooks Dear Theo",
+   "body": "INVOICE 1093\n\nGallowhill Plumbing Inc.\n\nDUE 11/19/2026\n$1,140.00\n\nReview and pay\n\nPowered by QuickBooks\n\nDear Theo Brackenridge,\n\nHere's your invoice for the water heater. Thanks for being flexible about Tuesday. We appreciate your prompt payment.\n\nGallowhill Plumbing Inc.\n(503) 555-0136\n\nIf you receive an email that seems fraudulent, please check with the business owner before paying.",
+   "links": [
+    {
+     "href": "https://connect.intuit.com/portal/app/CommerceNetwork/view/demo",
+     "text": "Review and pay"
+    }
+   ],
+   "attachments": [
+    "Invoice_1093_from_Gallowhill_Plumbing_Inc.pdf"
+   ]
+  },
+  {
+   "name": "H041 agency invoice paypal",
+   "kind": "invoice",
+   "from": "service@paypal.com <service@paypal.com>",
+   "to": "info@larchandloom.com",
+   "subject": "Invoice from Oriel Beck Photography (0031)",
+   "preview": "Here's your invoice Oriel Beck Photography sent you an invoice for $780.00 USD Due on receipt Seller note to c",
+   "body": "Here's your invoice\n\nOriel Beck Photography sent you an invoice for $780.00 USD\n\nDue on receipt\n\nSeller note to customer:\nHalf day product shoot, 22 images, as agreed. Thanks for the cake!\n\nView and Pay Invoice\n\nBuy now. Pay over time.\n\nDon't know this seller? You can safely ignore this invoice if you're not buying anything from this seller.\n\nCopyright 1999-2026 PayPal, Inc. All rights reserved.",
+   "links": [
+    {
+     "href": "https://www.paypal.com/invoice/p/#DEMO0031",
+     "text": "View and Pay Invoice"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H042 remittance",
+   "kind": "invoice",
+   "from": "Tidewell Housing Accounts Payable <remittance@tidewellhousing.org.uk>",
+   "to": "accounts@marlinspikemarine.com",
+   "subject": "Remittance advice 0041882",
+   "preview": "Please find attached a remittance advice for a payment made to your account. Payment date: 27/08/2026 Amount:",
+   "body": "Please find attached a remittance advice for a payment made to your account.\n\nPayment date: 27/08/2026\nAmount: £2,310.00\nMethod: BACS\n\nThis mailbox is not monitored. For queries contact your usual contact in the Accounts Payable team.",
+   "links": [],
+   "attachments": [
+    "Remittance_0041882.pdf"
+   ]
+  },
+  {
+   "name": "H043 utility bill business",
+   "kind": "invoice",
+   "from": "Business Energy Team <noreply@business.octopus.energy>",
+   "to": "office@stonecroftdental.co.uk",
+   "subject": "Final reminder: £1,204.77 is overdue",
+   "preview": "Hello, We've written twice about the balance on your business energy account, A-11AA22BB, and it's still unpai",
+   "body": "Hello,\n\nWe've written twice about the balance on your business energy account, A-11AA22BB, and it's still unpaid.\n\nOverdue: £1,204.77\nOriginal due date: 14 January 2026\n\nIf we don't receive the full amount or hear from you within 7 days, we'll begin our debt process. That may add charges to your account and could lead to disconnection.\n\nIf you're finding things hard, please do get in touch. We can nearly always work something out.\n\nPay your bill\n\nOctopus Energy for Business",
+   "links": [
+    {
+     "href": "https://business.octopus.energy/pay",
+     "text": "Pay your bill"
+    }
+   ],
+   "attachments": [
+    "Statement_A-11AA22BB.pdf"
+   ]
+  },
+  {
+   "name": "H044 garage bill",
+   "kind": "invoice",
+   "from": "Penrose Motors <penrosemotors.garage@gmail.com>",
+   "to": "colm.bastable@outlook.com",
+   "subject": "car is ready",
+   "preview": "Hi Colm car done and passed. Needed 2 front tyres and a bulb as well. Bill attached £318. We close at 1 tomorr",
+   "body": "Hi Colm\n\ncar done and passed. Needed 2 front tyres and a bulb as well. Bill attached £318.\n\nWe close at 1 tomorrow so if you want it before the weekend come before then. Cash or card or bank transfer is fine, details on the bill.\n\nCheers\nMike",
+   "links": [],
+   "attachments": [
+    "scan0047.pdf"
+   ]
+  },
+  {
+   "name": "H045 vet invoice",
+   "kind": "invoice",
+   "from": "Hazelmere Veterinary Centre <accounts@hazelmerevets.com.au>",
+   "to": "kirra.dunstable@gmail.com",
+   "subject": "Invoice for Biscuit's visit",
+   "preview": "Dear Kirra, Thank you for bringing Biscuit in on Monday. We hope she's feeling better. The tax invoice for $28",
+   "body": "Dear Kirra,\n\nThank you for bringing Biscuit in on Monday. We hope she's feeling better.\n\nThe tax invoice for $286.50 is attached. As you left before the final amount was ready, there's $86.50 still to pay. You can call us with a card or pay when you come to collect the second lot of tablets.\n\nHer blood results are due on Thursday and Dr Farrow will phone you.\n\nWarm regards,\nHazelmere Veterinary Centre",
+   "links": [],
+   "attachments": [
+    "Tax Invoice 20917.pdf"
+   ]
+  },
+  {
+   "name": "H046 builder quote",
+   "kind": "invoice",
+   "from": "Declan Roofing <declanroofs@hotmail.com>",
+   "to": "ronan.piketty@outlook.com",
+   "subject": "quote for roof",
+   "preview": "Hello Ronan, quote attached as discussed on friday. £4,850 all in, thats scaffold + materials + take the old o",
+   "body": "Hello Ronan, quote attached as discussed on friday. £4,850 all in, thats scaffold + materials + take the old ones away.\n\nI would need 25% up front for the materials and could start on the 9th if you let me know by weds, got another job after that and it would be into march then\n\nany questions just ring\n\nDec",
+   "links": [],
+   "attachments": [
+    "Piketty roof quote.doc"
+   ]
+  },
+  {
+   "name": "H047 ringcentral vm",
+   "kind": "voicemail",
+   "from": "RingCentral <notify@ringcentral.com>",
+   "to": "j.vantassel@copperfordhealth.org",
+   "subject": "New Voice Message from WIRELESS CALLER (614) 555-0182 on 09/02/2026 3:18 PM",
+   "preview": "Voice Message Dear Joris Van Tassel, You have a new voice message: From: WIRELESS CALLER (614) 555-0182 Receiv",
+   "body": "Voice Message\n\nDear Joris Van Tassel,\n\nYou have a new voice message:\n\nFrom: WIRELESS CALLER (614) 555-0182\nReceived: Wednesday, September 02, 2026 at 3:18 PM\nLength: 00:52\nTo: (614) 555-0100 * 118 Joris Van Tassel\n\nVoicemail Preview:\n\"Hi this is Wanda from the imaging center, I'm calling about the referral you sent over on Friday, it's missing the...\"\n\nTo listen to this message, open the attachment or use your RingCentral app.\n\nThank you for using RingCentral!",
+   "links": [
+    {
+     "href": "https://app.ringcentral.com/voicemail",
+     "text": "View messages"
+    }
+   ],
+   "attachments": [
+    "WIRELESS CALLER-6145550182-20260902-1518.mp3"
+   ]
+  },
+  {
+   "name": "H048 3cx voicemail",
+   "kind": "voicemail",
+   "from": "3CX PhoneSystem <pbx@netherbyit.co.uk>",
+   "to": "reception@stonecroftdental.co.uk",
+   "subject": "New Voicemail Message from 07700900461",
+   "preview": "You have received a voicemail message in mailbox 100. Caller: 07700900461 Received: 13/01/2026 08:17:40 Durati",
+   "body": "You have received a voicemail message in mailbox 100.\n\nCaller: 07700900461\nReceived: 13/01/2026 08:17:40\nDuration: 00:00:24\n\nThe message is attached. Delete it from the phone when you've listened to it, the mailbox is 90% full.",
+   "links": [],
+   "attachments": [
+    "vm_20260113_0817.wav"
+   ]
+  },
+  {
+   "name": "H049 teams missed",
+   "kind": "voicemail",
+   "from": "Microsoft Teams <noreply@email.teams.microsoft.com>",
+   "to": "s.ludgrove@halvergate-insurance.com",
+   "subject": "Marguerite sent a message in chat",
+   "preview": "Hi Sunita, Your teammates are trying to reach you in Microsoft Teams. Marguerite sent a message in chat \"are y",
+   "body": "Hi Sunita,\n\nYour teammates are trying to reach you in Microsoft Teams.\n\nMarguerite sent a message in chat\n\n\"are you there? client is on line 2 and wont hold\"\n\nReply in Teams\n\nInstall Microsoft Teams now\niOS   Android\n\nThis email was sent from an unmonitored mailbox. Update your email preferences in Teams. Activity > Settings (Gear Icon) > Notifications.\n© 2026 Microsoft Corporation, One Microsoft Way, Redmond WA 98052-7329",
+   "links": [
+    {
+     "href": "https://teams.microsoft.com/l/message/demo",
+     "text": "Reply in Teams"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H050 fax service",
+   "kind": "voicemail",
+   "from": "SRFax <noreply@srfax.com>",
+   "to": "intake@juniperridgeclinic.ca",
+   "subject": "Fax received from 604-555-0149, 4 pages",
+   "preview": "You have received a new fax. From: 604-555-0149 To: 604-555-0170 Pages: 4 Received: May 20, 2026 10:33 AM PDT",
+   "body": "You have received a new fax.\n\nFrom: 604-555-0149\nTo: 604-555-0170\nPages: 4\nReceived: May 20, 2026 10:33 AM PDT\n\nThe fax is attached to this email as a PDF.\n\nYou can also find it in your account at any time.\nSRFax Customer Service",
+   "links": [],
+   "attachments": [
+    "20260520_FAX_6045550149.pdf"
+   ]
+  },
+  {
+   "name": "H051 mobile voicemail",
+   "kind": "voicemail",
+   "from": "YouMail <noreply@youmail.com>",
+   "to": "dex.quarterman@hotmail.com",
+   "subject": "Voicemail from Unknown Caller, 0:19",
+   "preview": "You have a new voicemail Unknown Caller Today, 4:52 PM 0:19 \"Yeah hi this message is for Dexter, this is the p",
+   "body": "You have a new voicemail\n\nUnknown Caller\nToday, 4:52 PM\n0:19\n\n\"Yeah hi this message is for Dexter, this is the pharmacy, your prescription is ready but there's a question about your insurance so give us a call back...\"\n\nListen\n\nYou can turn off these emails in your YouMail settings.",
+   "links": [
+    {
+     "href": "https://www.youmail.com/inbox",
+     "text": "Listen"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H052 hmrc message",
+   "kind": "tax",
+   "from": "HM Revenue & Customs <no.reply@advice.hmrc.gov.uk>",
+   "to": "imogen.tarrantby@gmail.com",
+   "subject": "You have a new message from HMRC",
+   "preview": "Dear customer, You have a new message from HMRC about Self Assessment. To view it, sign in to your HMRC online",
+   "body": "Dear customer,\n\nYou have a new message from HMRC about Self Assessment.\n\nTo view it, sign in to your HMRC online account. For security reasons, we have not included a link with this email.\n\nWhy you got this email\nYou chose to get paperless notifications instead of letters by post. This means we send you an email to let you know you have a new message in your account.\n\nFrom HMRC Self Assessment",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H053 irs refund",
+   "kind": "tax",
+   "from": "TurboTax <turbotax@e.turbotax.intuit.com>",
+   "to": "theo.brackenridge@gmail.com",
+   "subject": "Action needed: the IRS rejected your 2025 federal return",
+   "preview": "Theo, your return needs a fix The IRS rejected your federal return on April 8, 2026. This is common and usuall",
+   "body": "Theo, your return needs a fix\n\nThe IRS rejected your federal return on April 8, 2026. This is common and usually quick to put right.\n\nReject code: IND-031-04\nWhat it means: last year's adjusted gross income didn't match IRS records.\n\nSign in, correct the number and send it again. As long as you do this by April 20, your return is counted as on time.\n\nFix my return\n\nIf you owe tax, the payment is still due on April 15.\n\n© 2026 Intuit Inc. 2700 Coast Ave, Mountain View, CA 94043",
+   "links": [
+    {
+     "href": "https://myturbotax.intuit.com/",
+     "text": "Fix my return"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H054 mygov",
+   "kind": "tax",
+   "from": "myGov <noreply@my.gov.au>",
+   "to": "bryn.oakeshott@outlook.com",
+   "subject": "New myGov Inbox message",
+   "preview": "Hello, You have a new message in your myGov Inbox. To view the message, go to my.gov.au in your browser or ope",
+   "body": "Hello,\n\nYou have a new message in your myGov Inbox.\n\nTo view the message, go to my.gov.au in your browser or open the myGov app, then sign in.\n\nWe will never send you a link to sign in to myGov.\n\nThank you,\nThe myGov team\n\nThis is an automated email. Please don't reply.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H055 cra mail",
+   "kind": "tax",
+   "from": "Canada Revenue Agency / Agence du revenu du Canada <donotreply-nepasrepondre@cra-arc.gc.ca>",
+   "to": "nolan.desrochers@gmail.com",
+   "subject": "Canada Revenue Agency: You have mail / Agence du revenu du Canada : Vous avez du courrier",
+   "preview": "(Le français suit) You have new mail from the Canada Revenue Agency in My Account. To view it, go to the CRA w",
+   "body": "(Le français suit)\n\nYou have new mail from the Canada Revenue Agency in My Account.\n\nTo view it, go to the CRA website and sign in to My Account. We don't include links to sign-in pages in our emails.\n\nYou're getting this message because you signed up for email notifications.\n\n---\n\nVous avez du nouveau courrier de l'Agence du revenu du Canada dans Mon dossier.\n\nPour le consulter, allez au site Web de l'ARC et ouvrez une session dans Mon dossier.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H056 companies house reminder",
+   "kind": "tax",
+   "from": "Companies House <noreply@companieshouse.gov.uk>",
+   "to": "office@windlepikeprint.co.uk",
+   "subject": "Reminder: accounts for WINDLE PIKE PRINT LTD are due",
+   "preview": "Company name: WINDLE PIKE PRINT LTD Company number: 00000000 The accounts for this company are due by 31 Decem",
+   "body": "Company name: WINDLE PIKE PRINT LTD\nCompany number: 00000000\n\nThe accounts for this company are due by 31 December 2026.\n\nYou'll get an automatic penalty if we receive them after this date, even if they are one day late. The penalty for a private company starts at £150.\n\nFile your accounts online\n\nYou'll need the company authentication code. If you do not have one it can take up to 10 days to arrive by post, so ask for it now.\n\nCompanies House",
+   "links": [
+    {
+     "href": "https://www.gov.uk/file-your-company-accounts",
+     "text": "File your accounts online"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H057 accountant tax due",
+   "kind": "tax",
+   "from": "Meredith Pascoe <meredith@pascoeaccounts.co.uk>",
+   "to": "ottoline.greaves@outlook.com",
+   "subject": "tax return - need your OK by Friday",
+   "preview": "Hi Ottoline, Draft return attached. You owe £1,872.40, due by 31 January, and there are no payments on account",
+   "body": "Hi Ottoline,\n\nDraft return attached. You owe £1,872.40, due by 31 January, and there are no payments on account this time.\n\nPlease check the rental figure on page 4, then reply \"approved\" and I'll submit it. I need this by Friday because I've 40 more of these to get through before the deadline and I don't want yours to be late.\n\nPay HMRC directly, not me. Use the details on gov.uk with your UTR and a K at the end as reference.\n\nMy own fee note will follow!\n\nMeredith",
+   "links": [],
+   "attachments": [
+    "Greaves SA 2025-26 draft.pdf"
+   ]
+  },
+  {
+   "name": "H058 1099 request",
+   "kind": "tax",
+   "from": "Halvergate Insurance Vendor Management <vendors@halvergate-insurance.com>",
+   "to": "billing@saltmarshanalytics.com",
+   "subject": "W-9 required before we can pay invoice 2214",
+   "preview": "Hello, Invoice 2214 has been approved but is on hold because we don't have a Form W-9 for Saltmarsh Analytics.",
+   "body": "Hello,\n\nInvoice 2214 has been approved but is on hold because we don't have a Form W-9 for Saltmarsh Analytics.\n\nPlease complete the attached form and upload it in the vendor portal with your vendor number, V-30418. Please don't email it, as it contains your tax ID.\n\nOnce it's been checked, payment goes out in the next weekly run. If we still don't have it by December 31 we're required to withhold 24%.\n\nVendor Management\nHalvergate Insurance",
+   "links": [
+    {
+     "href": "https://vendors.halvergate-insurance.com",
+     "text": "Vendor portal"
+    }
+   ],
+   "attachments": [
+    "fw9.pdf"
+   ]
+  },
+  {
+   "name": "H059 bank fraud alert",
+   "kind": "bank",
+   "from": "Chase <no.reply.alerts@chase.com>",
+   "to": "theo.brackenridge@gmail.com",
+   "subject": "Did you make a $612.40 purchase? Please respond",
+   "preview": "We declined a transaction on your card Account ending in: (...3307) Merchant: BESTBUYCOM8066 Amount: $612.40 D",
+   "body": "We declined a transaction on your card\n\nAccount ending in: (...3307)\nMerchant: BESTBUYCOM8066\nAmount: $612.40\nDate: Dec 4, 2026 at 11:16 PM ET\n\nDo you recognize this transaction?\n\nYes, I recognize this\nNo, I don't\n\nYour card can't be used until you respond. You can also call the number on the back of your card.\n\nYou are receiving this alert because of your profile settings.\nReview our security information at chase.com/security. JPMorgan Chase Bank, N.A. Member FDIC\n© 2026 JPMorgan Chase & Co.",
+   "links": [
+    {
+     "href": "https://www.chase.com/digital/alerts/demo-y",
+     "text": "Yes, I recognize this"
+    },
+    {
+     "href": "https://www.chase.com/digital/alerts/demo-n",
+     "text": "No, I don't"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H060 lloyds missed payment",
+   "kind": "bank",
+   "from": "Lloyds Bank <alerts@lloydsbank.co.uk>",
+   "to": "imogen.tarrantby@gmail.com",
+   "subject": "Act now: a payment is due and there isn't enough in your account",
+   "preview": "Dear Miss Tarrantby, Your account ending 7726 A payment is due out today but there isn't enough money in your",
+   "body": "Dear Miss Tarrantby,\n\nYour account ending 7726\n\nA payment is due out today but there isn't enough money in your account.\n\nTo stop it being returned, pay money in before 2:30 pm. If it is returned the company may charge you or stop your service.\n\nYou can check your balance in the app or by logging on to Internet Banking the usual way.\n\nIf you're worried about money, we're here to help. Search \"money worries\" on our website.\n\nYours sincerely,\nLloyds Bank\n\nWe'll always greet you personally using your title and surname and, where you hold an account with us, the last four digits of your account number.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H061 commbank docs",
+   "kind": "bank",
+   "from": "CommBank <commbank@edm.commbank.com.au>",
+   "to": "bryn.oakeshott@outlook.com",
+   "subject": "We need to confirm your details",
+   "preview": "Hi Bryn, By law we need to make sure the details we have about our customers are up to date. Some of yours nee",
+   "body": "Hi Bryn,\n\nBy law we need to make sure the details we have about our customers are up to date. Some of yours need checking.\n\nWhat you need to do\n\nOpen the CommBank app and tap Profile, then \"Confirm my details\". Or go to any branch with your driver licence or passport.\n\nPlease do this by 30 October. If we haven't heard from you we may have to limit what you can do with your accounts.\n\nWe'll never send you an email or SMS with a link that asks you to log on.\n\nThank you\nCommonwealth Bank of Australia ABN 48 123 123 124",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H062 card expires",
+   "kind": "bank",
+   "from": "Nordea <no-reply@nordea.se>",
+   "to": "m.strandvik@hotmail.com",
+   "subject": "Your new card is on its way",
+   "preview": "Hello Maja, Your card ending 9054 expires at the end of this month. A new one was posted yesterday to the addr",
+   "body": "Hello Maja,\n\nYour card ending 9054 expires at the end of this month. A new one was posted yesterday to the address registered in your profile and should arrive within 7 working days.\n\nThe PIN stays the same. The card number changes, so remember to update it with services where it's saved, for example streaming or travel cards.\n\nIf the new card hasn't arrived by the 25th, call Customer Service. Never tell anyone your PIN.\n\nKind regards,\nNordea",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H063 monzo payment",
+   "kind": "bank",
+   "from": "Monzo <no-reply@monzo.com>",
+   "to": "luther.ainscough@gmail.com",
+   "subject": "We've frozen your card",
+   "preview": "Hi Luther, We spotted a payment that looked unusual, so we've frozen your card to keep your money safe. £84.00",
+   "body": "Hi Luther,\n\nWe spotted a payment that looked unusual, so we've frozen your card to keep your money safe.\n\n£84.00 to TRAINLINE-WEB, today at 02:14\n\nOpen the app to tell us if it was you. If it was, you can defrost your card straight away and try again. If it wasn't, we'll order a new one for you.\n\nOpen Monzo\n\nIf you can't get into the app, call the number on the back of your card.\n\nMonzo Bank Ltd, Broadwalk House, 5 Appold St, London EC2A 2AG",
+   "links": [
+    {
+     "href": "https://monzo.com/app",
+     "text": "Open Monzo"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H064 credit union call",
+   "kind": "bank",
+   "from": "Prairie Lantern Credit Union <memberservices@prairielanterncu.org>",
+   "to": "dex.quarterman@hotmail.com",
+   "subject": "Please call us about your auto loan",
+   "preview": "Dexter, We tried to reach you by phone on Tuesday and Thursday about your auto loan ending 118. The September",
+   "body": "Dexter,\n\nWe tried to reach you by phone on Tuesday and Thursday about your auto loan ending 118. The September payment of $311.06 was returned by your bank.\n\nPlease call us at (406) 555-0155 before Friday so we can set up a new payment date and avoid a late fee. Ask for Rhonda or anybody in Member Services. Lobby hours are 9 to 5.\n\nIf you've already made the payment, thank you, and please disregard this message.\n\nRhonda Teller-Voss\nMember Services\nPrairie Lantern Credit Union\nFederally insured by NCUA",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H065 wise transfer",
+   "kind": "bank",
+   "from": "Wise <noreply@wise.com>",
+   "to": "nadia.fernsby@gmail.com",
+   "subject": "We need more information about your transfer",
+   "preview": "Hi Nadia, Your transfer of 2,400 GBP to Marek Fernsby is on hold while we check a few details. Please tell us:",
+   "body": "Hi Nadia,\n\nYour transfer of 2,400 GBP to Marek Fernsby is on hold while we check a few details.\n\nPlease tell us:\n- what the transfer is for\n- where the money came from (for example a payslip or bank statement)\n\nWe have to ask because of the rules we follow as a regulated company. If we don't hear from you in 5 working days we'll cancel it and send the money back to you.\n\nGive information\n\nTransfer #1178840026\n\nThanks,\nThe Wise team",
+   "links": [
+    {
+     "href": "https://wise.com/transactions",
+     "text": "Give information"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H066 amex statement",
+   "kind": "bank",
+   "from": "American Express <AmericanExpress@welcome.americanexpress.com>",
+   "to": "ronan.piketty@outlook.com",
+   "subject": "Your payment was returned - please make a payment today",
+   "preview": "Hello Ronan Piketty, Account Ending: 41007 Your bank returned the payment of $1,026.88 you made on July 6. The",
+   "body": "Hello Ronan Piketty,\nAccount Ending: 41007\n\nYour bank returned the payment of $1,026.88 you made on July 6. The amount has been added back to your balance.\n\nTo avoid interest and a returned payment fee, please make another payment today. Check first that the bank account details we have are correct.\n\nMake a Payment\n\nThank you for your Card Membership.\n\nAmerican Express Customer Care\n\nContact Us | Privacy Statement | Add Us to Your Address Book",
+   "links": [
+    {
+     "href": "https://www.americanexpress.com/en-us/account/login",
+     "text": "Make a Payment"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H067 netflix hold",
+   "kind": "subscription",
+   "from": "Netflix <info@account.netflix.com>",
+   "to": "kirra.dunstable@gmail.com",
+   "subject": "Your account is on hold",
+   "preview": "Your account is on hold Hi Kirra, We're having trouble with your current billing information. Please update yo",
+   "body": "Your account is on hold\n\nHi Kirra,\n\nWe're having trouble with your current billing information. Please update your payment details to keep watching.\n\nUpdate payment\n\nIf you've already sorted it, give it up to an hour and restart the app.\n\nWe're here to help if you need it. Visit the Help Centre for more info or contact us.\n\nYour friends at Netflix",
+   "links": [
+    {
+     "href": "https://www.netflix.com/YourAccountPayment",
+     "text": "Update payment"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H068 norton renewal real",
+   "kind": "subscription",
+   "from": "Norton <norton@secure.norton.com>",
+   "to": "m.strandvik@hotmail.com",
+   "subject": "Your Norton 360 subscription renews soon",
+   "preview": "Hello Maja, This is a reminder that your Norton 360 Deluxe subscription will renew automatically. Renewal date",
+   "body": "Hello Maja,\n\nThis is a reminder that your Norton 360 Deluxe subscription will renew automatically.\n\nRenewal date: 5 March 2026\nPrice: 999 SEK for 1 year, incl. VAT\nPayment method: Visa ending 9054\n\nThere's nothing you need to do if you'd like to stay protected. To turn off automatic renewal, or to change the payment method, sign in to your account at least one day before the renewal date.\n\nManage subscription\n\nCopyright © 2026 Gen Digital Inc. All rights reserved.",
+   "links": [
+    {
+     "href": "https://my.norton.com",
+     "text": "Manage subscription"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H069 domain renewal",
+   "kind": "subscription",
+   "from": "Namecheap Support <support@namecheap.com>",
+   "to": "ronan.piketty@outlook.com",
+   "subject": "URGENT: Domain expiration notice - pikettyboats.com",
+   "preview": "Hello Ronan, The domain below has EXPIRED and will stop working: pikettyboats.com, expired on September 27, 20",
+   "body": "Hello Ronan,\n\nThe domain below has EXPIRED and will stop working:\n\npikettyboats.com, expired on September 27, 2026\n\nYou can renew it at the regular price for the next 29 days. After that a redemption fee applies, and in the end the name becomes available for anyone to register.\n\nAuto-renew was on, but the card on file was declined.\n\nRenew now\n\nSincerely,\nNamecheap Renewals",
+   "links": [
+    {
+     "href": "https://ap.www.namecheap.com/domains/list/",
+     "text": "Renew now"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H070 gym",
+   "kind": "subscription",
+   "from": "Ironbark Fitness <members@ironbarkfitness.com.au>",
+   "to": "bryn.oakeshott@outlook.com",
+   "subject": "Failed payment - access suspended",
+   "preview": "Hi Bryn Your direct debit of $38.90 was declined on Tuesday. Your fob won't open the door until its paid. We w",
+   "body": "Hi Bryn\n\nYour direct debit of $38.90 was declined on Tuesday. Your fob won't open the door until its paid.\n\nWe will try again on Friday and there is a $9.95 dishonour fee from the debit company, sorry thats not us.\n\nIf you have a new card just pop in or ring the desk 02 5550 4417 and we can fix it in 2 mins\n\nThanks\nTeam Ironbark",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H071 tv licence real",
+   "kind": "subscription",
+   "from": "TV Licensing <donotreply@spp.tvlicensing.co.uk>",
+   "to": "imogen.tarrantby@gmail.com",
+   "subject": "Your TV Licence expires soon",
+   "preview": "Dear Miss I Tarrantby, Licence number ending: 418 Postcode: starts BS6 Your TV Licence expires on 31 August 20",
+   "body": "Dear Miss I Tarrantby,\n\nLicence number ending: 418\nPostcode: starts BS6\n\nYour TV Licence expires on 31 August 2026. Renew before then to be sure you're covered.\n\nYou need to be covered by a TV Licence to watch or record live TV on any channel or service, or to use BBC iPlayer. If you don't need one any more, please let us know.\n\nRenew now\n\nWe always include your name or part of your postcode in our emails.\n\nTV Licensing",
+   "links": [
+    {
+     "href": "https://www.tvlicensing.co.uk/renew",
+     "text": "Renew now"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H072 microsoft 365 renewal",
+   "kind": "subscription",
+   "from": "Microsoft <microsoft-noreply@microsoft.com>",
+   "to": "colm.bastable@outlook.com",
+   "subject": "Your Microsoft 365 Family subscription couldn't be renewed",
+   "preview": "We couldn't charge your Mastercard •••• 5518 Hi Colm, Your subscription to Microsoft 365 Family ended on Sunda",
+   "body": "We couldn't charge your Mastercard •••• 5518\n\nHi Colm,\n\nYour subscription to Microsoft 365 Family ended on Sunday because we couldn't take the payment of €129.00.\n\nYou have 30 days to put this right. After that your apps switch to view only and files over the free 5 GB limit in OneDrive may be deleted.\n\nUpdate payment\n\nDon't want it any more? Turn off recurring billing.\n\nMicrosoft Ireland Operations Ltd, One Microsoft Place, South County Business Park, Leopardstown, Dublin 18",
+   "links": [
+    {
+     "href": "https://account.microsoft.com/services",
+     "text": "Update payment"
+    },
+    {
+     "href": "https://account.microsoft.com/services",
+     "text": "Turn off recurring billing"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H073 spotify price",
+   "kind": "subscription",
+   "from": "Spotify <no-reply@spotify.com>",
+   "to": "pip.makes.ceramics@gmail.com",
+   "subject": "Your Premium price is going up",
+   "preview": "Hi, Thanks for being a Premium subscriber. From your billing date in November, the price of your subscription",
+   "body": "Hi,\n\nThanks for being a Premium subscriber. From your billing date in November, the price of your subscription goes from £12.99 to £13.99 a month.\n\nYou don't have to do anything if you'd like to keep Premium. If you'd rather not, you can cancel on your account page before your billing date and use Spotify for free.\n\nManage plan\n\nSpotify AB, Regeringsgatan 19, 111 53, Stockholm, Sweden",
+   "links": [
+    {
+     "href": "https://www.spotify.com/account",
+     "text": "Manage plan"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H074 recruiter cold",
+   "kind": "job",
+   "from": "Fergus Adeleye <fergus.adeleye@tarrowtalent.com>",
+   "to": "nadia.fernsby@gmail.com",
+   "subject": "Data analyst, hybrid Leeds, up to £52k",
+   "preview": "Hi Nadia, Hope you don't mind the message out of the blue. I found your CV on Reed. I'm looking for a data ana",
+   "body": "Hi Nadia,\n\nHope you don't mind the message out of the blue. I found your CV on Reed.\n\nI'm looking for a data analyst for an insurance client in Leeds. 2 days a week in the office, £45-52k, SQL and Power BI. They want someone to start in February and they move quickly: one call and one meeting on site.\n\nI can tell you who it is over the phone. Are you free for ten minutes tomorrow or Thursday? If you're not looking, no problem, tell me and I'll leave you in peace.\n\nCheers,\nFergus\n\nFergus Adeleye\nSenior Consultant, Tarrow Talent\n07700 900 318",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H075 warehouse whatsapp",
+   "kind": "job",
+   "from": "Paulina Growicka <jobs@quickshiftstaffing.co.uk>",
+   "to": "marek.stonnall@outlook.com",
+   "subject": "Start Monday - warehouse nights £15.10/h",
+   "preview": "Hello Marek we have your number from last year. We need 12 people for nights in Daventry, start monday 22:00-0",
+   "body": "Hello Marek\n\nwe have your number from last year. We need 12 people for nights in Daventry, start monday 22:00-06:00, £15.10 per hour, paid weekly on friday.\n\nif you want reply YES or send whatsapp 07700 900 552 today because places go fast\n\nyou need: right to work share code, NI number, safety boots. Bring documents to the office Saturday 10-13 for registration, Unit 3 Royal Oak Way.\n\nTransport from Northampton available £4/day\n\nPaulina\nQuickshift Staffing",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H076 executive search",
+   "kind": "job",
+   "from": "Philomena Strake <p.strake@strakecavell.com>",
+   "to": "n.ashdown@marlinspikemarine.com",
+   "subject": "A confidential conversation",
+   "preview": "Dear Neil, I lead the industrial practice at Strake Cavell. We've been retained to find an Operations Director",
+   "body": "Dear Neil,\n\nI lead the industrial practice at Strake Cavell. We've been retained to find an Operations Director for a family-owned marine engineering business on the south coast, and two people have separately given me your name.\n\nI'm aware this comes to your work address, and I apologise. It was the only one I could find. If you'd like to hear more, a private email or a mobile number would be better for both of us.\n\nI can't share the client's name in writing at this stage. I can say that it's a new post, that it reports to the chair and that relocation isn't needed from where you are.\n\nIf the timing's wrong but you know someone I should speak to, I'd be grateful for that too.\n\nWith kind regards,\n\nPhilomena Strake\nPartner\nStrake Cavell",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H077 indeed offer onboarding",
+   "kind": "job",
+   "from": "Copperford Health Talent <noreply@myworkday.com>",
+   "to": "dex.quarterman@hotmail.com",
+   "subject": "Next steps: complete your onboarding tasks by 10/16",
+   "preview": "Dexter Quarterman, Welcome to Copperford Health! Your start date is Monday, October 19, 2026. Before your firs",
+   "body": "Dexter Quarterman,\n\nWelcome to Copperford Health! Your start date is Monday, October 19, 2026.\n\nBefore your first day, please complete these tasks:\n\n- Form I-9, Section 1\n- Federal and state tax withholding\n- Direct deposit (routing and account number)\n- Emergency contacts\n- Upload your immunization record\n\nGo to your tasks\n\nYou must finish the I-9 no later than your first day, and bring original documents with you. If you can't complete a task online, call HR at (614) 555-0100.\n\nThis email was sent from a notification-only address that cannot accept incoming email.",
+   "links": [
+    {
+     "href": "https://copperfordhealth.wd5.myworkdayjobs.com/onboarding",
+     "text": "Go to your tasks"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H078 job offer letter",
+   "kind": "job",
+   "from": "Lindiwe Harrowgate <lindiwe.harrowgate@tidewellhousing.org.uk>",
+   "to": "marek.stonnall@outlook.com",
+   "subject": "Offer of employment - Maintenance Operative",
+   "preview": "Dear Marek, It was good to meet you on Thursday. I'm delighted to offer you the post of Maintenance Operative",
+   "body": "Dear Marek,\n\nIt was good to meet you on Thursday. I'm delighted to offer you the post of Maintenance Operative at £31,240 a year, subject to references, a basic DBS check and proof of your right to work.\n\nThe formal letter is attached. If you're happy with it please:\n\n1. sign the letter and send it back by the 21st\n2. fill in the new starter form, including your bank details and National Insurance number\n3. bring your passport or share code to our office so we can take a copy. Please don't email it.\n\nWe pay for the DBS check, there's no cost to you.\n\nI'm hoping for a start date of 1 June. Ring me on 01632 960 640 if you have questions.\n\nBest wishes,\nLindiwe Harrowgate\nPeople Adviser",
+   "links": [],
+   "attachments": [
+    "Offer letter M Stonnall.pdf",
+    "New starter form.docx",
+    "DBS guidance.pdf"
+   ]
+  },
+  {
+   "name": "H079 rejection",
+   "kind": "job",
+   "from": "Saltmarsh Analytics Careers <no-reply@us.greenhouse-mail.io>",
+   "to": "nadia.fernsby@gmail.com",
+   "subject": "Your application to Saltmarsh Analytics",
+   "preview": "Hi Nadia, Thank you for taking the time to apply for the Reporting Analyst role and for doing the exercise. We",
+   "body": "Hi Nadia,\n\nThank you for taking the time to apply for the Reporting Analyst role and for doing the exercise.\n\nWe had a lot of strong applications and have decided to go ahead with other candidates whose experience is closer to what we need right now. I know that's not the news you were hoping for.\n\nWe'd like to keep your details for 12 months in case something else comes up. If you'd rather we didn't, just let us know.\n\nAll the best with your search,\n\nThe Saltmarsh Analytics hiring team",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H080 linkedin inmail",
+   "kind": "job",
+   "from": "Roz Teverham via LinkedIn <inmail-hit-reply@linkedin.com>",
+   "to": "pip.makes.ceramics@gmail.com",
+   "subject": "Paid workshop for our staff day?",
+   "preview": "Roz Teverham Events Manager at Copperford Health Hi Pip, a friend came to your raku evening and hasn't stopped",
+   "body": "Roz Teverham\nEvents Manager at Copperford Health\n\nHi Pip, a friend came to your raku evening and hasn't stopped talking about it. We've 25 people for a staff day on June 11 and I'd love you to run a two-hour session. Our budget is $1,500 including materials.\n\nIf you're interested, tell me what you'd need from us and I'll get the paperwork going. We'd need your insurance certificate and a W-9.\n\nReply\n\nYou are receiving InMail notification emails. Unsubscribe\n© 2026 LinkedIn Corporation, 1000 West Maude Avenue, Sunnyvale, CA 94085",
+   "links": [
+    {
+     "href": "https://www.linkedin.com/messaging/thread/demo",
+     "text": "Reply"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H081 seasonal rehire",
+   "kind": "job",
+   "from": "Ambrose Fenn <ambrose@fennorchardfarm.co.uk>",
+   "to": "beatrix.oldcorn@hotmail.com",
+   "subject": "apple picking again this year?",
+   "preview": "Hi Beatrix, it's Ambrose from the farm. Are you about in September? We start on the 7th and need to know numbe",
+   "body": "Hi Beatrix, it's Ambrose from the farm. Are you about in September? We start on the 7th and need to know numbers by the weekend.\n\n£12.80 an hour this time, and lunch. If your sister wants to come as well tell her to email me.\n\nYou're still on the payroll from last year so I only need to know if the bank account is the same.\n\nAmbrose",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H082 airline compensation",
+   "kind": "refund",
+   "from": "easyJet <donotreply@easyjet.com>",
+   "to": "imogen.tarrantby@gmail.com",
+   "subject": "Your compensation claim has been approved",
+   "preview": "Dear Miss Tarrantby, Thank you for your claim about flight EZY2417 on 14 May 2026. We're sorry for the delay t",
+   "body": "Dear Miss Tarrantby,\n\nThank you for your claim about flight EZY2417 on 14 May 2026. We're sorry for the delay to your journey.\n\nWe've checked your claim and can confirm you're due £220 under UK261. We'll pay this into the bank account you gave on the claim form. It normally takes up to 7 working days, but can take up to 28 days at busy times.\n\nYou don't need to do anything else.\n\nClaim reference: 22841907\n\nKind regards,\neasyJet Customer Services",
+   "links": [
+    {
+     "href": "https://www.easyjet.com/en/",
+     "text": "Manage bookings"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H083 energy credit",
+   "kind": "refund",
+   "from": "Octopus Energy <hello@octopus.energy>",
+   "to": "luther.ainscough@gmail.com",
+   "subject": "You're £143.20 in credit, want it back?",
+   "preview": "Hi Luther, We've had a look at your account and you've built up £143.20 more than you're likely to need this w",
+   "body": "Hi Luther,\n\nWe've had a look at your account and you've built up £143.20 more than you're likely to need this winter.\n\nYou can leave it where it is for the colder months, or ask for it back. Refunds go to the account your Direct Debit comes from, so we don't need any bank details.\n\nRequest a refund\n\nIf you'd rather talk to somebody, just reply to this email and it'll come through to our team.\n\nLove and power,\nOctopus Energy",
+   "links": [
+    {
+     "href": "https://octopus.energy/dashboard/",
+     "text": "Request a refund"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H084 class action real",
+   "kind": "refund",
+   "from": "Settlement Administrator <noreply@cardinalridgesettlement.com>",
+   "to": "theo.brackenridge@gmail.com",
+   "subject": "Notice of Proposed Class Action Settlement - Cardinal Ridge Appliances",
+   "preview": "A court authorized this notice. This is not a solicitation from a lawyer. Records show that you may have purch",
+   "body": "A court authorized this notice. This is not a solicitation from a lawyer.\n\nRecords show that you may have purchased a Cardinal Ridge dishwasher between January 1, 2019 and December 31, 2023. A settlement has been proposed in a class action lawsuit that claims the door latch was defective.\n\nIf you're a Class Member you may be able to get a cash payment of up to $75, or repair costs if you have receipts.\n\nYour options:\n- Submit a claim by February 26, 2027\n- Exclude yourself by January 29, 2027\n- Object by January 29, 2027\n- Do nothing: you will receive no payment and give up your rights\n\nYour Notice ID: CRA-1180422\nYour PIN: 7718\n\nFor the full notice and a claim form go to www.cardinalridgesettlement.com or call 1-833-555-0174.",
+   "links": [
+    {
+     "href": "https://www.cardinalridgesettlement.com",
+     "text": "www.cardinalridgesettlement.com"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H085 amazon refund",
+   "kind": "refund",
+   "from": "Amazon.co.uk <no-reply@amazon.co.uk>",
+   "to": "m.strandvik@hotmail.com",
+   "subject": "Important safety notice about your past Amazon order",
+   "preview": "Dear Customer, We're writing about a potential safety issue with a product you bought on Amazon. Order: 204-00",
+   "body": "Dear Customer,\n\nWe're writing about a potential safety issue with a product you bought on Amazon.\n\nOrder: 204-0000000-0000000\nProduct: Voltane 20,000mAh power bank, black\n\nThe maker has told us that the battery can overheat and cause a fire. If you still have this item, stop using it now and take it to a battery recycling point.\n\nWe've refunded the full price to your original payment method. You don't need to do anything to receive it and there's no need to return the item.\n\nYou can see the refund in Your Orders.\n\nThank you for shopping with us.\nAmazon.co.uk",
+   "links": [
+    {
+     "href": "https://www.amazon.co.uk/gp/css/order-history",
+     "text": "Your Orders"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H086 landlord deposit",
+   "kind": "refund",
+   "from": "Tenancy Deposit Scheme <noreply@tenancydepositscheme.com>",
+   "to": "colm.bastable@outlook.com",
+   "subject": "Your deposit: please respond to the repayment request",
+   "preview": "Dear Colm Bastable, Your landlord or agent has asked for the deposit for 22b Larkin Parade to be repaid as fol",
+   "body": "Dear Colm Bastable,\n\nYour landlord or agent has asked for the deposit for 22b Larkin Parade to be repaid as follows:\n\nTo you: £1,040.00\nTo the landlord: £110.00 (cleaning)\n\nPlease log in and tell us whether you agree. If you agree we'll pay your share within 3 working days to the account you enter there.\n\nIf you don't agree, you can ask us to look at the dispute. If we don't hear from you within 14 days the case may go ahead without your side.\n\nLog in\n\nCertificate: EW00000000",
+   "links": [
+    {
+     "href": "https://www.tenancydepositscheme.com/",
+     "text": "Log in"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H087 council refund",
+   "kind": "refund",
+   "from": "Revenues Team <council.tax@southmere.gov.uk>",
+   "to": "beatrix.oldcorn@hotmail.com",
+   "subject": "Council tax account 7004418 - credit balance",
+   "preview": "Dear Ms Oldcorn Since you moved out of 9 Quarry Terrace your account shows a credit of £88.31. To have this re",
+   "body": "Dear Ms Oldcorn\n\nSince you moved out of 9 Quarry Terrace your account shows a credit of £88.31.\n\nTo have this refunded, fill in the \"Council tax refund\" form on the council website, or phone 01632 960 700 between 9 am and 4 pm, or call at the Civic Centre with proof of identity. You'll need your account number.\n\nIf you've moved elsewhere in Southmere we'll put it towards your new bill unless you tell us otherwise.\n\nRevenues Team\nSouthmere Council",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H088 shop refund",
+   "kind": "refund",
+   "from": "Merrow & Finch <returns@merrowandfinch.com>",
+   "to": "kirra.dunstable@gmail.com",
+   "subject": "Refund problem - can you help?",
+   "preview": "Hi Kirra, We got the boots back, thank you. I tried to refund the $189 to your card just now and it bounced. D",
+   "body": "Hi Kirra,\n\nWe got the boots back, thank you. I tried to refund the $189 to your card just now and it bounced. Did you get a new card since you ordered?\n\nIf so, best way is to call the shop and give it to me over the phone, (03) 5550 1182, we're here till 5:30. Or I can do a store credit, or you can send a BSB and account number for a transfer, whichever you're comfy with.\n\nSorry for the muck around!\n\nTess\nMerrow & Finch",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H089 boss quick request",
+   "kind": "payment",
+   "from": "Greta Aldous <greta.aldous@halvergate-insurance.com>",
+   "to": "s.ludgrove@halvergate-insurance.com",
+   "subject": "Can you do something for me today?",
+   "preview": "Sunita, are you in the office? I'm stuck in the board meeting until 3. The flowers for Bev's leaving do never",
+   "body": "Sunita, are you in the office? I'm stuck in the board meeting until 3.\n\nThe flowers for Bev's leaving do never got ordered. Could you get something for about £40 and put it on your expenses, I'll approve it tonight.\n\nDon't tell her!\n\nGreta\n\nSent from my iPhone",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H090 supplier bank change real",
+   "kind": "payment",
+   "from": "Pernille Asklund <finance@asklundpapir.dk>",
+   "to": "accounts@windlepikeprint.co.uk",
+   "subject": "Change of bank details from 1 November",
+   "preview": "Dear customer, From 1 November 2026 Asklund Papir A/S will use Jyske Bank instead of Danske Bank. The new acco",
+   "body": "Dear customer,\n\nFrom 1 November 2026 Asklund Papir A/S will use Jyske Bank instead of Danske Bank. The new account details are in the attached letter and will be on all invoices dated from 1 November.\n\nWe know that messages like this are often fraud. Please don't change anything until you have called me or your normal contact on the number you already have for us. The number is also on our older invoices.\n\nThe old account stays open until 31 January, so payments already on their way will arrive.\n\nMed venlig hilsen / Kind regards\n\nPernille Asklund\nFinance Manager",
+   "links": [],
+   "attachments": [
+    "Asklund_bank_change_letter.pdf"
+   ]
+  },
+  {
+   "name": "H091 employee bank change",
+   "kind": "payment",
+   "from": "Joris Van Tassel <j.vantassel@copperfordhealth.org>",
+   "to": "payroll@copperfordhealth.org",
+   "subject": "new bank account",
+   "preview": "Hi Denise, I'm switching from Huntington to my credit union. Is it too late to change my direct deposit for th",
+   "body": "Hi Denise,\n\nI'm switching from Huntington to my credit union. Is it too late to change my direct deposit for the 15th? I couldn't find where to do it in Workday, it only shows the old one.\n\nI can come by with a voided check, I'm on the 2nd floor until 4.\n\nThanks\nJoris",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H092 md wants report",
+   "kind": "payment",
+   "from": "Neil Ashdown <n.ashdown@marlinspikemarine.com>",
+   "to": "accounts@marlinspikemarine.com",
+   "subject": "Aged debtors before 11 please",
+   "preview": "Morning Kath Can you send me the aged debtors before 11? The bank's coming in and I'd like to know what to say",
+   "body": "Morning Kath\n\nCan you send me the aged debtors before 11? The bank's coming in and I'd like to know what to say about Harker's.\n\nAlso who do we normally talk to at Harker's accounts, is it still Phil?\n\nTa\nNeil",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H093 urgent payment run",
+   "kind": "payment",
+   "from": "Priya Saltmarsh <priya@saltmarshanalytics.com>",
+   "to": "billing@saltmarshanalytics.com",
+   "subject": "AWS bill, need this paid today",
+   "preview": "Hi Tom, Our AWS card expired and they're threatening to suspend the account at midnight. $6,218.90. I can't ge",
+   "body": "Hi Tom,\n\nOur AWS card expired and they're threatening to suspend the account at midnight. $6,218.90. I can't get at the company card from here because I'm on the plane until 9.\n\nCan you log in to the billing console and put the new Amex on it? It's in the safe, you've got the code. Don't send me the number.\n\nText me when it's done please, I won't relax until it is.\n\nPriya",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H094 payroll provider",
+   "kind": "payment",
+   "from": "ADP <noreply@adp.com>",
+   "to": "payroll@copperfordhealth.org",
+   "subject": "ACTION REQUIRED: Payroll not yet submitted for 07/31/2026",
+   "preview": "Your payroll has not been submitted Company: Copperford Health Company code: ZZ9 Check date: 07/31/2026 Cut-of",
+   "body": "Your payroll has not been submitted\n\nCompany: Copperford Health\nCompany code: ZZ9\nCheck date: 07/31/2026\nCut-off: today, 5:00 PM ET\n\nIf payroll isn't submitted before the cut-off, your employees may be paid late, and same-day processing charges may apply.\n\nGo to payroll\n\nPlease do not reply to this message. If you need help, contact your ADP service team.",
+   "links": [
+    {
+     "href": "https://my.adp.com/",
+     "text": "Go to payroll"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H095 bookkeeper bill chase",
+   "kind": "payment",
+   "from": "Orla Kinsella <orla@kinsellabooks.ie>",
+   "to": "parishoffice@stcolmans-ardlea.ie",
+   "subject": "Diocese levy + the roof man",
+   "preview": "Hi Noreen, Two things that need paying this week if Fr. Tom can sign off: 1. Diocesan levy, €1,860, due Friday",
+   "body": "Hi Noreen,\n\nTwo things that need paying this week if Fr. Tom can sign off:\n\n1. Diocesan levy, €1,860, due Friday (attached)\n2. Kevin Larkin for the roof, €2,400. He's changed bank since the last time. I rang him on the old number and he read the new IBAN out to me, so it's grand. It's set up in the bank ready for the second approval.\n\nCan one of you approve them before Thursday? I'm off then until the 12th.\n\nThanks a million\nOrla",
+   "links": [],
+   "attachments": [
+    "Levy notice.pdf"
+   ]
+  },
+  {
+   "name": "H096 wire closing instruction",
+   "kind": "payment",
+   "from": "Bellweather Properties <accounts@bellweatherproperties.com>",
+   "to": "billing@saltmarshanalytics.com",
+   "subject": "Lease renewal - deposit top-up due by Friday",
+   "preview": "Hello Tom, As agreed in the renewal that Priya signed on Tuesday, the security deposit goes up by $3,150. The",
+   "body": "Hello Tom,\n\nAs agreed in the renewal that Priya signed on Tuesday, the security deposit goes up by $3,150. The invoice is attached. It's due by Friday so that the new term can begin on the 1st.\n\nYou can send an ACH to the same account you use for the rent. If you'd prefer to send a check, please make it out to Bellweather Properties LLC and drop it at the management office.\n\nThank you,\n\nCassia Morrowind\nProperty Manager",
+   "links": [],
+   "attachments": [
+    "Deposit_Invoice_BW-2209.pdf"
+   ]
+  },
+  {
+   "name": "H097 marketplace buyer",
+   "kind": "person",
+   "from": "Ingvild Thorne <ingvild.thorne@gmail.com>",
+   "to": "luther.ainscough@gmail.com",
+   "subject": "Your bike on Gumtree",
+   "preview": "Hi, is the bike still for sale? I'd like to buy it for my son, he's 15 and about 170 cm, would it fit? I could",
+   "body": "Hi, is the bike still for sale? I'd like to buy it for my son, he's 15 and about 170 cm, would it fit?\n\nI could come on Saturday morning with cash, or do a bank transfer when I'm there if that's easier for you. Would you take £140?\n\nWhat's the address, or somewhere near if you'd rather meet outside?\n\nThanks\nIngvild",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H098 landlord abroad",
+   "kind": "person",
+   "from": "Desmond Quayle <desmond.quayle@btinternet.com>",
+   "to": "marek.stonnall@outlook.com",
+   "subject": "Re: Room to rent, Kingsthorpe",
+   "preview": "Hi Marek, Yes the room is still free. £520 a month with bills. I work away on the rigs so I'm not there for tw",
+   "body": "Hi Marek,\n\nYes the room is still free. £520 a month with bills. I work away on the rigs so I'm not there for two weeks out of four, but my neighbour Sheila has a key and can show you round any evening.\n\nIf you like it I'd want one month up front and a £400 deposit, which goes in the deposit scheme. Nothing to pay till you've seen it and signed.\n\nA couple of others are coming on Thursday so if you can make it before then you'd be first.\n\nNo smokers please. Cat is friendly.\n\nDes",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H099 friend favour",
+   "kind": "person",
+   "from": "Josie Fernsby <josie.fernsby@yahoo.co.uk>",
+   "to": "nadia.fernsby@gmail.com",
+   "subject": "Hi, new email",
+   "preview": "Hi love, it's Mum. I got locked out of the old account so this is the new one, please delete the other. Are yo",
+   "body": "Hi love, it's Mum. I got locked out of the old account so this is the new one, please delete the other.\n\nAre you busy on Sunday? I need a favour, the printer's stopped again and I've got the tickets to print for Tuesday. I've sent them to you, could you do them and bring them over? I'll do a roast.\n\nPhone's fine if you want to ring, I'm in all day.\n\nMum x",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H100 puppy breeder",
+   "kind": "person",
+   "from": "Hilary Penfold <penfoldspaniels@outlook.com>",
+   "to": "beatrix.oldcorn@hotmail.com",
+   "subject": "Puppies",
+   "preview": "Dear Beatrix Thank you for your email about the puppies. There are two girls left, ready to go on the 20th. Th",
+   "body": "Dear Beatrix\n\nThank you for your email about the puppies. There are two girls left, ready to go on the 20th. They are £1,100 each, vaccinated, chipped and KC registered, and you'd see them with their mum here in the kitchen.\n\nI don't take a deposit until you've visited, and I'd like to meet the whole family first, including any children. Sunday afternoon would suit us. We're down a track that sat nav gets wrong, so ring when you reach the church, 01632 960 829.\n\nRegards\nHilary Penfold",
+   "links": [],
+   "attachments": []
+  }
+ ]
+}

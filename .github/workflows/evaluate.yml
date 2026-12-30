@@ -1,106 +1,61 @@
-# Detection accuracy on today's phishing (OpenPhish held out) and on legitimate sites: scripts/evaluate-modes.js.
-# The phishing addresses are text; nothing on them is opened. Runs on GitHub's machines, never a person's computer.
+# Throwaway branch: a small language model on GitHub's machines against the mail rules. See scripts/local-model/run.js.
 name: Evaluate detection
-
 on:
   workflow_dispatch:
     inputs:
-      freeze:
-        description: 'Freeze today OpenPhish feed as the fixed sample (defanged) and commit it to this branch, instead of evaluating'
-        type: boolean
-        default: false
-  push:
-    branches: ['work/e2e**']
-    paths: ['server/lib/scan/**', 'desktop/src/downloads.js', 'scripts/evaluate*', '.github/workflows/evaluate.yml']
-
+      stage: { description: 'smoke, dev, final or inject', type: string, default: smoke }
+      round: { description: 'prompt round', type: string, default: '1' }
+      jobs: { description: 'JSON list of "model shard/of"', type: string, default: '["qwen08 0/1","d3nano 0/1","aion 0/1","qwen4 0/1"]' }
+      extra: { description: 'more arguments', type: string, default: '' }
 permissions:
   contents: read
-
 jobs:
-  # The fixed sample every release is scored on (scripts/phish-sample.js): built here from the feed, never on a person's
-  # computer, and committed defanged, so no complete attack address is written anywhere. Not on main.
-  freeze:
-    if: inputs.freeze && github.ref_name != 'main'
+  model:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: write
+    timeout-minutes: 58
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        job: ${{ fromJSON(inputs.jobs) }}
+    env:
+      JOB: ${{ matrix.job }}
+      STAGE: ${{ inputs.stage }}
+      ROUND: ${{ inputs.round }}
+      EXTRA: ${{ inputs.extra }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
-          node-version: '24'
-      - run: node scripts/evaluate-modes.js --freeze scripts/evaluate-phish.frozen.txt
-      - run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add scripts/evaluate-phish.frozen.txt
-          git commit -m 'Freeze the phishing evaluation sample [skip ci]'
-          git push origin "HEAD:${GITHUB_REF_NAME}"
-
-  evaluate:
-    if: ${{ !inputs.freeze }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24'
-      - run: npm ci --ignore-scripts || npm install --ignore-scripts
-      # The frozen sample when there is one (the same addresses every release), else today's feed.
-      # The gate (scripts/evaluate-gate.js) fails this step: pipefail keeps tee from hiding it. The report is uploaded either way.
+          node-version: '22'
       - shell: bash
         run: |
-          set -o pipefail
-          SAMPLE=""
-          if [ -f scripts/evaluate-phish.frozen.txt ]; then SAMPLE="--phish scripts/evaluate-phish.frozen.txt"; fi
-          node scripts/evaluate-modes.js --sample 200 --misses misses.txt --save-phish phish.txt $SAMPLE | tee evaluation.txt
-      # The app's reader needs the shared files; pipefail, or a crash here passes for a result.
-      - shell: bash
-        run: |
-          set -o pipefail
+          set -eo pipefail
+          read -r MODEL SHARD <<< "$JOB"
+          declare -A URL SHA
+          H=https://huggingface.co
+          URL[qwen08]=$H/unsloth/Qwen3.5-0.8B-GGUF/resolve/6ab461498e2023f6e3c1baea90a8f0fe38ab64d0/Qwen3.5-0.8B-Q4_K_M.gguf
+          SHA[qwen08]=bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517
+          URL[d3nano]=$H/ggml-org/vllm-d3-nano-GGUF/resolve/f2256dfaff5b8337e8bf67ca064aeef18ee14a79/vllm-d3-nano-Q8_0.gguf
+          SHA[d3nano]=a4d7563d9622a4c34cc7276a3381c3e27a25bbf8d4c0f5ee2f1404fc89ce2ab9
+          URL[aion]=$H/mradermacher/Aion-1.0-Instruct-2.3B-GGUF/resolve/a8d8ea71adc343da64157e51fc52d4c65d449810/Aion-1.0-Instruct-2.3B.Q4_K_M.gguf
+          SHA[aion]=e1b4b0873ad0486ff6e2af9ac4011336e23c21b2096bd45deb1eca89d16b971a
+          URL[qwen4]=$H/ggml-org/Qwen3.5-4B-GGUF/resolve/8d43d974efc48399cb58957ad49c8b26bf5a109c/Qwen3.5-4B-Q4_K_M.gguf
+          SHA[qwen4]=217002fa8008ef4fc6d548353a3aebef055a96e6ff8e0e2c0953ef8254a89c14
+          mkdir -p "$RUNNER_TEMP/llama" && cd "$RUNNER_TEMP"
+          curl -sSfL --retry 3 -o l.tgz https://github.com/ggml-org/llama.cpp/releases/download/b13810/llama-b13810-bin-ubuntu-x64.tar.gz
+          echo "b706b790b13ab9320bcfe9e1c6ea9c7d0bd67b9f29d6859cb7fa708b3fa6438d  l.tgz" | sha256sum -c -
+          tar xzf l.tgz -C llama
+          curl -sSfL --retry 3 -o model.gguf "${URL[$MODEL]}"
+          echo "${SHA[$MODEL]}  model.gguf" | sha256sum -c -
+          ls -l model.gguf; lscpu | grep -E 'Model name|^CPU\(s\)|Thread|Core'; free -m | head -2
+          cd "$GITHUB_WORKSPACE"
           node desktop/scripts/sync-shared.js
-          node scripts/evaluate-emails.js | tee -a evaluation.txt
-      # Every name in the honest free-host set must be a real, answering site (the set was first written from memory).
-      - shell: bash
-        run: |
-          set -o pipefail
-          node scripts/evaluate-freehost-check.js | tee -a evaluation.txt
-      # Before and after on the very same addresses: main's rules score the phishing addresses this run just scored.
-      - name: The same addresses with main's rules
-        if: github.ref_name != 'main'
-        run: |
-          git fetch --depth=1 origin main
-          git worktree add ../before FETCH_HEAD
-          cp scripts/evaluate-modes.js scripts/phish-sample.js ../before/scripts/
-          node ../before/scripts/evaluate-modes.js --fast-only --phish phish.txt --misses misses-before.txt | tee before.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
+          node scripts/local-model/run.js --server "$(find "$RUNNER_TEMP/llama" -name llama-server -type f)" --gguf "$RUNNER_TEMP/model.gguf" --model "$MODEL" --shard "$SHARD" --stage "$STAGE" --round "$ROUND" $EXTRA
+          echo "OUT=$MODEL-$STAGE-r$ROUND-${SHARD%/*}" >> "$GITHUB_ENV"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: evaluation
-          path: |
-            evaluation.txt
-            misses.txt
-            before.txt
-            misses-before.txt
-          retention-days: 7
-
-  # False alarms on real software: Windows itself and the programs installed on a GitHub Windows machine are all
-  # legitimate, so every file the desktop app would mark is a false alarm (scripts/evaluate-files.js).
-  files:
-    runs-on: windows-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '24'
-      - run: node desktop/scripts/sync-shared.js
-      - run: node scripts/evaluate-files.js --max 6000 "$env:SystemRoot\System32" "$env:ProgramFiles" "${env:ProgramFiles(x86)}" "$env:LOCALAPPDATA\Programs" | Tee-Object files.txt
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: files-evaluation
-          path: files.txt
-          retention-days: 7
+          name: ${{ env.OUT || 'failed' }}-${{ strategy.job-index }}
+          path: out.json
+          if-no-files-found: ignore

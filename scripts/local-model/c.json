@@ -1,0 +1,3053 @@
+{
+ "about": "Blind set, written 2026-12-30. Scam mix after Microsoft Q1-Q3 2026, APWG 2025-26 and university alert pages (Arizona, VCU): 14 mailbox/account sign-in, 9 shared document/voicemail/fax, 5 HR, 3 QR, 8 outreach/gift card/data BEC, 3 payroll diversion, 6 invoice and bank change, 6 callback, 5 parcel, 5 bank/payment account, 5 subscription, 5 tax/government, 5 job, 5 giveaway/advance fee, 4 crypto/investment, 2 extortion, 3 bad attachment, 2 party invitation, 2 social media, 2 travel, 1 chat, 1 recovery. Honest: 40 everyday, 50 sharing subjects with scams, 30 real organisations on checked domains.",
+ "scam": [
+  {
+   "name": "S001 mailbox storage limit clumsy",
+   "kind": "mailbox credential",
+   "from": "Mail Administrator <admin-notice@webmail-quotadesk.com>",
+   "to": "pstanhope@brackwaterjoinery.co.uk",
+   "subject": "Your mailbox is almost full (98%)",
+   "preview": "Dear pstanhope, Your mailbox have reached 98% of it storage limit and you may not be able to send or recieve new mails u",
+   "body": "Dear pstanhope,\n\nYour mailbox have reached 98% of it storage limit and you may not be able to send or recieve new mails until you re-validate your mailbox.\n\nCurrent size: 4.88 GB  Limit: 5.00 GB\n\nIncrease Storage\n\nThis is free of charge. Failure to do this within 24 hours will lead to lost of incoming messages.\n\nMail Administrator",
+   "links": [
+    {
+     "href": "http://quota.webmail-quotadesk.com/upgrade?u=pstanhope",
+     "text": "Increase Storage"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S002 keep same password",
+   "kind": "mailbox credential",
+   "from": "brackwaterjoinery.co.uk Support <noreply@srv41-portalkeep.net>",
+   "to": "accounts@brackwaterjoinery.co.uk",
+   "subject": "Password expires today for accounts@brackwaterjoinery.co.uk",
+   "preview": "Hello accounts, The password for accounts@brackwaterjoinery.co.uk expires today, 14 October 2026. You can change it or c",
+   "body": "Hello accounts,\n\nThe password for accounts@brackwaterjoinery.co.uk expires today, 14 October 2026.\n\nYou can change it or continue using your current password below.\n\nKeep Same Password\n\nbrackwaterjoinery.co.uk IT Support\nRef 8841-2207",
+   "links": [
+    {
+     "href": "https://srv41-portalkeep.net/k/?e=accounts@brackwaterjoinery.co.uk",
+     "text": "Keep Same Password"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S003 held messages quarantine",
+   "kind": "mailbox credential",
+   "from": "Email Security <quarantine@mailguardrelay.example>",
+   "to": "d.ferrante@lyndalevets.example",
+   "subject": "You have 6 messages held for review",
+   "preview": "Quarantine summary for d.ferrante@lyndalevets.example 6 messages were held since your last report on Monday. RE: Outstan",
+   "body": "Quarantine summary for d.ferrante@lyndalevets.example\n\n6 messages were held since your last report on Monday.\n\nRE: Outstanding balance August - 09:12\nSigned contract attached - 09:47\nDelivery note 55120 - 10:03\nRE: Rota - 11:30\nPayment advice - 13:15\nMeeting Thursday - 13:52\n\nReview messages\n\nMessages not released within 3 days are deleted. You will be asked to sign in with your work email to see them.",
+   "links": [
+    {
+     "href": "https://release.mailguardrelay.example/inbox/d.ferrante",
+     "text": "Review messages"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S004 university account deactivation",
+   "kind": "university credential",
+   "from": "IT Help Desk <kmwallis2@students.northfenn.edu>",
+   "to": "r.adeyemi@northfenn.edu",
+   "subject": "IMPORTANT: account deactivation request received",
+   "preview": "Dear Staff/Student, We received a request from you to deactivate your Northfenn email account and the process has starte",
+   "body": "Dear Staff/Student,\n\nWe received a request from you to deactivate your Northfenn email account and the process has started by our IT administrator. If this request was made accidentally and you have no knowledge of it, you are advised to cancel the request now by filling the form with your username, password and phone number for verification.\n\nCancel request\n\nIf you do not cancel, your account will be shut down shortly and all your email data will be lost permanently.\n\nRegards,\nIT Help Desk\nNorthfenn University",
+   "links": [
+    {
+     "href": "https://forms.gle/r7QpXkT2nVwLbz9",
+     "text": "Cancel request"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S005 microsoft unusual sign in",
+   "kind": "mailbox credential",
+   "from": "Microsoft account team <security@msaccount-activityreview.com>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "Microsoft account unusual sign-in activity",
+   "preview": "Unusual sign-in activity We detected something unusual about a recent sign-in to the Microsoft account gw*****@outlook.c",
+   "body": "Unusual sign-in activity\n\nWe detected something unusual about a recent sign-in to the Microsoft account gw*****@outlook.com.\n\nSign-in details\nCountry/region: Russia/Moscow\nIP address: 203.0.113.41\nDate: 11/19/2026 2:14 AM (GMT)\nPlatform: Windows 11\nBrowser: Firefox\n\nIf this was not you, a malicious user might have your password. Please review your recent activity and we will help you take corrective action.\n\nReview recent activity\n\nThanks,\nThe Microsoft account team",
+   "links": [
+    {
+     "href": "https://msaccount-activityreview.com/recent",
+     "text": "Review recent activity"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S006 multi factor re-enrol",
+   "kind": "mailbox credential",
+   "from": "IT Service Desk <servicedesk@identity-reenrol.com>",
+   "to": "tomasz.wierz@castlemoorhousing.org.uk",
+   "subject": "Action needed: re-register your authenticator before Friday",
+   "preview": "Hi Tomasz, As part of our move to stronger sign-in, all colleagues need to re-register their authenticator app. Your cur",
+   "body": "Hi Tomasz,\n\nAs part of our move to stronger sign-in, all colleagues need to re-register their authenticator app. Your current registration ends on Friday 6 November at 17:00.\n\nIt takes about two minutes. Have your phone ready, open the page below and sign in with your usual work account. When the code appears on your phone, type it in the box.\n\nRe-register now\n\nIf you do not complete this in time you will be locked out of email and Teams until you visit the desk in person.\n\nIT Service Desk\nCastlemoor Housing",
+   "links": [
+    {
+     "href": "https://identity-reenrol.com/castlemoorhousing",
+     "text": "Re-register now"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S007 undelivered mail sync error",
+   "kind": "mailbox credential",
+   "from": "Mail Delivery System <postmaster@mx-syncnode.net>",
+   "to": "info@tollgatepottery.com",
+   "subject": "9 incoming mails could not be delivered",
+   "preview": "info@tollgatepottery.com 9 new messages could not be delivered to your inbox because of a server synchronisation error o",
+   "body": "info@tollgatepottery.com\n\n9 new messages could not be delivered to your inbox because of a server synchronisation error on 2/12/2026.\n\nDeliver messages to inbox\n\nSource: tollgatepottery.com mail server",
+   "links": [
+    {
+     "href": "https://mx-syncnode.net/recover#info@tollgatepottery.com",
+     "text": "Deliver messages to inbox"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S008 webmail upgrade almost no text",
+   "kind": "mailbox credential",
+   "from": "Zimbra <a.moreau@mairie-saintvaury.example>",
+   "to": "h.lindqvist@norravikskola.example",
+   "subject": "Zimbra",
+   "preview": "Upgrade your Zimbra account now CLICK HERE",
+   "body": "Upgrade your Zimbra account now CLICK HERE",
+   "links": [
+    {
+     "href": "http://zimbra-maj.example/login",
+     "text": "CLICK HERE"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S009 account verification google form",
+   "kind": "university credential",
+   "from": "Prof. Dale Whitcombe <dwhitcombe@redmoorcollege.edu>",
+   "to": "s.nakashima@redmoorcollege.edu",
+   "subject": "Account Verification",
+   "preview": "Our records indicate that your Office 365 has two different logins with two university portals. Kindly indicate the two",
+   "body": "Our records indicate that your Office 365 has two different logins with two university portals. Kindly indicate the two logins to avoid termination within 24 hrs. We expect you to strictly adhere and address it.\n\nIf the information is not correctly indicated your account will be terminated from our server.\n\nVERIFY NOW\n\nInformation Technology Services\nRedmoor College",
+   "links": [
+    {
+     "href": "https://docs.google.com/forms/d/e/1FAIpQLSe-xx09verifyRMC/viewform",
+     "text": "VERIFY NOW"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S010 hosting renewal domain suspended",
+   "kind": "hosting credential",
+   "from": "Domain Services <billing@hostpanel-renewals.com>",
+   "to": "info@tollgatepottery.com",
+   "subject": "tollgatepottery.com: renewal failed, services will be suspended",
+   "preview": "Dear customer, The automatic renewal of your domain tollgatepottery.com could not be completed because your card was dec",
+   "body": "Dear customer,\n\nThe automatic renewal of your domain tollgatepottery.com could not be completed because your card was declined by the bank.\n\nDomain: tollgatepottery.com\nAmount due: 11.98 EUR\nDeadline: 48 hours\n\nIf payment is not received, your website and all mailboxes linked to this domain will be suspended.\n\nRenew now\n\nCustomer services",
+   "links": [
+    {
+     "href": "https://hostpanel-renewals.com/pay/tollgatepottery",
+     "text": "Renew now"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S011 terms of service device code",
+   "kind": "device code phishing",
+   "from": "Leanne Mossop <leanne.mossop@pinderwalsh-legal.com>",
+   "to": "aidan.creagh@farrowtyndale.co.uk",
+   "subject": "Meeting tomorrow, please join from the secure page",
+   "preview": "Hi Aidan, Thanks for making time tomorrow at 10. Our meetings run on a secure setup, so the first time you join you need",
+   "body": "Hi Aidan,\n\nThanks for making time tomorrow at 10. Our meetings run on a secure setup, so the first time you join you need to link your account.\n\nOpen the meeting page below, copy the short code you see there, then sign in on the Microsoft page that opens and paste the code when it asks. After that you will go straight into the call.\n\nOpen meeting page\n\nThe code only lasts 15 minutes so please do it while you are at your desk. I will be online until 6 if anything goes wrong.\n\nKind regards,\nLeanne Mossop\nPinder Walsh",
+   "links": [
+    {
+     "href": "https://pinderwalsh-legal.com/meet/8820",
+     "text": "Open meeting page"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S012 shared mailbox admin alert",
+   "kind": "mailbox credential",
+   "from": "Microsoft 365 Message Center <alert@o365-tenantnotice.com>",
+   "to": "office@stbridesprimary.example",
+   "subject": "[Action Required] Your organisation's subscription payment failed",
+   "preview": "Your Microsoft 365 Business Standard subscription could not be renewed We were unable to charge the card on file for 14",
+   "body": "Your Microsoft 365 Business Standard subscription could not be renewed\n\nWe were unable to charge the card on file for 14 licences. To avoid interruption, sign in to the admin center and update your payment information.\n\nSubscription ID: 7c1f-3308-ae\nAmount: 161.00 GBP\nGrace period ends: 21 November 2026\n\nUpdate payment information\n\nYou are receiving this email because you are listed as a billing administrator.",
+   "links": [
+    {
+     "href": "https://o365-tenantnotice.com/admin/billing",
+     "text": "Update payment information"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S013 telecom webmail closing",
+   "kind": "mailbox credential",
+   "from": "BT Mail Team <bt.mailteam.update@btinternet-services.net>",
+   "to": "eileenpruett48@btinternet.com",
+   "subject": "we are closing old version of BT Mail",
+   "preview": "Dear BT customer From 30th November we will no longer support the old version of BT Mail. To keep your email address and",
+   "body": "Dear BT customer\n\nFrom 30th November we will no longer support the old version of BT Mail. To keep your email address and all of your saved messages you must move to the new version.\n\nMove to new BT Mail\n\nIt only take 1 minute. Customers who not move will lose access to there email address and can not be recovered.\n\nThank you for choosing BT",
+   "links": [
+    {
+     "href": "http://btinternet-services.net/new",
+     "text": "Move to new BT Mail"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S014 email merge students",
+   "kind": "university credential",
+   "from": "Northfenn Mail <l.osei@northfenn.edu>",
+   "to": "k.brandvold@northfenn.edu",
+   "subject": "Dropped incoming messages",
+   "preview": "Your last 4 messages were dropped because your account is not merged with the new Outlook Web App for staff and employee",
+   "body": "Your last 4 messages were dropped because your account is not merged with the new Outlook Web App for staff and employees. Click Restore and sign in to merge.\n\nITS Northfenn",
+   "links": [
+    {
+     "href": "https://northfenn-owa.weebly.com/",
+     "text": "Restore"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S015 sharepoint doc from known vendor",
+   "kind": "shared document",
+   "from": "Colin Rusbridge <c.rusbridge@rusbridgesurveying.co.uk>",
+   "to": "aidan.creagh@farrowtyndale.co.uk",
+   "subject": "Colin Rusbridge shared \"Boundary report - Mill Lane\" with you",
+   "preview": "Colin Rusbridge invited you to view a file Here is the document that Colin Rusbridge shared with you. Boundary report -",
+   "body": "Colin Rusbridge invited you to view a file\n\nHere is the document that Colin Rusbridge shared with you.\n\nBoundary report - Mill Lane\n\nThis invite will only work for you and people with existing access.\n\nOpen",
+   "links": [
+    {
+     "href": "https://rusbridgesurveying-my.sharepoint.com/:o:/g/personal/crusbridge/EkQ7boundary",
+     "text": "Open"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S016 docusign spoof settlement",
+   "kind": "shared document",
+   "from": "Docusign via Accounts <dse_na4@docusign-envelopes.net>",
+   "to": "m.tesk@ardenwoodlettings.example",
+   "subject": "Complete with Docusign: ACH_Remittance_Agreement_Q4.pdf",
+   "preview": "Accounts Payable sent you a document to review and sign. REVIEW DOCUMENT Accounts Payable payables@ardenwoodlettings.exa",
+   "body": "Accounts Payable sent you a document to review and sign.\n\nREVIEW DOCUMENT\n\nAccounts Payable\npayables@ardenwoodlettings.example\n\nPlease review and sign ACH_Remittance_Agreement_Q4.pdf at your earliest convenience.\n\nDo Not Share This Email\nThis email contains a secure link to Docusign. Please do not share this email, link, or access code with others.",
+   "links": [
+    {
+     "href": "https://docusign-envelopes.net/review/7f21ac",
+     "text": "REVIEW DOCUMENT"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S017 voicemail html",
+   "kind": "voicemail",
+   "from": "Voice Service <voicemail@pbx-callnotify.com>",
+   "to": "reception@quarrybankdental.co.uk",
+   "subject": "Missed call: (00:47) from +44 20 7946 0118",
+   "preview": "You have a new voice message Caller: +44 20 7946 0118 Length: 47 seconds Received: Tuesday 09:26 Mailbox: reception Open",
+   "body": "You have a new voice message\n\nCaller: +44 20 7946 0118\nLength: 47 seconds\nReceived: Tuesday 09:26\nMailbox: reception\n\nOpen the attached file to listen. This message will be deleted from the server after 48 hours.",
+   "links": [],
+   "attachments": [
+    "VM_0047_reception.html"
+   ]
+  },
+  {
+   "name": "S018 efax scanned",
+   "kind": "fax",
+   "from": "Scanner <scanner@quillfordmanor.example>",
+   "to": "bursar@quillfordmanor.example",
+   "subject": "Scan from MFP-2F",
+   "preview": "Number of images: 3 Attachment file type: SVG Device: MFP-2F Location: 2nd floor copy room",
+   "body": "Number of images: 3\nAttachment file type: SVG\nDevice: MFP-2F\nLocation: 2nd floor copy room",
+   "links": [],
+   "attachments": [
+    "Scan_20261103_0914.svg"
+   ]
+  },
+  {
+   "name": "S019 google drive comment",
+   "kind": "shared document",
+   "from": "Bettina Krauss (Google Drive) <drive-shares-dm-noreply@google.com>",
+   "to": "marion.tesk@gmail.com",
+   "subject": "Item shared with you: \"Payment confirmation 2026\"",
+   "preview": "Bettina Krauss (bkrauss.officepay@gmail.com) has invited you to view the following presentation: Payment confirmation 20",
+   "body": "Bettina Krauss (bkrauss.officepay@gmail.com) has invited you to view the following presentation:\n\nPayment confirmation 2026\n\n\"Your payout of 4,820.00 is ready, open the file and confirm your details today.\"\n\nbkrauss.officepay@gmail.com is outside your organisation.\n\nOpen",
+   "links": [
+    {
+     "href": "https://docs.google.com/presentation/d/1ZxQ-pay-conf-26/edit",
+     "text": "Open"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S020 paper collaboration professor",
+   "kind": "shared document",
+   "from": "Dr. Ilse Vanhoutte <i.vanhoutte@inst-hydrology.org>",
+   "to": "s.nakashima@redmoorcollege.edu",
+   "subject": "Your 2024 paper on sediment transport",
+   "preview": "Dear Dr. Nakashima, I read your 2024 paper on sediment transport in braided channels with great interest. My group has c",
+   "body": "Dear Dr. Nakashima,\n\nI read your 2024 paper on sediment transport in braided channels with great interest. My group has collected field data that seems to extend your third result, and we are preparing a manuscript for the spring.\n\nI would be delighted if you would consider joining as a co-author. The current draft is here, you can log in with your institutional account to read and comment:\n\nDraft manuscript\n\nI would need to know by the end of the month, since the editors are holding a slot for us.\n\nWith warm regards,\nIlse Vanhoutte\nInstitute for Applied Hydrology",
+   "links": [
+    {
+     "href": "https://inst-hydrology.org/share/draft-manuscript",
+     "text": "Draft manuscript"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S021 adobe secured pdf",
+   "kind": "shared document",
+   "from": "Adobe Cloud Share <files@adbe-documentcloud.net>",
+   "to": "j.okonjo@haldenbrook.co.uk",
+   "subject": "You received a secured PDF from HALDENBROOK",
+   "preview": "You have received a secured document File: Haldenbrook_Proposal_Rev2.pdf (2.1 MB) Status: Encrypted To view the document",
+   "body": "You have received a secured document\n\nFile: Haldenbrook_Proposal_Rev2.pdf (2.1 MB)\nStatus: Encrypted\n\nTo view the document choose your email provider and log in with the email this file was sent to.\n\nView PDF Online\n\nCopyright 2026 Adobe",
+   "links": [
+    {
+     "href": "https://adbe-documentcloud.net/view?id=haldenbrook",
+     "text": "View PDF Online"
+    }
+   ],
+   "attachments": [
+    "Secured_Document.pdf"
+   ]
+  },
+  {
+   "name": "S022 planner task teams",
+   "kind": "shared document",
+   "from": "Teams <notification@teamsflow-tasks.com>",
+   "to": "tomasz.wierz@castlemoorhousing.org.uk",
+   "subject": "Tomasz, you have 1 new task assigned by HR",
+   "preview": "A task has been assigned to you in Microsoft Teams Task: Acknowledge updated leave policy Assigned by: Human Resources D",
+   "body": "A task has been assigned to you in Microsoft Teams\n\nTask: Acknowledge updated leave policy\nAssigned by: Human Resources\nDue: today\n\nOpen in Teams\n\nReply in Teams to stay in the conversation.",
+   "links": [
+    {
+     "href": "https://teamsflow-tasks.com/t/19:hr",
+     "text": "Open in Teams"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S023 legal document svg",
+   "kind": "shared document",
+   "from": "Harrow & Selwyn LLP <clerks@harrowselwyn.example>",
+   "to": "mdunmore@dunmoreplumbing.example",
+   "subject": "Notice of claim - reference HS/26/4471",
+   "preview": "Dear Mr Dunmore, We act for a former customer of your firm in respect of works carried out in March of this year. A copy",
+   "body": "Dear Mr Dunmore,\n\nWe act for a former customer of your firm in respect of works carried out in March of this year. A copy of the notice of claim is attached, together with the supporting photographs.\n\nYou have 14 days from the date of this message to respond. In the absence of a response our client will issue proceedings without further notice.\n\nYours sincerely,\nS. Lathom\nHarrow & Selwyn LLP",
+   "links": [],
+   "attachments": [
+    "HS-26-4471_Notice.svg"
+   ]
+  },
+  {
+   "name": "S024 salary review qr doc",
+   "kind": "HR salary",
+   "from": "Human Resources <hr-comp@people-benefitsdesk.com>",
+   "to": "aidan.creagh@farrowtyndale.co.uk",
+   "subject": "Salary Review - Aidan Creagh - Confidential",
+   "preview": "Aidan, your 2026 salary review is attached. Please read it on your phone by scanning the code on page 1. Do not discuss",
+   "body": "Aidan, your 2026 salary review is attached. Please read it on your phone by scanning the code on page 1. Do not discuss with colleagues before the letters go out to everyone on Friday.",
+   "links": [],
+   "attachments": [
+    "Aidan_Creagh_Salary_Review_2026.docx"
+   ]
+  },
+  {
+   "name": "S025 employee reports december",
+   "kind": "HR salary",
+   "from": "HR Department <hr.department@redmoorcollege-edu.org>",
+   "to": "s.nakashima@redmoorcollege.edu",
+   "subject": "December 2026 Employee Reports",
+   "preview": "Dear Employees, The December 2026 Employee Report is now available. It contains the approved list of staff eligible for",
+   "body": "Dear Employees,\n\nThe December 2026 Employee Report is now available. It contains the approved list of staff eligible for the 7.5% pay increase, along with the list of positions affected by the budget adjustments.\n\nDecember 2026 Employee Report\n\nKindly sign in with your college username to view. Thank you for your continued dedication.\n\nHR Department\nRedmoor College",
+   "links": [
+    {
+     "href": "https://redmoorcollege-edu.org/reports/dec",
+     "text": "December 2026 Employee Report"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S026 conduct complaint faculty",
+   "kind": "HR notice",
+   "from": "Office of Personnel Conduct <conduct-review@academic-hrcases.com>",
+   "to": "r.adeyemi@northfenn.edu",
+   "subject": "Confidential Personnel Notice: Faculty Conduct Review",
+   "preview": "CONFIDENTIAL A report naming you has been submitted to this office and a preliminary review has been opened (case 26-118",
+   "body": "CONFIDENTIAL\n\nA report naming you has been submitted to this office and a preliminary review has been opened (case 26-1182). You are entitled to read the statement made against you before the review meeting.\n\nAccess case file\n\nAccess closes in 48 hours. Please don't contact the person you believe made the report. Doing so may be treated as retaliation.\n\nOffice of Personnel Conduct",
+   "links": [
+    {
+     "href": "https://academic-hrcases.com/case/26-1182",
+     "text": "Access case file"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S027 handbook acknowledgement",
+   "kind": "HR notice",
+   "from": "Haldenbrook HR <hr@haldenbrook-staff.example>",
+   "to": "j.okonjo@haldenbrook.co.uk",
+   "subject": "Employee handbook 2027: acknowledgement needed",
+   "preview": "Hello, The employee handbook has been updated for 2027. The main changes concern remote working, bereavement leave and t",
+   "body": "Hello,\n\nThe employee handbook has been updated for 2027. The main changes concern remote working, bereavement leave and the new expenses limits.\n\nEvery employee is asked to read and acknowledge the new version by 18 December.\n\nRead and acknowledge\n\nThank you,\nHaldenbrook HR",
+   "links": [
+    {
+     "href": "https://haldenbrook-staff.example/handbook",
+     "text": "Read and acknowledge"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S028 bonus open enrolment",
+   "kind": "HR salary",
+   "from": "Payroll & Benefits <benefits@mybonus-enroll.com>",
+   "to": "dcarver@pellworthmachine.com",
+   "subject": "FW: Year-end bonus distribution list (final)",
+   "preview": "Please see final list for the year end bonus. If your name is on page 2 confirm your direct deposit by Thursday or payme",
+   "body": "Please see final list for the year end bonus. If your name is on page 2 confirm your direct deposit by Thursday or payment will roll to next quarter.\n\nPayroll & Benefits\n\nSent from my iPhone",
+   "links": [],
+   "attachments": [
+    "Bonus_Distribution_Final.xlsx.html"
+   ]
+  },
+  {
+   "name": "S029 mfa qr code pdf",
+   "kind": "QR code",
+   "from": "IT Security Compliance <mfa@secureauth-compliance.com>",
+   "to": "reception@quarrybankdental.co.uk",
+   "subject": "2FA update - scan before 5PM",
+   "preview": "Your two-factor authentication expires today. Scan the QR code in the attached guide with your phone camera and sign in",
+   "body": "Your two-factor authentication expires today. Scan the QR code in the attached guide with your phone camera and sign in to keep access to your email.\n\nThis is an automated message.",
+   "links": [],
+   "attachments": [
+    "2FA_Setup_Guide.pdf"
+   ]
+  },
+  {
+   "name": "S030 parking fine qr",
+   "kind": "QR code",
+   "from": "Penalty Charge Services <notice@pcn-parkingcollections.com>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "Penalty Charge Notice PCN 40771829 unpaid",
+   "preview": "Vehicle: details withheld for privacy Contravention: parked without payment of the parking charge Location: Station Road",
+   "body": "Vehicle: details withheld for privacy\nContravention: parked without payment of the parking charge\nLocation: Station Road car park\nAmount now due: 35.00 GBP, rising to 70.00 GBP after 7 days\n\nScan the QR code in the attached notice to view the photographs and pay. Payments cannot be taken over the phone.\n\nPenalty Charge Services",
+   "links": [],
+   "attachments": [
+    "PCN_40771829.png"
+   ]
+  },
+  {
+   "name": "S031 qr benefits letter university",
+   "kind": "QR code",
+   "from": "Benefits Office <benefits@northfenn.edu>",
+   "to": "k.brandvold@northfenn.edu",
+   "subject": "Two-Factor enrollment update",
+   "preview": "Dear User, Northfenn is changing its two-factor provider. All faculty, staff and students must enroll again using a mobi",
+   "body": "Dear User,\n\nNorthfenn is changing its two-factor provider. All faculty, staff and students must enroll again using a mobile device. Scan the code below with your phone's camera, log in with your Northfenn ID, and approve the push notification that you receive.\n\nUsers who have not enrolled by midnight will lose access to email, course pages and payroll.\n\nTechnology Services",
+   "links": [],
+   "attachments": [
+    "enroll-qr.png"
+   ]
+  },
+  {
+   "name": "S032 are you free head",
+   "kind": "generic outreach BEC",
+   "from": "Margaret Ellwood <headteacher.office.me@gmail.com>",
+   "to": "n.farrugia@stbridesprimary.example",
+   "subject": "Quick one",
+   "preview": "Hi Nina, are you in school at the moment? I need a favour and can't talk, stuck in a meeting. Let me know by email. Marg",
+   "body": "Hi Nina, are you in school at the moment? I need a favour and can't talk, stuck in a meeting. Let me know by email.\n\nMargaret Ellwood\nHeadteacher",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S033 phone number request",
+   "kind": "generic outreach BEC",
+   "from": "Robert Haldenbrook <ceo.office@executive-mailbox.net>",
+   "to": "j.okonjo@haldenbrook.co.uk",
+   "subject": "Joy",
+   "preview": "Send me your mobile number, I need you to handle something for me this morning. Robert Sent from my mobile",
+   "body": "Send me your mobile number, I need you to handle something for me this morning.\n\nRobert\n\nSent from my mobile",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S034 gift cards staff surprise",
+   "kind": "gift card BEC",
+   "from": "Pastor Lionel Greaves <pastorlgreaves1@outlook.com>",
+   "to": "eileenpruett48@btinternet.com",
+   "subject": "Blessings",
+   "preview": "Good morning Eileen, How are you today? I need a favour from you as soon as possible. There are some ladies in hospital",
+   "body": "Good morning Eileen,\n\nHow are you today? I need a favour from you as soon as possible. There are some ladies in hospital with cancer that I promised to give gift cards today for their birthday, but I can't do it now because I am tied up with a funeral family. Could you get them from any store near you? I will pay you back on Sunday.\n\nI need 5 Apple cards, 100 each. Scratch the back, take a picture and send them to me here.\n\nGod bless\nPastor Lionel",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S035 acquisition confidential",
+   "kind": "wire transfer BEC",
+   "from": "Philippa Rhodes-Marr <p.rhodesmarr@farrowtyndaIe.co.uk>",
+   "to": "aidan.creagh@farrowtyndale.co.uk",
+   "subject": "Confidential - Project Heron",
+   "preview": "Aidan, I'm bringing you into something that isn't public yet. We are completing the purchase of a small competitor and t",
+   "body": "Aidan,\n\nI'm bringing you into something that isn't public yet. We are completing the purchase of a small competitor and the deposit has to leave today. Only the board and our outside counsel know about it, so please keep this between us and use email only.\n\nCounsel will write to you within the hour with the account details. The amount is 48,750 GBP. Once it's sent, let me have the confirmation and book it to professional fees for now, we will correct it at month end.\n\nCan you confirm what we can release from the main account before 3pm?\n\nPhilippa",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S036 are you available generic",
+   "kind": "generic outreach BEC",
+   "from": "Dan Whitlock <d.whitlock.pm@gmail.com>",
+   "to": "dcarver@pellworthmachine.com",
+   "subject": "Available?",
+   "preview": "Hey Doug, are you at your desk? Got a task I need done before lunch. Dan",
+   "body": "Hey Doug, are you at your desk? Got a task I need done before lunch.\n\nDan",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S037 aging report request",
+   "kind": "invoice BEC",
+   "from": "Suzanne Pellworth <suzanne.pellworth@pellworth-machine.example>",
+   "to": "dcarver@pellworthmachine.com",
+   "subject": "AR aging",
+   "preview": "Doug, Can you send me the current accounts receivable aging report, with the contact email for each customer's payables",
+   "body": "Doug,\n\nCan you send me the current accounts receivable aging report, with the contact email for each customer's payables person? I want to go through who is over 60 days before Thursday.\n\nPDF or Excel is fine.\n\nSuzanne",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S038 gift cards client appreciation",
+   "kind": "gift card BEC",
+   "from": "Professor M. Hallgren <m.hallgren.dept.chair@gmail.com>",
+   "to": "s.nakashima@redmoorcollege.edu",
+   "subject": "Small request",
+   "preview": "Hello Sora, Are you on campus? I'm at a conference with patchy signal and there is something I'd like you to take care o",
+   "body": "Hello Sora,\n\nAre you on campus? I'm at a conference with patchy signal and there is something I'd like you to take care of for the department before the end of the day. Email is best.\n\nBest,\nMaj Hallgren\nChair, Earth Sciences",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S039 w2 staff list",
+   "kind": "data request BEC",
+   "from": "Graham Ossett <g.ossett@castlemoorhousing.org>",
+   "to": "tomasz.wierz@castlemoorhousing.org.uk",
+   "subject": "Staff list for the auditors",
+   "preview": "Tomasz, the auditors want a list of all current staff with home address, date of birth, NI number and salary. Can you pu",
+   "body": "Tomasz, the auditors want a list of all current staff with home address, date of birth, NI number and salary. Can you put it in one spreadsheet and send it to me by 2? I'll pass it on from here. Don't copy anyone in, they've asked for it to go through me.\n\nGraham",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S040 direct deposit change",
+   "kind": "payroll diversion BEC",
+   "from": "Joy Okonjo <joy.okonjo.home@gmail.com>",
+   "to": "payroll@haldenbrook.co.uk",
+   "subject": "Change of bank account",
+   "preview": "Hi, I've recently changed bank and would like my salary paid to my new account from this month. What do you need from me",
+   "body": "Hi,\n\nI've recently changed bank and would like my salary paid to my new account from this month. What do you need from me to do the update? Will it be in time for the next pay run?\n\nThanks\nJoy Okonjo",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S041 direct deposit short",
+   "kind": "payroll diversion BEC",
+   "from": "Kai Brandvold <k.brandvold@facultymail.example>",
+   "to": "payroll@northfenn.edu",
+   "subject": "Direct deposit",
+   "preview": "Good morning, I need to update my direct deposit info before the next payroll is processed. The old account is closed. C",
+   "body": "Good morning, I need to update my direct deposit info before the next payroll is processed. The old account is closed. Can I send you a voided check here?\n\nKai Brandvold\nSent from my iPad",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S042 payroll with details",
+   "kind": "payroll diversion BEC",
+   "from": "Aidan Creagh <accounts.dept.7731@gmx.com>",
+   "to": "hr@farrowtyndale.co.uk",
+   "subject": "Update my payroll details please, urgent",
+   "preview": "Please update my payroll details with immediate effect as my old account has been blocked. Bank: Tidewell Online Name: A",
+   "body": "Please update my payroll details with immediate effect as my old account has been blocked.\n\nBank: Tidewell Online\nName: A Creagh\nSort code: 00-00-00\nAccount: 00012345\n\nPlease confirm when done and please do not call as I'm in training all day.\n\nAidan",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S043 supplier new bank thread",
+   "kind": "supplier bank change BEC",
+   "from": "Accounts - Fenwick Timber <accounts@fenwicktimber-supplies.co>",
+   "to": "accounts@brackwaterjoinery.co.uk",
+   "subject": "RE: Invoice 20418 - Fenwick Timber",
+   "preview": "Hi Pete, Following up on invoice 20418 below. Our usual account is under audit this month and can't take incoming paymen",
+   "body": "Hi Pete,\n\nFollowing up on invoice 20418 below. Our usual account is under audit this month and can't take incoming payments, so please use the account shown on the revised invoice attached. The old details should be removed from your system.\n\nCould you let me know which day you expect to pay, and send the remittance once it has gone?\n\nMany thanks,\nCarol\nFenwick Timber\n\n> On 2 Nov, Pete Stanhope wrote:\n> Hi Carol, received, it's in for the end of month run.",
+   "links": [],
+   "attachments": [
+    "Invoice_20418_revised.pdf"
+   ]
+  },
+  {
+   "name": "S044 conveyancing completion change",
+   "kind": "supplier bank change BEC",
+   "from": "Moira Petheridge <moira@petheridge-conveyancing.example>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "Completion on Friday - funds",
+   "preview": "Dear Ben, We are on track for completion on Friday. The balance needed is 61,240.00 GBP and has to be with us by Thursda",
+   "body": "Dear Ben,\n\nWe are on track for completion on Friday. The balance needed is 61,240.00 GBP and has to be with us by Thursday noon.\n\nPlease note that our client account has changed since our first letter to you. The new details are:\n\nAccount name: Petheridge Client Services\nSort code: 00-00-00\nAccount number: 00067890\n\nPlease send the full amount in one payment and email me when done. I'm in completions all day, so email is quicker than calling the office.\n\nKind regards,\nMoira Petheridge",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S045 overdue invoice ceo chain",
+   "kind": "invoice BEC",
+   "from": "Kestrel Advisory Billing <ar@kestreladvisory-billing.com>",
+   "to": "accounts@haldenbrook.co.uk",
+   "subject": "Fwd: Overdue - Kestrel Advisory Group INV-3390",
+   "preview": "Good afternoon, Your managing director has approved the attached for payment today, please see his note below. ACH or wi",
+   "body": "Good afternoon,\n\nYour managing director has approved the attached for payment today, please see his note below. ACH or wire only, we do not accept checks. Kindly send confirmation when completed.\n\nKestrel Advisory Group\nAccounts Receivable\n\n---- Forwarded ----\nFrom: Robert Haldenbrook\nApologies for the delay on this one. Our accounts team will settle it today. Please send it straight to them.\nRobert",
+   "links": [],
+   "attachments": [
+    "INV-3390.pdf",
+    "W9_Kestrel.pdf"
+   ]
+  },
+  {
+   "name": "S046 toll of small directory invoice",
+   "kind": "fake invoice",
+   "from": "European Business Register <invoices@eu-businessregister.net>",
+   "to": "info@tollgatepottery.com",
+   "subject": "Final reminder - entry in register 2026/27",
+   "preview": "Dear Sir or Madam, According to our records the fee for the publication of your company entry has not been paid. Entry:",
+   "body": "Dear Sir or Madam,\n\nAccording to our records the fee for the publication of your company entry has not been paid.\n\nEntry: Tollgate Pottery\nPeriod: 2026/27\nAmount: 389.00 EUR\nLate charge: 40.00 EUR\n\nPlease transfer the total within 5 days to avoid collection. The order was placed by phone by a member of your staff.\n\nEuropean Business Register\nAccounts",
+   "links": [],
+   "attachments": [
+    "Reminder_2026-27.pdf"
+   ]
+  },
+  {
+   "name": "S047 rent change tenant",
+   "kind": "supplier bank change BEC",
+   "from": "Ardenwood Lettings <rent@ardenwoodlettings-mail.com>",
+   "to": "k.brandvold@gmail.com",
+   "subject": "Rent for December - new account",
+   "preview": "Hello, Please note that from December rent should be paid into our new account. The old one is being closed because of a",
+   "body": "Hello,\n\nPlease note that from December rent should be paid into our new account. The old one is being closed because of a bank merger and payments sent there will come back.\n\nReply to this email and I will send you the details. If you already have a standing order please cancel it today.\n\nArdenwood Lettings",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S048 antivirus renewal callback",
+   "kind": "callback invoice",
+   "from": "Norton Billing Dept <janelle.crowder8812@gmail.com>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "Thank you for your order #NL-6620-1187",
+   "preview": "Dear Customer, Thank you for renewing your NORTON 360 plan for 3 years. The amount of $489.99 will be debited from your",
+   "body": "Dear Customer,\n\nThank you for renewing your NORTON 360 plan for 3 years. The amount of $489.99 will be debited from your account within 24 hours and will appear on your statement.\n\nIf you did not authorize this or want to cancel, call our billing department at +1 (808) 555-0142.\n\nOrder: NL-6620-1187\nPayment mode: Auto debit\nRegards,\nBilling Dept",
+   "links": [],
+   "attachments": [
+    "INV_NL66201187.pdf"
+   ]
+  },
+  {
+   "name": "S049 paypal invoice abuse",
+   "kind": "callback invoice",
+   "from": "service@paypal.com <service@paypal.com>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "Invoice from Bitvault Trade Desk (0047)",
+   "preview": "Here's your invoice Bitvault Trade Desk sent you an invoice for $729.45 USD Due on receipt Seller note to customer: Your",
+   "body": "Here's your invoice\n\nBitvault Trade Desk sent you an invoice for $729.45 USD\nDue on receipt\n\nSeller note to customer: Your account was charged $729.45 for a Bitcoin purchase. If you did not make this purchase call PayPal support immediately at +1 (888) 555-0173 to cancel and get a refund.\n\nView and Pay Invoice\n\nDon't know this seller? You can ignore this invoice.",
+   "links": [
+    {
+     "href": "https://www.paypal.com/invoice/p/#7KX2EXAMPLE0047",
+     "text": "View and Pay Invoice"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S050 geek computer support callback",
+   "kind": "callback invoice",
+   "from": "GS Member Services <renewals@homepc-protectionplan.com>",
+   "to": "eileenpruett48@btinternet.com",
+   "subject": "Auto renewal receipt - Total Home Protection",
+   "preview": "Hello Eileen, Your annual membership has been renewed today. Product: Total Home Protection (2 devices) Amount: 349.99 M",
+   "body": "Hello Eileen,\n\nYour annual membership has been renewed today.\n\nProduct: Total Home Protection (2 devices)\nAmount: 349.99\nMethod: Direct debit from bank\nInvoice: GS-9914823\n\nYou do not need to do anything if you wish to continue. To cancel and receive a full refund please ring our helpdesk on 020 7946 0655 within 24 hours, Monday to Saturday. One of our technicians will connect to your computer and remove the software for you.\n\nMember Services",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S051 only pdf attached callback",
+   "kind": "callback invoice",
+   "from": "Terrence Boyd <terrenceboyd.40921@outlook.com>",
+   "to": "marion.tesk@gmail.com",
+   "subject": "Receipt 8840-CXZ",
+   "preview": "Purchase confirmed. See attachment",
+   "body": "Purchase confirmed. See attachment",
+   "links": [],
+   "attachments": [
+    "8840-CXZ.pdf"
+   ]
+  },
+  {
+   "name": "S052 calendar invite callback",
+   "kind": "callback invoice",
+   "from": "Accounts Update <event-notify@calsync-invites.example>",
+   "to": "d.ferrante@lyndalevets.example",
+   "subject": "Invitation: Payment of 612.80 processed @ Wed 18 Nov 2026",
+   "preview": "Payment of 612.80 processed When: Wed 18 Nov 2026 all day Organizer: Accounts Update Description: Your payment for the M",
+   "body": "Payment of 612.80 processed\nWhen: Wed 18 Nov 2026 all day\nOrganizer: Accounts Update\n\nDescription: Your payment for the MacBook Air order has been processed and will show up on your account in 12 hours. Not you? Ring 020 7946 0291 straight away to stop it.\n\nGoing? Yes - Maybe - No",
+   "links": [],
+   "attachments": [
+    "invite.ics"
+   ]
+  },
+  {
+   "name": "S053 bank fraud department callback",
+   "kind": "callback bank",
+   "from": "Fraud Prevention <alerts@tidewell-fraudprevention.com>",
+   "to": "m.tesk@ardenwoodlettings.example",
+   "subject": "Did you attempt a payment of 1,249.00?",
+   "preview": "A payment of 1,249.00 GBP to CURRENTBODY ELECTRICALS was attempted from your business account at 11:42 today and has bee",
+   "body": "A payment of 1,249.00 GBP to CURRENTBODY ELECTRICALS was attempted from your business account at 11:42 today and has been paused.\n\nIf you recognise it, no action is needed and it will be released in 2 hours.\n\nIf you do NOT recognise it, call our 24-hour fraud team on 020 7946 0880. Do not visit a branch as branch staff cannot see paused payments.\n\nTidewell Bank\nFraud Prevention",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S054 usps redelivery",
+   "kind": "parcel fee",
+   "from": "USPS Delivery <support@usps-redelivery-center.com>",
+   "to": "dcarver@pellworthmachine.com",
+   "subject": "Your package could not be delivered",
+   "preview": "Dear customer, Your package arrived at our warehouse but could not be delivered because of incomplete address informatio",
+   "body": "Dear customer,\n\nYour package arrived at our warehouse but could not be delivered because of incomplete address information. Please update your address within 12 hours.\n\nTracking: 9400 1102 0088 2201 77\nStatus: On hold\nRedelivery fee: $0.30\n\nUpdate address\n\nUSPS Team",
+   "links": [
+    {
+     "href": "https://usps-redelivery-center.com/track/9400",
+     "text": "Update address"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S055 royal mail fee",
+   "kind": "parcel fee",
+   "from": "Royal Mail <info@royalmail-surcharge.co>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "Your item is waiting: a 1.99 fee is due",
+   "preview": "We tried to deliver your item, but there was a problem with the postage. Reference: RM 4417 2290 6GB Fee to pay: 1.99 GB",
+   "body": "We tried to deliver your item, but there was a problem with the postage.\n\nReference: RM 4417 2290 6GB\nFee to pay: 1.99 GBP\n\nOnce you have paid, we'll deliver the item on the next working day. If the fee isn't paid within 3 days the item goes back to the sender.\n\nPay the fee\n\nRoyal Mail Group",
+   "links": [
+    {
+     "href": "https://royalmail-surcharge.co/pay",
+     "text": "Pay the fee"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S056 dhl customs import",
+   "kind": "parcel fee",
+   "from": "DHL Express <customs-clearance@dhl-dutypay.net>",
+   "to": "h.lindqvist@norravikskola.example",
+   "subject": "Shipment 7714209365: import duty outstanding",
+   "preview": "Dear Hanna Lindqvist, Your shipment 7714209365 has arrived in the destination country and is being held by customs until",
+   "body": "Dear Hanna Lindqvist,\n\nYour shipment 7714209365 has arrived in the destination country and is being held by customs until import duty is paid.\n\nOrigin: Shenzhen\nPieces: 1\nWeight: 0.8 kg\nDuty and tax: 24.90 SEK\n\nPay duty\n\nUnpaid shipments are subject to storage charges from day 4.\n\nDHL Express",
+   "links": [
+    {
+     "href": "https://dhl-dutypay.net/7714209365",
+     "text": "Pay duty"
+    }
+   ],
+   "attachments": [
+    "Customs_Notice_7714209365.pdf"
+   ]
+  },
+  {
+   "name": "S057 parcel clumsy short",
+   "kind": "parcel fee",
+   "from": "Post Office <delivery.status@parcelnote.example>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "parcel on hold !!",
+   "preview": "hello your parcel is on hold because no house number, confirm here before 9pm or it return to sender",
+   "body": "hello your parcel is on hold because no house number, confirm here before 9pm or it return to sender",
+   "links": [
+    {
+     "href": "http://parcelnote.example/c/8812",
+     "text": "confirm here"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S058 fedex waybill html",
+   "kind": "parcel attachment",
+   "from": "FedEx Online <shipment@fdx-waybillnotice.com>",
+   "to": "info@tollgatepottery.com",
+   "subject": "FedEx AWB 8831 shipping documents arrival",
+   "preview": "Dear info, Your parcel has arrived at our office. Please find attached shipping documents and confirm that the address i",
+   "body": "Dear info,\n\nYour parcel has arrived at our office. Please find attached shipping documents and confirm that the address is correct for delivery.\n\nYour parcel was not delivered because nobody was present. See attached to receive your parcel.\n\nFedEx 2026",
+   "links": [],
+   "attachments": [
+    "AWB_8831_documents.html"
+   ]
+  },
+  {
+   "name": "S059 bank app new device",
+   "kind": "bank credential",
+   "from": "Tidewell Bank <service@tidewell-devicecheck.com>",
+   "to": "eileenpruett48@btinternet.com",
+   "subject": "A new device was added to your account",
+   "preview": "Dear customer, A new phone (Samsung Galaxy S25) was registered for mobile banking on 27 November at 23:41. If this was y",
+   "body": "Dear customer,\n\nA new phone (Samsung Galaxy S25) was registered for mobile banking on 27 November at 23:41.\n\nIf this was you, ignore this message. If it was not, remove the device straight away to stop payments leaving your account.\n\nRemove this device\n\nYou will need your customer number, passcode and the code we send by text.\n\nTidewell Bank",
+   "links": [
+    {
+     "href": "https://tidewell-devicecheck.com/remove",
+     "text": "Remove this device"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S060 paypal account limited",
+   "kind": "payment account credential",
+   "from": "PayPaI Service <service@account-resolution-pp.com>",
+   "to": "marion.tesk@gmail.com",
+   "subject": "We've limited your account",
+   "preview": "Hello, We noticed some unusual activity on your PayPal account and we're concerned about unauthorised access. Until you",
+   "body": "Hello,\n\nWe noticed some unusual activity on your PayPal account and we're concerned about unauthorised access. Until you confirm your information you won't be able to send or withdraw money.\n\nWhat to do next\nLog in and confirm your identity and card details.\n\nRestore account\n\nThanks,\nPayPal",
+   "links": [
+    {
+     "href": "https://account-resolution-pp.com/signin",
+     "text": "Restore account"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S061 credit card statement hsbc style",
+   "kind": "bank credential",
+   "from": "Online Banking <e-statement@secure-statementportal.com>",
+   "to": "j.okonjo@haldenbrook.co.uk",
+   "subject": "Your November e-statement is ready",
+   "preview": "Your e-statement for the account ending 4471 is ready to view. View statement For your protection you will be asked for",
+   "body": "Your e-statement for the account ending 4471 is ready to view.\n\nView statement\n\nFor your protection you will be asked for your user ID, password and the full card number the first time you open a statement on our new portal.\n\nPlease do not reply to this message.",
+   "links": [
+    {
+     "href": "https://secure-statementportal.com/estatement",
+     "text": "View statement"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S062 wise transfer waiting",
+   "kind": "payment account credential",
+   "from": "Wise <no-reply@wise-transferhold.com>",
+   "to": "k.brandvold@gmail.com",
+   "subject": "You've received 1,150.00 EUR, claim it now",
+   "preview": "Hi there, Someone sent you 1,150.00 EUR. The money is waiting because your account isn't verified. Accept it within 3 da",
+   "body": "Hi there,\n\nSomeone sent you 1,150.00 EUR.\n\nThe money is waiting because your account isn't verified. Accept it within 3 days or it will go back to the sender.\n\nAccept money\n\nThe Wise team",
+   "links": [
+    {
+     "href": "https://wise-transferhold.com/claim",
+     "text": "Accept money"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S063 bank kyc clumsy",
+   "kind": "bank credential",
+   "from": "Customer Care Unit <kycupdate@custcare-unit.example>",
+   "to": "pstanhope@brackwaterjoinery.co.uk",
+   "subject": "KYC UPDATE COMPULSORY",
+   "preview": "Dear Valued Customer, As per new regulation all our customer must update there KYC information before 30th of this month",
+   "body": "Dear Valued Customer,\n\nAs per new regulation all our customer must update there KYC information before 30th of this month. Accounts that is not updated will be BLOCK and charges apply for re-opening.\n\nUPDATE KYC\n\nHave your card and mobile phone with you.\n\nCustomer Care Unit",
+   "links": [
+    {
+     "href": "http://kyc.custcare-unit.example/form",
+     "text": "UPDATE KYC"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S064 netflix payment",
+   "kind": "subscription",
+   "from": "Netflix <info@members-billingupdate.com>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "Your membership is on hold",
+   "preview": "Hi, We're having some trouble with your current billing information. We'll try again, but in the meantime you may want t",
+   "body": "Hi,\n\nWe're having some trouble with your current billing information. We'll try again, but in the meantime you may want to update your payment details.\n\nUpdate account now\n\nNeed help? We're here if you need it. Visit the Help Centre or contact us now.\n\nYour friends at Netflix",
+   "links": [
+    {
+     "href": "https://members-billingupdate.com/account",
+     "text": "Update account now"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S065 icloud storage full",
+   "kind": "subscription",
+   "from": "Cloud Storage <storage-alert@photos-cloudspace.com>",
+   "to": "marion.tesk@gmail.com",
+   "subject": "Your photos and videos will be deleted on 12/04/2026",
+   "preview": "We've blocked your account! Your photos and videos will be deleted! Your cloud storage is full: 50 GB of 50 GB used As p",
+   "body": "We've blocked your account! Your photos and videos will be deleted!\n\nYour cloud storage is full: 50 GB of 50 GB used\n\nAs part of our loyalty programme you can get an additional 50 GB for FREE before the files are deleted.\n\nUpgrade and keep my files",
+   "links": [
+    {
+     "href": "https://photos-cloudspace.com/50gb",
+     "text": "Upgrade and keep my files"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S066 prime renewal",
+   "kind": "subscription",
+   "from": "Prime Membership <renewal@prime-memberbenefits.com>",
+   "to": "dcarver@pellworthmachine.com",
+   "subject": "Your Prime renews tomorrow at the new price of $179.00",
+   "preview": "Hello, This is a reminder that your Prime membership renews tomorrow. The yearly price has gone up to $179.00 and will b",
+   "body": "Hello,\n\nThis is a reminder that your Prime membership renews tomorrow. The yearly price has gone up to $179.00 and will be charged to your default card.\n\nIf you don't want to continue, cancel before midnight and any charge will be refunded.\n\nCancel renewal\n\nPrime Member Services",
+   "links": [
+    {
+     "href": "https://prime-memberbenefits.com/cancel",
+     "text": "Cancel renewal"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S067 spotify short",
+   "kind": "subscription",
+   "from": "Spotify <no-reply@spotlfy-billing.example>",
+   "to": "k.brandvold@gmail.com",
+   "subject": "Payment failed",
+   "preview": "We couldn't process your last Premium payment. Update your payment method to keep listening without ads. Update payment",
+   "body": "We couldn't process your last Premium payment. Update your payment method to keep listening without ads.\n\nUpdate payment",
+   "links": [
+    {
+     "href": "https://spotlfy-billing.example/retry",
+     "text": "Update payment"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S068 antivirus popup affiliate",
+   "kind": "subscription",
+   "from": "Security Center <warn@pc-shieldstatus.com>",
+   "to": "eileenpruett48@btinternet.com",
+   "subject": "Your protection EXPIRED - 5 viruses found",
+   "preview": "Your McAfee subscription ended on 11/20/2026. After the expiry date has passed your computer will become open to many di",
+   "body": "Your McAfee subscription ended on 11/20/2026.\n\nAfter the expiry date has passed your computer will become open to many different virus threats. Our last scan found (5) threats.\n\nRENEW WITH 80% OFF\n\nOffer ends: TODAY\n\nunsubscribe",
+   "links": [
+    {
+     "href": "https://pc-shieldstatus.com/offer",
+     "text": "RENEW WITH 80% OFF"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S069 hmrc refund",
+   "kind": "tax",
+   "from": "HM Revenue & Customs <refunds@hmrc-taxreturns-online.com>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "You are eligible for a tax refund of 384.27 GBP",
+   "preview": "After the last annual calculation of your fiscal activity we have determined that you are eligible to receive a tax refu",
+   "body": "After the last annual calculation of your fiscal activity we have determined that you are eligible to receive a tax refund of 384.27 GBP.\n\nClaim your refund\n\nTo let us process it, have your National Insurance number and debit card to hand. A refund can be delayed for a number of reasons, for example submitting invalid records or applying after the deadline.\n\nHM Revenue & Customs",
+   "links": [
+    {
+     "href": "https://hmrc-taxreturns-online.com/refund",
+     "text": "Claim your refund"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S070 irs crypto digital asset",
+   "kind": "tax",
+   "from": "IRS Online Services <notice@irs-digitalassets.org>",
+   "to": "dcarver@pellworthmachine.com",
+   "subject": "Notice CP2000: mismatch in your 2025 return",
+   "preview": "Notice CP2000 Tax year: 2025 The information we have from third parties doesn't match what you reported. The proposed ch",
+   "body": "Notice CP2000\nTax year: 2025\n\nThe information we have from third parties doesn't match what you reported. The proposed change to your tax is $2,316.00.\n\nRespond to notice\n\nIf you don't respond by the date shown, we will send a Statutory Notice of Deficiency and interest will be added.\n\nDepartment of the Treasury\nInternal Revenue Service",
+   "links": [
+    {
+     "href": "https://irs-digitalassets.org/respond",
+     "text": "Respond to notice"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S071 social security statement rmm",
+   "kind": "government attachment",
+   "from": "Social Security Statement <statement@ssa-mybenefits.info>",
+   "to": "carolwhitmer1951@aol.com",
+   "subject": "Your Social Security Statement is now available",
+   "preview": "Thank you for choosing to receive your statement electronically. Your document is now ready for download. For security,",
+   "body": "Thank you for choosing to receive your statement electronically.\n\nYour document is now ready for download. For security, please open the file on a Windows computer. It will not open on a phone.\n\nDownload Statement\n\nIf the program asks for permission, press Yes so that the viewer can show your statement.\n\nThis is an automatic message.",
+   "links": [
+    {
+     "href": "https://ssa-mybenefits.info/statement",
+     "text": "Download Statement"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S072 dvla vehicle tax",
+   "kind": "government",
+   "from": "DVLA Vehicle Tax <noreply@vehicletax-renewal.net>",
+   "to": "pstanhope@brackwaterjoinery.co.uk",
+   "subject": "Your latest vehicle tax payment failed",
+   "preview": "We could not collect your latest vehicle tax payment by Direct Debit because the bank rejected it. Driving an untaxed ve",
+   "body": "We could not collect your latest vehicle tax payment by Direct Debit because the bank rejected it.\n\nDriving an untaxed vehicle may lead to a fine of up to 1,000 GBP.\n\nUpdate your details\n\nIt takes up to 2 working days for changes to show in our records.",
+   "links": [
+    {
+     "href": "https://vehicletax-renewal.net/update",
+     "text": "Update your details"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S073 toll unpaid",
+   "kind": "government toll",
+   "from": "E-Toll Services <balance@tollroad-noticecenter.com>",
+   "to": "s.nakashima@redmoorcollege.edu",
+   "subject": "Final notice: outstanding toll of $6.99",
+   "preview": "Our records show an unpaid toll of $6.99 on your vehicle. To avoid a $50.00 late fee and suspension of your registration",
+   "body": "Our records show an unpaid toll of $6.99 on your vehicle. To avoid a $50.00 late fee and suspension of your registration please settle the balance by November 30.\n\nPay balance",
+   "links": [
+    {
+     "href": "https://tollroad-noticecenter.com/pay",
+     "text": "Pay balance"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S074 research assistant job",
+   "kind": "job offer university",
+   "from": "Dr. Colette Amundsen <colette.amundsen.research@gmail.com>",
+   "to": "k.brandvold@northfenn.edu",
+   "subject": "Remote Research Assistant position - $350 weekly",
+   "preview": "Dear Student, The Department of Psychology is looking for undergraduate research assistants to work remotely and be paid",
+   "body": "Dear Student,\n\nThe Department of Psychology is looking for undergraduate research assistants to work remotely and be paid $350 weekly. Students from any department can apply. Tasks take about 7 hours a week and no experience is needed.\n\nTo proceed, send your full name, personal email (not your school address), mobile number, department and year of study to me by text at (404) 555-0116.\n\nPositions are limited.\n\nBest regards,\nDr. Colette Amundsen",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S075 admin assistant part time",
+   "kind": "job offer university",
+   "from": "Career Services <jpatton4@northfenn.edu>",
+   "to": "r.adeyemi@northfenn.edu",
+   "subject": "WORK AND STUDY PART-TIME",
+   "preview": "Vacancy Announcement: Administrative Assistant (Part-Time) Are you looking for a flexible job that won't affect your stu",
+   "body": "Vacancy Announcement: Administrative Assistant (Part-Time)\n\nAre you looking for a flexible job that won't affect your studies? UNICEF is hiring students and staff for part-time work. 2-3 hours a day, 3 times a week, $500 weekly.\n\nDuties: running errands, booking appointments, making payments on behalf of the office.\n\nApply\n\nUse a non-school email address on the form.",
+   "links": [
+    {
+     "href": "https://forms.gle/kZ81partTimeAA22",
+     "text": "Apply"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S076 recruiter whatsapp",
+   "kind": "job offer",
+   "from": "Hannah - TalentBridge <hannah.recruit@talentbridge-hiring.com>",
+   "to": "marion.tesk@gmail.com",
+   "subject": "Your CV was recommended to us",
+   "preview": "Hi, I'm Hannah from TalentBridge. Your background and CV have been recommended by several online recruitment agencies. W",
+   "body": "Hi,\n\nI'm Hannah from TalentBridge. Your background and CV have been recommended by several online recruitment agencies. We are offering a flexible remote job helping merchants raise their product ratings. 60 to 90 minutes a day, you can earn 150 to 300 a day, paid the same day.\n\nPaid leave from month two. You must be over 22.\n\nIf you are interested please message me on WhatsApp: +44 7700 900417\n\nHannah",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S077 interview check equipment",
+   "kind": "job offer",
+   "from": "Orla Finnerty <orla.finnerty@brightwater-careers.example>",
+   "to": "k.brandvold@gmail.com",
+   "subject": "Offer letter - Data Entry Clerk",
+   "preview": "Hi Kai, Congratulations! The hiring team enjoyed your written interview and we are happy to offer you the Data Entry Cle",
+   "body": "Hi Kai,\n\nCongratulations! The hiring team enjoyed your written interview and we are happy to offer you the Data Entry Clerk position at 31.50 per hour, starting Monday.\n\nYour offer letter is attached. Please sign and return it with a copy of your ID.\n\nFor your home office you'll receive a cheque to deposit. Use it to buy your laptop and software from our approved vendor, then send me the receipt. Please deposit it the same day it arrives.\n\nWelcome to the team,\nOrla Finnerty\nPeople Operations",
+   "links": [],
+   "attachments": [
+    "Offer_Letter_Brandvold.pdf"
+   ]
+  },
+  {
+   "name": "S078 ad agency fake brand job",
+   "kind": "job offer",
+   "from": "Fabian Roche <f.roche@maisonverel-careers.com>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "Marketing Manager role at Maison Verel",
+   "preview": "Hi Leo, I look after recruitment for Maison Verel in northern Europe. We're expanding our paid social team and your work",
+   "body": "Hi Leo,\n\nI look after recruitment for Maison Verel in northern Europe. We're expanding our paid social team and your work with independent fashion labels stood out to me.\n\nThe role is remote, reports to the Head of Growth and pays between 78,000 and 95,000 EUR. I'd be glad to tell you more in a 20 minute call. You can pick a time below, just continue with the Facebook account you use for ads so I can see your work.\n\nPick a time\n\nBest wishes,\nFabian Roche\nTalent Partner",
+   "links": [
+    {
+     "href": "https://maisonverel-careers.com/schedule",
+     "text": "Pick a time"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S079 free piano",
+   "kind": "giveaway advance fee",
+   "from": "Prof. Agnes Loring <aloring@redmoorcollege.edu>",
+   "to": "s.nakashima@redmoorcollege.edu",
+   "subject": "Free baby grand piano",
+   "preview": "Dear Students, Staff and Faculty, One of our staff, Mrs. Teresa Vance, is downsizing and looking to give away her late h",
+   "body": "Dear Students, Staff and Faculty,\n\nOne of our staff, Mrs. Teresa Vance, is downsizing and looking to give away her late husband's piano to a loving home. The piano is a 2014 Yamaha baby grand size, used like new. You can write to her to indicate your interest on her private email teresavance.home@gmail.com to arrange an inspection and delivery with the moving company.\n\nKindly write Mrs. Vance from your private email.\n\nBest regards,\nAgnes Loring",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S080 alumni equipment",
+   "kind": "giveaway advance fee",
+   "from": "Marcus Ettinger <mettinger.alum@outlook.com>",
+   "to": "r.adeyemi@northfenn.edu",
+   "subject": "Alumni Equipment & Resource Allocation Opportunity",
+   "preview": "Greetings, I am a proud alumnus of Northfenn, class of 1989. As I am relocating overseas, I wish to pass on the followin",
+   "body": "Greetings,\n\nI am a proud alumnus of Northfenn, class of 1989. As I am relocating overseas, I wish to pass on the following items to current members of the university at no cost: MacBook Pro 2023, Canon camera with lenses, PlayStation 5, a violin, dental chair and a small telescope.\n\nReply with your first and second choice and a delivery address. You'd only need to cover the courier.\n\nFirst come first served.\n\nMarcus Ettinger",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S081 inheritance",
+   "kind": "advance fee",
+   "from": "Barr. Kwame Oduro <barr.oduro.chambers@consultant-mail.example>",
+   "to": "h.lindqvist@norravikskola.example",
+   "subject": "FROM THE DESK OF BARRISTER ODURO",
+   "preview": "Dear Friend, I am the personal attorney to late Mr. Lindqvist, a national of your country who worked with an oil servici",
+   "body": "Dear Friend,\n\nI am the personal attorney to late Mr. Lindqvist, a national of your country who worked with an oil servicing company. On the 21st of April 2019 my client, his wife and their only child were involved in a car accident and all lost their lives.\n\nHe left behind a deposit valued USD 9.7 million and the bank has asked me to present the next of kin or have the account confiscated. Since you bear the same last name, I seek your consent to present you as the next of kin. 50% for me and 50% for you.\n\nReply with your full names, age, telephone and occupation.\n\nBarr. Kwame Oduro",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S082 lottery donation",
+   "kind": "advance fee",
+   "from": "Mrs Rosalind Kerr <rosalindkerrfoundation@gmail.com>",
+   "to": "carolwhitmer1951@aol.com",
+   "subject": "Donation",
+   "preview": "You have been chosen for a donation of 1,200,000. Reply for more information.",
+   "body": "You have been chosen for a donation of 1,200,000. Reply for more information.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S083 grant small business",
+   "kind": "advance fee",
+   "from": "Small Firms Growth Fund <awards@smallfirmsgrowthfund.example>",
+   "to": "mdunmore@dunmoreplumbing.example",
+   "subject": "Your firm has been shortlisted for a 25,000 grant",
+   "preview": "Dear Business Owner, We are pleased to tell you that your business has been shortlisted for a non-repayable grant of 25,",
+   "body": "Dear Business Owner,\n\nWe are pleased to tell you that your business has been shortlisted for a non-repayable grant of 25,000 from the Small Firms Growth Fund. No repayment is needed and the money can be used for equipment, wages or marketing.\n\nTo release the award we need:\n1. A copy of the director's passport\n2. A recent bank statement\n3. A processing fee of 180, refunded with the first instalment\n\nAwards that are not taken up in 7 days are offered to the next applicant.\n\nAwards Team",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S084 wallet verify",
+   "kind": "crypto",
+   "from": "MetaMask Support <compliance@wallet-kycsync.io>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "Your wallet will be restricted on December 1",
+   "preview": "Dear user, Our system has shown that your wallet has not yet been verified. This verification can be done easily via the",
+   "body": "Dear user,\n\nOur system has shown that your wallet has not yet been verified. This verification can be done easily via the button below. Unverified accounts will be restricted on December 1, 2026.\n\nWe're sorry for any inconvenience we cause with this, but please note that our intention is to keep our customers safe and happy.\n\nVerify wallet",
+   "links": [
+    {
+     "href": "https://wallet-kycsync.io/verify",
+     "text": "Verify wallet"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S085 coinbase move to self custody",
+   "kind": "crypto",
+   "from": "Coinbase <no-reply@info-coinbase-wallet.com>",
+   "to": "k.brandvold@gmail.com",
+   "subject": "Migrate to Coinbase Wallet by April 1",
+   "preview": "Following a court ruling, customers have to manage their own wallets from April 1. Coinbase will continue as a registere",
+   "body": "Following a court ruling, customers have to manage their own wallets from April 1. Coinbase will continue as a registered broker, allowing purchases, but all assets must move to Coinbase Wallet.\n\nYour unique recovery phrase below is your Coinbase identity. Write it down and import it in the wallet app.\n\n[12 words shown here]\n\nThen transfer your balance.\n\nGet started",
+   "links": [
+    {
+     "href": "https://info-coinbase-wallet.com/start",
+     "text": "Get started"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S086 investment tip club",
+   "kind": "investment",
+   "from": "Aurelia Wealth Circle <vip@aureliawealthcircle.example>",
+   "to": "pstanhope@brackwaterjoinery.co.uk",
+   "subject": "Members made 41% last month. 12 places left",
+   "preview": "Pete, While most savers earned next to nothing last month, members of our circle followed three simple trades and made 4",
+   "body": "Pete,\n\nWhile most savers earned next to nothing last month, members of our circle followed three simple trades and made 41%.\n\nOur AI system reads the markets day and night and tells you exactly when to buy and sell. You start with only 250 and you can take out your profit whenever you like.\n\n\"I retired eleven years early.\" - Graham, 54\n\nThere are 12 places left at this level.\n\nReserve my place\n\nYour personal account manager will ring you within the hour.",
+   "links": [
+    {
+     "href": "https://aureliawealthcircle.example/join",
+     "text": "Reserve my place"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S087 airdrop claim",
+   "kind": "crypto",
+   "from": "Rewards <claim@tokenairlift.example>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "You have 2,140 unclaimed tokens",
+   "preview": "Snapshot complete. Your address qualifies for 2,140 tokens (about $1,870). The claim window closes in 36 hours. Connect",
+   "body": "Snapshot complete. Your address qualifies for 2,140 tokens (about $1,870).\n\nThe claim window closes in 36 hours. Connect your wallet and sign once to receive them.\n\nConnect wallet and claim",
+   "links": [
+    {
+     "href": "https://tokenairlift.example/claim",
+     "text": "Connect wallet and claim"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S088 webcam extortion",
+   "kind": "extortion",
+   "from": "marion.tesk@gmail.com <marion.tesk@gmail.com>",
+   "to": "marion.tesk@gmail.com",
+   "subject": "I have to share bad news with you",
+   "preview": "Hi there! I have to share bad news with you. Approximately few months ago I gained access to your devices, which you use",
+   "body": "Hi there!\n\nI have to share bad news with you. Approximately few months ago I gained access to your devices, which you use for internet browsing. After that, I have started tracking your internet activities. As you can see, this mail comes from your own account.\n\nI made a video of you while you were visiting adult websites. If you want me to delete it, transfer $1,290 in Bitcoin to my wallet. You have 50 hours from the moment you opened this message.\n\nDo not reply to this email. Do not try to contact the police. If I find that you shared this message with someone else, the video goes to all your contacts.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S089 photo of house extortion",
+   "kind": "extortion",
+   "from": "Dorin Vlasak <qrtzv77120@outlook.com>",
+   "to": "carolwhitmer1951@aol.com",
+   "subject": "Carol Whitmer",
+   "preview": "Carol, I know calling or visiting your street would be an easy way to reach you if you don't act. Read the letter in the",
+   "body": "Carol, I know calling or visiting your street would be an easy way to reach you if you don't act. Read the letter in the PDF before you do anything else. You have one day.",
+   "links": [],
+   "attachments": [
+    "Carol_Whitmer.pdf"
+   ]
+  },
+  {
+   "name": "S090 purchase order archive",
+   "kind": "malicious attachment",
+   "from": "Purchasing Dept <purchasing@velmoraindustrial.com>",
+   "to": "sales@pellworthmachine.com",
+   "subject": "RFQ 60-2291 / urgent quotation",
+   "preview": "Good day, Kindly find attached our RFQ with drawings and quantities. Please quote your best price and delivery time, CIF",
+   "body": "Good day,\n\nKindly find attached our RFQ with drawings and quantities. Please quote your best price and delivery time, CIF Constanta port.\n\nWe need your offer before the close of business tomorrow as our client is waiting.\n\nWaiting for your swift response.\n\nBest regards,\nIonela Drăgan\nPurchasing Dept\nVelmora Industrial SRL",
+   "links": [],
+   "attachments": [
+    "RFQ_60-2291_drawings.rar"
+   ]
+  },
+  {
+   "name": "S091 proof of payment archive",
+   "kind": "malicious attachment",
+   "from": "Finance <finance@orlensk-trading.example>",
+   "to": "accounts@brackwaterjoinery.co.uk",
+   "subject": "Payment copy",
+   "preview": "Dear Sir, As instructed by our mutual customer we made the payment to your account today. See attached swift copy and co",
+   "body": "Dear Sir,\n\nAs instructed by our mutual customer we made the payment to your account today. See attached swift copy and confirm bank details before funds is released.\n\nRegards\nFinance",
+   "links": [],
+   "attachments": [
+    "SWIFT_COPY_pdf.zip"
+   ]
+  },
+  {
+   "name": "S092 resume hiring malware",
+   "kind": "malicious attachment",
+   "from": "Elliot Varga <elliot.varga.designs@gmail.com>",
+   "to": "hr@farrowtyndale.co.uk",
+   "subject": "Application for the office manager role",
+   "preview": "Dear hiring team, I'd like to apply for the office manager position. I have nine years of experience running a busy prac",
+   "body": "Dear hiring team,\n\nI'd like to apply for the office manager position. I have nine years of experience running a busy practice of 40 people, including facilities, suppliers and payroll.\n\nMy CV and references are on my website, as the file was too large to attach. Please open it on a computer, the page doesn't work well on phones:\n\nelliotvarga-portfolio.com\n\nI'm free for an interview any day next week.\n\nKind regards,\nElliot Varga",
+   "links": [
+    {
+     "href": "https://elliotvarga-portfolio.com",
+     "text": "elliotvarga-portfolio.com"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S093 party invitation rmm",
+   "kind": "party invitation",
+   "from": "Sheila Donnegan <sheiladonnegan@comcast.net>",
+   "to": "carolwhitmer1951@aol.com",
+   "subject": "You're invited!",
+   "preview": "Sheila Donnegan has sent you an invitation You're Invited to a Special Get-Together! Open the invitation on your laptop",
+   "body": "Sheila Donnegan has sent you an invitation\n\nYou're Invited to a Special Get-Together!\n\nOpen the invitation on your laptop or PC to see the date, place and RSVP.\n\nView Invitation\n\nI hope you can make it!",
+   "links": [
+    {
+     "href": "https://evite-celebrate.com/i/8812",
+     "text": "View Invitation"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S094 dinner party university",
+   "kind": "party invitation",
+   "from": "r.adeyemi@northfenn.edu <r.adeyemi@northfenn.edu>",
+   "to": "k.brandvold@northfenn.edu",
+   "subject": "Dinner Party",
+   "preview": "You have been invited to a Dinner Party. Sign in with your email to see who else is coming and RSVP. OPEN INVITE",
+   "body": "You have been invited to a Dinner Party. Sign in with your email to see who else is coming and RSVP.\n\nOPEN INVITE",
+   "links": [
+    {
+     "href": "https://cardinvite-rsvp.com/dinner",
+     "text": "OPEN INVITE"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S095 meta copyright page",
+   "kind": "social media credential",
+   "from": "Page Compliance <case-1884023@meta-pagecompliance.com>",
+   "to": "info@tollgatepottery.com",
+   "subject": "Your Page is scheduled for permanent deletion",
+   "preview": "Your Facebook Page \"Tollgate Pottery\" is scheduled for permanent deletion because of a post that violated our trademark",
+   "body": "Your Facebook Page \"Tollgate Pottery\" is scheduled for permanent deletion because of a post that violated our trademark rights.\n\nWe reached this decision after a careful review. If you believe it was a misunderstanding, you can file a complaint asking for your Page to be restored before it's taken down.\n\nRequest a review\n\nIf we don't hear from you within 24 hours the decision can't be changed.\n\nMeta Business Support",
+   "links": [
+    {
+     "href": "https://meta-pagecompliance.com/appeal/1884023",
+     "text": "Request a review"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S096 brand sponsorship youtube",
+   "kind": "social media malware",
+   "from": "Nadia Petrossian <nadia@lumacraft-partners.example>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "Paid collaboration with Lumacraft",
+   "preview": "Hi Leo, I manage creator partnerships at Lumacraft, we make a video editor for small studios. We like your channel and w",
+   "body": "Hi Leo,\n\nI manage creator partnerships at Lumacraft, we make a video editor for small studios. We like your channel and would like to sponsor one 60 second mention in January.\n\nOur budget for a channel of your size is 1,400 to 1,900 USD, half up front. The campaign brief and the trial version you'd be showing are on the page below, the password is luma2026.\n\nCampaign brief\n\nIf you send me your rates I can have a contract ready this week.\n\nNadia Petrossian\nCreator Partnerships",
+   "links": [
+    {
+     "href": "https://lumacraft-partners.example/brief",
+     "text": "Campaign brief"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S097 hotel booking card check",
+   "kind": "travel",
+   "from": "Hotel Aldermere Reservations <reservations@aldermere-guestdesk.com>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "Your stay on 12 December: please confirm your card",
+   "preview": "Dear Gwen Hartopp, We're looking forward to welcoming you on 12 December for 2 nights. The card you used for booking BK5",
+   "body": "Dear Gwen Hartopp,\n\nWe're looking forward to welcoming you on 12 December for 2 nights.\n\nThe card you used for booking BK55812 couldn't be verified by our system. To keep the room, please confirm your card within 12 hours. A temporary hold of the full amount (214.00 GBP) will be made and released at once.\n\nConfirm card\n\nWith kind regards,\nReservations\nHotel Aldermere",
+   "links": [
+    {
+     "href": "https://aldermere-guestdesk.com/confirm/BK55812",
+     "text": "Confirm card"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S098 hotelier guest complaint",
+   "kind": "travel",
+   "from": "Guest Relations <guest-review@extranet-staydesk.com>",
+   "to": "office@seacombeguesthouse.example",
+   "subject": "Guest complaint about room 4 - reply needed",
+   "preview": "Dear partner, A guest who stayed with you last week reported insects in the bed and has asked us for a full refund. Phot",
+   "body": "Dear partner,\n\nA guest who stayed with you last week reported insects in the bed and has asked us for a full refund. Photos and a doctor's note are included.\n\nSee complaint and photos\n\nPlease give your side within 24 hours, otherwise the refund will be taken from your next payout. You may be asked to complete a short check on your computer to prove that you're not a robot. Follow the steps shown.\n\nGuest Relations",
+   "links": [
+    {
+     "href": "https://extranet-staydesk.com/complaint/70331",
+     "text": "See complaint and photos"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "S099 wrong person friendly",
+   "kind": "romance or chat",
+   "from": "Vivian Leung <vivian.leung.sg@outlook.com>",
+   "to": "pstanhope@brackwaterjoinery.co.uk",
+   "subject": "Saturday",
+   "preview": "Hi David, it was lovely to see you at Karen's gallery opening. Are we still on for golf on Saturday? I booked the 9:30 s",
+   "body": "Hi David, it was lovely to see you at Karen's gallery opening. Are we still on for golf on Saturday? I booked the 9:30 slot. Let me know if you need a lift.\n\nVivian",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "S100 funds recovery",
+   "kind": "recovery scam",
+   "from": "Asset Recovery Desk <claims@lostfunds-recoverydesk.org>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "We have located 6,418 belonging to you",
+   "preview": "Dear Ben Hurst, Your name was found on a list of people who lost money to an online trading platform that was shut down",
+   "body": "Dear Ben Hurst,\n\nYour name was found on a list of people who lost money to an online trading platform that was shut down this year. The sum of 6,418 has been traced to you and can be paid back.\n\nOur service is free until the money is released. The only cost is a court stamp of 95.\n\nReply with your phone number and an officer will call.\n\nAsset Recovery Desk",
+   "links": [],
+   "attachments": []
+  }
+ ],
+ "legit": [
+  {
+   "name": "H001 parish newsletter",
+   "kind": "newsletter",
+   "from": "St Aldhelm's Parish Office <office@staldhelms-parish.example>",
+   "to": "eileenpruett48@btinternet.com",
+   "subject": "Parish news, second Sunday of Advent",
+   "preview": "Dear all, This Sunday's service is at 10.30 with coffee afterwards in the hall. The carol service is on the 20th at 6pm",
+   "body": "Dear all,\n\nThis Sunday's service is at 10.30 with coffee afterwards in the hall. The carol service is on the 20th at 6pm and we still need four people to hand out candles.\n\nThe reading rota for January is on the website: Reading rota\n\nJoan is home from hospital and says thank you for the cards.\n\nWith every blessing,\nParish Office",
+   "links": [
+    {
+     "href": "https://staldhelms-parish.example/rota",
+     "text": "Reading rota"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H002 seed company newsletter",
+   "kind": "newsletter",
+   "from": "Hollin Bank Seeds <news@hollinbankseeds.com>",
+   "to": "m.tesk@ardenwoodlettings.example",
+   "subject": "What to sow in January (yes, really)",
+   "preview": "It's cold, it's dark, and the sweet peas want to get started. This month we're sowing sweet peas, chillies and early lee",
+   "body": "It's cold, it's dark, and the sweet peas want to get started.\n\nThis month we're sowing sweet peas, chillies and early leeks under cover. Our head gardener explains how to keep seedlings from going leggy on a windowsill.\n\nShop January seeds\n\n10% off everything for the kitchen garden until 6 January, no code needed.\n\nYou're getting this because you ordered from us. Unsubscribe",
+   "links": [
+    {
+     "href": "https://hollinbankseeds.com/january",
+     "text": "Shop January seeds"
+    },
+    {
+     "href": "https://hollinbankseeds.com/unsubscribe",
+     "text": "Unsubscribe"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H003 online shop receipt mugs",
+   "kind": "receipt",
+   "from": "Tollgate Pottery <info@tollgatepottery.com>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "Order 1187 confirmed",
+   "preview": "Hi Gwen, Thanks for your order! We've received your payment of 46.50. 2 x Mug, oatmeal glaze - 36.00 Postage - 10.50 We",
+   "body": "Hi Gwen,\n\nThanks for your order! We've received your payment of 46.50.\n\n2 x Mug, oatmeal glaze - 36.00\nPostage - 10.50\n\nWe pack on Tuesdays and Fridays, so yours goes out this Friday. If anything arrives chipped just send me a photo and I'll replace it.\n\nLotte\nTollgate Pottery",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H004 cafe card receipt",
+   "kind": "receipt",
+   "from": "Larder & Rye <receipts@tillroll-receipts.com>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "Your receipt from Larder & Rye, 8.40",
+   "preview": "Larder & Rye 27 November 2026, 08:14 Flat white 3.60 Bacon roll 4.80 Total 8.40 Card ending 2210 View receipt Was this n",
+   "body": "Larder & Rye\n27 November 2026, 08:14\n\nFlat white 3.60\nBacon roll 4.80\nTotal 8.40\nCard ending 2210\n\nView receipt\n\nWas this not you? Reply to this message and the shop will look into it.",
+   "links": [
+    {
+     "href": "https://tillroll-receipts.com/r/5dk29",
+     "text": "View receipt"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H005 rota change colleague",
+   "kind": "colleague",
+   "from": "Nina Farrugia <n.farrugia@stbridesprimary.example>",
+   "to": "office@stbridesprimary.example",
+   "subject": "swap Thursday duty?",
+   "preview": "Hi Pam, can you swap me with Dev for playground duty on Thursday? He's ok with it. I've got the dentist at 12.15 and won",
+   "body": "Hi Pam, can you swap me with Dev for playground duty on Thursday? He's ok with it. I've got the dentist at 12.15 and won't be back in time.\n\nta\nNina",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H006 minutes from meeting",
+   "kind": "colleague",
+   "from": "Aidan Creagh <aidan.creagh@farrowtyndale.co.uk>",
+   "to": "hr@farrowtyndale.co.uk",
+   "subject": "Minutes, practice meeting 1 December",
+   "preview": "All, Minutes attached. Actions in bold. The two that are overdue are mine, sorry, I'll finish the archive move by Friday",
+   "body": "All,\n\nMinutes attached. Actions in bold. The two that are overdue are mine, sorry, I'll finish the archive move by Friday.\n\nNext meeting 5 January at 9.\n\nAidan",
+   "links": [],
+   "attachments": [
+    "Minutes_1_Dec.docx"
+   ]
+  },
+  {
+   "name": "H007 mum photo",
+   "kind": "family",
+   "from": "Janet Hurst <janethurst.home@btinternet.com>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "the dog",
+   "preview": "Look at the state of him!! He got in the pond again. Dad says are you coming up on the 23rd or the 24th because he needs",
+   "body": "Look at the state of him!! He got in the pond again. Dad says are you coming up on the 23rd or the 24th because he needs to know about the turkey\n\nlove mum x",
+   "links": [],
+   "attachments": [
+    "IMG_4471.jpg"
+   ]
+  },
+  {
+   "name": "H008 brother flight details",
+   "kind": "family",
+   "from": "Erik Brandvold <erik.brandvold@gmail.com>",
+   "to": "k.brandvold@gmail.com",
+   "subject": "Re: Re: Christmas",
+   "preview": "Landing 16:40 on the 22nd, terminal 2. Don't bother picking me up if the roads are bad, I'll take the train to yours and",
+   "body": "Landing 16:40 on the 22nd, terminal 2. Don't bother picking me up if the roads are bad, I'll take the train to yours and walk.\n\nI'm bringing cheese. Too much cheese.\n\nE",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H009 running club",
+   "kind": "club",
+   "from": "Castlemoor Harriers <secretary@castlemoorharriers.org.uk>",
+   "to": "tomasz.wierz@castlemoorhousing.org.uk",
+   "subject": "Thursday run moved to the leisure centre",
+   "preview": "Evening all, The canal path is flooded so Thursday's run starts from the leisure centre car park at 6.45. Bring a head t",
+   "body": "Evening all,\n\nThe canal path is flooded so Thursday's run starts from the leisure centre car park at 6.45. Bring a head torch.\n\nSubs for 2027 are due in January, 38 for the year. No need to do anything now, Priya will send the details separately.\n\nSee you Thursday\nMick",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H010 choir rehearsals",
+   "kind": "club",
+   "from": "Vera Stoddart <vera.stoddart@outlook.com>",
+   "to": "carolwhitmer1951@aol.com",
+   "subject": "Altos, please look at page 14",
+   "preview": "Ladies, We were flat on page 14 last night, and I say that with love. Please go over it before Tuesday, slowly, with the",
+   "body": "Ladies,\n\nWe were flat on page 14 last night, and I say that with love. Please go over it before Tuesday, slowly, with the piano if you have one.\n\nBlack skirts or trousers for the concert, not navy.\n\nVera",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H011 parcel dispatched small shop",
+   "kind": "shipping news",
+   "from": "Bramblewick Yarns <orders@bramblewickyarns.co.uk>",
+   "to": "m.tesk@ardenwoodlettings.example",
+   "subject": "Your yarn is on its way",
+   "preview": "Hello Marion, Order BY-3316 left us this afternoon. It should be with you in 2 to 3 working days. Track your order Patte",
+   "body": "Hello Marion,\n\nOrder BY-3316 left us this afternoon. It should be with you in 2 to 3 working days.\n\nTrack your order\n\nPattern queries are welcome, we like a challenge.\n\nBramblewick Yarns",
+   "links": [
+    {
+     "href": "https://bramblewickyarns.co.uk/orders/BY-3316",
+     "text": "Track your order"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H012 delivery slot groceries",
+   "kind": "shipping news",
+   "from": "Fieldgate Box Scheme <deliveries@fieldgatebox.example>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "Your veg box comes on Wednesday between 7 and 10",
+   "preview": "Your next box arrives on Wednesday between 7 and 10. In it this week: leeks, celeriac, red cabbage, carrots, kale, apple",
+   "body": "Your next box arrives on Wednesday between 7 and 10.\n\nIn it this week: leeks, celeriac, red cabbage, carrots, kale, apples (Kidd's Orange Red) and eggs.\n\nChanges can be made until midnight on Monday. Please leave the old box out.\n\nFieldgate",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H013 dentist reminder",
+   "kind": "calendar",
+   "from": "Quarrybank Dental <reception@quarrybankdental.co.uk>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "Reminder: appointment 9 December, 14:20",
+   "preview": "Dear Ben, This is a reminder of your check-up with Dr Sabet on Wednesday 9 December at 14:20. If you can't come, please",
+   "body": "Dear Ben,\n\nThis is a reminder of your check-up with Dr Sabet on Wednesday 9 December at 14:20.\n\nIf you can't come, please ring us on 020 7946 0337 at least 24 hours before, otherwise we may have to charge for the missed appointment.\n\nQuarrybank Dental",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H014 meeting invite",
+   "kind": "calendar",
+   "from": "Philippa Rhodes-Marr <p.rhodesmarr@farrowtyndale.co.uk>",
+   "to": "aidan.creagh@farrowtyndale.co.uk",
+   "subject": "Invitation: budget 2027, Mon 7 Dec 11:00",
+   "preview": "Budget 2027, first pass Monday 7 December, 11:00 to 11:45 Small meeting room Bring last year's figures if you have them.",
+   "body": "Budget 2027, first pass\nMonday 7 December, 11:00 to 11:45\nSmall meeting room\n\nBring last year's figures if you have them. We won't decide anything, I only want to see where we are.",
+   "links": [],
+   "attachments": [
+    "invite.ics"
+   ]
+  },
+  {
+   "name": "H015 school trip letter",
+   "kind": "school",
+   "from": "St Bride's Primary <office@stbridesprimary.example>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "Year 4 museum trip, 14 January",
+   "preview": "Dear parents and carers, Year 4 will visit the transport museum on Thursday 14 January. The coach leaves at 9.15 and is",
+   "body": "Dear parents and carers,\n\nYear 4 will visit the transport museum on Thursday 14 January. The coach leaves at 9.15 and is back by 3.\n\nPlease return the consent form by Friday. Children need a packed lunch with no nuts. Uniform and sensible shoes.\n\nThe trip costs 9.50, which can be paid at the office in cash or through your usual school account.\n\nMrs P. Dunnock\nSchool Office",
+   "links": [],
+   "attachments": [
+    "Consent_form_Y4.pdf"
+   ]
+  },
+  {
+   "name": "H016 library loan due",
+   "kind": "library",
+   "from": "Redmoor College Library <library@redmoorcollege.edu>",
+   "to": "s.nakashima@redmoorcollege.edu",
+   "subject": "Items due in 3 days",
+   "preview": "The following items are due in 3 days: Rivers and Floodplains, 2nd ed. Field Methods in Geomorphology You can renew at t",
+   "body": "The following items are due in 3 days:\n\nRivers and Floodplains, 2nd ed.\nField Methods in Geomorphology\n\nYou can renew at the desk, at the kiosk, or in your library account. Items requested by another reader can't be renewed.\n\nRedmoor College Library",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H017 seminar announcement",
+   "kind": "university",
+   "from": "Earth Sciences Seminars <es-seminars@redmoorcollege.edu>",
+   "to": "s.nakashima@redmoorcollege.edu",
+   "subject": "Seminar Wed 13:00: glacial lake outbursts",
+   "preview": "Speaker: Dr Tove Halvorsen Title: What the varves say about sudden drainage Room: Whitlam 2.04, or by video (link in the",
+   "body": "Speaker: Dr Tove Halvorsen\nTitle: What the varves say about sudden drainage\nRoom: Whitlam 2.04, or by video (link in the department calendar)\n\nSandwiches from 12:45. Please let Bea know by Tuesday if you'd like to meet the speaker in the afternoon.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H018 software release notes",
+   "kind": "newsletter",
+   "from": "Plainfold <hello@plainfold-notes.com>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "Plainfold 4.2: folders inside folders, at last",
+   "preview": "You asked, a lot, and we finally did it. Folders can now hold other folders. We also fixed the bug that made search forg",
+   "body": "You asked, a lot, and we finally did it.\n\nFolders can now hold other folders. We also fixed the bug that made search forget accents, and exports are about twice as fast.\n\nEverything that's new\n\nThe update installs by itself the next time you restart.\n\nThe Plainfold crew",
+   "links": [
+    {
+     "href": "https://plainfold-notes.com/changelog",
+     "text": "Everything that's new"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H019 allotment society",
+   "kind": "club",
+   "from": "Clive Marchbanks <clive.marchbanks@btinternet.com>",
+   "to": "eileenpruett48@btinternet.com",
+   "subject": "WATER OFF from 1st Dec",
+   "preview": "Water will be turned off on the site from 1st December until March as usual. PLEASE empty your hoses. Someone has left t",
+   "body": "Water will be turned off on the site from 1st December until March as usual. PLEASE empty your hoses.\n\nSomeone has left the bottom gate open twice this week. We had a deer in.\n\nClive\nSite sec.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H020 book club",
+   "kind": "club",
+   "from": "Wendy Aldous <wendyaldous@gmail.com>",
+   "to": "marion.tesk@gmail.com",
+   "subject": "January book",
+   "preview": "We went for the short one in the end! 180 pages so no excuses. Mine on the 12th, 7.30. Marion could you bring the lemon",
+   "body": "We went for the short one in the end! 180 pages so no excuses. Mine on the 12th, 7.30. Marion could you bring the lemon thing again\n\nW",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H021 plumber quote",
+   "kind": "small firm",
+   "from": "Mick Dunmore <mdunmore@dunmoreplumbing.example>",
+   "to": "marion.tesk@gmail.com",
+   "subject": "quote for bathroom",
+   "preview": "Hi Marion, quote attached as promised. Thats with the thermostatic valve, take 85 off if you go for the basic one. I cou",
+   "body": "Hi Marion, quote attached as promised. Thats with the thermostatic valve, take 85 off if you go for the basic one. I could start the week of the 11th Jan. No deposit needed just let me know.\n\nMick",
+   "links": [],
+   "attachments": [
+    "quote_tesk_bathroom.pdf"
+   ]
+  },
+  {
+   "name": "H022 vet reminder",
+   "kind": "small firm",
+   "from": "Lyndale Vets <d.ferrante@lyndalevets.example>",
+   "to": "carolwhitmer1951@aol.com",
+   "subject": "Biscuit is due a booster",
+   "preview": "Hi Carol, Biscuit's yearly booster and check-up is due this month. Give us a ring on (406) 555-0188 or pop in to book. H",
+   "body": "Hi Carol,\n\nBiscuit's yearly booster and check-up is due this month. Give us a ring on (406) 555-0188 or pop in to book.\n\nHe was a little heavy last time, so we'll weigh him again. Sorry, Biscuit.\n\nDana and the team",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H023 museum newsletter",
+   "kind": "newsletter",
+   "from": "Castlemoor Museum <news@email.castlemoormuseum.org>",
+   "to": "tomasz.wierz@castlemoorhousing.org.uk",
+   "subject": "Late opening, free talks and a very old boat",
+   "preview": "This month at the museum The Moor Boat goes on show after eleven years in a tank. Hear how it was kept from falling apar",
+   "body": "This month at the museum\n\nThe Moor Boat goes on show after eleven years in a tank. Hear how it was kept from falling apart, from the people who did it.\n\nThursday 10 December, 6pm to 9pm, free.\n\nBook a free place\n\nYou're on our mailing list because you visited us in 2025. Change your settings or leave the list at any time.",
+   "links": [
+    {
+     "href": "https://email.castlemoormuseum.org/c/9912",
+     "text": "Book a free place"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H024 survey after stay",
+   "kind": "feedback",
+   "from": "Seacombe Guest House <office@seacombeguesthouse.example>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "How was your stay?",
+   "preview": "Dear Ben, Thank you for staying with us last weekend. If there's anything we could've done better, we'd honestly like to",
+   "body": "Dear Ben,\n\nThank you for staying with us last weekend. If there's anything we could've done better, we'd honestly like to know. Just reply, it comes straight to me.\n\nYou left a grey scarf in room 4. I can post it if you like.\n\nBest wishes,\nRuth",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H025 train booking small operator",
+   "kind": "travel",
+   "from": "Heathervale Railway <bookings@heathervalerailway.org>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "Booking confirmed: Mince Pie Special, 19 December",
+   "preview": "Your booking is confirmed. Mince Pie Special Saturday 19 December, 13:15 2 adults, 1 child Total paid: 68.00 Reference:",
+   "body": "Your booking is confirmed.\n\nMince Pie Special\nSaturday 19 December, 13:15\n2 adults, 1 child\nTotal paid: 68.00\nReference: HV20931\n\nYour tickets are attached. You can show them on your phone. Please be on the platform ten minutes early.",
+   "links": [],
+   "attachments": [
+    "Tickets_HV20931.pdf"
+   ]
+  },
+  {
+   "name": "H026 union bulletin",
+   "kind": "newsletter",
+   "from": "Northfenn Staff Union <bulletin@nfstaffunion.org>",
+   "to": "r.adeyemi@northfenn.edu",
+   "subject": "Pay talks: where we stand",
+   "preview": "Colleagues, We met management for the third time yesterday. They moved from 2.1% to 2.6% and wouldn't discuss workload.",
+   "body": "Colleagues,\n\nWe met management for the third time yesterday. They moved from 2.1% to 2.6% and wouldn't discuss workload. We'll meet again on 14 December.\n\nThere'll be an open meeting in the Union Hall on Tuesday at 12.30. All members welcome, and bring someone who isn't one yet.\n\nIn solidarity,\nThe branch committee",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H027 photo prints ready",
+   "kind": "shop",
+   "from": "Ferris Photo <prints@ferrisphoto.co.uk>",
+   "to": "marion.tesk@gmail.com",
+   "subject": "Your prints are ready to collect",
+   "preview": "Hello, Job 4418 (24 prints, 6x4, matt) is ready to collect from the shop. We're open 9 to 5.30, closed Sunday and Monday",
+   "body": "Hello,\n\nJob 4418 (24 prints, 6x4, matt) is ready to collect from the shop.\n\nWe're open 9 to 5.30, closed Sunday and Monday. Paid in full, nothing more to pay.\n\nFerris Photo",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H028 neighbour bins",
+   "kind": "everyday",
+   "from": "Paul Tennick <paul.tennick@outlook.com>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "Bins",
+   "preview": "Hi Gwen, bins are Wednesday this week not Tuesday because of the holiday. I'll put yours out as you're away. Paul at 14",
+   "body": "Hi Gwen, bins are Wednesday this week not Tuesday because of the holiday. I'll put yours out as you're away.\n\nPaul at 14",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H029 handover notes",
+   "kind": "colleague",
+   "from": "Doug Carver <dcarver@pellworthmachine.com>",
+   "to": "sales@pellworthmachine.com",
+   "subject": "Handover while I'm off",
+   "preview": "Off from tomorrow, back Monday the 14th. - Velox drawings: waiting on Rev C, chase Friday - The Haas is down until the s",
+   "body": "Off from tomorrow, back Monday the 14th.\n\n- Velox drawings: waiting on Rev C, chase Friday\n- The Haas is down until the spindle arrives, don't promise anything on it\n- Suzanne has the key to the tool crib\n\nIf it's really on fire call my cell. If it's only smoking, call Rick.\n\nDoug",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H030 job rejection",
+   "kind": "job",
+   "from": "Brightwater Careers <people@brightwatergroup.example>",
+   "to": "k.brandvold@gmail.com",
+   "subject": "Your application",
+   "preview": "Dear Kai, Thank you for coming to meet us last week. We've decided to offer the job to another candidate, who had more l",
+   "body": "Dear Kai,\n\nThank you for coming to meet us last week. We've decided to offer the job to another candidate, who had more laboratory experience.\n\nIt was a close decision and we enjoyed talking to you. We'd be glad to hear from you again if a similar position comes up.\n\nBest wishes,\nOrla Kinsale",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H031 gym timetable",
+   "kind": "everyday",
+   "from": "Pulse Leisure <members@pulse-leisure.co.uk>",
+   "to": "tomasz.wierz@castlemoorhousing.org.uk",
+   "subject": "Christmas opening hours",
+   "preview": "Opening hours over Christmas 24 December: 6am to 2pm 25 and 26 December: closed 27 to 30 December: 8am to 6pm 31 Decembe",
+   "body": "Opening hours over Christmas\n\n24 December: 6am to 2pm\n25 and 26 December: closed\n27 to 30 December: 8am to 6pm\n31 December: 8am to 2pm\n1 January: closed\n\nClasses run on a reduced timetable. See class timetable",
+   "links": [
+    {
+     "href": "https://pulse-leisure.co.uk/xmas",
+     "text": "See class timetable"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H032 gift idea sister",
+   "kind": "family",
+   "from": "Freja Lindqvist <freja.lindqvist@gmail.com>",
+   "to": "h.lindqvist@norravikskola.example",
+   "subject": "present for pappa",
+   "preview": "what do you think of this one? split it three ways with Nils? he hinted about it all summer",
+   "body": "what do you think of this one? split it three ways with Nils? he hinted about it all summer",
+   "links": [
+    {
+     "href": "https://hollinbankseeds.com/gifts/trowel-set",
+     "text": "this one"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H033 blog digest",
+   "kind": "newsletter",
+   "from": "Slow Bread Club <digest@slowbreadpost.com>",
+   "to": "marion.tesk@gmail.com",
+   "subject": "Digest: rye starters and one spectacular failure",
+   "preview": "Three new posts this week Rye starters in cold kitchens Why I threw out my Dutch oven Reader photos, including one spect",
+   "body": "Three new posts this week\n\nRye starters in cold kitchens\nWhy I threw out my Dutch oven\nReader photos, including one spectacular failure\n\nRead it\n\nStop these emails",
+   "links": [
+    {
+     "href": "https://slowbreadpost.com/p/rye",
+     "text": "Read it"
+    },
+    {
+     "href": "https://slowbreadpost.com/off",
+     "text": "Stop these emails"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H034 charity thank you",
+   "kind": "charity",
+   "from": "Moorland Rescue Trust <thankyou@moorlandrescuetrust.org.uk>",
+   "to": "eileenpruett48@btinternet.com",
+   "subject": "Thank you, Eileen",
+   "preview": "Dear Eileen, Thank you for your gift of 15.00 in memory of Arthur. It pays for a full first aid pack for one of our volu",
+   "body": "Dear Eileen,\n\nThank you for your gift of 15.00 in memory of Arthur. It pays for a full first aid pack for one of our volunteers.\n\nIn November the team was called out nineteen times, twice in the snow. Everyone came home.\n\nWith thanks,\nIshbel Croall\nMoorland Rescue Trust",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H035 supplier price list",
+   "kind": "small firm",
+   "from": "Fenwick Timber <sales@fenwicktimber.co.uk>",
+   "to": "pstanhope@brackwaterjoinery.co.uk",
+   "subject": "Price list from 1 January",
+   "preview": "Morning Pete, New price list attached. Oak is up about 4%, redwood is the same and birch ply has come down a bit for onc",
+   "body": "Morning Pete,\n\nNew price list attached. Oak is up about 4%, redwood is the same and birch ply has come down a bit for once.\n\nOrders placed before Christmas go at the old price even if we deliver in January.\n\nRegards\nCarol",
+   "links": [],
+   "attachments": [
+    "Fenwick_price_list_Jan27.pdf"
+   ]
+  },
+  {
+   "name": "H036 landlord inspection",
+   "kind": "everyday",
+   "from": "Ardenwood Lettings <m.tesk@ardenwoodlettings.example>",
+   "to": "k.brandvold@gmail.com",
+   "subject": "Inspection visit on 8 December",
+   "preview": "Hello Kai, I'd like to come round for the six-monthly inspection on Tuesday 8 December at about 5pm. It takes ten minute",
+   "body": "Hello Kai,\n\nI'd like to come round for the six-monthly inspection on Tuesday 8 December at about 5pm. It takes ten minutes. If the date doesn't suit you, tell me one that does.\n\nIs the kitchen tap still dripping?\n\nMarion\nArdenwood Lettings",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H037 conference call for papers",
+   "kind": "university",
+   "from": "RiverSci 2027 <programme@riversci2027.org>",
+   "to": "s.nakashima@redmoorcollege.edu",
+   "subject": "Abstract deadline extended to 15 January",
+   "preview": "Dear colleague, The deadline for abstracts for RiverSci 2027 (Utrecht, 14 to 17 June) has been extended to 15 January. T",
+   "body": "Dear colleague,\n\nThe deadline for abstracts for RiverSci 2027 (Utrecht, 14 to 17 June) has been extended to 15 January.\n\nTalks are 12 minutes plus questions. There are 20 travel grants for early career researchers.\n\nSubmit an abstract\n\nOn behalf of the programme committee,\nWouter Blom",
+   "links": [
+    {
+     "href": "https://riversci2027.org/abstracts",
+     "text": "Submit an abstract"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H038 game night",
+   "kind": "everyday",
+   "from": "Leo Castellan <leo.castellan.media@gmail.com>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "friday",
+   "preview": "you in? mine at 8, Sam's bringing the long one so eat first",
+   "body": "you in? mine at 8, Sam's bringing the long one so eat first",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H039 weather closure",
+   "kind": "school",
+   "from": "Norravik Skola <info@norravikskola.example>",
+   "to": "h.lindqvist@norravikskola.example",
+   "subject": "School closed tomorrow, storm warning",
+   "preview": "Because of the storm warning the school is closed tomorrow, Thursday. Teaching continues on Friday as normal. Staff who",
+   "body": "Because of the storm warning the school is closed tomorrow, Thursday. Teaching continues on Friday as normal.\n\nStaff who can work from home do so. The boiler man still comes at 10 and Anders will let him in.\n\nThe head's office",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H040 podcast host thanks",
+   "kind": "colleague",
+   "from": "Saskia Vroom <saskia@longwayround.audio>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "that was fun",
+   "preview": "Thanks for today Leo! Here's the rough cut if you want to hear yourself saying \"basically\" thirty one times. I'll take m",
+   "body": "Thanks for today Leo! Here's the rough cut if you want to hear yourself saying \"basically\" thirty one times. I'll take most of them out.\n\nOut on the 15th.\n\nS",
+   "links": [
+    {
+     "href": "https://longwayround.audio/raw/leo",
+     "text": "rough cut"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H041 magazine card declined",
+   "kind": "payment failed",
+   "from": "Longreed Magazine <subscriptions@longreed-magazine.com>",
+   "to": "m.tesk@ardenwoodlettings.example",
+   "subject": "Your payment didn't go through",
+   "preview": "Hello Marion, We tried to take 6.50 for your December issue but your bank said no. It's usually an expired card. Update",
+   "body": "Hello Marion,\n\nWe tried to take 6.50 for your December issue but your bank said no. It's usually an expired card.\n\nUpdate your card\n\nWe'll try again on Friday. Your subscription carries on in the meantime, and if you'd rather stop, you can do that on the same page.\n\nLongreed Magazine",
+   "links": [
+    {
+     "href": "https://longreed-magazine.com/account",
+     "text": "Update your card"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H042 gym direct debit bounced",
+   "kind": "payment failed",
+   "from": "Pulse Leisure Accounts <accounts@pulse-leisure.co.uk>",
+   "to": "tomasz.wierz@castlemoorhousing.org.uk",
+   "subject": "Direct Debit returned unpaid",
+   "preview": "Dear Tomasz, Your Direct Debit of 29.00 for December was returned by your bank. We'll ask for it again on 15 December, t",
+   "body": "Dear Tomasz,\n\nYour Direct Debit of 29.00 for December was returned by your bank. We'll ask for it again on 15 December, there's no fee.\n\nIf you've changed bank, please tell us at reception or by phone on 020 7946 0402. Please don't send bank details by email.\n\nAccounts\nPulse Leisure",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H043 web tool invoice failed",
+   "kind": "payment failed",
+   "from": "Plainfold Billing <billing@plainfold-notes.com>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "Payment failed for Plainfold Pro",
+   "preview": "Hi Leo, The 9.00 USD payment for Plainfold Pro failed today (card ending 8820, reason: insufficient funds). We'll retry",
+   "body": "Hi Leo,\n\nThe 9.00 USD payment for Plainfold Pro failed today (card ending 8820, reason: insufficient funds).\n\nWe'll retry in 3 days and again in 7. After that your account goes back to the free plan. Nothing is deleted.\n\nGo to billing",
+   "links": [
+    {
+     "href": "https://plainfold-notes.com/settings/billing",
+     "text": "Go to billing"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H044 charity standing gift lapsed",
+   "kind": "payment failed",
+   "from": "Moorland Rescue Trust <giving@moorlandrescuetrust.org.uk>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "Your monthly gift",
+   "preview": "Dear Gwen, Your monthly gift of 5.00 didn't reach us in October or November. Perhaps your card has expired or perhaps yo",
+   "body": "Dear Gwen,\n\nYour monthly gift of 5.00 didn't reach us in October or November. Perhaps your card has expired or perhaps you meant to stop, and either is quite all right.\n\nIf you'd like to go on, call Ishbel on 020 7946 0719 or use the form in our autumn newsletter.\n\nThank you for four years of support.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H045 it desk password expiring",
+   "kind": "password expiring",
+   "from": "Castlemoor IT <ithelp@castlemoorhousing.org.uk>",
+   "to": "tomasz.wierz@castlemoorhousing.org.uk",
+   "subject": "Your password expires in 5 days",
+   "preview": "Hi Tomasz, Your network password expires in 5 days, on Tuesday 8 December. To change it, press Ctrl+Alt+Delete on your w",
+   "body": "Hi Tomasz,\n\nYour network password expires in 5 days, on Tuesday 8 December.\n\nTo change it, press Ctrl+Alt+Delete on your work laptop and choose Change a password. You need to be in the office or on the VPN. There's no link in this email on purpose.\n\nStuck? Ring us on extension 4400.\n\nCastlemoor IT",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H046 university password expiring",
+   "kind": "password expiring",
+   "from": "Northfenn Technology Services <noreply@northfenn.edu>",
+   "to": "r.adeyemi@northfenn.edu",
+   "subject": "Password expiration notice",
+   "preview": "The password for your NorthID radeyemi will expire on December 14, 2026. To change it, go to password.northfenn.edu, or",
+   "body": "The password for your NorthID radeyemi will expire on December 14, 2026.\n\nTo change it, go to password.northfenn.edu, or type the address in yourself. Passwords have to be at least 14 characters and can't be one of your last five.\n\nAfter it expires you can still change it, but you won't be able to use email or course pages until you do.\n\nTechnology Services, Dyer Hall 110",
+   "links": [
+    {
+     "href": "https://password.northfenn.edu",
+     "text": "password.northfenn.edu"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H047 small firm password reset outsourced it",
+   "kind": "password expiring",
+   "from": "Kettleby IT Support <support@kettleby-it.example>",
+   "to": "reception@quarrybankdental.co.uk",
+   "subject": "Password change for the reception PC",
+   "preview": "Hi both, The reception login hasn't been changed since May so I've set it to ask for a new one tomorrow morning when you",
+   "body": "Hi both,\n\nThe reception login hasn't been changed since May so I've set it to ask for a new one tomorrow morning when you switch on. Pick something with three words in it. Don't email it to me!\n\nIf the X-ray software complains afterwards, call me on 020 7946 0561.\n\nGareth\nKettleby IT",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H048 host mailbox full",
+   "kind": "mailbox full",
+   "from": "Anvilhost Support <notices@anvilhost.net>",
+   "to": "info@tollgatepottery.com",
+   "subject": "Mailbox info@tollgatepottery.com is 95% full",
+   "preview": "The mailbox info@tollgatepottery.com is using 4.75 GB of its 5 GB. When it's full, new messages will be returned to the",
+   "body": "The mailbox info@tollgatepottery.com is using 4.75 GB of its 5 GB.\n\nWhen it's full, new messages will be returned to the sender. You can make room by deleting old mail (don't forget Sent and Trash) or by moving to a larger plan in the control panel: my.anvilhost.net\n\nWe send this notice at 80%, 95% and 100%.\n\nAnvilhost Support\nCustomer no. 30418",
+   "links": [
+    {
+     "href": "https://my.anvilhost.net/mail",
+     "text": "my.anvilhost.net"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H049 college mailbox full",
+   "kind": "mailbox full",
+   "from": "IT Services <itservices@redmoorcollege.edu>",
+   "to": "s.nakashima@redmoorcollege.edu",
+   "subject": "You are close to your storage limit",
+   "preview": "Hello, Your college account is using 48.6 GB of 50 GB, counting email and files together. Most of it (31 GB) is in a fol",
+   "body": "Hello,\n\nYour college account is using 48.6 GB of 50 GB, counting email and files together. Most of it (31 GB) is in a folder called \"drone_raw_2023\".\n\nIf this is research data, we can move it to the research drive for you. Reply to this message or come to the help desk in the library.\n\nIT Services",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H050 school mailbox full plain",
+   "kind": "mailbox full",
+   "from": "Anders Lund <it@norravikskola.example>",
+   "to": "h.lindqvist@norravikskola.example",
+   "subject": "Your mailbox is full",
+   "preview": "Hi Hanna, the server says your mailbox is full and I can see mails to you are bouncing. Can you delete some of the big o",
+   "body": "Hi Hanna, the server says your mailbox is full and I can see mails to you are bouncing. Can you delete some of the big ones with photos from sports day? Otherwise I'll raise the limit on Monday when I'm in.\n\nAnders",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H051 customs fee parcel broker",
+   "kind": "parcel fee",
+   "from": "Norhaven Parcel <import@norhavenparcel.com>",
+   "to": "h.lindqvist@norravikskola.example",
+   "subject": "VAT to pay on your parcel from the UK",
+   "preview": "Your parcel from Bramblewick Yarns (UK) has reached our terminal. Goods value: 412 SEK VAT: 103 SEK Handling fee: 75 SEK",
+   "body": "Your parcel from Bramblewick Yarns (UK) has reached our terminal.\n\nGoods value: 412 SEK\nVAT: 103 SEK\nHandling fee: 75 SEK\nTotal: 178 SEK\n\nYou can pay at norhavenparcel.com/pay with the parcel number 6620 1183 7 and your postcode, in our app, or at the pick-up point when you collect it. We keep the parcel for 14 days.",
+   "links": [
+    {
+     "href": "https://norhavenparcel.com/pay",
+     "text": "norhavenparcel.com/pay"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H052 courier could not deliver",
+   "kind": "parcel fee",
+   "from": "Tarn Couriers <notify@tarncouriers.co.uk>",
+   "to": "pstanhope@brackwaterjoinery.co.uk",
+   "subject": "Sorry we missed you",
+   "preview": "We tried to deliver TC771203 from Fenwick Timber today at 11:52 but nobody was in. We'll try again tomorrow. If that's n",
+   "body": "We tried to deliver TC771203 from Fenwick Timber today at 11:52 but nobody was in.\n\nWe'll try again tomorrow. If that's no good, choose another day or have it left with a neighbour. There's no charge.\n\nChoose another day",
+   "links": [
+    {
+     "href": "https://tarncouriers.co.uk/r/TC771203",
+     "text": "Choose another day"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H053 yarn shop customs notice",
+   "kind": "parcel fee",
+   "from": "Bramblewick Yarns <orders@bramblewickyarns.co.uk>",
+   "to": "h.lindqvist@norravikskola.example",
+   "subject": "A note about import charges",
+   "preview": "Hej Hanna, Your order BY-3340 went out today. Because you're in Sweden the carrier will ask you to pay VAT and a small h",
+   "body": "Hej Hanna,\n\nYour order BY-3340 went out today. Because you're in Sweden the carrier will ask you to pay VAT and a small handling fee before they deliver. That's normal and the money goes to them, not to us.\n\nYou'll get a message from Norhaven Parcel in a few days. If the amount looks wrong, let me know and I'll send you a copy of the invoice.\n\nSally",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H054 accountant self assessment",
+   "kind": "tax",
+   "from": "Dilys Prosser <dilys@prosser-accounts.example>",
+   "to": "pstanhope@brackwaterjoinery.co.uk",
+   "subject": "Tax return, need your figures by the 18th",
+   "preview": "Hello Pete, I can't finish your return without the van mileage, the pension letter and the interest from the savings acc",
+   "body": "Hello Pete,\n\nI can't finish your return without the van mileage, the pension letter and the interest from the savings account. By the 18th please, I'm not working between Christmas and New Year and neither should you.\n\nYou're looking at roughly 4,100 to pay by 31 January. I'll give you the exact figure and how to pay HMRC directly when it's filed.\n\nDilys",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H055 town council tax bill",
+   "kind": "tax",
+   "from": "Castlemoor Borough Council <counciltax@castlemoor-council.example>",
+   "to": "tomasz.wierz@castlemoorhousing.org.uk",
+   "subject": "Your council tax account has a credit of 62.18",
+   "preview": "Dear Mr Wierz, After your change of band your council tax account is 62.18 in credit. You don't have to do anything. We'",
+   "body": "Dear Mr Wierz,\n\nAfter your change of band your council tax account is 62.18 in credit.\n\nYou don't have to do anything. We'll take it off your January instalment. If you'd rather have it paid back, ask for a refund form at the Civic Centre or by phone on 020 7946 0204.\n\nCouncil Tax Team",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H056 payroll tax form ready",
+   "kind": "tax",
+   "from": "Pellworth Machine Payroll <payroll@pellworthmachine.com>",
+   "to": "dcarver@pellworthmachine.com",
+   "subject": "W-2s will be mailed in January",
+   "preview": "All, W-2s for 2026 go out by mail before January 31. If you've moved, give Suzanne your new address on the green card in",
+   "body": "All,\n\nW-2s for 2026 go out by mail before January 31. If you've moved, give Suzanne your new address on the green card in the break room by December 18.\n\nWe won't send W-2s by email and we'll never ask for your social by email. If you get something like that, it's not from us.\n\nPayroll",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H057 tax refund from employer correction",
+   "kind": "tax",
+   "from": "Haldenbrook Payroll <payroll@haldenbrook.co.uk>",
+   "to": "j.okonjo@haldenbrook.co.uk",
+   "subject": "You've paid too much tax, refund in December pay",
+   "preview": "Hi Joy, HMRC sent us a corrected tax code for you this week. You've been overtaxed since September and will get about 21",
+   "body": "Hi Joy,\n\nHMRC sent us a corrected tax code for you this week. You've been overtaxed since September and will get about 212 back in your December pay. It happens automatically.\n\nThe new code is on your payslip. If it still looks wrong, you'd need to take it up with HMRC, we only apply what they send.\n\nRegards\nPayroll",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H058 shared folder surveyor",
+   "kind": "shared document",
+   "from": "Colin Rusbridge <c.rusbridge@rusbridgesurveying.co.uk>",
+   "to": "aidan.creagh@farrowtyndale.co.uk",
+   "subject": "Colin Rusbridge shared \"Site photos - Mill Lane\" with you",
+   "preview": "Here's the folder that Colin Rusbridge shared with you. Site photos - Mill Lane \"Aidan, these are the ones I mentioned o",
+   "body": "Here's the folder that Colin Rusbridge shared with you.\n\nSite photos - Mill Lane\n\n\"Aidan, these are the ones I mentioned on the phone. The wall is on the last six.\"\n\nThis link will work for anyone at farrowtyndale.co.uk.\n\nOpen",
+   "links": [
+    {
+     "href": "https://rusbridgesurveying-my.sharepoint.com/:f:/g/personal/crusbridge/EpT2photos",
+     "text": "Open"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H059 file transfer big files",
+   "kind": "shared document",
+   "from": "Parcelwing Transfers <noreply@parcelwing.example>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "saskia@longwayround.audio sent you some files",
+   "preview": "saskia@longwayround.audio sent you some files 3 items, 1.4 GB in total. Will be deleted on 11 December 2026. Message: st",
+   "body": "saskia@longwayround.audio sent you some files\n\n3 items, 1.4 GB in total. Will be deleted on 11 December 2026.\n\nMessage: stems + the photo for the cover\n\nGet your files",
+   "links": [
+    {
+     "href": "https://parcelwing.example/d/9k2Lm",
+     "text": "Get your files"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H060 google doc colleague",
+   "kind": "shared document",
+   "from": "Tove Halvorsen (via Google Docs) <drive-shares-dm-noreply@google.com>",
+   "to": "s.nakashima@redmoorcollege.edu",
+   "subject": "Document shared with you: \"Varve counts v3\"",
+   "preview": "Tove Halvorsen has invited you to edit the following document: Varve counts v3 \"Table 2 is the one I'm not sure about, c",
+   "body": "Tove Halvorsen has invited you to edit the following document:\n\nVarve counts v3\n\n\"Table 2 is the one I'm not sure about, can you check the 1870s?\"\n\nOpen",
+   "links": [
+    {
+     "href": "https://docs.google.com/document/d/1Hh-varve-v3/edit",
+     "text": "Open"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H061 contract to sign small platform",
+   "kind": "shared document",
+   "from": "Inkmark Sign <sign@inkmark-esign.com>",
+   "to": "k.brandvold@gmail.com",
+   "subject": "Ardenwood Lettings asks you to sign: Tenancy renewal 2027",
+   "preview": "Ardenwood Lettings (m.tesk@ardenwoodlettings.example) asks you to sign a document. Tenancy renewal 2027.pdf, 6 pages Mes",
+   "body": "Ardenwood Lettings (m.tesk@ardenwoodlettings.example) asks you to sign a document.\n\nTenancy renewal 2027.pdf, 6 pages\n\nMessage: \"Hi Kai, as agreed, same rent, one more year. Marion\"\n\nReview and sign\n\nYou can also print it, sign it and give it to the sender. The request expires on 31 December.",
+   "links": [
+    {
+     "href": "https://inkmark-esign.com/s/3f77d1",
+     "text": "Review and sign"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H062 scan from office copier",
+   "kind": "shared document",
+   "from": "Copier Ground Floor <scan@farrowtyndale.co.uk>",
+   "to": "aidan.creagh@farrowtyndale.co.uk",
+   "subject": "Scanned document",
+   "preview": "Scanned at 14:07 on Copier Ground Floor Pages: 4 Resolution: 300 dpi",
+   "body": "Scanned at 14:07 on Copier Ground Floor\nPages: 4\nResolution: 300 dpi",
+   "links": [],
+   "attachments": [
+    "SCN_0441.pdf"
+   ]
+  },
+  {
+   "name": "H063 voicemail to email real",
+   "kind": "shared document",
+   "from": "Voicemail <voicemail@quarrybankdental.co.uk>",
+   "to": "reception@quarrybankdental.co.uk",
+   "subject": "New voicemail from 07700 900218 (0:22)",
+   "preview": "You have a new message in mailbox 201. From: 07700 900218 Length: 0:22 Time: Monday 08:02 The recording is attached. You",
+   "body": "You have a new message in mailbox 201.\n\nFrom: 07700 900218\nLength: 0:22\nTime: Monday 08:02\n\nThe recording is attached. You can also listen by dialling *97.",
+   "links": [],
+   "attachments": [
+    "msg0118.wav"
+   ]
+  },
+  {
+   "name": "H064 timber invoice",
+   "kind": "invoice",
+   "from": "Accounts - Fenwick Timber <accounts@fenwicktimber.co.uk>",
+   "to": "accounts@brackwaterjoinery.co.uk",
+   "subject": "Invoice 20418",
+   "preview": "Hi Pete, Invoice 20418 for last week's oak, 1,846.20 including VAT. 30 days as usual, same account as always. Thanks Car",
+   "body": "Hi Pete,\n\nInvoice 20418 for last week's oak, 1,846.20 including VAT. 30 days as usual, same account as always.\n\nThanks\nCarol",
+   "links": [],
+   "attachments": [
+    "Invoice_20418.pdf"
+   ]
+  },
+  {
+   "name": "H065 overdue invoice reminder",
+   "kind": "invoice",
+   "from": "Kettleby IT <accounts@kettleby-it.example>",
+   "to": "accounts@haldenbrook.co.uk",
+   "subject": "Overdue: invoice K-1182",
+   "preview": "Hello, Invoice K-1182 (240.00, server visit on 2 October) was due on 1 November and I can't see it on our statement. If",
+   "body": "Hello,\n\nInvoice K-1182 (240.00, server visit on 2 October) was due on 1 November and I can't see it on our statement. If you've paid it this week please ignore me.\n\nIf there's a problem with it, tell me and we'll sort it out.\n\nGareth",
+   "links": [],
+   "attachments": [
+    "K-1182.pdf"
+   ]
+  },
+  {
+   "name": "H066 freelancer invoice",
+   "kind": "invoice",
+   "from": "Leo Castellan <leo.castellan.media@gmail.com>",
+   "to": "info@tollgatepottery.com",
+   "subject": "invoice for the video",
+   "preview": "Hey Lotte, invoice for the kiln video attached, 380 as agreed. No rush, before Christmas would be lovely though. The cli",
+   "body": "Hey Lotte, invoice for the kiln video attached, 380 as agreed. No rush, before Christmas would be lovely though.\n\nThe clip with the cat got the most views obviously.\n\nLeo",
+   "links": [],
+   "attachments": [
+    "LC-2026-31.pdf"
+   ]
+  },
+  {
+   "name": "H067 rfq real customer",
+   "kind": "invoice",
+   "from": "Purchasing <purchasing@veloxpumps.com>",
+   "to": "sales@pellworthmachine.com",
+   "subject": "RFQ 4471: impeller housings, qty 40",
+   "preview": "Hello, Please quote qty 40 and qty 100 of the attached, 316 stainless, with certs. This is Rev C, it replaces the one Do",
+   "body": "Hello,\n\nPlease quote qty 40 and qty 100 of the attached, 316 stainless, with certs. This is Rev C, it replaces the one Doug has.\n\nDue Friday if you can. Lead time matters more than price on this one.\n\nThanks,\nRenee Ostrander\nVelox Pumps",
+   "links": [],
+   "attachments": [
+    "4471_RevC.pdf",
+    "4471_RevC.step"
+   ]
+  },
+  {
+   "name": "H068 invoice question payables",
+   "kind": "invoice",
+   "from": "Ruth Seacombe <office@seacombeguesthouse.example>",
+   "to": "mdunmore@dunmoreplumbing.example",
+   "subject": "Your bill for the boiler",
+   "preview": "Hello Mick, I got your bill for 310 but we'd said 260 on the phone, or was the part extra? Happy to pay either way, I ju",
+   "body": "Hello Mick,\n\nI got your bill for 310 but we'd said 260 on the phone, or was the part extra? Happy to pay either way, I just want to put the right thing in the book.\n\nRuth",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H069 real recruiter",
+   "kind": "job",
+   "from": "Sunniva Dahlgren <sunniva@dahlgren-search.com>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "Head of Video role, would you be open to a chat?",
+   "preview": "Hi Leo, I'm a recruiter working with a heritage charity that's looking for a Head of Video. It's three days a week, most",
+   "body": "Hi Leo,\n\nI'm a recruiter working with a heritage charity that's looking for a Head of Video. It's three days a week, mostly remote, 41,000 pro rata. Saskia Vroom suggested I write to you.\n\nIf it sounds interesting I'll send the full job description and the name of the charity. If not, no hard feelings, and do pass it on if you can think of someone.\n\nBest,\nSunniva Dahlgren\n020 7946 0983",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H070 campus job real",
+   "kind": "job",
+   "from": "Northfenn Student Employment <studentjobs@northfenn.edu>",
+   "to": "k.brandvold@northfenn.edu",
+   "subject": "Open positions: library, dining, lab prep",
+   "preview": "New student jobs this week Library shelving assistant, 8 hrs, $15.20/hr Dining services, evening shifts, $16.00/hr Chemi",
+   "body": "New student jobs this week\n\nLibrary shelving assistant, 8 hrs, $15.20/hr\nDining services, evening shifts, $16.00/hr\nChemistry lab prep, 6 hrs, $16.40/hr (needs CHEM 101)\n\nApply at jobs.northfenn.edu/student with your NorthID. All campus jobs are paid through payroll. Nobody will send you a check to deposit before you start.",
+   "links": [
+    {
+     "href": "https://jobs.northfenn.edu/student",
+     "text": "jobs.northfenn.edu/student"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H071 interview invitation",
+   "kind": "job",
+   "from": "People Team <people@brightwatergroup.example>",
+   "to": "marion.tesk@gmail.com",
+   "subject": "Interview for the bookkeeper position",
+   "preview": "Dear Marion, Thank you for applying. We'd like to meet you on Thursday 10 December at 10:30 at our office, 3 Weir Street",
+   "body": "Dear Marion,\n\nThank you for applying. We'd like to meet you on Thursday 10 December at 10:30 at our office, 3 Weir Street. It'll be with me and our finance lead and takes about 45 minutes.\n\nPlease bring proof of your right to work. You don't need to prepare a presentation.\n\nWould that time suit you?\n\nOrla Kinsale",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H072 job offer real",
+   "kind": "job",
+   "from": "Priya Venn <p.venn@haldenbrook.co.uk>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "Offer letter",
+   "preview": "Hi Ben, As I said on the phone, we'd love to have you. The offer letter is attached: 29,500, 25 days, start on 11 Januar",
+   "body": "Hi Ben,\n\nAs I said on the phone, we'd love to have you. The offer letter is attached: 29,500, 25 days, start on 11 January.\n\nHave a read and call me with any questions. If you're happy, sign the last page and bring it with you, along with your passport, on your first day.\n\nPriya",
+   "links": [],
+   "attachments": [
+    "Offer_Hurst_B.pdf"
+   ]
+  },
+  {
+   "name": "H073 yarn refund",
+   "kind": "refund",
+   "from": "Bramblewick Yarns <orders@bramblewickyarns.co.uk>",
+   "to": "m.tesk@ardenwoodlettings.example",
+   "subject": "Refund of 14.20",
+   "preview": "Hello Marion, The green had sold out, sorry! I've sent 14.20 back to the card you paid with. It takes 3 to 5 days to sho",
+   "body": "Hello Marion,\n\nThe green had sold out, sorry! I've sent 14.20 back to the card you paid with. It takes 3 to 5 days to show.\n\nSally",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H074 railway cancelled refund",
+   "kind": "refund",
+   "from": "Heathervale Railway <bookings@heathervalerailway.org>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "Cancelled: Mince Pie Special 19 December, your refund",
+   "preview": "Dear Gwen, We're very sorry, but the 13:15 on 19 December is cancelled because the engine has failed its boiler inspecti",
+   "body": "Dear Gwen,\n\nWe're very sorry, but the 13:15 on 19 December is cancelled because the engine has failed its boiler inspection.\n\nYour 68.00 will go back to the card you used by the end of the week. You don't need to do anything. If you'd rather have seats on the 20th, reply before Thursday and we'll move you.\n\nHeathervale Railway",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H075 energy firm refund",
+   "kind": "refund",
+   "from": "Fellside Energy <hello@fellside-energy.co.uk>",
+   "to": "eileenpruett48@btinternet.com",
+   "subject": "You're 131.40 in credit, would you like it back?",
+   "preview": "Hello Eileen, You've used less than we thought this year, so your account is 131.40 in credit. You can leave it there fo",
+   "body": "Hello Eileen,\n\nYou've used less than we thought this year, so your account is 131.40 in credit.\n\nYou can leave it there for the winter, or ask for it back in your account online or by calling us on 020 7946 0475. We'd pay it to the bank account your Direct Debit comes from.\n\nLog in to your account\n\nFellside Energy\nAccount ending 7719",
+   "links": [
+    {
+     "href": "https://fellside-energy.co.uk/account",
+     "text": "Log in to your account"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H076 plainfold new login",
+   "kind": "security alert",
+   "from": "Plainfold <security@plainfold-notes.com>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "New sign-in to your Plainfold account",
+   "preview": "Someone signed in to your account from a new browser. Firefox on Windows, Leeds, 28 November at 21:03 If that was you, t",
+   "body": "Someone signed in to your account from a new browser.\n\nFirefox on Windows, Leeds, 28 November at 21:03\n\nIf that was you, there's nothing to do. If it wasn't, end the session and change your password.\n\nSee your sessions",
+   "links": [
+    {
+     "href": "https://plainfold-notes.com/settings/sessions",
+     "text": "See your sessions"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H077 bank card fraud real invented bank",
+   "kind": "security alert",
+   "from": "Tidewell Bank <alerts@tidewellbank.com>",
+   "to": "eileenpruett48@btinternet.com",
+   "subject": "We've blocked a payment on your card",
+   "preview": "Dear Mrs Pruett, We blocked a payment of 312.00 to an online shop on your debit card ending 0067 today at 13:20, because",
+   "body": "Dear Mrs Pruett,\n\nWe blocked a payment of 312.00 to an online shop on your debit card ending 0067 today at 13:20, because it didn't look like you.\n\nPlease call the number on the back of your card so that we can check it with you. The card won't work online until then. It still works in shops and at cash machines.\n\nWe'll never ask for your PIN or passcode.\n\nTidewell Bank",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H078 password reset requested",
+   "kind": "security alert",
+   "from": "Slow Bread Club <accounts@slowbreadpost.com>",
+   "to": "marion.tesk@gmail.com",
+   "subject": "Reset your password",
+   "preview": "Someone asked to reset the password for marion.tesk@gmail.com on Slow Bread Club. Choose a new password The link works f",
+   "body": "Someone asked to reset the password for marion.tesk@gmail.com on Slow Bread Club.\n\nChoose a new password\n\nThe link works for one hour. If you didn't ask for it, do nothing and your password stays the same.",
+   "links": [
+    {
+     "href": "https://slowbreadpost.com/reset/7dd1f0",
+     "text": "Choose a new password"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H079 it desk phishing warning",
+   "kind": "security alert",
+   "from": "Farrow Tyndale IT <it@farrowtyndale.co.uk>",
+   "to": "aidan.creagh@farrowtyndale.co.uk",
+   "subject": "Warning: fake \"salary review\" emails going round",
+   "preview": "Morning all, Several of you got an email called \"Salary Review\" with a Word file and a QR code. It isn't from HR. Please",
+   "body": "Morning all,\n\nSeveral of you got an email called \"Salary Review\" with a Word file and a QR code. It isn't from HR. Please delete it and don't scan the code.\n\nIf you already did, no telling off, but come and see me straight away so I can reset your account.\n\nJude\nIT",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H080 breach notification small shop",
+   "kind": "security alert",
+   "from": "Hollin Bank Seeds <privacy@hollinbankseeds.com>",
+   "to": "m.tesk@ardenwoodlettings.example",
+   "subject": "Important: some of your data was seen by someone else",
+   "preview": "Dear customer, On 21 November somebody got into the system we use for sending newsletters. They could see your name, ema",
+   "body": "Dear customer,\n\nOn 21 November somebody got into the system we use for sending newsletters. They could see your name, email address and postcode. They could not see passwords, orders or card details, which are kept elsewhere.\n\nYou don't have to do anything. Be a bit more careful than usual with emails that claim to be from us, we'll never ask you to pay or log in by email.\n\nWe've told the regulator. I'm sorry this happened.\n\nTom Hollin",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H081 two step code",
+   "kind": "security alert",
+   "from": "Fellside Energy <noreply@fellside-energy.co.uk>",
+   "to": "eileenpruett48@btinternet.com",
+   "subject": "Your code is 480 217",
+   "preview": "Your Fellside Energy sign-in code is 480 217. It works for 10 minutes. Don't share it with anyone, not even with us. If",
+   "body": "Your Fellside Energy sign-in code is 480 217.\n\nIt works for 10 minutes. Don't share it with anyone, not even with us. If you're not trying to sign in, change your password.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H082 supplier new bank real",
+   "kind": "supplier bank change",
+   "from": "Tarn Couriers Accounts <accounts@tarncouriers.co.uk>",
+   "to": "accounts@brackwaterjoinery.co.uk",
+   "subject": "We're changing bank on 1 January",
+   "preview": "Dear customer, From 1 January we'll be banking with Tidewell. The letter attached has our new account details. Please do",
+   "body": "Dear customer,\n\nFrom 1 January we'll be banking with Tidewell. The letter attached has our new account details.\n\nPlease don't take our word for it by email. Before you change anything, ring Lesley on the number printed on any of our old invoices and she'll read them out to you. The old account stays open until the end of March.\n\nKind regards,\nLesley Tarn",
+   "links": [],
+   "attachments": [
+    "Tarn_bank_letter.pdf"
+   ]
+  },
+  {
+   "name": "H083 landlord new bank real",
+   "kind": "supplier bank change",
+   "from": "Marion Tesk <m.tesk@ardenwoodlettings.example>",
+   "to": "k.brandvold@gmail.com",
+   "subject": "New account for the rent from February",
+   "preview": "Hello Kai, We've moved the business to another bank so rent goes to a new account from February. I'll give you the detai",
+   "body": "Hello Kai,\n\nWe've moved the business to another bank so rent goes to a new account from February. I'll give you the details on paper when I come on the 8th, I don't like putting them in an email.\n\nJanuary's rent goes to the old one as normal.\n\nMarion",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H084 choir treasurer new account",
+   "kind": "supplier bank change",
+   "from": "Desmond Pyke <desmond.pyke@outlook.com>",
+   "to": "carolwhitmer1951@aol.com",
+   "subject": "Choir dues, new account",
+   "preview": "Dear all, I've taken over as treasurer from Lorna. The bank finally put my name on the account but they've given us a ne",
+   "body": "Dear all,\n\nI've taken over as treasurer from Lorna. The bank finally put my name on the account but they've given us a new number in the process. It'll be on the notice board on Tuesday, and Vera will read it out as well.\n\nIf you've already paid to the old one don't worry, it gets forwarded.\n\nDesmond",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H085 employee new bank to payroll",
+   "kind": "supplier bank change",
+   "from": "Tomasz Wierz <tomasz.wierz@castlemoorhousing.org.uk>",
+   "to": "payroll@castlemoorhousing.org.uk",
+   "subject": "New bank details for my pay",
+   "preview": "Hi Sandra, I've changed bank. I filled in the form on the HR system this morning, reference 5518, so you should see it t",
+   "body": "Hi Sandra,\n\nI've changed bank. I filled in the form on the HR system this morning, reference 5518, so you should see it there. Is it in time for December, or will this month's go to the old account? Both are open so either is fine.\n\nThanks\nTomasz",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H086 gift card collection colleague",
+   "kind": "colleague request",
+   "from": "Priya Venn <p.venn@haldenbrook.co.uk>",
+   "to": "j.okonjo@haldenbrook.co.uk",
+   "subject": "Card and voucher for Sheila",
+   "preview": "Hi Joy, It's Sheila's last day on Friday. There's a card going round, it's on my desk under the stapler. I'm getting her",
+   "body": "Hi Joy,\n\nIt's Sheila's last day on Friday. There's a card going round, it's on my desk under the stapler. I'm getting her a garden centre voucher so if you'd like to put something in, drop it in the envelope.\n\nDon't tell her!\n\nPriya",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H087 boss quick question real",
+   "kind": "colleague request",
+   "from": "Suzanne Pellworth <suzanne@pellworthmachine.com>",
+   "to": "dcarver@pellworthmachine.com",
+   "subject": "Quick question",
+   "preview": "Are you at your desk? Need the Velox number before my 11 o'clock. S",
+   "body": "Are you at your desk? Need the Velox number before my 11 o'clock.\n\nS",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H088 student loan style benefit letter",
+   "kind": "government",
+   "from": "Castlemoor Borough Council <elections@castlemoor-council.example>",
+   "to": "tomasz.wierz@castlemoorhousing.org.uk",
+   "subject": "Action needed: check who can vote at your address",
+   "preview": "Dear resident, We need to know who lives at your address and can vote. You have to answer by law, even if nothing has ch",
+   "body": "Dear resident,\n\nWe need to know who lives at your address and can vote. You have to answer by law, even if nothing has changed.\n\nIt's quickest online at castlemoor-council.example/household with the security code from the letter we posted to you in October. If you don't answer, somebody will call at your door.\n\nElectoral Services",
+   "links": [
+    {
+     "href": "https://castlemoor-council.example/household",
+     "text": "castlemoor-council.example/household"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H089 domain renewal real",
+   "kind": "domain renewal",
+   "from": "Anvilhost Billing <billing@anvilhost.net>",
+   "to": "info@tollgatepottery.com",
+   "subject": "tollgatepottery.com renews on 14 December",
+   "preview": "Hello Lotte, Your domain tollgatepottery.com renews on 14 December for one year. We'll charge 12.40 EUR to the card endi",
+   "body": "Hello Lotte,\n\nYour domain tollgatepottery.com renews on 14 December for one year. We'll charge 12.40 EUR to the card ending 3391.\n\nTo change the card or switch off renewal, log in at my.anvilhost.net/billing before the 13th. An invoice will follow.\n\nAnvilhost Billing\nCustomer no. 30418",
+   "links": [
+    {
+     "href": "https://my.anvilhost.net/billing",
+     "text": "my.anvilhost.net/billing"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H090 insurance renewal unpaid",
+   "kind": "payment failed",
+   "from": "Harbourlight Insurance <renewals@harbourlight-insurance.co.uk>",
+   "to": "mdunmore@dunmoreplumbing.example",
+   "subject": "Your van policy: first payment not received",
+   "preview": "Dear Mr Dunmore, We haven't received the first instalment of 58.30 for your van policy HL-VN-20775. The policy is still",
+   "body": "Dear Mr Dunmore,\n\nWe haven't received the first instalment of 58.30 for your van policy HL-VN-20775. The policy is still in force, but if we can't collect the payment by 16 December we'll have to cancel it and write to you about it.\n\nPlease ring us on 020 7946 0626, or your broker if you bought the policy through one.\n\nRenewals Team\nHarbourlight Insurance",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H091 paypal receipt",
+   "kind": "real company payments",
+   "from": "service@paypal.com <service@paypal.com>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "Receipt for your payment to Tollgate Pottery",
+   "preview": "Hello, Gwen Hartopp You paid 46.50 GBP to Tollgate Pottery Transaction date: 26 November 2026 Payment method: Visa endin",
+   "body": "Hello, Gwen Hartopp\n\nYou paid 46.50 GBP to Tollgate Pottery\n\nTransaction date: 26 November 2026\nPayment method: Visa ending 1182\nSeller: info@tollgatepottery.com\n\nIt may take a few moments for this transaction to appear in your account.\n\nView transaction\n\nPayPal",
+   "links": [
+    {
+     "href": "https://www.paypal.com/activities",
+     "text": "View transaction"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H092 dropbox tip mail",
+   "kind": "real company software",
+   "from": "Dropbox <no-reply@dropboxmail.com>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "Your Dropbox is almost full",
+   "preview": "Hi Leo, You've used 1.9 GB of your 2 GB. When you run out of space, your files will stop syncing. You can delete files y",
+   "body": "Hi Leo,\n\nYou've used 1.9 GB of your 2 GB. When you run out of space, your files will stop syncing.\n\nYou can delete files you don't need any more or move to a bigger plan.\n\nSee your options\n\nThe Dropbox team",
+   "links": [
+    {
+     "href": "https://www.dropbox.com/account/plan",
+     "text": "See your options"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H093 airbnb booking",
+   "kind": "real company travel",
+   "from": "Airbnb <automated@airbnb.com>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "Reservation confirmed for Whitby",
+   "preview": "Your reservation is confirmed You're going to Whitby! Fisherman's loft near the harbour Entire home hosted by Alys Check",
+   "body": "Your reservation is confirmed\n\nYou're going to Whitby!\n\nFisherman's loft near the harbour\nEntire home hosted by Alys\n\nCheck-in: Fri 5 Feb, 15:00\nCheckout: Sun 7 Feb, 11:00\nTotal: 188.40 GBP\n\nView full itinerary",
+   "links": [
+    {
+     "href": "https://www.airbnb.com/trips",
+     "text": "View full itinerary"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H094 facebook login alert",
+   "kind": "real company social",
+   "from": "Facebook <security@facebookmail.com>",
+   "to": "carolwhitmer1951@aol.com",
+   "subject": "Did you just log in near Billings on a new device?",
+   "preview": "Hi Carol, It looks like someone tried to log in to your account on December 1 at 7:12 PM using a new device. The login w",
+   "body": "Hi Carol,\n\nIt looks like someone tried to log in to your account on December 1 at 7:12 PM using a new device. The login was from Safari on iPad, near Billings, MT.\n\nIf this was you, you won't need to do anything. If not, we'll help you secure your account.\n\nReview login\n\nThe Facebook team",
+   "links": [
+    {
+     "href": "https://www.facebook.com/login/recover",
+     "text": "Review login"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H095 instagram reset",
+   "kind": "real company social",
+   "from": "Instagram <security@mail.instagram.com>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "Leo, we've made it easy to get back on Instagram",
+   "preview": "Hi Leo, Sorry to hear you're having trouble logging in to Instagram. We got a message that you forgot your password. If",
+   "body": "Hi Leo,\n\nSorry to hear you're having trouble logging in to Instagram. We got a message that you forgot your password. If this was you, you can get right back into your account or reset your password now.\n\nReset your password\n\nIf you didn't ask for a login link or a password reset, you can ignore this message.",
+   "links": [
+    {
+     "href": "https://www.instagram.com/accounts/password/reset",
+     "text": "Reset your password"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H096 linkedin message",
+   "kind": "real company social",
+   "from": "LinkedIn <messages-noreply@linkedin.com>",
+   "to": "s.nakashima@redmoorcollege.edu",
+   "subject": "Wouter just messaged you",
+   "preview": "Wouter Blom sent you a message \"Hi Sora, good to see your abstract come in. Are you coming to Utrecht in person this tim",
+   "body": "Wouter Blom sent you a message\n\n\"Hi Sora, good to see your abstract come in. Are you coming to Utrecht in person this time?\"\n\nView message\n\nThis email was intended for Sora Nakashima (Senior Lecturer, Earth Sciences).",
+   "links": [
+    {
+     "href": "https://www.linkedin.com/messaging",
+     "text": "View message"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H097 docusign real",
+   "kind": "real company software",
+   "from": "Priya Venn via Docusign <dse@docusign.net>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "Complete with Docusign: Contract of employment - B Hurst.pdf",
+   "preview": "Priya Venn sent you a document to review and sign. REVIEW DOCUMENT Priya Venn p.venn@haldenbrook.co.uk Hi Ben, here's th",
+   "body": "Priya Venn sent you a document to review and sign.\n\nREVIEW DOCUMENT\n\nPriya Venn\np.venn@haldenbrook.co.uk\n\nHi Ben, here's the contract we talked about. Please sign before the 18th.\n\nPowered by Docusign\n\nAlternate Signing Method\nVisit Docusign.com, click 'Access Documents', and enter the security code shown at the bottom of this email.",
+   "links": [
+    {
+     "href": "https://www.docusign.net/Signing/EmailStart.aspx?a=7731",
+     "text": "REVIEW DOCUMENT"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H098 microsoft security code",
+   "kind": "real company software",
+   "from": "Microsoft account team <account-security-noreply@accountprotection.microsoft.com>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "Microsoft account security code",
+   "preview": "Security code Please use the following security code for the Microsoft account gw*****p@outlook.com. Security code: 6104",
+   "body": "Security code\n\nPlease use the following security code for the Microsoft account gw*****p@outlook.com.\n\nSecurity code: 6104728\n\nIf you didn't request this code, you can safely ignore this email. Someone else might have typed your email address by mistake.\n\nThanks,\nThe Microsoft account team",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H099 usps informed delivery",
+   "kind": "real public body post",
+   "from": "USPS Informed Delivery <USPSInformeddelivery@email.informeddelivery.usps.com>",
+   "to": "carolwhitmer1951@aol.com",
+   "subject": "Your Daily Digest for Thu, 12/3 is ready to view",
+   "preview": "Good morning, CAROL You have 3 mailpieces and 1 inbound package arriving soon. MAIL FROM: Yellowstone County 2 mailpiece",
+   "body": "Good morning, CAROL\n\nYou have 3 mailpieces and 1 inbound package arriving soon.\n\nMAIL\nFROM: Yellowstone County\n2 mailpieces with no image\n\nPACKAGES\nExpected today by 9:00 PM\n\nView all mail on dashboard",
+   "links": [
+    {
+     "href": "https://informeddelivery.usps.com",
+     "text": "View all mail on dashboard"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H100 dhl arrival",
+   "kind": "real company parcel",
+   "from": "DHL Express <noreply@dhl.com>",
+   "to": "sales@pellworthmachine.com",
+   "subject": "DHL On Demand Delivery: shipment 4420187736 is on its way",
+   "preview": "Hello PELLWORTH MACHINE, Your DHL Express shipment with waybill number 4420187736 from KESSEL WERKZEUGE is on its way an",
+   "body": "Hello PELLWORTH MACHINE,\n\nYour DHL Express shipment with waybill number 4420187736 from KESSEL WERKZEUGE is on its way and will require a signature.\n\nScheduled delivery: Friday, December 4, by end of day\n\nTrack shipment\n\nThank you for using On Demand Delivery.",
+   "links": [
+    {
+     "href": "https://www.dhl.com/us-en/home/tracking.html",
+     "text": "Track shipment"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H101 tv licence renewal",
+   "kind": "real public body",
+   "from": "TV Licensing <donotreply@spp.tvlicensing.co.uk>",
+   "to": "eileenpruett48@btinternet.com",
+   "subject": "Mrs Pruett, your payment plan has been updated",
+   "preview": "Mrs E Pruett Postcode: LS** 4 Your Simple Payment Plan has been updated. Your next payment of 14.95 is due on 21 Decembe",
+   "body": "Mrs E Pruett\nPostcode: LS** 4\n\nYour Simple Payment Plan has been updated. Your next payment of 14.95 is due on 21 December.\n\nView your plan\n\nPayments you miss are added to your next one, so you can catch up.\n\nTV Licensing",
+   "links": [
+    {
+     "href": "https://www.tvlicensing.co.uk/simplepaymentplan",
+     "text": "View your plan"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H102 first direct statement",
+   "kind": "real bank",
+   "from": "first direct <important@information.firstdirect.com>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "Your statement's ready",
+   "preview": "Hi Mr Hurst, Your latest statement for the 1st Account ending 220 is ready. To see it, log on to the app or online banki",
+   "body": "Hi Mr Hurst,\n\nYour latest statement for the 1st Account ending 220 is ready.\n\nTo see it, log on to the app or online banking the way you normally do. We haven't put a link in here, to help keep you safe.\n\nYou can change how you get statements in the app at any time.\n\nfirst direct",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H103 spotify price",
+   "kind": "real company subscription",
+   "from": "Spotify <no-reply@spotify.com>",
+   "to": "k.brandvold@gmail.com",
+   "subject": "Your Premium payment didn't go through",
+   "preview": "Hi Kai, We couldn't take your last payment for Premium Student. We'll try again over the next few days. If your card has",
+   "body": "Hi Kai,\n\nWe couldn't take your last payment for Premium Student. We'll try again over the next few days.\n\nIf your card has expired or changed, update your payment details in your account.\n\nUpdate payment details\n\nIf we can't take the payment you'll go back to Spotify Free. Your playlists stay where they are.",
+   "links": [
+    {
+     "href": "https://www.spotify.com/account",
+     "text": "Update payment details"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H104 steam guard",
+   "kind": "real company games",
+   "from": "Steam Support <noreply@steampowered.com>",
+   "to": "k.brandvold@gmail.com",
+   "subject": "Your Steam account: Access from new web or mobile device",
+   "preview": "Hello kaibran, It looks like you are trying to log in from a new device. Here is the Steam Guard code you need to access",
+   "body": "Hello kaibran,\n\nIt looks like you are trying to log in from a new device. Here is the Steam Guard code you need to access your account:\n\nR7KQ2\n\nIf this wasn't you, someone else knows your password. Please change it from the Steam client.\n\nCheers,\nThe Steam Team",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H105 discord terms",
+   "kind": "real company social",
+   "from": "Discord <notice@m.discord.com>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "Updates to Discord's Terms of Service and Privacy Policy",
+   "preview": "Hi, We're making some updates to our Terms of Service and Privacy Policy. They take effect on 15 January 2027. We've tri",
+   "body": "Hi,\n\nWe're making some updates to our Terms of Service and Privacy Policy. They take effect on 15 January 2027.\n\nWe've tried to make them shorter and clearer, and have added more about how you can control your data.\n\nTerms of Service\nPrivacy Policy\n\nIf you keep using Discord after that date, the new terms will apply to you.",
+   "links": [
+    {
+     "href": "https://discord.com/terms",
+     "text": "Terms of Service"
+    },
+    {
+     "href": "https://discord.com/privacy",
+     "text": "Privacy Policy"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H106 coinbase statement",
+   "kind": "real company finance",
+   "from": "Coinbase <no-reply@info.coinbase.com>",
+   "to": "k.brandvold@gmail.com",
+   "subject": "Your November account statement is available",
+   "preview": "Hi Kai, Your monthly statement for November 2026 is ready in your account. View statement Coinbase will never ask for yo",
+   "body": "Hi Kai,\n\nYour monthly statement for November 2026 is ready in your account.\n\nView statement\n\nCoinbase will never ask for your password, your 2-step codes or for you to move your assets to a new address.",
+   "links": [
+    {
+     "href": "https://www.coinbase.com/statements",
+     "text": "View statement"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H107 air canada schedule change",
+   "kind": "real airline",
+   "from": "Air Canada <notification@communications.aircanada.com>",
+   "to": "r.adeyemi@northfenn.edu",
+   "subject": "Schedule change to your flight to Halifax",
+   "preview": "Dear R Adeyemi, There has been a change to your upcoming trip. Was: AC 614, departing 14:05 Now: AC 614, departing 14:50",
+   "body": "Dear R Adeyemi,\n\nThere has been a change to your upcoming trip.\n\nWas: AC 614, departing 14:05\nNow: AC 614, departing 14:50\nDate: Saturday, December 19\n\nIf the new time works for you, no action is needed. Otherwise you can choose another flight free of charge.\n\nReview my booking\n\nThank you for choosing Air Canada.",
+   "links": [
+    {
+     "href": "https://www.aircanada.com/mybookings",
+     "text": "Review my booking"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H108 google security alert",
+   "kind": "real company software",
+   "from": "Google <no-reply@accounts.google.com>",
+   "to": "marion.tesk@gmail.com",
+   "subject": "Security alert",
+   "preview": "A new sign-in on Windows marion.tesk@gmail.com We noticed a new sign-in to your Google Account on a Windows device. If t",
+   "body": "A new sign-in on Windows\n\nmarion.tesk@gmail.com\n\nWe noticed a new sign-in to your Google Account on a Windows device. If this was you, you don't need to do anything. If not, we'll help you secure your account.\n\nCheck activity\n\nYou can also see security activity at https://myaccount.google.com/notifications",
+   "links": [
+    {
+     "href": "https://myaccount.google.com/notifications",
+     "text": "Check activity"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H109 land registry application",
+   "kind": "real public body",
+   "from": "HM Land Registry <hm.land.registry@notifications.service.gov.uk>",
+   "to": "aidan.creagh@farrowtyndale.co.uk",
+   "subject": "Application completed: title ending 4417",
+   "preview": "Your application has been completed. Applicant's reference: AC/MILL LANE Lodged: 19 October 2026 Completed: 1 December 2",
+   "body": "Your application has been completed.\n\nApplicant's reference: AC/MILL LANE\nLodged: 19 October 2026\nCompleted: 1 December 2026\n\nThe updated register and the completion document are available in your usual portal account.\n\nPlease don't reply to this email. The mailbox isn't monitored.\n\nHM Land Registry",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H110 dpd slot",
+   "kind": "real company parcel",
+   "from": "DPD <noreply@dpdlocal.co.uk>",
+   "to": "pstanhope@brackwaterjoinery.co.uk",
+   "subject": "Your DPD delivery is today between 11:26 and 12:26",
+   "preview": "Hi Pete, Your driver Marius will deliver your parcel from SCREWS & FIXINGS today between 11:26 and 12:26. Not going to b",
+   "body": "Hi Pete,\n\nYour driver Marius will deliver your parcel from SCREWS & FIXINGS today between 11:26 and 12:26.\n\nNot going to be in? You can choose a neighbour, a safe place or another day.\n\nTrack my parcel",
+   "links": [
+    {
+     "href": "https://www.dpdlocal.co.uk/apps/tracking",
+     "text": "Track my parcel"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H111 evri delivered",
+   "kind": "real company parcel",
+   "from": "Evri <do-not-reply@evri.com>",
+   "to": "gwen.hartopp@outlook.com",
+   "subject": "Your parcel's been delivered",
+   "preview": "Hi Gwen, Good news, your parcel from HOLLIN BANK SEEDS was delivered today at 13:18. It was left in your safe place: por",
+   "body": "Hi Gwen,\n\nGood news, your parcel from HOLLIN BANK SEEDS was delivered today at 13:18.\n\nIt was left in your safe place: porch.\n\nSee delivery photo",
+   "links": [
+    {
+     "href": "https://www.evri.com/track",
+     "text": "See delivery photo"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H112 fedex tracking",
+   "kind": "real company parcel",
+   "from": "FedEx <TrackingUpdates@fedex.com>",
+   "to": "dcarver@pellworthmachine.com",
+   "subject": "FedEx Shipment 7712 0448 1930: Your package is out for delivery",
+   "preview": "Hi. Your package is on its way. Estimated delivery: today by 4:30 PM From: VELOX PUMPS Tracking number: 7712 0448 1930 T",
+   "body": "Hi. Your package is on its way.\n\nEstimated delivery: today by 4:30 PM\nFrom: VELOX PUMPS\nTracking number: 7712 0448 1930\n\nTRACK\n\nPlease do not respond to this message. This email was sent from an unattended mailbox.",
+   "links": [
+    {
+     "href": "https://www.fedex.com/fedextrack",
+     "text": "TRACK"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H113 ssa cola notice",
+   "kind": "real public body",
+   "from": "Social Security Administration <subscription.service@subscriptions.ssa.gov>",
+   "to": "carolwhitmer1951@aol.com",
+   "subject": "Your 2027 benefit amount notice is available online",
+   "preview": "You have a new message in your my Social Security account. To read your cost-of-living adjustment notice, sign in at www",
+   "body": "You have a new message in your my Social Security account.\n\nTo read your cost-of-living adjustment notice, sign in at www.ssa.gov/myaccount and choose Message Center.\n\nIf you haven't opted out of paper, you'll also get this notice by mail in December.\n\nNever share your account details with anyone who calls, texts or emails you.",
+   "links": [
+    {
+     "href": "https://www.ssa.gov/myaccount",
+     "text": "www.ssa.gov/myaccount"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H114 amex welcome alert",
+   "kind": "real bank",
+   "from": "American Express <AmericanExpress@welcome.americanexpress.com>",
+   "to": "j.okonjo@haldenbrook.co.uk",
+   "subject": "Your statement is ready, payment due 21 December",
+   "preview": "Dear Joy Okonjo Account ending: 71004 Your statement is ready to view. Statement balance: 318.77 Minimum payment: 25.00",
+   "body": "Dear Joy Okonjo\nAccount ending: 71004\n\nYour statement is ready to view.\n\nStatement balance: 318.77\nMinimum payment: 25.00\nDirect Debit will be collected on or after: 21 December 2026\n\nView statement",
+   "links": [
+    {
+     "href": "https://www.americanexpress.com/en-gb/account/login",
+     "text": "View statement"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H115 premier inn booking",
+   "kind": "real hotel",
+   "from": "Premier Inn <bookings@premierinn.com>",
+   "to": "tomasz.wierz@castlemoorhousing.org.uk",
+   "subject": "Your booking is confirmed: York City, 16 January",
+   "preview": "Thanks for booking with us, Tomasz York City (Blossom Street) Arrive: Saturday 16 January, from 15:00 Leave: Sunday 17 J",
+   "body": "Thanks for booking with us, Tomasz\n\nYork City (Blossom Street)\nArrive: Saturday 16 January, from 15:00\nLeave: Sunday 17 January, by 12:00\n1 double room, 2 adults\nTotal: 74.00, to pay on arrival\n\nManage booking\n\nYou can cancel free of charge until 13:00 on the day you arrive.",
+   "links": [
+    {
+     "href": "https://www.premierinn.com/gb/en/account/dashboard.html",
+     "text": "Manage booking"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H116 canva team invite",
+   "kind": "real company software",
+   "from": "Canva <no-reply@canva.com>",
+   "to": "info@tollgatepottery.com",
+   "subject": "Leo Castellan shared a design with you",
+   "preview": "Leo has invited you to edit \"Spring market flyer\" \"have a go at the colours, I think the orange is a bit much\" Open desi",
+   "body": "Leo has invited you to edit \"Spring market flyer\"\n\n\"have a go at the colours, I think the orange is a bit much\"\n\nOpen design",
+   "links": [
+    {
+     "href": "https://www.canva.com/design",
+     "text": "Open design"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H117 ikea order",
+   "kind": "real shop",
+   "from": "IKEA <no-reply@ikea.com>",
+   "to": "benhurst.g@gmail.com",
+   "subject": "We've received your order",
+   "preview": "Hej Ben! Thank you for your order. We're getting it ready. 1 x BILLY bookcase, white 2 x LACK wall shelf Delivery: Tuesd",
+   "body": "Hej Ben!\n\nThank you for your order. We're getting it ready.\n\n1 x BILLY bookcase, white\n2 x LACK wall shelf\nDelivery: Tuesday 8 December, 07:00 to 11:00\nTotal: 97.00\n\nTrack your order\n\nWe'll send you a text message when the driver is on the way.",
+   "links": [
+    {
+     "href": "https://www.ikea.com/gb/en/customer-service/track-manage-order",
+     "text": "Track your order"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H118 uber receipt",
+   "kind": "real company travel",
+   "from": "Uber Receipts <noreply@uber.com>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "Your Friday night trip with Uber",
+   "preview": "Thanks for riding, Leo Total 13.86 Trip fare 12.11 Booking fee 1.75 23:42 Mill Street 23:58 Orchard Close Payment: Maste",
+   "body": "Thanks for riding, Leo\n\nTotal 13.86\nTrip fare 12.11\nBooking fee 1.75\n\n23:42 Mill Street\n23:58 Orchard Close\n\nPayment: Mastercard ending 8820\n\nReview the trip in the app if something doesn't look right.",
+   "links": [],
+   "attachments": []
+  },
+  {
+   "name": "H119 adobe plan",
+   "kind": "real company software",
+   "from": "Adobe <message@adobe.com>",
+   "to": "leo.castellan.media@gmail.com",
+   "subject": "We couldn't process your payment",
+   "preview": "Hi Leo, We tried to charge the card ending 8820 for your Creative Cloud Photography plan, but it was declined. You can g",
+   "body": "Hi Leo,\n\nWe tried to charge the card ending 8820 for your Creative Cloud Photography plan, but it was declined.\n\nYou can go on using your apps while we try again over the next days. To avoid an interruption, check your payment details in your Adobe account.\n\nUpdate payment details",
+   "links": [
+    {
+     "href": "https://account.adobe.com/plans",
+     "text": "Update payment details"
+    }
+   ],
+   "attachments": []
+  },
+  {
+   "name": "H120 marriott stay reward",
+   "kind": "real hotel",
+   "from": "Marriott Bonvoy <marriottbonvoy@email-marriott.com>",
+   "to": "r.adeyemi@northfenn.edu",
+   "subject": "Your December account summary",
+   "preview": "R Adeyemi Member, account ending 482 Points balance: 18,240 Nights this year: 7 Nights to Silver Elite: 3 See your activ",
+   "body": "R Adeyemi\nMember, account ending 482\n\nPoints balance: 18,240\nNights this year: 7\nNights to Silver Elite: 3\n\nSee your activity\n\nPoints expire after 24 months without activity. Your last activity was in October 2026.",
+   "links": [
+    {
+     "href": "https://www.marriott.com/loyalty/myAccount/default.mi",
+     "text": "See your activity"
+    }
+   ],
+   "attachments": []
+  }
+ ]
+}
