@@ -53,9 +53,11 @@ const KINDS = { Q5892272: 'web hosting service', Q1210425: 'internet hosting ser
   const day = new Date().toISOString().slice(0, 10);
   fs.writeFileSync(path.join(__dirname, '..', 'server', 'lib', 'scan', 'mailhosts.js'), `'use strict';
 /**
- * Web hosts, domain registrars and help-desk services, which honestly write about somebody's mailbox or domain. Made by scripts/mailhosts.js on ${day}; do not edit by hand. Sources: IANA's accredited registrars and
- * Wikidata, both CC0 1.0. Every one has a mail server and refuses mail forged in its name; left out are
- * those that give a mailbox to anybody who asks, as far as Wikidata and Thunderbird's list of mailbox domains know. ${kept.length} of ${from.size} found.
+ * Web hosts, domain registrars and help-desk services, which honestly write about somebody's mailbox or domain.
+ * Made by scripts/mailhosts.js on ${day}; do not edit by hand. Sources: IANA's accredited registrars and
+ * Wikidata, both CC0 1.0. Every one has a mail server and refuses mail forged in its name. Left out are those that
+ * give a mailbox to anybody who asks, as far as Wikidata and Thunderbird's list of mailbox domains know.
+ * ${from.size} found, ${kept.length} kept.
  */
 module.exports = new Set(\`
 ${lines.join('\n')}

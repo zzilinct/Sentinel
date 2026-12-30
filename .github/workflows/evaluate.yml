@@ -20,13 +20,6 @@ jobs:
       - if: always()
         run: |
           node desktop/scripts/sync-shared.js >/dev/null && node scripts/evaluate-emails.js > new.txt
-          git fetch -q --depth=1 origin 016ca957 2>/dev/null || git fetch -q --unshallow; git worktree add -q ../before $(git rev-parse 016ca957 2>/dev/null || git log --all --format=%H | grep ^016ca957)
+          git worktree add -q ../before 016ca9578c5fd5842e44b3e700f80164b99dd55b
           (cd ../before && node desktop/scripts/sync-shared.js >/dev/null && node scripts/evaluate-emails.js > ../old.txt)
           echo "practice mails, before and after:"; diff ../old.txt new.txt && echo same || true
-      - if: always()
-        run: node scripts/mailhosts.js
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: mailhosts
-          path: server/lib/scan/mailhosts.js
