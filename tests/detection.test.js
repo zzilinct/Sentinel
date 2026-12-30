@@ -1411,8 +1411,14 @@ test('a company or authority named as the sender of a mail from elsewhere that w
   const missed = []; const wrong = [];
   for (const m of set.scam) if (!await e01(m)) missed.push(m.name);
   for (const m of set.legit) if (await e01(m)) wrong.push(m.name);
-  // These two are an older rule's: a brand of brands.js in the subject counts as a claim.
-  assert.deepEqual({ missed, wrong }, { missed: [], wrong: ['it reseller', 'news'] });
+  // Most companies publish no list of their senders: for those an unknown address alone is only noted, and these are missed.
+  // The two wrong ones are an older rule's: a brand of brands.js in the subject counts as a claim.
+  assert.deepEqual({ missed, wrong }, { missed: ['Severn Trent Water', 'Electric Ireland', 'Telstra Billing', 'Australian Taxation Office', 'Service Canada', 'DVLA Vehicle Tax', 'Lufthansa Customer Relations', 'GoDaddy Renewals',
+    'Belastingdienst', 'Eir Broadband', 'Bank of Ireland', 'Interpol', 'Kettering District Council', 'TD'], wrong: ['it reseller', 'news'] });
+  // A customer's mailbox and a part of a host prove no company, whoever owns the domain.
+  const proven = async (from) => (await engine.scanEmail({ from, subject: 'Hello', body: 'Good morning.' }, { mode: 'live', research: false, preview: true })).checklist.items.some((c) => c.id === 'E01' && /^Really from/.test(c.detail));
+  for (const from of ['BT Group <a@btinternet.com>', 'AT&T <a@att.net>', 'Deutsche Telekom <a@t-online.de>', 'Sky TV <a@sky.com>', 'Zendesk <a@acme.zendesk.com>', 'Atlassian <a@acme.atlassian.net>', 'Comcast <a@comcast.net>', 'Verizon <a@verizon.net>']) assert.ok(!await proven(from), from);
+  for (const from of ['BT Group <a@bt.com>', 'Sky TV <a@email.sky.com>', 'Zendesk <a@zendesk.com>', 'Airbnb <a@airbnb.zendesk.com>', 'SoFi <a@o.sofi.org>', 'KLM <a@klm-info.com>']) assert.ok(await proven(from), from);
 });
 
 test('the names of companies.js are no everyday words, and each has a domain', () => {

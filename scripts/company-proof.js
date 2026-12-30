@@ -25,6 +25,12 @@ const { analyze } = require('../server/lib/scan/url');
 const RESERVED = /^(?:gov|ie|[a-z.]*(?:gov|gouv|gob|gc|gv)\.[a-z]{2})$/;
 // Read by a person on 29 December 2026, where a name differs from the company's or the site turns machines away.
 const LOOKED_AT = {
+  'klm-info.com': 'klm.com, privacy and security: KLM\'s own list of senders', 'klm-mail.com': 'klm.com, privacy and security', 'airfrance-klm.email': 'klm.com, privacy and security',
+  'infos-airfrance.com': 'airfrance.co.uk, page on phishing: its own list of senders', 'service-airfrance.com': 'airfrance.co.uk, page on phishing', 'sofi.org': 'sofi.com/newsroom/beware-of-scammers',
+  'tescoinsurance.com': 'page of Tesco Insurance', 'tescoims.com': 'named by tescoinsurance.com as its address for reports', 'sainsburysbank.co.uk': 'page of Sainsbury\'s Bank', 'sainsburysenergy.com': 'its own page on safe emails',
+  'samsungusa.com': 'asked for in Samsung\'s own US newsletter ("add to your address book")', 'indeedmail.com': 'indeed.com/help, article 211829163', 'hostingerdomains.com': 'Hostinger\'s own list', 'hostinger-domains.com': 'Hostinger\'s own list', 'hostingermedia.com': 'Hostinger\'s own list',
+  'centrica.co.uk': 'British Gas\'s own list', 'bgrewards.co.uk': 'British Gas\'s own list', 'homecarebgcard.co.uk': 'British Gas\'s own list', 'britishgas.flexmr.email': 'British Gas\'s own list',
+  'airbnb.zendesk.com': 'Airbnb\'s own list', 'grammarly.zendesk.com': 'Grammarly\'s own list', 'securenorton.com': 'Norton\'s own list',
   'who.int': 'World Health Organization, a United Nations agency', 'nhs.net': 'NHSmail, the NHS staff mail service', 'hscni.net': 'Health and Social Care, Northern Ireland', 'hseland.ie': 'the HSE\'s training site',
   'anpost.ie': 'opens anpost.com; An Post collects the Irish TV licence', 'anpost.com': 'An Post collects the Irish TV licence', 'tvlicence.ie': 'page "TV Licence Home"',
   'permanenttsb.ie': 'named by ptsb.ie as its earlier address', 'ptsb.ie': 'its own fraud pages: "from either @permanenttsb.ie or @ptsb.ie"', 'judiciary.uk': 'page "Courts and Tribunals Judiciary"', 'slc.co.uk': 'Student Loans Company; its mail records name gov.uk', 'redditmail.com': 'Netify\'s host list names it as Reddit\'s',

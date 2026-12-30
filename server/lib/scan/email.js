@@ -9,7 +9,7 @@ const { analyze, brandInfo, bareSites, deskin, hostWords, isWellKnown, popularSi
 const { classify: classifyQr } = require('./qr');
 const { senderProof } = require('./sender');
 const { safeAccount } = require('./safeaccount');
-const { BESIDE, wordsOf, companiesIn, companyClaim, isTheirs } = require('./companies');
+const { BESIDE, wordsOf, companiesIn, companyClaim, customerMail, isTheirs, secondFact } = require('./companies');
 
 // These are visible names, never attachment contents. Keep both ends of a
 // long label so shortening it cannot turn "statement.pdf.exe" into a PDF.
@@ -321,6 +321,7 @@ function analyzeEmail(mail, how = {}) {
   // A company's own address naming another company in the subject ("Receipt for your payment to Spotify" from
   // paypal.com) is not claiming to be it: only the sender's name counts then.
   const free = L.FREE_MAIL_PROVIDERS.has(from.domain);
+  const customer = customerMail(from.domain);   // a mailbox a phone or internet company gives its customers
   const nobody = (w) => NOBODY.has(w) || BESIDE.has(w) || /^\d+$/.test(w);
   const unnamed = wordsOf(from.name).length > 0 && wordsOf(from.name).every(nobody);
   const claimed = brandIn(from.name) || (META_NAME.test(from.name) ? META : null) || disguisedBrand(from.name) || (senderBrand.official ? null : brandIn(subject, { asName: true }));
@@ -356,18 +357,26 @@ function analyzeEmail(mail, how = {}) {
     if (!from.domain) return skip('No sender address');
     if (company) {
       if (!free && isTheirs(from.domain, company)) return pass(`Really from ${from.domain}`);
+      const noted = warn(company.shared ? 8 : 12, `Uses the name of ${company.name}, from ${from.domain}`);
+      if (company.shared || !WANTS.test(first)) return noted;
+      const claims = fail(38, `Claims to be ${company.name} but was sent from ${from.domain}`);
+      if (free || customer) return customer === 'also' && company.domains.includes(from.domain) ? noted : claims;
       // Its own name under another country's ending is most likely the company there; a popular site sends for others.
-      if (!free && senderUrl && wordsOf(company.name).some((w, i, all) => all.slice(0, i + 1).join('') === senderUrl.sld) && /(?:^|\.)[a-z]{2}$/.test(senderUrl.suffix) && !L.RISKY_TLDS[senderUrl.suffix]) return skip(`${from.domain} carries its name in another country`);
-      if (!free && isWellKnown(senderUrl, popularSites())) return skip(`Sent through ${from.domain}`);
-      return WANTS.test(first) && !(company.place && senderUrl && senderUrl.sld.length > 4 && company.place.startsWith(senderUrl.sld)) ? fail(38, `Claims to be ${company.name} but was sent from ${from.domain}`) : warn(12, `Uses the name of ${company.name}, from ${from.domain}`);
+      if (senderUrl && wordsOf(company.name).some((w, i, all) => all.slice(0, i + 1).join('') === senderUrl.sld) && /(?:^|\.)[a-z]{2}$/.test(senderUrl.suffix) && !L.RISKY_TLDS[senderUrl.suffix]) return skip(`${from.domain} carries its name in another country`);
+      if (isWellKnown(senderUrl, popularSites())) return skip(`Sent through ${from.domain}`);
+      if ((company.through || []).some((d) => from.domain === d || from.domain.endsWith('.' + d))) return skip(`Sent through ${from.domain}`);
+      return company.published || (senderUrl && secondFact(senderUrl, company, L.RISKY_TLDS)) ? claims : noted;
     }
     const official = claimed.domains.some((d) => from.domain === d || from.domain.endsWith('.' + d));
+    // Google's gmail.com and Comcast's comcast.net are where their customers write from.
+    if (official && /^(?:gmail|googlemail|outlook|hotmail|icloud|me)\.com$/.test(from.domain) && WANTS.test(first)) return fail(38, `Claims to be ${claimed.token} but was sent from ${from.domain}`);
+    if (official && customer) return warn(12, `Uses the name of ${claimed.token}, from ${from.domain}`);
     return official ? pass(`Really from ${from.domain}`) : fail(38, `Claims to be ${claimed.token} but was sent from ${from.domain}`);
   })(), () => inFrom(from.name, true));
 
   add('E02', 'scam', 'Sending domain is not a brand look-alike', (() => {
     if (!senderUrl) return skip('No sender domain');
-    if (senderBrand.official) return pass('Official brand domain');
+    if (senderBrand.official) return free || customer ? pass('No look-alike') : pass('Official brand domain');
     if (senderBrand.lookalike) return fail(44, `${from.domain} imitates ${senderBrand.lookalike.domains[0]}`);
     if (senderBrand.inDomain) return fail(34, `${from.domain} borrows the ${senderBrand.inDomain.token} name`);
     if (senderBrand.inSubdomain) return fail(34, `${from.domain} plants ${senderBrand.inSubdomain.token} in a subdomain`);
@@ -382,8 +391,9 @@ function analyzeEmail(mail, how = {}) {
   })(), () => span('replyTo', String(mail.replyTo), 0, String(mail.replyTo).length));
 
   add('E04', 'scam', 'A company is not writing from a free mailbox', (() => {
-    if (!free) return pass('Not a free mailbox');
-    return claimed || company || OFFICIAL_NAME.test(from.name) || AUTHORITY.test(from.name)
+    // A customer's mailbox counts as free only for a company's name: clubs and parish offices write from them.
+    if (!free && !(customer && (claimed || company) && !(claimed || company).domains.includes(from.domain))) return pass('Not a free mailbox');
+    return claimed || (company && !company.shared) || OFFICIAL_NAME.test(from.name) || AUTHORITY.test(from.name)
       ? fail(26, `"${from.name}" writing from a free ${from.domain} address`) : pass('Personal mailbox');
   })(), () => inFrom(from.domain));
 
@@ -391,7 +401,7 @@ function analyzeEmail(mail, how = {}) {
   // your account" are how Google, Canva or a bank write to their own users. Those words say nothing more there.
   // Not a free mailbox: gmail.com and outlook.com belong to Google and Microsoft, but anyone can write from them.
   // Not when the pasted headers show the message did not come from there.
-  const fromOfficial = Boolean(from.domain && !L.FREE_MAIL_PROVIDERS.has(from.domain) && !(proof && proof.status === 'not') && (senderBrand.official || (claimed && claimed.domains.some((d) => from.domain === d || from.domain.endsWith('.' + d)))));
+  const fromOfficial = Boolean(from.domain && !free && !customer && !(proof && proof.status === 'not') && (senderBrand.official || (claimed && claimed.domains.some((d) => from.domain === d || from.domain.endsWith('.' + d)))));
   const siteOf = (domain) => (analyze(`https://${domain}`) || {}).registrable || domain;
   const nameWords = from.name.toLowerCase().split(/[^\p{L}\d]+/u).filter(Boolean);
   const wording = (check) => (fromOfficial && check.status !== 'pass' ? pass(`Sent from ${from.domain}: ${check.detail}`) : check);
