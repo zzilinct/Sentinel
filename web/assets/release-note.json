@@ -1,40 +1,28 @@
 {
-  "version": "1.24.0",
+  "version": "1.24.1",
   "model": "Argus",
-  "summary": "The app offers the browser add-on, and the add-on asks before it reads anything",
+  "summary": "Masks stay on search results while the opening line crosses the page, and the call check stays in the app",
   "groups": [
     {
-      "title": "The browser add-on in the app",
+      "title": "Live scanning",
       "items": [
-        "Settings has a row for the browser add-on. It shows whether one has been active in the last day, or when it was last seen.",
-        "The add-on is optional. The app works without it, but it finds more scam emails with it.",
-        "The button to add it appears for each browser once that browser's store or Mozilla has accepted the add-on."
+        "When a results page opened while your mouse was moving, every mask stepped aside until the opening line had crossed, about 2.7 seconds. In our tests a scam's mask now stays away for a quarter of a second.",
+        "If you scroll while the line crosses, the masks still step aside, for a shorter time than before."
       ]
     },
     {
-      "title": "The add-on asks first",
+      "title": "Calls and phone numbers",
       "items": [
-        "It shows what it reads and where that goes, and stays off until you say yes.",
-        "If you already use it, it stops checking pages when it updates to this version, until you say yes once."
+        "\"Is this call a scam?\" and the phone number check now open inside the app, with its side bar. Without an account they stay open to everyone, as before.",
+        "On the website, the link to the recovery guide on the call and number checks led to an address that does not exist. It opens the guide now."
       ]
     },
     {
-      "title": "Privacy",
+      "title": "Website",
       "items": [
-        "A link you checked from a private window through the add-on was saved in your history. It no longer is. Entries saved before stay until you delete them in History.",
-        "Those checks no longer look the site up in the public registry."
-      ]
-    },
-    {
-      "title": "Email",
-      "items": [
-        "An email address or a link beside another one is no longer mistaken for a link that shows one site and opens another."
-      ]
-    },
-    {
-      "title": "Said more plainly on the website",
-      "items": [
-        "Many scam emails still get past Sentinel. On 96 real scam emails from one university, it marked 16 in the inbox list with the add-on. An email without a mask is not proven safe."
+        "On a phone that cannot show the 3D masks, the orange mask no longer lies over the words.",
+        "The page for an address that does not exist has its styles and working links wherever it appears.",
+        "The website no longer offers to install itself as an app. That opened an address that does not exist."
       ]
     }
   ]
