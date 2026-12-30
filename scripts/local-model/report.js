@@ -6,7 +6,7 @@
  * With --at (final): counts at those thresholds.
  */
 const fs = require('fs'), path = require('path');
-const files = fs.readdirSync(process.argv[2], { recursive: true }).filter((f) => String(f).endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(process.argv[2], String(f)), 'utf8')));
+const files = fs.readdirSync(process.argv[2], { recursive: true }).filter((f) => String(f).endsWith('.json')).map((f) => JSON.parse(fs.readFileSync(path.join(process.argv[2], String(f)), 'utf8'))).filter((f) => f.model && f.out.length);
 const at = process.argv.includes('--at') ? Object.fromEntries(process.argv.slice(process.argv.indexOf('--at') + 1).map((s) => { const [m, r, o] = s.split(':'); return [m, { row: +r, opened: +o }]; })) : null;
 const med = (l) => [...l].sort((a, b) => a - b)[l.length >> 1];
 
