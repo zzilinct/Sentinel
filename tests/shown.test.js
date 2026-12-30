@@ -97,6 +97,16 @@ test('E10 uses the same comparison: a tracker-wrapped link to the same site no l
   assert.equal(sentence.checks.find((c) => c.id === 'E10').status, 'fail');
 });
 
+test('E10: an email address over a link and a row of links are no disguise', () => {
+  const e10 = (m) => analyzeEmail({ from: 'News <news@example.org>', subject: 'hi', body: 'Hello', ...m }).checks.find((c) => c.id === 'E10').status;
+  assert.equal(shownVersusReal('Sent to anna.novak@gmail.com', ELSEWHERE), null);
+  assert.equal(e10({ links: [{ text: 'anna.novak@gmail.com', href: ELSEWHERE }] }), 'pass');
+  assert.equal(e10({ body: `Sent to anna.novak@gmail.com <${ELSEWHERE}>` }), 'pass');
+  assert.equal(e10({ body: 'Follow us: <https://www.linkedin.com/company/x> <https://www.instagram.com/x> [https://www.tiktok.com/x] <https://quiet-harbor.example/>' }), 'pass');
+  assert.equal(e10({ body: `Write to anna.novak@gmail.com or sign in at PayPal.com <${ELSEWHERE}>` }), 'fail');
+  assert.equal(e10({ body: `Sign in: [www.paypal.com] <${ELSEWHERE}>` }), 'fail', 'words in brackets are still words');
+});
+
 test('X02: link words only add a warning, never clear one, and are never sent from a private window', async () => {
   require('../server/seed').run({ quiet: true });
   const engine = require('../server/lib/scan/engine');

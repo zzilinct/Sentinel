@@ -747,7 +747,8 @@ function shownVersusReal(text, href, wellKnown = null) {
   }
   // A protected brand's own address inside a sentence, in any case ("Log in to PayPal.com to confirm"), over a site
   // that is not well known and not the brand's: the commonest words of a phishing link.
-  for (const tok of words.match(/(?:[a-z0-9-]+\.)+[a-z]{2,24}/gi) || []) {
+  // Not the end of an email address ("anna@gmail.com"): that names a person's mailbox, not a site.
+  for (const tok of words.match(/(?<![\w.+@-])(?:[a-z0-9-]+\.)+[a-z]{2,24}(?!@)/gi) || []) {
     const q = analyze(tok);
     if (q && L.PROTECTED_BRANDS.some((b) => b.domains.includes(q.registrable))) return { shown: q.host.replace(/^www\./, ''), real: real.host, brand: null };
   }

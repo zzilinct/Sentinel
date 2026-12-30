@@ -251,7 +251,9 @@ function analyzeEmail(mail, how = {}) {
       while (href.endsWith(close) && href.split(close).length > href.split(open).length) href = href.slice(0, -1);
     }
     // A plain-text or printed email writes a link as its words, then its address: "www.paypal.com <https://...>".
-    const shown = /(\S+)\s*[<[(]$/.exec(body.slice(Math.max(0, m.index - 200), m.index));
+    // Not the end of the link before it: in a row of links ("<https://a.example/> <https://b.example/>") each stands alone.
+    const before = /(\S+)\s*[<[(]$/.exec(body.slice(Math.max(0, m.index - 200), m.index));
+    const shown = before && !/:\/\/.*[>\])]$/.test(before[1]) ? before : null;
     const start = shown ? m.index - shown[0].length : m.index;
     links.push({ href, text: shown ? shown[1] : '', at: span('body', body, start, m.index + href.length) });
   }
