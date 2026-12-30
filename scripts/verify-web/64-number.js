@@ -154,11 +154,11 @@ async function checkNumber() {
     await ev("(() => { const t = document.querySelector('[data-check-text]'); t.focus(); return true; })()");
     await typeText(browser, s, UK_MOBILE);
     await sleep(200);
-    const asks = await ev("Boolean(document.querySelector('.ask__call a[href=\"/number\"]'))");
+    const asks = await ev("Boolean(document.querySelector('.ask__call a[href=\"/app/number\"]'))");
     result('number: the app\'s Check page (the desktop app shows the same page) links to the number check', asks, { asks });
     const says = await ev("document.querySelector('[data-says]').textContent");
     await clickSel(browser, s, '.ask__go');
-    const there = await until(browser, s, "location.pathname === '/number' && document.querySelector('#num-in') && document.querySelector('#num-in').value", 15000);
+    const there = await until(browser, s, "location.pathname === '/app/number' && document.querySelector('#num-in') && document.querySelector('#num-in').value", 15000);
     const kept = await ev("({ handed: sessionStorage.getItem('sentinel:number'), big: document.querySelector('.call__verdict').textContent, input: document.querySelector('#num-in').value })");
     result('number: the app\'s Check page opens the number check with the pasted number already in it, and the hand-over is taken out of storage', /here on this device/.test(says) && there === UK_MOBILE && kept.handed === null && kept.big === 'Cannot tell from the number.', { says, there, kept });
 

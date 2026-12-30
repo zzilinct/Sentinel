@@ -79,7 +79,7 @@ async function checkPeople() {
           if (there) return press(`.side__link[data-route="${route}"], .side__link[href="${route}"]`);
           await press('.side__more');
           await sleep(300);
-          const words = { recover: 'recovery', '/call': 'call', settings: 'settings', week: 'week', sites: 'site rules', plan: 'plan' }[route] || route;
+          const words = { recover: 'recovery', '/app/call': 'call', settings: 'settings', week: 'week', sites: 'site rules', plan: 'plan' }[route] || route;
           await typeText(browser, s, words);
           await sleep(250);
           facts[`palette ${route}`] = await run("[...document.querySelectorAll('.palette__label')].map((x) => x.textContent).slice(0, 4)");
@@ -137,8 +137,8 @@ async function checkPeople() {
         await nav('history'); await until(browser, s, settled); await sleep(900); await pic('2h-history', true);
 
         /* ------------------------------- 3. someone on the phone right now */
-        await nav('/call');
-        await until(browser, s, "location.pathname === '/call' && document.querySelector('[data-call] input')"); await sleep(1500);
+        await nav('/app/call');
+        await until(browser, s, "location.pathname === '/app/call' && document.querySelector('[data-call] input')"); await sleep(1500);
         await pic('3a-call', true);
         await press('input[name=who][value=bank]'); await sleep(400);
         await press('input[name=ask][value=code]'); await sleep(900); await pic('3b-call-answer');

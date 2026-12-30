@@ -32,7 +32,13 @@ test('static build: every page ships, every relative link resolves, nothing poin
     assert.match(html, /<meta name="referrer" content="strict-origin-when-cross-origin">/, `${page} lost its referrer policy`);
     for (const href of hrefs(html)) {
       if (/^(#|mailto:|https?:)/.test(href)) continue;
-      const file = href.split('#')[0].split('?')[0];
+      let file = href.split('#')[0].split('?')[0];
+      if (page === '404.html') {
+        // Shown at any address, folders deep too: only links from the site's own folder still lead somewhere.
+        const home = new URL(`${brand.site}/`).pathname;
+        assert.ok(file.startsWith(home), `404.html: ${href} is lost at a deeper address`);
+        file = file.slice(home.length);
+      }
       assert.ok(fs.existsSync(path.join(out, file)), `${page} links to missing ${href}`);
     }
     // /app, /login, /signup and friends have no static equivalent.
@@ -48,6 +54,20 @@ test('static build: every page ships, every relative link resolves, nothing poin
     assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, `${page} needs exactly one h1`);
     assert.match(html, /<link rel="canonical" href="[^"]+">/, `${page} has no canonical link`);
   }
+});
+
+test('static build: a link a script writes stays inside the site\'s own folder, and the site does not offer to install itself as the app', () => {
+  const { read } = build(['--origin', 'https://zzilinct.github.io/Sentinel']);
+  const heard = {};
+  require('vm').runInNewContext(read('assets/js/static.js'), { window: {}, document: { addEventListener: (t, f) => { heard[t] = f; } } });
+  const press = (href) => { const a = { getAttribute: () => href, setAttribute: (_, v) => { href = v; } }; heard.click({ target: { closest: () => a } }); return href; };
+  assert.equal(press('/recover?happened=card'), '/Sentinel/recover.html?happened=card');
+  assert.equal(press('/'), '/Sentinel/index.html');
+  assert.equal(press('/app/check'), '/Sentinel/download.html', 'only the app has it');
+  assert.equal(press('/Sentinel/recover.html'), '/Sentinel/recover.html');
+  assert.equal(press('//example.com/x'), '//example.com/x');
+  assert.ok(heard.pointerdown, 'before a middle click opens its tab');
+  assert.doesNotMatch(read('number.html'), /rel="manifest"/);
 });
 
 test('static build: pre-launch defuses account and download links instead of leaving them dead', () => {

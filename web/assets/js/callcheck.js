@@ -95,7 +95,8 @@
   const SEAL = { hangup: 'red', callback: 'orange', hold: 'yellow' };
   const SPRING = { duration: 460, easing: 'cubic-bezier(.3, 1.18, .5, 1)' };
 
-  function mount(root) {
+  /** guide: where the recovery guide is, the website's page or the app's own (app/call.js). */
+  function mount(root, guide = '/recover') {
     const group = (heading, name, type, list, kind) => `
       <fieldset class="call__group">
         <legend><h2>${heading}</h2></legend>
@@ -109,7 +110,7 @@
           <p class="call__verdict"></p>
           <p class="call__reason"></p>
           <p class="call__next"></p>
-          <p class="call__more" hidden>Already did it? <a href="/recover">Open the recovery guide</a>.</p>
+          <p class="call__more" hidden>Already did it? <a href="${guide}">Open the recovery guide</a>.</p>
         </div>
       </div>
       <div class="call__asks">
@@ -140,7 +141,7 @@
       put('.call__next', r.next);
       const more = out.querySelector('.call__more');
       more.hidden = !r.happened.length;
-      if (r.happened.length) more.querySelector('a').setAttribute('href', `/recover?happened=${r.happened.join(',')}`);
+      if (r.happened.length) more.querySelector('a').setAttribute('href', `${guide}?happened=${r.happened.join(',')}`);
       if (!was) return;
       const to = out.offsetHeight;
       // The answer sits above the boxes on a phone: when it changes height, the box under the finger stays where it is.
@@ -164,5 +165,5 @@
   }
 
   if (typeof module === 'object' && module.exports) module.exports = { RANG, WHO, ASKS, judge };
-  else mount(document.querySelector('[data-call]'));
+  else { window.SentinelCall = { mount }; const root = document.querySelector('[data-call]'); if (root) mount(root); }
 })();

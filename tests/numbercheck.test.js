@@ -123,7 +123,7 @@ test('number check: the advice depends on how it reached the person, and names t
 test('number check: the Check page hands a number over, takes it back, and the privacy pages say it is read on the device', () => {
   const check = read('web/assets/js/app/check.js');
   assert.match(check, /sessionStorage\.setItem\('sentinel:number'/);
-  assert.match(check, /location\.assign\('\/number'\)/);
+  assert.match(check, /navigate\('\/app\/number'\)/);
   assert.doesNotMatch(check, /Sentinel cannot look a number up/);
   assert.match(read('web/assets/js/numbercheck.js'), /sessionStorage\.removeItem\(KEY\)/);
   assert.match(read('web/privacy.html'), /Check a phone number/);
@@ -280,7 +280,7 @@ test('number check: reachable from the home page, the app\'s Check page (the des
   const home = read('web/index.html');
   const fresh = home.slice(home.indexOf('id="new"'), home.indexOf('<!-- ============================================================ product flip'));
   assert.ok((fresh.match(/href="\/number"/g) || []).length >= 2, 'the "Help for the moments that go wrong" section links to /number');
-  assert.match(read('web/assets/js/app/check.js'), /class="ask__call">[^\n]*href="\/number"/);
+  assert.match(read('web/assets/js/app/check.js'), /class="ask__call">[^\n]*href="\/app\/number"/);
   assert.match(read('web/call.html'), /href="\/number"/);
   assert.match(read('desktop/src/main.js'), /showWindow\('\/number'\)/);
 });

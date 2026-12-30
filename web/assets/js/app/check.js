@@ -6,7 +6,7 @@
   const {
     desktop, still, glide, state, Share, iphone, IPHONE_NOTE, ICON, applyUsage, plan, usage, uncapped, render,
     restoreDrafts, desktopError, title, linkSteps, EMAIL_STEPS, TEXT_STEPS, FILE_STEPS, watchScan,
-    friendlyError
+    friendlyError, navigate
   } = window.SentinelApp;
 
   /** Render a verdict with its checklist tools and follow-up actions. */
@@ -130,7 +130,7 @@
         <div class="qr-cam" data-qr-camview hidden><video muted playsinline aria-label="Camera view"></video><p class="muted">Hold the QR code up to the camera. It is read here, and the camera turns off as soon as a code is found.</p></div>
       </form>
       ${iphone ? `<p class="field__hint" data-iphone-note>${esc(IPHONE_NOTE)}</p>` : ''}
-      <p class="ask__call">On the phone with someone right now? <a href="/call">Is this call a scam?</a> A number you do not know called or texted? <a href="/number">Check the number</a></p>
+      <p class="ask__call">On the phone with someone right now? <a href="/app/call">Is this call a scam?</a> A number you do not know called or texted? <a href="/app/number">Check the number</a></p>
       <div data-qr-out aria-live="polite"></div>
       <div data-out aria-live="polite"></div>`;
 
@@ -221,7 +221,7 @@
       if (r.path && key === last.key && performance.now() - last.at < 1500) return;
       if (r.kind === 'empty') { saysEl.innerHTML = '<b>Nothing to check yet.</b> Paste a link, a message or an email above, or add a file.'; box.focus(); return; }
       // A number is read on this device, by the public number check: it takes the number and nothing else goes with it.
-      if (r.kind === 'number') { try { sessionStorage.setItem('sentinel:number', box.value.trim()); } catch { /* the page opens empty */ } location.assign('/number'); return; }
+      if (r.kind === 'number') { try { sessionStorage.setItem('sentinel:number', box.value.trim()); } catch { /* the page opens empty */ } navigate('/app/number'); return; }
       if (r.kind === 'file' && file.size > 25 * 1024 * 1024) { toast('Files up to 25 MB can be checked.', 'error'); return; }
       running = true;
       if (!fromQr) qrOut.innerHTML = '';

@@ -91,6 +91,6 @@ test('Check keeps what main fixed in the old scan pages', () => {
   // 29841a1: the box has the same visible edge as every other field.
   const box = css.slice(css.indexOf('.ask__box {'), css.indexOf('}', css.indexOf('.ask__box {')));
   assert.ok(box.includes('var(--field-bg)') && box.includes('var(--field-ring)'), 'the Check box uses the field edge');
-  // 8daa2c4: the call check is public at /call.
-  assert.ok(check.includes('<a href="/call">'), 'the call check link is /call');
+  // 8daa2c4: the call check is public at /call; signed in, it is a page of the app's own.
+  assert.ok(check.includes('<a href="/app/call">'), 'the call check link stays in the app');
 });

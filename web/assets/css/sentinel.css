@@ -575,7 +575,7 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 .demo-row .t { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .demo-row .s { font: var(--t-label) var(--mono); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 /* On a phone a cut line loses the very words that give the scam away. */
-@media (max-width: 600px) { .demo-row .t, .demo-row .s { white-space: normal; } }
+@media (max-width: 600px) { .demo-row .t, .demo-row .s { white-space: normal; overflow-wrap: anywhere; } }
 .demo-row .m { transform: none; opacity: 1; }
 .demo-row .file { width: 34px; height: 34px; border-radius: var(--r-sm); display: grid; place-items: center; background: var(--surface-3); font: 600 var(--t-micro) var(--mono); color: var(--text-2); flex: none; }
 

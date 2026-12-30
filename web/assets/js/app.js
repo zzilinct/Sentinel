@@ -126,7 +126,7 @@
   }
 
   function navigate(href) {
-    if (!href.startsWith('/app')) { location.href = href; return; }   // /call is a public page, outside the app
+    if (!href.startsWith('/app')) { location.href = href; return; }   // the website's own pages, outside the app
     // The page already open, asked for again ("Scan again" on the link just scanned): run it again, without a new
     // history entry.
     if (href === location.pathname + location.search) history.replaceState({}, '', href);
@@ -229,6 +229,7 @@
   const FILES = {
     check: ['/assets/js/binary.js', '/assets/js/textshot.js', '/assets/js/warncard.js'],
     history: [], sites: [], checkup: ['/assets/js/recover.js'], plan: [], assistants: [],
+    call: ['/assets/css/call.css', '/assets/js/callcheck.js'],
     first: ['/assets/css/settings.css'],
     settings: ['/assets/js/app/first.js', '/assets/css/settings.css']
   };
@@ -279,6 +280,8 @@
     '/app/sites': ['sites', page('sites', 'sitesView')],
     '/app/checkup': ['checkup', page('checkup', 'checkupView')],
     '/app/recover': ['recover', page('checkup', 'recoverView')],
+    '/app/call': ['call', page('call', 'callView')],
+    '/app/number': ['number', page('call', 'numberView')],
     '/app/share': ['share', page('check', 'shareView')]
   };
   const fileFor = (href) => { const r = ROUTES[href.split(/[?#]/)[0].replace(/\/$/, '')]; return r && r[1].file; };
@@ -331,7 +334,7 @@
     fn(el, new URLSearchParams(location.search));
     // Every view draws its forms synchronously before it waits on anything, so what was typed can go back in now.
     restoreDrafts();
-    document.title = `${{ home: 'Overview', week: 'Your week', check: 'Check', call: 'Is this call a scam?', history: 'History', protection: 'Live protection', plan: 'Plan & usage', settings: 'Settings', assistants: 'AI assistants', sites: 'Site rules', checkup: 'Browser checkup', recover: 'Recovery guide', share: 'Shared with Sentinel' }[name]} · Sentinel`;
+    document.title = `${{ home: 'Overview', week: 'Your week', check: 'Check', call: 'Is this call a scam?', number: 'Check a phone number', history: 'History', protection: 'Live protection', plan: 'Plan & usage', settings: 'Settings', assistants: 'AI assistants', sites: 'Site rules', checkup: 'Browser checkup', recover: 'Recovery guide', share: 'Shared with Sentinel' }[name]} · Sentinel`;
   }
 
   // The views are drawn after the page loads, so boot.js cannot put drafts back by itself: each view asks it to.
@@ -419,7 +422,7 @@
 
   const PAGES = [
     ['Overview', '/app', 'home'], ['Your week', '/app/week', 'week'], ['Check a link, message, email, file or picture', '/app/check', 'check'],
-    ['Is this call a scam?', '/call', 'call'], ['History', '/app/history', 'history'], ['Site rules', '/app/sites', 'sites'], ['Browser checkup', '/app/checkup', 'checkup'],
+    ['Is this call a scam?', '/app/call', 'call'], ['History', '/app/history', 'history'], ['Site rules', '/app/sites', 'sites'], ['Browser checkup', '/app/checkup', 'checkup'],
     ['Live protection', '/app/protection', 'protection'], ['Settings', '/app/settings', 'settings'], ['Plan & usage', '/app/plan', 'plan'],
     ['AI assistants', '/app/assistants', 'assistants'], ['Been scammed? Recovery guide', '/app/recover', 'recover']
   ];

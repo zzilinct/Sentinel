@@ -11,7 +11,7 @@ const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 const everyCall = () => [undefined, ...RANG.map((r) => r.id)].flatMap((rang) => [undefined, ...WHO.map((w) => w.id)].flatMap((who) =>
   [[], ...ASKS.map((a) => [a.id])].map((asks) => ({ rang, who, asks }))));
 
-test('call check: open to anyone: a public page, no account, in the static site, and gone from the app', () => {
+test('call check: open to anyone: a public page, no account, in the static site, and for someone signed in a page inside the app', () => {
   const page = read('web/call.html');
   assert.match(page, /<script src="\/assets\/js\/callcheck\.js"><\/script>/);
   assert.match(page, /No account needed/);
@@ -19,8 +19,8 @@ test('call check: open to anyone: a public page, no account, in the static site,
   assert.match(read('scripts/build-static.js'), /'\/call': 'call\.html'/);
   assert.match(read('web/partials/nav.html'), /href="\/call"/);
   assert.doesNotMatch(read('web/app.html'), /callcheck\.js/);
-  assert.doesNotMatch(require('./fixtures').appScript(), /callView/);
-  assert.match(read('server/index.js'), /Location: '\/call'/);
+  assert.doesNotMatch(require('./fixtures').appScript(), /href="\/(call|number)"/, 'no link in the app leaves its frame');
+  assert.doesNotMatch(read('web/app.html'), /href="\/(call|number)"/, 'no link in the app leaves its frame');
 });
 
 test('call check: choices are a few words, read in a panic', () => {
