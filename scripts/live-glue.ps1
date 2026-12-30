@@ -250,6 +250,51 @@ function OpenPage($page, $how) {
   Say "${page}, ${how}: $took" | Out-Null
   Start-Sleep 1
 }
+# A page in a new tab, and how long until its address is known (-Mode tab): opened by another program that has the keyboard (as
+# a mail program or a chat does), by a program that has not, or by hand with Ctrl+T. No key and no movement comes after it.
+# Still no address after 20 s: one thing a person might do after another, in turn, until there is one.
+if ($Mode -eq 'tab') {
+  $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Force $ffGlue | Out-Null
+  [regex]::Matches((Get-Content -Raw $PSCommandPath), "'(user_pref\([^']*;)'") | ForEach-Object { $_.Groups[1].Value } | Set-Content -Path (Join-Path $ffGlue 'user.js') -Encoding ascii
+  $helper = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'tab-opener.ps1'), "$Out\open-this.txt" -PassThru -WindowStyle Hidden
+  $edgeExe = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"; $ffExe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"
+  $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $button = @(($area.Right - 60), ($area.Bottom - 30))
+  function Wall { [long]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalMilliseconds }
+  function Known($id, $s) { $w = [Diagnostics.Stopwatch]::StartNew(); while ($w.Elapsed.TotalSeconds -lt $s) { if (Select-String -Path "$Out\frames.txt" -Pattern "^B look \d+ address \S*fresh=$id " -Quiet) { return $true }; Start-Sleep -Milliseconds 200 }; return $false }
+  $id = 1000
+  foreach ($b in 'firefox', 'msedge') {
+    GluePage "tab, $b" "http://www.google.test/search/?q=library&bar=hide&fresh=$id" @() $b
+    # Firefox is busy with work of its own a minute after its window is up (see below): not measured.
+    if ($b -eq 'firefox') { Start-Sleep 80 }
+    $ways = if ($b -eq 'firefox') { @('program', 'by hand', 'behind') * 4 } else { @('program') * 4 }
+    foreach ($way in $ways) {
+      $id++; $url = "http://www.google.test/search/?q=library&bar=hide&tab=1&fresh=$id"
+      $x, $y, $null = $script:corner
+      [K]::Click(($x + 620), ($y + 300)); Start-Sleep 5
+      $line = if ($b -eq 'firefox') { "$ffExe|-profile `"$ffGlue`" -url `"$url`"" } else { "$edgeExe|--single-argument $url" }
+      if ($way -eq 'program') { Set-Content "$Out\open-this.txt" $line; [K]::SetCursorPos($button[0], $button[1]) | Out-Null; Start-Sleep 1 }
+      Add-Content "$Out\frames.txt" "# tab $id $b, $way wall $(Wall)"
+      if ($way -eq 'program') { [K]::Click($button[0], $button[1]) }
+      elseif ($way -eq 'behind') { $exe, $rest = $line -split '\|', 2; Start-Process $exe -ArgumentList $rest }
+      else { [K]::Combo(0x11, 0x54); Start-Sleep -Milliseconds 700; [System.Windows.Forms.SendKeys]::SendWait($url); Add-Content "$Out\frames.txt" "# enter $id wall $(Wall)"; [System.Windows.Forms.SendKeys]::SendWait('~') }
+      if (-not (Known $id 20)) {
+        Shot "tab-$id-no-address"
+        $main = (Get-Process $b -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1).MainWindowHandle
+        foreach ($do in 'mouse', 'key', 'front', 'click' | Get-Random -Count 4) {
+          Add-Content "$Out\frames.txt" "# try $id $do wall $(Wall)"
+          if ($do -eq 'mouse') { [K]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero) } elseif ($do -eq 'key') { [K]::Tap(0x11) } elseif ($do -eq 'front') { [K]::SetForegroundWindow($main) | Out-Null } else { [K]::Click(($x + 620), ($y + 300)) }
+          if (Known $id 5) { break }
+        }
+      } else { Start-Sleep 3 }
+      # Back to the tab from before.
+      [K]::Click(($x + 620), ($y + 300)); Start-Sleep -Milliseconds 500; [K]::Combo(0x11, 0x57); Start-Sleep 4
+    }
+    Get-Process $b -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+  }
+  foreach ($s in $web, $inboxServer, $helper) { if ($s) { Stop-Process -Id $s.Id -Force -ErrorAction SilentlyContinue } }
+  node (Join-Path $PSScriptRoot 'tab-check.js') $Out | ForEach-Object { Say $_ }
+  return
+}
 if ($Mode -eq 'open') {
   $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Force $ffGlue | Out-Null
   $prefs = [regex]::Matches((Get-Content -Raw $PSCommandPath), "'(user_pref\([^']*;)'") | ForEach-Object { $_.Groups[1].Value }

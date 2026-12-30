@@ -1264,6 +1264,12 @@ function SameAgain {
   if (-not $script:anchor -and $firstEl) { $script:anchor = $firstEl; $script:anchorX = $fx; $script:anchorY = $fy; $script:anchorName = $fn; $script:lastDx = 0; $script:lastDy = 0 }
   if ($rest -and ($glideOff -or $moved -or $wasOwed)) { $script:lastDy = 0; [Glide]::Right($readP); Shifted 'settle' }
 }
+# Trace only: what the browser said when it was asked for its pages, whenever that differs from the time before.
+function Looked {
+  $all = @($docs | ForEach-Object { $q = $_.GetCachedPropertyValue($A::BoundingRectangleProperty); "$(if ($_.GetCachedPropertyValue($A::IsOffscreenProperty)) { 'off' } else { 'on' })/$(if ([double]::IsInfinity($q.Width)) { 'none' } else { [int]$q.Width })" })
+  $what = "$(if ($url) { 'address ' + ($url -replace '[^\w:/.?=&-]', '') } else { 'none' }) docs $($all.Count) $($all -join ' ') title $($title -replace '[^\w ]', '') window $([long]$h) front $([long][SW]::GetForegroundWindow()) idle $([int]([SW]::IdleMs() / 1000))"
+  if (($what -replace ' idle .*') -ne $script:looked) { $script:looked = $what -replace ' idle .*'; [Glide]::Note("look $([long]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalMilliseconds) $what") }
+}
 function Resting { $n = [Environment]::TickCount; return ($n - [Glide]::LastMove) -ge 700 -and ($n - [Wheel]::LastWheel) -ge 300 }
 function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Glide]::Enabled = $false } catch { }; $script:owed = $false; $script:hoverEl = $null; $script:hoverTried = ''; $script:hoverAsks = 0; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
 while ($true) {
@@ -1493,7 +1499,7 @@ while ($true) {
     if ($doc -and -not $said.GetCachedPropertyValue($A::IsValuePatternAvailableProperty)) { throw 'no address' }
     if ($doc) { $url = [string]$said.GetCachedPropertyValue($VP::ValueProperty); $r = $said.GetCachedPropertyValue($A::BoundingRectangleProperty) }
   } catch { $url = $null; $cachedDoc = $null }
-  if ([Glide]::Trace) { [Glide]::Mark(1) }
+  if ([Glide]::Trace) { [Glide]::Mark(1); if (-not $reuse) { Looked } }
   Step 'pages'
   if (-not $url -or -not $r -or [double]::IsInfinity($r.Width) -or $r.Width -lt 200) {
     if ($noDoc -ne $fname) { $noDoc = $fname; $noDocAt = $tick; Write-Output (@{ browser = $fname; nodoc = $true } | ConvertTo-Json -Compress) }
