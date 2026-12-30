@@ -256,10 +256,12 @@ if ($Mode -eq 'open') {
   $prefs | Set-Content -Path (Join-Path $ffGlue 'user.js') -Encoding ascii
   foreach ($b in 'firefox', 'msedge') {
     $as = if ($b -eq 'firefox') { ', Firefox' } else { '' }
-    GluePage "results$as" 'http://www.google.test/search/?q=library&bar=hide' @() $b
+    # Other addresses in each browser: what was checked in the first is known in the second.
+    $from = if ($b -eq 'firefox') { 100 } else { 200 }
+    GluePage "results$as" "http://www.google.test/search/?q=library&bar=hide&fresh=$from" @() $b
     if ($b -eq 'firefox') { Start-Sleep 60 }   # its own work after a start (see below)
     foreach ($how in 'hand moving', 'hand still', 'hand moving', 'scroll', 'hand moving', 'hand still', 'scroll', 'Page Down', 'hand moving', 'hand moving, checked before') { OpenPage "results$as" $how }
-    GluePage "inbox$as" 'http://127.0.0.1:47900/mail/glue.html' @() $b
+    GluePage "inbox$as" "http://127.0.0.1:47900/mail/glue.html?fresh=$from" @() $b
     foreach ($how in 'hand moving', 'hand still', 'hand moving', 'scroll') { OpenPage "inbox$as" $how }
     Get-Process $b -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
   }
