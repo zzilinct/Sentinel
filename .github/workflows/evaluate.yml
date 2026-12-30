@@ -14,7 +14,9 @@ jobs:
           node-version: '24'
       - run: node scripts/realmail-dev.js
       - if: always()
-        run: node --test --test-name-pattern="hosts, ticket|still marked once|kind of file" tests/detection.test.js | head -80
+        run: node --test --test-name-pattern="hosts, ticket|still marked once|kind of file|E10|link" tests/detection.test.js tests/shown.test.js | head -60
+      - if: always()
+        run: node desktop/scripts/sync-shared.js && node scripts/evaluate-emails.js | grep -E 'FALSE ALARM|Honest|honest|Legit|marked:|LOST' | cut -c1-250
       - if: always()
         run: node scripts/mailhosts.js
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

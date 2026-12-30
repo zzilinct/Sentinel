@@ -19,8 +19,7 @@
 const fs = require('fs'), path = require('path'), dns = require('dns').promises;
 const { analyze, popularSites } = require('../server/lib/scan/url');
 const L = require('../server/lib/scan/lists');
-const UA = { 'User-Agent': 'mailhost-list/1.0', Accept: 'text/csv' };
-const get = async (url) => { const r = await fetch(url, { headers: UA }); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.text(); };
+const get = async (url) => { const r = await fetch(url, { headers: { 'User-Agent': 'mailhost-list/1.0', ...(/wikidata/.test(url) ? { Accept: 'text/csv' } : {}) } }); if (!r.ok) throw new Error(`${url}: ${r.status}`); return r.text(); };
 const site = (u) => { const p = analyze(u); return p && !p.isIp && !p.hosting ? p.registrable : ''; };
 const KINDS = { Q5892272: 'web hosting service', Q1210425: 'internet hosting service', Q1073015: 'domain name registrar', Q1273203: 'mailbox provider', Q24963804: 'help desk software', Q1480561: 'issue tracking system' };
 

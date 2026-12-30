@@ -126,7 +126,8 @@ const VOICEMAIL = /\bvoice ?-?mails?\b|\bvoice (?:messages?|notes?)\b|\b(?:audio
 // seen most here; facts about the sender and the links decide, these words never do.
 const ABOUT_MAIL = /(?<![\p{L}\p{N}])(?:mailbox|webmail|e-?mails?|mail|password|account|storage|quota|incoming messages|skrzynk\p{L}+|poczt\p{L}+|has[lł]\p{L}+|kont[oa]|postfach|passwort|kennwort|konto|courriel|messagerie|compte|mot de passe|correo|buz[oó]n|contraseña|cuenta)(?![\p{L}\p{N}])/iu;
 const PAPER = /(?<![\p{L}\p{N}])(?:invoices?|documents?|contracts?|payments?|statements?|remittance|proposals?|agreements?|faktur\p{L}*|dokument\p{L}*|umow\p{L}*|rechnung|vertrag|facture|contrat|factura|contrato)(?![\p{L}\p{N}])/iu;
-const PASSED_ON = /^\s*(?:\[[^\]]*\]\s*)*(?:fwd?|fw|wg|tr|pd|enc)\s*:/i;
+// Passed on or answered: the words are somebody else's, or part of a talk.
+const PASSED_ON = /^\s*(?:\[[^\]]*\]\s*)*(?:re|fwd?|fw|aw|wg|sv|vs|odp|tr|pd|enc)\s*:/i;
 
 /**
  * Where a finding sits in the message, so the app can mark it in the email itself: [{ field, start, end }], with
@@ -258,7 +259,9 @@ function analyzeEmail(mail, how = {}) {
       while (href.endsWith(close) && href.split(close).length > href.split(open).length) href = href.slice(0, -1);
     }
     // A plain-text or printed email writes a link as its words, then its address: "www.paypal.com <https://...>".
-    const shown = /(\S+)\s*[<[(]$/.exec(body.slice(Math.max(0, m.index - 200), m.index));
+    // Not the end of the link before it: in a row of links ("<https://a.example/> <https://b.example/>") each stands alone.
+    const before = /(\S+)\s*[<[(]$/.exec(body.slice(Math.max(0, m.index - 200), m.index));
+    const shown = before && !/[>\])]$/.test(before[1]) ? before : null;
     const start = shown ? m.index - shown[0].length : m.index;
     links.push({ href, text: shown ? shown[1] : '', at: span('body', body, start, m.index + href.length) });
   }
@@ -556,17 +559,20 @@ function analyzeEmail(mail, how = {}) {
 
   // Three facts about a sender who is a stranger: neither a well-known site, nor a mailbox anybody can open, nor one who
   // signs with a name its own address bears out ("Miller Plumbing" at millerplumbing.example, "Anna Novak" at anna.novak@).
-  // Real phishing sent from a broken-into or a rented address has none of that (.arena/real-mail-study.md).
+  // Most real phishing sent from a broken-into or a rented address has none of that.
   const own = senderUrl ? senderUrl.registrable : '';
   const spoken = `${from.name} \n ${subject}`;
   const others = [...spoken.matchAll(/(?<!\b(?:from|by)\s+<?)(?<![\w.+-])([\w.+-]+@((?:[a-z0-9-]+\.)+[a-z]{2,24}))(?![\w-])/gi)].map((m) => ({ shown: m[1], site: siteOf(m[2].toLowerCase()), box: true }))
-    .concat([from.name.toLowerCase(), subject].flatMap(bareSites).map((u) => analyze(u)).filter((p) => p && !isWellKnown(p, popularSites())).map((p) => ({ shown: p.host, site: p.registrable })))
+    // "Your github.com account" in a subject is about a well-known service, not a mailbox; as the sender's name it is a claim.
+    .concat([[from.name.toLowerCase(), true], [subject, false]].flatMap(([t, name]) => bareSites(t).map((u) => analyze(u)).filter((p) => p && (name || !isWellKnown(p, popularSites()))))
+      .map((p) => ({ shown: p.host, site: p.registrable })))
     .filter((o) => o.site !== own);
   const flat = (t) => t.toLowerCase().replace(/[^\p{L}\d]+/gu, '');
   const signs = () => {
     const words = nameWords.filter((w) => w.length > 2 && !NOBODY.has(w) && !others.some((o) => flat(o.site).includes(w)));
-    const name = flat(from.name), sld = flat(senderUrl.sld);
-    return words.some((w) => sld.includes(w) || from.address.split('@')[0].includes(w)) || (sld.length > 3 && name.includes(sld) && !others.some((o) => flat(o.site).includes(sld)));
+    const name = flat(from.name), sld = flat(senderUrl.sld), local = from.address.split('@')[0], parts = local.split(/[^\p{L}]+/u);
+    return words.some((w) => sld.includes(w) || local.includes(w)) || nameWords.some((w) => w.length > 1 && !NOBODY.has(w) && parts.includes(w))
+      || (words.length > 1 && words.map((w) => w[0]).join('') === local) || (sld.length > 3 && name.includes(sld) && !others.some((o) => flat(o.site).includes(sld)));
   };
   const stranger = Boolean(own && !L.FREE_MAIL_PROVIDERS.has(from.domain) && !isWellKnown(senderUrl, popularSites()) && !signs());
   const goes = links.map((l) => analyze(unwrapLink(String(l.href || '')))).filter(Boolean);
