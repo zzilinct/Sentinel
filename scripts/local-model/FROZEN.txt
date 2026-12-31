@@ -1,0 +1,17 @@
+Written 30 December 2026, before the final scoring. Nothing below changes afterwards.
+
+Prompt per model: the round with the most scams the rules miss on development mail (row plus opened, 227 scams), each at its own
+threshold (at most 1 honest mail marked in each development set, at most 2 of the 198). A tie goes to the opened view.
+Model    round  threshold row  threshold opened
+qwen4    1      0.98419        0.91043
+d3nano   1      0.98889        0.98586
+aion     1      0.99979        0.99591
+qwen08   2      0.99839        0.99873
+
+Final mail: the locked half of PhishPLENS (57 phishing, 32 honest; 30 spam counted apart) and c.json (100 scams, 120 honest). One run.
+A view (row or opened) of a model passes when, on BOTH sets,
+  - scams marked by the rules or the model are at least 15 in 100 more than by the rules alone: 9 of 57, 15 of 100;
+  - honest mails marked by the model are at most 2 in 100: 0 of 32, 2 of 120.
+The rules alone already mark 1 (row) and 2 (opened) of the 32 locked honest mails, over 2 in 100 before any model is added. So honest
+marks are judged on the model's own marks, and rules or model together is reported beside it: read the strict way, no model could pass there.
+A part that runs out of time is finished with --from; no mail is scored twice.
