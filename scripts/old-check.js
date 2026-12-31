@@ -38,6 +38,8 @@ function judge(rec) {
 if (require.main === module) {
   const dir = path.join(process.argv[2], 'glue'), all = [];
   for (const file of fs.readdirSync(dir).filter((f) => f.endsWith('.json')).sort()) {
+    // Nothing changed on the screen while it was recorded: no picture at all.
+    if (!JSON.parse(fs.readFileSync(path.join(dir, file), 'utf8').replace(/^\ufeff/, '')).seen.length) { console.log(`${file.replace('.json', '')}: nothing moved on the screen`); continue; }
     const rec = G.load(dir, file), o = judge(rec);
     all.push({ file: file.replace('.json', ''), began: rec.began, ...o });
     if (o.picture !== null && all.filter((a) => a.picture !== null).length <= 6) {

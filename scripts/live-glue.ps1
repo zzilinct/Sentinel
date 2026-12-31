@@ -274,7 +274,7 @@ if ($Mode -in 'tab', 'old', 'edge') {
     # Firefox is busy with work of its own a minute after its window is up (see below): not measured.
     if ($b -eq 'firefox') { Start-Sleep 80 }
     $ways = if ($b -eq 'firefox') { @('program', 'by hand', 'behind', 'closing') * 4 } else { @('program', 'behind') * 4 }
-    if ($Mode -eq 'edge') { $ways = @('program') * 24 } elseif ($Mode -eq 'old') { $ways = 'program', 'program', 'by hand', 'by hand', 'behind', 'behind', 'program', 'program', 'by hand', 'by hand', 'behind', 'behind' }
+    if ($Mode -eq 'edge') { $ways = @('program') * 24 } elseif ($Mode -eq 'old') { $ways = 'by hand', 'by hand', 'program', 'program', 'behind', 'behind', 'program', 'program', 'by hand', 'by hand', 'behind', 'behind' }
     foreach ($way in $ways) {
       $arm = (0, 1, 1, 0)[$turn++ % 4]; Set-Content "$Out\frames.txt.arm" $arm
       $id++; $url = "http://www.google.test/$(if ($Mode -eq 'old') { 'plain.html?q=notes' } else { 'search/?q=library&bar=hide' })&tab=1&fresh=$id"
@@ -299,12 +299,15 @@ if ($Mode -in 'tab', 'old', 'edge') {
       } else { Start-Sleep 3 }
       if ($Mode -eq 'old') {
         [Rec]::Save($raw, $file, 'results', "$tell, open") | Out-Null
-        foreach ($to in 'back', 'away') { Start-Sleep 2; Record $to; Add-Content "$Out\frames.txt" "# switch $id $to wall $(Wall)"; [K]::Combo(0x11, 0x22); Start-Sleep 4; [Rec]::Save($raw, $file, 'results', "$tell, $to") | Out-Null }
+        # The first tab and the last one, by their numbers. After a link from outside Firefox may not have the keyboard: a click first.
+        [K]::Click(($x + 620), ($y + 300))
+        foreach ($to in 'back', 'away') { Start-Sleep 2; Record $to; Add-Content "$Out\frames.txt" "# switch $id $to wall $(Wall)"; [K]::Combo(0x11, $(if ($to -eq 'back') { 0x31 } else { 0x39 })); Start-Sleep 4; [Rec]::Save($raw, $file, 'results', "$tell, $to") | Out-Null }
       }
       Remove-Item "$Out\open-this.txt.hide" -ErrorAction SilentlyContinue; Start-Sleep 1
       # Back to the tab from before. A page that never opened has no tab to close: the only one there is would end the browser.
       [K]::Click(($x + 620), ($y + 300)); Start-Sleep -Milliseconds 500
       if (Select-String -Path "$Out\web.txt" -Pattern "tab=1&fresh=$id " -Quiet) { [K]::Combo(0x11, 0x57) } elseif ($way -eq 'by hand') { [K]::Combo(0x11, 0x57) } else { Say "${b}, ${way}: page $id never opened" | Out-Null }
+      if ($Mode -eq 'old') { Start-Sleep 1; [K]::Combo(0x11, 0x31) }
       Start-Sleep 4
     }
     Get-Process $b -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
