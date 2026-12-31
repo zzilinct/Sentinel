@@ -43,6 +43,15 @@ addEventListener('keydown', function (ev) {
   q.set(what, String(Number(q.get(what) || 0) + 1));
   location.search = q.toString();
 });
+// A page in a new tab (live-glue.ps1 -Mode tab) says when it was first drawn, and has a title of its own as real pages do.
+(function () {
+  var q = new URLSearchParams(location.search);
+  if (!q.has('tab')) return;
+  addEventListener('DOMContentLoaded', function () {
+    document.title = 'library page ' + q.get('fresh');
+    requestAnimationFrame(function () { requestAnimationFrame(function () { new Image().src = '/drawn?fresh=' + q.get('fresh') + '&at=' + Date.now() + '&seen=' + document.visibilityState + '&focus=' + document.hasFocus(); }); });
+  });
+})();
 // How many frames the page itself drew during each scroll, told to the test's own web server (its log), so the cost of
 // recording the screen can be seen: the same burst is made once with the recorder off.
 function glueWatch(target) {

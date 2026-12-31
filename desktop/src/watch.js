@@ -68,6 +68,7 @@ public static class SW {
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
   [DllImport("user32.dll")] public static extern bool IsIconic(IntPtr h);
+  [DllImport("user32.dll")] public static extern bool IsWindowVisible(IntPtr h);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [StructLayout(LayoutKind.Sequential)] public struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
   // One clock for every message about movement: the one the app's own process and the overlay count by too (Windows'
@@ -1264,6 +1265,27 @@ function SameAgain {
   if (-not $script:anchor -and $firstEl) { $script:anchor = $firstEl; $script:anchorX = $fx; $script:anchorY = $fy; $script:anchorName = $fn; $script:lastDx = 0; $script:lastDy = 0 }
   if ($rest -and ($glideOff -or $moved -or $wasOwed)) { $script:lastDy = 0; [Glide]::Right($readP); Shifted 'settle' }
 }
+# Is this the page the window has its title from? Asked only when two are as large as each other: for about a second after another tab
+# is chosen Firefox calls both the old page and the new one on screen, and the old one's marks and address were kept. A page that
+# fills itself with a frame has the window's title too, and the frame has not.
+function Titled($d) { try { $n = [string]$d.Current.Name; return $n -ne '' -and $title.StartsWith($n, [StringComparison]::Ordinal) } catch { return $false } }
+# The browser window the person sees, when the one in front is none. A link opened by another program is brought to a running Firefox
+# by a second one, which puts a hidden window of the first in front (nsWinRemoteClient.cpp). With Firefox in front already it stayed
+# there: no page, no address and no marks until the next click. The window watched before, which is where the link opens, or the topmost.
+function Shown($h, $p) {
+  if ([SW]::IsWindowVisible($h)) { return $h }
+  if ($browserPid -eq $fp -and [SW]::IsWindowVisible($browserH)) { return $browserH }
+  $p.Refresh()
+  if ($p.MainWindowHandle -ne [IntPtr]::Zero) { return $p.MainWindowHandle }
+  return $h
+}
+# Trace only: what the browser said when it was asked for its pages, whenever that differs from the time before.
+function Looked {
+  $twice = @($docs | Where-Object { -not $_.GetCachedPropertyValue($A::IsOffscreenProperty) }).Count -gt 1   # which of them has the window's title
+  $all = @($docs | ForEach-Object { $q = $_.GetCachedPropertyValue($A::BoundingRectangleProperty); "$(if ($_.GetCachedPropertyValue($A::IsOffscreenProperty)) { 'off' } else { 'on' })/$(if ([double]::IsInfinity($q.Width)) { 'none' } else { [int]$q.Width })$(if ($twice) { if ($title.StartsWith([string]$_.Current.Name)) { '/named' } else { '/other' } })" })
+  $what = "$(if ($url) { 'address ' + ($url -replace '[^\w:/.?=&-]', '') } else { 'none' }) docs $($all.Count) $($all -join ' ') title $($title -replace '[^\w ]', '') window $([long]$h) front $([long][SW]::GetForegroundWindow()) $(if ([SW]::IsWindowVisible([SW]::GetForegroundWindow())) { 'shown' } else { 'hidden' }) idle $([int]([SW]::IdleMs() / 1000))"
+  if (($what -replace ' idle .*') -ne $script:looked) { $script:looked = $what -replace ' idle .*'; [Glide]::Note("look $([long]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalMilliseconds) $what") }
+}
 function Resting { $n = [Environment]::TickCount; return ($n - [Glide]::LastMove) -ge 700 -and ($n - [Wheel]::LastWheel) -ge 300 }
 function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Glide]::Enabled = $false } catch { }; $script:owed = $false; $script:hoverEl = $null; $script:hoverTried = ''; $script:hoverAsks = 0; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
 while ($true) {
@@ -1444,6 +1466,7 @@ while ($true) {
   # No browser in front: asleep, and woken the moment one is (the helper in browsers.js hears it, main.js says "wake").
   # The slow look is only for a helper that has died.
   if (-not $p -or ($browsers -notcontains $fname)) { Off 'not in front'; $pause = $(if ($testName) { 1000 } else { 5000 }); continue }
+  $h = Shown $h $p
   if ([SW]::IsIconic($h)) { Off 'minimised'; continue }
   if (-not $testName -and [SW]::IdleMs() -gt 120000) { if (-not $wasIdle) { $wasIdle = $true; Write-Output '{"idle":true}' }; Off 'idle'; continue }
   if ($wasIdle) { $wasIdle = $false; Write-Output '{"awake":true}' }
@@ -1483,7 +1506,7 @@ while ($true) {
         $dr = $d.GetCachedPropertyValue($A::BoundingRectangleProperty)
         if ([double]::IsInfinity($dr.Width) -or $dr.Width -lt 1) { continue }
         $area = $dr.Width * $dr.Height
-        if ($area -gt $bestArea) { $bestArea = $area; $best = $d }
+        if ($area -gt $bestArea -or ($area -eq $bestArea -and -not (Titled $best) -and (Titled $d))) { $bestArea = $area; $best = $d }
       }
       $doc = $best
       $cachedDoc = $best; $cachedFor = $h; $cachedTitle = $title; $cachedAt = $tick
@@ -1494,6 +1517,7 @@ while ($true) {
     if ($doc) { $url = [string]$said.GetCachedPropertyValue($VP::ValueProperty); $r = $said.GetCachedPropertyValue($A::BoundingRectangleProperty) }
   } catch { $url = $null; $cachedDoc = $null }
   if ([Glide]::Trace) { [Glide]::Mark(1) }
+  if ([Glide]::Trace -and -not $reuse) { Looked }
   Step 'pages'
   if (-not $url -or -not $r -or [double]::IsInfinity($r.Width) -or $r.Width -lt 200) {
     if ($noDoc -ne $fname) { $noDoc = $fname; $noDocAt = $tick; Write-Output (@{ browser = $fname; nodoc = $true } | ConvertTo-Json -Compress) }

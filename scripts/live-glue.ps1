@@ -172,7 +172,7 @@ $moves = [ordered]@{
 $n = 0
 function GluePage($page, $url, $names, $browser = 'msedge', $control = $false) {
   $exe = $browser; $open = @('--no-first-run', '--start-maximized', '--hide-crash-restore-bubble', $url)
-  if ($browser -eq 'firefox') { $exe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"; $open = @('-profile', $ffGlue, '-new-tab', $url) }
+  if ($browser -eq 'firefox') { $exe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"; $open = @(if ($ffGlue) { '-profile', $ffGlue }) + @('-new-tab', $url) }
   Start-Process $exe -ArgumentList $open
   Start-Sleep 14
   # Firefox takes its time on some runners (no window after 24 s in run 52003657898): waited for, 60 s more at most.
@@ -249,6 +249,85 @@ function OpenPage($page, $how) {
   $took = [Rec]::Save($raw, $file, $page, $how)
   Say "${page}, ${how}: $took" | Out-Null
   Start-Sleep 1
+}
+# A page in a new tab, and how long until its address is known (-Mode tab): opened by another program that has the keyboard (as
+# a mail program or a chat does), by one that closes as it does so, by a program that has not the keyboard, or by hand with Ctrl+T. No key and no movement comes after it.
+# Still no address after 20 s: one thing a person might do after another, in turn, until there is one.
+# -Mode old: the page that opens is one without marks, recorded, and then the two tabs are switched between: are the old page's
+# marks still there over the new one (scripts/old-check.js)? -Mode edge: only Edge, only by a program with the keyboard, often.
+# Every opening says which arm it was (0, 1, 1, 0, ...): a build made to compare two versions reads it from frames.txt.arm.
+if ($Mode -in 'tab', 'old', 'edge') {
+  # Firefox as people have it, on its own profile, so that links reach it by the very command Windows has for them.
+  $ffGlue = $null
+  [regex]::Matches((Get-Content -Raw $PSCommandPath), "'user_(pref\([^']*;)'") | ForEach-Object { $_.Groups[1].Value } | Set-Content -Path "$env:ProgramFiles\Mozilla Firefox\defaults\pref\sentinel-test.js" -Encoding ascii
+  $helper = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'tab-opener.ps1'), "$Out\open-this.txt" -PassThru -WindowStyle Hidden
+  $edgeExe = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"; $ffExe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"
+  $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $button = @(($area.Right - 60), ($area.Bottom - 30))
+  function Record($what) { $script:file = '{0}-{1}' -f $id, $what; $x, $y, $h = $script:corner; [Rec]::Start($x, $y, 560, $h); Start-Sleep -Milliseconds 300 }
+  function Wall { [long]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalMilliseconds }
+  function Known($id, $s) { $w = [Diagnostics.Stopwatch]::StartNew(); while ($w.Elapsed.TotalSeconds -lt $s) { if (Select-String -Path "$Out\frames.txt" -Pattern "^B look \d+ address \S*fresh=$id " -Quiet) { return $true }; Start-Sleep -Milliseconds 200 }; return $false }
+  # Its first click was lost in two runs of two: one that opens nothing.
+  Set-Content "$Out\open-this.txt" 'cmd|/c exit'; Start-Sleep 5; [K]::Click($button[0], $button[1]); Start-Sleep 5; [K]::Click($button[0], $button[1]); Start-Sleep 2
+  $id = 1000; $turn = 0
+  foreach ($b in $(if ($Mode -eq 'edge') { 'msedge' } else { 'firefox', 'msedge' })) {
+    GluePage "tab, $b" "http://www.google.test/search/?q=library&bar=hide&fresh=$id" @() $b
+    # Firefox is busy with work of its own a minute after its window is up (see below): not measured.
+    if ($b -eq 'firefox') { Start-Sleep 80 }
+    $ways = if ($b -eq 'firefox') { @('program', 'program', 'by hand', 'by hand', 'behind', 'behind', 'closing', 'closing') * 2 } else { @('program', 'program', 'behind', 'behind') * 2 }
+    if ($Mode -eq 'edge') { $ways = @('program') * 24 } elseif ($Mode -eq 'old') { $ways = 'by hand', 'by hand', 'program', 'program', 'behind', 'behind', 'program', 'program', 'by hand', 'by hand', 'behind', 'behind' }
+    foreach ($way in $ways) {
+      $arm = (0, 1, 1, 0)[$turn++ % 4]; Set-Content "$Out\frames.txt.arm" $arm
+      $id++; $url = "http://www.google.test/$(if ($Mode -eq 'old') { 'plain.html?q=notes' } else { 'search/?q=library&bar=hide' })&tab=1&fresh=$id"
+      $x, $y, $null = $script:corner
+      [K]::Click(($x + 620), ($y + 300)); Start-Sleep 5
+      $line = if ($b -eq 'firefox') { "$ffExe|-osint -url `"$url`"" } else { "$edgeExe|--single-argument $url" }
+      if ($way -in 'program', 'closing') { if ($way -eq 'closing') { Set-Content "$Out\open-this.txt.hide" 1 }; Set-Content "$Out\open-this.txt" $line; [K]::SetCursorPos($button[0], $button[1]) | Out-Null; Start-Sleep 1 }
+      $tell = "$b, $way, arm $arm"
+      if ($Mode -eq 'old') { Record 'open' }
+      Add-Content "$Out\frames.txt" "# tab $id $tell wall $(Wall)"
+      if ($way -in 'program', 'closing') { [K]::Click($button[0], $button[1]) }
+      elseif ($way -eq 'behind') { $exe, $rest = $line -split '\|', 2; Start-Process $exe -ArgumentList $rest }
+      else { [K]::Combo(0x11, 0x54); Start-Sleep -Milliseconds 700; [System.Windows.Forms.SendKeys]::SendWait($url); Add-Content "$Out\frames.txt" "# enter $id wall $(Wall)"; [System.Windows.Forms.SendKeys]::SendWait('~') }
+      if (-not (Known $id 20)) {
+        Shot "tab-$id-no-address"
+        $main = (Get-Process $b -ErrorAction SilentlyContinue | Where-Object { $_.MainWindowHandle -ne 0 } | Select-Object -First 1).MainWindowHandle
+        foreach ($do in 'mouse', 'key', 'front', 'click' | Get-Random -Count 4) {
+          Add-Content "$Out\frames.txt" "# try $id $do wall $(Wall)"
+          if ($do -eq 'mouse') { [K]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero) } elseif ($do -eq 'key') { [K]::Tap(0x11) } elseif ($do -eq 'front') { [K]::SetForegroundWindow($main) | Out-Null } else { [K]::Click(($x + 620), ($y + 300)) }
+          if (Known $id 5) { break }
+        }
+      } else { Start-Sleep 3 }
+      if ($Mode -eq 'old') {
+        [Rec]::Save($raw, $file, 'results', "$tell, open") | Out-Null
+        # The first tab and the last one, by their numbers. After a link from outside Firefox may not have the keyboard: a click first.
+        [K]::Click(($x + 620), ($y + 300))
+        foreach ($to in 'back', 'away') { Start-Sleep 2; Record $to; Add-Content "$Out\frames.txt" "# switch $id $to wall $(Wall)"; [K]::Combo(0x11, $(if ($to -eq 'back') { 0x31 } else { 0x39 })); Start-Sleep 4; [Rec]::Save($raw, $file, 'results', "$tell, $to") | Out-Null }
+      }
+      Remove-Item "$Out\open-this.txt.hide" -ErrorAction SilentlyContinue; Start-Sleep 1
+      # Back to the tab from before. A page that never opened has no tab to close: the only one there is would end the browser.
+      [K]::Click(($x + 620), ($y + 300)); Start-Sleep -Milliseconds 500
+      if (Select-String -Path "$Out\web.txt" -Pattern "tab=1&fresh=$id " -Quiet) { [K]::Combo(0x11, 0x57) } elseif ($way -eq 'by hand') { [K]::Combo(0x11, 0x57) } else { Say "${b}, ${way}: page $id never opened" | Out-Null }
+      if ($Mode -eq 'old') { Start-Sleep 1; [K]::Combo(0x11, 0x31) }
+      Start-Sleep 4
+    }
+    # A page of results left open for 12 s, and one that is a single big frame: do its marks stay?
+    if ($Mode -eq 'old') {
+      foreach ($what in 'framed', 'framed', 'ordinary', 'ordinary') {
+        $arm = (0, 1, 1, 0)[$turn++ % 4]; Set-Content "$Out\frames.txt.arm" $arm; $id++
+        [K]::Click(($x + 620), ($y + 300)); Start-Sleep 1; [K]::Combo(0x11, 0x54); Start-Sleep 1
+        [System.Windows.Forms.SendKeys]::SendWait("http://www.google.test/search/$(if ($what -eq 'framed') { 'framed.html' })?q=library&bar=hide&fresh=$id"); Add-Content "$Out\frames.txt" "# stay $id $what wall $(Wall)"; [System.Windows.Forms.SendKeys]::SendWait('~')
+        Start-Sleep 5; Record 'stay'; for ($k = 0; $k -lt 12; $k++) { [K]::mouse_event(1, $(if ($k % 2) { 3 } else { -3 }), 0, 0, [UIntPtr]::Zero); Start-Sleep 1 }
+        [Rec]::Save($raw, $file, 'results', "$b, $what, arm $arm, stay") | Out-Null
+        Shot "$b-$what-$arm"
+        [K]::Combo(0x11, 0x57); Start-Sleep 1; [K]::Combo(0x11, 0x31); Start-Sleep 3
+      }
+    }
+    Get-Process $b -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+  }
+  foreach ($s in $web, $inboxServer, $helper) { if ($s) { Stop-Process -Id $s.Id -Force -ErrorAction SilentlyContinue } }
+  node (Join-Path $PSScriptRoot 'tab-check.js') $Out | ForEach-Object { Say $_ }
+  if ($Mode -eq 'old') { node (Join-Path $PSScriptRoot 'old-check.js') $Out | ForEach-Object { Say $_ } }
+  return
 }
 if ($Mode -eq 'open') {
   $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Force $ffGlue | Out-Null

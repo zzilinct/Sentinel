@@ -260,6 +260,62 @@ test('the opening sweep over a page that stands is not the page jumping: the mar
   assert.ok(Number(/learnBar \? (\d+) : 0/.exec(script)[1]) >= plays + 500);
 });
 
+test('another tab is chosen: the page with the window\'s title is the one in front, and the old marks do not fade out over it', WINDOWS, () => {
+  // Firefox calls the old page and the new one on screen for about a second. Each page: its title, its width, whether it is on screen.
+  const from = script.indexOf('      foreach ($d in $docs) {'), choose = script.slice(from, script.indexOf('      $doc = $best\n', from));
+  const ways = {
+    'new page': [['Results', 1000, 1], ['Hidden', 1000, 0], ['Notes', 1000, 1]],
+    'new page first': [['Notes', 1000, 1], ['Results', 1000, 1]],
+    'a frame that fills its page': [['Notes', 1000, 1], ['Results', 1000, 1], ['', 1000, 1]],
+    'a smaller frame with the title': [['Results', 1000, 1], ['Notes', 900, 1]],
+    'nobody has the title': [['Results', 1000, 1], ['Mail', 1000, 1]],
+    'two tabs with one title': [['Notes', 1000, 1], ['Notes', 1000, 1]]
+  };
+  const out = reader(`
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+    $A = [System.Windows.Automation.AutomationElement]
+    ${fn('Titled')}
+    function Page($name, $w, $on, $n) {
+      $p = New-Object psobject -Property @{ Current = (New-Object psobject -Property @{ Name = $name }); w = $w; on = $on; n = $n }
+      $p | Add-Member ScriptMethod GetCachedPropertyValue { param($x) if ($x -eq $A::IsOffscreenProperty) { -not $this.on } else { New-Object System.Windows.Rect 0, 80, $this.w, 600 } }
+      return $p
+    }
+    $title = 'Notes - Mozilla Firefox'
+    ${Object.entries(ways).map(([what, docs]) => `$docs = @(${docs.map(([n, w, on], i) => `(Page '${n}' ${w} $${Boolean(on)} ${i})`).join(', ')}); $best = $null; $bestArea = 0
+${choose}
+    "${what}: $($best.n)"`).join('\n')}`);
+  assert.deepEqual(out, ['new page: 2', 'new page first: 0', 'a frame that fills its page: 0', 'a smaller frame with the title: 0', 'nobody has the title: 0', 'two tabs with one title: 0']);
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0) });
+  assert.ok(o.marks().length > 5);
+  o.send('overlay:marks', { epoch: 2, p: null, marks: [] });   // the reader: the page went behind another tab (Edge says so first)
+  o.send('overlay:marks', { epoch: 0, p: null, marks: [] });   // and then: another page
+  assert.equal(o.marks().length + o.leaving(), 0, 'gone at once, none of them left to fade');
+  o.send('overlay:marks', { epoch: 3, p: 0, rest: true, marks: inbox(0) });
+  const shown = o.marks().length;
+  o.send('overlay:marks', { epoch: 4, p: 0, rest: true, marks: [] });
+  assert.equal(o.leaving(), shown, 'a read of the same page that finds none for a moment: they ease out, no blink');
+});
+
+test('a hidden window of the browser in front (a link brought to a running Firefox) is not where its page is looked for', WINDOWS, () => {
+  // Nothing is shown: a window that is only made, and the desktop itself as one that can be seen.
+  const out = reader(`${fn('Shown')}
+    $form = New-Object System.Windows.Forms.Form; $hidden = $form.Handle; $seen = [SW]::GetAncestor($hidden, 1)
+    $p = New-Object PSObject -Property @{ MainWindowHandle = [IntPtr]::Zero; now = [IntPtr]77 }
+    $p | Add-Member ScriptMethod Refresh { $this.MainWindowHandle = $this.now }
+    $fp = 5; $browserPid = 5; $browserH = $seen
+    "in front and seen: $((Shown $seen $p) -eq $seen)"
+    "watched before: $((Shown $hidden $p) -eq $seen)"
+    $browserPid = 6
+    "another program's before: $(Shown $hidden $p)"
+    $browserPid = 5; $browserH = $hidden
+    "watched one hidden too: $(Shown $hidden $p)"
+    $p.now = [IntPtr]::Zero
+    "none to be seen: $((Shown $hidden $p) -eq $hidden)"`);
+  assert.deepEqual(out, ['in front and seen: True', 'watched before: True', "another program's before: 77", 'watched one hidden too: 77', 'none to be seen: True']);
+  assert.match(script, /\$h = Shown \$h \$p\n  if \(\[SW\]::IsIconic\(\$h\)\)/);
+});
+
 test('the band the page is followed by ends where the shortest title does: none of our own marks is in it (run 52006001593: marks went and came 44 times in 6 s)', WINDOWS, () => {
   // The results of that run: x, the box's width, and how far the title reaches where that was asked.
   const rows = [[40, 94], [40, 294, 294], [40, 67], [40, 597, 81], [40, 57], [40, 73], [96, 20]];

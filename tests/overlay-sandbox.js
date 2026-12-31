@@ -52,6 +52,8 @@ module.exports = function overlaySandbox(opts = {}) {
     tooFast: () => els.marks.classList.contains('is-fast'),
     /** Where every mark is drawn now: its top on the screen, and what it says. Leaving ones are left out. */
     marks: () => els.marks.kids.filter((n) => !n.classList.contains('is-out')).map((n) => ({ x: Number(/^(-?[\d.]+)px/.exec(n.style.translate)[1]), y: Number(/ (-?[\d.]+)px$/.exec(n.style.translate)[1]) + shift(), state: n.dataset.state })),
+    /** How many marks are on their way out. */
+    leaving: () => els.marks.kids.filter((n) => n.classList.contains('is-out')).length,
     // Runs 16 ms frames (or opts.frame) up to `until`, calling at(t) before each for the events due then.
     run(until, before, after) {
       const seen = [];
