@@ -288,13 +288,15 @@ ${choose}
   const o = overlaySandbox();
   o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0) });
   assert.ok(o.marks().length > 5);
-  o.send('overlay:marks', { epoch: 2, p: 0, rest: true, marks: [] });
-  const eased = o.leaving();
-  assert.ok(eased > 5, 'a read that finds none: they ease out');
+  o.send('overlay:marks', { epoch: 2, p: 0, rest: true, marks: [] });   // Edge says this first, and only then that the page is another
+  o.send('overlay:marks', { epoch: 0, marks: [] });
+  assert.equal(o.marks().length + o.leaving(), 0, 'gone at once, none of them left to fade');
   o.send('overlay:marks', { epoch: 3, p: 0, rest: true, marks: inbox(0) });
   o.send('overlay:marks', { epoch: 0, marks: [] });
-  assert.equal(o.marks().length, 0);
-  assert.equal(o.leaving(), eased, 'another page: gone at once, none of them left to fade');
+  assert.equal(o.marks().length + o.leaving(), 0, 'the same without that read');
+  o.send('overlay:marks', { epoch: 4, p: 0, rest: true, marks: inbox(0) });
+  o.send('overlay:marks', { epoch: 5, p: 0, rest: true, marks: inbox(0).slice(1) });
+  assert.equal(o.leaving(), 1, 'one of many still eases out');
 });
 
 test('a hidden window of the browser in front (a link brought to a running Firefox) is not where its page is looked for', WINDOWS, () => {
