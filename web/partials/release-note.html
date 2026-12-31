@@ -1,8 +1,8 @@
-<!-- Generated from changelog/1.24.1.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.24.1">
+<!-- Generated from changelog/1.24.2.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.24.2">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.24.1 Argus</h2>
-    <p class="relnote__lead">Masks stay on search results while the opening line crosses the page, and the call check stays in the app.</p>
+    <h2 id="relnote-title">New in Sentinel 1.24.2 Argus</h2>
+    <p class="relnote__lead">Marks belong to the page you see, right after you change tabs or open a link.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
@@ -10,29 +10,8 @@
         <section>
           <h3>Live scanning</h3>
           <ul>
-            <li>When a results page opened while your mouse was moving, every mask stepped aside until the opening line had crossed, about 2.7 seconds. In our tests a scam's mask now stays away for a quarter of a second.</li>
-            <li>If you scroll while the line crosses, the masks still step aside, for a shorter time than before.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Calls and phone numbers</h3>
-          <ul>
-            <li>"Is this call a scam?" and the phone number check now open inside the app, with its side bar. Without an account they stay open to everyone, as before.</li>
-            <li>On the website, the link to the recovery guide on the call and number checks led to an address that does not exist. It opens the guide now.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Check</h3>
-          <ul>
-            <li>The words under a scam, virus or malware answer no longer jump down when its mask appears.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Website</h3>
-          <ul>
-            <li>On a phone that cannot show the 3D masks, the orange mask no longer lies over the words.</li>
-            <li>The page for an address that does not exist has its styles and working links wherever it appears.</li>
-            <li>The website no longer offers to install itself as an app. That opened an address that does not exist.</li>
+            <li>Firefox: when a program in the background opened a link while Firefox was already in front, no marks appeared until you clicked in the page. In our tests this happened in 24 of 32 openings, and in none of 32 now.</li>
+            <li>When you change tabs, the marks of the page you left go away sooner, so a warning no longer lingers over a page it does not belong to. In our tests the usual time fell from 0.24 to 0.12 seconds in Firefox and from 0.18 to 0.04 seconds in Edge.</li>
           </ul>
         </section>
       </div>
