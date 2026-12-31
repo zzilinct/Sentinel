@@ -253,30 +253,38 @@ function OpenPage($page, $how) {
 # A page in a new tab, and how long until its address is known (-Mode tab): opened by another program that has the keyboard (as
 # a mail program or a chat does), by one that closes as it does so, by a program that has not the keyboard, or by hand with Ctrl+T. No key and no movement comes after it.
 # Still no address after 20 s: one thing a person might do after another, in turn, until there is one.
-if ($Mode -eq 'tab') {
+# -Mode old: the page that opens is one without marks, recorded, and then the two tabs are switched between: are the old page's
+# marks still there over the new one (scripts/old-check.js)? -Mode edge: only Edge, only by a program with the keyboard, often.
+# Every opening says which arm it was (0, 1, 1, 0, ...): a build made to compare two versions reads it from frames.txt.arm.
+if ($Mode -in 'tab', 'old', 'edge') {
   # Firefox as people have it, on its own profile, so that links reach it by the very command Windows has for them.
   $ffGlue = $null
   [regex]::Matches((Get-Content -Raw $PSCommandPath), "'user_(pref\([^']*;)'") | ForEach-Object { $_.Groups[1].Value } | Set-Content -Path "$env:ProgramFiles\Mozilla Firefox\defaults\pref\sentinel-test.js" -Encoding ascii
   $helper = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $PSScriptRoot 'tab-opener.ps1'), "$Out\open-this.txt" -PassThru -WindowStyle Hidden
   $edgeExe = "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe"; $ffExe = "$env:ProgramFiles\Mozilla Firefox\firefox.exe"
   $area = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea; $button = @(($area.Right - 60), ($area.Bottom - 30))
+  function Record($what) { $script:file = '{0}-{1}' -f $id, $what; $x, $y, $h = $script:corner; [Rec]::Start($x, $y, 560, $h); Start-Sleep -Milliseconds 300 }
   function Wall { [long]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalMilliseconds }
   function Known($id, $s) { $w = [Diagnostics.Stopwatch]::StartNew(); while ($w.Elapsed.TotalSeconds -lt $s) { if (Select-String -Path "$Out\frames.txt" -Pattern "^B look \d+ address \S*fresh=$id " -Quiet) { return $true }; Start-Sleep -Milliseconds 200 }; return $false }
   # Its first click was lost in two runs of two: one that opens nothing.
   Set-Content "$Out\open-this.txt" 'cmd|/c exit'; Start-Sleep 5; [K]::Click($button[0], $button[1]); Start-Sleep 5; [K]::Click($button[0], $button[1]); Start-Sleep 2
-  $id = 1000
-  foreach ($b in 'firefox', 'msedge') {
+  $id = 1000; $turn = 0
+  foreach ($b in $(if ($Mode -eq 'edge') { 'msedge' } else { 'firefox', 'msedge' })) {
     GluePage "tab, $b" "http://www.google.test/search/?q=library&bar=hide&fresh=$id" @() $b
     # Firefox is busy with work of its own a minute after its window is up (see below): not measured.
     if ($b -eq 'firefox') { Start-Sleep 80 }
     $ways = if ($b -eq 'firefox') { @('program', 'by hand', 'behind', 'closing') * 4 } else { @('program', 'behind') * 4 }
+    if ($Mode -eq 'edge') { $ways = @('program') * 24 } elseif ($Mode -eq 'old') { $ways = 'program', 'program', 'by hand', 'by hand', 'behind', 'behind', 'program', 'program', 'by hand', 'by hand', 'behind', 'behind' }
     foreach ($way in $ways) {
-      $id++; $url = "http://www.google.test/search/?q=library&bar=hide&tab=1&fresh=$id"
+      $arm = (0, 1, 1, 0)[$turn++ % 4]; Set-Content "$Out\frames.txt.arm" $arm
+      $id++; $url = "http://www.google.test/$(if ($Mode -eq 'old') { 'plain.html?q=notes' } else { 'search/?q=library&bar=hide' })&tab=1&fresh=$id"
       $x, $y, $null = $script:corner
       [K]::Click(($x + 620), ($y + 300)); Start-Sleep 5
       $line = if ($b -eq 'firefox') { "$ffExe|-osint -url `"$url`"" } else { "$edgeExe|--single-argument $url" }
       if ($way -in 'program', 'closing') { if ($way -eq 'closing') { Set-Content "$Out\open-this.txt.hide" 1 }; Set-Content "$Out\open-this.txt" $line; [K]::SetCursorPos($button[0], $button[1]) | Out-Null; Start-Sleep 1 }
-      Add-Content "$Out\frames.txt" "# tab $id $b, $way wall $(Wall)"
+      $tell = "$b, $way$(if ($Mode -ne 'tab') { ", arm $arm" })"
+      if ($Mode -eq 'old') { Record 'open' }
+      Add-Content "$Out\frames.txt" "# tab $id $tell wall $(Wall)"
       if ($way -in 'program', 'closing') { [K]::Click($button[0], $button[1]) }
       elseif ($way -eq 'behind') { $exe, $rest = $line -split '\|', 2; Start-Process $exe -ArgumentList $rest }
       else { [K]::Combo(0x11, 0x54); Start-Sleep -Milliseconds 700; [System.Windows.Forms.SendKeys]::SendWait($url); Add-Content "$Out\frames.txt" "# enter $id wall $(Wall)"; [System.Windows.Forms.SendKeys]::SendWait('~') }
@@ -289,6 +297,10 @@ if ($Mode -eq 'tab') {
           if (Known $id 5) { break }
         }
       } else { Start-Sleep 3 }
+      if ($Mode -eq 'old') {
+        [Rec]::Save($raw, $file, 'results', "$tell, open") | Out-Null
+        foreach ($to in 'back', 'away') { Start-Sleep 2; Record $to; Add-Content "$Out\frames.txt" "# switch $id $to wall $(Wall)"; [K]::Combo(0x11, 0x22); Start-Sleep 4; [Rec]::Save($raw, $file, 'results', "$tell, $to") | Out-Null }
+      }
       Remove-Item "$Out\open-this.txt.hide" -ErrorAction SilentlyContinue; Start-Sleep 1
       # Back to the tab from before. A page that never opened has no tab to close: the only one there is would end the browser.
       [K]::Click(($x + 620), ($y + 300)); Start-Sleep -Milliseconds 500
@@ -299,6 +311,7 @@ if ($Mode -eq 'tab') {
   }
   foreach ($s in $web, $inboxServer, $helper) { if ($s) { Stop-Process -Id $s.Id -Force -ErrorAction SilentlyContinue } }
   node (Join-Path $PSScriptRoot 'tab-check.js') $Out | ForEach-Object { Say $_ }
+  if ($Mode -eq 'old') { node (Join-Path $PSScriptRoot 'old-check.js') $Out | ForEach-Object { Say $_ } }
   return
 }
 if ($Mode -eq 'open') {

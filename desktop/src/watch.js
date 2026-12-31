@@ -1277,7 +1277,8 @@ function Shown($h, $p) {
 }
 # Trace only: what the browser said when it was asked for its pages, whenever that differs from the time before.
 function Looked {
-  $all = @($docs | ForEach-Object { $q = $_.GetCachedPropertyValue($A::BoundingRectangleProperty); "$(if ($_.GetCachedPropertyValue($A::IsOffscreenProperty)) { 'off' } else { 'on' })/$(if ([double]::IsInfinity($q.Width)) { 'none' } else { [int]$q.Width })" })
+  $twice = @($docs | Where-Object { -not $_.GetCachedPropertyValue($A::IsOffscreenProperty) }).Count -gt 1   # which of them has the window's title
+  $all = @($docs | ForEach-Object { $q = $_.GetCachedPropertyValue($A::BoundingRectangleProperty); "$(if ($_.GetCachedPropertyValue($A::IsOffscreenProperty)) { 'off' } else { 'on' })/$(if ([double]::IsInfinity($q.Width)) { 'none' } else { [int]$q.Width })$(if ($twice) { if ($title.StartsWith([string]$_.Current.Name)) { '/named' } else { '/other' } })" })
   $what = "$(if ($url) { 'address ' + ($url -replace '[^\w:/.?=&-]', '') } else { 'none' }) docs $($all.Count) $($all -join ' ') title $($title -replace '[^\w ]', '') window $([long]$h) front $([long][SW]::GetForegroundWindow()) $(if ([SW]::IsWindowVisible([SW]::GetForegroundWindow())) { 'shown' } else { 'hidden' }) idle $([int]([SW]::IdleMs() / 1000))"
   if (($what -replace ' idle .*') -ne $script:looked) { $script:looked = $what -replace ' idle .*'; [Glide]::Note("look $([long]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalMilliseconds) $what") }
 }
