@@ -288,15 +288,13 @@ ${choose}
   const o = overlaySandbox();
   o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0) });
   assert.ok(o.marks().length > 5);
-  o.send('overlay:marks', { epoch: 2, p: 0, rest: true, marks: [] });   // Edge says this first, and only then that the page is another
-  o.send('overlay:marks', { epoch: 0, marks: [] });
+  o.send('overlay:marks', { epoch: 2, p: null, marks: [] });   // the reader: the page went behind another tab (Edge says so first)
+  o.send('overlay:marks', { epoch: 0, p: null, marks: [] });   // and then: another page
   assert.equal(o.marks().length + o.leaving(), 0, 'gone at once, none of them left to fade');
   o.send('overlay:marks', { epoch: 3, p: 0, rest: true, marks: inbox(0) });
-  o.send('overlay:marks', { epoch: 0, marks: [] });
-  assert.equal(o.marks().length + o.leaving(), 0, 'the same without that read');
-  o.send('overlay:marks', { epoch: 4, p: 0, rest: true, marks: inbox(0) });
-  o.send('overlay:marks', { epoch: 5, p: 0, rest: true, marks: inbox(0).slice(1) });
-  assert.equal(o.leaving(), 1, 'one of many still eases out');
+  const shown = o.marks().length;
+  o.send('overlay:marks', { epoch: 4, p: 0, rest: true, marks: [] });
+  assert.equal(o.leaving(), shown, 'a read of the same page that finds none for a moment: they ease out, no blink');
 });
 
 test('a hidden window of the browser in front (a link brought to a running Firefox) is not where its page is looked for', WINDOWS, () => {
