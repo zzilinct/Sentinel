@@ -143,7 +143,7 @@ const median = (l) => [...l].sort((a, b) => a - b)[l.length >> 1], p90 = (l) => 
   }
   if (STAGE !== 'final') mails = mails.filter((m) => m.label !== 'spam');
   if (STAGE === 'smoke') mails = mails.filter((_, i) => i % 40 === 0);
-  const all = mails.length; mails = mails.filter((_, i) => i % OF === SHARD);
+  const all = mails.length; mails = mails.filter((_, i) => i % OF === SHARD).slice(Number(arg('from', '0'))); // --from: the rest of a part that ran out of time
   console.log(`${mails.length} of ${all} mails, prompt round ${ROUND}`);
   const server = await startServer(), out = [];
   await keepInstructions();
