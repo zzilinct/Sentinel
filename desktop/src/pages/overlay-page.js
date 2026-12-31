@@ -826,6 +826,8 @@
       setShift(0, shiftY);
       limits = known && p.room ? { low: base - p.room.down, high: base + p.room.up } : null;
     }
+    // Not a read (those have a number): another page is in front, or none is to have marks. They do not fade out over it.
+    if (!list.length && !(p && p.epoch)) clearMarks();
     list.forEach(function (m) { m.y -= base; });   // from the screen to the page
     place(list, moving);
     // Read while the page moved, the marks have their places and the movement goes on; read at rest, it also says where

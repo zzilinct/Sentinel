@@ -1265,6 +1265,10 @@ function SameAgain {
   if (-not $script:anchor -and $firstEl) { $script:anchor = $firstEl; $script:anchorX = $fx; $script:anchorY = $fy; $script:anchorName = $fn; $script:lastDx = 0; $script:lastDy = 0 }
   if ($rest -and ($glideOff -or $moved -or $wasOwed)) { $script:lastDy = 0; [Glide]::Right($readP); Shifted 'settle' }
 }
+# Is this the page the window has its title from? Asked only when two are as large as each other: for about a second after another tab
+# is chosen Firefox calls both the old page and the new one on screen, and the old one's marks and address were kept. A page that
+# fills itself with a frame has the window's title too, and the frame has not.
+function Titled($d) { try { $n = [string]$d.Current.Name; return $n -ne '' -and $title.StartsWith($n, [StringComparison]::Ordinal) } catch { return $false } }
 # The browser window the person sees, when the one in front is none. A link opened by another program is brought to a running Firefox
 # by a second one, which puts a hidden window of the first in front (nsWinRemoteClient.cpp). With Firefox in front already it stayed
 # there: no page, no address and no marks until the next click. The window watched before, which is where the link opens, or the topmost.
@@ -1502,7 +1506,7 @@ while ($true) {
         $dr = $d.GetCachedPropertyValue($A::BoundingRectangleProperty)
         if ([double]::IsInfinity($dr.Width) -or $dr.Width -lt 1) { continue }
         $area = $dr.Width * $dr.Height
-        if ($area -gt $bestArea) { $bestArea = $area; $best = $d }
+        if ($area -gt $bestArea -or ($area -eq $bestArea -and -not (Titled $best) -and (Titled $d))) { $bestArea = $area; $best = $d }
       }
       $doc = $best
       $cachedDoc = $best; $cachedFor = $h; $cachedTitle = $title; $cachedAt = $tick

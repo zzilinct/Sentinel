@@ -260,6 +260,43 @@ test('the opening sweep over a page that stands is not the page jumping: the mar
   assert.ok(Number(/learnBar \? (\d+) : 0/.exec(script)[1]) >= plays + 500);
 });
 
+test('another tab is chosen: the page with the window\'s title is the one in front, and the old marks do not fade out over it', WINDOWS, () => {
+  // Firefox calls the old page and the new one on screen for about a second. Each page: its title, its width, whether it is on screen.
+  const from = script.indexOf('      foreach ($d in $docs) {'), choose = script.slice(from, script.indexOf('      $doc = $best\n', from));
+  const ways = {
+    'new page': [['Results', 1000, 1], ['Hidden', 1000, 0], ['Notes', 1000, 1]],
+    'new page first': [['Notes', 1000, 1], ['Results', 1000, 1]],
+    'a frame that fills its page': [['Notes', 1000, 1], ['Results', 1000, 1], ['', 1000, 1]],
+    'a smaller frame with the title': [['Results', 1000, 1], ['Notes', 900, 1]],
+    'nobody has the title': [['Results', 1000, 1], ['Mail', 1000, 1]],
+    'two tabs with one title': [['Notes', 1000, 1], ['Notes', 1000, 1]]
+  };
+  const out = reader(`
+    Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
+    $A = [System.Windows.Automation.AutomationElement]
+    ${fn('Titled')}
+    function Page($name, $w, $on, $n) {
+      $p = New-Object psobject -Property @{ Current = (New-Object psobject -Property @{ Name = $name }); w = $w; on = $on; n = $n }
+      $p | Add-Member ScriptMethod GetCachedPropertyValue { param($x) if ($x -eq $A::IsOffscreenProperty) { -not $this.on } else { New-Object System.Windows.Rect 0, 80, $this.w, 600 } }
+      return $p
+    }
+    $title = 'Notes - Mozilla Firefox'
+    ${Object.entries(ways).map(([what, docs]) => `$docs = @(${docs.map(([n, w, on], i) => `(Page '${n}' ${w} $${Boolean(on)} ${i})`).join(', ')}); $best = $null; $bestArea = 0
+${choose}
+    "${what}: $($best.n)"`).join('\n')}`);
+  assert.deepEqual(out, ['new page: 2', 'new page first: 0', 'a frame that fills its page: 0', 'a smaller frame with the title: 0', 'nobody has the title: 0', 'two tabs with one title: 0']);
+  const o = overlaySandbox();
+  o.send('overlay:marks', { epoch: 1, p: 0, rest: true, marks: inbox(0) });
+  assert.ok(o.marks().length > 5);
+  o.send('overlay:marks', { epoch: 2, p: 0, rest: true, marks: [] });
+  const eased = o.leaving();
+  assert.ok(eased > 5, 'a read that finds none: they ease out');
+  o.send('overlay:marks', { epoch: 3, p: 0, rest: true, marks: inbox(0) });
+  o.send('overlay:marks', { epoch: 0, marks: [] });
+  assert.equal(o.marks().length, 0);
+  assert.equal(o.leaving(), eased, 'another page: gone at once, none of them left to fade');
+});
+
 test('a hidden window of the browser in front (a link brought to a running Firefox) is not where its page is looked for', WINDOWS, () => {
   // Nothing is shown: a window that is only made, and the desktop itself as one that can be seen.
   const out = reader(`${fn('Shown')}
