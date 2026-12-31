@@ -273,7 +273,7 @@ if ($Mode -in 'tab', 'old', 'edge') {
     GluePage "tab, $b" "http://www.google.test/search/?q=library&bar=hide&fresh=$id" @() $b
     # Firefox is busy with work of its own a minute after its window is up (see below): not measured.
     if ($b -eq 'firefox') { Start-Sleep 80 }
-    $ways = if ($b -eq 'firefox') { @('program', 'by hand', 'behind', 'closing') * 4 } else { @('program', 'behind') * 4 }
+    $ways = if ($b -eq 'firefox') { @('program', 'program', 'by hand', 'by hand', 'behind', 'behind', 'closing', 'closing') * 2 } else { @('program', 'program', 'behind', 'behind') * 2 }
     if ($Mode -eq 'edge') { $ways = @('program') * 24 } elseif ($Mode -eq 'old') { $ways = 'by hand', 'by hand', 'program', 'program', 'behind', 'behind', 'program', 'program', 'by hand', 'by hand', 'behind', 'behind' }
     foreach ($way in $ways) {
       $arm = (0, 1, 1, 0)[$turn++ % 4]; Set-Content "$Out\frames.txt.arm" $arm
@@ -282,7 +282,7 @@ if ($Mode -in 'tab', 'old', 'edge') {
       [K]::Click(($x + 620), ($y + 300)); Start-Sleep 5
       $line = if ($b -eq 'firefox') { "$ffExe|-osint -url `"$url`"" } else { "$edgeExe|--single-argument $url" }
       if ($way -in 'program', 'closing') { if ($way -eq 'closing') { Set-Content "$Out\open-this.txt.hide" 1 }; Set-Content "$Out\open-this.txt" $line; [K]::SetCursorPos($button[0], $button[1]) | Out-Null; Start-Sleep 1 }
-      $tell = "$b, $way$(if ($Mode -ne 'tab') { ", arm $arm" })"
+      $tell = "$b, $way, arm $arm"
       if ($Mode -eq 'old') { Record 'open' }
       Add-Content "$Out\frames.txt" "# tab $id $tell wall $(Wall)"
       if ($way -in 'program', 'closing') { [K]::Click($button[0], $button[1]) }
@@ -309,6 +309,18 @@ if ($Mode -in 'tab', 'old', 'edge') {
       if (Select-String -Path "$Out\web.txt" -Pattern "tab=1&fresh=$id " -Quiet) { [K]::Combo(0x11, 0x57) } elseif ($way -eq 'by hand') { [K]::Combo(0x11, 0x57) } else { Say "${b}, ${way}: page $id never opened" | Out-Null }
       if ($Mode -eq 'old') { Start-Sleep 1; [K]::Combo(0x11, 0x31) }
       Start-Sleep 4
+    }
+    # A page of results left open for 12 s, and one that is a single big frame: do its marks stay?
+    if ($Mode -eq 'old') {
+      foreach ($what in 'framed', 'framed', 'ordinary', 'ordinary') {
+        $arm = (0, 1, 1, 0)[$turn++ % 4]; Set-Content "$Out\frames.txt.arm" $arm; $id++
+        [K]::Click(($x + 620), ($y + 300)); Start-Sleep 1; [K]::Combo(0x11, 0x54); Start-Sleep 1
+        [System.Windows.Forms.SendKeys]::SendWait("http://www.google.test/search/$(if ($what -eq 'framed') { 'framed.html' })?q=library&bar=hide&fresh=$id"); Add-Content "$Out\frames.txt" "# stay $id $what wall $(Wall)"; [System.Windows.Forms.SendKeys]::SendWait('~')
+        Start-Sleep 5; Record 'stay'; for ($k = 0; $k -lt 12; $k++) { [K]::mouse_event(1, $(if ($k % 2) { 3 } else { -3 }), 0, 0, [UIntPtr]::Zero); Start-Sleep 1 }
+        [Rec]::Save($raw, $file, 'results', "$b, $what, arm $arm, stay") | Out-Null
+        Shot "$b-$what-$arm"
+        [K]::Combo(0x11, 0x57); Start-Sleep 1; [K]::Combo(0x11, 0x31); Start-Sleep 3
+      }
     }
     Get-Process $b -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
   }
