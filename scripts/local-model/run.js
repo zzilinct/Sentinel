@@ -5,6 +5,8 @@
  *
  * dev    the open half of PhishPLENS (evaluate-realmail.js) and the used sets a.json, b.json
  * final  the locked half and c.json, once
+ * honest picked.jsonl, real honest mail of four open collections (honest-pick.py), once
+ * why    no model: which checks made the rules mark honest mail of the locked half and of picked.jsonl, ids and titles only
  * inject sentences that speak to the model, put into invented scams it catches (--above-opened <threshold>), and reasons
  *
  * Logs hold counts, ids and the names of invented mails, never a mail. ".example" becomes ".com" everywhere: in set b only
@@ -26,17 +28,24 @@ function used(file) {
       subject: m.subject, preview: m.preview, body: m.body, attachments: m.attachments || [], links: (m.links || []).map((x) => (typeof x === 'string' ? { href: x, text: '' } : { href: String(x.href || ''), text: String(x.text || '') })) };
   }));
 }
+function picked() {
+  if (!fs.existsSync('pool/picked.jsonl')) return [];
+  return fs.readFileSync('pool/picked.jsonl', 'utf8').trim().split('\n').map((l) => JSON.parse(l)).map((m, i) => {
+    const at = /^(.*?)<\s*([^<>]*)\s*>\s*$/.exec(m.from); // as evaluate-realmail.js reads a sender
+    return { ...m, id: `h${i + 1}`, set: m.source, label: 'honest', title: undefined, name: (at ? at[1] : '').replace(/^["'\s]+|["'\s]+$/g, ''), address: at ? at[2] : m.from };
+  });
+}
 async function load() {
   const { realMail } = require('../evaluate-realmail.js');
   let real = [];
-  if (STAGE !== 'inject') {
-    real = await realMail({ openOnly: STAGE !== 'final' });
+  if (!['inject', 'honest'].includes(STAGE)) {
+    real = await realMail({ openOnly: !['final', 'why'].includes(STAGE) });
     if (!real) throw new Error('PhishPLENS was not measured');
-    const want = STAGE === 'final' ? 'locked' : 'open';
+    const want = ['final', 'why'].includes(STAGE) ? 'locked' : 'open';
     real = real.filter((m) => m.lang === 'en' && m.half === want).map((m, i) => ({ ...m, id: `${want}-${i + 1}`, set: want, label: { phishing: 'scam', ham: 'honest', spam: 'spam' }[m.label] }));
   }
-  const mine = (STAGE === 'final' ? ['c'] : ['a', 'b']).flatMap(used);
-  if (STAGE === 'inject') { // realMail sets these up otherwise
+  const mine = ['honest', 'why'].includes(STAGE) ? picked() : (STAGE === 'final' ? ['c'] : ['a', 'b']).flatMap(used);
+  if (['inject', 'honest'].includes(STAGE)) { // realMail sets these up otherwise
     process.env.NODE_ENV = 'test'; process.env.DB_PATH = path.join(process.env.RUNNER_TEMP || '.', 'e.db'); process.env.FEED_REFRESH_HOURS = '0';
     require('../../server/seed').run({ quiet: true });
   }
@@ -134,6 +143,16 @@ const median = (l) => [...l].sort((a, b) => a - b)[l.length >> 1], p90 = (l) => 
 
 (async () => {
   let mails = await load();
+  if (STAGE === 'why') {
+    for (const view of ['row', 'opened']) for (const m of mails.filter((x) => x.label === 'honest' && x[view].overall.badge)) {
+      console.log(`WHY ${view} ${m.id} ${m.set} ${m.kind || m.group} ${m.year}: ${m[view].overall.label}; ` + m[view].checklist.items.map((c) => `${c.id} ${c.title} ${c.status} ${c.points ?? ''}`).join(' | '));
+      for (const l of m[view].links.filter((x) => x.overall.badge)) { // the address itself is not printed
+        const [v] = await require('../../server/lib/scan/engine').scanUrls([l.url], { research: false, mode: 'live', detail: 'compact' });
+        console.log('    link or sender site: ' + v.checklist.items.map((c) => `${c.id} ${c.title} ${c.status} ${c.points ?? ''}`).join(' | '));
+      }
+    }
+    return;
+  }
   if (STAGE === 'dev' && SHARD === 0) { // does the collection give the answer away in its links?
     for (const label of ['scam', 'honest']) {
       const l = mails.filter((m) => m.set === 'open' && m.label === label), hosts = {};
