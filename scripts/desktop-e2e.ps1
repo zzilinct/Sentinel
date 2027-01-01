@@ -352,7 +352,7 @@ for ($round = 1; $round -le 5; $round++) {
   Set-Clipboard -Value 'a shopping list'; Start-Sleep 2
   $had = & $catches
   [Later]::Arm(10, $btcB)
-  $copied = $true; try { [Windows.Forms.Clipboard]::SetDataObject($btcA, $true, 0, 0) } catch { $copied = $false }
+  $copied = $true; try { [Windows.Forms.Clipboard]::SetDataObject($btcA, $true, 5, 20) } catch { $copied = $false }
   Start-Sleep 2
   $clip = ((Get-Clipboard -Raw) + '').Trim()
   if (-not ($copied -and [Later]::Done -and (& $catches) -eq $had + 1 -and $clip -eq $btcA)) { $oleWhy += "round ${round}: copied $copied, swapped $([Later]::Done), caught $((& $catches) - $had), put back $($clip -eq $btcA)" }
