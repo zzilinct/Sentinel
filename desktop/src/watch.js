@@ -959,7 +959,7 @@ function Covered($el, $b, $again) {
       if ([System.Windows.Automation.Automation]::Compare($p, $hit)) {
         if ($i -lt 12 -or $again) { return $false }
         # That box is often Edge's late answer about the link asked before this one. Asked once more, it says what is here: a
-        # menu over the cards was missed in 3 to 5 of 10 openings where the box was simply let pass.
+        # menu over the cards was missed in 26 of 80 openings where the box was simply let pass.
         Start-Sleep -Milliseconds 30
         return Covered $el $b $true
       }
