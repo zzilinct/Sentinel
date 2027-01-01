@@ -1,6 +1,6 @@
 # Every domain added to a brand in server/lib/scan/brands.js must be proven the brand's own (scripts/brand-proof.js):
-# it redirects to the brand's site, the brand's site links to it, its certificate or its RDAP record names the
-# brand's organisation. A wrong entry would mark a stranger's domain as the brand's. Opens those sites and asks RDAP,
+# the brand's site links to it, or its certificate names the brand's organisation; a redirect or an RDAP record alone
+# is not enough, anyone can stage those. A wrong entry would mark a stranger's domain as the brand's. Opens those sites and asks RDAP,
 # so it runs here, never on a developer's own computer. Compared with main (on main, with the commit before the push).
 name: Brand domains proven
 

@@ -114,3 +114,35 @@ test('partners\', customers\' and test addresses are not listed as the company\'
   const listed = new Set(require('../server/lib/scan/brands').BRANDS.flatMap((b) => b.domains));
   for (const d of ['disneyonice.com', 'mailchimp.com', 'googlepages.com', 'shopifyemail.com', 'paypal-knowledge-test.com', 'letelegramme.fr', 'capitalonebooking.com']) assert.ok(!listed.has(d), d);
 });
+
+test('a redirect or a typed-in registrant alone proves nothing; each second sign is one a stranger cannot give himself', () => {
+  const { verdict, ownerGroups, listedWith, sameRegistrar, registrarName, reportsTo } = require('../scripts/brand-proof');
+  assert.equal(verdict('redirect to www.paypal.com', null), null);
+  assert.equal(verdict('RDAP registrant "PayPal, Inc."', ''), null);
+  assert.equal(verdict(null, 'a public owner list puts it with paypal.com'), null, 'a second sign without a first is none either');
+  assert.match(verdict('redirect to www.chase.com', 'the same companies-only registrar as chase.com (MarkMonitor Inc.)'), /^redirect .*, and the same/);
+
+  const groups = ownerGroups([{ shared: ['netflix.com', 'netflix.net'] }, { from: ['oldname.com'], to: ['newname.com'] }], { Other: { properties: ['stranger.com', 'stranger.net'] }, Empty: {} });
+  assert.equal(listedWith(groups, 'netflix.net', ['netflix.com']), 'netflix.com');
+  assert.equal(listedWith(groups, 'oldname.com', ['newname.com']), 'newname.com');
+  assert.equal(listedWith(groups, 'stranger.net', ['netflix.com']), undefined, 'listed, but with another owner');
+  assert.deepEqual(ownerGroups(null, null), [], 'a list that does not answer is no sign');
+
+  assert.ok(sameRegistrar('MarkMonitor Inc.', 'MARKMONITOR International Limited'));
+  assert.ok(!sameRegistrar('GoDaddy.com, LLC', 'GoDaddy.com, LLC'), 'a registrar open to all');
+  assert.ok(!sameRegistrar('MarkMonitor Inc.', 'CSC Corporate Domains, Inc.'));
+  assert.ok(!sameRegistrar('', ''));
+  assert.equal(registrarName({ entities: [{ roles: ['registrant'], vcardArray: ['vcard', [['fn', {}, 'text', 'MarkMonitor Inc.']]] }] }), '', 'the registrant types his own name');
+  assert.equal(registrarName({ entities: [{ roles: ['registrar'], vcardArray: ['vcard', [['fn', {}, 'text', 'MarkMonitor Inc.']]] }] }), 'MarkMonitor Inc.');
+
+  assert.equal(reportsTo('v=DMARC1; p=reject; rua=mailto:d@rua.agari.com,mailto:dmarc@reports.citi.com; fo=1', ['citi.com']), 'citi.com');
+  assert.equal(reportsTo('v=DMARC1; p=none; rua=mailto:x@citi.com.evil.example', ['citi.com']), undefined);
+  assert.equal(reportsTo('v=DMARC1; p=none; rua=mailto:x@notciti.com', ['citi.com']), undefined);
+});
+
+test('the proof itself asks for the second sign', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'scripts', 'brand-proof.js'), 'utf8');
+  const prove = src.slice(src.indexOf('async function prove('), src.indexOf('async function main('));
+  assert.doesNotMatch(prove, /return `(redirect|RDAP)/);
+  assert.match(prove, /verdict\(staged, staged && await secondSign\(domain, proven\)\)/);
+});
