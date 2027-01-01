@@ -93,7 +93,7 @@ $cases = @(
   @{ id = 'exe-signed'; name = 'chrome.exe'; make = { param($p) Copy-Item "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" $p }; want = '^No threats found' },
   @{ id = 'exe-windows'; name = 'whoami copy.exe'; make = { param($p) Copy-Item "$env:WINDIR\System32\whoami.exe" $p }; want = '^No threats found' },
   @{ id = 'video-24mb'; name = 'Birthday video.mp4'; make = { param($p) RandomFile $p 24 }; want = '^No threats found' },
-  @{ id = 'video-30mb'; name = 'Wedding video.mp4'; make = { param($p) RandomFile $p 30 }; want = '^Partly checked\|.*start and end' },
+  @{ id = 'video-30mb'; name = 'Wedding video.mp4'; make = { param($p) RandomFile $p 30 }; want = '^No threats found\|.*only asked about files up to 25 MB' },
   @{ id = 'locked'; name = 'Budget.xlsx'; make = { param($p) [IO.File]::WriteAllText($p, 'Rent,Food') }; lock = $true; want = '^Not checked\|.*another program' },
   @{ id = 'deleted'; name = 'Gone soon.txt'; make = { param($p) [IO.File]::WriteAllText($p, 'bye') }; gone = $true; want = '^Not checked\|.*moved' }
 )
@@ -288,7 +288,7 @@ foreach ($t in @(@{ mode = 'dark'; accent = 'sapphire' }, @{ mode = 'light'; acc
 Say (node (Join-Path $PSScriptRoot 'e2e-pro.js') "$data\sentinel.db")
 $inCases = @(
   @{ id = 'in-emoji'; name = "Holiday $emoji photos list.txt"; want = 'No threats found' },
-  @{ id = 'in-30mb'; name = 'Wedding video.mp4'; card = $true; want = '^Partly checked\|.*start and end.*fingerprint' },
+  @{ id = 'in-30mb'; name = 'Wedding video.mp4'; card = $true; want = '^No threats found\|.*only asked about files up to 25 MB.*fingerprint' },
   @{ id = 'in-deleted'; name = 'Gone again.txt'; gone = $true; want = 'could not be opened' }
 )
 $readApp = "location.pathname + '|' + ((document.querySelector('[data-out] [data-result]') || {}).innerText || '').replace(/\s+/g, ' ').slice(0, 200) + '|' + [...document.querySelectorAll('.toast')].map((t) => t.textContent).join(' / ')"

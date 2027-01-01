@@ -103,9 +103,29 @@ jobs:
           node-version: '24'
       - run: node desktop/scripts/sync-shared.js
       - run: node scripts/evaluate-files.js --max 12000 "$env:SystemRoot\System32" "$env:ProgramFiles" "${env:ProgramFiles(x86)}" "$env:LOCALAPPDATA\Programs" | Tee-Object files.txt
+      # Files over 25 MB, which are read between their ends too. The same files with main's checks: the count before.
+      # Rule: not one mark more than before.
+      - name: Large files, with main's checks and with these
+        shell: bash
+        run: |
+          set -o pipefail
+          git fetch --depth=1 origin main
+          git worktree add ../before FETCH_HEAD
+          cp scripts/evaluate-files.js ../before/scripts/
+          node ../before/desktop/scripts/sync-shared.js
+          WHERE=(--max 6000 --over-mb 25 'C:/Windows/Installer' 'C:/Windows/System32' 'C:/Program Files' 'C:/Program Files (x86)' 'C:/ProgramData' 'C:/hostedtoolcache')
+          node ../before/scripts/evaluate-files.js "${WHERE[@]}" | tee large-before.txt
+          node scripts/evaluate-files.js "${WHERE[@]}" | tee large-after.txt
+          marks() { grep -oE '^  (red|orange|yellow) +.*' "$1" | sort; }
+          comm -13 <(marks large-before.txt) <(marks large-after.txt) > large-new.txt
+          echo "New marks on honest large files: $(wc -l < large-new.txt)"
+          cat large-new.txt
+          test ! -s large-new.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: files-evaluation
-          path: files.txt
+          path: |
+            files.txt
+            large-*.txt
           retention-days: 7
