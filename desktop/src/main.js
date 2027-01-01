@@ -2503,6 +2503,13 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => { if (!primary) return; quitting = true; heartbeat(true); try { require('fs').unlinkSync(runningFile()); } catch { /* none */ } snip.close(); globalShortcut.unregisterAll(); clipwatch.stop(); defense.stop(null, true); runguard.stop(); downloads.stop(null, true); windowsScan.close(); watch.stop(null, true); overlay.destroy(); if (browserWatcher) browserWatcher.stop(); server.stop(); });
+// A file on its way to or from quarantine on another drive is still being copied: it arrives first.
+app.on('will-quit', (event) => {
+  const moving = downloads.moving();
+  if (!moving) return;
+  event.preventDefault();
+  moving.then(() => setImmediate(() => app.quit()));
+});
 app.on('window-all-closed', (event) => event.preventDefault());
 app.on('activate', () => showWindow());
 

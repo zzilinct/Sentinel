@@ -30,7 +30,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
-const { assess, fileKey, unchanged, lookUp, summarize } = require('./downloads');
+const { assess, fileKey, unchanged, lookUp, summarize, moveFile, clearUnfinished } = require('./downloads');
 const arrival = require('./arrival');
 const startupentry = require('./startupentry');
 
@@ -156,6 +156,7 @@ function folders() {
 function init(options) {
   opts = options;
   loadLedger();
+  clearUnfinished(opts.quarantineDir);
   restart();
 }
 
@@ -596,6 +597,7 @@ foreach ($dir in @(${folders().filter((f) => f.startup).map((f) => psq(f.dir)).j
   const quarantine = async () => {
     if (quarantined || !wantQuarantine) return;
     quarantined = true;
+    const at = actions.length;   // its place in the log: the clean-up goes on and writes its own lines meanwhile
     let moved = null;
     let lastErr = null;
     // A just-ended process can hold its file for a moment, so try a few times.
@@ -604,7 +606,7 @@ foreach ($dir in @(${folders().filter((f) => f.startup).map((f) => psq(f.dir)).j
         if (scannedStat && !unchanged(item.path, scannedStat)) { lastErr = new Error('File changed or gone'); break; }
         fs.mkdirSync(opts.quarantineDir, { recursive: true });
         const target = path.join(opts.quarantineDir, `${Date.now()}-${item.name}.quarantined`);
-        moveFile(item.path, target);
+        await moveFile(item.path, target);
         fs.writeFileSync(`${target}.json`, JSON.stringify({ from: item.path, sha256: item.sha256, label: item.label, at: Date.now() }, null, 2));
         moved = target;
       } catch (err) {
@@ -612,8 +614,8 @@ foreach ($dir in @(${folders().filter((f) => f.startup).map((f) => psq(f.dir)).j
         await new Promise((r) => setTimeout(r, 500));
       }
     }
-    if (moved) { item.quarantined = moved; actions.push({ did: 'quarantined', detail: moved }); }
-    else actions.push({ did: 'could not quarantine', detail: lastErr ? lastErr.message : 'unknown' });
+    if (moved) { item.quarantined = moved; actions.splice(at, 0, { did: 'quarantined', detail: moved }); }
+    else actions.splice(at, 0, { did: 'could not quarantine', detail: lastErr ? lastErr.message : 'unknown' });
     if (item.entryId) amend(item.entryId, { actions: [...actions], quarantined: item.quarantined || null });
   };
 
@@ -626,7 +628,7 @@ foreach ($dir in @(${folders().filter((f) => f.startup).map((f) => psq(f.dir)).j
       if (scannedStat && !unchanged(item.path, scannedStat)) return [...actions, { did: 'left in place', detail: 'File changed or gone' }];
       fs.mkdirSync(opts.quarantineDir, { recursive: true });
       const target = path.join(opts.quarantineDir, `${Date.now()}-${item.name}.quarantined`);
-      moveFile(item.path, target);
+      await moveFile(item.path, target);
       fs.writeFileSync(`${target}.json`, JSON.stringify({ from: item.path, sha256: item.sha256, label: item.label, at: Date.now() }, null, 2));
       item.quarantined = target;
       quarantined = true;
@@ -904,17 +906,17 @@ async function checkEntry(l, exe, primed, already) {
   return item;
 }
 
-/** Move a file, also across drives: a rename cannot leave its drive (EXDEV), so the file is copied and then removed. */
-function moveFile(from, to) {
-  try { fs.renameSync(from, to); } catch (err) {
-    if (err.code !== 'EXDEV') throw err;
-    fs.copyFileSync(from, to);
-    try { fs.unlinkSync(from); } catch (e) { try { fs.unlinkSync(to); } catch { /* keep going */ } throw e; }
-  }
+/**
+ * Put a quarantined file back where it was, and the startup entries that were removed with it. One at a time: a copy from
+ * another drive takes a while, and a second press in the meantime finds it done instead of copying it again.
+ */
+let restoring = Promise.resolve();
+function restore(id) {
+  const done = restoring.then(() => restoreOne(id));
+  restoring = done.catch(() => { /* told to whoever asked */ });
+  return done;
 }
-
-/** Put a quarantined file back where it was, and the startup entries that were removed with it. */
-async function restore(id) {
+async function restoreOne(id) {
   const entry = ledger.find((e) => e.id === id && !e.restored && (e.quarantined || (e.actions || []).some((a) => a.undo)));
   if (!entry) throw new Error('Nothing to restore');
   let dest = entry.path;
@@ -922,8 +924,12 @@ async function restore(id) {
     fs.mkdirSync(path.dirname(entry.path), { recursive: true });
     // Something new saved at the old place since is never overwritten: the file comes back beside it.
     const ext = path.extname(entry.path);
-    for (let n = 1; fs.existsSync(dest); n++) dest = path.join(path.dirname(entry.path), `${path.basename(entry.path, ext)} (restored${n > 1 ? ` ${n}` : ''})${ext}`);
-    moveFile(entry.quarantined, dest);
+    for (let n = 0; ; n++) {
+      if (n) dest = path.join(path.dirname(entry.path), `${path.basename(entry.path, ext)} (restored${n > 1 ? ` ${n}` : ''})${ext}`);
+      if (fs.existsSync(dest)) continue;
+      // EEXIST: it was saved there while the file was being copied.
+      try { await moveFile(entry.quarantined, dest); break; } catch (err) { if (err.code !== 'EEXIST') throw err; }
+    }
     try { fs.unlinkSync(`${entry.quarantined}.json`); } catch { /* fine */ }
   }
   // Startup entries point at the original place: brought back only when the file is back there, never to start
@@ -950,9 +956,14 @@ async function restore(id) {
 }
 
 /** The person decided: quarantine a startup program that was only suspected (and left alone), with the full response. */
+const acting = new Set();   // asked twice while the first is at work: the second would write "could not" over its answer
 async function act(id) {
   const entry = ledger.find((e) => e.id === id && e.kind === 'suspect');
-  if (!entry) throw new Error('That entry can no longer be acted on');
+  if (!entry || acting.has(id)) throw new Error('That entry can no longer be acted on');
+  acting.add(id);
+  try { return await actOn(entry); } finally { acting.delete(id); }
+}
+async function actOn(entry) {
   // A file the system antivirus blocked cannot be read or moved: what would start it again is removed.
   if (entry.blocked) {
     const actions = await removePersistence(entry.path);
