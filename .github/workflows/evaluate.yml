@@ -28,6 +28,10 @@ jobs:
           bash scripts/local-model/honest-sources.sh "$RUNNER_TEMP/src"
           python3 -I scripts/local-model/honest-pool.py "$RUNNER_TEMP/src" pool/pool.jsonl
           ls -l pool; sha256sum pool/pool.jsonl
+      - shell: bash
+        run: |
+          python3 -I scripts/local-model/honest-pick.py pool/pool.jsonl picked.jsonl scripts/local-model/honest-dropped.txt
+          sha256sum pool/pool.jsonl picked.jsonl
   model:
     if: inputs.stage != 'survey'
     runs-on: ubuntu-latest
@@ -47,9 +51,19 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '22'
+      - if: inputs.stage == 'honest' || inputs.stage == 'why'
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with:
+          path: pool
+          key: honest-pool-${{ hashFiles('scripts/local-model/honest-pool.py', 'scripts/local-model/honest-sources.sh') }}
+          fail-on-cache-miss: true
       - shell: bash
         run: |
           set -eo pipefail
+          if [ -f pool/pool.jsonl ]; then
+            python3 -I scripts/local-model/honest-pick.py pool/pool.jsonl pool/picked.jsonl scripts/local-model/honest-dropped.txt | grep -v ^PICK
+            echo "$(cat scripts/local-model/honest-seal.txt)  pool/picked.jsonl" | sha256sum -c -
+          fi
           read -r MODEL SHARD <<< "$JOB"
           declare -A URL SHA
           H=https://huggingface.co
