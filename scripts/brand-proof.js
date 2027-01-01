@@ -10,6 +10,7 @@
  *   dns       the brand's own name servers (under the main domain, the main domain's own set) answer for its zone
  *   rdap      RDAP names the same registrant as the main site's, or the brand by name (asking the registrar when a thin
  *             registry such as .com only points to it)
+ *   logo      the certificate behind its sender logo (BIMI) was issued for this domain, to the brand's organisation
  *
  *   node scripts/brand-proof.js --base <old brands.js>
  *
@@ -20,6 +21,7 @@ const fs = require('fs');
 const path = require('path');
 const tls = require('tls');
 const dns = require('dns').promises;
+const crypto = require('crypto');
 
 /** The domains each brand gains from `before` to `after`, with the ones it already had (the proven ones). */
 function addedDomains(before, after) {
@@ -130,6 +132,20 @@ async function answersFor(server, domain) {
 /** Where on the brand's main site a name on a generic ending likely lived before: <ending>.<main>, <main>/<ending>. */
 const movedFrom = (domain, main) => { const end = domain.split('.').pop(); return [`https://${end}.${main}/`, `https://${main}/${end}`]; };
 
+/**
+ * The organisation in a sender-logo certificate, or '' when the certificate was not issued for this domain: the record
+ * that names the certificate is the domain holder's own, so a stranger can point it at anybody's.
+ */
+const logoOrg = (c, domain) => (covers(String((c && c.subjectAltName) || '').split(/,\s*/).map((n) => n.replace(/^DNS:/, '')), domain) ? (/^O=(.*)$/m.exec(c.subject) || ['', ''])[1] : '');
+async function logo(domain) {
+  try {
+    const at = /a=(https:[^;\s]+)/i.exec((await dns.resolveTxt(`default._bimi.${domain}`)).map((t) => t.join('')).join(' '));
+    if (!at) return '';
+    const res = await fetch(at[1], { signal: AbortSignal.timeout(15000) });
+    return logoOrg(new crypto.X509Certificate(await res.text()), domain);
+  } catch { return ''; }
+}
+
 /** The first proof found for one added domain, or null. */
 async function prove({ token, domain, proven }) {
   const main = proven[0];
@@ -155,6 +171,8 @@ async function prove({ token, domain, proven }) {
   if (ownDns(ns, nsMain, main) && await answersFor(ns[0], domain)) return `served by ${main}'s own name servers (${ns[0]})`;
   const [r, rMain] = [await registrant(domain), await registrant(main)];
   if (sameOrg(r.org, rMain.org, token)) return `RDAP registrant "${r.org}"`;
+  const [l, lMain] = [await logo(domain), await logo(main)];
+  if (sameOrg(l, lMain, token)) return `sender-logo certificate "${l}"`;
   // What was seen, so a failing run says where each proof fell short.
   console.log(`  ${domain}: ends on ${to.host || 'no answer'}; certificate "${mine.org}" for ${mine.names.length} name(s) ${mine.names.slice(0, 6).join(' ')}; ${main} certificate "${theirs.org}"; name servers ${ns.join(' ') || 'none'} vs ${nsMain.join(' ') || 'none'}; registrant "${r.org}" (${r.seen}), ${main} registrant "${rMain.org}" (${rMain.seen})`);
   return null;
@@ -168,8 +186,11 @@ async function main() {
   const added = addedDomains(before, after);
   const lines = [];
   let missing = 0;
-  for (const a of added) {
-    const proof = await prove(a);
+  // A dozen at a time: a few hundred one after another outlast the job.
+  const proofs = [];
+  for (let n = 0; n < added.length; n += 12) proofs.push(...await Promise.all(added.slice(n, n + 12).map(prove)));
+  for (const [n, a] of added.entries()) {
+    const proof = proofs[n];
     if (!proof) missing++;
     lines.push(`${proof ? 'proven  ' : 'UNPROVEN'} ${a.domain} (${a.token}): ${proof || 'no redirect, link, certificate or registrant ties it to the brand'}`);
   }
@@ -180,4 +201,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((err) => { console.error(err); process.exit(1); });
-module.exports = { addedDomains, linksTo, orgKey, sameOrg, covers, sharedName, ownDns, movedFrom, rdapOrg, registrarLink };
+module.exports = { addedDomains, linksTo, orgKey, sameOrg, covers, sharedName, ownDns, movedFrom, rdapOrg, registrarLink, logoOrg };

@@ -1456,3 +1456,15 @@ test('a well-known site may name a story\'s source beside the link to its own pa
   assert.ok(failed(await digest('Digest <news@smallsite.example>', 'twitter.com', 'https://smallsite.example/login'), 'E10'));
   assert.ok(failed(await digest('Hacker News <digest@ycombinator.com>', 'twitter.com', 'https://smallsite.example/login'), 'E10'));
 });
+
+test('a company\'s own second address is its own; an address that only holds the name is not', async () => {
+  const from = (name, host) => mailSays(`${name} <service@${host}>`, `${name}: your booking`, 'Thank you for booking with us.');
+  for (const [name, host] of [['Chase Travel', 'chasetravel.com'], ['Costco Travel', 'costcotravel.com'], ['UPS', 'upsemail.com'], ['Citi', 'citicards.com'], ['Ticketmaster', 'ticketmaster.ie'], ['Halifax', 'halifax.co.uk']]) {
+    const r = await from(name, host);
+    assert.ok(!failed(r, 'E01') && !failed(r, 'E02'), host);
+  }
+  // No source ties capitalonebooking.com to the bank, so it stays as suspicious as any other address holding the name.
+  for (const [name, host] of [['Chase Travel', 'chase-travel-booking.com'], ['Chase Travel', 'chasetravels.com'], ['Costco Travel', 'costcotravel-deals.com'], ['UPS', 'upsemail-tracking.com'], ['Capital One', 'capitalonebooking.com'], ['Ticketmaster', 'ticketmaster-ie.com']]) {
+    assert.ok(failed(await from(name, host), 'E01'), host);
+  }
+});
