@@ -252,6 +252,11 @@ test('the clipboard is not opened on the timer while changes are heard and nothi
     const copied = async (more = {}) => { const was = opened; ear({ seq: 2, tick: 1, idle: 1, owner: null, text: '', ...more }); await new Promise((r) => setImmediate(r)); return opened - was; };
     assert.equal(await copied(), 1, 'read the moment the helper says a copy is finished, not at the timer\'s next round');
     assert.equal(await looks(5), 0, 'and once');
+    const was = opened;
+    ear({ seq: 3, tick: 1, idle: 1, owner: null, text: '' }); ear({ seq: 4, tick: 2, idle: 1, owner: null, text: '' });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(opened - was, 2, 'heard again during the look: read straight after it');
+    assert.equal(await looks(5), 0, 'never left for the timer, which could meet the next copy');
     for (const how of ['empty', 'throws']) {
       refused = how; await copied();
       assert.equal(await looks(2), 2, `asked again while another program holds it (${how})`);
