@@ -294,6 +294,53 @@ function FakeDiag($name, $fp, $page) {
   Get-Process | Sort-Object CPU -Descending | Select-Object -First 8 | ForEach-Object { Say "  diag: top $($_.ProcessName) $($_.Id) cpu $([int]$_.CPU)" }
   Shot "diag-$name"
 }
+# Ordinary copies, $n of each way people copy, and how many of each failed: @{ way = failures }. Through OLE in two steps
+# (WPF, Set-Clipboard, Firefox's Copy button and Ctrl+C), and from a Windows text box, which hands its text over only when
+# asked. A Firefox copy whose key never reached the page is made again. Needs the pages on port 47910.
+function Pump($ms) { $w = [Diagnostics.Stopwatch]::StartNew(); while ($w.ElapsedMilliseconds -lt $ms) { [Windows.Forms.Application]::DoEvents(); Start-Sleep -Milliseconds 5 } }
+function OnClipboard { for ($i = 0; $i -lt 20; $i++) { try { return [Windows.Forms.Clipboard]::GetText().Trim() } catch { Start-Sleep -Milliseconds 30 } }; return '' }
+function CopyPage {
+  foreach ($f in Get-Process firefox -ErrorAction SilentlyContinue) { if ($f.MainWindowTitle -match 'Copies (\d+) (\d+) (\d+)') { return @([int]$Matches[1], [int]$Matches[2], [int]$Matches[3]) } }
+  return @(-1, -1, -1)
+}
+function HonestCopies([int]$n, [string[]]$ways = @('WPF', 'Set-Clipboard', 'a text box', 'Firefox button', 'Firefox Ctrl+C'), [scriptblock]$after = {}) {
+  Add-Type -AssemblyName PresentationCore
+  $lost = [ordered]@{}
+  foreach ($way in $ways) {
+    $lost[$way] = 0
+    if ($way -like 'Firefox*' -and (CopyPage)[0] -lt 0) {
+      $prof = Join-Path $env:RUNNER_TEMP 'ff-copies'; New-Item -ItemType Directory -Force $prof | Out-Null
+      @('user_pref("browser.aboutwelcome.enabled", false);', 'user_pref("trailhead.firstrun.didSeeAboutWelcome", true);', 'user_pref("datareporting.policy.dataSubmissionPolicyBypassNotification", true);',
+        'user_pref("browser.startup.homepage_override.mstone", "ignore");', 'user_pref("browser.shell.checkDefaultBrowser", false);', 'user_pref("browser.termsofuse.prompt.enabled", false);',
+        'user_pref("termsofuse.acceptedDate", "1735689600000");', 'user_pref("termsofuse.acceptedVersion", 999);') | Set-Content (Join-Path $prof 'user.js') -Encoding ascii
+      Start-Process "$env:ProgramFiles\Mozilla Firefox\firefox.exe" -ArgumentList '-profile', $prof, '-no-remote', '-new-window', 'http://127.0.0.1:47910/copies.html'
+      Start-Sleep 15; Say "  Firefox in front: $(Front 'firefox'), its page: $((CopyPage) -join ' ')"
+    }
+    if ($way -eq 'a text box') { $box = New-Object System.Windows.Forms.RichTextBox; [void]$box.Handle }
+    $at = [int]($way -eq 'Firefox Ctrl+C'); $missing = 0
+    for ($i = 1; $i -le $n; $i++) {
+      $want = $null
+      if ($way -eq 'WPF') { try { [Windows.Clipboard]::SetDataObject("milk $i", $true) } catch { $lost[$way]++ } }
+      elseif ($way -eq 'Set-Clipboard') { try { Set-Clipboard -Value "bread $i" -ErrorAction Stop } catch { $lost[$way]++ } }
+      elseif ($way -eq 'a text box') { $box.Text = "eggs $i"; $box.SelectAll(); $box.Copy(); $want = "eggs $i" }
+      else {
+        $was = (CopyPage)[$at]
+        if ($at) { [K]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero); [K]::Tap(0x43); [K]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero) } else { [K]::Tap(0x20) }
+        # A copy that waits for the clipboard gives up after about a second.
+        for ($k = 0; $k -lt 30 -and (CopyPage)[$at] -le $was; $k++) { Pump 50 }
+        $now = (CopyPage)[$at]
+        if ($now -le $was) { $missing++; if ($missing -gt 20) { $lost[$way] = "the page never heard the key ($($i - 1) copies made)"; break }; [void](Front 'firefox'); $i--; continue }
+        $want = "$(if ($at) { 'bread' } else { 'milk' }) $now"
+      }
+      Pump (300 + 37 * ($i % 8))
+      if ($want -and (OnClipboard) -ne $want) { $lost[$way]++ }
+    }
+    if ($missing) { Say "  ${way}: $missing keys that never reached the page, pressed again" }
+    & $after $way
+  }
+  if ($ways -like 'Firefox*') { Say "  Firefox's page at the end (button, Ctrl+C, refused): $((CopyPage) -join ' ')"; Get-Process firefox -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue }
+  return $lost
+}
 # The update feed for desktop-core-qa.ps1, which tests the updater itself: this runner, never GitHub. Feed offers the
 # installed version itself, unless a run hands it a newer build. Call PointUpdater after installing ($exe set). Every
 # other run keeps its build with SENTINEL_NO_UPDATE (desktop-e2e.yml, live-e2e.yml), which also covers a build run

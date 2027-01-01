@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>Copies 0 0 0</title>
+<p id="p"></p><button id="b">Copy</button>
+<script>
+// Ordinary words to copy, new ones each time. Space presses the Copy button; Ctrl+C copies the line above it, which is
+// selected. The title counts both, and how often the browser said the button's copy failed (HonestCopies, desktop-e2e-lib.ps1).
+let button = 0, keys = 0, refused = 0;
+const p = document.getElementById('p'), b = document.getElementById('b');
+const show = () => { document.title = `Copies ${button} ${keys} ${refused}`; p.textContent = `bread ${keys + 1}`; getSelection().selectAllChildren(p); };
+b.onclick = () => { navigator.clipboard.writeText(`milk ${++button}`).catch(() => { refused++; }).then(show); };
+addEventListener('copy', () => { keys++; setTimeout(show); });
+b.focus(); show();
+</script>
