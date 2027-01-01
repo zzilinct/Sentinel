@@ -237,7 +237,9 @@ test('wallet guard is on by default on Windows, its off switch is behind the par
 test('the clipboard is not opened on the timer while changes are heard and nothing was copied', async () => {
   const { cw, fake, restore } = load();
   let opened = 0; let refused = false; let ear = null; let hearing = true;
-  fake.clipboard.readText = async () => { opened++; if (refused) throw new Error('held by another program'); return fake.board; };
+  fake.board = 'eggs';
+  // Held by another program, Electron answers '' (electron_api_clipboard.cc and clipboard_win.cc); it does not throw.
+  fake.clipboard.readText = async () => { opened++; if (refused === 'throws') throw new Error('not read'); return refused ? '' : fake.board; };
   const looks = async (n) => { const was = opened; for (let i = 0; i < n; i++) await cw._test.tick(); return opened - was; };
   try {
     cw.start({ links: () => false, commands: () => true, wallets: () => false, browserOpen: () => true, browserInFront: () => null, listen: (h) => { ear = h; }, listening: () => hearing, log: () => {} });
@@ -247,10 +249,15 @@ test('the clipboard is not opened on the timer while changes are heard and nothi
     const copied = () => ear({ seq: 2, tick: 1, idle: 1, owner: null, text: '' });
     copied();
     assert.equal(await looks(5), 1, 'once after a copy');
-    copied(); refused = true;
-    assert.equal(await looks(2), 2, 'asked again while another program holds it');
-    refused = false;
-    assert.equal(await looks(5), 1);
+    for (const how of ['empty', 'throws']) {
+      copied(); refused = how;
+      assert.equal(await looks(2), 2, `asked again while another program holds it (${how})`);
+      refused = false;
+      assert.equal(await looks(5), 1);
+    }
+    copied(); fake.board = '';
+    assert.equal(await looks(30), 6, 'a picture: a few looks, and then left alone');
+    fake.board = 'eggs';
     hearing = false;
     assert.equal(await looks(3), 3, 'not heard: read on the timer, as before');
     hearing = true;

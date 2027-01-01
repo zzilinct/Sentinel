@@ -52,6 +52,10 @@ let every = EVERY_MS;
 let reads = 0;
 let looks = 0;                // times the timer came round, whether or not the clipboard was opened
 let changed = true;           // something was copied since the clipboard was last read, or that is not known
+let empty = 0;                // reads in a row that gave no text
+// Electron answers '' both for a clipboard without text (a picture) and for one another program holds just then; it never
+// says which. So an empty answer is looked at again, this many times in all, and then left until the next copy.
+const EMPTY_READS = 6;
 const allowed = new Set();    // commands the person put back: not stopped again while Sentinel runs
 let wallet = null;            // { kind, text, at, restores }: the address last copied, in memory only
 
@@ -224,6 +228,7 @@ async function judge(now, windowMs) {
 /** A clipboard change heard the moment it happened (browsers.js): { tick, idle, owner, text }, text only for an address. */
 function heard(e) {
   changed = true;
+  empty = 0;
   if (!opts || !opts.wallets || !opts.wallets()) return;
   const text = String(e.text || '');
   judge({ kind: walletIn(text), text, at: e.tick, inputAt: e.tick - e.idle, owner: e.owner }, LISTEN_MS).catch(() => {});
@@ -318,7 +323,9 @@ async function tick() {
   changed = !hearing;
   let text = '';
   reads++;
-  try { text = String(await clipboard().readText()); } catch { changed = true; return; }
+  try { text = String(await clipboard().readText()); } catch { /* as good as empty */ }
+  if (text) empty = 0;
+  else if (++empty < EMPTY_READS) changed = true;
   if (text === last) return;
   last = text;
   if (held && Date.now() > held.until) held = null;
@@ -352,6 +359,7 @@ function start(options) {
   last = null;
   wallet = null;
   changed = true;
+  empty = 0;
   if (opts.listen) opts.listen(heard);
   Promise.resolve().then(() => clipboard().readText()).then((t) => { if (last === null) last = String(t); }, () => { if (last === null) last = ''; });
   const loop = async () => {

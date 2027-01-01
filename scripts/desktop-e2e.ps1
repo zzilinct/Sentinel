@@ -203,6 +203,25 @@ if (-not $ok) {
 }
 Check 'clickfix-stopped' $ok "clipboard after copying the command: $clip"
 Check 'clickfix-log' ((AppLog) -match 'copied command stopped') 'app.log: copied command stopped'
+function ClipStatus { return (Cdp 'main' "process.mainModule.require('./clipwatch').status()").value }
+# The same while another program holds the clipboard straight after the copy: for 200 ms, and for longer than one look.
+Add-Type -Namespace H -Name C -MemberDefinition '[DllImport("user32.dll")] public static extern bool OpenClipboard(System.IntPtr h); [DllImport("user32.dll")] public static extern bool CloseClipboard();'
+$holder = New-Object System.Windows.Forms.Form
+$heldWhy = @(); $n = 0
+foreach ($ms in 200, 200, 200, 700) {
+  $n++
+  Set-Clipboard -Value 'a shopping list'; Start-Sleep 2
+  $stops = ([regex]::Matches((AppLog), 'copied command stopped')).Count
+  $a = (ClipStatus).reads
+  Set-Clipboard -Value ($command + ' ' * $n)
+  $got = $false; for ($i = 0; $i -lt 100 -and -not $got; $i++) { $got = [H.C]::OpenClipboard($holder.Handle) }
+  Start-Sleep -Milliseconds $ms
+  if ($got) { [void][H.C]::CloseClipboard() }
+  $ok = Until 10 { ((Get-Clipboard -Raw) + '') -like 'Sentinel stopped a command*' -and ([regex]::Matches((AppLog), 'copied command stopped')).Count -gt $stops }
+  Say "  held for $ms ms: $got; stopped $ok; read $((ClipStatus).reads - $a) times"
+  if (-not ($got -and $ok)) { $heldWhy += "$ms ms (held $got, stopped $ok)" }
+}
+Check 'clickfix-held' (-not $heldWhy.Count) "another program held the clipboard after the copy, 4 times: the command was stopped each time$(if ($heldWhy.Count) { '; missed: ' + ($heldWhy -join ', ') })"
 Set-Clipboard -Value 'eggs, milk, bread'
 Start-Sleep 4
 $clip = Get-Clipboard -Raw
@@ -220,7 +239,6 @@ foreach ($snippet in @('$ df -h  # human-readable', 'curl -LO https://downloads.
 Check 'clickfix-snippet-log' (([regex]::Matches((AppLog), 'copied command (stopped|flagged)')).Count -eq $flaggedBefore) 'app.log: no copied command stopped or flagged for the snippets'
 # The clipboard is looked at every half second only while a browser is in front; with another program in front, every 1.5 s.
 # It is opened only when something was copied: nothing is, in these seconds.
-function ClipStatus { return (Cdp 'main' "process.mainModule.require('./clipwatch').status()").value }
 [void](Until 10 { (ClipStatus).every -eq 500 })
 $a = ClipStatus; Start-Sleep 6; $b = ClipStatus
 Check 'clickfix-fast-in-browser' ($b.every -eq 500 -and ($b.looks - $a.looks) -ge 6) "browser in front: every $($b.every) ms, $($b.looks - $a.looks) looks in 6 s"
