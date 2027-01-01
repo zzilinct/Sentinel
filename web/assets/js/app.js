@@ -1023,7 +1023,7 @@
     const w = data.weeks[data.weeks.length - 1];
     if (!slot.isConnected || (!w.checked && !w.caught)) return;
     slot.innerHTML = `<div class="panel u-mt week-card"><div class="panel__head"><div><h2>${esc(w.headline)}</h2>
-      <p>${esc(w.biggest || `Sentinel checked ${w.checked.toLocaleString()} links, files and messages for you, and found nothing dangerous.`)}</p></div>
+      <p>${esc(w.biggest || `Sentinel checked ${w.checked.toLocaleString()} links, files and messages, and gave no warning.`)}</p></div>
       <a class="btn btn--sm" href="/app/week">See your week</a></div></div>`;
   }
 

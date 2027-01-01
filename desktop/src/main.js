@@ -1722,7 +1722,7 @@ async function weekRecap() {
   if (await fullscreenInFront()) return;   // asked again in an hour
   store.set('weekRecapFor', w.startsAt, { later: true });
   notify(`Your week with Sentinel: ${w.headline}`,
-    `${w.biggest || `Sentinel checked ${w.checked.toLocaleString()} links, files and messages, and found nothing dangerous.`} Click to see your week.`,
+    `${w.biggest || `Sentinel checked ${w.checked.toLocaleString()} links, files and messages, and gave no warning.`} Click to see your week.`,
     () => showWindow('/app/week'));
 }
 

@@ -56,7 +56,7 @@ function biggest(c) {
 
 function headline(w, when) {
   if (w.caught) return `Sentinel caught ${plural(w.caught, '1 thing', 'things')} ${when}`;
-  if (w.checked) return `Nothing dangerous ${when}`;
+  if (w.checked) return `No warnings ${when}`;
   return when === 'this week' ? 'Nothing to report yet this week' : `Nothing to report ${when}`;
 }
 
