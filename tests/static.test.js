@@ -302,3 +302,19 @@ test('the call and number checks can be passed on by their public address', () =
     assert.match(html, new RegExp(`<link rel="canonical" href="https://zzilinct\\.github\\.io/Sentinel/${page}">`));
   }
 });
+
+// The number check's field had the class of the app's fields, whose look was in app.css alone: the website's page drew it as the
+// browser does. (boot.js is left out: what it draws are the app's own settings.)
+test('every field on a page of the website has its look in a stylesheet that page loads', () => {
+  const { read } = build();
+  let seen = 0;
+  for (const page of ['index', 'pricing', 'download', 'recover', 'call', 'number', 'practice']) {
+    const html = read(`${page}.html`);
+    const css = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => read(m[1])).join('');
+    const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].filter((m) => !/vendor|mask3d|engine|static|boot/.test(m[1])).map((m) => read(m[1]));
+    for (const [, names] of [html, ...scripts].join('').matchAll(/<(?:input|textarea|select)[^>]*? class="([^"$]+)"/g)) {
+      for (const name of names.split(' ')) { seen++; assert.ok(css.includes(`.${name} {`) || css.includes(`.${name}, `), `${page}: a field has the class "${name}", and no stylesheet of the page says how it looks`); }
+    }
+  }
+  assert.ok(seen >= 2, 'the number field is looked at');
+});

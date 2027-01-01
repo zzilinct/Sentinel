@@ -305,6 +305,25 @@ html.look-vt::view-transition-new(root) { animation: look-in .6s cubic-bezier(.2
 }
 .nav__links a { white-space: nowrap; }
 
+/* ------------------------------------------------------------------ fields */
+
+/* A field to type in, the same on the website's pages and in the app: it stands clear of the page, empty or not; focus and
+   a mistake take over the edge. */
+.input, .textarea, select.input {
+  width: 100%; border: 0; outline: none;
+  padding: 12px 14px; border-radius: var(--r);
+  background: rgb(var(--ink) / .03); box-shadow: inset 0 0 0 1px var(--line-2);
+  color: var(--text); font: var(--t-text) var(--sans);
+  transition: box-shadow .2s, background .2s;
+}
+.input { height: max(calc(46px * var(--ds) * var(--ts)), 36px); }
+.textarea { min-height: 150px; resize: vertical; line-height: 1.55; }
+.input, .textarea { background-color: var(--field-bg); caret-color: var(--gold-300); box-shadow: var(--press), inset 0 0 0 1px var(--field-ring); }
+.input:focus, .textarea:focus { box-shadow: var(--press), inset 0 0 0 1px var(--gold-300), 0 0 0 4px rgb(var(--gold-rgb) / .16); }
+.input[aria-invalid="true"] { box-shadow: var(--press), inset 0 0 0 1px var(--red); }
+.input:-webkit-autofill { -webkit-text-fill-color: var(--text); box-shadow: var(--press), inset 0 0 0 1px var(--field-ring), inset 0 0 0 100px var(--field-bg); }
+.input::placeholder, .textarea::placeholder { color: var(--muted); opacity: 1; }
+
 /* ----------------------------------------------------------------- buttons */
 
 .btn {
@@ -398,7 +417,7 @@ p.hero__fine span { white-space: nowrap; }
 @keyframes pulse { 0% { box-shadow: 0 0 0 0 rgba(76, 183, 130, .5); } 70% { box-shadow: 0 0 0 9px rgba(76, 183, 130, 0); } 100% { box-shadow: 0 0 0 0 rgba(76, 183, 130, 0); } }
 
 .serp { position: relative; padding: 26px 34px 30px; display: grid; gap: 22px; }
-@media (max-width: 640px) { .serp { padding: 18px; } .window__url { font-size: var(--t-label); } .window__shield span { display: none; } }
+@media (max-width: 640px) { .serp { padding: 18px; } .window__url { font-size: var(--t-label); } .window__url span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .window__dots, .window__shield span { display: none; } }
 .serp__q { font: var(--t-note) var(--mono); color: var(--muted); margin-bottom: -6px; }
 .res { position: relative; transition: opacity .5s var(--ease); }
 .res__title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: var(--t-lead); color: var(--link); font-weight: 450; }
