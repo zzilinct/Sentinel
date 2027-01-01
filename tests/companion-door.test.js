@@ -17,7 +17,8 @@ const Say = require('../extension/src/lib/say.js');
 const RED = { url: 'http://bad.test/x', host: 'bad.test', threats: { scam: { badge: 'red' } }, reasons: [{ text: 'A fake sign-in' }, { text: 'Young address' }], overall: { badge: 'red', label: 'Confirmed scam' } };
 
 /** The worker with a browser that keeps its rules, like the real one. */
-function worker({ list = [], tabUrl = 'http://bad.test/x', fetchVerdict = null, pageRead = null, batchVerdict = null, incognito = false, signedOut = false, scannerDown = false, permissionEvents = null } = {}) {
+function worker({ list = [], tabUrl = 'http://bad.test/x', fetchVerdict = null, pageRead = null, batchVerdict = null, incognito = false, signedOut = false, scannerDown = false, delicate = false, permissionEvents = null } = {}) {
+  const FEATURES = delicate ? { liveFast: true, liveScanning: true, liveResearch: true } : { liveFast: true };
   const batches = [];
   const asked = [];
   const dynamic = [];
@@ -33,11 +34,11 @@ function worker({ list = [], tabUrl = 'http://bad.test/x', fetchVerdict = null, 
     for (const id of removeRuleIds) { const i = rules.findIndex((r) => r.id === id); if (i >= 0) rules.splice(i, 1); }
     for (const r of addRules) { assert.ok(!rules.some((x) => x.id === r.id), 'rule ids stay unique'); rules.push(JSON.parse(JSON.stringify(r))); }
   };
-  const local = { agreed: 1, authToken: 't', account: signedOut ? { signedIn: false } : { signedIn: true, plan: { features: { liveFast: true } }, usage: {} }, intel: { hosts: list.map((host) => ({ host, threat: 'scam' })), at: Date.now() } };
+  const local = { agreed: 1, authToken: 't', account: signedOut ? { signedIn: false } : { signedIn: true, plan: { features: FEATURES }, usage: {} }, intel: { hosts: list.map((host) => ({ host, threat: 'scam' })), at: Date.now() } };
   const area = (store) => ({ get: async (k) => { const keys = typeof k === 'string' ? [k] : Array.isArray(k) ? k : Object.keys(k || {}); return Object.fromEntries(keys.filter((x) => x in store).map((x) => [x, store[x]])); }, set: async (o) => { Object.assign(store, o); }, remove: async (k) => { delete store[k]; } });
   const ext = {
     runtime: { id: 'me', getURL: (p) => `chrome-extension://me/${p}`, getManifest: () => ({ content_scripts: [], version: '1' }), onMessage: listener('m'), onMessageExternal: listener('x'), onInstalled: listener('i'), onStartup: listener('s'), lastError: null },
-    storage: { local: area(local), session: area({}), sync: { get: async () => (signedOut ? {} : { apiBase: 'http://127.0.0.1:47821' }), set: async () => {} }, onChanged: listener('c') },
+    storage: { local: area(local), session: area({}), sync: { get: async () => (signedOut ? {} : { apiBase: 'http://127.0.0.1:47821', ...(delicate ? { liveMode: 'delicate' } : {}) }), set: async () => {} }, onChanged: listener('c') },
     tabs: { sendMessage: async (tabId, msg, opts) => { messages.push({ tabId, msg, opts }); return null; }, get: async () => ({ id: 7, url: tabUrl, incognito }), create: noop, query: async () => [], update: async (id, u) => { updates.push(u); }, onRemoved: listener('removed'), onActivated: listener('a') },
     action: { setBadgeText: ({ text }) => badges.push(text), setBadgeBackgroundColor: noop, setTitle: noop },
     alarms: { create: noop, onAlarm: listener('al') },
@@ -54,7 +55,7 @@ function worker({ list = [], tabUrl = 'http://bad.test/x', fetchVerdict = null, 
       if (signedOut && u.includes('/auth/me')) return { ok: false, status: 401, json: async () => ({}) };
       if (batchVerdict && u.includes('/live/batch')) { const body = JSON.parse(init.body); batches.push(body); return { ok: true, json: async () => ({ byUrl: { [body.urls[0]]: batchVerdict } }) }; }
       if (fetchVerdict && u.includes('/live/visit')) return { ok: true, json: async () => ({ verdict: fetchVerdict }) };
-      if (u.includes('/auth/me') && !scannerDown) return { ok: true, json: async () => ({ user: {}, plan: { features: { liveFast: true } }, usage: { liveMinutes: {} }, week: {} }) };
+      if (u.includes('/auth/me') && !scannerDown) return { ok: true, json: async () => ({ user: {}, plan: { features: FEATURES }, usage: { liveMinutes: {} }, week: {} }) };
       throw new Error('offline');
     } };
   vm.createContext(ctx);
@@ -245,7 +246,7 @@ test('Continue anyway goes to the address the person asked for: http when the br
   assert.equal(w.on.error, undefined);
 });
 
-test('1.22.0 page shape: a suspect page is read once loaded and only four facts go; an unremarkable page, a quiet address and a private window send nothing', async () => {
+test('1.22.0 page shape: a suspect page is read once loaded and only five facts go; an unremarkable page, a quiet address and a private window send nothing', async () => {
   const url = 'https://my-notes.pages.dev/';
   const suspect = { ok: true, url, host: 'my-notes.pages.dev', threats: { scam: { badge: null, score: 8 } }, reasons: [], overall: { badge: null } };
   const yellow = { ...suspect, threats: { scam: { badge: 'yellow', score: 40 } }, overall: { badge: 'yellow', label: 'Suspicious' } };
@@ -262,13 +263,24 @@ test('1.22.0 page shape: a suspect page is read once loaded and only four facts 
   const w = await run({ pageRead: read });
   assert.ok(w.scripts.some((s) => String(s.files).includes('pagefacts')), 'the page was read');
   assert.equal(w.batches.length, 1);
-  assert.deepEqual(w.batches[0].hints[w.batches[0].urls[0]], { facts: { password: true, crossForm: true, frame: false, brand: 'paypal' } }, 'four facts, no title, no text');
+  assert.deepEqual(w.batches[0].hints[w.batches[0].urls[0]], { facts: { password: true, crossForm: true, frame: false, brand: 'paypal', bareShop: false } }, 'five facts, no title, no text');
   assert.equal(w.batches[0].private, false);
 
   assert.equal((await run({ pageRead: { password: false, crossForm: false, frame: false, brand: null } })).batches.length, 0, 'nothing to say, nothing sent');
   assert.equal((await run({ pageRead: read, incognito: true })).scripts.some((s) => String(s.files).includes('pagefacts')), false, 'a private window is never read');
   const quiet = { ...suspect, threats: { scam: { badge: null, score: 2 } } };
   assert.equal((await run({ pageRead: read }, quiet)).scripts.some((s) => String(s.files).includes('pagefacts')), false, 'an address that is not suspect is never read');
+
+  // 1.25.0: an address without mail servers is read too, and a shop nobody can reach is judged beside that, never in a fast check.
+  const noMail = { ...quiet, research: { hasMail: false } };
+  const shop = { password: false, crossForm: false, frame: false, brand: null, bareShop: true, text: 'never sent' };
+  const s = await run({ pageRead: shop, delicate: true }, noMail);
+  assert.equal(s.batches.length, 1);
+  assert.equal(s.batches[0].mode, 'delicate');
+  assert.equal(s.batches[0].quick, false, 'asked with the registry and DNS facts beside it');
+  assert.deepEqual(s.batches[0].hints, { [url]: { facts: { password: false, crossForm: false, frame: false, brand: null, bareShop: true } } });
+  assert.ok(s.badges.includes('?'), 'marked yellow on the badge');
+  assert.equal((await run({ pageRead: shop, delicate: true }, { ...quiet, research: { hasMail: true } })).scripts.some((x) => String(x.files).includes('pagefacts')), false, 'an address that receives email is not read for this');
 });
 
 test('red after the page opened replaces it; orange warns over it and leaves it, with what was typed', async () => {

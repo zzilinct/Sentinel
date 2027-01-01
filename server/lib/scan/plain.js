@@ -189,6 +189,7 @@ const SENTENCES = {
     /^Fake verification/, 'A fake check on the page asks you to run a command.'],
   P18: ['behaviour', 'The page tries to trick you into allowing its notifications.'],
   P23: ['shop', 'This shop shows no contact, refund or privacy pages.'],
+  X04: ['shop', 'This shop shows no way to contact it and cannot receive email, so look for reviews on other sites before you pay.'],
   P24: ['shop', 'This shop advertises discounts too big to be believable.', /^Advertises (\d+)% off/, 'This shop advertises $1% off, which is hard to believe.'],
   P26: ['shop', 'The only way to contact this shop is a chat app.'],
 

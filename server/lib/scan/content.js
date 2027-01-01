@@ -5,6 +5,7 @@
  * so hostile markup cannot do anything but be read.
  */
 const { analyze } = require('./url');
+const { bareShop } = require('./pagefacts');
 
 const MAX_SCAN = 600 * 1024;
 const CLAIM_MAX = 120;
@@ -22,7 +23,7 @@ function attrs(tag) {
 function decodeEntities(s) {
   return s
     .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+    .replace(/&euro;/g, '€').replace(/&pound;/g, '£').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
     .replace(/&#(\d+);/g, (_, n) => String.fromCharCode(Number(n) % 65536))
     .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCharCode(parseInt(n, 16) % 65536));
 }
@@ -162,6 +163,7 @@ function parse(html, pageUrl) {
     metaRefresh,
     robots: robots.toLowerCase(),
     claims,
+    bareShop: bareShop(text, source),
     pageRegistrable: pageReg
   };
 }

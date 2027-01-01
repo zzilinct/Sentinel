@@ -24,16 +24,16 @@ const page = ({ title = '', pw = false, forms = [], frames = [], host = 'site.pa
 const form = (action, hasPw = true) => el({ action, querySelector: () => (hasPw ? {} : null) });
 const VIEW = { w: 1000, h: 800 };
 
-test('the read gives four facts and nothing else: no title, no text, no field value', () => {
+test('the read gives five facts and nothing else: no title, no text, no field value', () => {
   const r = facts.read(page({ title: 'Sign in to PayPal secure', pw: true, forms: [form('https://elsewhere.example/post')] }), VIEW, TOKENS);
-  assert.deepEqual(r, { password: true, crossForm: true, frame: false, brand: 'paypal' });
-  assert.deepEqual(Object.keys(r).sort(), ['brand', 'crossForm', 'frame', 'password']);
+  assert.deepEqual(r, { password: true, crossForm: true, frame: false, brand: 'paypal', bareShop: false });
+  assert.deepEqual(Object.keys(r).sort(), ['bareShop', 'brand', 'crossForm', 'frame', 'password']);
 });
 
 test('an honest page reads as nothing: own form, a title with no protected brand, a small frame', () => {
   const small = el({ getBoundingClientRect: () => ({ width: 300, height: 200 }) });
   const r = facts.read(page({ title: 'Acme dashboard', pw: true, forms: [form('/login'), form('https://sub.site.pages.dev/x'), form('https://other.example/search', false)], frames: [small] }), VIEW, TOKENS);
-  assert.deepEqual(r, { password: true, crossForm: false, frame: false, brand: null });
+  assert.deepEqual(r, { password: true, crossForm: false, frame: false, brand: null, bareShop: false });
   assert.equal(facts.brandIn('One Drive for school', TOKENS), 'onedrive', 'neighbouring words join');
   assert.equal(facts.brandIn('Paypalish things', TOKENS), null);
 });
@@ -87,6 +87,52 @@ test('the scanner takes only booleans and a protected brand: anything else sent 
   assert.match(x03.detail, /window-sized frame/, 'only the frame, a real true, counted: "yes" and 1 are not passwords');
   assert.doesNotMatch(JSON.stringify(v), /hunter2|secret|not-a-brand/);
   assert.match(fs.readFileSync(path.join(__dirname, '..', 'server', 'routes', 'scan.routes.js'), 'utf8'), /facts: h\.facts/);
+});
+
+// 1.25.0: a shop that shows no way to reach it, on an address without mail servers (checklist X04).
+const CART = '<a href="/cart">Cart</a>';
+test('a bare shop sells things and shows no phone number, email address, chat or social page; any one of them is enough', () => {
+  const bare = (text, html = '') => facts.bareShop(text, CART + html);
+  assert.equal(bare('Boots $30.00 Shoes $12.00'), true);
+  assert.equal(bare('Stiefel 30,00 € Schuhe 12,00 €'), true);
+  assert.equal(bare('Boots 300 kr Shoes 120 kr', '<a href="https://www.facebook.com/sharer/sharer.php?u=x">Share</a>'), true, 'a share button is not the shop\'s page');
+  assert.equal(facts.bareShop('Boots $30.00 Shoes $12.00', '<p>A list of prices</p>'), false, 'no cart: not a shop');
+  assert.equal(bare('Our story'), false, 'no prices: not a shop page');
+  for (const t of ['Call us: (020) 7000 0000', 'Tel. 030 0000000', '+44 20 7000 0000', 'hello@little-shop.example']) assert.equal(bare(`Boots $30.00 Shoes $12.00 ${t}`), false, t);
+  for (const h of ['<a href="tel:0200000">Ring</a>', '<a href="mailto:a@b.example">Write</a>', '<a href="https://www.instagram.com/littleshop">Instagram</a>', '<a href="https://wa.me/440000">Chat</a>', '<script type="application/ld+json">{"@type":"PostalAddress"}</script>']) assert.equal(bare('Boots $30.00 Shoes $12.00', h), false, h);
+});
+
+test('a page built to be slow to read is read quickly', () => {
+  const t = Date.now();
+  for (const s of ['1'.repeat(60000), '+1 '.repeat(20000), 'a'.repeat(60000), 'tel '.repeat(15000), '$'.repeat(60000), 'href     ='.repeat(90000)]) facts.bareShop(`$1 $2 ${s}`, CART + s);
+  assert.ok(Date.now() - t < 1500);
+});
+
+test('the shop check needs both halves, stays yellow, and leaves old names and shops that receive email alone', async () => {
+  const research = require('../server/lib/scan/research');
+  const config = require('../server/config');
+  const was = [config.researchEnabled, config.researchLite];
+  Object.assign(config, { researchEnabled: false, researchLite: true });
+  const DAY = 86400000;
+  let n = 0;
+  const scan = async ({ days = 400, mx = false, bareShop = true, registration } = {}) => {
+    const host = `quiet-meadow-${++n}.com`;
+    research.setTestFacts(host, { registration: registration || { available: true, registered: true, createdAt: Date.now() - days * DAY, expiresAt: Date.now() + 500 * DAY, status: [] }, dns: { resolves: true, addresses: ['203.0.113.10'], privateAddress: false, mx, nameservers: [] } });
+    return engine.scanUrl(`https://${host}/`, { threats: ['scam'], research: true, hint: { facts: { ...OFF, bareShop } } });
+  };
+  try {
+    const v = await scan();
+    assert.equal(v.overall.badge, 'yellow');
+    assert.match(v.clues[0].text, /shows no way to contact it and cannot receive email.*before you pay/);
+    assert.equal((await scan({ registration: { available: false } })).overall.badge, 'yellow', 'an age nobody knows does not hide it');
+    for (const days of [3, 30, 90, 300, 1200]) assert.equal((await scan({ days })).overall.badge, 'yellow', `${days} days old: yellow, never orange by this`);
+    assert.equal((await scan({ days: 2500 })).overall.badge, null, 'a name held for more than five years');
+    assert.equal((await scan({ mx: true })).overall.badge, null, 'its address receives email');
+    assert.equal((await scan({ mx: null })).overall.badge, null, 'nobody knows whether it does');
+    assert.equal((await scan({ bareShop: false })).overall.badge, null, 'the page shows a way to reach it');
+    assert.equal((await scan({ bareShop: 'yes' })).overall.badge, null, 'only a real true counts');
+  } finally { [config.researchEnabled, config.researchLite] = was; }
+  assert.equal((await engine.scanUrl('https://quiet-meadow.com/', { threats: ['scam'], research: false, hint: { facts: { ...OFF, bareShop: true } } })).overall.badge, null, 'a fast check asks nobody about mail, so it says nothing');
 });
 
 test('the companion\'s copy is the server\'s file, and its brand names are the protected ones of five letters or more', () => {

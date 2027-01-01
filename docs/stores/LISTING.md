@@ -56,7 +56,7 @@ No other browser is named in it: Edge's rules forbid that.
 | `tabs` | Reads the address of the tab in front, to show its result in the popup, and takes a tab with a dangerous page to the warning. |
 | `webNavigation` | Tells the add-on that a page is opening, so it can be checked at once. |
 | `declarativeNetRequestWithHostAccess` | Stops a known dangerous page before it loads and shows the warning instead. The rules are made in the add-on from a list of site names. |
-| `scripting` | Shows the warning in place of a flagged page, reads four facts of a suspect page (such as whether it has a password box), and holds back harmful commands a page tries to copy. Only files in the package are run. |
+| `scripting` | Shows the warning in place of a flagged page, reads five facts of a suspect page (such as whether it has a password box), and holds back harmful commands a page tries to copy. Only files in the package are run. |
 | `alarms` | Asks for a newer threat list every hour and refreshes the account's allowance every 15 minutes. |
 | `notifications` | Says that a page was stopped in a tab the person is not looking at. |
 | `contextMenus` | Adds "Scan this link with Sentinel" to the right-click menu of a link. |

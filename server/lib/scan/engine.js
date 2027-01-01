@@ -316,7 +316,7 @@ function cleanHint(h) {
   const text = String(h.text || '').replace(/\s+/g, ' ').trim().slice(0, 120);
   // The page's own shape (pagefacts.js): yes-or-no facts and the name of a protected brand, nothing else is accepted.
   const f = h.facts && typeof h.facts === 'object' ? h.facts : null;
-  const facts = f ? { password: f.password === true, crossForm: f.crossForm === true, frame: f.frame === true, brand: BRAND_TOKENS.has(f.brand) ? f.brand : null } : null;
+  const facts = f ? { password: f.password === true, crossForm: f.crossForm === true, frame: f.frame === true, brand: BRAND_TOKENS.has(f.brand) ? f.brand : null, bareShop: f.bareShop === true } : null;
   return title || query || text || facts ? { title, query, text, facts } : null;
 }
 const BRAND_TOKENS = new Set(require('./lists').PROTECTED_BRANDS.map((b) => b.token));

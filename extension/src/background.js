@@ -474,13 +474,14 @@ async function afterVerdict(details, verdict, settings) {
 
 /* ------------------------------------------------------------ page shape */
 
-// A page already suspect (a free host, or scored 8 or more) is read once it has loaded: a password box, whether its form
-// sends it to another site, a window-sized frame, and which protected brand its title names (content/pagefacts.js).
-// Only those four facts go to the scanner, as a hint beside the address (checklist X03), never from a private window
+// A page already suspect (a free host, or scored 8 or more), or whose address a delicate check found to have no mail
+// servers, is read once it has loaded: a password box, whether its form sends it to another site, a window-sized frame,
+// which protected brand its title names, and whether it is a shop that shows no way to reach it (content/pagefacts.js).
+// Only those five facts go to the scanner, as a hint beside the address (checklist X03, X04), never from a private window
 // and never when the page shows none of them. The page's text, its title and what is typed in it are not read out.
 const BADGE_RANK = [null, 'yellow', 'orange', 'red'];
 const rankOf = (v) => BADGE_RANK.indexOf((v && v.overall && v.overall.badge) || null);
-const suspect = (v) => Object.values((v && v.threats) || {}).some((t) => t && t.score >= 8);
+const suspect = (v) => Object.values((v && v.threats) || {}).some((t) => t && t.score >= 8) || Boolean(v && v.research && v.research.hasMail === false);
 const shapeRead = new Map();   // tab -> the address read there, so a page is read once however its answer and its load line up
 async function pageShape(tabId, url, before) {
   if (shapeRead.get(tabId) === url) return;
@@ -491,9 +492,10 @@ async function pageShape(tabId, url, before) {
   if (!settings.enabled || liveBlockReason()) return;
   let r = null;
   try { [{ result: r } = {}] = await ext.scripting.executeScript({ target: { tabId, frameIds: [0] }, files: ['src/content/brandtokens.js', 'src/content/pagefacts.js'] }); } catch { return; }
-  if (!r || !(r.password || r.crossForm || r.frame || r.brand)) return;
-  const facts = { password: r.password === true, crossForm: r.crossForm === true, frame: r.frame === true, brand: typeof r.brand === 'string' ? r.brand : null };
-  const { verdicts } = await liveBatch([url], 'quick', false, { [url]: { facts } });
+  if (!r || !(r.password || r.crossForm || r.frame || r.brand || r.bareShop)) return;
+  const facts = { password: r.password === true, crossForm: r.crossForm === true, frame: r.frame === true, brand: typeof r.brand === 'string' ? r.brand : null, bareShop: r.bareShop === true };
+  // A shop is judged beside what the delicate check found about its address, so it is asked for again with that.
+  const { verdicts } = await liveBatch([url], facts.bareShop ? 'research' : 'quick', false, { [url]: { facts } });
   const v = verdicts && verdicts[url];
   if (!v || !v.ok || rankOf(v) <= rankOf(before)) return;
   await afterVerdict({ tabId, url }, v, settings);

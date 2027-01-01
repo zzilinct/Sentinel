@@ -819,6 +819,24 @@ const KNOWLEDGE_CHECKS = [
       return pass('The page looks like its address');
     } },
 
+  { id: 'X04', group: 'Shopping', threat: 'scam', title: 'A shop can be reached', research: true,
+    run: (ctx) => {
+      const r = needsResearch(ctx); if (r) return r;
+      // Read in the person's browser (pagefacts.js) or, on the hosted service, from the page Sentinel opened itself.
+      const pg = page(ctx);
+      const read = ctx.hint && ctx.hint.facts ? ctx.hint.facts : pg;
+      if (!read) return skip('The page was not read');
+      if (!read.bareShop) return pass('Not a shop without contact details');
+      if (ctx.brand.official) return pass('Official site');
+      // Each half alone is common among honest small shops; together they are not (1 January 2027: 7 of 2,798).
+      if (!ctx.research.dns || ctx.research.dns.unavailable || ctx.research.dns.mx !== false) return pass('Its address can receive email, or that is not known');
+      const { createdAt } = ctx.research.registration;
+      const days = createdAt ? (Date.now() - createdAt) / DAY : null;
+      if (days >= 5 * 365) return pass('Hard to reach, but its name has been held for more than five years');
+      // Enough for yellow and no more: R01 and R02 already count against a name in its first months.
+      return fail(days === null || days >= 180 ? 46 : days >= 60 ? 34 : 16, 'Sells things, but shows no phone number, email address or social page, and its address cannot receive email');
+    } },
+
   { id: 'U54', group: 'Wording', threat: 'scam', title: 'Trust words in the name are spelled right',
     run: ({ p, brand }) => {
       if (brand.official) return pass('Official site');

@@ -1,6 +1,6 @@
 'use strict';
 /**
- * page-shape   The companion reads a suspect page's shape and sends four facts, nothing else (extension/src/content/pagefacts.js,
+ * page-shape   The companion reads a suspect page's shape and sends five facts, nothing else (extension/src/content/pagefacts.js,
  *              checklist X03). A free-host address with a password box and a protected brand in its title is marked yellow;
  *              the same page on the brand's own host, and an honest page, are not; a private window sends nothing. Every
  *              request the companion makes goes through a recorder, so what left the browser is read, not assumed.
@@ -97,8 +97,8 @@ async function checkPageShape() {
     const body = read ? JSON.parse(batchFor(SUSPECT)[0].body) : null;
     const hint = body && body.hints && Object.values(body.hints)[0];
     result('page-shape: a free-host page with a password box and a protected brand in its title is read and marked yellow', Boolean(read) && Boolean(mark) && mark.text === '?', { mark, hint, seen: sent.map((r) => `${r.method} ${r.path} ${r.status}`) });
-    result('page-shape: what was sent is four facts and nothing else (no title, no text, no form address)',
-      Boolean(hint) && JSON.stringify(hint) === JSON.stringify({ facts: { password: true, crossForm: false, frame: false, brand: 'paypal' } }) && body.private === false, { body });
+    result('page-shape: what was sent is five facts and nothing else (no title, no text, no form address)',
+      Boolean(hint) && JSON.stringify(hint) === JSON.stringify({ facts: { password: true, crossForm: false, frame: false, brand: 'paypal', bareShop: false } }) && body.private === false, { body });
 
     /* 2. The brand's own host, same page: nothing to read, nothing sent, no mark. */
     const b = await openPage(browser);
