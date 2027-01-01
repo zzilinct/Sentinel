@@ -375,3 +375,21 @@ test('asked to quarantine a startup program while another guard is at it: what s
   assert.equal(line.actions.find((a) => a.undo).undo.name, 'Sentinel-test-not-there');
   assert.equal(defense.ledger().filter((e) => e.quarantined).length, 1, 'put back from one line');
 });
+
+test('two lines about one file, both pressed at once: one of them knows where it is and what to put back', started, async (t) => {
+  const box = drives(t);
+  const file = path.join(box.a, 'tool.exe');
+  fs.writeFileSync(file, 'MZ harmless');
+  let looked = 0;
+  const entry = `HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    Sentinel-test-not-there    REG_SZ    "${file}"`;
+  defense._test.configure({ dataDir: path.join(box.dir, 'data'), quarantineDir: box.b, downloads: path.join(box.dir, 'none'), desktop: path.join(box.dir, 'none'), enabled: () => true, api: async () => ({ known: false }), onThreat: () => {},
+    endRunning: async () => ({ found: 0, ended: [], failed: [], left: [], ageMs: 0, ranMs: 0 }), readRunKeys: async () => [looked++ ? 'HKEY_CURRENT_USER' : entry] });
+  const ids = ['HKCU Run\\Tool', 'Task Tool'].map((where) => defense.note({ kind: 'suspect', path: file, name: 'tool.exe', badge: 'orange', label: 'Test', how: `startup entry ${where}`, sha256: sha(file), actions: [] }));
+  assert.deepEqual(await Promise.all(ids.map((id) => defense.act(id))), [{ ok: true, quarantined: true }, { ok: true, quarantined: true }]);
+  const lines = ids.map((id) => defense.ledger().find((e) => e.id === id));
+  assert.deepEqual(lines.map((e) => e.kind), ['threat', 'threat']);
+  const back = lines.filter((e) => e.quarantined);
+  assert.equal(back.length, 1);
+  assert.ok(fs.existsSync(back[0].quarantined) && !fs.existsSync(file));
+  assert.deepEqual(lines.map((e) => e.actions.filter((a) => a.undo).length), lines.map((e) => (e === back[0] ? 1 : 0)), 'all of it on that one line');
+});

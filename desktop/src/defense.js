@@ -1101,14 +1101,15 @@ async function actOn(entry) {
     const done = await endAndJoin(item, stat, other);
     // That response left what starts it with Windows alone: only the person can ask for that, and did.
     const cleared = (await removePersistence(entry.path)).filter((a) => !done.actions.some((b) => b.detail === a.detail));
-    // One line to put all of it back from.
-    if (done.quarantined && done.entryId !== entry.id) amend(done.entryId, { quarantined: null });
     amend(entry.id, { kind: 'threat', actions: [{ did: 'quarantined at your request' }, ...done.actions, ...cleared], quarantined: done.quarantined || null });
+    // One line to put all of it back from: this one, and only now that it is written.
+    const first = ledger.find((e) => e.id === done.entryId && e !== entry);
+    if (first) amend(first.id, { quarantined: null, actions: (first.actions || []).map(({ undo, ...a }) => a) });
     return { ok: true, quarantined: Boolean(done.quarantined) };
   }
-  let actions;
-  await share(item, stat, async (more, seenAs) => { actions = withEnded(item, await respond(item, seenAs, more), more); return item; });
-  amend(entry.id, { kind: 'threat', actions: [{ did: 'quarantined at your request' }, ...actions], quarantined: item.quarantined || null });
+  // `actions` on it: whoever joins this response reads them there.
+  await share(item, stat, async (more, seenAs) => { item.actions = withEnded(item, await respond(item, seenAs, more), more); return item; });
+  amend(entry.id, { kind: 'threat', actions: [{ did: 'quarantined at your request' }, ...item.actions], quarantined: item.quarantined || null });
   return { ok: true, quarantined: Boolean(item.quarantined) };
 }
 
