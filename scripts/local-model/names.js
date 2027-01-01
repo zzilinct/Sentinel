@@ -8,7 +8,7 @@ const fs = require('fs'), path = require('path'), root = path.resolve(process.ar
 const { analyze, brandInfo, isWellKnown, popularSites } = require(path.join(root, 'server/lib/scan/url')), L = require(path.join(root, 'server/lib/scan/lists'));
 const words = require('zlib').gunzipSync(fs.readFileSync(path.join(root, 'server/lib/scan/words.txt.gz'))).toString().split('\n').filter((w) => w.length >= 6 && w.length <= 14);
 const known = [...new Set(fs.readFileSync(path.join(root, 'server/lib/scan/wellknown.txt'), 'utf8').split(/\r?\n/).filter((l) => l && !l.startsWith('#')).map((d) => analyze(`https://${d}`)).filter((p) => p && p.sld.length >= 5).map((p) => p.sld))];
-for (const [what, list] of [['well-known site', known], ['word', words]]) for (const tail of ['', '-mail-500', 'mail', '-news']) {
+for (const [what, list] of [['well-known site', known], ['word', words]]) for (const tail of what === 'word' ? ['-mail-500'] : ['', '-mail-500', 'mail']) {
   const hit = [];
   for (const n of list) { const i = brandInfo(analyze(`https://${n}${tail}.com`)); if (i.lookalike) hit.push(`${n}(${i.lookalike.token})`); }
   console.log(`NEAR ${what} + "${tail}": ${hit.length} of ${list.length}: ${hit.slice(0, 400).join(' ')}`);
