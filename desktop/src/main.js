@@ -684,16 +684,29 @@ function remoteTraces() {
   }
   return out;
 }
+let counting = false;
+async function remoteLook() {
+  if (counting) return;
+  counting = true;
+  let busy;
+  try {
+    if (remote.wantsCounts({ downloads: downloads.recent(), trusted: trustedRemote() })) {
+      const ask = (cmd, args) => new Promise((resolve, reject) => require('child_process').execFile(cmd, args, { windowsHide: true, timeout: 12000, maxBuffer: 8 * 1024 * 1024 }, (err, out) => (err ? reject(err) : resolve(out))));
+      busy = remoteguard.counts(...await Promise.all([ask('tasklist', ['/FO', 'CSV', '/NH']), ask('netstat', ['-ano'])]));
+    }
+  } catch { /* no answer: nothing is counted this time */ } finally { counting = false; }
+  if (traceTimer) remoteSeen(remoteNames, busy);
+}
 /** The remote-control programs running changed (the running-browsers helper's report), or it is time to look at a log. */
 let remoteNames = [];
 let traceTimer = null;
-function remoteSeen(names) {
+function remoteSeen(names, busy) {
   remoteNames = names;
-  const alarms = remote.update(names, { downloads: downloads.recent(), trusted: trustedRemote(), traces: remoteTraces() });
-  // A connection in an always-running AnyDesk starts no new process: while it runs, its log's time is looked at
-  // every 15 seconds.
-  const tracing = remoteGuardOn() && remote.running(trustedRemote()).some((t) => t.trace);
-  if (tracing && !traceTimer) traceTimer = setInterval(() => remoteSeen(remoteNames), 15000);
+  const alarms = remote.update(names, { downloads: downloads.recent(), trusted: trustedRemote(), traces: remoteTraces(), busy });
+  // A connection in an always-running tool can start no new process: while one runs, it is looked at every 15 seconds
+  // (AnyDesk's log by its time; the others counted, and only while there is a reason to ask about them).
+  const tracing = remoteGuardOn() && [...remoteguard.toolsRunning(names)].some((id) => !trustedRemote().includes(id) && !remoteguard.byId[id].session);
+  if (tracing && !traceTimer) traceTimer = setInterval(remoteLook, 15000);
   if (!tracing && traceTimer) { clearInterval(traceTimer); traceTimer = null; }
   if (!remoteGuardOn() || !alarms.length) return;
   pause.sign('remote');
