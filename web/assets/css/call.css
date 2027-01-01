@@ -6,6 +6,10 @@
 @media (max-width: 999px) { .page-call .nav { position: absolute; } }
 
 .call { display: grid; gap: 28px; overflow-anchor: none; min-height: 100vh; }   /* the footer stays below the fold until callcheck.js fills the form: no shift */
+/* On the website the page keeps that room, not the form, so what follows the form stays near it. */
+.call-page { min-height: calc(100vh + 200px); }
+.call-page .call { min-height: 0; }
+.call-page .call:not(:has(.call__answer)) + .call-page__share { display: none; }
 .call__asks { display: grid; gap: 30px; justify-items: start; min-width: 0; }
 .call__asks > fieldset { width: 100%; }
 .call__group { margin: 0; padding: 0; min-width: 0; border: 0; }
