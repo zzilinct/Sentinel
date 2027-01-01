@@ -348,6 +348,30 @@ function markLists(dbPath, missing) {
   return ids.length;
 }
 
+/**
+ * Wait until what a scroll or a press set going on the page has ended, instead of a fixed time: nothing that ends is still
+ * playing (endless motion is not waited for), GSAP is done, the falling mask has reached its place, and that has held for
+ * 300 ms, so what a timer starts a moment later is waited for too. A page that never comes to rest is left after `most`
+ * ms, the fixed wait this stands for. A 3D mask on the screen that is still being built is waited for first, `build` ms at
+ * the most (without WebGL nothing is ever built, and nothing is waited for). True when the page came to rest.
+ */
+const atRest = (browser, sessionId, most = 1300, build = 6000) => evalIn(browser, sessionId, `(async () => {
+  const M = window.SentinelMask3D, G = window.gsap;
+  const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.bottom > 0 && r.top < innerHeight; };
+  const building = () => M && M.state().builds.length && [...document.querySelectorAll('[data-mask3d]:not(.mask3d--ready)')].some(seen);
+  const busy = () => document.getAnimations().some((a) => a.playState === 'running' && a.timeline === document.timeline && a.effect && Number.isFinite(a.effect.getComputedTiming().endTime))
+    || (G && G.globalTimeline.getChildren(true, true, false).some((t) => t.isActive() && t.totalDuration() < 1e6))
+    || (M && M.state().masks.some((m) => m.pose && m.onScreen && m.pose.p !== m.pose.to));
+  const turn = () => new Promise((r) => setTimeout(r, 30));
+  for (const t0 = performance.now(); building() && performance.now() - t0 < ${build};) await turn();
+  const t0 = performance.now();
+  for (let calm = t0; performance.now() - t0 < ${most};) {
+    await turn();
+    if (busy()) calm = performance.now(); else if (performance.now() - calm >= 300) return true;
+  }
+  return false;
+})()`);
+
 // Reload and wait for the NEW page (a marker on the old one must be gone) to be ready, or fail saying so: never a fixed sleep.
 async function reloadAndWait(browser, sessionId, ready = "document.readyState === 'complete'", ms = 30000) {
   await evalIn(browser, sessionId, 'window.__beforeReload = true').catch(() => {});
@@ -356,5 +380,5 @@ async function reloadAndWait(browser, sessionId, ready = "document.readyState ==
   if (!ok) throw new Error(`the page was not ready ${ms / 1000} s after a reload (waiting for: ${ready})`);
 }
 
-module.exports = { arg, reloadAndWait, ROOT, STATIC, QR, OUT, sleep, report, result, TYPES, serveFiles, launch, evalIn, openPage, goto, pageText, shot, typeText, pressEnter, TYPED_PW, clickButton, passBlock, NO_UPGRADE,
+module.exports = { arg, atRest, reloadAndWait, ROOT, STATIC, QR, OUT, sleep, report, result, TYPES, serveFiles, launch, evalIn, openPage, goto, pageText, shot, typeText, pressEnter, TYPED_PW, clickButton, passBlock, NO_UPGRADE,
   readPng, startServer, watchErrors, clickSel, pressKey, until, markLists };
