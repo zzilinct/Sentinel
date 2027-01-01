@@ -289,6 +289,57 @@ test('texts are judged once, their links checked by address only and privately, 
   setOpts(null);
 });
 
+/** One text with one link through the whole Phone Link road, the link checked by `verdict`. */
+async function oneText(text, verdict) {
+  const counts = [];
+  setOpts({ log: () => {}, onState: () => {}, onCounted: (c) => counts.push(c), api: async (p, body) => ({ byUrl: Object.fromEntries(body.urls.map((u) => [u, verdict(u)])) }) });
+  try {
+    const before = chatwatch.stats().phonelink.flagged;
+    const msg = { text, x: 1, y: 2, w: 3, h: 4 };
+    assert.deepEqual(judgeTexts('Corner Shop', [msg]), [], 'the words alone are ordinary');
+    await new Promise((resolve) => setImmediate(resolve));
+    return { flags: judgeTexts('Corner Shop', [msg]), counts, flagged: chatwatch.stats().phonelink.flagged - before };
+  } finally { setOpts(null); }
+}
+const verdictOf = (badge, id, text) => (u) => ({ ok: true, host: new URL(u).host, overall: { badge, label: 'Suspicious' }, reasons: text ? [{ id, threat: 'scam', text }] : [] });
+const { scanAddress } = require('../server/lib/scan/offline');
+
+test('Phone Link: a text whose link is only suspicious gets the Check page\'s caution, in yellow, and no pay pause', async () => {
+  const text = 'Your order is ready, details at https://parcel-tracking-example.top/x';
+  const { flags, counts, flagged } = await oneText(text, scanAddress);
+  assert.equal(flags.length, 1);
+  const { rect, app, ...said } = flags[0];
+  assert.deepEqual(rect, { x: 1, y: 2, w: 3, h: 4 });
+  assert.equal(app, 'phonelink');
+  assert.deepEqual(said, require('../server/lib/scan/texthere').here({ text }).flag, 'the same answer as on the Check page');
+  assert.equal(said.title, 'Be careful with the link in this text');
+  assert.equal(said.level, 'warn', 'never as a proven scam');
+  assert.equal(flagged, 1);
+  assert.deepEqual(counts, [{ checked: 1, flagged: 0, mild: false }, { checked: 0, flagged: 1, mild: true }]);
+  // The card: yellow for this one, orange for a likely scam. The pay pause hears only of the latter.
+  const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'desktop', 'src', f), 'utf8');
+  assert.match(src('chatoverlay.js'), /f\.link \? \{ mild: true \}/);
+  assert.match(src('pages/chat-page.js'), /mild: '#f5c542'/);
+  assert.match(src('main.js'), /c\.flagged && !c\.mild\) pause\.sign\('chat'\)/);
+  const orange = await oneText('Your order is ready, details at https://orders-example.top/y', verdictOf('orange', 'U22', 'Uses a brand name'));
+  assert.equal(orange.flags[0].title, 'This text links to a risky site');
+  assert.equal(orange.flags[0].link, undefined);
+  assert.equal(orange.counts[1].mild, false);
+});
+
+test('Phone Link: an honest company\'s link stays without a word, and so does a site the person marked as safe', async () => {
+  for (const url of ['https://www.fedex.com/track/12', 'https://tracking.dpd.de/p/1', 'https://www.boots.com/orders/5', 'https://bit.ly/3xYzAb', 'https://www.smile-dental-practice.co.uk/confirm?id=48213', 'https://cafe-sonne.de/r/aX9kQ']) {
+    const r = await oneText(`Your order is ready, details at ${url}`, scanAddress);
+    assert.deepEqual(r.flags, [], url);
+    assert.equal(r.flagged, 0, url);
+  }
+  // Marked as safe: the scanner answers with no colour (engine.js shape), whatever it found.
+  assert.deepEqual((await oneText('Your order is ready, details at https://parcel-tracking-example.top/safe', verdictOf(null, 'U10', 'A cheap ending'))).flags, []);
+  // A real bank's name is near the listed copy of it. Nobody asked, so that alone is not said here.
+  assert.deepEqual((await oneText('Your order is ready, details at https://honest-bank.example/a', verdictOf('yellow', 'C01', 'Nearly the same name as known phishing site honestbank.example'))).flags, []);
+  assert.equal((await oneText('Your order is ready, details at https://honest-bank.example/b', verdictOf('yellow', 'U25', 'Address uses: verify'))).flags.length, 1);
+});
+
 test('Phone Link: sent or received by which side a bubble leans on, in a wide or a narrow window', () => {
   const r = phonelinkMessages([
     { t: 'Ann', x: 20, y: 10, w: 40, h: 20 },

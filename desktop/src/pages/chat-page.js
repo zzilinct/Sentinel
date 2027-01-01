@@ -1,7 +1,8 @@
 (function () {
   'use strict';
   var M = window.SentinelMasks;
-  var COLORS = { warn: '#f08a24', danger: '#e5484d' };
+  // The card is dark in both looks, so these are look.js's dark ones. Yellow: a link to be careful with, not a likely scam.
+  var COLORS = { mild: '#f5c542', warn: '#f08a24', danger: '#e5484d' };
   var badge = document.getElementById('badge');
   var cards = document.getElementById('cards');
   var live = new Map();   // the cards showing, by what they say
@@ -52,7 +53,7 @@
       taken.forEach(function (t) { if (y < t.y + t.h + 8 && y + h + 8 > t.y) y = t.y + t.h + 8; });
       y = Math.max(8, Math.min(y, H - h - 8));
       taken.push({ y: y, h: h });
-      el.style.cssText = '--c:' + (COLORS[f.level] || COLORS.warn) + ';left:' + Math.round(x) + 'px;top:' + Math.round(y) + 'px';
+      el.style.cssText = '--c:' + ((f.mild ? COLORS.mild : COLORS[f.level]) || COLORS.warn) + ';left:' + Math.round(x) + 'px;top:' + Math.round(y) + 'px';
       next.set(key, el);
     });
     live.forEach(function (el, key) { if (!next.has(key)) el.remove(); });
