@@ -30,7 +30,7 @@ const path = require('path');
 const os = require('os');
 const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
-const { assess, fileKey, unchanged, lookUp, summarize, moveFile, clearUnfinished } = require('./downloads');
+const { assess, fileKey, unchanged, lookUp, summarize, moveFile, partOf, clearUnfinished } = require('./downloads');
 const arrival = require('./arrival');
 const startupentry = require('./startupentry');
 
@@ -157,6 +157,7 @@ function init(options) {
   opts = options;
   loadLedger();
   clearUnfinished(opts.quarantineDir);
+  restoring = restoring.then(clearCutOffRestores);   // before anything is put back: its copy has that name again
   restart();
   if (state.active) finishCutOff();
 }
@@ -991,6 +992,22 @@ function restore(id) {
   restoring = done.catch(() => { /* told to whoever asked */ });
   return done;
 }
+/** The n-th name a file can come back under: its own, then beside what is there now. */
+function backAt(file, n) {
+  const ext = path.extname(file);
+  return n ? path.join(path.dirname(file), `${path.basename(file, ext)} (restored${n > 1 ? ` ${n}` : ''})${ext}`) : file;
+}
+/** A copy back that Sentinel's end cut off, in a folder of the person's: only the exact name that copy has. */
+async function clearCutOffRestores() {
+  const disk = fs.promises;
+  for (const e of ledger.filter((x) => x.quarantined && !x.restored && x.path)) {
+    for (let n = 0, there = true; there; n++) {
+      const dest = backAt(e.path, n);
+      await disk.unlink(partOf(dest)).catch(() => { /* as it should be */ });
+      there = await disk.access(dest).then(() => true, () => false);
+    }
+  }
+}
 async function restoreOne(id) {
   const entry = ledger.find((e) => e.id === id && !e.restored && (e.quarantined || (e.actions || []).some((a) => a.undo)));
   if (!entry) throw new Error('Nothing to restore');
@@ -998,9 +1015,8 @@ async function restoreOne(id) {
   if (entry.quarantined) {
     fs.mkdirSync(path.dirname(entry.path), { recursive: true });
     // Something new saved at the old place since is never overwritten: the file comes back beside it.
-    const ext = path.extname(entry.path);
     for (let n = 0; ; n++) {
-      if (n) dest = path.join(path.dirname(entry.path), `${path.basename(entry.path, ext)} (restored${n > 1 ? ` ${n}` : ''})${ext}`);
+      dest = backAt(entry.path, n);
       if (fs.existsSync(dest)) continue;
       // EEXIST: it was saved there while the file was being copied.
       try { await moveFile(entry.quarantined, dest); break; } catch (err) { if (err.code !== 'EEXIST') throw err; }

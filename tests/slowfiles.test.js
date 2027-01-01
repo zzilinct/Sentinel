@@ -309,3 +309,18 @@ test('a response that was cut off is finished at the next start, on the same lin
   assert.deepEqual([other, mine, done].map((f) => fs.existsSync(f)), [true, true, true]);
   assert.deepEqual([of('3').actions[0].did, of('5').actions[0].did], ['left in place', 'could not quarantine']);
 });
+
+test('a Put back that was cut off leaves nothing in the person\'s folder after the next start, and nothing else is touched', started, async (t) => {
+  const box = drives(t);
+  const line = (id, name, more) => ({ id, at: 1, kind: 'threat', path: path.join(box.a, name), name, label: 'Test', quarantined: path.join(box.b, `${id}-${name}.quarantined`), actions: [{ did: 'quarantined' }], ...more });
+  const part = (name) => path.join(box.a, `sentinel-${crypto.createHash('sha256').update(path.join(box.a, name)).digest('hex').slice(0, 16)}.partial`);
+  fs.writeFileSync(path.join(box.a, 'two.exe'), 'saved there since');
+  const ours = [part('one.exe'), part('two (restored).exe')];
+  const theirs = [part('back.exe'), path.join(box.a, 'sentinel-0123456789abcdef.partial'), path.join(box.a, 'film.partial'), path.join(box.a, 'two.exe')];
+  for (const f of [...ours, ...theirs.slice(0, 3), path.join(box.b, '1-one.exe.quarantined')]) fs.writeFileSync(f, 'x');
+  startWith(t, box, [line('1', 'one.exe'), line('2', 'two.exe'), line('3', 'back.exe', { restored: 1 })]);
+  await defense.restore('1');   // waits for the clearing
+  assert.deepEqual(ours.map((f) => fs.existsSync(f)), [false, false]);
+  assert.deepEqual(theirs.map((f) => fs.existsSync(f)), [true, true, true, true]);
+  assert.ok(fs.existsSync(path.join(box.a, 'one.exe')));
+});

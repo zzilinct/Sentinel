@@ -446,6 +446,8 @@ const moving = () => (moves.size ? Promise.allSettled([...moves.keys()]) : null)
 const movedTo = new Map(); // a file's old place -> where it was moved, while it is there: who asks for the same again is told it is done
 const PART = /^sentinel-[0-9a-f]{16}\.partial$/;   // a copy that is not finished, in the folder it is going to
 
+const partOf = (to) => path.join(path.dirname(to), `sentinel-${crypto.createHash('sha256').update(to).digest('hex').slice(0, 16)}.partial`);
+
 /**
  * Move a file, also across drives, for quarantine and for putting back. A rename cannot leave its drive (EXDEV), so the
  * file is copied, off the main thread (a big one takes seconds), and then removed. The copy has a name nothing opens
@@ -463,7 +465,7 @@ async function moveFile(from, to) {
 }
 async function copyAcross(from, to) {
   const disk = fs.promises;
-  const part = path.join(path.dirname(to), `sentinel-${crypto.createHash('sha256').update(to).digest('hex').slice(0, 16)}.partial`);
+  const part = partOf(to);
   const stat = await disk.lstat(from);
   try {
     await disk.rm(part, { force: true });   // what an earlier try left, if it was cut off
@@ -522,4 +524,4 @@ async function quarantineOne(id) {
   return { ok: true, movedTo: target };
 }
 
-module.exports = { init, restart, checkPlan, stop, status, recent: () => recent.map(({ path: p, ...rest }) => ({ ...rest, folder: path.dirname(p) })), quarantine, summarize, analyze, lookUp, hashStream, assess, fileKey, unchanged, moveFile, moving, clearUnfinished, _test: { scan, compare, checkSource, configure: (o) => { opts = o; }, list: (item) => { recent.unshift(item); } } };
+module.exports = { init, restart, checkPlan, stop, status, recent: () => recent.map(({ path: p, ...rest }) => ({ ...rest, folder: path.dirname(p) })), quarantine, summarize, analyze, lookUp, hashStream, assess, fileKey, unchanged, moveFile, moving, partOf, clearUnfinished, _test: { scan, compare, checkSource, configure: (o) => { opts = o; }, list: (item) => { recent.unshift(item); } } };
