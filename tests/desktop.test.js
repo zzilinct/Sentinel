@@ -502,6 +502,7 @@ test('defense: the ledger never holds the same line twice, and duplicates alread
     const lines = defense.ledger().filter((e) => e.name === 'MyMacros.exe');
     assert.equal(lines.length, 1, 'looked at twice, written once');
     assert.equal(lines[0].id, first.id, 'with the same id, so a notification already shown still works');
+    defense._test.loadLedger();   // what was still to be written is there
     // A ledger saved by an older version, with the same line three times, newest first.
     const line = { kind: 'suspect', path: exe, name: 'MyMacros.exe', how: 'startup entry HKCU Run\\MyMacros', sha256: 'ab' };
     const saved = [{ id: 'new', at: 3, ...line }, { id: 'old', at: 2, ...line }, { id: 'older', at: 1, ...line, path: exe.toUpperCase() },

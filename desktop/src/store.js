@@ -7,14 +7,32 @@ let disk = null;
 let data = {};
 let crypto = null;
 
-function init(dir, safeStorage, log) {
+let early = new Set();       // what was changed before the file could be read
+let aside = {};              // the account in a file that could only be read late: in the file, not in use until a restart
+const ACCOUNT = /^(secret:|pairedUserId$)/;
+
+/** `tell`: 'damaged' when the settings start anew, 'late' when they came only after the app had gone on without them. */
+function init(dir, safeStorage, log, tell = () => {}) {
   if (disk) disk.close();
-  disk = keepFile(path.join(dir, 'settings.json'), () => JSON.stringify(data, null, 2), log);
+  data = {}; early = new Set(); aside = {};
   crypto = safeStorage;
-  const { value, tidy } = disk.read();
-  data = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
-  tidy();
+  disk = keepFile(path.join(dir, 'settings.json'), () => JSON.stringify({ ...data, ...aside }, null, 2), { log, whole: (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v) });
+  disk.read((value, late) => {
+    const mine = data;
+    data = { ...value };
+    for (const key of early) if (!(/^parentLock/.test(key) && data.parentLock)) { if (key in mine) data[key] = mine[key]; else delete data[key]; }
+    early.clear();
+    if (!late || !value) return;
+    // The scanner runs with a made-up secret by now: it would refuse the account in the file, and the app would forget it.
+    for (const key of new Set([...Object.keys(value), ...Object.keys(mine)])) if (ACCOUNT.test(key)) {
+      if (key in value) aside[key] = value[key];
+      if (key in mine) data[key] = mine[key]; else delete data[key];
+    }
+    tell('late');
+  }, () => tell('damaged'));
 }
+/** A change of this setting: see `early` and `aside`. */
+function changed(key) { if (!disk.known()) early.add(key); delete aside[key]; }
 
 function get(key, fallback) {
   return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : fallback;
@@ -26,13 +44,15 @@ function get(key, fallback) {
  */
 function set(key, value, { later = false } = {}) {
   if (value === undefined) delete data[key]; else data[key] = value;
+  changed(key);
   if (later) disk.later(); else disk.now();
 }
 
 function setSecret(key, value) {
-  if (value == null) { delete data[`secret:${key}`]; disk.now(); return; }
+  if (value == null) { delete data[`secret:${key}`]; changed(`secret:${key}`); disk.now(); return; }
   if (!crypto.isEncryptionAvailable()) throw new Error('Secure storage is not available on this system');
   data[`secret:${key}`] = crypto.encryptString(value).toString('base64');
+  changed(`secret:${key}`);
   disk.now();
 }
 
@@ -42,4 +62,4 @@ function getSecret(key) {
   try { return crypto.decryptString(Buffer.from(blob, 'base64')); } catch { return null; }
 }
 
-module.exports = { init, get, set, setSecret, getSecret };
+module.exports = { init, known: () => disk.known(), ready: (ms) => disk.ready(ms), get, set, setSecret, getSecret };

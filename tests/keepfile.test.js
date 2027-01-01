@@ -10,18 +10,19 @@ const { spawnSync } = require('child_process');
 const STORE = path.join(__dirname, '..', 'desktop', 'src', 'store.js');
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 async function until(f) { for (let i = 0; i < 600 && !f(); i++) await nap(10); }
+const { readFileSync } = fs;
 const plain = { isEncryptionAvailable: () => false };
 
 function box(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-keep-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
-  return { dir, file: path.join(dir, 'settings.json'), disk: () => JSON.parse(fs.readFileSync(path.join(dir, 'settings.json'), 'utf8')), names: () => fs.readdirSync(dir).sort() };
+  return { dir, file: path.join(dir, 'settings.json'), disk: () => JSON.parse(readFileSync(path.join(dir, 'settings.json'), 'utf8')), names: () => fs.readdirSync(dir).sort() };
 }
 /** store.js as a start of Sentinel has it. */
-function start(dir, said = []) {
+function start(dir, said = [], told = []) {
   delete require.cache[STORE];
   const store = require(STORE);
-  store.init(dir, plain, (l) => said.push(l));
+  store.init(dir, plain, (l) => said.push(l), (what) => told.push(what));
   return store;
 }
 /** Another program holds the file: Windows refuses to replace or write it. */
@@ -182,4 +183,131 @@ test('Defense: a line about a file it looked at waits for nothing; what was quar
   assert.ok(fs.existsSync(bad));
   assert.ok(disk().some((e) => e.restored), 'put back: on the disk when it is done');
   configure();
+});
+
+/** These files cannot be read, as often as `times` says. */
+function unreadable(t, files, times = Infinity) {
+  const { readFileSync } = fs;
+  let left = times;
+  fs.readFileSync = (f, ...x) => { if (files.includes(f) && left-- > 0) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); return readFileSync(f, ...x); };
+  const free = () => { fs.readFileSync = readFileSync; };
+  t.after(free);
+  return free;
+}
+const beside = (b, at, value, name = `settings.json.${at}.tmp`) => { const f = path.join(b.dir, name); fs.writeFileSync(f, value); fs.utimesSync(f, new Date(at), new Date(at)); return f; };
+
+test('the newest state is held for a moment at the start: waited for, never thrown away for the older one', (t) => {
+  const b = box(t);
+  const at = Date.now();
+  beside(b, at - 5000, '{"parentLock":"old","exposureAlerts":true}', 'settings.json');
+  unreadable(t, [beside(b, at, '{"parentLock":"new","exposureAlerts":false}')], 2);
+  const store = start(b.dir);
+  assert.deepEqual([store.get('parentLock'), store.get('exposureAlerts'), b.disk().parentLock, b.names()], ['new', false, 'new', ['settings.json']]);
+});
+
+test('settings held for longer: the app starts, nothing is written until they were read, and what was changed goes on top', async (t) => {
+  const b = box(t); const said = []; const told = [];
+  const was = { parentLock: { hash: 'pin' }, defense: true, liveScanning: true, look: 'dark', gone: 1, 'secret:serverSecret': 'real', 'secret:token': 'mine', pairedUserId: 7 };
+  fs.writeFileSync(b.file, JSON.stringify(was));
+  const free = unreadable(t, [b.file]);
+  const began = Date.now();
+  const store = start(b.dir, said, told);
+  assert.ok(Date.now() - began < 1500, 'the start goes on');
+  assert.equal(store.known(), false);
+  store.set('look', 'light'); store.set('weekRecapFor', 1, { later: true }); store.set('gone', undefined);
+  store.set('parentLock', { hash: 'a new one' }); store.set('secret:serverSecret', 'made up');
+  await nap(100);
+  assert.deepEqual([b.disk(), b.names()], [was, ['settings.json']], 'not touched');
+  const ready = store.ready(5000);
+  free();
+  await ready;
+  assert.deepEqual([store.get('defense'), store.get('liveScanning'), store.get('look'), store.get('gone', null), store.get('weekRecapFor'), store.get('parentLock')], [true, true, 'light', null, 1, { hash: 'pin' }]);
+  const { gone, ...rest } = was;
+  assert.deepEqual(b.disk(), { ...rest, look: 'light', weekRecapFor: 1 }, 'the PIN and the account are those of the file');
+  // The account is used again after a restart: by now the scanner runs with the other secret and would refuse it.
+  assert.equal(store.get('secret:token', null), null);
+  store.set('pairedUserId', 9);
+  assert.deepEqual([start(b.dir).get('secret:token'), b.disk().pairedUserId, told, said.length], ['mine', 9, ['late'], 2]);
+});
+
+test('ended while the settings are still held: the file is as it was', (t) => {
+  const b = box(t);
+  fs.writeFileSync(b.file, '{"defense":false}');
+  const r = spawnSync(process.execPath, ['-e', `const fs = require('fs'); const read = fs.readFileSync;
+    fs.readFileSync = (f, ...x) => { if (f === process.argv[3]) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); return read(f, ...x); };
+    const s = require(process.argv[1]); s.init(process.argv[2], {}); s.set('x', 1); process.exit(0);`, STORE, b.dir, b.file], { encoding: 'utf8' });
+  assert.deepEqual([r.stderr, b.disk(), b.names()], ['', { defense: false }, ['settings.json']]);
+});
+
+test('damaged settings are put aside before anything is written, and told once', (t) => {
+  const b = box(t); const told = [];
+  const broken = ['\0'.repeat(300), '{"defense":fal', '[1]'];
+  for (const body of broken) { fs.writeFileSync(b.file, body); start(b.dir, [], told).set('x', body.length); start(b.dir, [], told); }
+  const at = (n) => fs.readFileSync(path.join(b.dir, n), 'utf8');
+  assert.deepEqual(b.names(), ['settings.damaged.2.json', 'settings.damaged.json', 'settings.json']);
+  assert.deepEqual([at('settings.damaged.json'), at('settings.damaged.2.json'), b.disk()], [broken[0], broken[2], { x: 3 }]);
+  assert.deepEqual(told, ['damaged', 'damaged', 'damaged'], 'once for each');
+  // With a whole state beside it nothing is lost, and nothing is told.
+  fs.writeFileSync(b.file, '{"x":'); beside(b, Date.now() - 1000, '{"x":4}');
+  assert.deepEqual([start(b.dir, [], told).get('x'), told.length, b.disk()], [4, 3, { x: 4 }]);
+});
+
+test('held to the end: also written in place, where an older version reads it', (t) => {
+  const b = box(t);
+  const store = start(b.dir);
+  store.set('rolledBack', null);
+  const { renameSync } = fs;
+  fs.renameSync = (x, y) => { if (y === b.file) throw Object.assign(new Error('EPERM'), { code: 'EPERM' }); return renameSync(x, y); };
+  t.after(() => { fs.renameSync = renameSync; });
+  store.set('rolledBack', '1.25.3');
+  assert.equal(b.disk().rolledBack, null);
+  process.listeners('exit').at(-1)();   // quitting
+  assert.equal(b.disk().rolledBack, '1.25.3');
+  assert.equal(b.names().length, 2, 'the whole one stays beside it');
+  fs.renameSync = renameSync;
+  assert.deepEqual([start(b.dir).get('rolledBack'), b.names()], ['1.25.3', ['settings.json']]);
+});
+
+test('what an older version left beside the file is cleared, and taken only when it is newer and whole', (t) => {
+  const b = box(t);
+  const at = Date.now();
+  for (const [age, body, want] of [[-5000, '{"n":"left"}', 'file'], [5000, '{"n":"le', 'file'], [5000, '{"n":"left"}', 'left']]) {
+    beside(b, at, '{"n":"file"}', 'settings.json');
+    beside(b, at + age, body, 'settings.json.tmp');
+    assert.equal(start(b.dir).get('n'), want);
+    assert.deepEqual([b.disk().n, b.names()], [want, ['settings.json']]);
+  }
+});
+
+test('Defense: started again in the same run nothing waiting is lost, and a line with something to put back is on the disk at once', async (t) => {
+  const b = box(t);
+  const defense = require('../desktop/src/defense');
+  const data = path.join(b.dir, 'data');
+  const o = { dataDir: data, quarantineDir: path.join(b.dir, 'q'), downloads: b.dir, enabled: () => false, api: async () => ({ known: false }), onThreat: () => {} };
+  const disk = () => { try { return JSON.parse(fs.readFileSync(path.join(data, 'defense.json'), 'utf8')); } catch { return []; } };
+  defense._test.configure(o);
+  t.after(() => defense._test.configure(o));
+  defense.init(o);
+  defense.note({ kind: 'noted', path: 'C:\\x\\a.exe', name: 'a.exe' });
+  defense.init(o);
+  assert.deepEqual(defense.ledger().map((e) => e.name), ['a.exe']);
+  defense.note({ kind: 'suspect', path: 'C:\\x\\b.exe', name: 'b.exe', quarantined: 'C:\\q\\b' });
+  assert.equal(disk().length, 2);
+  defense.note({ kind: 'suspect', path: 'C:\\x\\c.exe', name: 'c.exe', actions: [{ did: 'removed Run entry', undo: { hive: 'HKCU' } }] });
+  assert.equal(disk().length, 3);
+  // Held at the start: what was found meanwhile goes on top of what is there.
+  const file = path.join(data, 'defense.json');
+  const free = unreadable(t, [file]);
+  defense._test.configure(o); defense.init(o);
+  defense.note({ kind: 'threat', path: 'C:\\x\\d.exe', name: 'd.exe', actions: [] });
+  free();
+  await until(() => defense.ledger().length === 4);
+  assert.deepEqual(defense.ledger().map((e) => e.name), ['d.exe', 'c.exe', 'b.exe', 'a.exe']);
+  assert.equal(disk().length, 4);
+  // Damaged: put aside, and told.
+  let lost = 0;
+  defense._test.configure(o);
+  fs.writeFileSync(file, '[{"id":');
+  defense.init({ ...o, onLogLost: () => lost++ });
+  assert.deepEqual([lost, defense.ledger().length, fs.existsSync(path.join(data, 'defense.damaged.json'))], [1, 0, true]);
 });

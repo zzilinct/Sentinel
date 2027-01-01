@@ -2182,6 +2182,7 @@ async function boot() {
     runKeys: (handler) => browsers.runKeysListen(handler),
     readShortcut: (file) => shell.readShortcutLink(file),
     onChange: () => { refreshTray(); push('sentinel:defense', defense.status()); },
+    onLogLost: () => notify('The list of what Defense found was reset', 'The file it is kept in was damaged. Files in quarantine stay there and cannot run, but Sentinel can no longer put them back from the list.'),
     onChecked: (item) => {
       fileChecked(item);
       oddstartup.look(item, { signedBy: (file) => defense.signedBy(file) }).then((odd) => { if (odd) defense.suspectStartup(odd); }).catch(() => {});
@@ -2407,7 +2408,7 @@ async function boot() {
   if (win) openApp(menuFile ? '/app/threats' : undefined);
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   if (!primary) return;
   // Deny every browser permission request (microphone, notifications, etc.) from web content. The one exception is
   // the camera alone, for Sentinel's own page in Sentinel's own window: holding a QR code up to it on the link scan.
@@ -2425,7 +2426,11 @@ app.whenReady().then(() => {
   appLog(`starting Sentinel ${app.getVersion()}${startHidden ? ' (hidden)' : ''}`);
   cpuProfileOnRequest();
   if (process.env.SENTINEL_OVERLAY_TRACE) require('./stallwatch').start(process.env.SENTINEL_OVERLAY_TRACE);
-  store.init(app.getPath('userData'), safeStorage, appLog);
+  store.init(app.getPath('userData'), safeStorage, appLog, (what) => (what === 'damaged'
+    ? notify('Your Sentinel settings were reset', 'The file they are kept in was damaged. Please look through Settings, and set your parent PIN again if you had one.', () => showWindow('/app/settings'))
+    : notify('Please restart Sentinel', 'Another program kept your settings busy while Sentinel was starting. They are safe, and all of them count again after a restart.')));
+  // Held by another program, a virus scanner most often: nothing is decided without them, but not for ever.
+  if (!store.known()) await store.ready(10000);
   // Before any window: the first one is drawn in the chosen look.
   step('look', () => applyLook(look()));
   // Auto: Windows turning light or dark repaints the pages by themselves; the title bar's buttons follow here.

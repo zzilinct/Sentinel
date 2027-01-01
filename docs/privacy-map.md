@@ -128,6 +128,7 @@ On the person's own computer (Windows app, `%APPDATA%\Sentinel`), never sent:
 | What | How long |
 |---|---|
 | Account, settings, scan history, trusted and blocked sites (the app's own server database) | As in the hosted table below; the database never leaves the computer |
+| `settings.damaged.json` and `settings.damaged.2.json`, `defense.damaged.json` and `defense.damaged.2.json`: a settings file or Defense log that could not be read any more, put aside instead of being written over | Until you delete them or remove Sentinel's data |
 | `logs/watch.log`: time, browser, verdict and address of each checked page, without the part after `?` or `#`. Never a private window, never a hovered link | Rolling, emptied past 512 KB |
 | Defense: its log (`defense.json`: name, path, fingerprint, what was found and done; for a startup command or scheduled task that runs out of sight and can fetch from the internet, its name and the site it names, never the command itself), startup programs it found clean (`defense-vetted.json`: path, size and date), and which startup entries it has seen (`defense-entries.json`: scrambled codes only) | The log: the last 200 lines. The others: the last 400 and 2,000 |
 | Ransomware guard: programs you let go on (path, size and date), a program it paused until you answer (path, process number, how many files). Never a file or folder name; the 512 bytes it looks at in a changed file are dropped at once. Never sent | The first until you choose Ask again, the second until you answer |

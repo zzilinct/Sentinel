@@ -111,21 +111,27 @@ let book = null;   // the file it is kept in
 function kept() {
   if (!book || book.file !== ledgerPath()) {
     if (book) book.close();
-    book = keepFile(ledgerPath(), () => JSON.stringify(ledger, null, 2), log);
+    book = keepFile(ledgerPath(), () => JSON.stringify(ledger, null, 2), { log, whole: Array.isArray });
   }
   return book;
 }
-function loadLedger() {
-  const { value, tidy } = kept().read();
-  ledger = Array.isArray(value) ? value : [];
-  tidy();
-  const before = ledger.length;
-  ledger = dedupe(ledger);   // newest first, so the newest of each is kept
-  if (ledger.length !== before) persist();
+let loaded = null;   // the file `ledger` came from: read once, memory is ahead of it from then on
+/** `then`: once it is there, which is before this returns unless another program holds the file. */
+function loadLedger(then = () => {}) {
+  if (loaded === ledgerPath()) return then();
+  loaded = ledgerPath();
+  ledger = [];
+  kept().read((value, late) => {
+    const all = [...ledger, ...(value || [])];
+    ledger = dedupe(all).slice(0, 200);   // newest first, so the newest of each is kept
+    if (ledger.length !== all.length) persist();
+    if (late && opts.onChange) opts.onChange();
+    then();
+  }, () => { if (opts.onLogLost) opts.onLogLost(); });
 }
 /** On the disk at once: what was quarantined, removed or put back. A line about a file that was only looked at can wait. */
-function persist(entry) {
-  if (entry && ONE_LINE.has(entry.kind)) kept().later();
+function persist(entry, change = entry) {
+  if (entry && ONE_LINE.has(entry.kind) && !change.quarantined && !(change.actions || []).some((a) => a.undo)) kept().later();
   else try { kept().now(); } catch { /* said in the log, and tried again */ }
   if (opts.onChange) opts.onChange();
 }
@@ -142,7 +148,7 @@ function record(entry) {
 function amend(id, patch) {
   const entry = ledger.find((e) => e.id === id);
   if (entry) Object.assign(entry, patch);
-  persist(entry);
+  persist(entry, patch);
 }
 
 // Not the Temp folder: games, launchers, browsers and Discord write thousands of programs and libraries there
@@ -167,11 +173,12 @@ function folders() {
 
 function init(options) {
   opts = options;
-  loadLedger();
   clearUnfinished(opts.quarantineDir);
-  restoring = restoring.then(clearCutOffRestores);   // before anything is put back: its copy has that name again
+  loadLedger(() => {
+    restoring = restoring.then(clearCutOffRestores);   // before anything is put back: its copy has that name again
+    setImmediate(() => { if (state.active) finishCutOff(); });
+  });
   restart();
-  if (state.active) finishCutOff();
 }
 
 /**
@@ -1118,6 +1125,6 @@ module.exports = {
       const was = state.active; state.active = true;
       try { await checkPersistence(); } finally { state.active = was; }
     },
-    loadLedger,
-    removeRunKeys, signedBy, configure: (options) => { opts = options; ledger = []; knownEntries.clear(); shortcuts.clear(); entries = null; tasksAt = -Infinity; saidCode.clear(); persistPrimed = false; vetted = null; }, setSigner: (fn) => { signer = fn || ((full) => signedBy(full)); } }
+    loadLedger: () => { if (book) book.close(); book = loaded = null; loadLedger(); },   // as after a restart
+    removeRunKeys, signedBy, configure: (options) => { if (book) book.close(); book = loaded = null; opts = options; ledger = []; knownEntries.clear(); shortcuts.clear(); entries = null; tasksAt = -Infinity; saidCode.clear(); persistPrimed = false; vetted = null; }, setSigner: (fn) => { signer = fn || ((full) => signedBy(full)); } }
 };
