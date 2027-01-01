@@ -16,7 +16,10 @@ function load() {
   const dir = fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'p-'));
   const got = spawnSync('python3', ['-I', path.join(__dirname, '../realmail-fetch.py'), dir], { encoding: 'utf8' });
   if (got.status) throw new Error('PhishPLENS was not fetched: ' + got.stdout + got.stderr);
-  fs.readFileSync(path.join(dir, 'mails.jsonl'), 'utf8').trim().split('\n').map(JSON.parse).forEach((m, i) => add(`real-${m.lang === 'en' ? 'en' : 'other'}`, { phishing: 'scam', ham: 'honest', spam: 'spam' }[m.label], 'r' + i, m));
+  const real = fs.readFileSync(path.join(dir, 'mails.jsonl'), 'utf8').trim().split('\n').map(JSON.parse);
+  // The locked half of the English ones: counts only, never a subject, a sender or a cause (see evaluate-realmail.js).
+  require('../evaluate-realmail').split(real.filter((m) => m.lang === 'en'));
+  real.forEach((m, i) => add(m.lang === 'en' ? `real-en-${m.half}` : 'real-other', { phishing: 'scam', ham: 'honest', spam: 'spam' }[m.label], 'r' + i, m));
   for (const f of ['a', 'b', 'c']) for (const com of [false, true]) {
     const text = JSON.stringify(own(f + '.json')), s = JSON.parse(com ? text.replace(/\.example\b/g, '.com') : text);
     for (const l of ['scam', 'legit']) s[l].forEach((m, i) => add(f + (com ? '-com' : ''), l === 'scam' ? 'scam' : 'honest', `${l}${i + 1}`, m));
@@ -32,7 +35,7 @@ async function run(root, file) {
   require(path.join(root, 'server/seed')).run({ quiet: true });
   const engine = require(path.join(root, 'server/lib/scan/engine')), base = { research: false, mode: 'live', detail: 'compact' }, out = [];
   for (const m of load()) {
-    const r = { set: m.set, label: m.label, id: m.id, site: m.address.split('@').pop(), subject: m.subject.slice(0, 90) };
+    const r = { set: m.set, label: m.label, id: m.id, ...(hushed(m) ? {} : { site: m.address.split('@').pop(), subject: m.subject.slice(0, 90) }) };
     for (const v of VIEWS) {
       const app = v.endsWith('app'), list = v.startsWith('list');
       const res = await engine.scanEmail({ fromName: m.name, fromAddress: app ? '' : m.address, subject: m.subject, attachments: app ? [] : m.attachments, body: list ? m.preview : m.body.slice(0, 6000), links: app || list ? [] : m.links }, { ...base, preview: list || undefined });
@@ -47,6 +50,8 @@ async function run(root, file) {
   fs.writeFileSync(file, JSON.stringify(out));
   table(out);
 }
+const hushed = (m) => m.set === 'real-en-locked';
+const why = (m, v) => (hushed(m) ? '(locked half)' : dull(m[v].why.join(' | ')));
 const dull = (s) => s.replace(/(\w)\.(?=\w)/g, '$1[.]'); // no live address in a log
 function table(l) {
   for (const s of [...new Set(l.map((m) => m.set))]) for (const label of ['scam', 'honest', 'spam']) {
@@ -61,8 +66,8 @@ else if (process.argv[2] === '--diff') {
   a.forEach((m, i) => { for (const v of VIEWS) {
     const x = m[v].badge, y = b[i][v].badge, n = `${m.set} ${m.label} ${v}`;
     c[n] = c[n] || { lost: 0, gained: 0, weaker: 0 };
-    if (x && !y) { c[n].lost++; if (m.label === 'scam') lost++; if (m.label === 'spam') spam++; console.log(`GONE ${n} ${m.id}: ${dull(m[v].why.join(' | '))}`); }
-    else if (!x && y) { c[n].gained++; console.log(`NEW  ${n} ${m.id}: ${dull(b[i][v].why.join(' | '))}`); }
+    if (x && !y) { c[n].lost++; if (m.label === 'scam') lost++; if (m.label === 'spam') spam++; console.log(`GONE ${n} ${hushed(m) ? '' : m.id}: ${why(m, v)}`); }
+    else if (!x && y) { c[n].gained++; console.log(`NEW  ${n} ${hushed(m) ? '' : m.id}: ${why(b[i], v)}`); }
     else if (rank[y] < rank[x]) { c[n].weaker++; if (m.label === 'scam') console.log(`WEAKER ${n} ${m.id}: ${x} to ${y}`); }
   } });
   for (const [n, k] of Object.entries(c)) if (k.lost + k.gained + k.weaker) console.log(n, JSON.stringify(k));

@@ -87,5 +87,5 @@ function report(mails) {
 }
 
 // For a script that reads the open half (m.half === 'open').
-module.exports = { realMail, words };
+module.exports = { realMail, words, split };
 if (require.main === module) realMail().then((m) => { if (m) report(m); }).catch((e) => { console.error(e.stack); process.exitCode = 1; });
