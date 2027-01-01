@@ -674,15 +674,16 @@ public class Glide {
   // of either: until 1.24.3 it was taken for a jump, compared with the old page again for half a second, and every read was
   // thrown away until 700 ms after that (17 of 24 tabs another program opened in Edge, 19 of 24 tabs switched to, runs
   // 53071020586 and 53071027897). It is seen before the reader knows, or up to 131 ms after. A second change is the new page's own.
-  static volatile int turnAt = Environment.TickCount - 1000, turnWas = Environment.TickCount - 1000, due;
+  static volatile int turnAt = Environment.TickCount - 1000, turnWas = Environment.TickCount - 1000, due; static volatile bool old;
   public static void Another() {
     int now = Environment.TickCount;
-    due = 0;
-    if (prev == null) return;
-    if (now - turnAt >= 700) { due = now + 250 | 1; return; }
+    due = now + 250; old = now - turnAt >= 700;   // old: the picture is still the old page's
     if (now - turnWas >= 700) LastMove = now - 1000;
-    fresh = true; jumps = 0;
+    if (!old) { fresh = true; jumps = 0; }
   }
+  // An empty page, before the new one is drawn: nearly every row is like the one above it. Firefox writes "Waiting for ..." into
+  // its corner (14 rows of 636), which is no page yet.
+  static bool Empty(int[] a) { long near = Near(a); int n = 0; for (int i = 1; i < a.Length; i++) if (Math.Abs(a[i] - a[i - 1]) > near) n++; return n < a.Length / 20; }
   public static void Look(int[] cur, int x, int y) {
     // Put right after a jump: what is compared from now on is the page as it stood since, not as it was before.
     if (fresh) { fresh = false; if (seen != null) { prev = seen; unsureAt = 0; } }
@@ -690,9 +691,9 @@ public class Glide {
     int[] before = seen; seen = cur;
     if (before == null || before.Length != cur.Length || Diff(before, cur, 0, cur.Length) >= 40) {
       Drawn = Environment.TickCount;
-      if (before != null && before.Length == cur.Length && atX == x && atY == y && Changed(before, cur)) { turnWas = turnAt; turnAt = Drawn; }
+      if (before != null && before.Length == cur.Length && atX == x && atY == y && Changed(before, cur) && !Empty(before)) { turnWas = turnAt; turnAt = Drawn; }
     }
-    if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; atX = x; atY = y; unsureAt = 0; jumps = 0; said = Old(); return; }
+    if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; old = false; prev = cur; atX = x; atY = y; unsureAt = 0; jumps = 0; said = Old(); return; }
     int now = Environment.TickCount;
     bool caused = cause - now > 0;
     bool sure;
@@ -725,7 +726,7 @@ public class Glide {
       if (s != 0 || found || rolled) Say(-s);
       rolled = s != 0;
     } else if (!Changed(prev, cur)) { prev = cur; if (jumps == 0) said = Old(); }
-    else if (due != 0 && due - now > 0) { due = 0; prev = cur; unsureAt = 0; Watch(400); }
+    else if (due - now > 0 && (old || Empty(prev))) { old = false; prev = cur; unsureAt = 0; Watch(400); }
     else {
       if (unsureAt == 0) unsureAt = now | 1;
       // Below the top third, as in Shift: the bar there, and the box left out in it, say nothing about the page.
