@@ -297,6 +297,27 @@ ${choose}
   assert.equal(o.leaving(), shown, 'a read of the same page that finds none for a moment: they ease out, no blink');
 });
 
+test('a browser that comes to the front is told at once, though Windows names it before it is there', WINDOWS, () => {
+  // The helper's own class, with a stand-in for Windows: it says which window is in front and sends the events. Nothing is shown.
+  const helper = require('../desktop/src/browsers.js')._test.WATCH_SCRIPT.replace(/\r\n/g, '\n');
+  const from = helper.indexOf('public static class Front {');
+  const front = helper.slice(from, helper.indexOf('\n}', from) + 2)
+    .replace(/\[DllImport[^\]]*\] static extern IntPtr SetWinEventHook[^;]*;/, 'static IntPtr SetWinEventHook(uint a, uint b, IntPtr c, Heard f, uint d, uint e, uint g) { Up.Set(); return IntPtr.Zero; } public static ManualResetEvent Up = new ManualResetEvent(false); public static void Event(int h) { keep(IntPtr.Zero, 3, (IntPtr)h, 0, 0, 0, 0); }')
+    .replace(/\[DllImport[^\]]*\] static extern IntPtr GetForegroundWindow\(\);/, 'public static volatile int Now = 1, Asked; static IntPtr GetForegroundWindow() { Asked++; return (IntPtr)Now; }')
+    .replace(/\[DllImport[^\]]*\] static extern int GetWindowThreadProcessId[^;]*;/, 'static int GetWindowThreadProcessId(IntPtr h, out int p) { p = -1; return 0; }');
+  const out = reader(`
+    Add-Type -TypeDefinition @'
+using System; using System.Threading; using System.Diagnostics; using System.Runtime.InteropServices;
+public static class Clip { public static string Said = ""; public static void Say(string s) { lock (typeof(Clip)) Said += s + " "; } public static void Pump() { } }
+${front}
+'@
+    [Front]::Start(); [void][Front]::Up.WaitOne(5000); Start-Sleep -Milliseconds 300
+    [Front]::Event(2); "as it is named: $([Clip]::Said)"
+    Start-Sleep -Milliseconds 100; [Front]::Now = 2; Start-Sleep -Milliseconds 600; "once it is there: $([Clip]::Said)"
+    [Front]::Event(3); Start-Sleep -Milliseconds 2500; $n = [Front]::Asked; Start-Sleep -Milliseconds 300; "one that never comes: $([Clip]::Said)and $([Front]::Asked - $n) more looks"`);
+  assert.deepEqual(out, ['as it is named: front:|1 ', 'once it is there: front:|1 front:|2 ', 'one that never comes: front:|1 front:|2 and 0 more looks']);
+});
+
 test('a hidden window of the browser in front (a link brought to a running Firefox) is not where its page is looked for', WINDOWS, () => {
   // Nothing is shown: a window that is only made, and the desktop itself as one that can be seen.
   const out = reader(`${fn('Shown')}

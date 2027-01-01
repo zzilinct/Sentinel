@@ -107,6 +107,8 @@ async function installed() {
  * (a WinEvent hook, as screen readers use, which runs nothing inside any other program), and every other part of
  * Sentinel that cares is told from here, so nothing else has to keep asking. "Stop pasted commands" looks at the
  * clipboard often only while a browser is in front, and chat safety reads only the window in front.
+ * Windows names a window in that event before it is the one in front (360 of 360 times when another program opened a link
+ * in Edge), so Front.Told looks again every 20 ms until it is, for a second at most. Before, this was said up to 3 s late.
  * Asked "clip" on its input, it answers which program wrote the clipboard and how many milliseconds ago a key or the
  * mouse was last used ("clip:powershell|5230"), for wallet guard (clipwatch.js). Asked "busy", it answers whether a
  * game, video or presentation is full screen ("busy:3"), so nothing interrupts it (main.js fullscreenInFront).
@@ -200,10 +202,14 @@ public static class Front {
   [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint min, uint max, IntPtr mod, Heard f, uint pid, uint thread, uint flags);
   [DllImport("user32.dll")] static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int p);
-  static Heard keep; static IntPtr last; static readonly object gate = new object();
+  static Heard keep; static IntPtr last; static int heard; static readonly object gate = new object();
   public static void Start() {
-    Thread t = new Thread(() => { keep = (a, b, c, d, e, f, g) => Check(); SetWinEventHook(3, 3, IntPtr.Zero, keep, 0, 0, 2); Check(); Clip.Pump(); });
+    Thread t = new Thread(() => { keep = (a, b, c, d, e, f, g) => Told(c); SetWinEventHook(3, 3, IntPtr.Zero, keep, 0, 0, 2); Check(); Clip.Pump(); });
     t.IsBackground = true; t.Start();
+  }
+  static void Told(IntPtr h) {
+    int n = ++heard; Check();
+    if (last != h) ThreadPool.QueueUserWorkItem(x => { for (int i = 0; i < 50 && n == heard && last != h; i++) { Thread.Sleep(20); Check(); } });
   }
   public static void Check() {
     lock (gate) {
