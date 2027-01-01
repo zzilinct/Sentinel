@@ -125,7 +125,7 @@ function extOf(name) {
 }
 
 const SCRIPT_DROPPER = /(powershell(\.exe)?\s+[^\n]{0,80}-(e|enc|encodedcommand)\b|invoke-expression|\biex\s*\(|downloadstring|downloadfile|frombase64string|wscript\.shell|activexobject|certutil(\.exe)?\s+-urlcache|bitsadmin\s+\/transfer|mshta(\.exe)?\s+http|regsvr32\s+\/s\s+\/n\s+\/u\s+\/i:http|start-bitstransfer|net\.webclient)/gi;
-const STEALER = [/\\login data/i, /wallet\.dat/i, /telegram desktop\\tdata/i, /discord\\local storage/i, /\\cookies\b.{0,1000}chrome/i, /exodus\\exodus\.wallet/i, /metamask/i, /\\mozilla\\firefox\\profiles/i];
+const STEALER = [/\\login data/i, /wallet\.dat/i, /telegram desktop\\tdata/i, /discord\\local storage/i, /\\cookies\b.*chrome/i, /exodus\\exodus\.wallet/i, /metamask/i, /\\mozilla\\firefox\\profiles/i];
 const INJECTION = ['VirtualAllocEx', 'WriteProcessMemory', 'CreateRemoteThread'];
 const KEYLOG = ['GetAsyncKeyState', 'SetWindowsHookExA', 'SetWindowsHookExW'];
 // Keyboard shortcuts need those calls too, and honest programs speak of keystrokes (CMake, a part of Windows). A program
@@ -191,7 +191,7 @@ const VBA_PART = /_\0v\0b\0a\0_\0p\0r\0o\0j\0e\0c\0t\0/i;
 // here are, and the checks then read them like the rest. A new word in a check belongs here too (tests/bigfiles.test.js).
 const SCRIPT_WORDS = [SCRIPT_DROPPER, /\.(?:run|exec|shellexecute)\s*[( "']/, /(?:xmlhttp|winhttprequest)\b/, /adodb\.stream|savetofile/];
 const WORDS = {
-  program: STEALER,
+  program: STEALER.map((rx) => (rx.source.includes('.*') ? /\\cookies\b.{0,1000}chrome/ : rx)),   // without a limit it can take minutes here
   pdf: [...SCRIPT_WORDS, /\/javascript|\/js\s*[(<]/, /\/S\s*\/Launch\b/, /\/openaction|\/aa\s*<</, /\/embeddedfile/],
   ole: [...SCRIPT_WORDS, /_vba_project|macros\//, VBA_PART, /auto_?(?:open|exec|close|exit|new)|document_(?:open|close|new)|workbook_(?:open|activate|beforeclose)/,
     /urldownloadtofile|shellexecute|powershell/]
@@ -200,30 +200,46 @@ const WORDS = {
 const WORD_MIN = 5;
 const KEPT_MAX = 8 * 1024 * 1024;
 
-/** What the middle holds of the words its kind is checked for: { text, test }, or null when it was not read to its end. */
+// A large file counts as read to its end only where the checks know what they read: a program, a PDF, an old Office file
+// or installer, plain text, and a picture, a film or music that is one by its first bytes and by its name. A disk image
+// or an unknown archive can begin like any of them, so its name keeps it in part; an unknown kind of file stays there too.
+const HOLDS_FILES = /^(vhdx?|vmdk|vdi|qcow2?|dmg|wim|esd|swm|ffu|img|ima|iso|bin|udf|nrg|mdf|cue|ccd|zst|zstd|tzst|lz4?|lzma|lzh|lha|br|cpio|xar|pkg|deb|rpm|squashfs|sfs|appimage|cab|msix|appx|msixbundle|appxbundle|zipx?|pbix?|one|pst|ost|eml|mbox)$/;
+const TEXT_EXT = new Set(['txt', 'csv', 'tsv', 'log', 'json', 'xml', 'md', 'sql', 'srt', 'vtt']);
+const MEDIA_EXT = new Set(['mp4', 'm4v', 'm4a', 'm4b', 'mov', '3gp', 'mkv', 'webm', 'mka', 'avi', 'wav', 'webp', 'mp3', 'flac', 'ogg', 'oga', 'ogv', 'opus',
+  'wmv', 'wma', 'asf', 'mpg', 'mpeg', 'jpg', 'jpeg', 'png', 'gif', 'tif', 'tiff', 'heic', 'psd']);
+const MEDIA = /^(?:........66747970|1a45dfa3|52494646........(?:41564920|57415645|57454250)|494433|fff[23ab]|664c6143|4f676753|3026b2758e66cf11|000001b[3a]|ffd8ff|89504e470d0a1a0a|47494638|49492a00|4d4d002a|38425053)/;
+function readable(type, ext, buf) {
+  if (HOLDS_FILES.test(ext) || L.ARCHIVE_EXT.has(ext)) return false;
+  if (['pe', 'elf', 'macho', 'pdf', 'ole'].includes(type)) return true;
+  if (['text', 'json'].includes(type)) return TEXT_EXT.has(ext);
+  return type === 'binary' && MEDIA_EXT.has(ext) && MEDIA.test(buf.subarray(0, 12).toString('hex'));
+}
+
+/** What the middle holds of the words its kind is checked for: { text, test, all }. all: it was read to its end. */
 function readMiddle(middle, type) {
   const list = WORDS[['pe', 'elf', 'macho'].includes(type) ? 'program' : type];
   const words = list && new RegExp(list.map((rx) => rx.source).join('|'), 'gi');
   const found = new Set();
   let kept = 0;
   let test = false;
+  let all = true;
   for (const piece of middle()) {
-    if (!piece) return null;
+    if (!piece || !all) { all = false; break; }   // what was found before that still counts
     test ||= testSignature(piece);
     if (!words) continue;
     for (const [word] of piece.toString('latin1').matchAll(words)) {
       if (word.length < WORD_MIN || found.has(word)) continue;
       kept += word.length;
-      if (kept > KEPT_MAX) return null;
+      if (kept > KEPT_MAX) { all = false; break; }
       found.add(Buffer.from(word, 'latin1').toString('latin1'));   // a copy: a slice would keep its whole piece in memory
     }
   }
-  return { text: [...found].join('\n'), test };
+  return { text: [...found].join('\n'), test, all };
 }
 
 /**
  * `part` ({ size, tail, middle, at }): buf is only the start of a bigger file, and tail its end (see scanPath). No hash then.
- * middle, when the rest is to be read too, gives it piece by piece; a null piece says that the time was up.
+ * middle, when the rest is to be read too, gives it piece by piece; a null piece says that the rest was not read.
  * at(from, length) reads a few bytes of it.
  */
 function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash = lookupHash, part = null,
@@ -235,8 +251,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   const ext = exts[exts.length - 1] || '';
   const scriptFile = ['js', 'jse', 'vbs', 'vbe', 'ps1', 'bat', 'cmd', 'hta', 'wsf', 'lnk'].includes(ext);
   // An archive is judged by what is in it, and a script or a page by how its parts stand together: those stay in part.
-  const rest = part && part.middle && !scriptFile && ext !== 'url' && !['zip', 'rar', '7z', 'gzip', 'iso', 'lnk', 'html'].includes(type)
-    ? readMiddle(part.middle, type) : null;
+  const rest = part && part.middle && !scriptFile && ext !== 'url' && readable(type, ext, buf) ? readMiddle(part.middle, type) : null;
   // Every byte it holds: a file that passes has been read to its end. 25 MB takes about 50 ms.
   let latin = part ? `${buf.toString('latin1')}\n${part.tail.toString('latin1')}` : buf.toString('latin1');
   // Signs that only mean something together (F07, F10) count from the ends alone: far apart in a large file they say
@@ -318,7 +333,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
     if (stealer >= 3 || (stealer >= 2 && (inject || keylog))) add('F07', 'malware', 'No password or wallet stealing behaviour', fail(70, `References ${stealer} browser/wallet credential stores with multiple indicators`));
     else if (inject) add('F07', 'malware', 'No password or wallet stealing behaviour', warn(22, 'Contains the classic process-injection API trio'));
     else if (keylog && keysKept(part ? [buf, part.tail] : [buf], ends)) add('F07', 'malware', 'No password or wallet stealing behaviour', fail(40, 'Keylogger behaviour'));
-    else if (STEALER.filter((rx) => rx.test(ends)).length >= 2) add('F07', 'malware', 'No password or wallet stealing behaviour', warn(18, 'Mentions two credential stores without other stealing indicators'));
+    else if (stealer >= 2 && (!rest || STEALER.filter((rx) => rx.test(ends)).length >= 2)) add('F07', 'malware', 'No password or wallet stealing behaviour', warn(18, 'Mentions two credential stores without other stealing indicators'));
     else add('F07', 'malware', 'No password or wallet stealing behaviour', pass('No stealer indicators'));
   } else {
     add('F07', 'malware', 'No password or wallet stealing behaviour', skip('Not an executable'));
@@ -376,12 +391,13 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
     ? { complete: false, checked: 0, skipped: 0 } : null;
   const ooxmlMacro = entries.some((e) => /vbaproject\.bin$/i.test(e.name));
   // An installer package is mostly compressed files, where "vba" and a zero turn up by chance, and its helper library
-  // starts programs: in 5 of 31 honest ones that read as a macro. There only a VBA project itself counts.
-  const oleMacro = type === 'ole' && (isInstaller(buf, part) ? /_vba_project/i.test(latin) || VBA_PART.test(latin)
-    : /_vba_project|vba\x00|macros\//i.test(latin));
+  // starts programs: in 5 of 31 honest ones that read as a macro. There it takes a VBA project itself, or a macro that
+  // runs by itself.
   const macroText = vba ? vba.toString('latin1') : latin;
+  const autoRun = /auto_?(?:open|exec|close|exit|new)|document_(?:open|close|new)|workbook_(?:open|activate|beforeclose)/i.test(macroText);
+  const oleMacro = type === 'ole' && (/_vba_project/i.test(latin) || (/vba\x00|macros\//i.test(latin) && (autoRun || !isInstaller(buf, part)))
+    || (isInstaller(buf, part) && VBA_PART.test(latin)));
   if (ooxmlMacro || oleMacro) {
-    const autoRun = /auto_?(?:open|exec|close|exit|new)|document_(?:open|close|new)|workbook_(?:open|activate|beforeclose)/i.test(macroText);
     const reaches = /urldownloadtofile|wscript\.shell|shellexecute|powershell/i.test(macroText);
     add('F09', 'malware', 'Document has no auto-running macros', autoRun
       ? fail(55, 'Contains macros set to run as soon as the document opens')
@@ -502,7 +518,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   // A file with nothing in it was not looked at: only what its name says stands. F01 still knows the empty file's hash.
   if (!buf.length) for (const c of checks) if (c.status === 'pass' && !['F01', 'F05'].includes(c.id)) Object.assign(c, skip('The file is empty'));
 
-  return { sha256, size: part ? part.size : buf.length, type, name, checks, evidence, ...(part && !rest && { part: true }),
+  return { sha256, size: part ? part.size : buf.length, type, name, checks, evidence, ...(part && !(rest && rest.all) && { part: true }),
     ...(coverage && { archive: coverage }) };
 }
 
@@ -511,7 +527,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
  * keeps its headers and an archive its list of contents, and the report says so with part: true. Memory stays flat
  * however big the file is. lookupHash is asked without a hash for such a file: the caller has already streamed it.
  * `whole` reads what is between the ends too, for the kinds of file where that says something (scanFile), for at most
- * middleMs. A file that is gone meanwhile ends the reading with an error.
+ * middleMs. When the time is up, or the file is gone or cannot be read on, what was found until then stands.
  */
 function scanPath(file, name, { lookupHash, lookupEntryHash, whole = false, middleMs = MIDDLE_MS } = {}) {
   const fd = fs.openSync(file, 'r');
@@ -528,9 +544,9 @@ function scanPath(file, name, { lookupHash, lookupEntryHash, whole = false, midd
     const middle = whole ? function* () {
       const end = size - END_BYTES + OVERLAP;
       for (let at = END_BYTES - OVERLAP; at < end - OVERLAP; at += WINDOW_BYTES - OVERLAP) {
-        fs.statSync(file);
-        const n = Date.now() < until ? fs.readSync(fd, piece, 0, Math.min(WINDOW_BYTES, end - at), at) : 0;
-        if (!n) { yield null; return; }   // no time left, or the file became shorter
+        let n = 0;
+        try { if (Date.now() < until && fs.statSync(file)) n = fs.readSync(fd, piece, 0, Math.min(WINDOW_BYTES, end - at), at); } catch { /* gone, or held */ }
+        if (!n) { yield null; return; }
         yield piece.subarray(0, n);
       }
     } : null;
