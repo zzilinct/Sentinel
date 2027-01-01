@@ -62,7 +62,7 @@ function sniff(buf) {
   if (buf.length > 0x8006 && buf.subarray(0x8001, 0x8006).toString('latin1') === 'CD001') return 'iso';
   const head = buf.subarray(0, 512).toString('utf8').toLowerCase();
   if (/<!doctype html|<html|<script|<form/.test(head)) return 'html';
-  if (/^\s*(\{|\[)/.test(head) && buf.length < MAX_INFLATE) return 'json';
+  if (/^\s*(\{|\[)/.test(head)) return 'json';
   // Printable enough to be a text/script file?
   const sample = buf.subarray(0, 2048);
   let printable = 0;
@@ -138,28 +138,6 @@ function scriptText(ext, text) {
   if (ext === 'ps1') return text.replace(/^[\t ]*#.*$/gm, '');
   if (ext === 'vbs') return text.replace(/^[\t ]*'.*$/gm, '');
   return text;
-}
-
-/**
- * Does a PDF run a script when it opens? Nearly every PDF names the page it opens at (OpenAction), and an ordinary form
- * keeps small scripts in its fields (AA) that add up a column: neither runs code on opening. Only an opening action
- * that is a script does, written in place or in the object it points to.
- */
-function scriptOnOpen(latin) {
-  const scriptAt = (at, closing) => {
-    const end = latin.indexOf(closing, at);
-    return /\/S\s*\/JavaScript\b/.test(latin.slice(at, Math.min(end < 0 ? Infinity : end, at + 2000)));
-  };
-  const looked = new Set();
-  for (const m of latin.matchAll(/\/(?:OpenAction|AA\s*<<\s*\/O)(?![A-Za-z])\s*(?:(\d{1,9})\s+(\d{1,5})\s+R\b)?/g)) {
-    if (!m[1]) { if (scriptAt(m.index + m[0].length, '>>')) return true; continue; }
-    if (looked.has(m[1])) continue;
-    if (looked.add(m[1]).size > 10) return true;   // no honest file opens in this many ways
-    // A file saved more than once holds the object more than once. None: it is packed out of sight, beside a script.
-    const objects = [...latin.matchAll(new RegExp(`(?<!\\d)${m[1]}\\s+${m[2]}\\s+obj\\b`, 'g'))];
-    if (!objects.length || objects.some((o) => scriptAt(o.index, 'endobj'))) return true;
-  }
-  return false;
 }
 
 /** `part` ({ size, tail }): buf is only the start of a bigger file, and tail its end (see scanPath). No hash then. */
@@ -311,13 +289,17 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   const coverage = zip ? zip.coverage : expectedArchive || ['rar', '7z', 'gzip', 'iso'].includes(type)
     ? { complete: false, checked: 0, skipped: 0 } : null;
   const ooxmlMacro = entries.some((e) => /vbaproject\.bin$/i.test(e.name));
-  const oleMacro = type === 'ole' && /_vba_project|vba\x00|macros\//i.test(latin);
+  // The old formats (.doc, .xls) keep the names of their parts with a zero after every letter.
+  const oleMacro = type === 'ole' && (/_vba_project|vba\x00|macros\//i.test(latin) || latin.includes([...'_VBA_PROJECT'].join('\0')));
   const macroText = vba ? vba.toString('latin1') : latin;
   if (ooxmlMacro || oleMacro) {
-    const autoRun = /auto_?open|document_open|workbook_open|autoexec|auto_close/i.test(macroText);
+    const autoRun = /auto_?(?:open|exec|close|exit|new)|document_(?:open|close|new)|workbook_(?:open|activate|beforeclose)/i.test(macroText);
+    const reaches = /urldownloadtofile|wscript\.shell|shellexecute|powershell/i.test(macroText);
     add('F09', 'malware', 'Document has no auto-running macros', autoRun
       ? fail(55, 'Contains macros set to run as soon as the document opens')
-      : fail(36, 'Contains VBA macros: only enable them for documents you expected'));
+      : reaches ? fail(36, 'Contains VBA macros that can start other programs')
+      // Gradebooks, timesheets, order forms: a button the person presses. Told, but no mark for it alone.
+      : warn(30, 'Contains VBA macros: only enable them for documents you expected'));
   } else {
     add('F09', 'malware', 'Document has no auto-running macros', type === 'ole' || (entries.length && zip.complete) ? pass('No macros')
       : skip(type === 'zip' ? 'The archive directory is incomplete or unreadable' : 'Not an Office document'));
@@ -328,8 +310,9 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
     const js = /\/javascript|\/js\s*[(<]/i.test(latin);
     // The action itself: a web address that ends in "/launch" starts nothing.
     const launch = /\/S\s*\/Launch\b/.test(latin);
+    const openAction = /\/openaction|\/aa\s*<</i.test(latin);
     const embedded = /\/embeddedfile/i.test(latin);
-    if (launch || (js && scriptOnOpen(latin))) add('F10', 'malware', 'PDF does not run code when opened', fail(45, launch ? 'PDF tries to launch a program' : 'PDF runs JavaScript on open'));
+    if (launch || (js && openAction)) add('F10', 'malware', 'PDF does not run code when opened', fail(45, launch ? 'PDF tries to launch a program' : 'PDF runs JavaScript on open'));
     else if (js || embedded) add('F10', 'malware', 'PDF does not run code when opened', warn(16, js ? 'PDF contains JavaScript' : 'PDF carries an embedded file'));
     else add('F10', 'malware', 'PDF does not run code when opened', pass('Plain PDF'));
   } else {

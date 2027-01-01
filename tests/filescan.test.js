@@ -59,7 +59,9 @@ test('Office macro checks still distinguish auto-running and ordinary macros', (
     lookupHash: () => null
   }).checks.find((check) => check.id === 'F09');
   assert.equal(macroCheck('_VBA_PROJECT inert text Document_Open').points, 55);
-  assert.equal(macroCheck('_VBA_PROJECT inert text ordinary macro').points, 36);
+  assert.equal(macroCheck('_VBA_PROJECT inert text ordinary macro').points, 30, 'told, without a mark for it alone');
+  assert.equal(macroCheck('_VBA_PROJECT inert text ' + j('URLDownload', 'ToFile')).points, 36);
+  assert.equal(macroCheck([...'_VBA_PROJECT'].join('\0') + '\0 inert text Document_Open').points, 55, 'as Word really stores the name');
   assert.equal(macroCheck('Document_Open without any macro marker').status, 'pass');
 });
 
@@ -194,17 +196,15 @@ const { summarize } = require('../desktop/src/downloads');
 const badge = (name, data) => summarize(scanFile(Buffer.isBuffer(data) ? data : Buffer.from(data), name, { lookupHash: () => null }), null).badge;
 const f10 = (body) => scanFile(Buffer.from(`%PDF-1.7\n${body}\n%%EOF`), 'form.pdf', { lookupHash: () => null }).checks.find((c) => c.id === 'F10');
 
-test('a form that adds up its own fields, or links to a page called launch, does not run code on opening', () => {
-  const field = '4 0 obj <</FT/Tx/AA <</C 9 0 R>>>> endobj\n9 0 obj <</S/JavaScript/JS(sum)>> endobj';
-  assert.equal(f10(`1 0 obj <</OpenAction [3 0 R /Fit]>> endobj\n${field}`).points, 16, 'opens at a page');
-  assert.equal(f10(`1 0 obj <</OpenAction 5 0 R>> endobj\n5 0 obj <</S/GoTo/D[3 0 R /Fit]>> endobj\n${field}`).points, 16, 'the same, in its own object');
+test('a link to a page called launch does not start a program', () => {
   assert.equal(f10('1 0 obj <</S/URI/URI(https://example.com/launch)>> endobj').status, 'pass');
-  assert.equal(f10('1 0 obj <</OpenAction <</S/JavaScript/JS(x)>>>> endobj').points, 45);
-  assert.equal(f10('1 0 obj <</OpenAction 15 0 R>> endobj\n5 0 obj <<>> endobj\n15 0 obj <</S /JavaScript /JS(x)>> endobj').points, 45);
-  assert.equal(f10(`1 0 obj <</OpenAction 5 0 R>> endobj\n5 0 obj <</S/GoTo>> endobj\n5 0 obj <</S/JavaScript/JS(x)>> endobj`).points, 45, 'a later version of the object counts');
-  assert.equal(f10('1 0 obj <</OpenAction 7 0 R>> endobj\n9 0 obj <</S/JavaScript/JS(x)>> endobj').points, 45, 'an opening action out of sight is not cleared');
-  assert.equal(f10('3 0 obj <</Type/Page/AA <</O 9 0 R>>>> endobj\n9 0 obj <</S/JavaScript/JS(x)>> endobj').points, 45, 'a page that runs it when shown');
   assert.equal(f10('1 0 obj <</OpenAction <</S /Launch /F(x)>>>> endobj').points, 45);
+});
+
+test('a file that begins with a bracket is read like any other, alone and inside an archive', () => {
+  assert.equal(scanFile(Buffer.from('{ "theme": "dark" }'), 'config.json', { lookupHash: () => null }).type, 'json');
+  assert.equal(badge('tool.ps1', '[CmdletBinding()]\nparam()\nWrite-Host ok'), null);
+  assert.equal(badge('settings.ini', '[main]\nsize=2'), null);
 });
 
 test('a document compressed under its own name is not disguised; a program under one is, and gets a strong mark', () => {

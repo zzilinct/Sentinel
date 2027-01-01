@@ -268,6 +268,7 @@ const SENTENCES = {
     /^Encoded command/, 'This file contains an encoded command whose purpose is unclear.',
     /but does not do both$/, 'This file can fetch things or run commands, though it does not do both.'],
   F09: ['behaviour', 'This document has hidden commands that run as soon as it opens.',
+    /start other programs/, 'This document has hidden commands that can start other programs, so do not turn them on.',
     /only enable them/, 'This document has hidden commands called macros, so only turn them on if you expected it.'],
   F10: ['behaviour', 'This PDF contains code.',
     /launch a program/, 'This PDF tries to start a program.', /on open/, 'This PDF runs code as soon as it opens.', /embedded file/, 'This PDF carries another file inside it.'],
