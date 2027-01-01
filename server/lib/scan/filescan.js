@@ -168,7 +168,21 @@ function programElsewhere(text) {
   return null;
 }
 
-/** `part` ({ size, tail }): buf is only the start of a bigger file, and tail its end (see scanPath). No hash then. */
+/**
+ * Is this OLE file an installer package, a patch or a transform for Windows Installer? The file says so itself: in the
+ * kind (CLSID) its first directory entry carries. Its name says nothing: an Office file called .msi is still Office.
+ */
+function isInstaller(buf, part) {
+  const size = buf.length >= 512 ? 2 ** buf.readUInt16LE(30) : 0;
+  if (size !== 512 && size !== 4096) return false;
+  const at = (buf.readUInt32LE(48) + 1) * size + 80;
+  const kind = at + 16 <= buf.length ? buf.subarray(at, at + 16) : part && part.at ? part.at(at, 16) : buf.subarray(0, 0);
+  return /^8[246]100c0000000000c000000000000046$/.test(kind.toString('hex'));
+}
+// The part every VBA project has, as an OLE file's own directory writes it.
+const VBA_PART = /_\0v\0b\0a\0_\0p\0r\0o\0j\0e\0c\0t\0/i;
+
+/** `part` ({ size, tail, at }): buf is only the start of a bigger file, and tail its end (see scanPath). No hash then. */
 function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash = lookupHash, part = null,
   depth = 0, budget = archive.budget() } = {}) {
   if (!Buffer.isBuffer(buf)) throw new TypeError('scanFile expects a Buffer');
@@ -311,7 +325,10 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   const coverage = zip ? zip.coverage : expectedArchive || ['rar', '7z', 'gzip', 'iso'].includes(type)
     ? { complete: false, checked: 0, skipped: 0 } : null;
   const ooxmlMacro = entries.some((e) => /vbaproject\.bin$/i.test(e.name));
-  const oleMacro = type === 'ole' && /_vba_project|vba\x00|macros\//i.test(latin);
+  // An installer package is mostly compressed files, where "vba" and a zero turn up by chance, and its helper library
+  // starts programs: in 5 of 31 honest ones that read as a macro. There only a VBA project itself counts.
+  const oleMacro = type === 'ole' && (isInstaller(buf, part) ? /_vba_project/i.test(latin) || VBA_PART.test(latin)
+    : /_vba_project|vba\x00|macros\//i.test(latin));
   const macroText = vba ? vba.toString('latin1') : latin;
   if (ooxmlMacro || oleMacro) {
     const autoRun = /auto_?(?:open|exec|close|exit|new)|document_(?:open|close|new)|workbook_(?:open|activate|beforeclose)/i.test(macroText);
@@ -452,7 +469,8 @@ function scanPath(file, name, { lookupHash, lookupEntryHash } = {}) {
       const slice = Buffer.allocUnsafe(END_BYTES);
       return slice.subarray(0, fs.readSync(fd, slice, 0, END_BYTES, at));
     };
-    return scanFile(read(0), name, { lookupHash, lookupEntryHash, part: { size, tail: read(size - END_BYTES) } });
+    const at = (from, length) => { const b = Buffer.alloc(length); return b.subarray(0, from < size ? fs.readSync(fd, b, 0, length, from) : 0); };
+    return scanFile(read(0), name, { lookupHash, lookupEntryHash, part: { size, tail: read(size - END_BYTES), at } });
   } finally { fs.closeSync(fd); }
 }
 

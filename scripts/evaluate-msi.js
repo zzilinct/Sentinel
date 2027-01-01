@@ -98,6 +98,7 @@ function why(label, file) {
     const installed = path.join(process.env.SystemRoot, 'Installer');
     for (const f of fs.readdirSync(installed).filter((x) => /\.msi$/i.test(x))) {
       const file = path.join(installed, f);
+      if (fs.statSync(file).size > 500e6) continue;   // longer than a text can be
       const text = fs.readFileSync(file, 'latin1');
       if (/_vba_project|vba\x00|macros\//i.test(text)) why(`installed ${f}`, file);
     }
