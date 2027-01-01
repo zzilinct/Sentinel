@@ -78,7 +78,7 @@ test('a warning from the wording is lowered when every link is the real site', (
 });
 
 test('a suspicious link gets the words of the text check, and a number beside it is not called a scammer\'s', () => {
-  const { here } = require('../server/lib/scan/textanswer');
+  const { here } = require('../server/lib/scan/texthere');
   const { scanAddress } = require('../server/lib/scan/offline');
   const url = 'https://royalmail-parcel-info.com/';
   const text = `Royal Mail: your parcel is ready. Details at ${url} or call 0345 774 0740`;

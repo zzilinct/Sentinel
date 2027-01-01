@@ -170,12 +170,12 @@ function prelaunch(html) {
 
 /* ------------------------------------------- the fast check, in the browser */
 
-// "Try a link" and "Check a text message" with no server: server/lib/scan/offline.js, textanswer.js and what they
+// "Try a link" and "Check a text message" with no server: server/lib/scan/offline.js, texthere.js and what they
 // require, wrapped as CommonJS modules in one script. Node's built-ins get only what these modules use them for. Built
 // from the engine's own files at every build, so the website cannot drift from the app (tests/offline.test.js and
 // tests/textpage.test.js compare the two).
 const ENGINE_MODULES = ['brands', 'lists', 'url', 'kinds', 'link-checks', 'borrowed', 'checklist', 'verdict', 'offline',
-  'qr', 'sender', 'safeaccount', 'email', 'texts', 'slowscam', 'textanswer'];
+  'qr', 'sender', 'safeaccount', 'email', 'texts', 'slowscam', 'textanswer', 'texthere'];
 // server/lib/scan/numbercheck.js only passes this file on.
 const ENGINE_FILES = { numbercheck: path.join(WEB, 'assets', 'js', 'numbercheck.js') };
 
@@ -241,7 +241,7 @@ window.SentinelEngine = {
   /** The fast check of one address, here in the browser: the same shape as the server's demo scan, plus local: true. */
   scan: (raw) => withEngine((load) => load('./offline').scanAddress(raw)),
   /** One pasted text ({ from, text }), here in the browser: the shape of the app's text scan (server/lib/scan/textanswer.js). */
-  text: (m) => withEngine((load) => load('./textanswer').here(m))
+  text: (m) => withEngine((load) => load('./texthere').here(m))
 };
 })();
 `;
