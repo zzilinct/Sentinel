@@ -1,31 +1,33 @@
 {
-  "version": "1.25.3",
+  "version": "1.25.4",
   "model": "Argus",
-  "summary": "A steadier mouse, safer settings, and a text check on the website",
+  "summary": "Large downloads read to the end, and one place for calls and texts",
   "groups": [
     {
       "title": "Windows app",
       "items": [
-        "Sentinel no longer holds the mouse back while it is busy. In our test, with Sentinel kept busy on purpose, turns of the wheel arrived up to 0.38 seconds apart; now at most 0.08, and about 0.06 is normal.",
-        "If another program keeps your settings busy when Sentinel starts, Sentinel waits up to 10 seconds, then starts with its usual settings. It changes nothing until it has read yours. Before, it could start with empty settings and save those over yours.",
-        "If the settings file is damaged, Sentinel puts it aside, starts with fresh settings and tells you once.",
-        "Saving settings no longer makes Sentinel stand still when another program holds the file, and a crash or power cut no longer leaves half a file.",
-        "Check page: a text with a suspicious link now gets Be careful with the link in this text, instead of No signs of a scam."
+        "Check something on screen: a suspicious link or QR code now says to be careful, instead of nothing dangerous found.",
+        "If Windows refuses to start the installer of an update, Sentinel carries on with the version you have, instead of closing and not coming back."
       ]
     },
     {
       "title": "Antivirus",
       "items": [
-        "When you quarantine a program that starts with Windows, its startup entry is removed too, even if another part of Sentinel was already moving the file.",
-        "A program that an update just put in place of a stopped one is checked on its own, not ended."
+        "Large downloads such as installers and videos are now read to the end instead of only at the start and end. Large archives are still checked in part, and Sentinel says so.",
+        "Installer packages (.msi) from honest makers are no longer mistaken for Office documents with macros."
       ]
     },
     {
       "title": "Website",
       "items": [
-        "New: paste a text message and see if it reads like a scam. It is checked in your browser and never sent anywhere.",
-        "Number check: if you gave a code, card or password, it now says Call your bank now in big words on red, with the same steps as the call check.",
-        "The number check leads to the text check and takes the number along."
+        "The call, text and number checks share one switch at the top: They called, They texted, Missed call.",
+        "Call check on small phones: the reason is on the first screen."
+      ]
+    },
+    {
+      "title": "Browser add-on 1.7.2",
+      "items": [
+        "Opening the recovery guide no longer sends the website what happened."
       ]
     }
   ]
