@@ -1404,3 +1404,55 @@ test('the kind of file that comes with a claim about money or papers', async () 
     ]) assert.equal(await badgeOf(m, preview), null, m.subject + ' ' + m.attachments);
   }
 });
+
+// The false marks found on 300 real honest mails (December 2026). Each has its scam twin, which must stay marked.
+const mailSays = async (from, subject, body, links = []) => {
+  const at = /^(.*) <(.*)>$/.exec(from);
+  return engine.scanEmail({ fromName: at[1], fromAddress: at[2], subject, body, links, attachments: [] }, { mode: 'live', detail: 'compact', research: false });
+};
+const failed = (v, id) => v.checklist.items.some((c) => c.id === id && c.status === 'fail');
+
+test('the click counter of a mailing service is judged by the address it leads to', async () => {
+  const { trackerTarget } = require('../server/lib/scan/url');
+  const ses = (to) => `https://pk4s6wxc.r.eu-west-1.awstrack.me/L0/${encodeURIComponent(to).replace(/%3A/, ':')}/1/010201a0-000000/abcdefgh=400`;
+  const mandrill = (shown, to) => `https://mandrillapp.com/track/click/31229592/${shown}?p=${Buffer.from(JSON.stringify({ s: 'x', v: 1, p: JSON.stringify({ u: 1, url: to }) })).toString('base64').replace(/\+/g, '-').replace(/\//g, '_')}`;
+  assert.equal(trackerTarget(ses('https://play.google.com/store/apps')), 'https://play.google.com/store/apps');
+  assert.equal(trackerTarget(mandrill('travel.capitalone.com', 'https://travel.capitalone.com/trips')), 'https://travel.capitalone.com/trips');
+  for (const other of ['https://mandrillapp.com/track/click/1/paypal.com?p=REDACTED', 'https://awstrack.me.login.example/L0/https:%2F%2Fpaypal.com/1/2/3', 'https://paypal.com/', '', 'not a link']) assert.equal(trackerTarget(other), null, other);
+
+  const honest = await mailSays('FlixBus <noreply@booking.flixbus.com>', 'Payment proof email', 'Thank you for your payment.', [
+    { href: ses('https://shop.global.flixbus.com/rebooking/login'), text: 'Manage my booking' }, { href: ses('https://play.google.com/store/apps/details?id=de.flixbus.app'), text: 'Get the app' }]);
+  assert.equal(honest.overall.badge, null);
+  // The same counter over a page dressed up as PayPal: judged as that page, and the words over it as well.
+  const scam = await mailSays('Billing <news@letters.example>', 'Your account', 'Please look at this.', [{ href: ses('https://paypal-login-verify.example/account'), text: 'paypal.com' }]);
+  assert.ok(scam.overall.badge);
+  assert.ok(failed(scam, 'E10'));
+  // The name of the site in Mandrill's own path is only for show.
+  const shown = await mailSays('Billing <news@letters.example>', 'Your account', 'Please look at this.', [{ href: mandrill('paypal.com', 'https://paypal-login-verify.example/account'), text: 'Open' }]);
+  assert.ok(shown.overall.badge);
+});
+
+test('a well-known site writing under its own name may name another company in the subject; nobody else may', async () => {
+  const advert = ['T-Mobile Offer: 4 lines for $40/each', 'This week we compare phone plans.'];
+  assert.equal((await mailSays("Tom's Hardware <news@emails.tomshardware.com>", ...advert)).overall.badge, null);
+  for (const from of ['Tom Hardware Support <news@emails.tomshardware.com>', "Tom's Hardware <news@tomshardware-offers.example>", 'T-Mobile <news@emails.tomshardware.com>', 'gmail <offers@gmail.com>']) {
+    assert.ok(failed(await mailSays(from, ...advert), 'E01') || failed(await mailSays(from, ...advert), 'E04'), from);
+  }
+});
+
+test('a handling fee counts when it is asked for, not when it is named in a fare', async () => {
+  for (const body of ['Fare 120.00. Taxes 31.20. Handling Fee 6.00. Total 157.20.', 'Prices include tax; a handling fee may apply on some cards.']) {
+    assert.ok(!failed(await mailSays('Harbour Ferries <booking@harbourferries.example>', 'Your booking', body), 'E07'), body);
+  }
+  for (const body of ['Your parcel is waiting. Please pay the handling fee today.', 'A handling fee must be paid before your prize is sent.', 'Pay the processing fee to continue.', 'Send a small handling fee to release it.']) {
+    assert.ok(failed(await mailSays('Harbour Ferries <booking@harbourferries.example>', 'Your parcel', body), 'E07'), body);
+  }
+});
+
+test('a well-known site may name a story\'s source beside the link to its own page of it, but not a protected company', async () => {
+  const digest = (from, text, href) => mailSays(from, 'Digest', 'Stories of the week', [{ text, href }]);
+  assert.ok(!failed(await digest('Hacker News <digest@ycombinator.com>', '(twitter.com)', 'https://news.ycombinator.com/item?id=1'), 'E10'));
+  assert.ok(failed(await digest('Hacker News <digest@ycombinator.com>', 'paypal.com', 'https://news.ycombinator.com/item?id=1'), 'E10'));
+  assert.ok(failed(await digest('Digest <news@smallsite.example>', 'twitter.com', 'https://smallsite.example/login'), 'E10'));
+  assert.ok(failed(await digest('Hacker News <digest@ycombinator.com>', 'twitter.com', 'https://smallsite.example/login'), 'E10'));
+});

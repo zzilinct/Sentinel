@@ -665,12 +665,30 @@ const WRAPPERS = [
   [/^slack-redir\.net$/, /^\/link$/, ['url']],
   [/(^|\.)(clickserve\.dartsearch\.net|ad\.doubleclick\.net|googleadservices\.com|click\.linksynergy\.com|go\.redirectingat\.com)$/, null, ['adurl', 'url', 'murl', 'u', 'dest', 'destination']]
 ];
+/**
+ * Where the click counter of a mailing service sends people: Amazon's (awstrack.me/L0/<address>/<id>/<signature>) and
+ * Mandrill's (mandrillapp.com/track/click/<account>/<site>?p=<base64 of the address>; the site in its path is only for
+ * show). The service signs the address, so nobody can write one and lead elsewhere. null for any other link, or when
+ * the address cannot be read.
+ */
+function trackerTarget(href) {
+  let u;
+  try { u = new URL(String(href || '')); } catch { return null; }
+  let to = null;
+  try {
+    if (/(^|\.)awstrack\.me$/.test(u.hostname)) to = decodeURIComponent((/^\/[A-Z]\d+\/(https?:[^/]+)\//.exec(u.pathname) || [])[1] || '');
+    else if (/(^|\.)mandrillapp\.com$/.test(u.hostname) && u.pathname.startsWith('/track/click/')) to = JSON.parse(JSON.parse(atob(u.searchParams.get('p').replace(/-/g, '+').replace(/_/g, '/'))).p).url;
+  } catch { return null; }
+  return /^https?:\/\/[^/]/i.test(to) ? to : null;
+}
 /** Where a link really goes, through up to three wrappers. */
 function unwrapLink(href) {
   let url = String(href || '');
   for (let i = 0; i < 3; i++) {
     let u;
     try { u = new URL(url); } catch { return url; }
+    const counted = trackerTarget(url);
+    if (counted) { url = counted; continue; }
     const w = WRAPPERS.find(([host, path]) => host.test(u.hostname) && (!path || path.test(u.pathname)));
     const inner = w && w[2].map((k) => u.searchParams.get(k)).find((v) => v && /^https?:\/\//i.test(v));
     if (!inner) return url;
@@ -761,5 +779,5 @@ const CLAIM_WORDS = new Set(['log', 'in', 'login', 'logon', 'sign', 'signin', 'o
 
 module.exports = {
   analyze, typedUrl, urlKey, deskin, levenshtein, entropy, hostWords, nameTokens, brandInfo, isUserContent, isRealWords, ordinaryWords, isWellKnown,
-  decodeLabel, shownHost, bareSites, skeleton, scriptsOf, popularSites, unwrapLink, shownVersusReal
+  decodeLabel, shownHost, bareSites, skeleton, scriptsOf, popularSites, trackerTarget, unwrapLink, shownVersusReal
 };
