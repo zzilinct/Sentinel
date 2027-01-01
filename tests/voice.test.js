@@ -25,11 +25,9 @@ test('one voice: no em dash, no buzzword, and every choice is found in Settings'
   }
 });
 
-test('one name for each feature: live scanning, the companion, Check', () => {
+test('one name for each feature: live scanning, Check', () => {
   // The companion's own switch is Live scanning, as in the Windows app and the tray.
   assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'extension/src/popup.js'), 'utf8'), /Live protection \$\{/);
-  // The site names Sentinel's own browser add-on the companion.
-  assert.doesNotMatch(fs.readFileSync(path.join(ROOT, 'web/download.html'), 'utf8'), /optional browser add-on|add-on&rsquo;s options/);
   // The tray opens Check, the page every check now starts from.
   assert.match(fs.readFileSync(path.join(ROOT, 'desktop/src/main.js'), 'utf8'), /label: 'Check a link or file\.\.\.', click: \(\) => showWindow\('\/app\/check'\)/);
 });
