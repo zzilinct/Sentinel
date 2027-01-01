@@ -101,8 +101,8 @@ async function checkCallFrame() {
     const num = { ...await ev(FRAME), given: await ev("(document.querySelector('#num-in') || {}).value") };
     result('call-frame: a number put in Check something opens the number check inside the app, with the number in it', num.frame && num.given === '+44 7911 123456', num);
     await clickSel(browser, s, 'input[name=did][value=gave]'); await sleep(200);
-    const after = await ev("(document.querySelector('[data-after] a') || { getAttribute: () => '' }).getAttribute('href')");
-    result('call-frame: and its recovery guide is the app\'s own', after === '/app/recover', { after });
+    const after = await ev("(document.querySelector('[data-guide] a') || { getAttribute: () => '' }).getAttribute('href')");
+    result('call-frame: and its recovery guide is the app\'s own', after === '/app/recover?happened=card,password,code', { after });
 
     /* ------------------------------------------------------------- pictures */
     const wide = [];
