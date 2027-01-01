@@ -9,8 +9,7 @@ const { analyze, brandInfo, bareSites, hostWords, isUserContent, isWellKnown, po
 const { classify: classifyQr } = require('./qr');
 const { senderProof } = require('./sender');
 const { safeAccount } = require('./safeaccount');
-const { ALL_CHECKS } = require('./checklist');
-const BORROWED = ALL_CHECKS.find((c) => c.id === 'U22');
+const { borrowedName } = require('./borrowed');
 
 // These are visible names, never attachment contents. Keep both ends of a
 // long label so shortening it cannot turn "statement.pdf.exe" into a PDF.
@@ -320,7 +319,7 @@ function analyzeEmail(mail, how = {}) {
   const ownSite = nameHolds && !L.FREE_MAIL_PROVIDERS.has(from.domain) && isWellKnown(senderUrl, popularSites()) && !ACCOUNT_SUBJECT.test(subject)
     && (senderProof(mail.headers, from.domain) || {}).status !== 'not';
   // What the address check says of a company's name in the sender's address (U22).
-  const borrowed = senderBrand.inDomain ? BORROWED.run({ brand: senderBrand, p: senderUrl }) : null;
+  const borrowed = senderBrand.inDomain ? borrowedName({ brand: senderBrand, p: senderUrl }) : null;
   // "Applebee's" from applebees.com: the name is the address, in one piece, and that is a longer name of its own. Not "Apple
   // Home" from applehome.com, where a person reads the company first.
   const longerName = borrowed && borrowed.status === 'warn' && from.name.toLowerCase().replace(/[^a-z0-9]/g, '') === site
