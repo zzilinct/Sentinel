@@ -1146,6 +1146,25 @@ test('an old registration turns a warning that rests on one sign into a note, an
   }
 });
 
+test('a new name with no mail servers from a registrar used in bulk is marked; any one of the three missing leaves it a note', async () => {
+  const { setTestFacts } = require('../server/lib/scan/research');
+  const DAY = 86400000;
+  const facts = (days, registrar, mx) => ({
+    registration: { available: true, registered: true, createdAt: Date.now() - days * DAY, expiresAt: Date.now() + (365 - days) * DAY, status: [], registrar },
+    dns: { resolves: true, addresses: ['93.184.216.34'], privateAddress: false, mx, nameservers: [] } });
+  for (const [host, f, badge] of [
+    ['quietmeadowgoods.com', facts(20, 'Dynadot Inc', false), 'yellow'],
+    ['quietorchardgoods.com', facts(40, 'NICENIC INTERNATIONAL GROUP CO., LIMITED', false), 'yellow'],
+    ['quietharbourgoods.com', facts(20, 'Porkbun LLC', false), null],
+    ['quietvalleygoods.com', facts(20, 'Dynadot Inc', true), null],
+    ['quietrivergoods.com', facts(20, 'Dynadot Inc', null), null],      // DNS gave no answer about mail
+    ['quietforestgoods.com', facts(400, 'Dynadot Inc', false), null]
+  ]) {
+    setTestFacts(host, f);
+    assert.equal((await scan(`https://${host}/`, { research: true })).threats.scam.badge, badge, host);
+  }
+});
+
 test('an opened email whose sender address could not be read: scams keep their warning, and one honest bank alert pays for it', async () => {
   const { legit, scam } = require('../scripts/evaluate-emails.json');
   const flag = async (m) => {
