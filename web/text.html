@@ -13,9 +13,13 @@
 <!-- @include nav -->
 <main id="main">
   <div class="call-page">
+    <nav class="ways" aria-label="Someone contacted me">
+      <a href="/call">They called</a>
+      <a href="/text" aria-current="page">They texted</a>
+      <a href="/number">I missed a call</a>
+    </nav>
     <h1>Check a text message</h1>
     <p>A text from someone you do not know, or one that wants something from you? Paste it. It is checked here in your browser, so the message is never sent anywhere. No account needed.</p>
-    <p class="call-page__after">Want to know about the number it came from? <a href="/number">Check the number</a>.</p>
     <form class="call call--text" data-text>
       <noscript><p>This check needs JavaScript, which is off. Until you are sure who sent a text, do not tap its link, reply or call its number. If it says it is from a company, open that company&rsquo;s own app or type its address yourself. Already paid or gave card details? Call your bank now, on the number on your card.</p></noscript>
     </form>
