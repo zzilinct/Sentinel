@@ -331,13 +331,13 @@ if ($Mode -in 'tab', 'old', 'edge') {
 }
 # Does the computer's mouse wait for Sentinel's main process (-Mode hold, scripts/hold-check.js)? This build has a test switch
 # (scripts/hold-main.js): the main process stands still for 2 s in the middle of a scroll, as built and with the hook the overlay had until 1.25.0.
-# First, in both browsers: a flagged mark explains itself under the pointer, at 150% too. And what the mouse costs at rest, moving and turning its wheel.
+# First, in both browsers: a flagged mark explains itself under the pointer, at 125% too (the most this screen takes). And what the mouse costs at rest, moving and turning its wheel.
 if ($Mode -eq 'hold') {
   $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Force $ffGlue | Out-Null
   [regex]::Matches((Get-Content -Raw $PSCommandPath), "'(user_pref\([^']*;)'") | ForEach-Object { $_.Groups[1].Value } | Set-Content -Path (Join-Path $ffGlue 'user.js') -Encoding ascii
   $script:did = 0
   function Do-It($what) { $script:did++; Set-Content "$Out\frames.txt.do" "$did $what" -Encoding ascii }
-  # In the overlay's own pixels, which are not the screen's at 150%: as a part of the whole screen then, which no scaling changes.
+  # In the overlay's own pixels, which are not the screen's at 125%: as a part of the whole screen then, which no scaling changes.
   $zoom = 1
   function PointAt($px, $py) {
     if ($zoom -eq 1) { [K]::SetCursorPos($px, $py) | Out-Null; [K]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); return }
@@ -387,7 +387,7 @@ if ($Mode -eq 'hold') {
     Do-It 'asis'; Start-Sleep 1
     Tip $b 'afterwards'
     if ($b -eq 'msedge') {
-      try { Add-Type ([regex]::Match((Get-Content -Raw (Join-Path $PSScriptRoot 'desktop-e2e-lib.ps1')), '(?s)@"\r?\n(.*?class Qa .*?)\r?\n"@').Groups[1].Value) -ErrorAction Stop; Say "scaling 150%: $([Qa]::SetScale(150)), now $([Qa]::Scale())" | Out-Null; $script:zoom = 1.5; Get-Process msedge, Sentinel -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 3; Start-Process $exe -ArgumentList '--hidden'; Start-Sleep 45; Start-Process msedge -ArgumentList '--no-first-run', '--start-maximized', '--hide-crash-restore-bubble', 'http://127.0.0.1:47900/mail/glue.html?scams=1'; Start-Sleep 12; [K]::Tap(0x11); Start-Sleep 10; Tip $b 'at 150%' } catch { Say "no scaling on this runner: $($_.Exception.Message)" | Out-Null }
+      try { Add-Type ([regex]::Match((Get-Content -Raw (Join-Path $PSScriptRoot 'desktop-e2e-lib.ps1')), '(?s)@"\r?\n(.*?class Qa .*?)\r?\n"@').Groups[1].Value) -ErrorAction Stop; Say "scaling 125%: $([Qa]::SetScale(125)), now $([Qa]::Scale())" | Out-Null; $script:zoom = 1.25; Get-Process msedge, Sentinel -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 3; Start-Process $exe -ArgumentList '--hidden'; Start-Sleep 45; Start-Process msedge -ArgumentList '--no-first-run', '--start-maximized', '--hide-crash-restore-bubble', 'http://127.0.0.1:47900/mail/glue.html?scams=1'; Start-Sleep 12; [K]::Tap(0x11); Start-Sleep 10; Tip $b 'at 125%' } catch { Say "no scaling on this runner: $($_.Exception.Message)" | Out-Null }
     }
     Get-Process $b -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
   }
