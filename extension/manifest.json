@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Sentinel Companion",
   "short_name": "Sentinel",
-  "version": "1.7.1",
+  "version": "1.7.2",
   "description": "Warns about scam links in search results, web chats and web pages. Works with the Sentinel app. Email marks need Pro or higher.",
   "homepage_url": "https://zzilinct.github.io/Sentinel/",
   "minimum_chrome_version": "116",

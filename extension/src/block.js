@@ -65,7 +65,7 @@
   function wire(recover) {
     $('go').onclick = act;
     const threat = globalThis.SentinelSay.page(verdict).threat;
-    const guide = threat === 'scam' ? recover : `${recover}?happened=file`;
+    const guide = threat === 'scam' ? recover : `${recover}#happened=file`;
     if (recover) {
       $('guide').href = guide;
       $('helpLink').href = guide;

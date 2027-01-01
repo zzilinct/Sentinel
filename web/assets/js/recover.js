@@ -117,7 +117,7 @@
 
   /**
    * What a link asked to be ticked (recover#happened=password,remote), only the ids this page knows. Behind the #, which
-   * a browser never sends to the site. Older links, the Windows app and the companion have it behind a ?.
+   * a browser never sends to the site. Older links, the Windows app and the companion up to 1.7.1 have it behind a ?.
    */
   function happenedFrom(asked) {
     const raw = new URLSearchParams(String(asked || '').replace('#', '&')).get('happened') || '';

@@ -285,7 +285,7 @@ test('"I use this password here on purpose" still works after the worker was sto
   assert.ok(w.store.pwalarmOn > 0, 'pages are told something is protected');
   const corp = w.page('https://sso.mycompany.example/', 5);
   await w.call('pw-check', { password: 'hunter2hunter2' }, corp);
-  assert.match(w.sent[0].msg.recover, /\/recover\?happened=password$/, 'the alarm links to the recovery guide');
+  assert.match(w.sent[0].msg.recover, /\/recover#happened=password$/, 'the alarm links to the recovery guide');
   const again = worker(w.store, w.session);   // the browser stopped the idle worker; a new one starts
   assert.deepEqual(await again.call('pw-allow', {}, corp), { allowed: true });
   assert.deepEqual(await again.call('pw-allow', {}, corp), { allowed: false }, 'once');

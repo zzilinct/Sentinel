@@ -119,7 +119,7 @@ test('an add-on updated with the old address saved drops it, asks it nothing, an
     assert.deepEqual([w.sync.apiBase, s.settings.apiBase, s.reachable, s.account.signedIn, s.locked], [undefined, '', false, false, 'signed_out']);
     assert.match(require('../extension/src/lib/say.js').protection({ ok: true, ...s }).title, /on this device only/);
     assert.deepEqual(w.asked.filter((u) => NAMES.some((n) => u.includes(n))), []);
-    assert.equal(w.ctx.siteUrl(s.settings.apiBase, '/recover?happened=password'), `${brand.site}/recover?happened=password`);
+    assert.equal(w.ctx.siteUrl(s.settings.apiBase, '/recover#happened=password'), `${brand.site}/recover#happened=password`);
     // A page on that domain cannot sign the add-on in to a server of its own.
     const answer = await new Promise((done) => w.on.external({ type: 'sentinel:connect', token: 'x' }, { origin: brand.origin }, done));
     assert.equal(answer.ok, false);
