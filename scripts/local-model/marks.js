@@ -52,7 +52,8 @@ function table(l) {
     const g = l.filter((m) => m.set === s && m.label === label); if (g.length) console.log(`${s.padEnd(11)} ${label.padEnd(6)} ${String(g.length).padStart(4)}: ${VIEWS.map((v) => `${v} ${g.filter((m) => m[v].badge).length}`).join(', ')}`);
   }
 }
-if (process.argv[2] === '--diff') {
+if (require.main !== module) module.exports = { load };
+else if (process.argv[2] === '--diff') {
   const [a, b] = process.argv.slice(3).map((f) => JSON.parse(fs.readFileSync(f, 'utf8'))), rank = { red: 3, orange: 2, yellow: 1 };
   if (a.length !== b.length || a.some((m, i) => m.id !== b[i].id || m.set !== b[i].set)) throw new Error('not the same mails');
   let lost = 0; const c = {};
