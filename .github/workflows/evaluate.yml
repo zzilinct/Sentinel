@@ -70,7 +70,7 @@ jobs:
           fi
           python3 -I scripts/local-model/recent.py "$RUNNER_TEMP/recent" scam pool/handed.jsonl
           cp old/scripts/evaluate-emails.json scripts/local-model/repo-emails.json
-          if [ '${{ inputs.stage }}' = names ]; then node scripts/local-model/names.js new; exit; fi
+          if [ '${{ inputs.stage }}' = names ]; then node scripts/local-model/names.js new ${{ inputs.extra }}; exit; fi
           for r in old new; do git -C $r log --oneline -1; node scripts/local-model/marks.js $r $RUNNER_TEMP/$r.json; done
           node scripts/local-model/marks.js --diff $RUNNER_TEMP/old.json $RUNNER_TEMP/new.json
   model:
