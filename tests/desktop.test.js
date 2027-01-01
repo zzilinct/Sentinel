@@ -1427,7 +1427,7 @@ test('auto scanning follows the browsers: on when one opens, off when the last o
   const main = read('desktop/src/main.js');
   assert.match(main, /async function autoScanFollow\(running\)/);
   assert.match(main, /else if \(!running\.length && on && autoSession\)/);
-  assert.match(main, /mode: \(\) => \(autoSession \? 'fast' : store\.get\('liveMode', 'fast'\)\)/);
+  assert.match(main, /mode: \(\) => \(autoSession && Date\.now\(\) >= store\.get\('modeChosenUntil', 0\) \? 'fast' : store\.get\('liveMode', 'fast'\)\)/);
   assert.match(read('desktop/src/preload.js'), /setAutoScan:/);
 });
 

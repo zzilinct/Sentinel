@@ -1974,7 +1974,7 @@ function keepAbove(handle) {
   if (readerReady) send(`above ${overlayHandle}`);
 }
 
-function status() { return { ...state, mode: currentMode(), spent: state.spentUntil ? weekWords(state.spentUntil) : null }; }
+function status() { return { ...state, mode: currentMode(), spent: state.spentUntil ? weekWords(state.spentUntil, state.spentLeft) : null }; }
 function currentMode() { return opts && opts.mode && opts.mode() === 'delicate' ? 'delicate' : 'fast'; }
 function log(text) { if (opts && opts.onLog) opts.onLog(text); }
 
@@ -1997,18 +1997,44 @@ function init(options) {
  */
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 let weekTimer = null;
-/** What a person is told while it lasts: the same words in the notification, the tray, the island and the app. */
-function weekWords(until) {
+/** What a person is told while it lasts: the same words in the notification, the tray, the island and the app.
+ * `left`: 'delicate' when only fast time is used up and the plan has delicate time the person can switch to. */
+function weekWords(until, left) {
   const d = new Date(until);
   const back = `${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} at ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
-  return { until, back, title: `Live scanning is paused until ${d.toLocaleDateString('en-US', { weekday: 'long' })}`,
-    says: `This week's live scanning time is used up. Sites on Sentinel's lists of known dangers still bring a warning. Other pages and links are not checked until ${back}.` };
+  const day = d.toLocaleDateString('en-US', { weekday: 'long' });
+  const what = left ? 'fast' : 'live';
+  return { until, back, left: left || null, title: `${left ? 'Fast' : 'Live'} scanning is paused until ${day}`,
+    tray: left ? `fast time used up until ${day}, delicate can be chosen in Settings` : `only known dangers until ${back}`,
+    says: `This week's ${what} scanning time is used up. Sites on Sentinel's lists of known dangers still bring a warning. Other pages and links are not checked until ${back}.${left ? ' Delicate scanning still has time: you can switch to it in Settings, under Scanning mode.' : ''}` };
 }
-function outOfTime(until) {
+/** Is the mode in use out of time, by the account's own numbers? { until, left }, or null. Delicate carries on as fast. */
+function spentBy(me) {
+  const out = (m) => Boolean(m) && m.limit !== null && m.used >= m.limit;
+  if (!me.week || !me.usage || !out(me.usage.fastMinutes)) return null;
+  const all = out(me.usage.liveMinutes);
+  return all || currentMode() === 'fast' ? { until: me.week.resetsAt, left: all ? null : 'delicate' } : null;
+}
+/** The person chose another mode. While time is used up, it starts again at once if that mode still has some. */
+async function modeChanged() {
+  if (!state.spentUntil) return;
+  const run = generation;
+  const me = await opts.api('/api/v1/auth/me').catch(() => ({}));
+  if (run !== generation || !state.spentUntil) return;
+  const spent = spentBy(me);
+  if (spent) return outOfTime(spent.until, spent.left);
+  timeAgain();
+  lookAgain();
+}
+/** The page in front, checked now that there is time. */
+function lookAgain() {
+  if (state.current && state.current.url && !sitePaused()) check(state.current).catch(() => {});
+}
+function outOfTime(until, left = null) {
   const at = Number(until) > 0 ? Number(until) : Date.now() + 60 * 60 * 1000;
-  if (!child || state.spentUntil === at) return;   // an answer that came after scanning was stopped changes nothing
-  log(`this week's live time is used up: only known dangers are warned about until ${new Date(at).toISOString()}`);
-  state = { ...state, spentUntil: at };
+  if (!child || (state.spentUntil === at && state.spentLeft === left)) return;   // an answer that came after scanning was stopped changes nothing
+  log(`this week's ${left ? 'fast' : 'live'} time is used up: only known dangers are warned about until ${new Date(at).toISOString()}`);
+  state = { ...state, spentUntil: at, spentLeft: left };
   clearTimeout(retryTimer);
   clearTimeout(mailRetryTimer);
   latestLinks = null;
@@ -2019,10 +2045,10 @@ function outOfTime(until) {
     const now = Date.now();
     if (now < state.spentUntil && now >= state.spentUntil - WEEK_MS) return;
     timeAgain();
-    if (state.current && state.current.url && !sitePaused()) check(state.current).catch(() => {});
+    lookAgain();
   }, 60 * 1000);
   if (weekTimer.unref) weekTimer.unref();
-  if (opts.onSpent) opts.onSpent(weekWords(at));
+  if (opts.onSpent) opts.onSpent(weekWords(at, left));
   if (opts.onChange) opts.onChange(status());
 }
 function timeAgain() {
@@ -2056,8 +2082,8 @@ async function restart() {
   }
   if (mine !== generation) return;
   start();
-  const out = (m) => Boolean(m) && m.limit !== null && m.used >= m.limit;
-  if (me.week && me.usage && out(me.usage.fastMinutes) && out(me.usage.liveMinutes)) outOfTime(me.week.resetsAt);
+  const spent = spentBy(me);
+  if (spent) outOfTime(spent.until, spent.left);
 }
 
 /** The pay pause's title rules (shared/paywords.js), written into the reader as single-quoted PowerShell strings. */
@@ -2271,7 +2297,7 @@ async function check(page) {
     if (state.spentUntil) timeAgain();
   } catch (err) {
     const spent = err.code === 'live_hours_exhausted';
-    if (spent) outOfTime(err.resetsAt);
+    if (spent) outOfTime(err.resetsAt, err.left);
     else log(`check failed${page.private ? '' : ` for ${host}`}: ${err.status || ''} ${err.code || err.message}`);
     // Refused, not a hiccup: stop reading the browser altogether. A reader left running would keep asking, and the
     // gold mask would keep saying "scanning" while nothing is checked.
@@ -2700,7 +2726,7 @@ async function checkLinks(links, page, forUrl) {
   } catch (err) {
     log(`results check failed: ${err.status || ''} ${err.code || err.message}`);
     if (err.code === 'live_hours_exhausted') {
-      outOfTime(err.resetsAt);
+      outOfTime(err.resetsAt, err.left);
       // A results page has no verdict of its own; a hovered link does not unsay the one its page has.
       if (opts.onUnchecked && !String(forUrl).startsWith('hover:')) opts.onUnchecked(status().spent);
     } else if (err.status !== 401 && err.status !== 403) {
@@ -2910,4 +2936,4 @@ async function onMail(msg) {
   publishMarks();
 }
 
-module.exports = { init, restart, stop, status, raise, front, wake, closeBrowser, keepAbove, backToBrowser, pauseChanged, _test: { resultLinks, unwrapResult, hoverLink, worstKind, mailFromRow, distinctRows, mailPositions, stillNear, readerLaunch, hintsFor, payTitles, SCRIPT } };
+module.exports = { init, restart, modeChanged, stop, status, raise, front, wake, closeBrowser, keepAbove, backToBrowser, pauseChanged, _test: { resultLinks, unwrapResult, hoverLink, worstKind, mailFromRow, distinctRows, mailPositions, stillNear, readerLaunch, hintsFor, payTitles, SCRIPT } };
