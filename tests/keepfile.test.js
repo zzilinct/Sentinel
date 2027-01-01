@@ -440,7 +440,10 @@ test('the settings came late: signing out lasts, signing in and the watchers ask
   fs.writeFileSync(b.file, JSON.stringify({ 'secret:token': 'mine', pairedUserId: 7, 'secret:serverSecret': 'real', liveScanning: true }));
   const free = unreadable(t, [b.file]);
   const store = start(b.dir, [], [], 600);
-  await store.ready();
+  // until(), not the promise alone: Sentinel's timers do not keep a process going that has nothing else to do.
+  let waited = false;
+  store.ready().then(() => { waited = true; });
+  await until(() => waited);
   free();
   await until(() => store.known());
   const asked = {}; const guarded = []; const nothing = { restart: () => {}, status: () => ({}) };
