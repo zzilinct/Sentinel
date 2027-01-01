@@ -159,9 +159,11 @@ function create() {
     for (const what of Object.keys(STAYS)) {
       const c = u[what];
       c.up = !starting && now[what] > Math.max(...c.was) ? c.up + 1 : 0;
-      if (c.up >= STAYS[what]) { said = true; c.was = []; c.up = 0; }   // the same connection is said once
+      if (c.up >= STAYS[what]) said = true;
       if (!c.up) c.was = [...c.was, now[what]].slice(-LOOKS_KEPT);
     }
+    // The same connection is said once, whichever of the two it was noticed by: as it is now is the new usual.
+    if (said) for (const what of Object.keys(STAYS)) u[what] = { was: [now[what]], up: 0 };
     return said;
   }
   return {

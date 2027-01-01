@@ -82,6 +82,10 @@ test('a connection in a program with no sign of its own: one more program, or on
   for (let i = 0; i < 10; i++) assert.deepEqual(look(3, 1), [], 'asked about once');
   look = start();
   look(2, 1);
+  const both = { rustdesk: { programs: 2, links: 1 } };
+  const more = { rustdesk: { programs: 3, links: 2 } };
+  const one = start(); one(2, 0, { busy: both });
+  assert.deepEqual([...Array(20).keys()].filter(() => one(0, 0, { busy: more }).length), [1], 'a program and a connection more are one question');
   for (let i = 0; i < 5; i++) assert.deepEqual(look(2, 2), []);
   assert.deepEqual(look(2, 2), [['ultraviewer', true, 'page']]);
   look = start();
