@@ -9,6 +9,10 @@ on:
         description: 'Freeze today OpenPhish feed as the fixed sample (defanged) and commit it to this branch, instead of evaluating'
         type: boolean
         default: false
+      msi:
+        description: 'Only installer packages (.msi) and the macro sign: why (where it comes from) or sample (the count)'
+        type: string
+        default: ''
   push:
     branches: ['work/e2e**']
     paths: ['server/lib/scan/**', 'desktop/src/downloads.js', 'scripts/evaluate*', '.github/workflows/evaluate.yml']
@@ -39,7 +43,7 @@ jobs:
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
   evaluate:
-    if: ${{ !inputs.freeze }}
+    if: ${{ !inputs.freeze && !inputs.msi }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -94,6 +98,7 @@ jobs:
   # False alarms on real software: Windows itself and the programs installed on a GitHub Windows machine are all
   # legitimate, so every file the desktop app would mark is a false alarm (scripts/evaluate-files.js).
   files:
+    if: ${{ !inputs.freeze && !inputs.msi }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -108,4 +113,33 @@ jobs:
         with:
           name: files-evaluation
           path: files.txt
+          retention-days: 7
+
+  # On request: the macro sign on honest installer packages (scripts/evaluate-msi.js, with its rule).
+  msi:
+    if: ${{ inputs.msi }}
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TASK: ${{ inputs.msi }}
+        run: |
+          set -o pipefail
+          TAG=$(gh release view --json tagName -q .tagName)
+          git fetch --depth=1 origin tag "$TAG"
+          git worktree add ../before "$TAG"
+          node desktop/scripts/sync-shared.js
+          node ../before/desktop/scripts/sync-shared.js
+          node scripts/evaluate-msi.js "$TASK" "$RUNNER_TEMP/msi" ../before | tee msi.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: msi-evaluation
+          path: msi.txt
           retention-days: 7
