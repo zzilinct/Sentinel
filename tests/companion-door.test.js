@@ -107,7 +107,24 @@ test('a closed door the worker has forgotten stays closed when the scanner is aw
   await cleared.ctx.recalled;
   cleared.ctx.doorOnAddress(url);
   await cleared.settled();
+  cleared.ctx.doorOnAddress('http://other.test/page');
   assert.equal((await cleared.call('block-info', { url })).pass, true);
+  assert.deepEqual(cleared.session.map((r) => r.condition.urlFilter), ['|http://other.test/page|'], 'its own door opens, or the page would come straight back; no other does');
+});
+
+test('an address the block page moves on from is not allowed for good: flagged later in the same tab, it is closed or warned over', async () => {
+  const url = 'http://guess.test/x';
+  for (const badge of ['red', 'orange']) {
+    const w = worker({ tabUrl: url });
+    await w.ctx.recalled;
+    assert.equal((await w.call('block-info', { url })).pass, true);
+    assert.deepEqual(w.session, [], 'no rule is left behind');
+    w.ctx.cacheSet('quick', url, { ...RED, url, host: 'guess.test', threats: { scam: { badge } }, overall: { badge, label: 'x' } });
+    await w.settled();
+    await w.on.committed({ frameId: 0, tabId: 7, url });
+    assert.equal(w.scripts.length, badge === 'red' ? 1 : 0, badge);
+    assert.equal(w.messages.some((m) => m.msg.type === 'sentinel:warn'), badge === 'orange', badge);
+  }
 });
 
 test('a red answer closes one address, never the site, and a private window leaves nothing', async () => {

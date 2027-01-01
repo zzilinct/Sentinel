@@ -278,13 +278,15 @@ function doorOnAddress(url) {
   });
 }
 
-const doorOffAddresses = () => inDoorOrder(async () => {
+/** Opens the door on these addresses again, or with none given on every one. */
+const doorOffAddresses = (...urls) => inDoorOrder(async () => {
+  const filters = urls.map((u) => addressFilter(u.replace(/#.*$/, '')));
   const rules = await dnr().getSessionRules();
-  await dnr().updateSessionRules({ removeRuleIds: rules.filter((r) => r.action.type === 'redirect').map((r) => r.id) });
+  await dnr().updateSessionRules({ removeRuleIds: rules.filter((r) => r.action.type === 'redirect' && (!urls.length || filters.includes(r.condition.urlFilter))).map((r) => r.id) });
 });
 const doorOnFor = async (url) => Boolean(dnr()) && (await dnr().getSessionRules()).some((r) => r.condition.urlFilter === addressFilter(url.replace(/#.*$/, '')));
 
-/** "Continue anyway": this tab may open this site until the tab closes. The rule is the only record of it. */
+/** "Continue anyway", pressed by the person (warn-pass, block-pass) and never called otherwise: this tab may open this site until the tab closes. The rule is the only record of it. */
 const letThrough = (tabId, url) => inDoorOrder(async () => {
   const host = hostOf(url);
   const rules = await dnr().getSessionRules();
@@ -1008,7 +1010,8 @@ const handlers = {
   },
   /**
    * The block page asks what to show for its address, which a web page could have written: nothing it says is believed.
-   * A flagged address gets its verdict and the recovery guide; any other gets { pass: true } and the page moves on.
+   * A flagged address gets its verdict and the recovery guide; any other gets { pass: true } and the page moves on, with
+   * its own door open again and nothing else allowed: what the site turns out to be later is still warned about.
    */
   async 'block-info'({ url, seen }, sender) {
     fromOptions(sender);
@@ -1018,7 +1021,7 @@ const handlers = {
     // The scanner cannot be asked again, and the worker has forgotten what it said: the door was closed for a reason.
     if (!verdict && (seen === true || await doorOnFor(url))) verdict = { url, host: hostOf(url), threats: {}, reasons: [], overall: { badge: 'red', level: 'earlier', label: 'Flagged earlier' } };
     const to = (await inDoorOrder(() => askedAddress(tabId, url))) || url;   // after the note of what was asked for lands
-    if (!isFlagged(verdict)) { await letThrough(tabId, url); return { verdict: null, pass: true, to }; }
+    if (!isFlagged(verdict)) { await doorOffAddresses(url, to); return { verdict: null, pass: true, to }; }
     paint(tabId, verdict);
     await sessionSet('paySign', Date.now());
     const settings = await getSettings();
