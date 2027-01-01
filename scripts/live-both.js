@@ -150,10 +150,10 @@ async function main() {
 
   try {
     // As a person pairs it: an account on the app's own server, signed in, with Pro as the computer's account has.
-    const who = { email: `both-${Date.now()}@example.com`, password: require('crypto').randomBytes(16).toString('hex') };
+    const member = { email: `both-${Date.now()}@example.com`, password: require('crypto').randomBytes(16).toString('hex') };
     const ask = (route, body, cookie = '') => fetch(`${APP}/api/v1/${route}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: APP, Cookie: cookie }, body: JSON.stringify(body) });
-    await ask('auth/signup', { ...who, firstName: 'Both', ageConfirmed: true, termsAccepted: true });
-    const token = (/sentinel_session=([^;]+)/.exec((await ask('auth/login', who)).headers.get('set-cookie')) || [])[1];
+    await ask('auth/signup', { ...member, firstName: 'Both', ageConfirmed: true, termsAccepted: true });
+    const token = (/sentinel_session=([^;]+)/.exec((await ask('auth/login', member)).headers.get('set-cookie')) || [])[1];
     await ask('billing/plan', { plan: 'pro' }, `sentinel_session=${token}`);
     // The connect page asks for the add-on's own kind of token with the signed-in page's cookie.
     const own = await (await fetch(`${APP}/api/v1/auth/client-token`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: APP, Cookie: `sentinel_session=${token}` }, body: JSON.stringify({ client: 'extension' }) })).json();
