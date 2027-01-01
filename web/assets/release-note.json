@@ -1,30 +1,30 @@
 {
-  "version": "1.25.2",
+  "version": "1.25.3",
   "model": "Argus",
-  "summary": "No more standing still, and a clipboard left in peace",
+  "summary": "A steadier mouse, safer settings, and a text check on the website",
   "groups": [
     {
       "title": "Windows app",
       "items": [
-        "Sentinel no longer stands still for a moment when a busy disk or virus scanner is slow to take a line of its log.",
-        "Warnings and marks no longer freeze while a large file is moved to or from quarantine on another drive, or while a full Downloads folder is checked. Such a move can take a little longer.",
-        "The small pill in the corner no longer opens over a mark. It stays folded and shows the color.",
-        "The app says Before you pay once an hour at a new shop, not on every page of its checkout."
-      ]
-    },
-    {
-      "title": "Clipboard",
-      "items": [
-        "Sentinel opens the clipboard only after something was copied, and waits until the copy is finished. Before, it could now and then make that copy fail: 30 of 800 copies made one common way in our test, now 0 of 800.",
-        "The wallet guard catches much faster swaps. After a page's Copy button in Firefox, swaps within 15 thousandths of a second were all missed in our test; now 117 of 118 were put back. With some programs such fast swaps are still missed."
+        "Sentinel no longer holds the mouse back while it is busy. In our test, turns of the wheel came up to 0.4 seconds late; now at most 0.08 seconds apart.",
+        "If another program keeps your settings busy when Sentinel starts, Sentinel waits for them and changes nothing until it has read them. Before, it could start with empty settings and save those over yours.",
+        "If the settings file is damaged, Sentinel puts it aside, starts with fresh settings and tells you once.",
+        "Saving settings no longer makes Sentinel stand still when another program holds the file, and a crash or power cut no longer leaves half a file."
       ]
     },
     {
       "title": "Antivirus",
       "items": [
-        "A quarantine cut off by a crash is finished at the next start.",
-        "Moving a file to quarantine is more thorough when the file is in use.",
-        "Pressing Quarantine twice on a large download no longer shows an error after it worked."
+        "Pressing Quarantine on two entries for the same file keeps one record of it, so Put back works for both.",
+        "A program that an update just put in place of a stopped one is checked on its own, not ended."
+      ]
+    },
+    {
+      "title": "Website",
+      "items": [
+        "New: paste a text message and see if it reads like a scam. It is checked in your browser and never sent anywhere.",
+        "Number check: if you gave a code, card or password, it now says Call your bank now in big words on red, with the same steps as the call check.",
+        "The number check leads to the text check and takes the number along."
       ]
     }
   ]
