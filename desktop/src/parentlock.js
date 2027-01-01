@@ -129,7 +129,9 @@ function create(store, now = Date.now) {
    * off. Locked: the attempt is written down and an Error says what to do. Open: the change is written down.
    */
   function guard(what, weakens, [verb, did] = ['switch', 'Switched']) {
-    if (!weakens || !isSet()) return;
+    if (!weakens) return;
+    if (store.known && !store.known()) throw new Error(store.BUSY);   // is there a PIN? Not known before they are read
+    if (!isSet()) return;
     if (locked()) {
       note(`Tried to ${verb} ${what} without the PIN`);
       throw new Error('Locked by a parent. Unlock it with the PIN under Parent lock, in Settings.');

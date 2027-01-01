@@ -13,8 +13,7 @@
  * was changed in the meantime is written in one go. When the app quits, all of it is written.
  *
  * Nothing is written before what is there has been read once: a file held at the start would otherwise be replaced by an
- * empty one. It is asked for again in the background, and what was changed meanwhile goes on top of it. A damaged file is
- * put aside, never written over.
+ * empty one. It is asked for again in the background. A damaged file is put aside, never written over.
  */
 const fs = require('fs');
 const path = require('path');
@@ -25,9 +24,10 @@ const nap = (ms) => new Promise((r) => { setTimeout(r, ms).unref(); });
 
 /**
  * `text`: gives what belongs in the file now. `whole(value)`: is this what such a file holds? `log`: told once when it
- * cannot be read or written, never what is in it.
+ * cannot be read or written, never what is in it. `patience`: how long a newer state that is held is waited for, before
+ * the file itself has to do.
  */
-function keepFile(file, text, { whole = Boolean, log = () => {} } = {}) {
+function keepFile(file, text, { whole = Boolean, log = () => {}, patience = 10000 } = {}) {
   const dir = path.dirname(file);
   const base = `${path.basename(file)}.`;
   let changes = 0;             // how many changes were made, and how many of them are in the file itself
@@ -36,8 +36,9 @@ function keepFile(file, text, { whole = Boolean, log = () => {} } = {}) {
   let left = null;             // { tmp, at }: a complete newer state that could not take the file's name yet
   let busy = false;
   let told = false;
-  let waiting = null;          // { take, damaged }: read() was asked and the file is still held
-  let heard = [];              // who waits for that, see ready()
+  let waiting = null;          // { take, tell, until, late }: read() was asked and the file is still held
+  let heard = [];              // who waits for that: see ready() and whenRead()
+  let readers = [];
   let closed = false;
   try { fs.mkdirSync(dir, { recursive: true }); } catch { /* said by the first write */ }
 
@@ -130,9 +131,10 @@ function keepFile(file, text, { whole = Boolean, log = () => {} } = {}) {
 
   const parse = (body) => { try { const v = JSON.parse(body); return whole(v) ? v : null; } catch { return null; } };
   const missing = (f) => { try { return f(); } catch (err) { if (err.code === 'ENOENT') return null; throw err; } };
-  /** The newest complete state on the disk. Throws when any file that could be it cannot be read now. */
-  function look() {
+  /** The newest complete state on the disk. Throws when a file that could be it cannot be read now; see `patience`. */
+  function look(patient) {
     let value = null; let at = -1; let damaged = false; let newer = false;
+    const missed = []; let missedAt = 0;
     const body = missing(() => fs.readFileSync(file, 'utf8'));
     if (body !== null) {
       value = parse(body);
@@ -143,53 +145,75 @@ function keepFile(file, text, { whole = Boolean, log = () => {} } = {}) {
     const beside = (missing(() => fs.readdirSync(dir)) || []).filter((n) => n.startsWith(base) && /^(\d+\.)?tmp$/.test(n.slice(base.length))).map((n) => path.join(dir, n));
     for (const tmp of beside) {
       const own = /\.(\d+)\.tmp$/.exec(tmp);
-      const t = own ? Number(own[1]) : missing(() => Math.round(fs.statSync(tmp).mtimeMs));
-      if (t === null || t <= at) continue;
-      const v = parse(missing(() => fs.readFileSync(tmp, 'utf8')));   // not whole: cut off while it was written
-      if (v !== null) { value = v; at = t; newer = true; }
+      let t = own && Number(own[1]);
+      try {
+        if (!own) t = missing(() => Math.round(fs.statSync(tmp).mtimeMs));
+        if (t === null || t <= at) continue;
+        const v = parse(missing(() => fs.readFileSync(tmp, 'utf8')));   // not whole: cut off while it was written
+        if (v !== null) { value = v; at = t; newer = true; }
+      } catch (err) {
+        if (patient) throw err;
+        missed.push(tmp); missedAt = Math.max(missedAt, t || 0);
+        missed.why = err;
+      }
     }
-    return { value, at, newer, beside, damaged: damaged && value === null };
+    if (value === null && missed.length) throw missed.why;   // nothing else to go by
+    return { value, newer, damaged: damaged && value === null, last: Math.max(0, at, missedAt), missed: missed.length > 0 && missedAt > at, beside: beside.filter((n) => !missed.includes(n)) };
   }
   /** The first damaged one is kept for good, as the likeliest to hold what the person had; then only the latest. */
   function putAside() {
     const aside = file.replace(/\.json$/, '.damaged');
     fs.renameSync(file, fs.existsSync(`${aside}.json`) ? `${aside}.2.json` : `${aside}.json`);
   }
-  function tryRead(times, late = true) {
+  function tryRead(times) {
     let found = null;
     for (let i = 0; i < times && !found; i++) {
       if (i) pause(50 * i);
-      try { found = look(); if (found.damaged) putAside(); } catch (err) {
+      try { found = look(Date.now() < waiting.until); if (found.damaged) putAside(); } catch (err) {
         found = null;
         if (i === times - 1 && !waiting.said) { waiting.said = true; log(`${path.basename(file)} cannot be read (${err.code || err.name}); it is asked for again, and nothing is saved until then`); }
       }
     }
     if (!found) return false;
-    const { take, damaged, said } = waiting;
+    const { take, tell, said, late } = waiting;
     waiting = null;
-    last = Math.max(0, found.at);
+    last = found.last;
     if (said) log(`${path.basename(file)} could be read now`);
-    take(found.value, late);
-    if (found.damaged) { log(`${path.basename(file)} was damaged; it was put aside and everything in it starts anew`); damaged(); }
+    take(found.value, Boolean(late));
+    if (found.damaged) { log(`${path.basename(file)} was damaged; it was put aside and everything in it starts anew`); tell('damaged'); }
+    if (found.missed) { log(`a newer state beside ${path.basename(file)} could not be read and was left there`); tell('missed'); }
     // The newest is given its name before the others go.
     if (found.newer || saved < changes) try { now(); } catch { /* tried again */ }
     if (saved === changes) found.beside.forEach(drop);
-    heard.forEach((f) => f()); heard = [];
+    [...heard, ...readers].forEach((f) => f()); heard = []; readers = [];
     return true;
   }
   /**
-   * Gives the newest complete state to take(value or null, late): before this returns, or, `late`, once the file can be
-   * read. `damaged`: told when nothing of it could be.
+   * Gives the newest complete state to take(value or null, late): before this returns, or once the file can be read.
+   * `late`: only after the patience was over. tell('held'): it is over, and the file is still held. tell('damaged'):
+   * nothing in it could be used. tell('missed'): a newer state beside it could not be read.
    */
-  function read(take, damaged = () => {}) {
-    waiting = { take, damaged };
-    if (tryRead(5, false)) return;
-    (async () => { for (let i = 1; waiting && !closed; i++) { await nap(AGAIN_MS[Math.min(i, AGAIN_MS.length - 2)]); if (waiting && !closed) tryRead(1); } })();
+  function read(take, tell = () => {}) {
+    waiting = { take, tell, until: Date.now() + patience };
+    if (!tryRead(5)) askAgain(waiting);
   }
-  /** Settled once it has been read, or after `ms`. */
-  const ready = (ms) => (waiting ? new Promise((r) => { heard.push(r); setTimeout(r, ms); }) : Promise.resolve());
+  async function askAgain(w) {
+    while (waiting === w && !closed) {
+      const left = w.until - Date.now();
+      await nap(left > 0 ? Math.min(left, 1000) : 5000);
+      if (waiting !== w || closed || tryRead(1)) return;
+      if (w.late || Date.now() < w.until) continue;
+      w.late = true;
+      w.tell('held');
+      heard.forEach((f) => f()); heard = [];
+    }
+  }
+  /** Settled once it has been read, or when the patience is over. */
+  const ready = () => (waiting && !waiting.late ? new Promise((r) => { heard.push(r); }) : Promise.resolve());
+  /** Done now, or once it has been read, however long that takes. */
+  const whenRead = (f) => { if (waiting) readers.push(f); else f(); };
 
-  return { file, now, later, flush, read, ready, known: () => !waiting, close: () => { flush(); closed = true; process.removeListener('exit', flush); } };
+  return { file, now, later, flush, read, ready, whenRead, known: () => !waiting, close: () => { flush(); closed = true; process.removeListener('exit', flush); } };
 }
 
 module.exports = { keepFile };

@@ -721,7 +721,7 @@ test('a window whose page process ends comes back; a run that did not quit is lo
   assert.match(main, /contents\.on\('render-process-gone'[\s\S]*if \(w === win\) \{ contents\.reload\(\); return; \}[\s\S]*if \(overlay\.revive\(\)\) watch\.keepAbove\(overlay\.handle\(\)\)/);
   assert.match(main, /the last run did not quit normally/);
   assert.match(main, /app\.on\('before-quit'[^\n]*unlinkSync\(runningFile\(\)\)/);
-  assert.equal((main.match(/push\('sentinel:settings'/g) || []).length, 4, 'Start with my computer, Auto scanning, what new downloads get, and a program the ransomware guard paused');
+  assert.equal((main.match(/push\('sentinel:settings'/g) || []).length, 5, 'Start with my computer, Auto scanning, what new downloads get, a program the ransomware guard paused, and settings that could be read late');
   assert.match(read('desktop/src/preload.js'), /onSettings: \(callback\) => on\('sentinel:settings', callback\)/);
   assert.match(require('./fixtures').appScript(), /'onDownloadThreat', 'onSettings'\]/);
   const host = read('desktop/src/server-host.js');

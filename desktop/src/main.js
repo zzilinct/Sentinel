@@ -345,11 +345,14 @@ const primary = app.requestSingleInstanceLock();
 if (!primary) {
   app.quit();
 } else {
-  app.on('second-instance', (_event, argv) => {
-    const route = askedToScan(argv);
-    if (route !== null) showWindow(route);
-    if (!ORIGIN && !booting) boot();
-  });
+  app.on('second-instance', (_event, argv) => { if (started) openedAgain(argv); else askedMeanwhile = argv; });
+}
+let started = false;           // the settings were read, or given up on, and the scanner is starting
+let askedMeanwhile = null;     // Sentinel was opened again before that: done then
+function openedAgain(argv) {
+  const route = askedToScan(argv);
+  if (route !== null) showWindow(route);
+  if (!ORIGIN && !booting) boot();
 }
 
 const APP_ID = 'com.usesentinel.desktop';
@@ -889,7 +892,10 @@ function startRansomGuard() {
     ask: (mode, data, file) => { dropRan(file); showGuard(mode, data); },
     onChange: () => push('sentinel:settings')
   });
-  ransom.begin().catch((err) => appLog(`ransomware guard: ${err.message}`));
+  const begin = () => ransom.begin().catch((err) => appLog(`ransomware guard: ${err.message}`));
+  begin();
+  // Started without the settings: once more with the programs it had paused before, or they would stay paused unseen.
+  if (!store.known()) store.whenRead(() => { if (!ransom.status().held.length) begin(); });
 }
 function ransomStatus() { return { supported: process.platform === 'win32', enabled: false, ...(ransom ? ransom.status() : {}) }; }
 async function setRansomGuard(enabled) {
@@ -1102,6 +1108,17 @@ function refreshTray() {
   const status = downloads.status();
   const pw = watch.status();
   const up = updater.status();
+  if (!store.known()) {
+    showTrayGlance(pw, up);
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Open Sentinel', click: () => showWindow() },
+      { label: store.BUSY, enabled: false },
+      { label: 'Open log folder', click: () => shell.showItemInFolder(server.logPath()) },
+      { type: 'separator' },
+      { label: 'Quit Sentinel', click: () => { quitting = true; app.quit(); } }
+    ]));
+    return;
+  }
   showTrayGlance(pw, up);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Sentinel', click: () => showWindow() },
@@ -1837,9 +1854,18 @@ function trustedLocal(event) {
 function handle(channel, fn, check = trusted) {
   ipcMain.handle(channel, async (event, ...args) => {
     if (!check(event)) throw new Error('Not allowed');
+    if (!store.known() && !WHILE_BUSY.has(channel.slice('sentinel:'.length))) throw new Error(store.BUSY);
     return fn(...args);
   });
 }
+// What a page may ask for while the settings are held by another program (store.js): looking, checking and quitting.
+// Whatever changes a setting or depends on the PIN waits, for it is not known whether there is one.
+const WHILE_BUSY = new Set(['look', 'info', 'checkup', 'checkup-open', 'addon-open', 'check-updates', 'defense', 'take-menu-file', 'my-sites',
+  'exposures', 'exposure-downloads', 'defense-act', 'week', 'read-screenshot', 'plan-changed', 'recent-downloads', 'quarantine', 'ransom-answer',
+  'retry-server', 'open-logs', 'quit', 'warn-action', 'guard-action', 'menu-result-action', 'call-hangup']);
+
+/** On unless the person switched it off, which is not known before the settings are read. */
+const mySitesOn = () => store.known() && store.get('mySites', true);
 
 function registerBridge() {
   // The look: asked by the app's pages as they load (look.js), and set from its picker. Anything sent is made a known
@@ -1864,7 +1890,7 @@ function registerBridge() {
     snip: snipStatus(),
     scanMenu: scanMenuStatus(),
     exposureAlerts: store.get('exposureAlerts', false),
-    mySites: store.get('mySites', true),
+    mySites: mySitesOn(),
     weekRecap: store.get('weekRecap', false),
     pairedUserId: store.getSecret('token') ? store.get('pairedUserId', null) : null,
     downloads: downloads.status(),
@@ -1892,7 +1918,10 @@ function registerBridge() {
   handle('sentinel:chat-safety', (enabled) => { lock.guard('chat safety off', !enabled); return setChatSafety(Boolean(enabled)); });
   handle('sentinel:set-remote-guard', (enabled) => { lock.guard('the tech-support scam shield off', !enabled); store.set('remoteGuard', Boolean(enabled)); if (!enabled) closeGuard(); return remoteGuardStatus(); });
   handle('sentinel:set-ransom-guard', (enabled) => { lock.guard('the ransomware guard off', !enabled); return setRansomGuard(Boolean(enabled)); });
-  handle('sentinel:ransom-answer', (answer, pid) => answerRansom(answer === 'stop' ? 'stop' : 'allow', pid));
+  handle('sentinel:ransom-answer', (answer, pid) => {
+    if (answer !== 'stop' && !store.known()) throw new Error(store.BUSY);
+    return answerRansom(answer === 'stop' ? 'stop' : 'allow', pid);
+  });
   handle('sentinel:ransom-forget', () => { if (ransom) ransom.forget(); return ransomStatus(); });
   handle('sentinel:forget-trusted-remote', () => { store.set('remoteTrusted', []); return remoteGuardStatus(); });
   handle('sentinel:text-safety', (enabled) => { lock.guard('Check my texts off', !enabled); return setTextSafety(Boolean(enabled)); });
@@ -2000,7 +2029,7 @@ function registerBridge() {
   handle('sentinel:set-run-guard', (enabled) => { lock.guard('checking programs as they start off', !enabled); store.set('runGuard', Boolean(enabled)); runguard.restart(); return runGuardStatus(); });
   handle('sentinel:set-exposure-alerts', (enabled) => { lock.guard('exposure alerts off', !enabled); return setExposureAlerts(Boolean(enabled)); });
   handle('sentinel:set-my-sites', (enabled) => { lock.guard('Your sites off', !enabled); return setMySites(Boolean(enabled)); });
-  handle('sentinel:my-sites', async () => (ORIGIN && store.get('mySites', true) ? (await apiCall('/api/v1/my-sites')).items || [] : []));
+  handle('sentinel:my-sites', async () => (ORIGIN && mySitesOn() ? (await apiCall('/api/v1/my-sites')).items || [] : []));
   handle('sentinel:my-sites-add', async (host) => (await apiCall('/api/v1/my-sites/add', { host: String(host).slice(0, 300) })).items);
   handle('sentinel:my-sites-remove', async (host) => {
     lock.guard(`${String(host).slice(0, 253)} off Your sites`, true, ['take', 'Took']);
@@ -2075,7 +2104,7 @@ function registerBridge() {
 
   handle('sentinel:retry-server', () => { retryCount = 0; boot(); return { ok: true }; }, trustedLocal);
   handle('sentinel:open-logs', () => { shell.showItemInFolder(server.logPath()); return { ok: true }; }, trustedLocal);
-  handle('sentinel:quit', () => { lock.guard('Sentinel off', true); quitting = true; app.quit(); return { ok: true }; }, trustedLocal);
+  handle('sentinel:quit', () => { if (store.known()) lock.guard('Sentinel off', true); quitting = true; app.quit(); return { ok: true }; }, trustedLocal);
   handle('sentinel:warn-action', (action, url) => {
     if (warnWin && !warnWin.isDestroyed()) warnWin.close();
     // Signed out, the app's scan asked for an account first: the guest scan says why without one.
@@ -2278,7 +2307,7 @@ async function boot() {
     // Exposure alerts: clean pages are remembered (as keyed hashes, 14 days) only while this is switched on.
     remember: () => store.get('exposureAlerts', false),
     // Your sites: clean pages count towards learning the sites the person uses, unless switched off.
-    learn: () => store.get('mySites', true),
+    learn: mySitesOn,
     // Auto scanning starts fast scanning; scanning the person started uses the mode they chose, and so does either once
     // they chose one while time was used up.
     mode: () => (autoSession && Date.now() >= store.get('modeChosenUntil', 0) ? 'fast' : store.get('liveMode', 'fast')),
@@ -2426,11 +2455,14 @@ app.whenReady().then(async () => {
   appLog(`starting Sentinel ${app.getVersion()}${startHidden ? ' (hidden)' : ''}`);
   cpuProfileOnRequest();
   if (process.env.SENTINEL_OVERLAY_TRACE) require('./stallwatch').start(process.env.SENTINEL_OVERLAY_TRACE);
-  store.init(app.getPath('userData'), safeStorage, appLog, (what) => (what === 'damaged'
-    ? notify('Your Sentinel settings were reset', 'The file they are kept in was damaged. Please look through Settings, and set your parent PIN again if you had one.', () => showWindow('/app/settings'))
-    : notify('Please restart Sentinel', 'Another program kept your settings busy while Sentinel was starting. They are safe, and all of them count again after a restart.')));
+  store.init(app.getPath('userData'), safeStorage, appLog, (what) => {
+    if (what === 'damaged') notify('Your Sentinel settings were reset', 'The file they are kept in was damaged. Please look through Settings, and set your parent PIN again if you had one.', () => showWindow('/app/settings'));
+    if (what === 'missed') notify('Please check your Sentinel settings', 'Your last change may be missing: the file it was saved in could not be read.', () => showWindow('/app/settings'));
+    if (what === 'held') notify('Your settings are busy', 'Another program is keeping them open. They are safe. Until Sentinel can read them it uses its usual settings, and nothing can be changed.');
+    if (what === 'late') { refreshTray(); push('sentinel:settings'); notify('Please restart Sentinel', 'Your settings could be read again. All of them count after a restart.'); }
+  });
   // Held by another program, a virus scanner most often: nothing is decided without them, but not for ever.
-  if (!store.known()) await store.ready(10000);
+  if (!store.known()) await store.ready();
   // Before any window: the first one is drawn in the chosen look.
   step('look', () => applyLook(look()));
   // Auto: Windows turning light or dark repaints the pages by themselves; the title bar's buttons follow here.
@@ -2443,7 +2475,7 @@ app.whenReady().then(async () => {
     if (lastRunUnclean) appLog('the last run did not quit normally (Windows shut down, it was ended from Task Manager, or it crashed)');
     fsx.writeFileSync(runningFile(), String(Date.now()));
   });
-  step('parent lock', () => { checkHeartbeat().catch(() => {}); setInterval(() => heartbeat(), 60 * 1000).unref(); });
+  step('parent lock', () => { store.whenRead(() => checkHeartbeat().catch(() => {})); setInterval(() => heartbeat(), 60 * 1000).unref(); });
   // Scanning that auto scanning had started before a restart is still its to switch off.
   autoSession = Boolean(store.get('autoScan', false) && store.get('autoSession', false));
   step('bridge', () => registerBridge());
@@ -2455,9 +2487,12 @@ app.whenReady().then(async () => {
   step('window', () => { if (!startHidden && !scanOnly) createWindow(); });
   // The scanner starts before anything decorative, and nothing below can stop it.
   boot().catch((err) => { booting = false; showError(String(err && err.message || err)); });
+  started = true;
+  step('opened meanwhile', () => { if (askedMeanwhile) openedAgain(askedMeanwhile); });
 
   step('tray', () => buildTray());
-  step('updater', () => updater.init({
+  // It reads from the settings how the last update went, and clears up after it.
+  step('updater', () => store.whenRead(() => updater.init({
     store,
     log: appLog,
     unclean: lastRunUnclean,
@@ -2476,7 +2511,7 @@ app.whenReady().then(async () => {
       // Updates install themselves (see autoInstallSoon): looked at every minute while one is waiting.
       autoInstallSoon();
     }
-  }));
+  })));
 
   // Installed builds start with the computer by default; development runs never
   // touch the system's startup items.
@@ -2489,8 +2524,8 @@ app.whenReady().then(async () => {
     try { bad = require('fs').readFileSync(path.join(app.getPath('userData'), 'test-fail-boot'), 'utf8').trim(); } catch { /* the usual case */ }
     if (bad === app.getVersion() && !updater.rollingBack()) app.exit(3);
   });
-  step('login item', () => { if (app.isPackaged) setOpenAtLogin(store.get('openAtLogin', true)); });
-  step('right-click menu', () => { if (app.isPackaged) setScanMenu(store.get('scanMenu', true)); });
+  step('login item', () => store.whenRead(() => { if (app.isPackaged) setOpenAtLogin(store.get('openAtLogin', true)); }));
+  step('right-click menu', () => store.whenRead(() => { if (app.isPackaged) setScanMenu(store.get('scanMenu', true)); }));
   step('background priority', () => {
     stayInBackground();
     // Helpers (the scanner, a window's renderer) start later and restart: lower them too.
@@ -2508,7 +2543,7 @@ app.on('will-quit', (event) => {
   moving.then(() => setImmediate(() => app.quit()));
 });
 app.on('window-all-closed', (event) => event.preventDefault());
-app.on('activate', () => showWindow());
+app.on('activate', () => { if (started) showWindow(); else askedMeanwhile = []; });
 
 /** Text size, spacing and Simple view as the app last chose them (sentinel:type), never anything but the known steps. */
 function typeLevel(t) {

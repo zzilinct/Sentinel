@@ -121,13 +121,15 @@ function loadLedger(then = () => {}) {
   if (loaded === ledgerPath()) return then();
   loaded = ledgerPath();
   ledger = [];
-  kept().read((value, late) => {
+  let inTime = true;
+  kept().read((value) => {
     const all = [...ledger, ...(value || [])];
     ledger = dedupe(all).slice(0, 200);   // newest first, so the newest of each is kept
     if (ledger.length !== all.length) persist();
-    if (late && opts.onChange) opts.onChange();
+    if (!inTime && opts.onChange) opts.onChange();
     then();
-  }, () => { if (opts.onLogLost) opts.onLogLost(); });
+  }, (what) => { if (what === 'damaged' && opts.onLogLost) opts.onLogLost(); });
+  inTime = false;
 }
 /** On the disk at once: what was quarantined, removed or put back. A line about a file that was only looked at can wait. */
 function persist(entry, change = entry) {

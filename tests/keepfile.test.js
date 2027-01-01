@@ -19,10 +19,10 @@ function box(t) {
   return { dir, file: path.join(dir, 'settings.json'), disk: () => JSON.parse(readFileSync(path.join(dir, 'settings.json'), 'utf8')), names: () => fs.readdirSync(dir).sort() };
 }
 /** store.js as a start of Sentinel has it. */
-function start(dir, said = [], told = []) {
+function start(dir, said = [], told = [], patience) {
   delete require.cache[STORE];
   const store = require(STORE);
-  store.init(dir, plain, (l) => said.push(l), (what) => told.push(what));
+  store.init(dir, plain, (l) => said.push(l), (what) => told.push(what), patience);
   return store;
 }
 /** Another program holds the file: Windows refuses to replace or write it. */
@@ -205,29 +205,131 @@ test('the newest state is held for a moment at the start: waited for, never thro
   assert.deepEqual([store.get('parentLock'), store.get('exposureAlerts'), b.disk().parentLock, b.names()], ['new', false, 'new', ['settings.json']]);
 });
 
-test('settings held for longer: the app starts, nothing is written until they were read, and what was changed goes on top', async (t) => {
+test('settings held for longer than the app waits: nothing is changed and nothing is carried over', async (t) => {
   const b = box(t); const said = []; const told = [];
-  const was = { parentLock: { hash: 'pin' }, defense: true, liveScanning: true, look: 'dark', gone: 1, 'secret:serverSecret': 'real', 'secret:token': 'mine', pairedUserId: 7 };
+  const was = { parentLock: { hash: 'pin' }, defense: true, openAtLogin: false, scanMenu: false, mySites: false, 'secret:serverSecret': 'real', 'secret:token': 'mine', pairedUserId: 7 };
   fs.writeFileSync(b.file, JSON.stringify(was));
   const free = unreadable(t, [b.file]);
   const began = Date.now();
-  const store = start(b.dir, said, told);
-  assert.ok(Date.now() - began < 1500, 'the start goes on');
-  assert.equal(store.known(), false);
-  store.set('look', 'light'); store.set('weekRecapFor', 1, { later: true }); store.set('gone', undefined);
-  store.set('parentLock', { hash: 'a new one' }); store.set('secret:serverSecret', 'made up');
-  await nap(100);
+  const store = start(b.dir, said, told, 900);
+  assert.ok(Date.now() - began < 800, 'the start is not held up');
+  let waited = false; let since = null;
+  store.ready().then(() => { waited = true; });
+  store.whenRead(() => { since = [store.get('openAtLogin', true), store.get('scanMenu', true)]; });
+  await nap(50);
+  assert.deepEqual([store.known(), waited, told], [false, false, []]);
+  await until(() => waited);
+  assert.deepEqual([store.known(), told, since], [false, ['held'], null], 'the app goes on and says so');
+  // What main.js once did at every start with the defaults it found, a switch, a PIN and a made-up account.
+  for (const k of ['openAtLogin', 'scanMenu']) store.set(k, store.get(k, true));
+  store.set('defense', false); store.set('parentLock', { hash: 'a new one' }); store.set('weekRecapFor', 1, { later: true });
+  store.set('secret:serverSecret', 'made up'); store.set('secret:deviceToken', 'made up');
+  assert.equal(store.get('secret:serverSecret'), 'made up');
+  await nap(50);
   assert.deepEqual([b.disk(), b.names()], [was, ['settings.json']], 'not touched');
-  const ready = store.ready(5000);
   free();
-  await ready;
-  assert.deepEqual([store.get('defense'), store.get('liveScanning'), store.get('look'), store.get('gone', null), store.get('weekRecapFor'), store.get('parentLock')], [true, true, 'light', null, 1, { hash: 'pin' }]);
-  const { gone, ...rest } = was;
-  assert.deepEqual(b.disk(), { ...rest, look: 'light', weekRecapFor: 1 }, 'the PIN and the account are those of the file');
-  // The account is used again after a restart: by now the scanner runs with the other secret and would refuse it.
-  assert.equal(store.get('secret:token', null), null);
-  store.set('pairedUserId', 9);
-  assert.deepEqual([start(b.dir).get('secret:token'), b.disk().pairedUserId, told, said.length], ['mine', 9, ['late'], 2]);
+  await until(() => store.known());
+  assert.deepEqual([since, told], [[false, false], ['held', 'late']]);
+  assert.deepEqual([store.get('defense'), store.get('weekRecapFor', null), store.get('parentLock')], [true, null, { hash: 'pin' }]);
+  assert.deepEqual([store.get('secret:serverSecret'), store.get('secret:token', null), store.get('pairedUserId', null)], ['made up', null, null], 'the scanner runs with the made-up account by now');
+  store.set('pairedUserId', null); store.set('look', 'light');
+  assert.deepEqual(b.disk(), { ...was, look: 'light' });
+  assert.deepEqual([start(b.dir).get('secret:token'), said.length], ['mine', 2]);
+});
+
+test('read while the app still waits: as if it had never been held', async (t) => {
+  const b = box(t); const told = [];
+  fs.writeFileSync(b.file, '{"secret:token":"mine"}');
+  const free = unreadable(t, [b.file]);
+  const store = start(b.dir, [], told);
+  free();
+  await until(() => store.known());
+  assert.deepEqual([store.get('secret:token'), told], ['mine', []]);
+});
+
+test('a newer state that can never be read: the file has to do, the other stays, and the person is told', async (t) => {
+  const b = box(t); const told = [];
+  const at = Date.now();
+  beside(b, at - 5000, '{"defense":true}', 'settings.json');
+  const never = path.join(b.dir, `settings.json.${at}.tmp`);
+  fs.mkdirSync(never);
+  const store = start(b.dir, [], told, 800);
+  assert.equal(store.known(), false, 'waited for first');
+  await until(() => store.known());
+  assert.deepEqual([store.get('defense'), told, fs.existsSync(never)], [true, ['missed'], true]);
+  store.set('defense', false);
+  assert.deepEqual([b.disk(), start(b.dir, [], told).get('defense'), told.length], [{ defense: false }, false, 1], 'older than the file by then: not asked for again');
+});
+
+const main = () => fs.readFileSync(path.join(__dirname, '..', 'desktop', 'src', 'main.js'), 'utf8').replace(/\r\n/g, '\n');
+/** A piece of main.js, from one text up to another, run with what it needs. */
+function piece(from, to, needs, gives) {
+  const src = main(); const a = src.indexOf(from); const b = src.indexOf(to, a);
+  assert.ok(a >= 0 && b > a, from);
+  return new Function(...Object.keys(needs), `${src.slice(a, b)}\nreturn { ${gives} };`)(...Object.values(needs));
+}
+
+test('while the settings are held every change is refused, with or without a PIN, and quitting is not', async () => {
+  const BUSY = require(STORE).BUSY;
+  let known = false;
+  const store = { BUSY, known: () => known, get: (k, d) => d, set: () => {} };
+  const asked = {}; const done = [];
+  const { handle } = piece('function handle(', 'function registerBridge', { ipcMain: { handle: (c, f) => { asked[c] = f; } }, store, trusted: () => true }, 'handle');
+  const channels = [...main().matchAll(/^  handle\('(sentinel:[a-z-]+)'/gm)].map((m) => m[1]);
+  assert.ok(channels.length > 50);
+  for (const c of channels) handle(c, () => done.push(c));
+  for (const c of channels) await asked[c]({}).catch((err) => assert.equal(err.message, BUSY));
+  assert.deepEqual(done.filter((c) => /:(set-|lock|clear-|my-sites-|install|live-|auto|chat|text|forget|marks|warnings|motion|type|scan-with|defense-restore|command-put|wallet|ransom-forget)/.test(c)), []);
+  for (const c of ['quit', 'info', 'quarantine', 'open-logs']) assert.ok(done.includes(`sentinel:${c}`), c);
+  known = true; done.length = 0;
+  for (const c of channels) await asked[c]({});
+  assert.equal(done.length, channels.length);
+  // What does not come from a page (the tray, the island, a card) asks the parent lock.
+  known = false;
+  const lock = require('../desktop/src/parentlock').create(store);
+  assert.throws(() => lock.guard('live checks off', true), { message: BUSY });
+  lock.guard('live checks on', false);
+  known = true;
+  lock.guard('live checks off', true);
+  // The tray offers nothing that changes a setting.
+  known = false;
+  let menu = null; let quit = 0;
+  const { refreshTray } = piece('function refreshTray() {', '\n/**', { tray: { setContextMenu: (m) => { menu = m; } }, store, Menu: { buildFromTemplate: (m) => m }, downloads: { status: () => ({}) }, watch: { status: () => ({}) }, updater: { status: () => ({}) }, showTrayGlance: () => {}, showWindow: () => {}, shell: {}, server: {}, app: { quit: () => quit++ }, quitting: false }, 'refreshTray');
+  refreshTray();
+  assert.deepEqual(menu.map((m) => m.label || '-'), ['Open Sentinel', BUSY, 'Open log folder', '-', 'Quit Sentinel']);
+  menu.at(-1).click();
+  assert.equal(quit, 1);
+});
+
+test('what Sentinel does by itself with the settings at a start waits until they were read', () => {
+  const src = main();
+  let known = false; const later = []; const done = [];
+  const store = { known: () => known, whenRead: (f) => (known ? f() : later.push(f)), get: (k, d) => (known ? false : d) };
+  const line = (name) => { const at = src.indexOf(`  step('${name}'`); return src.slice(at, src.indexOf('\n', at)); };
+  new Function('step', 'store', 'app', 'setOpenAtLogin', 'setScanMenu', [line('login item'), line('right-click menu')].join('\n'))((n, f) => f(), store, { isPackaged: true }, (v) => done.push(['login', v]), (v) => done.push(['menu', v]));
+  assert.deepEqual(done, []);
+  const { mySitesOn } = piece('const mySitesOn', '\n', { store }, 'mySitesOn');
+  assert.equal(mySitesOn(), false);
+  assert.equal(src.split("store.get('mySites', true)").length, 2, 'asked in one place');
+  assert.match(src, /step\('updater', \(\) => store\.whenRead\(\(\) => updater\.init\(/);
+  assert.match(src, /store\.whenRead\(\(\) => checkHeartbeat\(\)/);
+  known = true; later.forEach((f) => f());
+  assert.deepEqual(done, [['login', false], ['menu', false]]);
+});
+
+test('opened again while the start still waits for the settings: one window and one start of the scanner, afterwards', () => {
+  const src = main();
+  const ears = {}; const did = [];
+  const a = src.indexOf("  app.on('second-instance'"); const b = src.indexOf("const APP_ID", a);
+  const after = src.slice(src.indexOf('\n  started = true;'), src.indexOf("  step('tray'"));
+  const go = new Function('app', 'askedToScan', 'showWindow', 'boot', 'step', `let ORIGIN = null; let booting = false; {\n${src.slice(a, b)}\nreturn () => { booting = true;\n${after}\n}; `)(
+    { on: (e, f) => { ears[e] = f; } }, (argv) => argv[1], (r) => did.push(['window', r]), () => did.push(['boot']), (n, f) => f());
+  ears['second-instance']({}, ['x', '/app/scan']);
+  assert.deepEqual(did, []);
+  go();
+  assert.deepEqual(did, [['window', '/app/scan']]);
+  ears['second-instance']({}, ['x', '/app']);
+  assert.deepEqual(did.slice(1), [['window', '/app']]);
 });
 
 test('ended while the settings are still held: the file is as it was', (t) => {

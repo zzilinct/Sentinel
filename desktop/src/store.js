@@ -7,59 +7,58 @@ let disk = null;
 let data = {};
 let crypto = null;
 
-let early = new Set();       // what was changed before the file could be read
-let aside = {};              // the account in a file that could only be read late: in the file, not in use until a restart
+// Until the file has been read nothing is changed and nothing is carried over: what the app notes meanwhile is only for
+// itself and is forgotten then. The account it made up to go on with stays in use until a restart, without being saved:
+// the scanner runs with that secret by then, would refuse the account in the file, and the app would forget it.
+let borrowed = {};
+let late = false;
 const ACCOUNT = /^(secret:|pairedUserId$)/;
+const mine = (key) => !disk.known() || (late && ACCOUNT.test(key));
+const BUSY = 'Another program is keeping your settings busy. Please try again in a moment.';
 
-/** `tell`: 'damaged' when the settings start anew, 'late' when they came only after the app had gone on without them. */
-function init(dir, safeStorage, log, tell = () => {}) {
+/**
+ * `tell`: 'damaged' when the settings start anew, 'missed' when the last change could not be read, 'held' when the app
+ * has to go on without them, and 'late' when they came after that.
+ */
+function init(dir, safeStorage, log, tell = () => {}, patience) {
   if (disk) disk.close();
-  data = {}; early = new Set(); aside = {};
+  data = {}; borrowed = {}; late = false;
   crypto = safeStorage;
-  disk = keepFile(path.join(dir, 'settings.json'), () => JSON.stringify({ ...data, ...aside }, null, 2), { log, whole: (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v) });
-  disk.read((value, late) => {
-    const mine = data;
-    data = { ...value };
-    for (const key of early) if (!(/^parentLock/.test(key) && data.parentLock)) { if (key in mine) data[key] = mine[key]; else delete data[key]; }
-    early.clear();
-    if (!late || !value) return;
-    // The scanner runs with a made-up secret by now: it would refuse the account in the file, and the app would forget it.
-    for (const key of new Set([...Object.keys(value), ...Object.keys(mine)])) if (ACCOUNT.test(key)) {
-      if (key in value) aside[key] = value[key];
-      if (key in mine) data[key] = mine[key]; else delete data[key];
-    }
-    tell('late');
-  }, () => tell('damaged'));
+  disk = keepFile(path.join(dir, 'settings.json'), () => JSON.stringify(data, null, 2), { log, patience, whole: (v) => Boolean(v) && typeof v === 'object' && !Array.isArray(v) });
+  disk.read((value, wasLate) => {
+    data = value || {};
+    late = wasLate;
+    if (late) tell('late');
+  }, tell);
 }
-/** A change of this setting: see `early` and `aside`. */
-function changed(key) { if (!disk.known()) early.add(key); delete aside[key]; }
 
 function get(key, fallback) {
-  return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : fallback;
+  const from = mine(key) ? borrowed : data;
+  return Object.prototype.hasOwnProperty.call(from, key) ? from[key] : fallback;
+}
+function put(key, value, later) {
+  const to = mine(key) ? borrowed : data;
+  if (value === undefined) delete to[key]; else to[key] = value;
+  if (to === borrowed) return;
+  if (later) disk.later(); else disk.now();
 }
 
 /**
  * On the disk when this returns, so that a switch, a PIN or a consent is still as it was left after a crash. `later`: for
  * what may be lost then, such as which notice was said; it waits for nothing.
  */
-function set(key, value, { later = false } = {}) {
-  if (value === undefined) delete data[key]; else data[key] = value;
-  changed(key);
-  if (later) disk.later(); else disk.now();
-}
+function set(key, value, { later = false } = {}) { put(key, value, later); }
 
 function setSecret(key, value) {
-  if (value == null) { delete data[`secret:${key}`]; changed(`secret:${key}`); disk.now(); return; }
+  if (value == null) { put(`secret:${key}`, undefined); return; }
   if (!crypto.isEncryptionAvailable()) throw new Error('Secure storage is not available on this system');
-  data[`secret:${key}`] = crypto.encryptString(value).toString('base64');
-  changed(`secret:${key}`);
-  disk.now();
+  put(`secret:${key}`, crypto.encryptString(value).toString('base64'));
 }
 
 function getSecret(key) {
-  const blob = data[`secret:${key}`];
+  const blob = get(`secret:${key}`);
   if (!blob) return null;
   try { return crypto.decryptString(Buffer.from(blob, 'base64')); } catch { return null; }
 }
 
-module.exports = { init, known: () => disk.known(), ready: (ms) => disk.ready(ms), get, set, setSecret, getSecret };
+module.exports = { init, known: () => disk.known(), ready: () => disk.ready(), whenRead: (f) => disk.whenRead(f), BUSY, get, set, setSecret, getSecret };
