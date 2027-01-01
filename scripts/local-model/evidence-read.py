@@ -25,7 +25,7 @@ else:
     for d, _, fs in os.walk(root):
         for f in fs:
             if not f.endswith(('.eml', '.txt')): continue
-            b = open(os.path.join(d, f), 'rb').read(); k = hashlib.sha256(b).hexdigest()[:16]
+            b = open(os.path.join(d, f), 'rb').read(); k = hashlib.sha256(b).hexdigest()[:16]; k = k if k in want else f
             if k not in want or k in got: continue
             m = email.message_from_bytes(b); parts = {'html': [], 'plain': []}
             for p in m.walk():

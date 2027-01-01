@@ -35,7 +35,7 @@ jobs:
   compare:
     if: contains(fromJSON('["compare", "domains", "fresh-seal", "fresh", "names", "recent-seal", "recent", "subject", "domains2", "longer", "evidence-survey", "evidence"]'), inputs.stage)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 58
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -50,6 +50,9 @@ jobs:
           path: pool
           key: honest-pool-${{ hashFiles('scripts/local-model/honest-pool.py', 'scripts/local-model/honest-sources.sh') }}
           fail-on-cache-miss: true
+      - if: inputs.stage == 'evidence'
+        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with: { path: site-ages, key: site-ages-none, restore-keys: site-ages- }
       - shell: bash
         run: |
           python3 -I scripts/local-model/honest-pick.py pool/pool.jsonl pool/picked.jsonl scripts/local-model/honest-dropped.txt | grep -v ^PICK
@@ -59,20 +62,27 @@ jobs:
           if [ '${{ inputs.stage }}' = domains2 ]; then node scripts/local-model/domains2.js new 2>&1 | grep -v '^  '; exit; fi
           if [ '${{ inputs.stage }}' = longer ]; then node scripts/local-model/longer.js new ${{ inputs.extra }}; exit; fi
           rm -f pool/fresh.jsonl
-          if [[ '${{ inputs.stage }}' = fresh* || '${{ inputs.stage }}' = compare || '${{ inputs.stage }}' = names || '${{ inputs.stage }}' = recent* || '${{ inputs.stage }}' = subject ]]; then
+          if [[ '${{ inputs.stage }}' = fresh* || '${{ inputs.stage }}' = evidence || '${{ inputs.stage }}' = compare || '${{ inputs.stage }}' = names || '${{ inputs.stage }}' = recent* || '${{ inputs.stage }}' = subject ]]; then
             python3 -I scripts/local-model/honest-pick.py pool/pool.jsonl pool/again.jsonl scripts/local-model/honest-dropped.txt scripts/local-model/honest-seen.txt pool/fresh.jsonl | grep ^FRESH
             sha256sum pool/fresh.jsonl
             if [ '${{ inputs.stage }}' = fresh-seal ]; then exit; fi
             echo "$(cat scripts/local-model/honest-fresh-seal.txt)  pool/fresh.jsonl" | sha256sum -c -
           fi
           rm -f pool/recent.jsonl pool/handed.jsonl
-          if [[ '${{ inputs.stage }}' = recent* || '${{ inputs.stage }}' = subject || '${{ inputs.stage }}' = compare ]]; then
+          if [[ '${{ inputs.stage }}' = recent* || '${{ inputs.stage }}' = evidence || '${{ inputs.stage }}' = subject || '${{ inputs.stage }}' = compare ]]; then
             python3 -I scripts/local-model/recent.py "$RUNNER_TEMP/recent" honest pool/recent.jsonl; sha256sum pool/recent.jsonl
             if [ '${{ inputs.stage }}' = recent-seal ]; then exit; fi
             echo "$(cat scripts/local-model/honest-recent-seal.txt)  pool/recent.jsonl" | sha256sum -c -
           fi
           python3 -I scripts/local-model/recent.py "$RUNNER_TEMP/recent" scam pool/handed.jsonl
           cp old/scripts/evaluate-emails.json scripts/local-model/repo-emails.json
+          if [ '${{ inputs.stage }}' = evidence ]; then
+            sudo apt-get install -y -q whois > /dev/null
+            bash scripts/local-model/honest-sources.sh "$RUNNER_TEMP/src"
+            python3 -I scripts/local-model/evidence-read.py raw "$RUNNER_TEMP/src" pool/picked.jsonl pool/fresh.jsonl $RUNNER_TEMP/raw1.jsonl
+            python3 -I scripts/local-model/evidence-read.py raw "$RUNNER_TEMP/recent" pool/recent.jsonl pool/handed.jsonl $RUNNER_TEMP/raw2.jsonl
+            node scripts/local-model/evidence.js new $RUNNER_TEMP/raw1.jsonl $RUNNER_TEMP/raw2.jsonl; cp $RUNNER_TEMP/evidence.json pool-evidence.json; exit
+          fi
           if [ '${{ inputs.stage }}' = names ]; then node scripts/local-model/names.js new ${{ inputs.extra }}; exit; fi
           if [ '${{ inputs.stage }}' = subject ]; then
             cp -r old varied; node scripts/local-model/subject.js --copy varied
@@ -81,6 +91,12 @@ jobs:
           fi
           for r in old new; do git -C $r log --oneline -1; node scripts/local-model/marks.js $r $RUNNER_TEMP/$r.json; done
           node scripts/local-model/marks.js --diff $RUNNER_TEMP/old.json $RUNNER_TEMP/new.json
+      - if: inputs.stage == 'evidence' && always()
+        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+        with: { path: site-ages, key: "site-ages-${{ github.run_id }}" }
+      - if: inputs.stage == 'evidence'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: evidence, path: pool-evidence.json, retention-days: 30 }
   model:
     if: "!contains(fromJSON('[\"survey\", \"compare\", \"domains\", \"fresh-seal\", \"fresh\", \"names\", \"recent-seal\", \"recent\", \"subject\", \"domains2\", \"longer\", \"evidence-survey\", \"evidence\"]'), inputs.stage)"
     runs-on: ubuntu-latest
