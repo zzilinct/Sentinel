@@ -1160,10 +1160,18 @@ test('the page follower lines up a scrolled band of text, and ignores a page tha
   } finally { fs.rmSync(file, { force: true }); }
 });
 
+test('the helper that watches the front window, the clipboard and for ransomware still fits on a command line', () => {
+  // Nothing in it differs between computers: powershell.exe is asked for by name, and the programs are all those there are.
+  const { PROCESS_NAMES } = require('../desktop/src/remoteguard.js');
+  const args = require('../desktop/src/browsers.js')._test.helperArgs(PROCESS_NAMES);
+  for (const n of PROCESS_NAMES) assert.ok(Buffer.from(args[args.length - 1], 'base64').toString('utf16le').includes(`'${n}'`), n);
+  const long = ['powershell.exe', ...args].join(' ').length + 1;   // and the zero at its end
+  assert.ok(long <= 32767 - 300, `${long} characters of 32767: no helper starts past that`);
+});
+
 test('the running-browsers helper answers without starting a process each time, and ends when Sentinel does', { skip: process.platform !== 'win32' }, async (t) => {
   const browsers = require('../desktop/src/browsers.js');
-  const script = browsers._test.WATCH_SCRIPT.replace('__NAMES__', "'notepad','chrome'");
-  const child = require('child_process').spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+  const child = require('child_process').spawn('powershell.exe', browsers._test.helperArgs(['notepad']), { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
   // A failed check must not leave it running: the test file would never end.
   t.after(() => { try { child.kill(); } catch { /* gone */ } });
   // The running browsers, and the window in front as Windows tells it, in either order.
