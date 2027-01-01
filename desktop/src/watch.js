@@ -75,6 +75,17 @@ public static class SW {
   // performance counter), in milliseconds. TickCount steps 16 ms at a time, a whole frame.
   public static string Now() { return (System.Diagnostics.Stopwatch.GetTimestamp() * 1000.0 / System.Diagnostics.Stopwatch.Frequency).ToString("F1", System.Globalization.CultureInfo.InvariantCulture); }
   public static uint IdleMs() { var i = new LASTINPUTINFO(); i.cbSize = (uint)Marshal.SizeOf(i); GetLastInputInfo(ref i); return (uint)Environment.TickCount - i.dwTime; }
+  // When a button or key was last pressed (TickCount), once for each press; 0 when it was only the pointer or the wheel, or nothing.
+  // Told by the clock of the last input alone, with the pointer where it was: which key it was is never asked.
+  static uint inputAt; static PT inputP; static int inputWheel;
+  public static int Pressed() {
+    var i = new LASTINPUTINFO(); i.cbSize = (uint)Marshal.SizeOf(i); GetLastInputInfo(ref i);
+    if (i.dwTime == inputAt) return 0;
+    PT p; GetPhysicalCursorPos(out p); int w = Wheel.LastWheel;
+    bool first = inputAt == 0, same = p.X == inputP.X && p.Y == inputP.Y && w == inputWheel;
+    inputAt = i.dwTime; inputP = p; inputWheel = w;
+    return first || !same ? 0 : (int)i.dwTime;
+  }
   public static string Title(IntPtr h) { var s = new StringBuilder(512); GetWindowText(h, s, 512); return s.ToString(); }
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
@@ -880,7 +891,7 @@ $lastPid = 0; $lastProc = $null; $cachedDoc = $null; $cachedFor = [IntPtr]::Zero
 $forceRead = $true; $readAt = 0; $lastCount = 0
 # The overlay's window (sent by the app once it exists) and the browser it belongs over.
 $overlayH = [IntPtr]::Zero; $browserH = [IntPtr]::Zero; $browserPid = 0
-$lastFocus = ''; $recheckAt = 0; $lastMoveAt = 0
+$lastFocus = ''; $recheckAt = 0; $lastMoveAt = 0; $pressDue = 0; $pressRead = 0; $unasked = @{}
 # Quiet: nobody has touched the mouse or keyboard for 10 s, and the page has not moved or changed in that time. Then
 # nothing a person does can be missed, and the page is looked at far less often. Any input ends it at once.
 # On one runner (run 44394136089), a still DuckDuckGo results page cost this reader 4.6-6.1% of one core and Edge
@@ -915,6 +926,26 @@ function Within($el, $part) {
   if (-not $o -or -not $b -or $b.Top -lt $o.Top - 2 -or $b.Bottom -gt $o.Bottom + 2) { return $false }
   for ($i = 0; $el -and $i -lt 8; $i++) { if ([System.Windows.Automation.Automation]::Compare($el, $part)) { return $true }; $el = $walker.GetParent($el) }
   return $false
+}
+# What lies over a link, or nothing. When the read's time for these questions is used up, the link keeps its last answer, and the
+# next read asks it first (First): it was always the last link of the page that got none, and its mark stood on an open panel.
+function Over($l, $b, $u) {
+  $k = "$([int]$b.X),$([int]$b.Y)"
+  if ($early.ContainsKey($k)) { return $early[$k] }
+  if ($sw.ElapsedMilliseconds -lt $hitBudget) { if (Covered $l $b) { return $coverHit } return '' }
+  $script:unasked[$k] = 1
+  return [string]$hidden[$u]
+}
+function First($found) {
+  $late = $script:unasked; $script:unasked = @{}; $script:early = @{}
+  if (-not $late.Count) { return }
+  foreach ($l in $found) {
+    if ($sw.ElapsedMilliseconds -ge $hitBudget) { return }
+    $b = $l.GetCachedPropertyValue($A::BoundingRectangleProperty)
+    if ([double]::IsInfinity($b.Width) -or $l.GetCachedPropertyValue($A::IsOffscreenProperty)) { continue }
+    $k = "$([int]$b.X),$([int]$b.Y)"
+    if ($late[$k]) { $early[$k] = $(if (Covered $l $b) { $coverHit } else { '' }) }
+  }
 }
 function Covered($el, $b, $again) {
   # The page must be where it was read: if the link has moved since (the page was still scrolling), what is at its
@@ -1365,6 +1396,11 @@ while ($true) {
     $sinceMove = [Environment]::TickCount - $lastMoveAt
     $wait = if ([Environment]::TickCount -lt $stillAt) { 8 } elseif ($sinceMove -lt 1500) { 15 } elseif ($sinceMove -lt 10000) { 40 } elseif ($quiet) { 250 } else { 90 }
     if ($pendingLine.Wait($wait)) { $gotCmd = $true; break }
+    # A menu is opened by a press. Beside the strip the page is followed by, nothing tells of it, and it waited for the next regular
+    # read with a mark on top of it, up to 2.9 s (run 53100796244). So a press asks for a read of its own, once a second at most.
+    $press = [SW]::Pressed()
+    if ($press -and $url -match $search) { $pressDue = [Math]::Max($press + 300, $pressRead + 1000) }
+    if ($pressDue) { $until = [Math]::Min($until, $pressDue) }
     # A touch of the mouse or keyboard ends the quiet at once: the usual pace from here, and the page's address within
     # 300 ms. Not a full read at once: the touch may be a scroll starting, and until 1.23.1 that read put marks on the
     # wrong emails, two and a half rows off.
@@ -1611,6 +1647,8 @@ while ($true) {
   try { $fe = $A::FocusedElement; if ($fe) { $focusKey = ($fe.GetRuntimeId() -join '.') } } catch { $focusKey = '' }
   if ($focusKey -ne $lastFocus) { $lastFocus = $focusKey; $forceRead = $true; $recheckAt = $tick + 450 }
   if ($recheckAt -and $tick -ge $recheckAt) { $recheckAt = 0; $forceRead = $true }
+  # The press scrolled the page: it is read when it has settled, as ever.
+  if ($pressDue -and $tick -ge $pressDue) { $pressDue = 0; if (Resting) { $pressRead = $tick; $forceRead = $true } }
   # The page's pixels say it moved and its links never did (a repaint that looked like a scroll: a theme change, rows
   # that look alike): read now, and if nothing moved, say where the links really are, or the marks stay where the
   # pixels sent them (seen in live-e2e: two rows below their messages after a theme change).
@@ -1687,6 +1725,7 @@ while ($true) {
     # Where the results show from. While the page moves, only the pixels are asked; they cost nothing.
     $top = if ($still -or -not $banded) { BarBottom } else { [Math]::Max([int]$r.Top, [Glide]::Top) }
     [Glide]::Mark(6)
+    if ($still -and $found) { First $found }
     if ($found) {
       foreach ($l in $found) {
         if ($l.GetCachedPropertyValue($A::IsOffscreenProperty)) { [void]$off.Add($l); continue }
@@ -1703,7 +1742,7 @@ while ($true) {
         # A covered link still says which result its neighbours belong to; the app leaves that result without a mark.
         if (-not $still) { if ($hidden[$u]) { $covered++; $item.c = 1; $item.by = $hidden[$u] } }
         # Under the bar it is not covered by a menu: it slides out again, and its mark with it.
-        elseif ($b.Bottom - 12 -gt $top -and $sw.ElapsedMilliseconds -lt $hitBudget -and (Covered $l $b)) { $covered++; $item.c = 1; $item.by = $coverHit; $seenOver[$u] = $coverHit }
+        elseif ($b.Bottom - 12 -gt $top -and ($by = Over $l $b $u)) { $covered++; $item.c = 1; $item.by = $by; $seenOver[$u] = $by }
         if (-not $item.c) { [void]$cand.Add(@{ el = $l; x = $item.x; y = $item.y; w = $item.w; n = $n }) }
         # Google's own redirect (/goto?url=...) hides where a result leads. The address it shows under the result's
         # title is part of the link's name, so the name goes along for those links only.
@@ -1793,6 +1832,8 @@ while ($true) {
         try { [Glide]::Region($bx, $by, [int][Math]::Min($strip, $r.Right - $bx), [int]($r.Bottom - $by)) } catch { }
       }
     } else { SameAgain }
+    # Something changed and not every link was asked: the rest are asked now. Nothing changed: at the next regular read.
+    if ($still -and $unasked.Count -and $changedAt -eq $tick) { $forceRead = $true }
     # A heavy page must not make the reader spin: rest at least twice as long as the read took.
     if ($sw.ElapsedMilliseconds * 2 -gt $pause) { $pause = [int][Math]::Min(3000, $sw.ElapsedMilliseconds * 2) }
     # A light page is read more often, so marks arrive sooner and keep up with scrolling.
