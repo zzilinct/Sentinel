@@ -10,7 +10,8 @@ const { EventEmitter } = require('events');
 const Module = require('module');
 
 // Real file reads (the hash) take a few turns of the event loop.
-async function until(f) { for (let i = 0; i < 2000 && !f(); i++) await new Promise((r) => setImmediate(r)); }
+// By the clock, not by a number of rounds: a slow disk needs more of them.
+async function until(f) { const end = Date.now() + 10000; while (!f() && Date.now() < end) await new Promise((r) => setImmediate(r)); }
 
 function setup(version, refuse = null) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-rb-'));
