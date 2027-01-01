@@ -581,7 +581,9 @@ test('defense: Run keys, Startup shortcuts and scheduled tasks are changed only 
   assert.equal(sets.length, 2, sets.join('\n'));
   assert.ok(sets.every((l) => /const item = \{ path: entry\.path|respond\(\{ path: target/.test(l)), sets.join('\n'));
   const removers = src.split('\n').filter((l) => /removePersistence\(/.test(l) && !/async function/.test(l));
-  assert.deepEqual(removers.map((l) => l.trim()), ['const actions = await removePersistence(entry.path);'], 'only act() removes what starts a blocked file');
+  const acts = src.slice(src.indexOf('async function actOn('), src.indexOf('function stopProgram('));
+  assert.equal(removers.length, 2, removers.join('\n'));
+  assert.ok(removers.every((l) => acts.includes(l) && l.includes('await removePersistence(entry.path)')), 'only act() removes what starts a file');
   // Nothing else in the desktop app writes to the Run keys or scheduled tasks.
   for (const f of fs.readdirSync(path.join(ROOT, 'desktop', 'src')).filter((n) => n.endsWith('.js') && n !== 'defense.js')) {
     const s = read(`desktop/src/${f}`);

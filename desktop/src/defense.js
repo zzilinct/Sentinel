@@ -1095,7 +1095,15 @@ async function actOn(entry) {
   const item = { path: entry.path, name: entry.name, sha256: entry.sha256, badge: entry.badge, label: entry.label, entryId: entry.id, chosen: true };
   // Shared as any other response is, so that a start of the program in the meantime is ended too.
   const other = stops.get(item.path.toLowerCase());
-  if (other && other.going) { const done = await endAndJoin(item, stat, other); return { ok: true, quarantined: Boolean(done.quarantined) }; }
+  if (other && other.going) {
+    const done = await endAndJoin(item, stat, other);
+    // That response left what starts it with Windows alone: only the person can ask for that, and did.
+    const cleared = (await removePersistence(entry.path)).filter((a) => !done.actions.some((b) => b.detail === a.detail));
+    // One line to put all of it back from.
+    if (done.quarantined && done.entryId !== entry.id) amend(done.entryId, { quarantined: null });
+    amend(entry.id, { kind: 'threat', actions: [{ did: 'quarantined at your request' }, ...done.actions, ...cleared], quarantined: done.quarantined || null });
+    return { ok: true, quarantined: Boolean(done.quarantined) };
+  }
   let actions;
   await share(item, stat, async (more, seenAs) => { actions = withEnded(item, await respond(item, seenAs, more), more); return item; });
   amend(entry.id, { kind: 'threat', actions: [{ did: 'quarantined at your request' }, ...actions], quarantined: item.quarantined || null });

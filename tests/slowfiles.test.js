@@ -355,3 +355,23 @@ test('a file that came to the same place during a response is not taken for the 
   assert.ok(two.quarantined && !fs.existsSync(p.file));
   assert.match(fs.readFileSync(two.quarantined, 'utf8'), /another program/);
 });
+
+test('asked to quarantine a startup program while another guard is at it: what starts it goes too, on one line', started, async (t) => {
+  const box = drives(t);
+  const file = path.join(box.a, 'tool.exe');
+  fs.writeFileSync(file, 'MZ harmless');
+  let runKeys = 0;
+  // Only looked up: no such value is there, and the second look says so.
+  const entry = `HKEY_CURRENT_USER\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\r\n    Sentinel-test-not-there    REG_SZ    "${file}"`;
+  defense._test.configure({ dataDir: path.join(box.dir, 'data'), quarantineDir: box.b, downloads: path.join(box.dir, 'none'), desktop: path.join(box.dir, 'none'), enabled: () => true, api: async () => ({ known: false }), onThreat: () => {},
+    endRunning: async () => ({ found: 0, ended: [], failed: [], left: [], ageMs: 0, ranMs: 0 }), readRunKeys: async () => [runKeys++ ? 'HKEY_CURRENT_USER' : entry] });
+  const id = defense.note({ kind: 'suspect', path: file, name: 'tool.exe', badge: 'orange', label: 'Test', sha256: sha(file), actions: [] });
+  let asked = null;
+  swap(t, fs.promises, 'copyFile', (was) => async (a, b) => { await was(a, b); if (!asked) { asked = defense.act(id); await new Promise((r) => setTimeout(r, 50)); } });
+  const other = await defense.stopAndQuarantine({ path: file, label: 'Test', how: 'what it did' });
+  assert.deepEqual(await asked, { ok: true, quarantined: true });
+  const line = defense.ledger().find((e) => e.id === id);
+  assert.deepEqual([line.kind, line.quarantined, line.actions[0].did], ['threat', other.quarantined, 'quarantined at your request']);
+  assert.equal(line.actions.find((a) => a.undo).undo.name, 'Sentinel-test-not-there');
+  assert.equal(defense.ledger().filter((e) => e.quarantined).length, 1, 'put back from one line');
+});
