@@ -52,7 +52,7 @@ test('call check: every ask on its own says hang up, with a reason', () => {
     assert.equal(r.big, 'Hang up now.');
     assert.equal(r.reason, a.reason);
     if (a.next) { assert.equal(r.next, a.next); continue; }
-    assert.match(r.next, /use another phone or wait 10 minutes/);
+    assert.match(r.next, /Use another phone or wait 10 minutes/);
     assert.match(r.next, /^Say "I will call back" and hang up/, 'words to end the call with');
     assert.match(r.next, /number on your card, a bill or its own site/);
   }
@@ -65,7 +65,7 @@ test('call check: the bank, police, tax office, a company or family calling out 
       assert.equal(r.verdict, 'callback', id);
       assert.equal(r.big, 'Hang up and call back.');
       assert.ok(r.next.includes(WHO.find((w) => w.id === id).call), 'what to do next is for who they claim to be');
-      assert.match(r.next, /and hang up\. Then use another phone or wait 10 minutes/);
+      assert.match(r.next, /and hang up\. Use another phone or wait 10 minutes/);
     }
   }
   assert.equal(judge({ who: 'microsoft' }).verdict, 'hangup', 'tech companies do not call at all');
