@@ -84,10 +84,15 @@ test('an empty field\'s edge stands 3:1 against the page in both themes', () => 
     const [hi, lo] = [luminance(edge), luminance(page)].sort((x, y) => y - x);
     assert.ok((hi + 0.05) / (lo + 0.05) >= 3, `edge ${edge} on ${page}: ${(hi + 0.05) / (lo + 0.05)}`);
   }
+  // The fields' look lives in sentinel.css (every page), the app's link box in app.css (loaded after it).
   const app = read('assets', 'css', 'app.css');
-  const last = app.lastIndexOf('.input, .textarea, .scanbox {');
-  assert.match(app.slice(last, app.indexOf('}', last)), /inset 0 0 0 1px var\(--field-ring\)/);
-  assert.ok(last > app.indexOf('.scanbox, .input, .textarea'), 'no later rule takes the edge off again');
+  for (const [sheet, rule] of [[css, '.input, .textarea {'], [app, '\n.scanbox {']]) {
+    const last = sheet.lastIndexOf(rule);
+    assert.ok(last > 0, rule);
+    assert.match(sheet.slice(last, sheet.indexOf('}', last)), /inset 0 0 0 1px var\(--field-ring\)/);
+  }
+  assert.doesNotMatch(app, /\.(input|textarea)\b[^{}]*\{[^}]*box-shadow/, 'no later rule takes the edge off again');
+  assert.ok(app.lastIndexOf('\n.scanbox {') > app.lastIndexOf('\n.scanbox, '), 'nor off the link box');
 });
 
 test('a blank sign-up shows the password\'s hint, not an error; the error is for a password that was tried', () => {

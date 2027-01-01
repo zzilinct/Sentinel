@@ -6,6 +6,10 @@
 @media (max-width: 999px) { .page-call .nav { position: absolute; } }
 
 .call { display: grid; gap: 28px; overflow-anchor: none; min-height: 100vh; }   /* the footer stays below the fold until callcheck.js fills the form: no shift */
+/* On the website the page keeps that room, not the form, so what follows the form stays near it. */
+.call-page { min-height: calc(100vh + 200px); }
+.call-page .call { min-height: 0; }
+.call-page .call:not(:has(.call__answer)) + .call-page__share { display: none; }
 .call__asks { display: grid; gap: 30px; justify-items: start; min-width: 0; }
 .call__asks > fieldset { width: 100%; }
 .call__group { margin: 0; padding: 0; min-width: 0; border: 0; }
@@ -64,7 +68,9 @@ input:checked + .call__tick { background-color: var(--gold-400); box-shadow: non
 input:checked + .call__tick::after { opacity: 1; transform: scale(1); }
 input:checked + .call__tick--checkbox::after { transform: rotate(40deg) scale(1); }
 
-@media (min-width: 520px) { .call__picks--chips { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); } }
+@media (min-width: 520px) { .call__picks--chips { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  /* Four choices: two by two, never three and one. */
+  .call__picks--chips:has(> :nth-child(4):last-child) { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 /* Two to a row: an odd last choice takes the whole row rather than leaving a hole. */
 @media (max-width: 519px) { .call__pick:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 @media (min-width: 1000px) {
@@ -103,4 +109,5 @@ input:checked + .call__tick--checkbox::after { transform: rotate(40deg) scale(1)
 .num__note[hidden] { display: none; }
 .num__note a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .call-page > .call-page__after { margin-top: -12px; }
+.call-page > .call-page__share { margin: 12px 0 0; font-size: var(--t-text); overflow-wrap: anywhere; }
 .call-page__after a, .page-title:has(+ .call) p a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }

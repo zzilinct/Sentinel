@@ -111,6 +111,31 @@ async function checkNumber() {
     const gave = await ev("({ shown: !document.querySelector('[data-after]').hidden, text: document.querySelector('[data-after]').textContent, guide: Boolean(document.querySelector('[data-after] a[href=\"/recover\"]')), verdict: document.querySelector('[data-number-answer]').dataset.verdict })");
     result('number: "I gave a code, card or password" shows what to do now and the recovery guide, and the verdict stays the same', gave.shown && /Call your bank now/.test(gave.text) && gave.guide && gave.verdict === 'hangup', gave);
 
+    // "Share this page", here and on the call check: the share sheet gets the page's public address and nothing else, with
+    // a number typed and a query in the address bar; where there is no sheet it is copied, and where that fails it is shown.
+    await browser.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, s);
+    for (const [name, fill] of [['number', `(() => { const i = document.querySelector('#num-in'); i.value = ${JSON.stringify(UK_MOBILE)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`], ['call', "document.querySelector('input[name=ask]').click(); true"]]) {
+      await goto(browser, s, `${files.base}/${name}.html?from=someone`, "document.querySelector('[data-call-answer][data-verdict]')");
+      await ev(fill);
+      const press = async (setup) => {
+        await ev(`(() => { window.handed = []; ${setup}; document.querySelector('[data-share] button').scrollIntoView({ block: 'center', behavior: 'instant' }); return true; })()`);
+        await sleep(200);
+        await clickSel(browser, s, '[data-share] button');
+        await sleep(300);
+        return ev("({ handed: window.handed, said: document.querySelector('[data-share] [role=status]').textContent, wide: document.documentElement.scrollWidth - innerWidth })");
+      };
+      const give = (k, f) => `Object.defineProperty(navigator, '${k}', { configurable: true, value: ${f} })`;
+      const sheet = await press(give('share', '(d) => { window.handed.push(d); return Promise.resolve(); }'));
+      const closed = await press(give('share', "() => Promise.reject(new DOMException('closed', 'AbortError'))"));
+      const copied = await press(`${give('share', 'undefined')}; ${give('clipboard', '{ writeText: async (t) => { window.handed.push(t); } }')}`);
+      await shot(browser, s, `${name}-share-copied`);
+      const refused = await press(give('clipboard', "{ writeText: () => Promise.reject(new Error('no')) }"));
+      const home = new RegExp(`^https://[^?#]+/${name}$`);
+      result(`number: "Share this page" on /${name} hands over the page's public address and nothing typed, or copies it and says so, or shows it`,
+        sheet.handed.length === 1 && Object.keys(sheet.handed[0]).join() === 'url' && home.test(sheet.handed[0].url) && sheet.said === '' && closed.said === ''
+        && copied.handed.length === 1 && home.test(copied.handed[0]) && copied.said === 'Address copied.' && home.test(refused.said) && [sheet, copied, refused].every((m) => m.wide <= 1), { sheet, closed, copied, refused });
+    }
+
     // 1.22.5: the page is reached from the home page in one click, from its "Help for the moments that go wrong" section.
     // The static build writes /number as number.html, so links are matched by "number" in their address.
     await browser.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }, s);

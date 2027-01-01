@@ -81,7 +81,9 @@
       const show = () => payNote(msg.text.slice(0, 300));
       if (document.body) show();
       else document.addEventListener('DOMContentLoaded', show, { once: true });
-      return;
+      // Still here after a few seconds: told, and the worker leaves this site alone for the visit.
+      setTimeout(() => sendResponse({ told: true }), 3000);
+      return true;
     }
     if (sender.id === ext.runtime.id && msg && msg.type === 'sentinel:warn' && msg.said && typeof msg.said.title === 'string') {
       if (document.documentElement) warn(msg);

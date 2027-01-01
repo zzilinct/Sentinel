@@ -1,80 +1,49 @@
-<!-- Generated from changelog/1.25.0.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.25.0">
+<!-- Generated from changelog/1.25.1.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.25.1">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.25.0 Argus</h2>
-    <p class="relnote__lead">Unknown numbers, scam texts and a stronger add-on.</p>
+    <h2 id="relnote-title">New in Sentinel 1.25.1 Argus</h2>
+    <p class="relnote__lead">Warnings that go on, and fewer false ones.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
       <div class="relnote__groups">
         <section>
-          <h3>Windows app</h3>
+          <h3>Live scanning</h3>
           <ul>
-            <li>The app opens on one button, Start scanning. It works without an account, and the account is offered below it.</li>
-            <li>A forgotten password can be found from the sign-in form. Where Sentinel cannot send email yet, the page says so and lists what you can do.</li>
-            <li>Warnings use everyday words and say what to do first. A harmful file you checked with a right-click can go to the Recycle Bin from the same card.</li>
-            <li>History shows the site's name first.</li>
+            <li>When the week's live scanning time is used up, sites on Sentinel's lists of known dangers still bring a warning. Before, every warning from live scanning stopped.</li>
+            <li>Sentinel tells you once when the time is used up: what still works, what is paused and when it starts again. It starts by itself, also after sleep or a changed clock.</li>
+            <li>No live time is used while the computer is locked, nobody has touched it for a minute, or another program is in front.</li>
           </ul>
         </section>
         <section>
-          <h3>Calls and numbers</h3>
+          <h3>Email</h3>
           <ul>
-            <li>The call check asks what the caller wants first, and one tap is enough for an answer. It knows more requests: cash or gold, sharing your screen, what to tell your bank, paying first, dialing a code.</li>
-            <li>If you called a number you found online, Sentinel tells you to hang up and call back another way.</li>
-            <li>Most answers that say to hang up begin with a short sentence to say aloud.</li>
-            <li>The number check has an answer for a call that showed your bank's own number: a caller can copy any number exactly.</li>
-            <li>Numbers starting with +1 that Sentinel cannot place are called North American, not American.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Texts</h3>
-          <ul>
-            <li>The text check catches more scams. Of 6,240 scam texts that people reported, it marks 24.9%, up from 9.9%, by the words and the sender alone. Of 7,523 honest texts it marks 21, down from 24. Most of the dated scams are from 2017 to 2023, so this says little about the newest wording.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Websites</h3>
-          <ul>
-            <li>Two new signs for scam sites that are on no list yet: names made in bulk, and in delicate scanning very new sites that cannot receive email and came through a seller many scam sites use. By rules alone, with every list left out, fast scanning marked 192 of 1,280 such sites, up from 74. Fake shops are still mostly missed that way.</li>
-            <li>A page is no longer marked only because it has the same words as a known scam page: scam pages copy honest ones.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Files</h3>
-          <ul>
-            <li>Fewer honest files are marked: macro workbooks, portable tools, game mods, and documents zipped on a Mac.</li>
-            <li>A program dressed up as a document gets a stronger warning, also when spaces hide its real ending.</li>
-            <li>The warning about a download says what was found in everyday words, and not to open the file.</li>
+            <li>When a sender Sentinel does not know sends you only to a page anyone can make, or to a short link, the opened email gets a yellow mark that says why and what to do.</li>
           </ul>
         </section>
         <section>
           <h3>Antivirus</h3>
           <ul>
-            <li>Programs that start with Windows are checked for every user name, also names with letters such as é or ł.</li>
-            <li>Sentinel asks about a remote-control program that starts minutes after a download with another name. It knows ten more of them.</li>
-            <li>The ransomware card waits a moment for the full count of changed files while the program is already paused.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Accounts and your data</h3>
-          <ul>
-            <li>Changing your password signs out every device and ends older reset links.</li>
-            <li>Backup copies on your computer are deleted after 7 days, also when you open the app rarely.</li>
+            <li>The check of programs as they start covers more places.</li>
+            <li>Internet shortcut files are checked, and Sentinel tells you when one opens a program on another computer.</li>
+            <li>The remote-control shield notices when someone may have connected through more programs, RustDesk and UltraViewer among them.</li>
+            <li>A startup program you put back is no longer read again and again.</li>
+            <li>Fewer honest programs are marked for speaking of keystrokes.</li>
           </ul>
         </section>
         <section>
           <h3>Browser add-on</h3>
           <ul>
-            <li>Version 1.7.0. When the week's live time is used up, it still warns about listed scam sites and copies of well-known brands, on your device only.</li>
-            <li>The warning over a page comes back when the page removes or covers it, and a dangerous page that refuses to close is left.</li>
-            <li>The connect page says whether the add-on is on, paused or off.</li>
+            <li>Version 1.7.1. Before you pay is no longer said again on every page of a new shop's checkout.</li>
           </ul>
         </section>
         <section>
           <h3>Website</h3>
           <ul>
-            <li>The recovery guide puts stopping contact, calling your bank and reporting under "Right now", and covers cash, gold and crypto machines.</li>
-            <li>Links that led nowhere are gone, and the home and download pages say more exactly what each plan does.</li>
+            <li>In the colours section, no drawing lies over the mask any more.</li>
+            <li>Check a phone number and Is this call a scam? have a Share this page button. It sends only the page's address.</li>
+            <li>The phone number field looks like the rest of the site, and its choices stand two by two.</li>
+            <li>The plans say what happens when the live time of a week is used up.</li>
           </ul>
         </section>
       </div>

@@ -204,7 +204,8 @@ test('before you pay: the scanner decides, the guard shows a quiet corner note w
   const bg = strip(fs.readFileSync(path.join(SRC, 'background.js'), 'utf8'));
   const guard = strip(fs.readFileSync(path.join(SRC, 'content', 'guard.js'), 'utf8'));
   assert.match(bg, /verdict = data\.pay \? \{ \.\.\.data\.verdict, pay: data\.pay \} : data\.verdict/, 'kept with the cached verdict');
-  assert.match(bg, /type: 'sentinel:pay', text: String\(verdict\.pay\.text\)/);
+  assert.match(bg, /payNote\(details\.tabId, details\.url, String\(verdict\.pay\.text\)\)/);
+  assert.match(guard, /setTimeout\(\(\) => sendResponse\(\{ told: true \}\), 3000\);\s+return true;/, 'told once it has stood there');
   assert.match(guard, /msg\.type === 'sentinel:pay' && typeof msg\.text === 'string'/);
   assert.match(guard, /small: true,[\s\S]{0,80}title: 'Before you pay',[\s\S]{0,20}lead: text/, 'a corner note (alarm.js escapes lead), never a block');
 });

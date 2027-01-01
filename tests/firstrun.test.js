@@ -24,7 +24,7 @@ test('compact spacing never takes a control under 36px, and comfortable is the o
   const css = read('web/assets/css/sentinel.css');
   assert.match(css, /:root\[data-density="compact"\] \{ --ds: \.86; \}/);
   assert.match(css, /\.btn \{[^}]*height: max\(calc\(var\(--h\) \* var\(--ds\) \* var\(--ts\)\), min\(var\(--h\), 36px\)\);/);
-  const app = read('web/assets/css/app.css');
+  const app = css + read('web/assets/css/app.css');
   for (const rule of ['.input', '.seg__btn', '.segmented button']) {
     const body = new RegExp(`${rule.replace(/[.]/g, '\\.')} \\{[^}]*height: max\\(calc\\((\\d+)px \\* var\\(--ds\\) \\* var\\(--ts\\)\\), (\\d+)px\\)`).exec(app);
     assert.ok(body, `${rule} does not follow spacing`);

@@ -194,11 +194,12 @@ const LOOK = `(async (p) => {
   }
   // Room around the mask: of the points the mask covers, the share with a picture drawn there too (behind or in front),
   // hit-tested on the pictures' painted shapes (their layers take the pointer only for this).
-  let covered = null;
+  let covered = null, over = 0;
   const cv = st.querySelector('canvas');
   if (cv && m.drawn) {
     const decos = [...f.querySelectorAll('.flip__deco')];
     decos.forEach((e) => { e.style.pointerEvents = 'auto'; });
+    cv.style.pointerEvents = 'auto';
     const W = cv.width, H = cv.height, d = cv.getContext('2d').getImageData(0, 0, W, H).data, cr = cv.getBoundingClientRect();
     const step = Math.max(4, Math.round(W / 180));
     let all = 0, hit = 0;
@@ -206,12 +207,15 @@ const LOOK = `(async (p) => {
       if (d[(y * W + x) * 4 + 3] < 128) continue;
       all++;
       const at = document.elementsFromPoint(cr.left + (x / W) * cr.width, cr.top + (y / H) * cr.height);
-      if (at.some((e) => { const s = e.closest('.flip__set'); return s && s !== e && e.tagName.toLowerCase() !== 'svg' && Number(getComputedStyle(s).opacity) > 0.5; })) hit++;
+      const k = at.findIndex((e) => { const s = e.closest('.flip__set'); return s && s !== e && e.tagName.toLowerCase() !== 'svg' && Number(getComputedStyle(s).opacity) > 0.5; });
+      if (k >= 0) hit++;
+      if (k >= 0 && k < at.indexOf(cv)) over++;   // above the mask's canvas: it lies over the mask
     }
     decos.forEach((e) => { e.style.pointerEvents = ''; });
+    cv.style.pointerEvents = '';
     covered = all ? hit / all : null;
   }
-  return Object.assign(m, { art, covered, navBottom: nr ? nr.bottom : 0, vh: innerHeight, bg: getComputedStyle(stick).backgroundColor, sets: [...new Set(sets)].join(), status: on && on.dataset.status, words: on && on.querySelector('.flip__say').textContent, calm: f.classList.contains('is-calm'), vw: innerWidth });
+  return Object.assign(m, { art, covered, over, navBottom: nr ? nr.bottom : 0, vh: innerHeight, bg: getComputedStyle(stick).backgroundColor, sets: [...new Set(sets)].join(), status: on && on.dataset.status, words: on && on.querySelector('.flip__say').textContent, calm: f.classList.contains('is-calm'), vw: innerWidth });
 })`;
 
 // The colour as seen: yellow, orange and red must be told apart by hue, with a clear gap each (lit metal is never the
@@ -280,6 +284,7 @@ const judge = (ms, still) => {
     if (m.area < 0.01) bad.push(`${s.status}: the mask fills only ${(m.area * 100).toFixed(2)}% of the screen`);
     if (m.edge > 0) bad.push(`${s.status}: the mask touches the canvas's top or side (${m.edge} pixels)`);
     if (m.bottom > 0) bad.push(`${s.status}: the mask is cut off by the canvas's bottom edge (${m.bottom} pixels)`);
+    if (m.over) bad.push(`${s.status}: a picture lies over the mask (${m.over} of the points looked at)`);
     if (m.topPx < m.navBottom) bad.push(`${s.status}: the mask's top is ${(m.navBottom - m.topPx).toFixed(0)} px under the floating nav`);
     // A phone's red settles low in the middle: the pictures leave it room, so the mask reads against the ground.
     if (!still && m.vw <= 760 && i === 2 && !(m.covered <= CLEAR)) bad.push(`${s.status}: ${(m.covered * 100).toFixed(0)}% of the mask has a picture drawn behind or over it, wanted ${CLEAR * 100}% or less`);
@@ -428,6 +433,7 @@ async function checkFlip() {
         if (!(face <= END.face)) fbad.push(`at the end red lies back, its face ${face.toFixed(0)} degrees from us, wanted ${END.face} or less`);
         if (!(Math.abs(roll(last.pose)) <= END.roll)) fbad.push(`at the end red is rolled ${roll(last.pose).toFixed(0)} degrees from upright, wanted ${END.roll} or less`);
         if (!(areaEnd >= END.area)) fbad.push(`at the end red is foreshortened: ${(areaEnd * 100).toFixed(0)}% of the area yellow is drawn at, wanted ${END.area * 100}% or more`);
+        film.forEach((m, i) => { if (m.over) fbad.push(`film frame ${i}: a picture lies over the mask (${m.over} of the points looked at)`); });
         // Through the whole fall no picture reaches the words or the nav (the layers drift as the page scrolls).
         film.forEach((m, i) => { if (m.art && (m.art.words.length || m.art.nav.length)) fbad.push(`film frame ${i}: pictures reach ${m.art.words.length ? `the words (${m.art.words.join(', ')})` : ''}${m.art.words.length && m.art.nav.length ? ' and ' : ''}${m.art.nav.length ? `the nav (${m.art.nav.join(', ')})` : ''}`); });
         result(`flip: ${x.id}: filmed, the mask travels down the screen with the scroll and tumbles on three axes, and red settles whole and nearly front-on at the end, the pictures clear of the words and the nav`, fbad.length === 0,

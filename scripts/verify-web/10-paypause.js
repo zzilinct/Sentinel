@@ -2,7 +2,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const { spawn, spawnSync } = require('child_process');
 const { ROOT, OUT, sleep, result, serveFiles, launch, evalIn, openPage, goto, pageText, shot, TYPED_PW, clickButton } = require('./_shared');
 
 /* ------------------------------------------------ 9. pay pause (companion) */
@@ -34,10 +34,12 @@ async function checkPayPause() {
   const files = await serveFiles({}, {
     '/gift-cards/': page('Gift cards', '<h1>Gift cards</h1><p>Store gift card, 50.00</p>'),
     '/bitcoin-atm/': page('Bitcoin ATMs near you', '<h1>Bitcoin ATMs near you</h1><p>Main Street, open until 10 pm</p>'),
+    '/checkout/': page('Checkout', '<h1>Checkout</h1><p>Your address</p>'),
+    '/checkout/payment': page('Payment', '<h1>Payment</h1><p>Your card</p>'),
     '/signin.html': page('Sign in', '<h1>Sign in to your account</h1>')
   });
   const filesPort = new URL(files.base).port;
-  const rules = ['giftshop.test', 'coinshop.test', TYPED_PW].map((h) => `MAP ${h} 127.0.0.1:${filesPort}`).join(',');
+  const rules = ['giftshop.test', 'coinshop.test', 'youngshop.test', TYPED_PW].map((h) => `MAP ${h} 127.0.0.1:${filesPort}`).join(',');
   const { browser, close } = await launch([`--host-resolver-rules=${rules}`]);
   try {
     if (!token) throw new Error(`the Sentinel server did not start on ${api} (see paypause-server.log)`);
@@ -94,6 +96,19 @@ async function checkPayPause() {
     const crypto = await shows(coin.sessionId);
     await shot(browser, coin.sessionId, 'companion-paypause-crypto');
     result('paypause: a crypto ATM locator on another site gets it too', crypto.includes(PAUSE_SAYS));
+
+    // Before you pay: a shop registered three weeks ago (e2e-pay.js). Its checkout gets the note on the first page that stays
+    // open, and the next pages of the same checkout do not say it again.
+    const seeded = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'e2e-pay.js'), path.join(data, 'sentinel.db')], { encoding: 'utf8' });
+    const YOUNG = /This shop's address was registered 3 weeks ago/;
+    const shop = await openPage(browser);
+    const note = async (url) => { await goto(browser, shop.sessionId, url); let text = ''; for (let i = 0; i < 24 && !YOUNG.test(text); i++) { await sleep(250); text = await pageText(browser, shop.sessionId); } return YOUNG.test(text); };
+    const first = await note('http://youngshop.test/checkout/');
+    await sleep(3500);
+    await shot(browser, shop.sessionId, 'companion-before-you-pay');
+    const next = await note('http://youngshop.test/checkout/payment');
+    const back = await note('http://youngshop.test/checkout/');
+    result('paypause: "Before you pay" at a young shop is said once a visit, not on every page of its checkout', first && !next && !back, { first, next, back, seeded: seeded.stderr || seeded.stdout });
   } finally {
     await close();
     files.server.close();

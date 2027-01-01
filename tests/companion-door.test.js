@@ -661,3 +661,20 @@ test('the browser\'s permission given or taken back is written down, which open 
     assert.deepEqual(wrote, ['permissionsAt'], change);
   }
 });
+
+test('before you pay is said once a visit: counted only when it stood there, and again after an hour', async () => {
+  const w = worker();
+  await w.ctx.recalled;
+  let answer = null, sent = 0;
+  w.ctx.chrome.tabs.sendMessage = async () => { sent++; return answer; };
+  const visit = async (page) => { const was = sent; await w.ctx.payNote(7, `https://shop.example/checkout/${page}`, 'words'); await new Promise((r) => setTimeout(r, 5)); return sent > was; };
+  assert.equal(await visit('start'), true);
+  assert.equal(await visit('address'), true, 'the first page sent the person straight on: not told yet');
+  answer = { told: true };
+  assert.equal(await visit('delivery'), true);
+  assert.equal(await visit('payment'), false, 'told: the rest of this checkout is quiet');
+  await w.ctx.payNote(7, 'https://other.example/checkout', 'words');
+  assert.equal(sent, 4, 'another shop is its own visit');
+  await w.ctx.chrome.storage.session.set({ 'paynote:shop.example': Date.now() - 61 * 60 * 1000 });
+  assert.equal(await visit('payment'), true, 'a later visit');
+});

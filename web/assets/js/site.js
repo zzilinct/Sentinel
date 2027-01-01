@@ -218,6 +218,22 @@
 
   $$('[data-year]').forEach((el) => { el.textContent = new Date().getFullYear(); });
 
+  // "Share this page" (call.html, number.html): the page's public address alone, from its canonical link, so nothing typed
+  // or ticked, and no query of this visit, goes along. Where the browser has no share sheet the address is copied, and
+  // where that is refused it is shown.
+  $$('[data-share]').forEach((el) => {
+    const said = $('[role="status"]', el);
+    el.hidden = false;
+    $('button', el).addEventListener('click', async () => {
+      const url = $('link[rel="canonical"]').href;
+      said.textContent = '';
+      if (navigator.share) {
+        try { await navigator.share({ url }); return; } catch (err) { if (err.name === 'AbortError') return; }
+      }
+      try { await navigator.clipboard.writeText(url); said.textContent = 'Address copied.'; } catch { said.textContent = url; }
+    });
+  });
+
   // Signed-in visitors get a direct way back into the app. A static export has
   // no API to ask, so the signed-out header stands.
   if (!window.SENTINEL_STATIC) fetch('/api/v1/auth/me?optional=1', { credentials: 'same-origin' })

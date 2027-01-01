@@ -434,7 +434,7 @@ async function onNavigate(details) {
       // Never the part after # (the page's own); from a private window not the query either, and nothing about it is kept.
       const data = await apiFetch('/api/v1/live/visit', { method: 'POST', body: { url: sendable(details.url, isPrivate), mode: liveMode(settings), private: isPrivate }, timeout: 30000 });
       noteLive(data.live);
-      // Before you pay (server/lib/scan/paycheck.js): kept with the verdict, so a checkout opened again says it again.
+      // Before you pay (server/lib/scan/paycheck.js): kept with the verdict, for a checkout opened again on a later visit.
       verdict = data.pay ? { ...data.verdict, pay: data.pay } : data.verdict;
       if (data.paypage) verdict = { ...verdict, paypage: data.paypage };
       verdict = withLinkSignal(details.url, verdict);
@@ -454,7 +454,7 @@ async function onNavigate(details) {
 async function afterVerdict(details, verdict, settings) {
   paint(details.tabId, verdict);
   // A shop's checkout whose address is young or unknown: a calm note in the corner, the same rules as the Windows app.
-  if (verdict.pay && verdict.pay.text) Promise.resolve(ext.tabs.sendMessage(details.tabId, { type: 'sentinel:pay', text: String(verdict.pay.text) })).catch(() => {});
+  if (verdict.pay && verdict.pay.text) payNote(details.tabId, details.url, String(verdict.pay.text)).catch(() => {});
 
   // Pop-up warnings (Settings) decide only whether an orange page is warned over; the rest follows every flagged page.
   const severe = verdict.overall && (verdict.overall.badge === 'red' || verdict.overall.badge === 'orange');
@@ -516,6 +516,17 @@ async function payPause(tabId, url, kind) {
   // A page the companion flagged declines it (guard.js): the site is not counted as told.
   const res = await Promise.resolve(ext.tabs.sendMessage(tabId, { type: 'sentinel:paypause', kind: kind === 'crypto' ? 'crypto' : 'gift' }, { frameId: 0 })).catch(() => null);
   if (res && res.flagged) await sessionSet(key, null);
+}
+/**
+ * Before you pay: once a visit. A checkout is often several pages (address, delivery, payment), and a young shop is mostly
+ * an honest one, so within the hour it is not said again there. Kept as the pause's sites are: in session storage only.
+ */
+async function payNote(tabId, url, text) {
+  const tab = await Promise.resolve(ext.tabs.get(tabId)).catch(() => null);
+  const key = `paynote:${tab && tab.incognito ? 'private' : hostOf(url)}`;
+  if (Date.now() - (await sessionGet(key) || 0) < PAUSE_HOUR) return;
+  // Counted once it has stood there long enough to read (guard.js): on a page that sends the person straight on it has not.
+  Promise.resolve(ext.tabs.sendMessage(tabId, { type: 'sentinel:pay', text })).then((res) => res && res.told && sessionSet(key, Date.now())).catch(() => {});
 }
 /**
  * An address that says nothing (a wallet's send dialog, a store's gift card page under a generic path): only within
