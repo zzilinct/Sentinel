@@ -106,6 +106,23 @@ test('the plan each part comes with, on the download page, is the server\'s', ()
   assert.equal(row('Scan a file'), from((p) => p.limits.fileScans !== 0));
 });
 
+test('the site says what each part does not do, as the code has it', () => {
+  const home = words(read('web/index.html'));
+  const dl = words(read('web/download.html'));
+  const { MAX_FILE_BYTES } = require('../server/lib/scan/filescan');
+  for (const page of [home, dl]) {
+    assert.ok(page.includes(`file over ${MAX_FILE_BYTES / 1048576} MB`), 'a large file is checked in part');
+    assert.doesNotMatch(page, /before a stranger takes over|every browser on the computer|every new download|leave no trace|reads pages behind your logins|now steps in/);
+  }
+  assert.match(read('web/index.html'), /<li>Free, no card: <!-- @include pricing-free-live --> of watching a week<\/li>/, 'the free minutes come from plans.js');
+  // A warning in the inbox is not on Free.
+  assert.equal(plans[0].features.emailLive, false);
+  assert.match(home, /With Pro, Max or Ultimate, the Sentinel app puts a warning beside messages/);
+  // The app's own window asks for an account; the tray needs none.
+  assert.match(dl, /system tray, beside the clock, and choose Start scanning/);
+  assert.match(read('desktop/src/main.js'), /'Stop scanning' : 'Start scanning'/);
+});
+
 test('the terms give the scan history the days the code keeps it', () => {
   const [, days] = /DELETE FROM scan_history WHERE created_at < \?'\)\.run\(t - (\d+) \* day\)/.exec(read('server/lib/db.js'));
   assert.match(read('web/terms.html'), new RegExp(`keeps a ${days}-day scan history`));
@@ -139,7 +156,7 @@ test('no page offers a web app or another device before there is one', () => {
 });
 
 test('the inbox examples are what the inbox check really says about those rows', async () => {
-  const tile = /<h3>Emails, unmasked<\/h3>[\s\S]*?<\/article>/.exec(read('web/index.html'))[0];
+  const tile = /<h3>Scam emails, marked<\/h3>[\s\S]*?<\/article>/.exec(read('web/index.html'))[0];
   const rows = [...tile.matchAll(/<div class="t">([^:<]+): (.*?)<\/div><div class="s">(.*?)<\/div><\/div>(?:<span class="m m--(\w+)")?/g)];
   assert.equal(rows.length, 2);
   for (const [, fromName, subject, body, mark] of rows) {

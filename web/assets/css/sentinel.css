@@ -461,7 +461,7 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 }
 .float.is-on { transform: translate(0, 0) !important; }
 .float--verdict { right: -34px; top: 38%; width: 290px; padding: 18px; transform: translate(24px, 0); }
-.float--mail { left: -42px; bottom: -28px; width: 300px; padding: 14px 16px; transform: translate(-24px, 10px); }
+.float--mail { left: -42px; bottom: -52px; width: 300px; padding: 14px 16px; transform: translate(-24px, 10px); }
 @media (max-width: 1180px) { .float--verdict { right: 16px; } .float--mail { left: 16px; } }
 @media (max-width: 760px) { .float { display: none; } }
 
@@ -718,6 +718,8 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 
 .footer { padding: 90px 0 40px; margin-top: 120px; border-top: 1px solid var(--line); }
 .footer__grid { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: 40px; }
+/* Without accounts yet the static build has no Account column (build-static.js). */
+@media (min-width: 761px) { .has-prelaunch .footer__grid { grid-template-columns: 1.5fr 1fr 1fr; } }
 @media (max-width: 760px) { .footer__grid { grid-template-columns: 1fr 1fr; } .footer__brand { grid-column: 1 / -1; } }
 .footer__brand p { margin-top: 16px; color: var(--muted); font-size: var(--t-ui); max-width: 34ch; }
 .footer .footer__h { margin: 0 0 16px; font: 500 var(--t-label) var(--sans); color: var(--faint); }
@@ -786,7 +788,7 @@ path[fill="currentColor"][fill-rule="evenodd"] {
 .prelaunch b { color: var(--gold-200); font-weight: 500; }
 .has-prelaunch .hero { padding-top: 54px; }
 .has-prelaunch .section:first-of-type { padding-top: 40px; }
-/* Anchors with no href: present, explained, and plainly not usable yet. */
+/* The download button while no release can be had (download.js), with words that say so. */
 .is-soon { opacity: .45; cursor: not-allowed; pointer-events: none; }
 
 /* --------------------------------------------------------- legal pages */

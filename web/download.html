@@ -32,8 +32,9 @@
       </div>
 
       <div class="get__moment">
-        <h2>Expect one warning from Windows</h2>
+        <h2>Windows will warn you. Practise here.</h2>
         <p>Sentinel&rsquo;s installer is not code-signed yet, so Windows cannot say who published it. That is all this screen means. It does not mean a virus was found.</p>
+        <p class="ss-say" role="status" data-ss-say>A practice copy. Press More info, as you will on the real one.</p>
         <div class="ss-frame">
           <!-- Only words Microsoft itself documents for this screen: the title and Run anyway from
                https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/smartscreen-reputation (no signature: "Windows protected your PC"; the user must choose "Run anyway"),
@@ -56,8 +57,8 @@
             <span class="ss__ring" aria-hidden="true"></span>
           </div>
         </div>
-        <p class="ss-say" role="status" data-ss-say>A practice copy. Press More info, as you will on the real one.</p>
         <p class="get__stop">Do this only for the file you got from this page. If this screen ever appears for a program you did not choose, do not press Run anyway.</p>
+        <p class="get__stop">On some Windows 11 computers, Smart App Control blocks the file and there is no Run anyway. Leave it on: it protects you. Sentinel cannot run on that computer yet.</p>
       </div>
     </div>
   </section>
@@ -80,13 +81,13 @@
         </li>
         <li class="step">
           <div class="step__num" aria-hidden="true">03</div>
-          <h3>Press Start scanning</h3>
-          <p>One button in <b>Live protection</b>, or <b>Scan with</b> beside the browser you use. No sign-up: the app makes an account for this computer by itself, and your history stays on this computer.</p>
+          <h3>Choose Start scanning</h3>
+          <p>Right-click Sentinel&rsquo;s mask in the system tray, beside the clock, and choose <b>Start scanning</b>. That needs no sign-up, and your history stays on this computer. Sentinel&rsquo;s own window asks you to make an account before it opens.</p>
         </li>
         <li class="step">
           <div class="step__num" aria-hidden="true">04</div>
           <h3>Browse normally</h3>
-          <p>A small island in the corner of your browser shows Sentinel is watching. Search, and a mark appears beside the results. It only works while the browser is in front of you, and private windows leave no trace in Sentinel.</p>
+          <p>A small island in the corner of your browser shows Sentinel is watching. Search, and a mark appears beside the results. It only works while the browser is in front of you. It does not keep the pages you open in a private window.</p>
         </li>
       </ol>
     </div>
@@ -131,15 +132,15 @@
             <tr><td>Scan a pasted email, with who really sent it</td><td>Max and up</td></tr>
             <tr><td>Masks on scam emails it finds in Gmail &amp; Outlook on the web (many still get through)</td><td>Pro and up</td></tr>
             <tr><td>New downloads compared with a list of known harmful files</td><td>Every plan</td></tr>
-            <tr><td>Download protection: looks inside every new download and asks the antivirus in Windows about it</td><td>Pro and up</td></tr>
+            <tr><td>Download protection: looks inside new downloads and asks the antivirus in Windows about them (a file over 25 MB is checked in part)</td><td>Pro and up</td></tr>
             <tr><td>Defense: checks new programs as they arrive and as they start, and stops and quarantines a dangerous one</td><td>Every plan</td></tr>
             <tr><td>QR code checker: says where a code goes before you scan it with your phone</td><td>Every plan</td></tr>
-            <tr><td>Tech-support scam shield: a way out of fake virus screens, and a question before a stranger takes over your PC</td><td>Every plan</td></tr>
+            <tr><td>Tech-support scam shield: a way out of fake virus screens, and a question when a remote-control program starts soon after a scam page</td><td>Every plan</td></tr>
             <tr><td>Stop pasted commands: catches the command a fake &ldquo;I am not a robot&rdquo; page puts on your clipboard</td><td>Every plan</td></tr>
             <tr><td>Check my texts: scam warnings in Phone Link</td><td>Every plan</td></tr>
-            <tr><td>Browser checkup: risky add-ons and settings in every browser on the computer</td><td>Every plan</td></tr>
-            <tr><td>Exposure alerts: told if a site you visited is listed as dangerous later</td><td>Every plan</td></tr>
-            <tr><td>Parent lock: switching protection off needs a PIN</td><td>Every plan</td></tr>
+            <tr><td>Browser checkup: risky add-ons and settings in Chrome, Edge, Firefox, Brave, Opera and Vivaldi</td><td>Every plan</td></tr>
+            <tr><td>Exposure alerts: told if a site Sentinel checked while you browsed is listed as dangerous later, when you turn it on</td><td>Every plan</td></tr>
+            <tr><td>Parent lock: switching protection off, or quitting Sentinel, needs a PIN</td><td>Every plan</td></tr>
             <tr><td>History, two-factor sign-in, and a quiet place in the system tray</td><td>Every plan</td></tr>
           </tbody>
         </table>
@@ -151,7 +152,7 @@
   <section class="section--tight" id="elsewhere" aria-labelledby="elsewhere-title">
     <div class="wrap">
       <div class="section__head">
-        <h2 id="elsewhere-title">Not on Windows</h2>
+        <h2 id="elsewhere-title">Phones, Mac and Linux, <em>and the browser companion</em></h2>
       </div>
       <div class="grid-2col">
         <div class="tile">
@@ -160,8 +161,8 @@
           <div style="margin-top:22px"><a class="btn" href="/#try">Check a link</a></div>
         </div>
         <div class="tile">
-          <h3>The optional browser companion</h3>
-          <p>It asks before it reads anything, and stays off until you say yes. On its own, the companion marks sites on its daily list of known dangers, and addresses that copy a well-known brand. Paired with the Windows app, it marks every search result and, on Pro and up, your emails. Its password alarm works on any computer: it stops you typing a protected password into a site that is not the real one. Turn it on in the companion&rsquo;s settings.</p>
+          <h3>The browser companion, an optional add-on</h3>
+          <p>It asks before it reads anything, and stays off until you say yes. On its own, the companion marks sites on its daily list of known dangers, and addresses that copy a well-known brand. Paired with the Windows app, it marks every search result and, on Pro and up, your emails. Its password alarm works on any computer: it stops you sending a protected password to a site that is not the real one. Turn it on in the companion&rsquo;s settings.</p>
           <p>It is not in the browser stores, so you load it by hand. In Chrome, Edge or Brave: unzip it, open the browser&rsquo;s extensions page, turn on Developer mode and choose Load unpacked. <span data-firefox>In Firefox it loads as a temporary add-on from about:debugging and is gone when Firefox closes.</span></p>
           <div style="margin-top:22px;display:flex;gap:10px;flex-wrap:wrap">
             <a class="btn" href="https://github.com/zzilinct/Sentinel/releases/latest/download/sentinel-companion.zip">Chrome, Edge &amp; Brave (.zip)</a>
@@ -178,13 +179,16 @@
         <h2 id="models-title">Five guardians, <em>one at a time</em></h2>
         <p>Every major version of Sentinel is a model, named for a guardian from myth. Argus is out now; the others are on the way. In the Sentinel app you can choose which model runs, and keep it.</p>
       </div>
-      <ol class="guardians">
+      <details class="compare-more">
+      <summary>Meet the five guardians</summary>
+      <ol class="guardians" style="margin-top:22px">
         <li class="guardian is-out" tabindex="0"><span class="guardian__coin"><span class="guardian__face"><b>I</b><small>1.x</small></span><span class="guardian__face guardian__back"><span>The hundred-eyed watchman, who never closed every eye at once.</span></span></span><span class="guardian__name">Argus</span><span class="guardian__tag">Out now</span></li>
         <li class="guardian" tabindex="0"><span class="guardian__coin"><span class="guardian__face"><b>II</b><small>2.x</small></span><span class="guardian__face guardian__back"><span>The three-headed hound who keeps the gate.</span></span></span><span class="guardian__name">Cerberus</span><span class="guardian__tag">Planned</span></li>
         <li class="guardian" tabindex="0"><span class="guardian__coin"><span class="guardian__face"><b>III</b><small>3.x</small></span><span class="guardian__face guardian__back"><span>The bronze giant who walked the shore three times a day.</span></span></span><span class="guardian__name">Talos</span><span class="guardian__tag">Planned</span></li>
         <li class="guardian" tabindex="0"><span class="guardian__coin"><span class="guardian__face"><b>IV</b><small>4.x</small></span><span class="guardian__face guardian__back"><span>The watchman of the bridge, who hears grass grow.</span></span></span><span class="guardian__name">Heimdall</span><span class="guardian__tag">Planned</span></li>
         <li class="guardian" tabindex="0"><span class="guardian__coin"><span class="guardian__face"><b>V</b><small>5.x</small></span><span class="guardian__face guardian__back"><span>The guardians of the four directions of the world.</span></span></span><span class="guardian__name">Lokapalas</span><span class="guardian__tag">Planned</span></li>
       </ol>
+      </details>
     </div>
   </section>
 </main>

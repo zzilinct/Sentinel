@@ -85,10 +85,27 @@
         : `<li>${result.discounted ? 'No record of this site in any threat feed, so scores were lowered' : 'Nothing in the checklist raised a concern'}</li>`;
       v.checks.textContent = `${result.checks.total - (result.checks.skipped || 0)} checks · ${result.checks.failed + result.checks.warned} flagged`;
       v.source.textContent = result.known ? 'Known threat' : 'Checklist';
+      verdictFloat.style.minHeight = '';
       verdictFloat.classList.add('is-on');
       verdictFloat.classList.remove('is-updating');
       void verdictFloat.offsetWidth;
       verdictFloat.classList.add('is-updating');
+    }
+
+    /** While a search runs the card holds no verdict: the last search's answer beside new results would be about the wrong site. */
+    function clearVerdict() {
+      verdictFloat.style.minHeight = `${verdictFloat.offsetHeight}px`;   // it keeps its size until the answer is in
+      v.icon.dataset.status = 'unsure';
+      v.title.textContent = 'Checking the results';
+      for (const el of [v.host, v.why, v.checks, v.source]) el.textContent = '';
+      stage.querySelector('[data-v-kind]').hidden = true;
+      for (const t of ORDER) {
+        const bar = $(`[data-v-bar="${t}"]`, stage);
+        bar.dataset.status = 'unsure';
+        $('.bar__fill', bar).style.setProperty('--w', 0);
+        $('b', bar).textContent = '';
+        bar.title = '';
+      }
     }
 
     function renderResults(set) {
@@ -132,6 +149,7 @@
       chips.forEach((c) => c.setAttribute('aria-selected', String(c.dataset.query === key)));
       verdictFloat.classList.remove('is-on');
       mailFloat.classList.remove('is-on');
+      clearVerdict();
       await typeQuery(set.query, id);
       if (id !== run) return;
       renderResults(set);

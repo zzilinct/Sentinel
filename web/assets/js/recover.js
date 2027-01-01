@@ -13,10 +13,12 @@
     { id: 'card', label: 'I gave my card details' },
     { id: 'bank', label: 'I sent money: a bank transfer, wire, Zelle, PayPal or Cash App' },
     { id: 'giftcard', label: 'I paid with gift cards' },
+    { id: 'cash', label: 'I gave or posted cash or gold to someone' },
+    { id: 'machine', label: 'I put cash into a crypto machine (Bitcoin ATM)' },
     { id: 'crypto', label: 'I sent crypto, or typed my wallet\'s recovery phrase' },
     { id: 'password', label: 'I typed a password into a site that was not real' },
     { id: 'code', label: 'I gave someone a sign-in code from a text or email' },
-    { id: 'remote', label: 'I let someone connect to my computer' },
+    { id: 'remote', label: 'I let someone connect to my computer or phone' },
     { id: 'file', label: 'I opened a file or installed something they sent' },
     { id: 'virus', label: 'A virus ran on my computer' },
     { id: 'locked', label: 'My files were locked or renamed, or will not open' },
@@ -26,20 +28,27 @@
   // The steps other places give too come from steps.js, so the shield, the results and this guide never disagree.
   const T = (typeof SentinelSteps !== 'undefined' ? SentinelSteps : require('./steps.js')).text;
 
-  // when: 0 right now, 1 today, 2 this week. A step with no `for` is for everyone.
+  // when: 0 right now, 1 today, 2 this week. A step with no `for` is for everyone. `soon`: what moves it to right now.
+  // Who can still stop the money comes first, then the official report; only cutting off someone who is still connected
+  // goes before them, because it takes seconds and they can send more.
   const STEPS = [
-    { id: 'stop', when: 0, for: ['card', 'bank', 'giftcard', 'crypto', 'password', 'code', 'remote', 'file', 'identity'], text: 'Stop all contact. Do not reply, call back or pay anything more, whatever they say will happen.' },
+    { id: 'stop', when: 0, for: ['card', 'bank', 'giftcard', 'cash', 'machine', 'crypto', 'password', 'code', 'remote', 'file', 'identity'], text: 'Stop all contact. Do not reply, call back or pay anything more, whatever they say will happen.' },
     { id: 'offline', when: 0, for: ['remote', 'file', 'virus', 'locked'], text: T.offline },
+    { id: 'phone', when: 0, for: ['remote'], text: 'Was it your phone? Turn off its Wi-Fi and mobile data and remove the app they had you install. Use a different phone to call your bank.' },
+    { id: 'bank', when: 0, for: ['bank'], text: 'Call your bank or payment app, using the number on your card or in the real app. Say you were scammed and ask them to stop or recall the payment. Call now: a payment is easier to stop before it settles.' },
+    { id: 'card', when: 0, for: ['card'], text: 'Call the number on the back of your card. Say the details were stolen, ask them to block the card and send a new one, and ask about any payments you did not make.' },
+    { id: 'cash', when: 0, for: ['cash'], text: 'Call the police, on the emergency number if someone is with you or on the way. Hand over nothing more. Posted it? Ask the post office or courier now to stop the parcel.' },
+    { id: 'machine', when: 0, for: ['machine'], text: 'Call the company that runs the machine, using the number on it or on your receipt. Say a scammer had you pay, and ask for the payment to be stopped and refunded. Keep the receipt.' },
+    { id: 'giftcard', when: 0, for: ['giftcard'], text: 'Contact the company that issued the gift cards, using the number on the card or its own site. Give them the card numbers and ask them to freeze what is left. Keep the cards and receipts.' },
+    { id: 'crypto-move', when: 0, for: ['crypto'], text: 'Gave a recovery phrase? Make a new wallet with a new phrase and move what is left there now. The old wallet is not safe any more.' },
+    { id: 'crypto-sent', when: 0, for: ['crypto'], text: 'Sent crypto from an exchange? Tell that exchange now, through its own site or app. Say it was a scam, and ask them to stop it and refund you.' },
+    { id: 'report', when: 2, soon: ['card', 'bank', 'giftcard', 'cash', 'machine', 'crypto', 'identity'], text: 'Report it officially, even if you are not sure. Money that was sent can sometimes be frozen if the report comes quickly, and your bank may ask for the report.' },
     { id: 'locked-copies', when: 0, for: ['locked'], text: 'Unplug backup drives and USB sticks, and pause cloud syncing, so the damage does not reach your copies.' },
     { id: 'locked-pay', when: 0, for: ['locked'], text: 'Do not pay. Nobody can promise that you get your files back, and they may ask again.' },
     { id: 'locked-keep', when: 0, for: ['locked'], text: 'Do not delete the locked files, or any note that came with them. Some can be unlocked later.' },
     { id: 'virus-stay', when: 0, for: ['virus'], text: 'If Sentinel or Windows put it in quarantine, leave it there. Do not open it again to see what it was.' },
     { id: 'remote-off', when: 0, for: ['remote'], text: T['remote-off'] },
-    { id: 'card', when: 0, for: ['card'], text: 'Call the number on the back of your card. Say the details were stolen, ask them to block the card and send a new one, and ask about any payments you did not make.' },
-    { id: 'bank', when: 0, for: ['bank'], text: 'Call your bank or payment app, using the number on your card or in the real app. Say you were scammed and ask them to stop or recall the payment. Call now: a payment is easier to stop before it settles.' },
-    { id: 'giftcard', when: 0, for: ['giftcard'], text: 'Contact the company that issued the gift cards, using the number on the card or its own site. Give them the card numbers and ask them to freeze what is left. Keep the cards and receipts.' },
-    { id: 'crypto-move', when: 0, for: ['crypto'], text: 'Gave a recovery phrase? Make a new wallet with a new phrase and move what is left there now. The old wallet is not safe any more.' },
-    { id: 'crypto-revoke', when: 1, for: ['crypto'], text: 'Signed an approval on a site? Revoke it from your wallet. Sent crypto from an exchange? Report the transfer to that exchange through its own site.' },
+    { id: 'crypto-revoke', when: 1, for: ['crypto'], text: 'Signed an approval on a site? Revoke it from your wallet.' },
     { id: 'password', when: 0, for: ['password', 'code'], text: T.password },
     { id: 'sessions', when: 1, for: ['password', 'code', 'remote'], text: 'In that account\'s security settings, sign out every other device, and remove any recovery email, phone number or mail forwarding you do not recognise.' },
     { id: 'twostep', when: 1, for: ['password', 'code'], text: T.twostep },
@@ -52,23 +61,23 @@
     { id: 'statements', when: 1, for: ['card', 'bank', 'identity', 'virus'], text: 'Read your statements for the last few weeks and the next few months, and report anything you do not recognise.' },
     { id: 'notes', when: 1, text: 'Write down what happened while you remember it: dates, amounts, names, phone numbers, website addresses and how you paid. Keep screenshots, emails and receipts.' },
     { id: 'virus-reset', when: 2, for: ['virus', 'locked'], text: 'Still seeing odd things? Save your own files, then start Windows fresh: Settings, System, Recovery, Reset this PC. It is the surest way to be rid of a virus.' },
-    { id: 'report', when: 2, text: 'Report it. It helps stop the same people reaching someone else, and your bank may ask for the report.' },
     { id: 'recovery-scam', when: 2, text: 'Watch for a second scam: anyone who offers to get your money back for a fee, or claims to be from the police or a bank and asks for more, is a scammer too.' },
     { id: 'talk', when: 2, text: 'Tell someone you trust. This is not your fault: scammers do this all day, and they are good at it.' }
   ];
 
   const WHEN = ['Right now', 'Today', 'This week'];
 
-  // Official, free places to report, by country. Only addresses the services publish themselves.
+  // Official, free places to report, by country. Only addresses the services publish themselves. Report Fraud replaced
+  // Action Fraud on 4 December 2025 (gov.uk); that line and the United States' looked up 1 January 2027.
   const REPORT = {
     us: { name: 'United States', places: [
+      ['Lost money? FBI Internet Crime Complaint Center (IC3)', 'https://www.ic3.gov/'],
       ['Report fraud to the FTC', 'https://reportfraud.ftc.gov/'],
       ['IdentityTheft.gov, if your identity or ID number was used', 'https://www.identitytheft.gov/'],
-      ['FBI Internet Crime Complaint Center (IC3)', 'https://www.ic3.gov/'],
       ['Free credit freezes: start at the FTC\'s guide', 'https://consumer.ftc.gov/articles/what-know-about-credit-freezes-fraud-alerts']
     ] },
     uk: { name: 'United Kingdom', places: [
-      ['Action Fraud (England, Wales and Northern Ireland)', 'https://www.actionfraud.police.uk/'],
+      ['Report Fraud (England, Wales and Northern Ireland)', 'https://www.reportfraud.police.uk/'],
       ['Police Scotland: call 101', 'https://www.scotland.police.uk/'],
       ['Forward scam texts to 7726, free', 'https://www.ncsc.gov.uk/collection/phishing-scams'],
       ['Cifas Protective Registration, if your identity was used', 'https://www.cifas.org.uk/pr']
@@ -93,6 +102,7 @@
     const set = new Set(picked || []);
     if (!set.size) return [];
     return STEPS.filter((s) => !s.for || s.for.some((id) => set.has(id)))
+      .map((s) => (s.soon && s.soon.some((id) => set.has(id)) ? { ...s, when: 0 } : s))
       .map((s, i) => ({ s, i })).sort((a, b) => a.s.when - b.s.when || a.i - b.i).map(({ s }) => s);
   }
 
@@ -143,6 +153,7 @@
 
     function draw() {
       const steps = plan(state.picked);
+      root.querySelector('[data-recover-print]').hidden = !steps.length;   // nothing to print yet
       if (!steps.length) {
         out.innerHTML = '<p class="recover__empty">Tick what happened above, and your steps appear here, most urgent first.</p>';
         return;
