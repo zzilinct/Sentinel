@@ -93,6 +93,8 @@ async function main() {
   };
   try {
     await wait(20000);
+    // Said, not assumed: on which processors each of them may run (1 is the first alone). Edge is put there if it is not.
+    console.log(execFileSync('powershell.exe', ['-NoProfile', '-Command', "Get-Process msedge, node | ForEach-Object { $was = [int64]$_.ProcessorAffinity; if ($_.Name -eq 'msedge') { $_.ProcessorAffinity = 1 }; $_.Refresh(); \"$($_.Name) $($_.Id): processors $was, now $([int64]$_.ProcessorAffinity)\" }"], { encoding: 'utf8' }));
     for (let i = 0; i < 2; i++) { const q = await during(apps.these, () => wait(8000)); console.log(`No download\n    app: ${q.app}\n    browser: ${q.browser}`); }
     let cut = 0, all = 0;
     for (const name of Object.keys(kinds)) for (const [when, times] of [['released', 1], ['these', 4]]) for (let i = 0; i < times; i++) {
