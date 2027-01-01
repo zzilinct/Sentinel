@@ -307,15 +307,21 @@ let ransom = null;           // the ransomware guard: { hear, code, start } or n
 let guardHandler = null;     // the run guard's ear (runguard.js): 'ready' when the helper starts, its own words, 'gone' when it ended
 let runKeysHandler = null;   // defense's ear for Run key changes: 'on', 'on|partial', 'off', 'changed', or 'gone'
 
-function startProcessWatcher(onNames, extra = [], onGone = null) {
-  if (process.platform !== 'win32' || watcherChild) return;
-  const { spawn } = require('child_process');
+// What the helper is started with. All of it is the same on every computer. Windows takes a command line of 32,767
+// characters at most, and past that no helper starts at all (tests/desktop.test.js holds it 300 below).
+function helperArgs(extra) {
   // Browsers, and any other programs a caller asked about (the remote-control programs of remoteguard.js): one
   // helper looks at them all, so watching more costs no extra process.
   const names = [...BROWSERS.map((b) => b.process), ...extra.filter((n) => /^[a-z0-9_.]{2,40}$/.test(n))].map((n) => `'${n}'`).join(',');
   const script = WATCH_SCRIPT.replace('__NAMES__', names);
+  return ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
+}
+
+function startProcessWatcher(onNames, extra = [], onGone = null) {
+  if (process.platform !== 'win32' || watcherChild) return;
+  const { spawn } = require('child_process');
   try {
-    watcherChild = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')], { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
+    watcherChild = spawn('powershell.exe', helperArgs(extra), { windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] });
   } catch { watcherChild = null; return; }
   try { require('os').setPriority(watcherChild.pid, require('os').constants.priority.PRIORITY_BELOW_NORMAL); } catch { /* best effort */ }
   let buf = '';
@@ -631,4 +637,4 @@ function watch({ onChange, everyMs = 15000, others = null }) {
 }
 
 module.exports = {
-  defaultBrowser, preferred, BROWSERS, installed, running, inFront, clipOwner, busy, clipListen, clipListening, runKeysListen, ransomListen, ransomTell, guardListen, guardTell, frontListen, bringForward, openIn, watch, _test: { WATCH_SCRIPT } };
+  defaultBrowser, preferred, BROWSERS, installed, running, inFront, clipOwner, busy, clipListen, clipListening, runKeysListen, ransomListen, ransomTell, guardListen, guardTell, frontListen, bringForward, openIn, watch, _test: { WATCH_SCRIPT, helperArgs } };
