@@ -171,6 +171,20 @@ function programElsewhere(text) {
   return null;
 }
 
+/**
+ * Is this OLE file an installer package, a patch or a transform for Windows Installer? The file says so itself: in the
+ * kind (CLSID) its first directory entry carries. Its name says nothing: an Office file called .msi is still Office.
+ */
+function isInstaller(buf, part) {
+  const size = buf.length >= 512 ? 2 ** buf.readUInt16LE(30) : 0;
+  if (size !== 512 && size !== 4096) return false;
+  const at = (buf.readUInt32LE(48) + 1) * size + 80;
+  const kind = at + 16 <= buf.length ? buf.subarray(at, at + 16) : part && part.at ? part.at(at, 16) : buf.subarray(0, 0);
+  return /^8[246]100c0000000000c000000000000046$/.test(kind.toString('hex'));
+}
+// The part every VBA project has, as an OLE file's own directory writes it.
+const VBA_PART = /_\0v\0b\0a\0_\0p\0r\0o\0j\0e\0c\0t\0/i;
+
 /* ------------------------------------------- the middle of a large file */
 
 // Everything the checks below look for in each kind of file. The middle of a large one is not kept: only the words found
@@ -179,7 +193,7 @@ const SCRIPT_WORDS = [SCRIPT_DROPPER, /\.(?:run|exec|shellexecute)\s*[( "']/, /(
 const WORDS = {
   program: STEALER,
   pdf: [...SCRIPT_WORDS, /\/javascript|\/js\s*[(<]/, /\/S\s*\/Launch\b/, /\/openaction|\/aa\s*<</, /\/embeddedfile/],
-  ole: [...SCRIPT_WORDS, /_vba_project|macros\//, /auto_?(?:open|exec|close|exit|new)|document_(?:open|close|new)|workbook_(?:open|activate|beforeclose)/,
+  ole: [...SCRIPT_WORDS, /_vba_project|macros\//, VBA_PART, /auto_?(?:open|exec|close|exit|new)|document_(?:open|close|new)|workbook_(?:open|activate|beforeclose)/,
     /urldownloadtofile|shellexecute|powershell/]
 };
 // Shorter than this, a word turns up by chance in every few hundred megabytes of compressed data ("/js(", "iex(").
@@ -208,8 +222,9 @@ function readMiddle(middle, type) {
 }
 
 /**
- * `part` ({ size, tail, middle }): buf is only the start of a bigger file, and tail its end (see scanPath). No hash then.
+ * `part` ({ size, tail, middle, at }): buf is only the start of a bigger file, and tail its end (see scanPath). No hash then.
  * middle, when the rest is to be read too, gives it piece by piece; a null piece says that the time was up.
+ * at(from, length) reads a few bytes of it.
  */
 function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash = lookupHash, part = null,
   depth = 0, budget = archive.budget() } = {}) {
@@ -360,7 +375,10 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   const coverage = zip ? zip.coverage : expectedArchive || ['rar', '7z', 'gzip', 'iso'].includes(type)
     ? { complete: false, checked: 0, skipped: 0 } : null;
   const ooxmlMacro = entries.some((e) => /vbaproject\.bin$/i.test(e.name));
-  const oleMacro = type === 'ole' && /_vba_project|vba\x00|macros\//i.test(latin);
+  // An installer package is mostly compressed files, where "vba" and a zero turn up by chance, and its helper library
+  // starts programs: in 5 of 31 honest ones that read as a macro. There only a VBA project itself counts.
+  const oleMacro = type === 'ole' && (isInstaller(buf, part) ? /_vba_project/i.test(latin) || VBA_PART.test(latin)
+    : /_vba_project|vba\x00|macros\//i.test(latin));
   const macroText = vba ? vba.toString('latin1') : latin;
   if (ooxmlMacro || oleMacro) {
     const autoRun = /auto_?(?:open|exec|close|exit|new)|document_(?:open|close|new)|workbook_(?:open|activate|beforeclose)/i.test(macroText);
@@ -504,6 +522,7 @@ function scanPath(file, name, { lookupHash, lookupEntryHash, whole = false, midd
       const slice = Buffer.allocUnsafe(END_BYTES);
       return slice.subarray(0, fs.readSync(fd, slice, 0, END_BYTES, at));
     };
+    const at = (from, length) => { const b = Buffer.alloc(length); return b.subarray(0, from < size ? fs.readSync(fd, b, 0, length, from) : 0); };
     const until = Date.now() + middleMs;
     const piece = whole && Buffer.allocUnsafe(WINDOW_BYTES);
     const middle = whole ? function* () {
@@ -515,7 +534,7 @@ function scanPath(file, name, { lookupHash, lookupEntryHash, whole = false, midd
         yield piece.subarray(0, n);
       }
     } : null;
-    return scanFile(read(0), name, { lookupHash, lookupEntryHash, part: { size, tail: read(size - END_BYTES), middle } });
+    return scanFile(read(0), name, { lookupHash, lookupEntryHash, part: { size, tail: read(size - END_BYTES), middle, at } });
   } finally { fs.closeSync(fd); }
 }
 

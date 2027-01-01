@@ -75,6 +75,22 @@ test('signs that only count together make no mark from the middle of a large pro
   assert.equal(downloads.summarize(whole(pdf), null).badge, null);
 });
 
+test('a large installer package is known as one when it is read whole, and a VBA project in its middle still speaks', (t) => {
+  // Its directory in the middle, as the header says: the kind of file, and the names of its parts.
+  const sector = MIDDLE / 512 - 1;
+  const head = Buffer.alloc(512);
+  OLE.copy(head);
+  head.writeUInt16LE(9, 30);
+  head.writeUInt32LE(sector, 48);
+  const kind = (code) => [MIDDLE + 80, Buffer.from(code, 'hex')];
+  const installer = kind('84100c0000000000c000000000000046');
+  const packed = [[MIDDLE + 6 * MB, 'macros/ ShellExecuteW'], [20000, 'vBa\0']];
+  const f09 = (...words) => { const r = whole(made(t, 'setup.msi', head, words)); assert.equal(r.part, undefined); return points(r).F09; };
+  assert.deepEqual(f09(installer, ...packed), ['pass', 0]);
+  assert.deepEqual(f09(kind('0609020000000000c000000000000046'), ...packed), ['fail', 36], 'an Office file called .msi');
+  assert.deepEqual(f09(installer, [MIDDLE + 128, Buffer.from('_VBA_PROJECT', 'utf16le')], [MIDDLE + 6 * MB, 'Document_Open']), ['fail', 55]);
+});
+
 test('what was not read is still called that', (t) => {
   const file = made(t, 'setup.exe', 'MZ inert', [[MIDDLE, STORES]]);
   assert.equal(whole(file, { middleMs: -1 }).part, true, 'no time left');

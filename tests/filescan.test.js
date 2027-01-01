@@ -64,6 +64,41 @@ test('Office macro checks still distinguish auto-running and ordinary macros', (
   assert.equal(macroCheck('Document_Open without any macro marker').status, 'pass');
 });
 
+// The start of an OLE file: its header, and its directory at `sector`, whose first entry says what kind of file it is.
+const KIND = { installer: '84100c0000000000c000000000000046', patch: '86100c0000000000c000000000000046', word: '0609020000000000c000000000000046' };
+function ole(kind, rest = '', { sector = 0, parts = [] } = {}) {
+  const head = Buffer.alloc(512);
+  Buffer.from('d0cf11e0a1b11ae1', 'hex').copy(head);
+  head.writeUInt16LE(9, 30);
+  head.writeUInt32LE(sector, 48);
+  const directory = Buffer.alloc(512);
+  directory.write('Root Entry', 0, 'utf16le');
+  Buffer.from(KIND[kind], 'hex').copy(directory, 80);
+  parts.forEach((name, i) => directory.write(name, 128 * (i + 1), 'utf16le'));
+  return { head, directory, all: Buffer.concat([head, directory, Buffer.from(rest, 'latin1')]) };
+}
+// As in KeePassXC's and OpenJDK's own packages: three letters and a zero in a compressed part, and the helper library.
+const PACKED = 'fil9yD7q0uVBA\0(V f vBa\0 macros/ USER32.dll SHGetFolderPathW ShellExecuteW SHELL32.dll';
+const f09 = (data, name) => scanFile(data, name, { lookupHash: () => null }).checks.find((c) => c.id === 'F09');
+
+test('an installer package is not taken for an Office document with macros', () => {
+  for (const kind of ['installer', 'patch']) assert.equal(f09(ole(kind, PACKED).all, 'KeePassXC.msi').status, 'pass', kind);
+  assert.equal(f09(ole('installer', PACKED).all, 'setup.doc').status, 'pass', 'by what it is, whatever it is called');
+});
+
+test('an Office document called .msi is still read as one, and a VBA project in an installer still speaks', () => {
+  assert.equal(f09(ole('word', PACKED).all, 'setup.msi').points, 36);
+  assert.equal(f09(ole('word', 'Macros/ Document_Open').all, 'setup.msi').points, 55);
+  // The kind is missing, or the directory is not where the header says: Office, as before.
+  const torn = ole('installer', PACKED).all;
+  torn.writeUInt32LE(900000, 48);
+  assert.equal(f09(torn, 'setup.msi').points, 36);
+  const parts = ['VBA', '_VBA_PROJECT'];
+  assert.equal(f09(ole('installer', '', { parts }).all, 'setup.msi').points, 30);
+  assert.equal(f09(ole('installer', 'Document_Open', { parts }).all, 'setup.msi').points, 55);
+  assert.equal(f09(ole('installer', '_VBA_PROJECT Document_Open').all, 'setup.msi').points, 55);
+});
+
 /* ---------------------------------------------------------- a file too big to hold */
 
 const big = (t, name, head, tail, mb = 30) => {
@@ -121,6 +156,18 @@ test('nothing in the middle of a big file is claimed', (t) => {
   const report = scanPath(file, 'setup.exe', { lookupHash: () => null });
   assert.equal(check(report, 'F07').status, 'pass');
   assert.equal(report.part, true, 'which is why the report must say part');
+});
+
+test('a big installer package says what it is from the middle of the file', (t) => {
+  const sector = 15 * 1024 * 2;
+  for (const [kind, points] of [['installer', 0], ['word', 36]]) {
+    const { head, directory } = ole(kind, '', { sector });
+    const { file } = big(t, 'setup.msi', head, Buffer.from(PACKED, 'latin1'));
+    const fd = fs.openSync(file, 'r+');
+    fs.writeSync(fd, directory, 0, 512, (sector + 1) * 512);
+    fs.closeSync(fd);
+    assert.equal(check(scanPath(file, 'setup.msi', { lookupHash: () => null }), 'F09').points, points, kind);
+  }
 });
 
 test('a file at the limit is read whole, one byte over is not', (t) => {
