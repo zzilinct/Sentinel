@@ -36,4 +36,26 @@ function create() {
   };
 }
 
-module.exports = { create, HOUR };
+/**
+ * Before you pay, the calm card at a young shop's checkout: once per shop an hour, since a checkout is often several
+ * pages and a young shop is mostly an honest one. Counted once the card has stood long enough to read. The shops are
+ * kept in memory only, for that hour; every private window is 'private' (main.js escapeKey). The pause above never asks here.
+ */
+function notes(standMs = 3000) {
+  const told = new Set();
+  let standing = null;
+  return {
+    /** Is the card to be shown at this shop? */
+    show(site) {
+      if (told.has(site)) return false;
+      clearTimeout(standing);
+      standing = setTimeout(() => { told.add(site); setTimeout(() => told.delete(site), HOUR).unref(); }, standMs);
+      standing.unref();
+      return true;
+    },
+    /** The card went with its page or its browser: too soon to have been read, it is not counted. */
+    gone() { clearTimeout(standing); }
+  };
+}
+
+module.exports = { create, notes, HOUR };

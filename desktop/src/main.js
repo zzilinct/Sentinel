@@ -792,6 +792,7 @@ async function showTyped(data, since) {
  * which sign, never where.
  */
 const pause = paypause.create();
+const payNotes = paypause.notes();
 let pauseFor = null;   // the site the pay pause is about: it closes once another site is in front
 const PAUSE_SIGNS = { remote: 'a remote-control program', page: 'a flagged page', chat: 'a chat warning', call: 'the call check said hang up' };
 function askPause({ page, kind }) {
@@ -2299,6 +2300,7 @@ async function boot() {
     onWindow: (rect) => {
       syncIslandKey(Boolean(rect));
       overlay.setWindow(rect);
+      if (!rect) payNotes.gone();
       handover.window();
       if (rect) watch.keepAbove(overlay.handle());
       if (rect) offerEscape();
@@ -2323,6 +2325,7 @@ async function boot() {
       overlay.setPage(page ? { host: islandHost, private: page.private, search: page.search, paused: sitePaused(islandHost) } : null);
       overlay.setVerdict(null);
       overlay.setPay(null);
+      payNotes.gone();
       overlay.setMarks({ marks: [] });
       // A new page: an escape still on offer was for the page before. If that page comes back, it is offered again.
       badPage = null;
@@ -2360,7 +2363,8 @@ async function boot() {
     // Paused from the island: nothing about that site is checked until the hour is up or the person asks.
     paused: (host) => sitePaused(host),
     // Before you pay: a shop's checkout whose address is young or unknown (server/lib/scan/paycheck.js).
-    onPay: (pay) => overlay.setPay(pay ? pay.text : null),
+    // Once per shop an hour (paypause.js notes); false when it was said there already.
+    onPay: (pay, page) => payNotes.show(escapeKey(page)) && (overlay.setPay(pay.text), true),
     onTyped: (t) => askTyped(t),
     // Pay pause: gift cards or crypto, soon after something scam-shaped.
     onPayPage: (p) => askPause(p),

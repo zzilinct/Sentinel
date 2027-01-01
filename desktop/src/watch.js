@@ -2320,7 +2320,7 @@ async function check(page) {
   if (opts.onVerdict && stillThere) opts.onVerdict({ page, badge, label, kind: worstKind(verdict), support, why: first && first.text ? String(first.text) : '' });
   // Before you pay: a shop's checkout whose address is young or unknown (the scanner decides). The log says that it
   // was shown, never where.
-  if (answer.pay && stillThere) { log(`before you pay: shown (${answer.pay.young ? 'a young shop' : 'a shop of unknown age'})`); if (opts.onPay) opts.onPay(answer.pay); }
+  if (answer.pay && stillThere && opts.onPay && opts.onPay(answer.pay, page)) log(`before you pay: shown (${answer.pay.young ? 'a young shop' : 'a shop of unknown age'})`);
   // Pay pause: a page that sells gift cards or sends crypto (main.js decides whether something recent calls for it).
   if (answer.paypage && stillThere && opts.onPayPage) opts.onPayPage({ page, kind: answer.paypage === 'crypto' ? 'crypto' : 'gift' });
   count(page.private, badge);

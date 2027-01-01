@@ -82,3 +82,89 @@ test('the signs are wired: flagged pages, chat warnings, the shield, the call ch
   const bg = read('extension/src/background.js');
   assert.match(bg, /if \(severe\) await sessionSet\('paySign', Date\.now\(\)\);\s+if \(severe && settings\.warnOnNavigate/);
 });
+
+/* ------------------------------------------------------ before you pay, in the Windows app */
+
+/** watch.js with a reader that is never started, its answers going through main.js's own onPage, onWindow, onPay and onPayPage. */
+async function app(t) {
+  const cp = require('child_process');
+  const { EventEmitter } = require('events');
+  t.mock.method(fs, 'writeFileSync', () => {});
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1_800_000_000_000 });
+  t.mock.method(globalThis, 'setInterval', () => ({ unref() {} }));
+  t.mock.method(globalThis, 'clearInterval', () => {});
+  const reader = Object.assign(new EventEmitter(), { stdout: new EventEmitter(), stderr: new EventEmitter(), stdin: Object.assign(new EventEmitter(), { write() {} }), kill() {} });
+  t.mock.method(cp, 'spawn', () => reader);
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+  Object.defineProperty(process, 'platform', { ...platform, value: 'win32' });
+  delete require.cache[require.resolve('../desktop/src/watch')];
+  const watch = require('../desktop/src/watch');
+  Object.defineProperty(process, 'platform', platform);
+
+  const main = read('desktop/src/main.js').replace(/\r\n/g, '\n');
+  const fn = (name) => { const at = main.indexOf(`function ${name}(`); return main.slice(at, main.indexOf('\n}', at) + 2); };
+  const handler = (name) => { const at = main.indexOf(`\n    ${name}: (`) + 1; const line = main.slice(at, main.indexOf('\n', at)); return line.endsWith('{') ? main.slice(at, main.indexOf('\n    },', at) + 7) : line; };
+  const seen = { card: null, cards: 0, pauses: [], log: [] };
+  const inert = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : inert), apply: () => inert });
+  const pause = paypause.create();
+  const known = {
+    URL, Boolean, Date, PAUSE_SIGNS: {}, pause, payNotes: paypause.notes && paypause.notes(), guardWin: null, guardMode: null, pageInFront: null,
+    overlay: new Proxy({ setPay: (x) => { seen.card = x; if (x) seen.cards++; } }, { get: (o, k) => o[k] || inert }),
+    remoteGuardOn: () => false, showGuard: (mode) => seen.pauses.push(mode), appLog: (l) => seen.log.push(l)
+  };
+  const env = new Proxy(known, { has: () => true, get: (o, k) => (k === Symbol.unscopables ? undefined : k in o ? o[k] : inert) });
+  const wired = new Function('env', `with (env) { ${fn('escapeKey')}\n${fn('askPause')}\nreturn { ${['onPage', 'onWindow', 'onPay', 'onPayPage'].map(handler).join('\n')} }; }`)(env);
+  watch.init({
+    ...wired, origin: 'http://127.0.0.1:1', enabled: () => true, getToken: () => 'x', mode: () => 'fast', onLog: (l) => seen.log.push(l),
+    api: async (route, body) => (route.endsWith('/visit') ? {
+      verdict: { overall: { badge: null, label: 'No issues found' }, threats: {}, reasons: [] }, mode: 'fast',
+      ...(body.checkout ? { pay: { text: 'words', young: true } } : {}), ...(body.paykind ? { paypage: body.paykind } : {})
+    } : { plan: { features: { liveFast: true } }, usage: {} })
+  });
+  const settle = async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); };
+  const say = (m) => reader.stdout.emit('data', Buffer.from(`${JSON.stringify(m)}\n`));
+  await settle();
+  say({ ready: true });
+  t.after(() => watch.stop(null, true));
+  return {
+    seen, pause, wait: (ms) => t.mock.timers.tick(ms), leave: () => { say({ win: null }); seen.card = null; },
+    /** Opens a checkout page; was the card shown on it? */
+    open: async (url, more = {}) => { say({ browser: 'firefox', url, private: false, search: false, pay: true, ...more }); t.mock.timers.tick(400); await settle(); return Boolean(seen.card); }
+  };
+}
+
+test('before you pay in the app: once per shop an hour, counted after 3 seconds, private windows apart, the shop never in the log', async (t) => {
+  const { seen, open, wait, leave } = await app(t);
+  const shop = 'https://shop.example/checkout/';
+  assert.equal(await open(`${shop}address`), true);
+  wait(2900);
+  assert.equal(await open(`${shop}delivery`), true, 'gone before 3 seconds: not counted');
+  wait(1000); leave(); wait(5000);
+  assert.equal(await open(`${shop}delivery`), true, 'the browser was left before 3 seconds: not counted');
+  wait(3000);
+  assert.equal(seen.card, 'words', 'it stays while the page does');
+  assert.equal(await open(`${shop}payment`), false);
+  assert.equal(await open(`${shop}payment?again`), false);
+  assert.equal(await open('https://other.example/checkout'), true, 'another shop');
+  assert.equal(await open(`${shop}private`, { private: true }), true, 'a private window does not know what an ordinary one was told');
+  wait(3000);
+  assert.equal(await open(`${shop}private2`, { private: true }), false);
+  wait(paypause.HOUR);
+  assert.equal(await open(`${shop}address`), true, 'an hour later');
+  assert.equal(seen.log.filter((l) => /^before you pay: shown/.test(l)).length, seen.cards, 'the log counts the cards that were shown');
+  assert.ok(!seen.log.some((l) => /shop\.example|other\.example/.test(l)), 'never where');
+});
+
+test('the scam pause is never held back by the card: gift cards and crypto at a shop that had it', async (t) => {
+  for (const kind of ['gift', 'crypto']) {
+    await t.test(kind, async (t2) => {
+      const { seen, pause, open, wait } = await app(t2);
+      assert.equal(await open('https://shop.example/checkout'), true);
+      wait(3000);
+      assert.deepEqual(seen.pauses, []);
+      pause.sign('call');
+      assert.equal(await open('https://shop.example/checkout/pay', { paykind: kind }), false, 'the calm card was said');
+      assert.deepEqual(seen.pauses, ['pause'], 'the stronger one comes');
+    });
+  }
+});
