@@ -1006,10 +1006,10 @@ test('Page Down with animations off: one jump, the browser\'s word for a page st
     function At($y) { $a = [int[]]$page[$y..($y + 635)]; if ($box -ge 0) { for ($i = $box; $i -lt $box + 44; $i++) { $a[$i] = 60000 } }; return $a }
     function Look($y) { [Glide]::Look((At $y), 10, 80) }
     # A press: looked at every 20 ms from the jump on; when is the browser's word taken?
-    function Press($places, [int]$dy) {
+    function Press($places, [int]$dy, [int]$looks = 14) {
       [Glide]::Poke(60000)
       foreach ($y in $places) { Look $y; if (Jumped $dy) { return 'too soon' }; Start-Sleep -Milliseconds 20 }
-      for ($i = 0; $i -lt 14; $i++) { if (Jumped $dy) { return 'taken' }; Look $places[-1]; Start-Sleep -Milliseconds 20 }
+      for ($i = 0; $i -lt $looks; $i++) { if (Jumped $dy) { return 'taken' }; Look $places[-1]; Start-Sleep -Milliseconds 20 }
       return 'not taken'
     }
     $pageStep = 556; $farEnds = @(0, 1900); $readP = 0
@@ -1019,8 +1019,9 @@ test('Page Down with animations off: one jump, the browser\'s word for a page st
     Again; "a word 40 px short of a step: $(Press @(656) -516)"
     Again; "the page's end: $(Press @(2000) -1900)"
     $box = 80; Again; [Glide]::Poke(60000); Look 656; $box = 14; "the search box left out at another place from the next look on: $(Press @(656) -556)"; $box = -1
-    # At the top of the page, 100 px by wheel that the browser has not told of yet, then a jump: its old word, then its new one.
-    Again; [void](Jumped 0); Look 200; Start-Sleep -Milliseconds 20; "the old word at the page's top: $(Press @(725) 0) $([Glide]::Total) $([Glide]::Unsure)"
+    # At the top of the page, 100 px by wheel that the browser has not told of yet, then a jump: its old word, then its new one. Six looks, not
+    # 14: 500 ms after the jump it is no longer asked, and a slow computer got there first (run 53123504049).
+    Again; [void](Jumped 0); Look 200; Start-Sleep -Milliseconds 20; "the old word at the page's top: $(Press @(725) 0 6) $([Glide]::Total) $([Glide]::Unsure)"
     $pageStep = 525; "its next one: $(Jumped -625)"; $pageStep = 556
     # The browser's word comes first, and the page is looked at once more before its picture changes.
     Again; Start-Sleep -Milliseconds 120; Look 100; [void](Jumped -556); Look 100; "a word that comes before its picture: $(Press @(656) -556)"
