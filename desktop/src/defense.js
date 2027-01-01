@@ -158,6 +158,24 @@ function init(options) {
   loadLedger();
   clearUnfinished(opts.quarantineDir);
   restart();
+  if (state.active) finishCutOff();
+}
+
+/**
+ * Sentinel ended in the middle of a response: the file is still there and its line says "responding" for good. The same
+ * file gets the response that was decided on, on the same line: looking at it again could not tell what a program did or
+ * what the person chose. Any other file at that place is looked at as a new one.
+ */
+async function finishCutOff() {
+  const cut = ledger.filter((e) => e.kind === 'threat' && e.path && !e.quarantined && (e.actions || []).length === 1 && (e.actions[0].detail === 'responding' || e.actions[0].did === 'asked'));
+  for (const e of cut) {
+    const now = await hashFile(e.path).catch(() => null);
+    if (!now || !state.active) continue;
+    log(`a response was cut off; going on with ${e.name}`);
+    if (now === e.sha256 && !vouched(now)) { await stopAndQuarantine({ ...e, entryId: e.id, asked: true }); continue; }
+    amend(e.id, { actions: [{ did: 'left in place', detail: 'File changed or gone' }] });
+    await inspect(e.path, e.how || 'arrived').catch(() => null);
+  }
 }
 
 async function restart() {

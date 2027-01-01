@@ -269,3 +269,43 @@ test('a second press while a download is being moved, by the first or by Defense
   fs.unlinkSync(put('three'));
   await assert.rejects(downloads.quarantine('three'), /changed or gone/);
 });
+
+/** Defense started as the app starts it, with its folders inside the box and this as its log. */
+function startWith(t, box, ledger) {
+  const data = path.join(box.dir, 'data');
+  fs.mkdirSync(data, { recursive: true });
+  fs.writeFileSync(path.join(data, 'defense.json'), JSON.stringify(ledger));
+  const env = { APPDATA: process.env.APPDATA, ProgramData: process.env.ProgramData };
+  for (const k of Object.keys(env)) process.env[k] = path.join(box.dir, 'none');
+  const threats = [];
+  t.after(() => { defense.stop(); Object.assign(process.env, env); });
+  defense.init({ dataDir: data, quarantineDir: box.b, downloads: path.join(box.dir, 'none'), desktop: path.join(box.dir, 'none'), enabled: () => true, api: async () => ({ known: false }), onThreat: (x) => threats.push(x),
+    endRunning: async () => ({ found: 0, ended: [], failed: [], left: [], ageMs: 0, ranMs: 0 }) });
+  return threats;
+}
+const started = { skip: process.platform !== 'win32' };
+async function until(f) { for (let i = 0; i < 1000 && !f(); i++) await new Promise((r) => setTimeout(r, 10)); }
+
+test('a response that was cut off is finished at the next start, on the same line', started, async (t) => {
+  const box = drives(t);
+  const at = (n, text) => { const f = path.join(box.a, n); fs.writeFileSync(f, text); return f; };
+  const line = (id, file, more) => ({ id, at: 1, kind: 'threat', path: file, name: path.basename(file), badge: 'red', label: 'Test', how: 'arrived', sha256: sha(file), actions: [{ did: 'detected', detail: 'responding' }], ...more });
+  const whole = at('whole.exe', 'MZ harmless');
+  const asked = at('asked.exe', 'MZ asked');
+  const other = at('other.exe', 'MZ before');
+  const mine = at('mine.exe', 'MZ mine');
+  const done = at('done.exe', 'MZ done');
+  const lines = [line('1', whole), line('2', asked, { actions: [{ did: 'asked', detail: 'You decide' }] }), line('3', other), line('4', mine), line('5', done, { actions: [{ did: 'could not quarantine', detail: 'In use' }] }),
+    { id: '6', at: 1, kind: 'restored', restored: 1, sha256: sha(mine), path: mine, name: 'mine.exe' }];
+  fs.writeFileSync(other, 'another file by now');
+  const threats = startWith(t, box, lines);
+  const of = (id) => defense.ledger().find((e) => e.id === id);
+  await until(() => of('4').actions[0].did === 'left in place' && of('1').quarantined && of('2').quarantined);
+  for (const [id, file] of [['1', whole], ['2', asked]]) {
+    assert.ok(!fs.existsSync(file) && fs.existsSync(of(id).quarantined), file);
+    assert.deepEqual(of(id).actions.map((a) => a.did), ['quarantined']);
+  }
+  assert.equal(threats.length, 2, 'the person is told now');
+  assert.deepEqual([other, mine, done].map((f) => fs.existsSync(f)), [true, true, true]);
+  assert.deepEqual([of('3').actions[0].did, of('5').actions[0].did], ['left in place', 'could not quarantine']);
+});
