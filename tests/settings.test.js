@@ -118,7 +118,14 @@ return guardSays;`)();
   assert.deepEqual(free({ downloads: { ...comparing, noList: true } }), free({}), 'without a list, nothing is claimed');
   const spent = ['warn', "This week's live scanning time is used up", "Only sites on Sentinel's lists of known dangers bring a warning until the new week starts. Sentinel is still watching new programs."];
   assert.deepEqual(free({}, 15).slice(0, 3), spent);
-  assert.deepEqual(free({ live: paused }).slice(0, 3), ['warn', 'Live scanning is paused until Monday', 'Known dangers still bring a warning. Sentinel is still watching new programs.'], 'the words of the app itself');
+  assert.deepEqual(free({ live: paused }).slice(0, 3), ['warn', 'Live scanning is paused until Monday', "The week's live time is used up. Only sites on Sentinel's lists of known dangers bring a warning until then. Sentinel is still watching new programs."]);
+  // A longer text takes a third line and pushes the page down when it comes (verify-web people): none is longer than the longest that did not.
+  const room = free({ downloads: comparing })[2].length;
+  for (const left of [null, 'delicate']) {
+    const body = says({ ...on, live: { ...paused, spent: { ...paused.spent, left } } })[2];
+    assert.ok(body.length <= room, `${body.length} of ${room}: ${body}`);
+    assert.equal(/Delicate still has time/.test(body), Boolean(left));
+  }
   assert.equal(free({ live: { supported: true, enabled: true, active: false, reason: 'No browser found' } }, 15)[1], 'Live scanning is not running', 'no warning is promised while nothing runs');
   for (const live of [on.live, off.live, { supported: true, enabled: true, active: false, reason: 'No browser found' }]) for (const defense of [on.defense, off.defense]) for (const downloads of [none, on.downloads]) for (const used of [0, 15]) {
     const [tone, head, body] = free({ live, defense, downloads }, used);

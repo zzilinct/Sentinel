@@ -1085,8 +1085,9 @@
     const list = (words) => words.join(', ').replace(/, ([^,]*)$/, ' and $1');
     const also = list(watched);
     const missing = [downloads && !(info.downloads && info.downloads.active) && 'Download protection', info.defense && info.defense.supported !== false && !info.defense.active && 'Defense'].filter(Boolean);
+    // Short: the title names the day, and a longer text pushes the page down when it comes. The whole of it is on Live protection.
     if (live.enabled && live.spent) {
-      return ['warn', live.spent.title, `${live.spent.says}${also ? ` Sentinel is still watching ${also}.` : ''}`, 'See why', '/app/protection'];
+      return ['warn', live.spent.title, `${live.spent.left ? '' : "The week's live time is used up. "}Only sites on Sentinel's lists of known dangers bring a warning until then.${live.spent.left ? ' Delicate still has time: see Settings.' : ''}${also ? ` Sentinel is still watching ${also}.` : ''}`, 'See why', '/app/protection'];
     }
     // All used, and the app has not met a new page since.
     if (!downloads && live.enabled && live.active && weekly !== null && usedFast >= weekly) {
