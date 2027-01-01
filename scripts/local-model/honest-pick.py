@@ -10,9 +10,19 @@ key = lambda m: hashlib.sha256((m['from'] + '\n' + m['subject'] + '\n' + m['body
 for m in pool: m['key'] = key(m)[:12]
 pool.sort(key=lambda m: m['key'])
 INVENTED = re.compile(r'spoof|^schema-|negative|schema-markup|^example|not-shopify|legacy|synthetic|20(0\d|1[0-8])')
+# Kalantari's kinds, second version. The first went by single words and put news ("Bill Clinton", "learn to code") under money and
+# code; seen from the subjects, before any verdict.
+KINDS = [('code', r'\b(verification|security|confirmation|access|log-?in|sign-?in) code\b|\bcode is\b|passcode|one-time'),
+    ('money', r'\b(receipt|invoice)\b|\byour\b.{0,25}\b(orders?|payments?|refund|purchase|transaction|bill|statement)\b(?!.*(%|\$|free|off))'),
+    ('account', r'\b(confirm|verify|validate)\b.*\b(e-?mail|account|subscription|address|registration|submission)\b|\bverif(y|ication)\b|\bactivat(e|ion)\b|\bconfirmation\b|password|\blog-? ?in\b|\bsign-? ?in\b|\byour\b.{0,25}\baccount\b|\baccount (is|has|was|activation)\b|privacy (policy|notice|statement)|terms of (use|service)|action required|security (alert|notice|update)'),
+    ('welcome', r'^welcome\b|\bthank(s| you) for (sub|sign|regis|join)|\bregistration\b'),
+    ('offer', r'\b(win|won|winner|prizes?|gifts?|rewards?|free|last chance|expir\w*|urgent|final|hurry|claim|bonus|cash|save|sale|offer|deals?)\b|%|\$|£')]
+for m in pool:
+    if m['source'] == 'kalantari': m['kind'] = next((k for k, r in KINDS if re.search(r, m['subject'], re.I)), 'newsletter')
 def good(m):
     if not m['body'].strip() or not m['subject'] or m['key'] in DROP or not re.search(r'@[\w-]+\.\w', m['from']): return False
     if m['source'] == 'kalantari': return m['signed'] and m['mainSender'] and m['addressSenders'] <= 2
+    if 'example' in m['site']: return False  # the sender was replaced by an invented one
     return not INVENTED.search(m['file']) and (m['year'] == 0 or m['year'] >= 2019)
 ok = [m for m in pool if good(m)]
 triples = lambda m: (lambda w: {tuple(w[i:i + 3]) for i in range(len(w) - 2)})(re.findall(r'[^\W\d_]+', m['body'].lower()))
@@ -28,7 +38,7 @@ def take(l, n, cap):
 TOTAL = 300
 take([m for m in ok if m['source'] != 'kalantari'], 150, 4)
 # Kinds that look most like scams first; one mail for each site.
-for kind, n in (('code', 25), ('money', 35), ('parcel', 15), ('booking', 10), ('account', 60), ('offer', 20), ('newsletter', 999)):
+for kind, n in (('code', 25), ('money', 25), ('account', 90), ('welcome', 15), ('offer', 25), ('newsletter', 999)):
     take([m for m in ok if m['source'] == 'kalantari' and m['kind'] == kind], min(n, TOTAL - len(picked)), 1)
 with open(sys.argv[2], 'w', encoding='utf-8') as f:
     for m in picked: f.write(json.dumps(m) + '\n')
