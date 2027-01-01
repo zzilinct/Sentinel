@@ -33,7 +33,7 @@ jobs:
           python3 -I scripts/local-model/honest-pick.py pool/pool.jsonl picked.jsonl scripts/local-model/honest-dropped.txt
           sha256sum pool/pool.jsonl picked.jsonl
   compare:
-    if: contains(fromJSON('["compare", "domains", "fresh-seal", "fresh", "names", "recent-seal", "recent", "subject", "domains2", "longer"]'), inputs.stage)
+    if: contains(fromJSON('["compare", "domains", "fresh-seal", "fresh", "names", "recent-seal", "recent", "subject", "domains2", "longer", "evidence-survey", "evidence"]'), inputs.stage)
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -54,6 +54,7 @@ jobs:
         run: |
           python3 -I scripts/local-model/honest-pick.py pool/pool.jsonl pool/picked.jsonl scripts/local-model/honest-dropped.txt | grep -v ^PICK
           echo "$(cat scripts/local-model/honest-seal.txt)  pool/picked.jsonl" | sha256sum -c -
+          if [ '${{ inputs.stage }}' = evidence-survey ]; then node scripts/local-model/evidence-survey.js; exit; fi
           if [ '${{ inputs.stage }}' = domains ]; then echo 'module.exports.prove = prove;' >> new/scripts/brand-proof.js; node scripts/local-model/domains.js new 2>&1 | grep -v '^  '; exit; fi
           if [ '${{ inputs.stage }}' = domains2 ]; then node scripts/local-model/domains2.js new 2>&1 | grep -v '^  '; exit; fi
           if [ '${{ inputs.stage }}' = longer ]; then node scripts/local-model/longer.js new ${{ inputs.extra }}; exit; fi
@@ -81,7 +82,7 @@ jobs:
           for r in old new; do git -C $r log --oneline -1; node scripts/local-model/marks.js $r $RUNNER_TEMP/$r.json; done
           node scripts/local-model/marks.js --diff $RUNNER_TEMP/old.json $RUNNER_TEMP/new.json
   model:
-    if: "!contains(fromJSON('[\"survey\", \"compare\", \"domains\", \"fresh-seal\", \"fresh\", \"names\", \"recent-seal\", \"recent\", \"subject\", \"domains2\", \"longer\"]'), inputs.stage)"
+    if: "!contains(fromJSON('[\"survey\", \"compare\", \"domains\", \"fresh-seal\", \"fresh\", \"names\", \"recent-seal\", \"recent\", \"subject\", \"domains2\", \"longer\", \"evidence-survey\", \"evidence\"]'), inputs.stage)"
     runs-on: ubuntu-latest
     timeout-minutes: 58
     strategy:
