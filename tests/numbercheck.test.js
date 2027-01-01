@@ -284,3 +284,28 @@ test('number check: reachable from the home page, the app\'s Check page (the des
   assert.match(read('web/call.html'), /href="\/number"/);
   assert.match(read('desktop/src/main.js'), /showWindow\('\/number'\)/);
 });
+
+test('number check: a call that showed the bank\'s own number is always hang up and call the number on the card', () => {
+  for (const raw of ['', 'x', num('+44', '7911', '123456'), num('+1', '415', '234', '5678'), num('+44', '9061', '234567')]) {
+    const r = judge(raw, { how: 'bank' });
+    assert.equal(r.verdict, 'hangup', raw);
+    assert.match(r.big, /^Hang up and call your bank yourself/);
+    assert.match(r.reason, /can copy any number exactly/);
+    assert.match(r.next, /number from your card/);
+  }
+  assert.equal(judge('', { how: 'bank', did: 'called' }).after, '', 'never told not to call the number on the card');
+  assert.match(judge('', { how: 'bank', did: 'gave' }).after, /Call your bank now/);
+  assert.equal(judge(num('+44', '7911', '123456'), { how: 'call' }).big, 'Cannot tell from the number.', 'other answers stay as they were');
+  assert.match(read('web/assets/js/numbercheck.js'), /\['bank', 'It called with my bank/, 'the page offers the choice');
+});
+
+test('number check: a +1 area code of no known country is "North America", never the United States and never called fake for it', () => {
+  for (const area of ['883', '555', '888']) {
+    const r = judge(num('+1', area, '234', '5678'), { how: 'call' });
+    assert.equal(facts(r).Country, 'North America (+1)', area);
+    assert.equal(r.verdict, 'hold');
+    assert.doesNotMatch(r.reason, /No real line|made up/);
+  }
+  for (const area of ['212', '274', '989']) assert.equal(facts(judge(num('+1', area, '234', '5678'))).Country, 'the United States (+1)', area);
+  assert.equal(facts(judge(num('+1', '428', '234', '5678'))).Country, 'Canada (+1)', 'New Brunswick\'s newer code');
+});
