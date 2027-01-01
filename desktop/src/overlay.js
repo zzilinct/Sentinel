@@ -15,6 +15,7 @@
  */
 const path = require('path');
 const { BrowserWindow, screen, ipcMain } = require('electron');
+const { trace } = require('./trace');
 
 let win = null;
 let ready = false;
@@ -69,8 +70,9 @@ function ensure() {
       backgroundThrottling: false
     }
   });
-  // Every click and key goes through to the browser. Moves are forwarded so a mark can explain itself on hover.
-  win.setIgnoreMouseEvents(true, { forward: true });
+  // Every click and key goes through to the browser. Never with `forward`: that is a mouse hook on this process's thread, and
+  // the whole computer's mouse waits for it whenever this process is busy. Where the pointer is, the reader says (pointer).
+  win.setIgnoreMouseEvents(true);
   win.setSkipTaskbar(true);
   win.setMenu(null);
   win.webContents.on('will-navigate', (event) => event.preventDefault());
@@ -85,14 +87,14 @@ function ensure() {
   win.on('unresponsive', () => interact(false));
   // The end-to-end run on a GitHub desktop (scripts/live-e2e.ps1) asks for a frame-by-frame trace of how the marks
   // moved, to measure smoothness; nobody else sets this.
-  const trace = process.env.SENTINEL_OVERLAY_TRACE;
-  if (trace) {
+  const traced = Boolean(process.env.SENTINEL_OVERLAY_TRACE);
+  if (traced) {
     win.webContents.on('console-message', (...args) => {
       const message = typeof args[0] === 'object' && args[0] && 'message' in args[0] ? args[0].message : args[2];
-      if (/^[FRMKTH] /.test(String(message))) { try { require('fs').appendFileSync(trace, `${message}\n`); } catch { /* best effort */ } }
+      if (/^[FRMKTH] /.test(String(message))) trace(message);
     });
   }
-  win.loadFile(path.join(__dirname, 'pages', 'overlay.html'), { query: { theme: look.mode, accent: look.accent, ...(trace ? { trace: '1' } : {}) } });
+  win.loadFile(path.join(__dirname, 'pages', 'overlay.html'), { query: { theme: look.mode, accent: look.accent, ...(traced ? { trace: '1' } : {}) } });
   return win;
 }
 
@@ -137,7 +139,7 @@ function setWindow(rect) {
 /** The gold line and tint over the page in front. */
 function sweep(kind, opts = {}) {
   if (!area) return;
-  if (process.env.SENTINEL_OVERLAY_TRACE) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `Z ${Date.now()} ${kind}\n`); } catch { /* best effort */ } }
+  trace(`Z ${Date.now()} ${kind}`);
   // binary: delicate scanning digs in (binary.js) after the gold line, on the results until they are checked.
   send('overlay:sweep', { kind: kind || 'search', binary: Boolean(opts.binary) });
 }
@@ -153,7 +155,7 @@ function setPaused(p) { send('overlay:paused', p); }
 
 /** The panel's pointer: true while it is under the pointer, so its buttons can be pressed; never otherwise. */
 function interact(on) {
-  if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(!on, { forward: true });
+  if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(!on);
 }
 
 /**
@@ -257,7 +259,7 @@ function setMarks({ marks, checking, epoch, p, rest, clip, ends, room }) {
     const inside = local.filter((m) => m.x >= 0 && m.y >= 0 && m.x <= area.w / scale && m.y <= area.h / scale).length;
     dryRun(`marks: ${local.length} (${local.filter((m) => m.badge).length} flagged, ${local.filter((m) => m.pending).length} waiting), ${inside} inside the page area; first at ${Math.round(local[0].x)},${Math.round(local[0].y)}`);
   }
-  if (process.env.SENTINEL_OVERLAY_TRACE) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `L ${Date.now()} ${local.length} ${local.filter((m) => m.pending).length}${rest ? ' rest' : ''}\n`); } catch { /* best effort */ } }
+  trace(`L ${Date.now()} ${local.length} ${local.filter((m) => m.pending).length}${rest ? ' rest' : ''}`);
   const band = clip ? { top: (clip.top - area.y) / scale, bottom: (clip.bottom - area.y) / scale } : null;
   send('overlay:marks', { marks: local, checking: checking || 0, epoch: epoch || 0, p: place(p), rest: Boolean(rest), clip: band, ends: /^[01]{2}$/.test(ends) ? ends : '', room: room ? { up: room.up / scale, down: room.down / scale } : null, level: marksLevel });
 }
@@ -274,7 +276,7 @@ function place(p) { return typeof p === 'number' ? p / scale : null; }
 /** Where the browser itself says the page is (p); dy is how far that is from the last read, for the trace. */
 function shift({ dx, dy, p, t, settle, sure }) {
   if (!area || dryRun) return;
-  if (process.env.SENTINEL_OVERLAY_TRACE) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `S ${Date.now()} ${t} ${dy}${settle ? ' settle' : ''}\n`); } catch { /* best effort */ } }
+  trace(`S ${Date.now()} ${t} ${dy}${settle ? ' settle' : ''}`);
   if (win && !win.isDestroyed() && ready) win.webContents.send('overlay:shift', { dx: dx / scale, p: place(p), t: typeof t === 'number' ? t : null, settle: Boolean(settle), sure: Boolean(sure) });
 }
 
@@ -282,8 +284,8 @@ function shift({ dx, dy, p, t, settle, sure }) {
 function pixels({ dy, p, t, took, lone, top }) {
   if (!area || dryRun) return;
   // dy 0 (the page has stopped) is for the marks alone, not for the trace of its movements.
-  if (process.env.SENTINEL_OVERLAY_TRACE && (dy || lone)) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `P ${Date.now()} ${t} ${dy}${lone ? ' lone' : ''} c${took}\n`); } catch { /* best effort */ } }
-  if (process.env.SENTINEL_OVERLAY_TRACE && dy === undefined) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `C ${Date.now()} ${top}\n`); } catch { /* best effort */ } }
+  if (dy || lone) trace(`P ${Date.now()} ${t} ${dy}${lone ? ' lone' : ''} c${took}`);
+  if (dy === undefined) trace(`C ${Date.now()} ${top}`);
   if (win && !win.isDestroyed() && ready) win.webContents.send('overlay:px', { dy: dy / scale, p: place(p), t: typeof t === 'number' ? t : null, lone: Boolean(lone), top: Number.isFinite(top) ? (top - area.y) / scale : null });
 }
 
@@ -297,15 +299,21 @@ function handle() {
 /** The wheel turned (delta: +120 per notch up), while marks are on screen: they move with the page at once. */
 function wheel({ delta, t }) {
   if (!area || dryRun) return;
-  if (process.env.SENTINEL_OVERLAY_TRACE) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `W ${Date.now()} ${t} ${delta}\n`); } catch { /* best effort */ } }
+  trace(`W ${Date.now()} ${t} ${delta}`);
   if (win && !win.isDestroyed() && ready) win.webContents.send('overlay:wheel', { delta, t: typeof t === 'number' ? t : null });
 }
 
 /** The left button is held and the pointer is at x, y (screen pixels), or it was let go there (up): a scrollbar may be dragged. */
 function grab({ x, y, t, up }) {
   if (!area || dryRun) return;
-  if (process.env.SENTINEL_OVERLAY_TRACE) { try { require('fs').appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `G ${Date.now()} ${t} ${x} ${y}${up ? ' up' : ''}\n`); } catch { /* best effort */ } }
+  trace(`G ${Date.now()} ${t} ${x} ${y}${up ? ' up' : ''}`);
   if (win && !win.isDestroyed() && ready) win.webContents.send('overlay:grab', { x: x / scale, y: y / scale, t: typeof t === 'number' ? t : null, up: Boolean(up) });
+}
+
+/** The pointer moved to p (screen pixels) over the page, or left it (null): a mark explains itself, the island steps aside. */
+function pointer(p) {
+  if (!area || dryRun || !win || win.isDestroyed() || !ready) return;
+  win.webContents.send('overlay:pointer', p ? { x: (p.x - area.x) / scale, y: (p.y - area.y) / scale } : null);
 }
 
 /** Made again over the page area it was last over (its page process ended). Resolves true when there was one. */
@@ -323,4 +331,4 @@ function destroy() {
   win = null;
 }
 
-module.exports = { titleWidth, init, handle, revive, setWindow, isFullscreen, sweep, setVerdict, setPage, setPaused, setPay, setLook, setMarks, setMarksLevel, shift, wheel, pixels, grab, keyboard, destroy, setKeyHint: (words) => { keyHint = words; }, setDryRun: (logger) => { dryRun = logger || null; } };
+module.exports = { titleWidth, init, handle, revive, setWindow, isFullscreen, sweep, setVerdict, setPage, setPaused, setPay, setLook, setMarks, setMarksLevel, shift, wheel, pixels, grab, pointer, keyboard, destroy, setKeyHint: (words) => { keyHint = words; }, setDryRun: (logger) => { dryRun = logger || null; } };

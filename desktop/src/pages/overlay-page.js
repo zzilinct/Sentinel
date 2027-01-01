@@ -481,7 +481,10 @@
   }
 
   // A mark explains itself when the pointer is over it. Clicks still go to the browser.
-  window.addEventListener('mousemove', function (ev) {
+  // The reader says where the pointer is (overlay:pointer); the window gets moves of its own only while it takes the
+  // pointer (the open panel). Both count: the reader looks once more when the mouse stops, so the last word is right.
+  window.addEventListener('mousemove', moved);
+  function moved(ev) {
     // The island sits over the page's own corner (a chat button, "back to top", "Share feedback"): it steps aside
     // while the pointer is near, so whatever is under it can be seen and clicked, and opens only for a resting pointer.
     pointer(ev);
@@ -513,12 +516,14 @@
     tip.style.top = at.top + 'px';
     tip.classList.add('is-on');
     if (tracing) console.log('T ' + tip.querySelector('b').textContent + ' | ' + tip.querySelector('span').textContent);
-  });
-  window.addEventListener('mouseleave', function () {
+  }
+  // Given back to the browser off the panel, the window hears that the pointer left it: the panel then closes in its own time.
+  window.addEventListener('mouseleave', function () { if (interactive) pointerLeft(); });
+  function pointerLeft() {
     tip.classList.remove('is-on'); corner.classList.remove('is-shy'); pay.classList.remove('is-shy');
     clearDwell();
     if (panelOpen && !byKeyboard) { interact(false); closePanel(); }
-  });
+  }
 
   var api = window.sentinelOverlay;
   var restTimer = null;
@@ -854,6 +859,9 @@
     if (current.length && p && typeof p.p === 'number') follow(p);
   });
   api.on('overlay:grab', function (p) { if (current.length && p) onGrab(p); });
+  api.on('overlay:pointer', function (p) {
+    if (p) moved({ clientX: p.x, clientY: p.y }); else pointerLeft();
+  });
   api.on('overlay:wheel', function (p) { if (current.length && p) onWheel(p); });
   api.on('overlay:px', function (p) {
     if (p && clip && typeof p.top === 'number') setClip({ top: p.top, bottom: clip.bottom });   // the bar came, went or grew; told alone too

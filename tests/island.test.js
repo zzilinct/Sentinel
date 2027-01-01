@@ -73,7 +73,8 @@ function island() {
   return {
     els, calls, focused, send, tick,
     words: () => { const k = label.kids.filter((x) => !x.classList.contains('is-out')); return k.length ? k[k.length - 1].innerHTML.replace(/<\/?b>/g, '') : ''; },
-    pointer: (x, y) => listeners.mousemove({ clientX: x, clientY: y }),
+    pointer: (x, y) => handlers['overlay:pointer'](x === null ? null : { x, y }),   // as the reader says it
+    mouseleave: () => listeners.mouseleave(),
     key: (key) => listeners.keydown({ key, preventDefault() {} }),
     tab: (ev) => listeners.keydown(ev),
     setActive: (id) => { ctx.document.activeElement = els[id]; },
@@ -406,4 +407,21 @@ test('the check of app and add-on together looks for no mark where the pill unfo
   const right = Number(/\.corner \{ position: absolute; right: (\d+)px/.exec(read('desktop/src/pages/overlay.html'))[1]);
   // From the window's right edge: a mark's place ends 62 px inside the list; the pill is its mask (34), 12 and its words ("99 flagged", under 90).
   assert.ok(edge + 62 > right + 34 + 12 + 90, `a mark ends ${edge + 62} px from the edge, the pill begins at ${right + 136}`);
+});
+
+test('the window\'s own "the pointer left" counts only while it takes the pointer; the reader\'s always does', () => {
+  const open = () => { const o = island(); on(o, { host: 'example.com' }); o.pointer(950, 595); o.tick(401); o.pointer(950, 595); assert.deepEqual(o.calls, [['interact', true]]); return o; };
+  let o = open();
+  o.pointer(100, 100);      // off the panel: the pointer goes back to the browser, and the window hears that it left
+  o.mouseleave();
+  assert.equal(o.isOpen(), true, 'the panel waits its 600 ms for the pointer to come back');
+  o.tick(601);
+  assert.equal(o.isOpen(), false);
+  o = open();
+  o.mouseleave();           // straight off the page
+  assert.equal(o.isOpen(), false);
+  o = open();
+  o.pointer(null);
+  assert.equal(o.isOpen(), false);
+  assert.deepEqual(o.calls[1], ['interact', false]);
 });

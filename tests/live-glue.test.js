@@ -1220,7 +1220,8 @@ test('on a screen at 150% every place the reader says reaches the marks in the o
   class Window {
     constructor() {
       this.webContents = { on() {}, once: (n, f) => f(), setWindowOpenHandler() {}, send: (channel, p) => { sent[channel] = p; } };
-      for (const k of ['setIgnoreMouseEvents', 'setSkipTaskbar', 'setMenu', 'on', 'loadFile', 'showInactive', 'destroy']) this[k] = () => {};
+      for (const k of ['setSkipTaskbar', 'setMenu', 'on', 'loadFile', 'showInactive', 'hide', 'destroy']) this[k] = () => {};
+      this.setIgnoreMouseEvents = (...a) => { assert.equal(a.length, 1, 'no mouse hook'); };
       this.isDestroyed = () => false; this.isVisible = () => true;
       this.setBounds = (b) => { this.b = b; }; this.getBounds = () => this.b;
     }
@@ -1245,6 +1246,29 @@ test('on a screen at 150% every place the reader says reaches the marks in the o
   assert.equal(sent['overlay:shift'].p, -440);
   overlay.grab({ x: 1500, y: 600, t: 7 });
   assert.deepEqual([sent['overlay:grab'].x, sent['overlay:grab'].y], [1000, 400]);
+  overlay.pointer({ x: 1500, y: 600 });
+  assert.deepEqual(sent['overlay:pointer'], { x: 800, y: 300 }, 'the pointer counts from the overlay\'s own corner');
+  overlay.pointer(null);
+  assert.equal(sent['overlay:pointer'], null);
+  overlay.setWindow(null); delete sent['overlay:pointer'];
+  overlay.pointer({ x: 1500, y: 600 });
+  assert.ok(!('overlay:pointer' in sent), 'no page in front: told nothing');
+});
+
+test('the reader says where the pointer is: once for each place, once when it leaves the page, and nothing without a page', WINDOWS, () => {
+  const out = reader(`
+    $f = [Reflection.BindingFlags]'NonPublic,Static'; $p = New-Object 'SW+PT'; [void][SW]::GetPhysicalCursorPos([ref]$p)
+    $was = [Wheel].GetField('atX', $f); $move = [Wheel].GetMethod('Moved', $f)
+    function Stir($what) { Write-Output $what; $was.SetValue($null, -99999); $move.Invoke($null, @($true)) }
+    Stir 'no page'
+    [Wheel]::Area($p.X - 5, $p.Y - 5, 10, 10); Stir 'over it'
+    'at rest'; $move.Invoke($null, @($true))
+    [Wheel]::Area($p.X + 1, $p.Y - 5, 10, 10); Stir 'left it'
+    Stir 'still outside'
+    [Wheel]::Area($p.X - 5, $p.Y - 5, 10, 10); [Wheel]::Area(0, 0, 0, 0); Stir 'no page again'
+    $t = New-Object System.Windows.Forms.Timer; [Wheel].GetField('trail', $f).SetValue($null, $t); [Wheel].GetField('lookedAt', $f).SetValue($null, [long]0)
+    [Wheel]::Area($p.X + 1, $p.Y - 5, 10, 10); $move.Invoke($null, @($false)); "looks again: $($t.Enabled)"`).map((l) => l.replace(/\[-?\d+,-?\d+\]/, '[x,y]'));
+  assert.deepEqual(out, ['no page', 'over it', '{"mouse":[x,y]}', 'at rest', 'left it', '{"mouse":null}', 'still outside', 'no page again', 'looks again: True'], 'a lone movement too is looked at once more');
 });
 
 test('a read at rest puts the count right, one in mid scroll does not, and nothing of a page or window place stays for the next', WINDOWS, () => {
