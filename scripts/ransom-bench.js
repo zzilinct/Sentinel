@@ -36,7 +36,16 @@ const until = async (ms, fn) => { const end = Date.now() + ms; while (Date.now()
 
 const docs = path.join(base, 'Documents');
 const seed = (name, n = FILES) => { const d = path.join(docs, name); execFileSync(tool, ['seed', d, String(n)]); return d; };
-const copy = (name) => { const f = path.join(base, 'tools', name); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.copyFileSync(tool, f); return f; };
+// The program of the round before was just ended, and Windows (or its virus scanner) can hold its file a while longer: seen once,
+// EBUSY half a second after the end (run 53214302024). The copy waits until the file is free, 20 seconds at most, and says so.
+const copy = (name) => {
+  const f = path.join(base, 'tools', name);
+  fs.mkdirSync(path.dirname(f), { recursive: true });
+  for (let tries = 1; ; tries++) {
+    try { fs.copyFileSync(tool, f); if (tries > 1) say(`  ${name} was still held: copied at try ${tries}`); return f; }
+    catch (e) { if (!['EBUSY', 'EPERM', 'EACCES'].includes(e.code) || tries >= 80) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); }
+  }
+};
 const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
 const sum = (f) => crypto.createHash('sha1').update(fs.readFileSync(f)).digest('hex');
 const snapshot = (d) => new Map(walk(d).map((f) => [f, sum(f)]));
