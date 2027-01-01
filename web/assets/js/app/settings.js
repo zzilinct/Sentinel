@@ -603,7 +603,8 @@
       words: ['fast', 'delicate', 'live', 'speed', 'research', 'search results'],
       why: (i) => appWhy(i, 'setLiveMode') || onWindows(liveOf(i).supported) || (plan().features.liveScanning || plan().features.liveFast ? '' : 'Live scanning is not in your plan. See Plan and usage below.'),
       state: () => (plan().features.liveScanning ? '' : 'Delicate comes with Pro, Max and Ultimate.'),
-      control: (i) => { const can = Boolean(plan().features.liveScanning); return seg('set-live-mode-l', [['fast', 'Fast'], ['delicate', 'Delicate', !can]], i.liveMode === 'delicate' && can ? 'delicate' : 'fast'); },
+      // Out of time, the mode in use is shown, so the other can be pressed: auto scanning is fast whatever was chosen.
+      control: (i) => { const can = Boolean(plan().features.liveScanning); return seg('set-live-mode-l', [['fast', 'Fast'], ['delicate', 'Delicate', !can]], (liveOf(i).spent ? liveOf(i).mode : i.liveMode) === 'delicate' && can ? 'delicate' : 'fast'); },
       bind: (row, info, ctx) => $$('[data-seg]', row).forEach((b) => b.addEventListener('click', async () => {
         if (b.getAttribute('aria-pressed') === 'true') return;
         $$('[data-seg]', row).forEach((x) => { x.disabled = true; });

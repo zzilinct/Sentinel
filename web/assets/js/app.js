@@ -1138,7 +1138,7 @@
     };
     // Counts tick while a browser is in front; only a change of what runs draws the card again.
     let was = '';
-    if (desktop.onLive) offs.push(desktop.onLive((l) => { const now = [l.enabled, l.active, l.reason, l.spent && l.spent.until].join(); if (now !== was || !card.isConnected) { was = now; follow(l); } }));
+    if (desktop.onLive) offs.push(desktop.onLive((l) => { const now = [l.enabled, l.active, l.reason, l.spent && l.spent.says].join(); if (now !== was || !card.isConnected) { was = now; follow(l); } }));
     for (const name of ['onDefense', 'onSettings']) if (desktop[name]) offs.push(desktop[name](() => follow()));
     paint();
   }

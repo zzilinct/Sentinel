@@ -129,7 +129,7 @@ cp.spawn = realSpawn;
 const nextMonday = (t) => MONDAY + (Math.floor((t - MONDAY) / (7 * DAY)) + 1) * 7 * DAY;
 
 /** Live scanning at `now`, with the week's 15 minutes used up until the next Monday of whatever the clock says. */
-async function scanning(t, now) {
+async function scanning(t, now, { mode = 'fast', delicate = null } = {}) {
   t.mock.method(fs, 'writeFileSync', () => {});
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now });
   // The minute's look counts real minutes, whatever is done to the clock: run by hand.
@@ -137,15 +137,17 @@ async function scanning(t, now) {
   t.mock.method(globalThis, 'setInterval', (run, ms) => { const i = { run, ms }; every.add(i); return i; });
   t.mock.method(globalThis, 'clearInterval', (i) => { every.delete(i); });
   const spentWeek = nextMonday(now);
-  const seen = { asked: [], threats: [], verdicts: [], unchecked: [], told: [], marks: [], log: [] };
-  const spent = () => nextMonday(Date.now()) === spentWeek;
+  const seen = { asked: [], threats: [], verdicts: [], unchecked: [], told: [], marks: [], log: [], mode, delicate };   // delicate: { used, limit } on a plan that has it
+  const d = () => seen.delicate || { used: 0, limit: 0 };
+  const left = () => d().used < d().limit;
+  const spent = () => nextMonday(Date.now()) === spentWeek && !(seen.mode === 'delicate' && left());
   watch.init({
-    origin: 'http://127.0.0.1:1', enabled: () => true, getToken: () => 'x',
+    origin: 'http://127.0.0.1:1', enabled: () => true, getToken: () => 'x', mode: () => seen.mode,
     api: async (path, body) => {
-      if (path.endsWith('/auth/me')) return { plan: { features: { liveFast: true } }, week: { resetsAt: nextMonday(Date.now()) }, usage: { fastMinutes: { used: seen.meUsed || 0, limit: 15 }, liveMinutes: { used: 0, limit: 0 } } };
+      if (path.endsWith('/auth/me')) return { plan: { features: { liveFast: true } }, week: { resetsAt: nextMonday(Date.now()) }, usage: { fastMinutes: { used: seen.meUsed || 0, limit: 15 }, liveMinutes: d() } };
       seen.asked.push(path.replace('/api/v1/live/', ''));
       const red = { overall: { badge: 'red', label: 'Confirmed scam' }, threats: {}, reasons: [] };
-      if (spent()) throw Object.assign(new Error('used up'), { status: 429, code: 'live_hours_exhausted', resetsAt: spentWeek, ...(body.url === BAD ? { known: red } : {}) });
+      if (spent()) throw Object.assign(new Error('used up'), { status: 429, code: 'live_hours_exhausted', resetsAt: spentWeek, ...(left() ? { left: 'delicate' } : {}), ...(body.url === BAD ? { known: red } : {}) });
       const clean = { overall: { badge: null, label: 'No issues found' }, threats: {}, reasons: [] };
       return path.endsWith('/batch') ? { byUrl: Object.fromEntries(body.urls.map((u) => [u, clean])), mode: 'fast' } : { verdict: body.url === BAD ? red : clean, mode: 'fast' };
     },
@@ -256,13 +258,103 @@ test('another time zone moves the words, never the moment', async (t) => {
 test('every screen of the app takes its words from there', () => {
   const read = (f) => fs.readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
   const main = read('desktop/src/main.js');
-  assert.match(main, /if \(store\.get\('weekSpentTold', 0\) === spent\.until\) return;/, 'told once, a restart included');
   assert.match(main, /notify\(spent\.title, spent\.says,/);
   assert.match(main, /unchecked: true, \.\.\.\(spent \? \{ spent: spent\.says \}/, 'the island');
-  assert.equal(main.split('only known dangers until ${pw.spent.back}').length, 3, 'the tray and its tooltip');
+  assert.equal(main.split('pw.spent.tray').length, 3, 'the tray and its tooltip');
   assert.match(read('desktop/src/pages/overlay-page.js'), /why\.textContent = s\.spent && !s\.paused \? s\.spent/);
   const settings = read('web/assets/js/app/settings.js');
   assert.match(settings, /live\.spent \? live\.spent\.says/);
   assert.match(settings, /s2\.spent\) text\.textContent = s2\.spent\.says/);
   assert.match(settings, /liveOn && !spent, lock \|\| \(spent \? 'Paused' : 'Off'\)/, 'the marks are not called On');
+});
+
+/* ------------------------------------- one kind used up, the other not */
+
+test('fast used up with delicate time left: the server says so, and never on Free or once both are gone', async () => {
+  const p = await person();
+  p.use(weekStart(), 15);
+  assert.equal((await p.visit(PLAIN)).data.error.left, undefined, 'Free has no other kind');
+  assert.equal((await p.c.post('/api/v1/billing/plan', { plan: 'pro' })).status, 200);
+  const { limits } = (await p.c.get('/api/v1/auth/me')).data.plan;
+  p.use(weekStart(), limits.fastMinutes);
+  const r = await p.visit(PLAIN, { mode: 'fast' });
+  assert.equal(r.status, 429);
+  assert.equal(r.data.error.left, 'delicate');
+  const { db } = require('../server/lib/db');
+  const now = Math.floor(Date.now() / MIN);
+  const put = db.prepare('INSERT INTO live_minutes (user_id, minute) VALUES (?, ?)');
+  for (let m = weekStart() / MIN, n = limits.liveMinutes; n; m++) if (Math.abs(m - now) > 2) { put.run(p.id, m); n--; }
+  const gone = await p.visit(PLAIN, { mode: 'fast' });
+  assert.equal(gone.status, 429);
+  assert.equal(gone.data.error.left, undefined);
+});
+
+test('fast alone used up: the words name it and the way to delicate; a used-up week without another kind reads as before', async (t) => {
+  const { open, seen } = await scanning(t, MONDAY + 3 * DAY, { delicate: { used: 10, limit: 240 } });
+  await open(PLAIN);
+  const s = watch.status().spent;
+  assert.match(s.title, /^Fast scanning is paused until /);
+  assert.match(s.says, /^This week's fast scanning time is used up\..* Delicate scanning still has time: you can switch to it in Settings, under Scanning mode\.$/);
+  assert.match(s.tray, /^fast time used up .*delicate can be chosen in Settings$/);
+  assert.equal(seen.mode, 'fast', 'nothing is switched for the person');
+  seen.delicate = null;
+  await open(`${PLAIN}2`);
+  assert.match(watch.status().spent.says, /^This week's live scanning time is used up\..*not checked until [^.]*\.$/);
+  assert.match(watch.status().spent.title, /^Live scanning is paused until /);
+});
+
+test('the mode is changed while time is used up: the open page is checked at once if that mode has time', async (t) => {
+  const { open, seen, reader } = await scanning(t, MONDAY + 3 * DAY, { delicate: { used: 10, limit: 240 } });
+  seen.meUsed = 15;
+  await open(PLAIN);
+  assert.ok(watch.status().spent);
+  seen.mode = 'delicate';
+  await watch.modeChanged(); await settle();
+  assert.equal(watch.status().spent, null);
+  assert.equal(seen.verdicts.at(-1), null);
+  assert.equal(seen.verdicts.length, 1);
+  assert.ok(reader.told.includes('reread'));
+});
+
+test('the mode is changed and that one is used up as well: it stays paused, without a moment of "ready"', async (t) => {
+  const { open, seen } = await scanning(t, MONDAY + 3 * DAY, { delicate: { used: 240, limit: 240 } });
+  seen.meUsed = 15;
+  await open(PLAIN);
+  const asked = seen.asked.length;
+  seen.mode = 'delicate';
+  await watch.modeChanged(); await settle();
+  assert.ok(watch.status().spent);
+  assert.equal(seen.asked.length, asked);
+  assert.equal(seen.told.length, 1);
+});
+
+test('fast used up on Tuesday and delicate on Friday are two notices, each said once', async (t) => {
+  const { open, seen } = await scanning(t, MONDAY + DAY, { delicate: { used: 10, limit: 240 } });
+  seen.meUsed = 15;
+  const src = fs.readFileSync(require('node:path').join(__dirname, '..', 'desktop', 'src', 'main.js'), 'utf8');
+  const at = src.indexOf('onSpent: (spent) => {');
+  const kept = {}, notes = [];
+  const say = new Function('store', 'notify', 'showWindow', `return { ${src.slice(at, src.indexOf('\n    },', at) + 6)} }.onSpent;`)(
+    { get: (k, d) => (k in kept ? kept[k] : d), set: (k, v) => { kept[k] = v; } }, (title) => notes.push(title), () => {});
+  const tell = () => seen.told.splice(0).forEach(say);
+  await open(PLAIN); tell();
+  await watch.restart(); tell();
+  seen.mode = 'delicate';
+  await watch.modeChanged(); await settle(); tell();
+  t.mock.timers.setTime(MONDAY + 4 * DAY);
+  seen.delicate = { used: 240, limit: 240 };
+  await open(`${PLAIN}2`); tell();
+  await watch.restart(); tell();
+  assert.deepEqual(notes.map((x) => x.split(' ')[0]), ['Fast', 'Live']);
+});
+
+test('choosing a mode in Settings reaches the scanner, in scanning that auto scanning started as well', () => {
+  const src = fs.readFileSync(require('node:path').join(__dirname, '..', 'desktop', 'src', 'main.js'), 'utf8').replace(/\r\n/g, '\n');
+  const at = src.indexOf("handle('sentinel:live-mode'");
+  assert.match(src.slice(at, src.indexOf('\n  });', at)), /if \(spent\) store\.set\('modeChosenUntil', spent\.until\);\n    watch\.modeChanged\(\)/);
+  const line = /\n    mode: (\(\) => .*),\n/.exec(src)[1];
+  const mode = (until) => new Function('autoSession', 'store', `return (${line})();`)(true, { get: (k, d) => ({ liveMode: 'delicate', modeChosenUntil: until }[k] ?? d) });
+  assert.equal(mode(undefined), 'fast', 'auto scanning is fast');
+  assert.equal(mode(Date.now() + DAY), 'delicate');
+  assert.equal(mode(Date.now() - DAY), 'fast', 'for that week only');
 });

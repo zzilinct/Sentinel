@@ -218,7 +218,8 @@ function trackLive(user, wanted, away = false) {
     const limit = plan.limits[m.limit];
     throw new HttpError(429, 'live_hours_exhausted',
       `You have used all ${limit >= 60 ? `${limit / 60} hours` : `${limit} minutes`} of ${m.name} this week.`,
-      { mode, limitMinutes: limit, usedMinutes: m.used(user.id), resetsAt: weekResetsAt(), plan: plan.id });
+      // `left`: fast is used up and the plan still has delicate time. The person may choose it; it is never chosen for them.
+      { mode, limitMinutes: limit, usedMinutes: m.used(user.id), resetsAt: weekResetsAt(), plan: plan.id, ...(mode === 'fast' && hasTime(user, plan, 'delicate') ? { left: 'delicate' } : {}) });
   }
   const minute = Math.floor(now() / 60000);
   if (!away && m.cache.get(user.id) !== minute) {

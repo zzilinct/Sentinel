@@ -305,7 +305,7 @@ async function apiOnce(token, pathname, body) {
     signal: AbortSignal.timeout(30000)
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error((data.error && data.error.message) || `HTTP ${res.status}`), { status: res.status, code: data.error && data.error.code, resetsAt: data.error && data.error.resetsAt, known: data.error && data.error.known });
+  if (!res.ok) throw Object.assign(new Error((data.error && data.error.message) || `HTTP ${res.status}`), { status: res.status, code: data.error && data.error.code, resetsAt: data.error && data.error.resetsAt, known: data.error && data.error.known, left: data.error && data.error.left });
   return data;
 }
 
@@ -930,7 +930,7 @@ function buildTray() {
 function trayGlance(pw, up) {
   const wanted = store.get('liveScanning', false);
   const on = Boolean(pw.supported && wanted && pw.active && !pw.spent);
-  const line = !pw.supported ? '' : wanted && pw.spent ? `only known dangers until ${pw.spent.back}` : on ? 'live scanning on' : wanted ? 'live scanning stopped, starting again' : 'live scanning off';
+  const line = !pw.supported ? '' : wanted && pw.spent ? pw.spent.tray : on ? 'live scanning on' : wanted ? 'live scanning stopped, starting again' : 'live scanning off';
   return { on: on || !pw.supported, tip: `Sentinel ${app.getVersion()}${line ? `: ${line}` : ''}${up.status === 'ready' ? `. Update ${up.version} ready` : ''}` };
 }
 let trayShown = '';
@@ -1117,7 +1117,7 @@ function refreshTray() {
     { label: 'Open Sentinel', click: () => showWindow() },
     { type: 'separator' },
     { label: status.compareOnly ? (status.noList ? 'New downloads: waiting for the list of harmful files' : 'New downloads: compared with known harmful files') : status.active ? 'Download protection: on' : status.reason || 'Download protection: off', enabled: false },
-    { label: pw.spent ? `Live scanning: only known dangers until ${pw.spent.back}` : pw.active ? (pw.window ? 'Live scanning: watching the browser in front' : 'Live scanning: ready') : pw.reason || 'Live scanning is off', enabled: false },
+    { label: pw.spent ? `Live scanning: ${pw.spent.tray}` : pw.active ? (pw.window ? 'Live scanning: watching the browser in front' : 'Live scanning: ready') : pw.reason || 'Live scanning is off', enabled: false },
     { label: 'Check a link or file...', click: () => showWindow('/app/check') },
     { label: 'Is this call a scam?', click: () => showWindow('/call') },
     { label: 'Check a phone number...', click: () => showWindow('/number') },
@@ -1953,6 +1953,10 @@ function registerBridge() {
   handle('sentinel:warnings-level', (level) => setWarningsLevel(level));
   handle('sentinel:live-mode', (mode) => {
     store.set('liveMode', mode === 'delicate' ? 'delicate' : 'fast');
+    // Chosen because time ran out: it holds for auto scanning too until the week is over.
+    const { spent } = watch.status();
+    if (spent) store.set('modeChosenUntil', spent.until);
+    watch.modeChanged().catch((err) => appLog(`scanning mode: ${err.message}`));
     refreshTray();
     return { ...watch.status(), enabled: store.get('liveScanning', false) };
   });
@@ -2294,8 +2298,9 @@ async function boot() {
     remember: () => store.get('exposureAlerts', false),
     // Your sites: clean pages count towards learning the sites the person uses, unless switched off.
     learn: () => store.get('mySites', true),
-    // Auto scanning starts fast scanning; scanning the person started uses the mode they chose.
-    mode: () => (autoSession ? 'fast' : store.get('liveMode', 'fast')),
+    // Auto scanning starts fast scanning; scanning the person started uses the mode they chose, and so does either once
+    // they chose one while time was used up.
+    mode: () => (autoSession && Date.now() >= store.get('modeChosenUntil', 0) ? 'fast' : store.get('liveMode', 'fast')),
     // The reader's helper types are compiled once into here and loaded from then on.
     helperDll: path.join(app.getPath('userData'), 'reader-helper-2.dll'),
     // Development runs only: never honoured by an installed build.
@@ -2338,7 +2343,7 @@ async function boot() {
       if (guardMode === 'pause' && page && escapeKey(page) !== pauseFor) closeGuard();
       checkMoneyPage(page);
       // Delicate scanning (the person's choice, not auto scanning's fast) digs into the results in binary.
-      if (page && page.search && !watch.status().spent) overlay.sweep('search', { binary: !autoSession && store.get('liveMode', 'fast') === 'delicate' });
+      if (page && page.search && !watch.status().spent) overlay.sweep('search', { binary: watch.status().mode === 'delicate' });
     },
     onVerdict: (v) => {
       let host = null;
@@ -2355,11 +2360,13 @@ async function boot() {
     },
     // The scanner could not be asked: the island says so, rather than "Checking" for as long as the page stays.
     onUnchecked: (spent) => overlay.setVerdict({ badge: null, unchecked: true, ...(spent ? { spent: spent.says } : {}) }),
-    // The week's live time is used up: said once for that week, a restart included.
+    // The week's live time is used up: said once for that week, a restart included. Fast time alone is news of its own,
+    // so the day the rest is gone as well is said too.
     onSpent: (spent) => {
-      if (store.get('weekSpentTold', 0) === spent.until) return;
-      store.set('weekSpentTold', spent.until);
-      notify(spent.title, spent.says, () => showWindow('/app/protection'));
+      const told = spent.left ? `${spent.until}:fast` : spent.until;
+      if (store.get('weekSpentTold', 0) === told) return;
+      store.set('weekSpentTold', told);
+      notify(spent.title, spent.says, () => showWindow(spent.left ? '/app/settings#live-mode' : '/app/protection'));
     },
     // Paused from the island: nothing about that site is checked until the hour is up or the person asks.
     paused: (host) => sitePaused(host),
