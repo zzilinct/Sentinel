@@ -70,19 +70,39 @@ test('static build: a link a script writes stays inside the site\'s own folder, 
   assert.doesNotMatch(read('number.html'), /rel="manifest"/);
 });
 
-test('static build: pre-launch defuses account and download links instead of leaving them dead', () => {
+test('static build: before launch no link or button leads nowhere, and none is shown greyed out', () => {
   assert.equal(brand.launched, false, 'this test describes the pre-launch build; update it when launched flips');
   const { read } = build();
   const home = read('index.html');
   assert.ok(home.includes('class="prelaunch"'), 'the preview banner is shown');
   assert.equal(home.match(new RegExp(`href="${brand.origin}/(signup|login|app)`, 'g')), null, 'no links into the unlaunched origin');
-  assert.ok((home.match(/aria-disabled="true"/g) || []).length >= 5, 'sign-in and plan buttons are inert');
+  for (const page of ['index.html', 'pricing.html', 'download.html', 'privacy.html', 'terms.html', 'refunds.html', 'recover.html', 'call.html', 'number.html', 'practice.html', '404.html']) {
+    const html = read(page);
+    for (const [a] of html.matchAll(/<a\b[^>]*>/g)) assert.match(a, /\shref="(?!#"|")/, `${page}: ${a} goes nowhere`);
+    assert.doesNotMatch(html, /data-soon|aria-disabled|>Account<\/h2>/, page);
+    if (page !== '404.html') assert.match(html, />Product<\/h2>/, `${page} keeps the rest of its footer`);
+  }
   // Releases live on GitHub, so those download links are real and stay live.
   const dl = read('download.html');
   assert.ok(dl.includes('https://github.com/zzilinct/Sentinel/releases/latest/download/Sentinel-Setup.exe'));
   assert.equal(dl.match(/href="downloads\//g), null, 'no download links into files the static host does not have');
   // No accounts here yet, so the one button on the plans is the app, not a Start free that does nothing.
   assert.match(read('pricing.html'), /<a class="btn btn--gold btn--sm" href="download\.html">Get the app<\/a>/);
+});
+
+test('home demo: while a new search runs, the card says nothing about the last one', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'web', 'assets', 'js', 'home.js'), 'utf8');
+  const body = /function clearVerdict\(\) \{[^]*?\n {4}\}/.exec(src.replace(/\r\n/g, '\n'));
+  assert.ok(body, 'clearVerdict is gone');
+  assert.match(src, /clearVerdict\(\);\s*await typeQuery/, 'before the new search is typed');
+  const el = (text) => ({ textContent: text, dataset: { status: 'red' }, style: { setProperty(k, x) { this[k] = x; } }, offsetHeight: 300 });
+  const v = { icon: el(''), title: el('Confirmed scam'), host: el('old.example'), why: el('a reason'), checks: el('81 checks'), source: el('Known threat') };
+  const kind = { hidden: false }, bars = {}, fills = {}, counts = {};
+  const $ = (sel, from) => (from && from.t ? (sel === 'b' ? counts : fills)[from.t] : bars[/"(\w+)"/.exec(sel)[1]]);
+  for (const t of ['scam', 'virus', 'malware']) { bars[t] = { ...el(''), t }; fills[t] = el(''); counts[t] = el('100'); }
+  new Function('v', '$', 'stage', 'ORDER', 'verdictFloat', `${body[0]} clearVerdict();`)(v, $, { querySelector: () => kind }, Object.keys(bars), el(''));
+  assert.deepEqual([v.title, v.host, v.why, v.checks, v.source, ...Object.values(counts)].map((x) => x.textContent), ['Checking the results', '', '', '', '', '', '', '']);
+  assert.ok(kind.hidden && [v.icon, ...Object.values(bars)].every((x) => x.dataset.status === 'unsure') && Object.values(fills).every((x) => x.style['--w'] === 0));
 });
 
 test('static build: --launched wires every link to the live origin', () => {

@@ -30,6 +30,28 @@ test('recovery guide: steps are for what happened, most urgent first, each once'
   assert.ok(remote.indexOf('offline') < remote.indexOf('scan'));
 });
 
+test('recovery guide: lost money means the bank first and the official report right after, both right now', () => {
+  for (const [picked, call] of [['bank', 'bank'], ['card', 'card'], ['cash', 'cash'], ['machine', 'machine'], ['giftcard', 'giftcard'], ['crypto', 'crypto-sent']]) {
+    const ids = plan([picked]).map((s) => s.id).filter((id) => id !== 'crypto-move');   // a wallet they hold is emptied first
+    assert.deepEqual(ids.slice(0, 3), ['stop', call, 'report'], picked);
+    assert.equal(plan([picked]).find((s) => s.id === 'report').when, 0, picked);
+  }
+  assert.equal(plan(['virus']).find((s) => s.id === 'report').when, 2, 'nothing was paid: the report can wait');
+  assert.equal(STEPS.find((s) => s.id === 'report').when, 2, 'the list itself is not changed');
+  // Someone still connected is cut off first; a phone they were on is not the one to call the bank with.
+  const both = plan(['bank', 'remote']).map((s) => s.id);
+  assert.deepEqual(both.slice(0, 5), ['stop', 'offline', 'phone', 'bank', 'report']);
+  assert.match(STEPS.find((s) => s.id === 'phone').text, /different phone to call your bank/);
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  for (const f of ['web/recover.html', 'web/assets/js/recover.js']) assert.doesNotMatch(read(f), /actionfraud\.police\.uk/, `${f}: replaced by Report Fraud`);
+});
+
+test('recovery guide: Print is there once there is something to print', () => {
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  assert.match(read('web/recover.html'), /data-recover-print hidden>/);
+  assert.match(read('web/assets/js/recover.js'), /\[data-recover-print\]'\)\.hidden = !steps\.length/);
+});
+
 test('recovery guide: every situation leads to a step of its own, and every step is reachable', () => {
   const known = new Set(SITUATIONS.map((s) => s.id));
   for (const s of SITUATIONS) assert.ok(STEPS.some((st) => st.for && st.for.includes(s.id)), `${s.id} has no step`);

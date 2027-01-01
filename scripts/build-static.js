@@ -13,8 +13,8 @@
  *   - extensionless routes (/pricing) become real files (pricing.html)
  *   - the demo verdicts on the home page are computed now and baked in, so
  *     the search demo, mask explorer and Spot-the-scam game still run
- *   - anything that needs the API (sign-in, live scans, the app) is marked
- *     unavailable rather than left to fail against a host that has no API
+ *   - a link to what needs the API (sign-in, the app) is left out before launch,
+ *     rather than left to fail against a host that has no API
  *
  * --require-lists (the published build) fails when the public threat lists did
  * not load: the page would show the count typed in its markup as if it were live.
@@ -103,7 +103,7 @@ function rewriteLinks(html, origin, launched) {
     const keep = (file) => `${attr}="${file}${tail}"`;
 
     // Anything under a server-only route has to reach the real site. Before
-    // launch there is no server to reach, so those links are defused instead.
+    // launch there is no server to reach, so prelaunch() takes those links out.
     if (NEEDS_SERVER.some((p) => pathPart === p || pathPart.startsWith(p + '/'))) {
       return launched ? `${attr}="${origin}${pathPart}${tail}"` : `${attr}="#" data-soon`;
     }
@@ -140,21 +140,17 @@ async function demoSnapshot() {
 
 
 /**
- * Pre-launch pass: anything that needs a server we do not have yet becomes a
- * clearly-disabled control, and the page says why once at the top. A dead link
- * is worse than an honest one.
+ * Pre-launch pass: a button or list entry that leads to a server we do not have yet is taken out, and the page says
+ * why once at the top. Pale, they still looked like something to press, and did nothing. One inside a sentence cannot
+ * just go: the build stops, so its words are put right in the page.
  */
 function prelaunch(html) {
-  // An anchor with no href is already inert - not focusable, not clickable -
-  // so these stay <a> elements and their closing tags need no surgery.
-  const inert = (attrs) => `<a ${attrs.replace(/\s*download/, '').trim()} role="link" aria-disabled="true" title="Not available until launch">`;
-
-  // Links rewriteLinks defused, plus downloads whose files are not published
-  // here (the installer is far too large for a static host).
-  html = html.replace(/<a ([^>]*?)href="#" data-soon([^>]*?)>/g, (_, a, b) => inert(a + b));
-  html = html.replace(/<a ([^>]*?)href="downloads\/[^"]*"([^>]*?)>/g, (_, a, b) => inert(a + b));
-  // Mark them for styling, inside the existing class list.
-  html = html.replace(/<a ([^>]*?)class="([^"]*)"([^>]*?)aria-disabled="true"/g, '<a $1class="$2 is-soon"$3aria-disabled="true"');
+  html = html.replace(/[ \t]*<li>\s*<a [^>]*\bdata-soon\b[^>]*>(?:(?!<\/a>)[^])*<\/a>\s*<\/li>\r?\n?/g, '')
+    .replace(/[ \t]*<a [^>]*class="btn[^>]*\bdata-soon\b[^>]*>(?:(?!<\/a>)[^])*<\/a>\r?\n?/g, '')
+    // A list left with nothing in it goes with its heading: the footer's Account column.
+    .replace(/[ \t]*<div>\s*<h2[^>]*>[^<]*<\/h2>\s*<ul>\s*<\/ul>\s*<\/div>\r?\n?/g, '');
+  const dead = /<a [^>]*\bdata-soon\b[^>]*>[^]{0,60}/.exec(html);
+  if (dead) throw new Error(`a link that needs the server, inside a sentence: ${dead[0]}`);
 
   const banner = '<div class="prelaunch" role="status">'
     + '<b>Early version.</b> You can download the Windows app and the browser add-on today. Accounts aren&rsquo;t open yet, and Try a link checks addresses in your browser. '

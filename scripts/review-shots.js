@@ -11,7 +11,8 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { spawn } = require('child_process');
+const http = require('http');
+const { spawn, execFileSync } = require('child_process');
 
 const arg = (name, fallback) => { const i = process.argv.indexOf(name); return i > 0 ? process.argv[i + 1] : fallback; };
 const OUT = path.resolve(arg('--out', 'shots'));
@@ -449,6 +450,7 @@ async function main() {
       console.log('hover: photographed');
       await send('Target.closeTarget', { targetId });
     }
+    await staticSite(send);
     await featureShots(send);
     await textScan(send);
     await emailMarks(send);
@@ -464,6 +466,116 @@ async function main() {
     await sleep(500);
     try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* locked briefly */ }
   }
+}
+
+/**
+ * The published website (scripts/build-static.js), which visitors see and no other picture here shows: it has a notice at
+ * its top and no accounts. Served from /Sentinel/, as it is live. A computer and a phone, the phone scrolled screen by
+ * screen with its place checked each time, the demo's card while a search runs, the recovery guide with something
+ * ticked, and the orange reading where there is no WebGL, whose still mask must not lie on the words or under a picture.
+ */
+async function staticSite(send) {
+  const check = (ok, what, got) => { console.log(`${ok ? 'PASS' : 'FAIL'}  static site: ${what}  ${JSON.stringify(got)}`); if (!ok) failed.push(what); };
+  const failed = [];
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-shots-static-'));
+  execFileSync(process.execPath, [path.join(ROOT, 'scripts', 'build-static.js'), '--out', dir], { cwd: ROOT, stdio: 'ignore' });
+  const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css', js: 'text/javascript', webp: 'image/webp', svg: 'image/svg+xml', woff2: 'font/woff2', png: 'image/png' };
+  const host = http.createServer((req, res) => {
+    const name = decodeURIComponent(req.url.split('?')[0]).replace(/^\/Sentinel\//, '') || 'index.html';
+    const file = path.join(dir, name);
+    if (!file.startsWith(dir) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404); res.end(); return; }
+    res.writeHead(200, { 'Content-Type': TYPES[name.split('.').pop()] || 'application/octet-stream' });
+    res.end(fs.readFileSync(file));
+  });
+  await new Promise((r) => host.listen(0, '127.0.0.1', r));
+  const at = `http://127.0.0.1:${host.address().port}/Sentinel/`;
+  const open = async (url, [width, height, mobile], early) => {
+    const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+    await send('Page.enable', {}, sessionId);
+    await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile }, sessionId);
+    await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }, { name: 'prefers-color-scheme', value: 'dark' }] }, sessionId);
+    if (early) await send('Page.addScriptToEvaluateOnNewDocument', { source: early }, sessionId);
+    await send('Page.navigate', { url: at + url }, sessionId);
+    await sleep(5000);
+    return {
+      run: async (expression) => {
+        const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
+        if (exceptionDetails) throw new Error(`static site: ${exceptionDetails.exception ? exceptionDetails.exception.description : exceptionDetails.text}`);
+        return result.value;
+      },
+      shoot: async (name) => fs.writeFileSync(path.join(OUT, `static-${name}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data, 'base64')),
+      close: () => send('Target.closeTarget', { targetId })
+    };
+  };
+  const DESK = [1366, 900, false], SMALL = [1280, 720, false], PHONE = [390, 844, true];
+  try {
+    for (const [name, size] of [['desktop', DESK], ['small', SMALL], ['phone', PHONE]]) {
+      const p = await open('index.html', size);
+      await p.shoot(`${name}-top`);
+      const top = await p.run(`(() => { const b = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
+        const tops = new Set([...document.querySelectorAll('.hero__fine li')].map((l) => Math.round(l.getBoundingClientRect().top)));
+        return { fine: b('.hero__fine'), mask: b('[data-hero-mask]'), lines: tops.size, sideways: document.documentElement.scrollWidth - innerWidth, tall: innerHeight }; })()`);
+      check(top.sideways <= 0 && (name === 'phone' || top.fine.bottom <= top.tall), `${name}: nothing runs off the side, and a computer's first screen holds the small print`, top);
+      if (name !== 'phone') check(top.fine.right <= top.mask.left, `${name}: the small print stays clear of the mask`, top);
+      if (name === 'desktop') {
+        await p.run("document.querySelector('.stage .window').scrollIntoView({ block: 'center', behavior: 'instant' })");
+        await sleep(7000);
+        await p.shoot('demo-done');
+        await p.run("document.querySelector('[data-replay]').click()");
+        await sleep(900);
+        await p.shoot('demo-running');
+        check(await p.run("document.querySelector('[data-v-title]').textContent") === 'Checking the results', 'the demo card waits for the new search', null);
+        for (const [n, sel] of [['help', '#new'], ['how', '#how'], ['colour', '#colour'], ['footer', '.footer']]) {
+          await p.run(`document.querySelector('${sel}').scrollIntoView({ block: '${n === 'footer' ? 'end' : 'start'}', behavior: 'instant' })`);
+          await sleep(1500);
+          await p.shoot(`desktop-${n}`);
+        }
+      }
+      if (name === 'phone') {
+        // The scroll a thumb would make: each screen must be lower than the last, down to the very bottom.
+        let y = 0;
+        for (let i = 1; i <= 60; i++) {
+          await p.run('scrollBy({ top: Math.round(innerHeight * 0.9), behavior: "instant" })');
+          await sleep(900);
+          const now = await p.run('({ y: Math.round(scrollY), end: scrollY + innerHeight >= document.documentElement.scrollHeight - 2 })');
+          if (now.y <= y) { check(false, `the phone scroll moved at screen ${i}`, { from: y, to: now.y }); break; }
+          y = now.y;
+          await p.shoot(`phone-scroll-${String(i).padStart(2, '0')}`);
+          if (now.end) { check(i > 3, 'the phone scroll reached the bottom', { screens: i, y }); break; }
+          if (i === 60) check(false, 'the phone scroll reached the bottom', { screens: i, y });
+        }
+      }
+      await p.close();
+    }
+    for (const [name, size] of [['desktop', DESK], ['phone', PHONE]]) {
+      const p = await open('recover.html?happened=bank,remote', size);
+      await p.shoot(`${name}-recover`);
+      await p.run("document.querySelector('[data-recover-plan]').scrollIntoView({ behavior: 'instant' }); scrollBy({ top: -110, behavior: 'instant' })");
+      await sleep(600);
+      await p.shoot(`${name}-recover-steps`);
+      await p.close();
+      const d = await open('download.html', size);
+      await d.shoot(`${name}-download`);
+      await d.close();
+    }
+    for (const size of [DESK, [1024, 768, false]]) {
+      const p = await open('index.html', size, "const real = HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext = function (kind, ...rest) { return /webgl/.test(kind) ? null : real.call(this, kind, ...rest); };");
+      await p.run("(() => { const f = document.querySelector('.flip'); scrollTo({ top: f.getBoundingClientRect().top + scrollY + innerHeight, behavior: 'instant' }); })()");
+      await sleep(2500);
+      const o = await p.run(`(() => { const b = (e) => { const r = e.getBoundingClientRect(); return { left: Math.round(r.left), top: Math.round(r.top), right: Math.round(r.right), bottom: Math.round(r.bottom) }; };
+        const range = (e) => { const r = document.createRange(); r.selectNodeContents(e); return b(r); };
+        return { on: document.querySelector('.flip').dataset.on, still: b(document.querySelector('.flip__stage img.is-on')), words: [...document.querySelectorAll('.flip__item.is-on > *')].map(range), front: [...document.querySelectorAll('.flip__deco--front .flip__set[data-level="1"] svg')].map(b) }; })()`);
+      await p.shoot(`no-webgl-orange-${size[0]}`);
+      // The pictures are turned and have an empty rim, the still a narrow one: what is compared is what is drawn.
+      const inner = (b, by) => { const x = (b.right - b.left) * by, y = (b.bottom - b.top) * by; return { left: b.left + x, right: b.right - x, top: b.top + y, bottom: b.bottom - y }; };
+      const still = inner(o.still, 0.05);
+      const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      check(o.on === '1' && ![...o.words, ...o.front.map((r) => inner(r, 0.15))].some((r) => meet(still, r)), `${size[0]} wide, no WebGL: the orange mask lies on no word and under no picture`, o);
+      await p.close();
+    }
+  } finally { host.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+  if (failed.length) process.exitCode = 1;   // the rest is still photographed
 }
 
 // A conversation on the path of a slow scam (server/lib/scan/slowscam.js), and an email pasted with headers that show it

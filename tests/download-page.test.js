@@ -57,6 +57,7 @@ test('download page: no version and no release note is typed into the page', () 
 
 test('download page: the warning comes right after the button, and the checks before everything else', () => {
   const at = (needle) => { const i = page.indexOf(needle); assert.ok(i >= 0, needle); return i; };
+  assert.match(page, /Smart App Control blocks the file and there is no Run anyway\. Leave it on/);
   const order = ['data-installer', 'Windows protected your PC', 'data-ss-more', 'data-ss-run', 'Installing,', 'id="check"', '@include release-note', 'class="compare"', 'id="elsewhere"', 'id="models-title"'].map(at);
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
 });
