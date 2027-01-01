@@ -14,6 +14,12 @@
       ]
     },
     {
+      "title": "Accounts",
+      "items": [
+        "A new free account in the app is protected on every version. Until now it was refused every check on the five newest versions, while the app without an account worked. No version is kept from the free plan while no plan can be bought."
+      ]
+    },
+    {
       "title": "Browser add-on",
       "items": [
         "Version 1.6.8 has the same email rules."

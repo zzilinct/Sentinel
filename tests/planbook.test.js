@@ -63,7 +63,7 @@ test('one set of numbers: Pro\'s newest-model limits are one plain share, not a 
   const lowest = Math.min(...Object.keys(pro.limits).map((k) => pro.newestModelLimits[k] / pro.limits[k]));
   const cells = row(html, 'Newest versions');
   assert.equal(cells.pro, `${Math.round(lowest * 100)}% of these limits on the newest 3`);
-  assert.equal(cells.free, 'Not the newest 5');
+  assert.equal(cells.free, 'All, in full', 'nothing is sold yet, so nothing is kept from Free');
   assert.equal(cells.max, 'All, in full');
   assert.doesNotMatch(text(html), /18 hours|\b150\b/);
 });
@@ -101,7 +101,10 @@ test('what the Free cell says about versions is exactly what the app does', () =
   const models = require('../server/lib/models');
   const free = () => plans.publicPlans()[0];
   const release = (v) => ({ version: v, installer: 'x', manifest: 'y' });
-  assert.deepEqual(free().modelRule, { olderThan: 5 });
+  assert.equal(free().modelRule, null, 'nothing is sold yet: no version is kept from the free plan');
+  const config = require('../server/config');
+  const was = config.billingMode;
+  config.billingMode = 'live';
   process.env.SENTINEL_MODELS = '1';
   try {
     models._test.set(['1.19.1', '1.19.0', '1.18.3'].map(release));
@@ -109,7 +112,7 @@ test('what the Free cell says about versions is exactly what the app does', () =
     assert.equal(row(planbook.ledger(plans.publicPlans(), { billingMode: 'demo' }), 'Newest versions').free, 'All, in full');
     models._test.set(['1.19.1', '1.19.0', '1.18.3', '1.18.2', '1.18.1', '1.18.0'].map(release));
     assert.deepEqual(free().modelRule, { olderThan: 5 });
-  } finally { delete process.env.SENTINEL_MODELS; models._test.set(null); }
+  } finally { config.billingMode = was; delete process.env.SENTINEL_MODELS; models._test.set(null); }
 });
 
 test('sentences left in other files agree with every plan, or do not exist', () => {
