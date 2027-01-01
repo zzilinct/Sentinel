@@ -167,6 +167,12 @@ test('the page is followed by the results\' own column, never by the rail beside
     $l = @(@{x=10;w=53}, @{x=10;w=53}, @{x=10;w=53}, @{x=10;w=53}, @{x=88;w=281}, @{x=88;w=233}, @{x=88;w=262}, @{x=150;w=60}, @{x=620;w=180})
     "$(@(Column $l).Count) at $(@(Column $l)[0].x)"
     "$(@(Column @($l[7]))[0].x) $(@(Column @()).Count)"
+    # Google in run 53088391384, at its top: one result in view and two cards beside the answer; the other results are just below.
+    $top = @(@{x=88;w=330}, @{x=707;w=276}, @{x=707;w=276}, @{x=174;w=130})
+    "$(@(Column $top @{ 88 = $true; 485 = $true })[0].x)"
+    # A list beside the results that goes on far below: with more results under these, and with these the last.
+    $side = @(@{x=88;w=330}, @{x=88;w=281}, @{x=88;w=262}, @{x=707;w=276})
+    "$(@(Column $side @{ 88 = $true; 707 = $true })[0].x) $(@(Column $side @{ 707 = $true })[0].x)"
     function El($name, $parent, $scrolls) {
       $e = New-Object psobject -Property @{ Name = $name; Parent = $parent; Scrolls = $scrolls; Current = (New-Object psobject -Property @{ BoundingRectangle = (New-Object psobject -Property @{ Height = 500.0 }) }) }
       $e | Add-Member ScriptMethod TryGetCurrentPattern { param($p, $o) $o.Value = $this.GetCurrentPattern($p); return $this.Scrolls -ne $null }
@@ -177,7 +183,7 @@ test('the page is followed by the results\' own column, never by the rail beside
     $page = El 'page' $null $true; $list = El 'list' $page $true; $table = El 'table' $list $false; $row = El 'row' $table $null
     (Scroller $walker.GetParent($row)).Name
     "$(Room $list) [$(Room $table)]"`);
-  assert.deepEqual(out, ['3 at 88', '150 0', 'list', '600 900 []']);
+  assert.deepEqual(out, ['3 at 88', '150 0', '88', '88 88', 'list', '600 900 []']);
 });
 
 test('where the browser names no scroller (Firefox), a list is cut by the box it scrolls in, not by its rows', WINDOWS, () => {
@@ -870,6 +876,51 @@ test('the search box of a bar that ends higher up covers no result, whatever the
     '340 box True', '340 header True', '340 menu True', '340 tab True', '340 apps True'], 'a link of the misplaced header covers nothing, a menu hung from it does');
 });
 
+test('a box the link stands deep inside covers nothing, a panel as large and the dimmed page do', WINDOWS, () => {
+  const covered = fn('Covered').replace('$A::FromPoint(', '(FromPoint ').replace(/\[System\.Windows\.Automation\.Automation\]::Compare\(([^)]*)\)/g, '(@($1) -join "," | ForEach-Object { $z = $_ -split ","; $z[0] -eq $z[1] })').replace(/\[Glide\]::Top/g, '-1');
+  const out = reader(`
+    Add-Type -AssemblyName WindowsBase, UIAutomationClient, UIAutomationTypes
+    function Thing($name, $kind, $x, $y, $w, $h) { $o = New-Object PSObject -Property @{ Name = $name; Current = (New-Object PSObject -Property @{ BoundingRectangle = (New-Object System.Windows.Rect $x, $y, $w, $h); ProcessId = 7; ClassName = ''; ControlType = @{ ProgrammaticName = "ControlType.$kind" } }) }; $o | Add-Member -Force ScriptMethod ToString { $this.Name }; $o }
+    $fp = 7; $r = New-Object System.Windows.Rect 4, 80, 1016, 636; $link = Thing 'n0' 'Hyperlink' 707 311 276 122
+    $box = Thing 'n17' 'Group' 88 258 898 384; $page = Thing 'n22' 'Document' 4 80 1016 636; $panel = Thing 'panel' 'Group' 88 258 898 384; $strip = Thing 'n17' 'Group' 88 258 898 100
+    $walker = New-Object PSObject; $walker | Add-Member ScriptMethod GetParent { param($e) $script:steps++; if ("$e" -match '^n(\\d+)$' -and [int]$Matches[1] -lt 30) { "n$(1 + $Matches[1])" } }
+    function FromPoint($p) { $script:asked++; if ($script:asked -eq 2 -and $script:then) { $script:then } else { $script:over } }
+    ${covered}
+    foreach ($over in $link, $box, $panel, $page, $strip) { $asked = 0; $coverEl = $null; "$over $(Covered $link $link.Current.BoundingRectangle) $asked" }
+    $over = $box; foreach ($then in $panel, $link) { $asked = 0; $coverEl = $null; "$over then $then $(Covered $link $link.Current.BoundingRectangle) $asked" }
+    $then = $null; $over = $panel; $coverEl = $null; foreach ($turn in 1, 2) { $steps = 0; "$over $turn $(Covered $link $link.Current.BoundingRectangle) $steps" }`);
+  assert.deepEqual(out, ['n0 False 1', 'n17 False 2', 'panel True 1', 'n22 True 1', 'n17 True 1', 'n17 then panel True 2', 'n17 then n0 False 2', 'panel 1 True 32', 'panel 2 True 14'], 'the box is asked about once more: a late answer hides a menu; the long look up is made once for a panel');
+});
+
+test('a link there was no time to ask about keeps its last answer and is asked first at the next read', WINDOWS, () => {
+  const out = reader(`
+    Add-Type -AssemblyName UIAutomationClient, WindowsBase
+    $A = [System.Windows.Automation.AutomationElement]; $unasked = @{}; $hidden = @{ u3 = 'old' }; $coverHit = 'panel'; $hitBudget = 2
+    $links = 1..3 | ForEach-Object { $o = New-Object PSObject -Property @{ i = $_; at = (New-Object System.Windows.Rect 84, ($_ * 50), 300, 27) }; $o | Add-Member -PassThru ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::BoundingRectangleProperty) { $this.at } else { $false } } }
+    function Covered($l, $b) { $sw.ElapsedMilliseconds++; [void]$asked.Add($l.i); $true }
+    ${fn('Over')}${fn('First')}
+    foreach ($read in 1..4) {
+      $sw = New-Object PSObject -Property @{ ElapsedMilliseconds = 0 }; $asked = New-Object System.Collections.ArrayList; $seen = @{}
+      First $links
+      $said = $links | ForEach-Object { $by = Over $_ $_.at "u$($_.i)"; $seen["u$($_.i)"] = $by; $by }
+      $hidden = $seen; "$asked : $said"
+    }`);
+  assert.deepEqual(out, ['1 2 : panel panel old', '3 1 : panel panel panel', '2 1 : panel panel panel', '3 1 : panel panel panel']);
+});
+
+test('a press asks for one read of a resting results page, once a second at most; none for a page it scrolled', WINDOWS, () => {
+  const cut = (a, b) => { const i = script.indexOf(a); assert.ok(i > 0, a); return script.slice(i, script.indexOf(b, i)); };
+  const ask = cut('    $press = [SW]::Pressed()', '    # A touch of the mouse').replace('[SW]::Pressed()', '$at');
+  const due = cut('  if ($pressDue -and $tick', '  # The page\'s pixels say');
+  const out = reader(`
+    function Resting { $rests }
+    $search = 'results'; $pressDue = 0; $pressRead = 0
+    function Turn($at, $tick, $url, $rests) { $script:until = 99999; $forceRead = $false; . { ${ask} }; $script:pressDue = $pressDue; . { ${due} }; $script:pressDue = $pressDue; $script:pressRead = $pressRead; "$until $forceRead" }
+    Turn 5000 5010 'results' $true; Turn 0 5301 'results' $true; Turn 5400 5410 'results' $true; Turn 0 6302 'results' $true
+    Turn 9000 9010 'results' $true; Turn 0 9300 'results' $false; Turn 0 9400 'results' $true; Turn 9500 9900 'other' $true`);
+  assert.deepEqual(out, ['5300 False', '5300 True', '6301 False', '6301 True', '9300 False', '9300 False', '99999 False', '99999 False']);
+});
+
 test('results: only links in view, or in the results\' column up to one screen away, are asked for their address and words', WINDOWS, () => {
   const from = script.indexOf('    $list = New-Object System.Collections.ArrayList\n    # While the page moves, what lies over');
   const loops = script.slice(from, script.indexOf('    $sw.Stop(); $readMs', from));
@@ -877,9 +928,9 @@ test('results: only links in view, or in the results\' column up to one screen a
   const out = reader(`
     Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, WindowsBase
     $A = [System.Windows.Automation.AutomationElement]; $VP = [System.Windows.Automation.ValuePattern]
-    $asked = New-Object System.Collections.ArrayList; $linkCache = 'address and words'; $hidden = @{}; $moveBy = 0; $step = 0
+    $asked = New-Object System.Collections.ArrayList; $linkCache = 'address and words'; $hidden = @{}; $unasked = @{}; $moveBy = 0; $step = 0
     ${fn('Column')}${fn('Next')}${fn('Matched')}${fn('Known')}
-    function Resting { $true }; function BarBottom { 80 }; function Covered { $false }; function TitleReach { 200 }
+    function Resting { $true }; function BarBottom { 80 }; function Covered { $false }; ${fn('Over')}${fn('First')} function TitleReach { 200 }
     function Link($i, $x, $y) {
       $o = New-Object PSObject -Property @{ i = $i; hidden = ($y -lt 60 -or $y -ge 680); at = (New-Object System.Windows.Rect $x, $y, 300, 27) }
       $o | Add-Member ScriptMethod GetCachedPropertyValue { param($p) if ($p -eq $A::IsOffscreenProperty) { $this.hidden } elseif ($p -eq $A::BoundingRectangleProperty) { $this.at } else { throw 'its address or words came unasked' } }
