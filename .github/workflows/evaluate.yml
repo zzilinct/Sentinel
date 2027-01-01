@@ -10,7 +10,23 @@ on:
 permissions:
   contents: read
 jobs:
+  survey:
+    if: inputs.stage == 'survey'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - shell: bash
+        run: |
+          bash scripts/local-model/honest-sources.sh "$RUNNER_TEMP/src"
+          python3 -I scripts/local-model/honest-survey.py "$RUNNER_TEMP/src"
+          mkdir -p "$RUNNER_TEMP/p" && python3 -I scripts/realmail-fetch.py "$RUNNER_TEMP/p"
+          node -e '
+            const m = require("fs").readFileSync(process.argv[1], "utf8").trim().split("\n").map(JSON.parse), c = {};
+            for (const x of m) if (x.label === "ham") { const k = x.lang + " " + x.group; c[k] = (c[k] || 0) + 1; }
+            console.log("PhishPLENS honest by group", c);' "$RUNNER_TEMP/p/mails.jsonl"
   model:
+    if: inputs.stage != 'survey'
     runs-on: ubuntu-latest
     timeout-minutes: 58
     strategy:
