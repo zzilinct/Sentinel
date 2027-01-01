@@ -1248,6 +1248,7 @@ test('the running-browsers helper answers without starting a process each time, 
   // A copy made through OLE: nobody is told, and nothing is opened, before the program that copies answers (run 53161046112).
   const answers = changed.indexOf('SendMessageTimeoutW(o, 0, o, o, 0, 99, out r)');
   assert.ok(answers > 0 && answers < changed.indexOf('if (!words)') && answers < changed.indexOf('Read()'));
+  assert.match(changed, /while \(Environment\.TickCount - tick < 250 && SendMessageTimeoutW/, 'nor waited for longer than about 300 ms');
   const exited = new Promise((resolve) => child.once('exit', resolve));
   child.stdin.end();   // Sentinel is gone
   const code = await Promise.race([exited, new Promise((r) => setTimeout(() => r('still running'), 10000))]);

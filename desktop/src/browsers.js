@@ -141,7 +141,7 @@ public static class Clip {
   [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr h);
   [DllImport("user32.dll")] static extern bool CloseClipboard();
   [DllImport("user32.dll")] static extern bool IsClipboardFormatAvailable(uint f);
-  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
+  [DllImport("user32.dll")] static extern int SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
   [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint f);
   [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
   [DllImport("user32.dll")] static extern IntPtr GetClipboardOwner();
@@ -170,7 +170,7 @@ public static class Clip {
   static IntPtr Proc(IntPtr h, uint m, IntPtr w, IntPtr l) { if (m == 0x031D && on) Changed(); return DefWindowProcW(h, m, w, l); }
   static void Changed() {
     int tick = Environment.TickCount; uint seq = GetClipboardSequenceNumber();
-    int[] li = new int[] { 8, 0 }; GetLastInputInfo(li);
+    int[] li = { 8, 0 }; GetLastInputInfo(li);
     IntPtr o = GetClipboardOwner();
     // A program copying through OLE (WPF, Windows Forms, Firefox, Office) is still busy with its copy when the change is
     // heard. Opened then, the clipboard waits for that program and the program for the clipboard, until its copy fails
@@ -179,9 +179,10 @@ public static class Clip {
     if (o != IntPtr.Zero && GetClassNameW(o, cls, 64) > 0 && cls.ToString() == "CLIPBRDWNDCLASS")
     {
       // It answers a message that asks nothing: it is done, or can hand its text over. One that never answers (a script)
-      // is taken as done once nothing changed for a while.
+      // is taken as done once nothing changed for a while, and after about 300 ms (two rounds) whatever happens: a swap
+      // made meanwhile is not seen.
       IntPtr r; uint s = 0, n;
-      for (int i = 0; i < 9 && SendMessageTimeoutW(o, 0, o, o, 0, 99, out r) == IntPtr.Zero && s != (n = GetClipboardSequenceNumber()); i++) { s = n; Thread.Sleep(50); }
+      while (Environment.TickCount - tick < 250 && SendMessageTimeoutW(o, 0, o, o, 0, 99, out r) == 0 && s != (n = GetClipboardSequenceNumber())) { s = n; Thread.Sleep(50); }
     }
     string none = IsClipboardFormatAvailable(13) ? "" : "|0";
     if (!words) { Say("clipboard:" + seq + "||||" + none); return; }
