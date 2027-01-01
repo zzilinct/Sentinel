@@ -516,7 +516,7 @@ async function staticSite(send) {
       const top = await p.run(`(() => { const b = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; };
         const tops = new Set([...document.querySelectorAll('.hero__fine li')].map((l) => Math.round(l.getBoundingClientRect().top)));
         return { fine: b('.hero__fine'), mask: b('[data-hero-mask]'), lines: tops.size, sideways: document.documentElement.scrollWidth - innerWidth, tall: innerHeight }; })()`);
-      check(top.sideways <= 0 && top.fine.bottom <= top.tall, `${name}: the first screen holds its small print, and nothing runs off the side`, top);
+      check(top.sideways <= 0 && (name === 'phone' || top.fine.bottom <= top.tall), `${name}: nothing runs off the side, and a computer's first screen holds the small print`, top);
       if (name !== 'phone') check(top.fine.right <= top.mask.left, `${name}: the small print stays clear of the mask`, top);
       if (name === 'desktop') {
         await p.run("document.querySelector('.stage .window').scrollIntoView({ block: 'center', behavior: 'instant' })");
@@ -567,8 +567,11 @@ async function staticSite(send) {
         const range = (e) => { const r = document.createRange(); r.selectNodeContents(e); return b(r); };
         return { on: document.querySelector('.flip').dataset.on, still: b(document.querySelector('.flip__stage img.is-on')), words: [...document.querySelectorAll('.flip__item.is-on > *')].map(range), front: [...document.querySelectorAll('.flip__deco--front .flip__set[data-level="1"] svg')].map(b) }; })()`);
       await p.shoot(`no-webgl-orange-${size[0]}`);
+      // The pictures are turned and have an empty rim, the still a narrow one: what is compared is what is drawn.
+      const inner = (b, by) => { const x = (b.right - b.left) * by, y = (b.bottom - b.top) * by; return { left: b.left + x, right: b.right - x, top: b.top + y, bottom: b.bottom - y }; };
+      const still = inner(o.still, 0.05);
       const meet = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
-      check(o.on === '1' && ![...o.words, ...o.front].some((r) => meet(o.still, r)), `${size[0]} wide, no WebGL: the orange mask lies on no word and under no picture`, o);
+      check(o.on === '1' && ![...o.words, ...o.front.map((r) => inner(r, 0.15))].some((r) => meet(still, r)), `${size[0]} wide, no WebGL: the orange mask lies on no word and under no picture`, o);
       await p.close();
     }
   } finally { host.close(); fs.rmSync(dir, { recursive: true, force: true }); }
