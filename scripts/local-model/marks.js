@@ -32,11 +32,11 @@ async function run(root, file) {
   require(path.join(root, 'server/seed')).run({ quiet: true });
   const engine = require(path.join(root, 'server/lib/scan/engine')), base = { research: false, mode: 'live', detail: 'compact' }, out = [];
   for (const m of load()) {
-    const r = { set: m.set, label: m.label, id: m.id };
+    const r = { set: m.set, label: m.label, id: m.id, site: m.address.split('@').pop(), subject: m.subject.slice(0, 90) };
     for (const v of VIEWS) {
       const app = v.endsWith('app'), list = v.startsWith('list');
       const res = await engine.scanEmail({ fromName: m.name, fromAddress: app ? '' : m.address, subject: m.subject, attachments: app ? [] : m.attachments, body: list ? m.preview : m.body.slice(0, 6000), links: app || list ? [] : m.links }, { ...base, preview: list || undefined });
-      r[v] = { badge: res.overall.badge, why: res.checklist.items.filter((c) => c.status === 'fail').map((c) => { const k = (c.marks || [])[0], t = k && { subject: m.subject, body: list ? m.preview : m.body }[k.field]; return `${c.id} ${c.points} ${c.detail}${t ? ` "${t.slice(k.start, k.end).slice(0, 90).replace(/\s+/g, ' ')}"${m.set === 'picked' ? ` in <<${t.slice(Math.max(0, k.start - 90), k.end + 90).replace(/\s+/g, ' ')}>>` : ''}` : ''}`; }) };
+      r[v] = { badge: res.overall.badge, score: (res.threats && res.threats.scam && res.threats.scam.score) || 0, signs: res.checklist.items.filter((c) => (c.status === 'fail' || c.status === 'warn') && c.points > 0).map((c) => `${c.id}:${c.points}`), why: res.checklist.items.filter((c) => c.status === 'fail').map((c) => { const k = (c.marks || [])[0], t = k && { subject: m.subject, body: list ? m.preview : m.body }[k.field]; return `${c.id} ${c.points} ${c.detail}${t ? ` "${t.slice(k.start, k.end).slice(0, 90).replace(/\s+/g, ' ')}"${m.set === 'picked' ? ` in <<${t.slice(Math.max(0, k.start - 90), k.end + 90).replace(/\s+/g, ' ')}>>` : ''}` : ''}`; }) };
       if (/^(picked|fresh|recent)/.test(m.set) && res.overall.badge) for (const l of res.links.filter((x) => x.overall.badge).slice(0, 2)) {
         const [u] = await engine.scanUrls([l.url], { research: false, mode: 'live', detail: 'compact' });
         r[v].why.push(`LINK ${l.url.slice(0, 110)}: ${u.checklist.items.filter((c) => c.status === 'fail').map((c) => `${c.id} ${c.points} ${c.detail}`).join('; ')}`);
