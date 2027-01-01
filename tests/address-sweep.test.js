@@ -56,6 +56,10 @@ const CAUGHT = [
   // Six consonants in a row on a bulk ending; the campaign's numbered domains with a bare number.
   ['https://uwzqsqqpui.casa/', 'U48'],
   ['https://gyeqx4.6686-vn.net/', 'U45'],
+  // A serial number beside letters, and a pair of numbered words, on an ending sold in bulk.
+  ['https://order481207.shop/', 'U45'],
+  ['https://pl-parts-730184552.top/', 'U45'],
+  ['https://summer4-lorem25.cfd/', 'U45'],
   // A made-up name for a site its owner never named, and a hosting company's temporary address.
   ['https://orange-aside-123456.framer.app/', 'U56'],
   ['https://1234567.eu9.myftpupload.com/abcCss/abc/k.html', 'U56'],
@@ -80,6 +84,9 @@ const HONEST = [
   'https://www.govdelivery.com/', 'https://govtrack.us/', 'https://www.governmentjobs.com/', 'https://www.gov.br/receitafederal/',
   'https://newsletter-signup.netlify.app/', 'https://my-portfolio.framer.app/', 'https://app.123-go.com/', 'https://www.schmidt.shop/',
   'https://abc.servecounterstrike.com/', 'https://my-api2.xyz/', 'https://my-cdn2.xyz/', 'https://cdn1.example.top/', 'https://rhythm.top/', 'https://www.lynx.shop/', 'https://crwth.store/', 'https://www.xkcd.com/',
+  // A postcode, a date either way round, a year, and the same shapes on an ordinary ending.
+  'https://plumber-90210.shop/', 'https://openday-20270115.site/', 'https://fair15012027.online/', 'https://expo-2027.online/',
+  'https://order481207.com/', 'https://summer4-lorem25.com/',
   'https://aws.amazon.com/ec2/', 'https://contabo.com/en/vps/', 'https://www.hetzner.com/cloud',
   // QA 1.18.2: a department's initials under .gov, a year after "security", a project named Telegraf, a word in front
   // of two codes, German "sch", and a home camera on dynamic DNS.

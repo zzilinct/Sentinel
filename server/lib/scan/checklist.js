@@ -109,6 +109,11 @@ const needsResearch = (ctx) => (ctx.research ? null : skip(ctx.researchSkipReaso
 const WORDLIKE_SETTLED_DAYS = 2 * 365;
 const WORDLIKE_NEW_DAYS = 180;
 
+// Registrars that scam domains younger than two months came through far more often than honest new sites did (1 January
+// 2027: 89 of 347 reported, 2 of 300 honest). Honest people use them too, so this only adds to a name that is new and has
+// no mail servers. Gangs move: five to seven months earlier it held for 4 of 35. Count again before trusting it for long.
+const BULK_REGISTRARS = /^(dynadot|nicenic|gname|aceville|namemart|dominet)\b/i;
+
 /* ======================================================================
    URL checks - run on every scan, every plan
    ====================================================================== */
@@ -580,6 +585,14 @@ const KNOWLEDGE_CHECKS = [
       if (brand.owner || p.isIp) return skip('Not applicable');
       // Short numeric names are ordinary in some countries (163.com, 12306.cn). Seven digits and up is a serial number.
       if (/^\d{7,}$/.test(p.sld)) return fail(24, 'The name is only a long number, the mark of domains registered in bulk');
+      // On an ending sold in bulk, a serial number behind or between letters ("order481207.shop", "pl-parts-730184552.top"),
+      // or numbered word pairs ("summer4-lorem25.cfd"): one campaign's domains, made by a script. Six digits and up: five can
+      // be a postcode. A date is not a serial number.
+      if (L.RISKY_TLDS[p.suffix] && !p.hosting) {
+        const undated = p.sld.replace(/(?<!\d)((19|20)\d\d(0[1-9]|1[0-2])([0-2]\d|3[01])|([0-2]\d|3[01])(0[1-9]|1[0-2])(19|20)\d\d)(?!\d)/g, '-');
+        if (/[a-z]/.test(undated) && /\d{6,}/.test(undated)) return fail(28, `"${p.sld}" carries a long serial number on .${p.suffix}, the mark of domains registered in bulk`);
+        if (/^[a-z]{3,}\d{1,3}-[a-z]{2,}\d{1,3}$/.test(p.sld)) return fail(28, `"${p.sld}" is a pair of numbered words on .${p.suffix}, the mark of domains registered in bulk`);
+      }
       // The same with a letter or two in front ("id84359388.shop"): a serial number with a prefix is still a serial number.
       if (/^[a-z]{1,3}\d{7,}$/.test(p.sld)) return fail(24, `"${p.sld}" is a long serial number, the mark of domains registered in bulk`);
       // Codes joined by a hyphen ("ph23-ph", "dt68-vn", "ph-tg77") under a throwaway label ("y5fm.ph23-ph.net"): a
@@ -969,8 +982,11 @@ const INFRA_CHECKS = [
       const reg = ctx.research.registration;
       if (!reg.available || !reg.registered || !reg.createdAt) return skip('Registration date unavailable');
       const days = Math.floor((Date.now() - reg.createdAt) / DAY);
-      if (days < 14) return fail(30, `Registered ${days} day(s) ago`, { malware: 10 });
-      if (days < 60) return fail(22, `Registered ${days} days ago`, { malware: 6 });
+      // Mail servers must be known to be missing (false), not merely unanswered.
+      const bulk = BULK_REGISTRARS.test(reg.registrar || '') && ctx.research.dns && ctx.research.dns.mx === false;
+      const how = bulk ? ', cannot receive email, and came through a registrar many scam sites use' : '';
+      if (days < 14) return fail(bulk ? 42 : 30, `Registered ${days} day(s) ago${how}`, { malware: 10 });
+      if (days < 60) return fail(bulk ? 34 : 22, `Registered ${days} days ago${how}`, { malware: 6 });
       if (days < 180) return warn(10, `Registered ${Math.round(days / 30)} months ago`);
       if (days >= 5 * 365) return pass(`Registered ${Math.floor(days / 365)} years ago`, -16);
       if (days >= 2 * 365) return pass(`Registered ${Math.floor(days / 365)} years ago`, -8);
@@ -1027,7 +1043,7 @@ const INFRA_CHECKS = [
       const r = needsResearch(ctx); if (r) return r;
       const brandish = ctx.brand.inDomain || ctx.brand.lookalike;
       if (!brandish) return skip('Only checked for brand-style domains');
-      if (ctx.research.dns.unavailable) return skip('DNS did not answer in time');
+      if (ctx.research.dns.unavailable || ctx.research.dns.mx === null) return skip('DNS did not answer in time');
       return ctx.research.dns.mx ? pass('Has mail servers') : warn(6, 'No mail servers: a real company domain would have them');
     } },
 

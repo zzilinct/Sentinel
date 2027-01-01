@@ -183,7 +183,7 @@ async function dnsFacts(host, registrable) {
     resolves: addresses.length > 0,
     addresses: addresses.slice(0, 6),
     privateAddress: addresses.some((a) => !isPublicAddress(a)),
-    mx: Boolean(list(mx).length),
+    mx: mx === DNS_FAILED ? null : Boolean(list(mx).length),   // null: no answer, which is not "no mail servers"
     nameservers: list(ns).slice(0, 4)
   };
 }
