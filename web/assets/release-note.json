@@ -15,7 +15,7 @@
     {
       "title": "Clipboard",
       "items": [
-        "Sentinel opens the clipboard only after something was copied, and waits until the copy is finished. Before, it could now and then make that copy fail: 30 of 800 copies made one common way in our test, now 0 of 800.",
+        "Sentinel opens the clipboard only after something was copied, and waits until the copy is finished. Before, it could now and then make that copy fail: in our test with one common kind of Windows program, 27 of 800 quick copies and 10 of 120 first copies after its start failed with 1.25.1. Now none of 800 and none of 240 did.",
         "The wallet guard catches much faster swaps. After a page's Copy button in Firefox, swaps within 15 thousandths of a second were all missed in our test; now 117 of 118 were put back. With some programs such fast swaps are still missed."
       ]
     },
