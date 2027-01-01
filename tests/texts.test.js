@@ -157,3 +157,59 @@ test('clear proof beside a number to call is what the person is told, with its o
     assert.equal(flag.title, 'This text looks like a scam');
   }
 });
+
+// 1.25.0: signs learned from about 7,100 reported scam texts (Agarwal and others, Fishing for Smishing, ACM IMC 2025, and a Zenodo
+// collection of 2026, record 25485809, both CC BY 4.0), each with the honest text that reads most like it. Our own words.
+const STRANGE = 'https://unknown-site.example/a';
+const PAIRS = [
+  ['account trouble, in any order', `Your mobile banking will be closed. Update your details at ${STRANGE}`, 'Your card was blocked at your request. A new one arrives in 5 days. kotak.com'],
+  ['a plan that ran out is no locked account', `Your wallet has been restricted. Restore access: ${STRANGE}`, `Your balance is too low, so your plan will be deactivated today. Add funds at ${STRANGE}`],
+  ['parcel trouble', `We tried to deliver your parcel but nobody was home. Arrange redelivery: ${STRANGE}`, 'DPD: we tried to deliver your parcel but nobody was home. Rearrange at https://www.dpd.co.uk/my'],
+  ['parcel fee', `Your item is held at customs. Pay the duty of £1.99 at ${STRANGE}`, 'Your item is at the depot. Bring ID to collect it.', 'danger'],
+  ['toll', `Our system shows an outstanding trip on the toll road: ${STRANGE}`, 'Your toll account was topped up with $25.', 'danger'],
+  ['tax refund', `You are owed a tax refund of £265. Apply at ${STRANGE}`, 'Your tax refund has been paid into your account. sars.gov.za'],
+  ['service cut off', 'Your SIM documents are pending and your service will be blocked today. Call customer care 98765 43210', 'Power is out in your area for repairs until 4pm. Questions? Call 020 7946 0000'],
+  ['prize', 'Your number has been selected for a cash prize. Send your name to claim', "You won't need cash at the gate, your voucher is enough. Claim a seat early"],
+  ['a raffle won', `You have been selected for a $500 voucher: ${STRANGE}`, 'You won! Your raffle ticket was drawn. Prize: dinner for 2. Call Barb to arrange.'],
+  ['toll, and a school warning of it', `Final notice: your parking fine is unpaid. Settle it at ${STRANGE}`, 'Parents: a suspicious text claiming to be from the school asks for an outstanding trip fee. Do not click the link.', 'danger'],
+  ['gift', `Your bill is paid, thanks! Here's a little gift for you: ${STRANGE}`, 'Your gift card order is on the way'],
+  ['day pay', 'We are hiring for part time work from home, salary $200 per day, reply on WhatsApp', 'Your salary slip for May is in the HR portal'],
+  ['a login full of money', '[ unknown-site.example ] Username: Sam88 Password: S66888 Balance: 3,891,426.37', 'Username: sam88. Your balance is 3,891.42', 'danger'],
+  ['hidden words', `Your acc0unt needs a look: ${STRANGE}`, 'Meet at gate B4 or C0, see https://www.nhs.uk/x', 'danger'],
+  ['cut words', `Your pay.ment did not go through, see ${STRANGE}`, 'Thanks for your payment.See you soon', 'danger'],
+  ["friend's phone", 'Hey mum using a friends phone, mine is smashed, message me on this one', "Hey mum I left my charger at a friend's house"]
+];
+test('what scam texts share, and the honest text that reads like it', () => {
+  for (const [name, scam, honest, level] of PAIRS) {
+    const { flag } = judgeText({ from: '', text: scam });
+    assert.ok(flag, name);
+    assert.equal(flag.level, level || 'warn', name);
+    for (const s of [flag.title, flag.detail, flag.advice]) assert.doesNotMatch(s, /—/, name);
+    assert.equal(judgeText({ from: '', text: honest }).flag, null, `honest: ${name}`);
+  }
+});
+
+test('visits, codes, ride codes and paid fines are left alone', () => {
+  for (const text of [
+    'NHS: Your appointment is on 21/03 at 14:15. To cancel or change, call 202-555-0143.',
+    'The water will be shut off on Monday 9am to 1pm for pipe repairs. Call 202-555-0143 with questions.',
+    'Use code 482913 to confirm your account. Never share it.',
+    'Your cab is confirmed. Share your ride OTP 4821 with the driver once you are inside the car.',
+    'Your traffic fine payment of 110 euros has been received.'
+  ]) assert.equal(judgeText({ from: '', text }).flag, null, text);
+});
+
+test('a company\'s own plain address is not a stranger\'s; the name with more stitched on is', () => {
+  const words = (site) => `Kotak: your KYC is not updated, confirm it at ${site}`;
+  assert.equal(judgeText({ from: '', text: words('https://kotak-help.com/x') }).flag.detail.includes('not a known site'), true);
+  assert.equal(/not a known site/.test((judgeText({ from: '', text: words('https://kotak.com/x') }).flag || {}).detail || ''), false);
+  for (const site of ['https://kotak.top/x', 'https://kotak.cc/x', 'https://kotak.gov.cc/x']) assert.match(judgeText({ from: '', text: words(site) }).flag.detail, /not a known site/, site);
+  // A company on the list of known ones is at its own addresses only.
+  assert.match(judgeText({ from: '', text: 'USPS: your parcel is on hold, confirm your details at https://usps.de/x' }).flag.detail, /not a known parcel service/);
+});
+
+test('bold letters are read, and an address keeps its own letters for the link check', () => {
+  const bold = 'Your parcel has a shipping fee, pay now'.replace(/[a-z]/g, (c) => String.fromCodePoint(0x1d5ee + c.charCodeAt(0) - 97));
+  assert.equal(judgeText({ from: '', text: `${bold} ${STRANGE} or it will be returned` }).flag.level, 'danger');
+  assert.ok(!judgeText({ from: '', text: 'see https://payp\u00e1l.com/x' }).links.some((u) => u.startsWith('https://paypal.com')));
+});
