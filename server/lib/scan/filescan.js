@@ -62,7 +62,7 @@ function sniff(buf) {
   if (buf.length > 0x8006 && buf.subarray(0x8001, 0x8006).toString('latin1') === 'CD001') return 'iso';
   const head = buf.subarray(0, 512).toString('utf8').toLowerCase();
   if (/<!doctype html|<html|<script|<form/.test(head)) return 'html';
-  if (/^\s*(\{|\[)/.test(head) && buf.length < MAX_INFLATE) return 'json';
+  if (/^\s*(\{|\[)/.test(head)) return 'json';
   // Printable enough to be a text/script file?
   const sample = buf.subarray(0, 2048);
   let printable = 0;

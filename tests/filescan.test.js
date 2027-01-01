@@ -187,3 +187,9 @@ test('the Android SDK is not an Android app, whatever permissions it lists', (t)
   assert.equal(look('game.apk').status, 'fail', 'the manifest of a big app is found at the end');
   assert.equal(look('android.jar'), undefined);
 });
+
+test('a file that begins with a bracket is read like any other', () => {
+  assert.equal(scanFile(Buffer.from('{ "theme": "dark" }'), 'config.json', { lookupHash: () => null }).type, 'json');
+  assert.ok(scanFile(Buffer.from('[CmdletBinding()]\nparam()\nWrite-Host ok'), 'tool.ps1', { lookupHash: () => null }).checks.length);
+  assert.ok(scanFile(Buffer.from('[main]\nsize=2'), 'settings.ini', { lookupHash: () => null }).checks.length);
+});
