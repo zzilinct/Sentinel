@@ -1,49 +1,35 @@
-<!-- Generated from changelog/1.25.1.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.25.1">
+<!-- Generated from changelog/1.25.2.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.25.2">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.25.1 Argus</h2>
-    <p class="relnote__lead">Warnings that go on, and fewer false ones.</p>
+    <h2 id="relnote-title">New in Sentinel 1.25.2 Argus</h2>
+    <p class="relnote__lead">No more standing still, and a clipboard left in peace.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
       <div class="relnote__groups">
         <section>
-          <h3>Live scanning</h3>
+          <h3>Windows app</h3>
           <ul>
-            <li>When the week's live scanning time is used up, sites on Sentinel's lists of known dangers still bring a warning. Before, every warning from live scanning stopped.</li>
-            <li>Sentinel tells you once when the time is used up: what still works, what is paused and when it starts again. It starts by itself, also after sleep or a changed clock.</li>
-            <li>No live time is used while the computer is locked, nobody has touched it for a minute, or another program is in front.</li>
+            <li>Sentinel no longer stands still for a moment when a busy disk or virus scanner is slow to take a line of its log.</li>
+            <li>Warnings and marks no longer freeze while a large file is moved to or from quarantine on another drive, or while a full Downloads folder is checked. Such a move can take a little longer.</li>
+            <li>The small pill in the corner no longer opens over a mark. It stays folded and shows the color.</li>
+            <li>The app says Before you pay once an hour at a new shop, not on every page of its checkout.</li>
           </ul>
         </section>
         <section>
-          <h3>Email</h3>
+          <h3>Clipboard</h3>
           <ul>
-            <li>When a sender Sentinel does not know sends you only to a page anyone can make, or to a short link, the opened email gets a yellow mark that says why and what to do.</li>
+            <li>Sentinel opens the clipboard only after something was copied. Before, it could now and then make another program's copy fail: 27 of 1,600 test copies, now 0 of 1,000.</li>
+            <li>The wallet guard catches much faster swaps. After a page's Copy button in Firefox, swaps within 15 thousandths of a second were all missed in our test; now all 118 were put back. With some programs such fast swaps are still missed.</li>
+            <li>With the wallet guard off, copied wallet addresses are no longer read.</li>
           </ul>
         </section>
         <section>
           <h3>Antivirus</h3>
           <ul>
-            <li>The check of programs as they start covers more places.</li>
-            <li>Internet shortcut files are checked, and Sentinel tells you when one opens a program on another computer.</li>
-            <li>The remote-control shield notices when someone may have connected through more programs, RustDesk and UltraViewer among them.</li>
-            <li>A startup program you put back is no longer read again and again.</li>
-            <li>Fewer honest programs are marked for speaking of keystrokes.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Browser add-on</h3>
-          <ul>
-            <li>Version 1.7.1. Before you pay is no longer said again on every page of a new shop's checkout.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Website</h3>
-          <ul>
-            <li>In the colours section, no drawing lies over the mask any more.</li>
-            <li>Check a phone number and Is this call a scam? have a Share this page button. It sends only the page's address.</li>
-            <li>The phone number field looks like the rest of the site, and its choices stand two by two.</li>
-            <li>The plans say what happens when the live time of a week is used up.</li>
+            <li>A quarantine cut off by a crash is finished at the next start.</li>
+            <li>Moving a file to quarantine is more thorough when the file is in use.</li>
+            <li>Pressing Quarantine twice on a large download no longer shows an error after it worked.</li>
           </ul>
         </section>
       </div>
