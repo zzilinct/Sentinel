@@ -112,7 +112,8 @@ words reach a server only through the existing text scan (section 4), after the 
 the link leads to `/text`, which sends nothing. The link to the recovery guide on `/number`, `/call` and `/text` carries
 what was ticked behind the `#` (`/recover#happened=card`), which a browser does not send. So does the
 companion since 1.7.2; 1.7.1 and older open `/recover?happened=password`, so there that word reaches the site it opens. The
-Windows app opens its own copy of the page.
+Windows app opens its own copy of the page, and the companion opens that copy when it is paired with the app: both behind a
+`?`, to the app's server on the same computer, so nothing leaves it.
 
 **Check a text message (`/text`, `web/assets/js/textcheck.js`, public site only).** Sends nothing. The message and its
 sender are judged in the page by the app's own rules (`server/lib/scan/textanswer.js`), built into `assets/js/engine.js`
