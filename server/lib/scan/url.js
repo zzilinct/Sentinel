@@ -3,6 +3,9 @@
 const crypto = require('crypto');
 const L = require('./lists');
 
+/** Companies' own addresses whose name is also a town or an everyday word: halifax-hotels.ca is not the bank. */
+const EVERYDAY_NAMES = new Set(['halifax', 'sprint', 'thankyou']);
+
 /*
  * Ordinary words, to read a name the way a person does: "overdrive" is two real words ("over", "drive"), not
  * "onedrive" misspelled. The ENABLE word list (public domain), words of four letters or more; shorter words only
@@ -512,7 +515,8 @@ function brandInfo(p, popular = popularSites()) {
     if (!inDomain && split(p.sld)) inDomain = brand;
     // The name of one of the brand's own sites as a part of this one ("ezpassnj-toll" borrows ezpassnj.com). A site
     // that is a part of another of the brand's sites is not a name: "update.microsoft.com" made every "-update" Microsoft.
-    const ownName = (d) => !brand.domains.some((o) => d.endsWith(`.${o}`)) && deskin(d.split('.')[0]);
+    // Nor is the word in front of an ending that is the brand itself (express.dhl), nor a town or an everyday word.
+    const ownName = (d) => !d.endsWith(`.${t}`) && !EVERYDAY_NAMES.has(d.split('.')[0]) && !brand.domains.some((o) => d.endsWith(`.${o}`)) && deskin(d.split('.')[0]);
     if (!inDomain && hyphenParts.length > 1 && brand.domains.some((d) => { const n = ownName(d); return n && n.length >= 6 && hyphenParts.includes(n); })) inDomain = brand;
     if (!inSubdomain && p.subdomains.some(split)) inSubdomain = brand;
 

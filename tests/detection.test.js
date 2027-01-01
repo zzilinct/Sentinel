@@ -1467,4 +1467,7 @@ test('a company\'s own second address is its own; an address that only holds the
   for (const [name, host] of [['Chase Travel', 'chase-travel-booking.com'], ['Chase Travel', 'chasetravels.com'], ['Costco Travel', 'costcotravel-deals.com'], ['UPS', 'upsemail-tracking.com'], ['Capital One', 'capitalonebooking.com'], ['Ticketmaster', 'ticketmaster-ie.com']]) {
     assert.ok(failed(await from(name, host), 'E01'), host);
   }
+  // Nor does a new address turn a town or an everyday word into the company's name.
+  const { scanAddress } = require('../server/lib/scan/offline');
+  for (const host of ['sport-express.ru', 'north-logistics.com', 'halifax-hotels.ca', 'sprint-planning.com', 'thankyou-cards.com']) assert.equal(scanAddress(`https://${host}/`).overall.badge, null, host);
 });
