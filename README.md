@@ -98,6 +98,10 @@ add-on involved:
   alarms in 50, 98.0% right overall, median 162 ms. Neither is 99.9%: the
   misses are addresses with nothing wrong in the name, on no list, with an
   unremarkable registration, and only opening the page would tell.
+  The hardest case is a scam site on its own new address that no list has yet.
+  Counted on 1 January 2027 with every list left out, the checklist alone marked
+  192 of 1,280 such sites (15.0%) in fast mode, and 8 of 3,346 honest new sites.
+  Fake shops are nearly all missed that way, so the threat lists matter most.
 - **Why it used to feel slow.** The scanner was never the slow part (20 ms for a
   page of 20 results). Refreshing the threat lists rewrote 1.2 million rows on
   the same thread that answers scans, so on a fresh install every answer queued

@@ -61,7 +61,7 @@ const SENTENCES = {
     /email address/, 'This link contains an email address, so it was made for one person.'],
   U21: ['throwaway', 'The address uses a free naming service that its owner can point anywhere at any time.'],
   U42: ['throwaway', 'Random letters sit in front of the site name.'],
-  U45: ['throwaway', 'The name is a long number, the mark of sites registered in bulk.'],
+  U45: ['throwaway', 'The name carries a long number or numbered words, the mark of sites registered in bulk.'],
   U46: ['throwaway', 'A free page calls itself a help desk, sign-in or wallet page.'],
   U48: ['throwaway', 'The name is a string of letters rather than a real name, on a cheap address ending.'],
   U56: ['throwaway', 'The address is a made-up name, not one a real site owner chose.'],
