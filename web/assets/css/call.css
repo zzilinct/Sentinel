@@ -12,6 +12,13 @@
 
 /* The nav leaves on a phone, so the answer can take the top of the screen. */
 @media (max-width: 999px) { .page-call .nav { position: absolute; } }
+/* On a phone /call's answer and its reason stand on the first screen: the early-version note already keeps clear of the
+   nav, so the page needs no second gap below it. */
+@media (max-width: 760px) {
+  .has-prelaunch .call-page { padding-top: 20px; }
+  .ways { margin-bottom: 14px; }
+  .call-page > p { margin: 4px 0 14px; }
+}
 
 .call { display: grid; gap: 28px; overflow-anchor: none; min-height: 100vh; }   /* the footer stays below the fold until callcheck.js fills the form: no shift */
 /* On the website the page keeps that room, not the form, so what follows the form stays near it. */
