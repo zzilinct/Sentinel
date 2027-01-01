@@ -140,6 +140,13 @@
     if (site && site.label && !site.search) return { html: esc(site.label) };
     return { html: 'Watching' };
   }
+  /** Would the pill, unfolded to its words, lie over a mark? Then it stays folded: the mask's colour says it, and the mark is seen. */
+  function overMark() {
+    var left = window.innerWidth - EDGE - wordsW, bottom = window.innerHeight - rise();
+    return current.some(function (m) {
+      return m._cx != null && !m.pending && m._cx + shiftX + m._hw > left && Math.abs(m._cy + shiftY - (bottom - PILL / 2)) < PILL / 2 + 11;
+    });
+  }
   /** The app has news: new resting words (unless a message is being said), and the panel if it is open. */
   function refresh() {
     if (!labelTimer && !sticky) { var r = rest(); words(r.html, r.color); }
@@ -147,7 +154,7 @@
     var n = c.red + c.orange + c.yellow;
     // Folded to its mask, the island still says that something here is flagged, by the mask's colour.
     if (!flagged) setCorner('scam', n ? tone(worstLink(c)) : null);
-    if (n > toldFlagged) wake();
+    if (n > toldFlagged && !overMark()) wake();
     toldFlagged = n;
     if (panelOpen) { fillPanel(); fit(); }
   }
@@ -398,7 +405,6 @@
     current = list;
     tip.classList.remove('is-on');
     setTimeout(digCheck, 0);
-    tally();
     var seen = {};
     var popped = 0;
     var W = window.innerWidth;
@@ -453,6 +459,7 @@
       n.classList.add('is-in');
     });
     nodes.forEach(function (n, key) { if (!seen[key]) { dropMark(n); nodes.delete(key); } });
+    tally();   // once the marks have their places: the island looks whether it would cover one
     // Arrival keyframes need no forced layout. Only a correction glide needs
     // an initial rendered position, once per batch.
     if (!glide.length) return;

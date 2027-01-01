@@ -218,6 +218,22 @@ test('at rest it folds into its mask and leaves the corner to the page; a flagge
   assert.equal(o.els.panelDo.textContent, 'Leave this page. Do not enter anything on it.');
 });
 
+test('new trouble leaves it folded while its words would lie over a mark, and the mask takes the colour', () => {
+  const size = (o) => [o.els.corner.vars['--w'], o.els.corner.vars['--h']].join('x');
+  // The pill stands at the right, 88 px up in a window of 1000 by 700: its middle is at 595. An inbox row at that height, and one far above.
+  const row = (k, y, badge) => ({ k, x: 0, y, w: 960, h: 40, row: true, badge, kind: badge ? 'scam' : null, label: badge ? 'Phishing' : '' });
+  for (const [y, want] of [[575, '28x28'], [300, '146x34']]) {
+    const o = island();
+    on(o, { host: 'mail.google.com' });
+    o.send('overlay:marks', { epoch: 1, marks: [row('a', 100), row('b', y)] });
+    o.tick(4300);
+    assert.equal(size(o), '28x28');
+    o.send('overlay:marks', { epoch: 2, marks: [row('a', 100, 'red'), row('b', y)] });
+    assert.equal(size(o), want, `a mark at ${y}`);
+    assert.equal(o.els.corner.vars['--c'], COLORS.red);
+  }
+});
+
 test('hidden for full-screen video, unless the page is dangerous', () => {
   assert.match(html, /\.corner\.is-on\.is-quiet:not\(\.is-flagged\) \{ opacity: 0; \}/);
   const o = island();
