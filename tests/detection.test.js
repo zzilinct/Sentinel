@@ -1477,3 +1477,17 @@ test('a company\'s own second address is its own; an address that only holds the
   const { scanAddress } = require('../server/lib/scan/offline');
   for (const host of ['sport-express.ru', 'north-logistics.com', 'halifax-hotels.ca', 'sprint-planning.com', 'thankyou-cards.com']) assert.equal(scanAddress(`https://${host}/`).overall.badge, null, host);
 });
+
+test('a sender whose longer name only holds a company\'s is a note, as its address is; beside another sign, or with a lure, it is the borrowed name', async () => {
+  const e02 = (r) => r.checklist.items.find((c) => c.id === 'E02');
+  for (const [from, subject] of [['Applebee\'s <news@applebees.com>', 'Two for one this week'], ['LegalZoom <hello@legalzoom.com>', 'How to form a company']]) {
+    const r = await mailSays(from, subject, 'The week in short.');
+    assert.notEqual(e02(r).status, 'fail', from); assert.equal(r.overall.badge, null, from);
+  }
+  for (const [from, subject, body] of [['LegalZoom <hello@legalzoom.com>', 'Zoom: your account is locked', 'Confirm your password today or lose your account.'], ['Zoom <x@zoomsupport.com>', 'Hello', 'Hello.'], ['News <x@paypal-help.com>', 'Hello', 'Hello.'], ['News <x@paypalcare.com>', 'Hello', 'Hello.'], ['News <x@nortoncare.com>', 'Hello', 'Hello.']]) {
+    const r = await mailSays(from, subject, body);
+    assert.ok(e02(r).status === 'fail' || failed(r, 'E01'), from + subject); assert.ok(r.overall.badge, from + subject);
+  }
+  // The company's name as a word of its own in the sender's name is a claim to be it.
+  for (const from of ['Apple Home <x@applehome.com>', 'Zoom Legal <x@legalzoom.com>']) assert.ok(failed(await mailSays(from, 'Hello', 'Hello.'), 'E01'), from);
+});

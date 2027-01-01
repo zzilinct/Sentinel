@@ -9,6 +9,8 @@ const { analyze, brandInfo, bareSites, hostWords, isUserContent, isWellKnown, po
 const { classify: classifyQr } = require('./qr');
 const { senderProof } = require('./sender');
 const { safeAccount } = require('./safeaccount');
+const { ALL_CHECKS } = require('./checklist');
+const BORROWED = ALL_CHECKS.find((c) => c.id === 'U22');
 
 // These are visible names, never attachment contents. Keep both ends of a
 // long label so shortening it cannot turn "statement.pdf.exe" into a PDF.
@@ -317,7 +319,13 @@ function analyzeEmail(mail, how = {}) {
   const nameHolds = site.length >= 5 ? from.name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(site) : site.length >= 3 && from.name.toLowerCase().split(/[^a-z0-9]+/).includes(site);
   const ownSite = nameHolds && !L.FREE_MAIL_PROVIDERS.has(from.domain) && isWellKnown(senderUrl, popularSites()) && !ACCOUNT_SUBJECT.test(subject)
     && (senderProof(mail.headers, from.domain) || {}).status !== 'not';
-  const claimed = brandIn(from.name) || (META_NAME.test(from.name) ? META : null) || (senderBrand.official || ownSite ? null : brandIn(subject, { asName: true }));
+  // What the address check says of a company's name in the sender's address (U22).
+  const borrowed = senderBrand.inDomain ? BORROWED.run({ brand: senderBrand, p: senderUrl }) : null;
+  // "Applebee's" from applebees.com: the name is the address, in one piece, and that is a longer name of its own. Not "Apple
+  // Home" from applehome.com, where a person reads the company first.
+  const longerName = borrowed && borrowed.status === 'warn' && from.name.toLowerCase().replace(/[^a-z0-9]/g, '') === site
+    && !from.name.toLowerCase().split(/[^a-z0-9]+/).includes(senderBrand.inDomain.token);
+  const claimed = (longerName ? null : brandIn(from.name)) || (META_NAME.test(from.name) ? META : null) || (senderBrand.official || ownSite ? null : brandIn(subject, { asName: true }));
 
   // Pasted with its headers: whether the mail service that received it found it really came from the From domain.
   const proof = senderProof(mail.headers, from.domain);
@@ -343,7 +351,13 @@ function analyzeEmail(mail, how = {}) {
     if (!senderUrl) return skip('No sender domain');
     if (senderBrand.official) return pass('Official brand domain');
     if (senderBrand.lookalike) return fail(44, `${from.domain} imitates ${senderBrand.lookalike.domains[0]}`);
-    if (senderBrand.inDomain) return fail(34, `${from.domain} borrows the ${senderBrand.inDomain.token} name`);
+    // Read as the address check reads it (U22): "applebees.com" and "legalzoom.com" are longer names of their own that only
+    // hold a company's, a note there and so a note here. One of the two kinds stays a note only while nothing else in the
+    // message speaks against it (below).
+    if (senderBrand.inDomain) {
+      if (borrowed.status === 'warn') return borrowed;
+      return { ...fail(34, `${from.domain} borrows the ${senderBrand.inDomain.token} name`), ...(borrowed.alone ? { alone: borrowed.alone } : {}) };
+    }
     if (senderBrand.inSubdomain) return fail(34, `${from.domain} plants ${senderBrand.inSubdomain.token} in a subdomain`);
     return pass('No look-alike');
   })(), () => inFrom(from.domain));
@@ -570,6 +584,12 @@ function analyzeEmail(mail, how = {}) {
     nameless ? fail(38, `"${from.name}" at ${from.domain} names no company or person: only what the message is about`)
       : stitched.length >= 3
       ? warn(8, `${from.domain} is a stitched-together multi-word domain`) : pass('Ordinary sender domain'), () => inFrom(from.domain));
+
+  for (const c of checks.filter((x) => x.alone)) {
+    const { alone } = c;
+    delete c.alone;
+    if (!checks.some((x) => x !== c && x.points > 0 && (x.status === 'fail' || x.status === 'warn'))) Object.assign(c, alone);
+  }
 
   return {
     checks,
