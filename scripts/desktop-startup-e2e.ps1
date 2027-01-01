@@ -2,7 +2,7 @@
 # GitHub Desktop and VS Code start at login the way they really do (a Squirrel Update.exe or their own program in
 # %LOCALAPPDATA%, with arguments, from the Run key, the Startup folder and a scheduled task). Sentinel, installed from
 # this commit with Defense on, must look at them, leave every one exactly as it was, and say nothing alarming about
-# them. Never runs on a person's computer.
+# them. Last, a start while another program holds Sentinel's settings. Never runs on a person's computer.
 param([string]$Installer = '', [string]$Out = 'e2e-startup')
 $ErrorActionPreference = 'Continue'
 New-Item -ItemType Directory -Force $Out | Out-Null
@@ -205,6 +205,80 @@ Check 'startup-arrival-left' ((Test-Path $helper) -and -not ($h | Where-Object {
 $text = Get-Content $log -Raw -ErrorAction SilentlyContinue
 $bad = @(($text -split "`n") | Where-Object { $_ -match 'Discord|Teams|slack|Spotify|Code\.exe|GitHub ?Desktop|Update\.exe' -and $_ -match 'threat|suspect|quarantin|removed|ended|flagged' })
 Check 'log-calm' ($bad.Count -eq 0) "app.log lines about a Defense response: $($bad.Count) $($bad -join ' | ')"
+
+# The start with the settings held by another program (desktop/src/store.js): a PIN and two switches turned off, in a
+# file nobody else can open until this lets go. Started once without the hold first, in the tray: before 1.25.3 that took
+# 15 to 26 ms to the scanner being started, and waiting for the file even once would take half a second.
+function Cdp($part, $expr) { $j = "$(node (Join-Path $PSScriptRoot 'e2e-cdp.js') $(if ($part -eq 'main') { 9334 } else { 9333 }) $part $expr)"; if (-not $j) { return [pscustomobject]@{ error = 'no answer' } }; return ($j | ConvertFrom-Json) }
+function Ask($call) { $r = Cdp '127.0.0.1:4782' "(async () => { try { await window.sentinelDesktop.$call; return 'done'; } catch (e) { return String(e.message); } })()"; return "$($r.value)$($r.error)" }
+function Answers { try { return (Invoke-WebRequest 'http://127.0.0.1:47821/api/v1/auth/config' -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch { return $false } }
+function NewLines($from) { return @(Get-Content $log | Select-Object -Skip $from) }
+# Milliseconds from the first line of a start to the scanner being started, and to its answer.
+function StartTimes($lines) {
+  $at = @{}
+  foreach ($l in $lines) { foreach ($k in 'starting Sentinel', 'boot: starting', 'boot: scanner ready') { if (-not $at[$k] -and $l.Contains($k) -and $l -match '^\[([^\]]+)\]') { $at[$k] = [DateTimeOffset]::Parse($Matches[1]) } } }
+  if ($at.Count -lt 3) { return @(-1, -1) }
+  return @([int]($at['boot: starting'] - $at['starting Sentinel']).TotalMilliseconds, [int]($at['boot: scanner ready'] - $at['starting Sentinel']).TotalMilliseconds)
+}
+function EndApp { Get-Process Sentinel -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; [void](Until 20 { -not (Get-Process Sentinel -ErrorAction SilentlyContinue) }); Start-Sleep 2 }
+$file = "$data\settings.json"
+$menuKey = 'HKCU:\Software\Classes\*\shell\SentinelScan'
+function Kept { $s = Get-Content $file -Raw | ConvertFrom-Json; return "PIN $($s.parentLock.hash.Length):$($s.parentLock.hash), start with the computer $($s.openAtLogin), right-click menu $($s.scanMenu), secret $(([string]$s.'secret:serverSecret').GetHashCode())" }
+EndApp
+node -e "const fs = require('fs'), f = process.argv[1]; const s = JSON.parse(fs.readFileSync(f, 'utf8')); require(process.argv[2]).create({ get: (k, d) => (k in s ? s[k] : d), set: (k, v) => { s[k] = v; } }).set('1357'); s.openAtLogin = false; s.scanMenu = false; fs.writeFileSync(f, JSON.stringify(s));" $file (Join-Path $PSScriptRoot '..\desktop\src\parentlock.js')
+$flags = '--remote-debugging-port=9333', '--inspect=9334'
+$from = @(Get-Content $log).Count
+Start-Process $exe -ArgumentList '--hidden'
+[void](Until 120 { Answers }); Start-Sleep 8
+$free = StartTimes (NewLines $from)
+$was = Kept
+Say "before the hold: $($was -replace 'PIN (\d+):\w+', 'PIN set ($1)'); menu there: $(Test-Path -LiteralPath $menuKey)"
+Check 'held-none' ($free[0] -ge 0 -and $free[0] -lt 400) "started without a hold: the scanner was started after $($free[0]) ms and ready after $($free[1]) ms"
+EndApp
+
+$holder = Join-Path $env:RUNNER_TEMP 'holder.ps1'; $held = Join-Path $env:RUNNER_TEMP 'held'; $letGo = Join-Path $env:RUNNER_TEMP 'let-go'
+Remove-Item $held, $letGo -ErrorAction SilentlyContinue
+@'
+param($file, $held, $letGo)
+$h = [IO.File]::Open($file, 'Open', 'ReadWrite', 'None')
+Set-Content $held 1
+$end = (Get-Date).AddSeconds(150)
+while (-not (Test-Path $letGo) -and (Get-Date) -lt $end) { Start-Sleep -Milliseconds 200 }
+$h.Dispose()
+'@ | Set-Content $holder -Encoding ascii
+$h = Start-Process powershell -ArgumentList '-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', $holder, $file, $held, $letGo -WindowStyle Hidden -PassThru
+$isHeld = Until 20 { Test-Path $held }
+$from = @(Get-Content $log).Count
+$t0 = Get-Date
+Start-Process $exe -ArgumentList $flags
+# What the person is told, counted from the first seconds on.
+$hook = "(() => { const N = process.mainModule.require('electron').Notification; if (!global.qaNotes) { global.qaNotes = []; const s = N.prototype.show; N.prototype.show = function () { global.qaNotes.push(this.title); return s.apply(this, arguments); }; } return 1; })()"
+$hooked = Until 9 { (Cdp 'main' $hook).value -eq 1 }
+# Opened again while it waits.
+Start-Process $exe
+$early = @(NewLines $from | Where-Object { $_ -match 'boot: starting' }).Count
+Say "held: $isHeld; counting messages: $hooked; $([int]((Get-Date) - $t0).TotalSeconds) s after the start the scanner had been started $early time(s)"
+$page = Until 90 { (Cdp '127.0.0.1:4782' "location.pathname && document.readyState === 'complete' && Boolean(window.sentinelDesktop) ? 1 : 0").value -eq 1 }
+$no = Ask 'setWalletGuard(false)'; $noPin = Ask "lockSet('2468')"
+Check 'held-refused' ($page -and $no -match 'keeping your settings busy' -and $noPin -match 'keeping your settings busy') "a switch: '$no'; a new PIN: '$noPin'"
+[void](Until 60 { ((Get-Date) - $t0).TotalSeconds -ge 15 })
+$heldFor = [int]((Get-Date) - $t0).TotalSeconds
+Set-Content $letGo 1; [void]$h.WaitForExit(10000)
+$read = Until 40 { @(NewLines $from | Where-Object { $_ -match 'settings\.json could be read now' }).Count -eq 1 }
+Start-Sleep 8
+$now = Kept
+Check 'held-unchanged' ($isHeld -and $read -and $now -eq $was -and -not (Test-Path -LiteralPath $menuKey)) "held for $heldFor s, read afterwards: $read; the PIN, both switches and the secret as before: $($now -eq $was); right-click menu added: $(Test-Path -LiteralPath $menuKey); beside it: $((Get-ChildItem $data -Filter 'settings.json.*' | ForEach-Object { $_.Name }) -join ', ')"
+$locked = Ask 'setWalletGuard(false)'; $open = Ask "lockUnlock('1357')"; $yes = Ask 'setWalletGuard(false)'
+$saved = (Get-Content $file -Raw | ConvertFrom-Json).walletGuard
+Check 'held-works-after' ($locked -match 'Locked by a parent' -and $open -eq 'done' -and $yes -eq 'done' -and $saved -eq $false) "a switch without the PIN: '$locked'; the PIN: '$open'; the switch then: '$yes', saved as $saved"
+$notes = @(([string](Cdp 'main' "(global.qaNotes || []).join('|')").value) -split '\|')
+$busy = @($notes | Where-Object { $_ -eq 'Your settings are busy' }).Count; $again = @($notes | Where-Object { $_ -eq 'Please restart Sentinel' }).Count
+Check 'held-told-once' ($hooked -and $busy -eq 1 -and $again -eq 1) "messages: $($notes -join ' / ')"
+$lines = NewLines $from
+$boots = @($lines | Where-Object { $_ -match 'boot: starting' }).Count; $ready = @($lines | Where-Object { $_ -match 'boot: scanner ready' }).Count
+$wins = (Cdp 'main' "process.mainModule.require('electron').BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('127.0.0.1:4782')).length").value
+$times = StartTimes $lines
+Check 'held-started-once' ($early -eq 0 -and $boots -eq 1 -and $ready -eq 1 -and $wins -eq 1) "opened twice while it waited: the scanner was started $boots time(s), ready $ready time(s), $wins window(s); started after $($times[0]) ms"
 
 Say '--- app.log'; Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 40 | ForEach-Object { Say "  $_" }
 Get-Process Sentinel -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
