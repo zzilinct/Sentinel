@@ -303,20 +303,26 @@ const forgetTab = (tabId) => inDoorOrder(async () => {
 // Which page this worker closed in a tab, as a hash and in session storage only, until the tab closes: the block page
 // says "flagged earlier" about it when the scanner cannot be asked again. The address alone (?seen=1) proves nothing.
 const closedKey = (tabId) => `closed:${tabId}`;
-const closedHere = async (tabId, url) => (await sessionGet(closedKey(tabId))) === await pageHash(url);
+const HID = 'hid ';   // before the hash: closed because the page kept taking a warning away (warn-hidden)
+const closedHere = async (tabId, url, why = '') => (await sessionGet(closedKey(tabId))) === `${why}${await pageHash(url)}`;
 
 /**
  * The page opened and then came back flagged. The tab goes to the block page, and the flagged page goes with it: its
  * scripts stop, what was in its boxes is gone, and Back does not return to it (location.replace, not a new entry).
  */
-async function closeFlagged({ tabId, url }) {
+async function closeFlagged({ tabId, url }, hid = false) {
   // The scanner can take seconds, and the person may have moved on meanwhile.
   const tab = await Promise.resolve(ext.tabs.get(tabId)).catch(() => null);
   if (!tab || hostOf(tab.url || '') !== hostOf(url)) return;
   const to = blockUrl(url, true);
-  await sessionSet(closedKey(tabId), await pageHash(url));
+  await sessionSet(closedKey(tabId), `${hid ? HID : ''}${await pageHash(url)}`);
   try {
     await ext.scripting.executeScript({ target: { tabId, frameIds: [0] }, injectImmediately: true, func: (where) => location.replace(where), args: [to] });
+    // Run in the page, that one can come to nothing. Still there after a moment: the browser takes the tab instead.
+    setTimeout(async () => {
+      const now = await Promise.resolve(ext.tabs.get(tabId)).catch(() => null);
+      if (now && now.url === tab.url) Promise.resolve(ext.tabs.update(tabId, { url: to })).catch(() => {});
+    }, 1500);
   } catch {
     await Promise.resolve(ext.tabs.update(tabId, { url: to })).catch(() => {});
   }
@@ -1027,6 +1033,8 @@ const handlers = {
     // The scanner cannot be asked again, and the worker has forgotten what it said: the door was closed for a reason.
     if (!verdict && ((seen === true && await closedHere(tabId, url)) || await doorOnFor(url))) verdict = { url, host: hostOf(url), threats: {}, reasons: [], overall: { badge: 'red', level: 'earlier', label: 'Flagged earlier' } };
     const to = (await inDoorOrder(() => askedAddress(tabId, url))) || url;   // after the note of what was asked for lands
+    // Closed for taking a warning away: that is said, even where the scanner has nothing against the address (the password alarm).
+    if (!isFlagged(verdict) && await closedHere(tabId, url, HID)) verdict = { url, host: hostOf(url), threats: {}, reasons: [{ text: 'This page kept taking Sentinel\'s warning away.' }], overall: { badge: 'orange', level: 'earlier', label: 'Flagged earlier' } };
     if (!isFlagged(verdict)) { await doorOffAddresses(url, to); return { verdict: null, pass: true, to }; }
     paint(tabId, verdict);
     await sessionSet('paySign', Date.now());
@@ -1053,6 +1061,12 @@ const handlers = {
     fromPage(sender);
     await letThrough(sender.tab.id, sender.tab.url);
     return { pass: true };
+  },
+  /** A warning over a page (the scanner's, or the password alarm) that the page would not leave up: the page is closed. */
+  async 'warn-hidden'(msg, sender) {
+    fromPage(sender);
+    if (sender.frameId === 0) await closeFlagged({ tabId: sender.tab.id, url: sender.tab.url }, true);
+    return {};
   },
   async 'block-pass'({ url }, sender) {
     fromOptions(sender);

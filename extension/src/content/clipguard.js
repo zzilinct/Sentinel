@@ -5,7 +5,7 @@
  * Runs in the page's own world, before the page's scripts, so the page only ever sees the wrapped clipboard calls.
  * Commands are recognised by clickfix.js (loaded just before this, the same rules the Windows app uses), here in the
  * browser: nothing is sent anywhere. A command only a trick would write is not copied, and the page gets a warning
- * it cannot style (alarm.js, loaded just before this too).
+ * it cannot style (alarm.js, loaded just before this too; what a page can still do to it is said there).
  *
  * The person's own copy (Ctrl+C on text they selected) is not a page's trick: it is held back with a small notice
  * that can copy it anyway. The service worker registers this script only while "Stop pasted commands" is on in the

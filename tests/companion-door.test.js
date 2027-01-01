@@ -142,6 +142,35 @@ test('"flagged earlier" is said only about a page this worker closed in that tab
   assert.deepEqual(await w.ctx.chrome.storage.session.get(['closed:7']), {}, 'gone with the tab');
 });
 
+test('a page that will not go is taken to the block page by the browser; one that went is left alone', async () => {
+  const late = [];
+  for (const went of [false, true]) {
+    const w = worker({ tabUrl: 'http://bad.test/x' });
+    await w.ctx.recalled;
+    w.ctx.setTimeout = (fn, ms) => { if (ms === 1500) late.push(fn); else setTimeout(fn, ms); };
+    await w.ctx.closeFlagged({ tabId: 7, url: 'http://bad.test/x' });
+    assert.equal(w.updates.length, 0, 'its own way first: Back must not return to the page');
+    if (went) w.ctx.chrome.tabs.get = async () => ({ id: 7, url: 'chrome-extension://me/src/block.html?seen=1#http://bad.test/x' });
+    await late.pop()();
+    assert.deepEqual(w.updates.map((u) => u.url), went ? [] : ['chrome-extension://me/src/block.html?seen=1#http://bad.test/x']);
+  }
+});
+
+test('a page that keeps taking a warning away is closed and the block page says why, even where the scanner knows nothing of it', async () => {
+  const url = 'https://quiet.example/login';
+  const w = worker({ tabUrl: url });
+  await w.ctx.recalled;
+  const page = { id: 'me', url, frameId: 0, tab: { id: 7, url, active: true } };
+  await w.call('warn-hidden', {}, { ...page, frameId: 3 });
+  assert.equal(w.scripts.length, 0, 'the top page only');
+  await w.call('warn-hidden', {}, page);
+  assert.equal(w.scripts.length, 1);
+  const { verdict } = await w.call('block-info', { url, seen: true });
+  assert.equal(verdict.overall.badge, 'orange');
+  assert.match(Say.page(verdict, { closed: true }).reason, /taking Sentinel's warning away/);
+  for (const f of ['guard.js', 'pwalarm.js']) assert.match(read(`content/${f}`), /gone: \(\) => send\(\{ type: 'warn-hidden' \}\)/, f);
+});
+
 test('a red answer closes one address, never the site, and a private window leaves nothing', async () => {
   const w = worker();
   await w.ctx.recalled;

@@ -7,7 +7,8 @@
  * password, asks the worker whether it is that password, and on a match empties the box and shows the alarm. While
  * the worker is answering, a sign-in press is held back and replayed if the password was not a protected one.
  *
- * The alarm is drawn by alarm.js in a closed shadow root, like guard.js, so the page cannot restyle, remove or press it.
+ * The alarm is drawn by alarm.js, like guard.js's warning: the page cannot restyle or press it, and a page that keeps
+ * taking it away is closed.
  */
 (() => {
   'use strict';
@@ -183,6 +184,7 @@
       chip: msg.host,
       verdict,
       steps: LOGIN_STEPS(msg.name),
+      gone: () => send({ type: 'warn-hidden' }),
       ordered: true,
       buttons: [
         { text: 'Take me back to safety', kind: 'go', on: Alarm.leave },
