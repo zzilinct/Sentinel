@@ -136,7 +136,7 @@ public class Wheel : System.Windows.Forms.NativeWindow {
   [DllImport("user32.dll")] static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] devices, uint count, uint size);
   [DllImport("user32.dll")] static extern uint GetRawInputData(IntPtr raw, uint command, IntPtr data, ref uint size, uint headerSize);
   public static volatile bool Enabled;
-  public static volatile bool Registered;   // Windows is sending the mouse now (only while Enabled)
+  public static volatile bool Registered;   // Windows is sending the mouse now (only while a browser page is in front)
   public static int Seen;                   // raw input messages seen, sent or not (for the log)
   public static int Msgs;                   // any message at all: tells a dead window from a quiet mouse
   public static volatile int LastWheel = Environment.TickCount - 1000;   // when the wheel last turned (TickCount), so the page's place is confirmed after
@@ -154,8 +154,11 @@ public class Wheel : System.Windows.Forms.NativeWindow {
       var cp = new System.Windows.Forms.CreateParams();
       cp.Parent = new IntPtr(-3);   // a message-only window: never shown
       w.CreateHandle(cp);
-      // Windows is asked for the mouse only while marks are on screen, and told to stop the moment they are not: a
+      // Windows is asked for the mouse only while a browser page is in front, and told to stop the moment it is not: a
       // gaming mouse reports thousands of times a second, and every report would wake this process during a game.
+      trail = new System.Windows.Forms.Timer();
+      trail.Interval = 35;
+      trail.Tick += (s, e) => { trail.Stop(); Moved(true); };
       sync = new System.Windows.Forms.Timer();
       sync.Interval = 200;
       sync.Tick += (s, e) => w.Sync();
@@ -167,17 +170,18 @@ public class Wheel : System.Windows.Forms.NativeWindow {
     t.Start();
   }
   void Sync() {
-    if (Enabled == Registered) return;
+    bool want = Enabled || watching;
+    if (want == Registered) return;
     // The mouse, and a precision touchpad (its scrolling never arrives as a wheel): only that fingers are on it, which
     // wakes the page follower (Glide). Neither is held up; the keyboard is never asked for.
     var d = new RAWINPUTDEVICE[2];
     d[0].UsagePage = 1; d[0].Usage = 2;
     d[1].UsagePage = 0x0D; d[1].Usage = 0x05;
     // On: even when this window is not in front (RIDEV_INPUTSINK). Off: RIDEV_REMOVE, no window.
-    for (int i = 0; i < 2; i++) { if (Enabled) { d[i].Flags = 0x100; d[i].Target = Handle; } else { d[i].Flags = 0x1; d[i].Target = IntPtr.Zero; } }
-    if (RegisterRawInputDevices(d, 2, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)))) Registered = Enabled;
+    for (int i = 0; i < 2; i++) { if (want) { d[i].Flags = 0x100; d[i].Target = Handle; } else { d[i].Flags = 0x1; d[i].Target = IntPtr.Zero; } }
+    if (RegisterRawInputDevices(d, 2, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)))) Registered = want;
     // A touchpad-less machine refuses the pair on some versions: the mouse alone, as before.
-    else if (RegisterRawInputDevices(new[] { d[0] }, 1, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)))) Registered = Enabled;
+    else if (RegisterRawInputDevices(new[] { d[0] }, 1, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)))) Registered = want;
   }
   // Where the wheel turns the page: the message list, or the results page, with its scrollbar. Turned over something else (a
   // reading pane, another window) it moves that, and the marks ran up to 93 px with it until 1.23.2. The pointer's place
@@ -210,9 +214,29 @@ public class Wheel : System.Windows.Forms.NativeWindow {
     pulling = down; pullX = p.X; pullY = p.Y; pullAt = now;
     Console.Out.WriteLine("{\"grab\":[" + p.X + "," + p.Y + "],\"t\":" + SW.Now() + (down ? "" : ",\"up\":1") + "}"); Console.Out.Flush();
   }
+  // Where the pointer is over the page area, for the marks' cards and the island (overlay.js pointer). Until 1.25 Electron
+  // told the overlay, by a hook on the main process's thread: every time that process was busy, Windows held up each
+  // movement and each turn of the wheel on the whole computer by 300 ms (run 53111751451). Raw input holds nobody up.
+  // Looked at only when the mouse reports a movement, 30 times a second at most and once more when it stops; within the app, never kept.
+  static volatile bool watching; static int a0, d0, a1, d1;
+  static System.Windows.Forms.Timer trail;
+  static long lookedAt; static int atX = int.MinValue, atY; static bool inside;
+  public static void Area(int x, int y, int w, int h) { lock (over) { a0 = x; d0 = y; a1 = x + w; d1 = y + h; } watching = w > 0; }
+  static void Moved(bool last) {
+    if (!watching) return;
+    long now = System.Diagnostics.Stopwatch.GetTimestamp();
+    if (!last && now - lookedAt < System.Diagnostics.Stopwatch.Frequency / 30) { trail.Start(); return; }
+    lookedAt = now;
+    SW.PT p;
+    if (!SW.GetPhysicalCursorPos(out p) || p.X == atX && p.Y == atY) return;
+    atX = p.X; atY = p.Y;
+    bool on; lock (over) { on = p.X >= a0 && p.X < a1 && p.Y >= d0 && p.Y < d1; }
+    if (on || inside) { Console.Out.WriteLine(on ? "{\"mouse\":[" + p.X + "," + p.Y + "]}" : "{\"mouse\":null}"); Console.Out.Flush(); }
+    inside = on;
+  }
   protected override void WndProc(ref System.Windows.Forms.Message m) {
     System.Threading.Interlocked.Increment(ref Msgs);
-    if (m.Msg == 0x00FF) System.Threading.Interlocked.Increment(ref Seen);
+    if (m.Msg == 0x00FF) { System.Threading.Interlocked.Increment(ref Seen); Moved(false); }
     if (m.Msg == 0x00FF && Enabled) {
       uint header = (uint)(8 + 2 * IntPtr.Size);
       uint size = 0;
@@ -1287,7 +1311,7 @@ function Looked {
   if (($what -replace ' idle .*') -ne $script:looked) { $script:looked = $what -replace ' idle .*'; [Glide]::Note("look $([long]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalMilliseconds) $what") }
 }
 function Resting { $n = [Environment]::TickCount; return ($n - [Glide]::LastMove) -ge 700 -and ($n - [Wheel]::LastWheel) -ge 300 }
-function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Glide]::Enabled = $false } catch { }; $script:owed = $false; $script:hoverEl = $null; $script:hoverTried = ''; $script:hoverAsks = 0; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
+function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Wheel]::Area(0, 0, 0, 0); [Glide]::Enabled = $false } catch { }; $script:owed = $false; $script:hoverEl = $null; $script:hoverTried = ''; $script:hoverAsks = 0; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
 while ($true) {
   # Between full looks: follow the anchor about 60 times a second and report how far the page has moved, so the
   # marks move while the page scrolls instead of jumping after it. Wake at once for a command.
@@ -1565,6 +1589,7 @@ while ($true) {
     # stand where they stood count as already told, and no mark comes back until the page moves (run 52011231244: 32 s).
     $lastWin = $winKey; $lastLinks = ''; $forceRead = $true; $banded = $false; $known = @{}; $maybe = @{}; $ready = $null; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); $changedAt = $tick
     Write-Output (@{ win = @{ browser = $fname; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; private = [bool]$isPrivate } } | ConvertTo-Json -Compress)
+    try { [Wheel]::Area([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) } catch { }
   }
 
   # A title that turns into a checkout's after the address changed (a page still loading, or a shop's steps on one
@@ -2163,6 +2188,7 @@ function onLine(line) {
   if (msg.wheelError) { log(`wheel following could not start: ${String(msg.wheelError).slice(0, 200)}`); return; }
   if (typeof msg.wheel === 'number') { if (opts.onWheel && latestLinks) opts.onWheel({ delta: msg.wheel, t: msg.t }); return; }
   if ('grab' in msg) { if (opts.onGrab && latestLinks) opts.onGrab({ x: Number(msg.grab[0]), y: Number(msg.grab[1]), t: msg.t, up: msg.up === 1 }); return; }
+  if ('mouse' in msg) { if (opts.onPointer) opts.onPointer(msg.mouse ? { x: Number(msg.mouse[0]), y: Number(msg.mouse[1]) } : null); return; }
   if (msg.glideError) { log(`page following by pixels could not start: ${String(msg.glideError).slice(0, 200)}`); return; }
   // The page's own pixels moved by dy since the last frame (Glide): the surest word on a scroll, a frame late.
   if (msg.px) { if (opts.onPixels && latestLinks) opts.onPixels({ dy: msg.px.dy, p: msg.px.p, t: msg.px.t, took: msg.px.c, lone: msg.px.lone === 1, top: msg.px.top }); return; }

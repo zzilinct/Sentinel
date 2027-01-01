@@ -208,7 +208,8 @@ test('private windows leave nothing behind: not in history, not in the log, not 
 test('the overlay takes no click, key or focus unless the island\'s panel is being used, and is told no addresses', () => {
   const o = read('desktop/src/overlay.js');
   assert.match(o, /focusable: false/);
-  assert.match(o, /setIgnoreMouseEvents\(true, \{ forward: true \}\)/);
+  assert.match(o, /win\.setIgnoreMouseEvents\(true\);/);
+  assert.doesNotMatch(o, /forward: true/, 'that is a mouse hook on the main process: the whole computer\'s mouse waits for it');
   assert.match(o, /showInactive\(\)/);
   assert.doesNotMatch(o, /\.show\(\)/, 'it is only ever shown without activation');
   // The one .focus(): the island's own shortcut, pressed by the person.
@@ -882,7 +883,7 @@ test('marks move with the wheel the moment it turns, and only while there are ma
   assert.doesNotMatch(s, /SetWindowsHookEx|WH_KEYBOARD|Usage = 6/, 'no hooks and no keyboard');
   assert.ok(s.includes('if (m.Msg == 0x00FF && Enabled)'), 'nothing is sent unless enabled');
   assert.ok(s.includes('try { [Wheel]::Enabled = [bool]$anchor -or $owed; [Glide]::Enabled = [bool]$anchor -or $owed } catch { }'), 'enabled only while a results page with marks is in front');
-  assert.match(s, /function Off\(\$why\) \{ \$script:anchor = \$null; try \{ \[Wheel\]::Enabled = \$false; \[Glide\]::Enabled = \$false \}/, 'and off the moment it is not (a game in front)');
+  assert.match(s, /function Off\(\$why\) \{ \$script:anchor = \$null; try \{ \[Wheel\]::Enabled = \$false; \[Wheel\]::Area\(0, 0, 0, 0\); \[Glide\]::Enabled = \$false \}/, 'and off the moment it is not (a game in front)');
   // The page follower: only a band of the page, only while something scrolls, and nothing kept.
   assert.ok(s.includes('d[1].UsagePage = 0x0D; d[1].Usage = 0x05;'), 'a touchpad only says fingers are on it');
   assert.ok(s.includes('if (!Enabled || w < 16 || h < 120)'), 'the follower copies nothing unless a results page with marks is in front');
@@ -1556,9 +1557,9 @@ test('settings are swapped in whole, never left half written', () => {
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 });
 
-test('the mouse is only asked for while marks are on screen, and a failing reader slows down', () => {
+test('the mouse is only asked for while a browser page is in front, and a failing reader slows down', () => {
   const s = watch._test.SCRIPT;
-  assert.ok(s.includes('if (Enabled == Registered) return;'), 'registration follows Enabled');
+  assert.ok(s.includes('bool want = Enabled || watching;\n    if (want == Registered) return;') && s.includes('watching = w > 0;'), 'registration follows the page');
   assert.ok(s.includes('d[i].Flags = 0x1; d[i].Target = IntPtr.Zero;'), 'and is removed (RIDEV_REMOVE) when off');
   assert.ok(s.includes('static System.Windows.Forms.Timer sync;'), 'the timer is held for the life of the process');
   const src = read('desktop/src/watch.js');

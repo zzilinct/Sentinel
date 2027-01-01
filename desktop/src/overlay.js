@@ -69,8 +69,9 @@ function ensure() {
       backgroundThrottling: false
     }
   });
-  // Every click and key goes through to the browser. Moves are forwarded so a mark can explain itself on hover.
-  win.setIgnoreMouseEvents(true, { forward: true });
+  // Every click and key goes through to the browser. Never with `forward`: that is a mouse hook on this process's thread, and
+  // the whole computer's mouse waits for it whenever this process is busy. Where the pointer is, the reader says (pointer).
+  win.setIgnoreMouseEvents(true);
   win.setSkipTaskbar(true);
   win.setMenu(null);
   win.webContents.on('will-navigate', (event) => event.preventDefault());
@@ -153,7 +154,7 @@ function setPaused(p) { send('overlay:paused', p); }
 
 /** The panel's pointer: true while it is under the pointer, so its buttons can be pressed; never otherwise. */
 function interact(on) {
-  if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(!on, { forward: true });
+  if (win && !win.isDestroyed()) win.setIgnoreMouseEvents(!on);
 }
 
 /**
@@ -308,6 +309,12 @@ function grab({ x, y, t, up }) {
   if (win && !win.isDestroyed() && ready) win.webContents.send('overlay:grab', { x: x / scale, y: y / scale, t: typeof t === 'number' ? t : null, up: Boolean(up) });
 }
 
+/** The pointer moved to p (screen pixels) over the page, or left it (null): a mark explains itself, the island steps aside. */
+function pointer(p) {
+  if (!area || dryRun || !win || win.isDestroyed() || !ready) return;
+  win.webContents.send('overlay:pointer', p ? { x: (p.x - area.x) / scale, y: (p.y - area.y) / scale } : null);
+}
+
 /** Made again over the page area it was last over (its page process ended). Resolves true when there was one. */
 function revive() {
   if (win && !win.isDestroyed()) win.destroy();
@@ -323,4 +330,4 @@ function destroy() {
   win = null;
 }
 
-module.exports = { titleWidth, init, handle, revive, setWindow, isFullscreen, sweep, setVerdict, setPage, setPaused, setPay, setLook, setMarks, setMarksLevel, shift, wheel, pixels, grab, keyboard, destroy, setKeyHint: (words) => { keyHint = words; }, setDryRun: (logger) => { dryRun = logger || null; } };
+module.exports = { titleWidth, init, handle, revive, setWindow, isFullscreen, sweep, setVerdict, setPage, setPaused, setPay, setLook, setMarks, setMarksLevel, shift, wheel, pixels, grab, pointer, keyboard, destroy, setKeyHint: (words) => { keyHint = words; }, setDryRun: (logger) => { dryRun = logger || null; } };
