@@ -183,6 +183,9 @@ public static class Clip {
     // this said before: the stand-in there names no window, so no owner was looked up. In run 53138918568 all 19 misses
     // of 1,000 were first addresses Windows had refused, and every one that was copied was read within 1 ms.)
     string t = (Read() ?? "").Trim();
+    // Whose text it is, asked again: after the wait above it can be another program's than the one the change came from,
+    // and the one the person copied in would be named as the one that swapped the address.
+    o = GetClipboardOwner();
     if (t.Length > 120 || !Shape.IsMatch(t)) t = "";
     string owner = "";
     if (o != IntPtr.Zero) { int pid; GetWindowThreadProcessId(o, out pid); try { owner = Process.GetProcessById(pid).ProcessName.ToLower(); } catch {} }

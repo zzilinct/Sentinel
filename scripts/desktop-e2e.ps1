@@ -362,6 +362,7 @@ for ($round = 1; $round -le 5; $round++) {
   if (-not ($copied -and [Later]::Done -and (& $catches) -gt $had -and $clip -eq $btcA)) { $oleWhy += "round ${round}: copied $copied, swapped $([Later]::Done), caught $((& $catches) - $had), put back $($clip -eq $btcA)" }
 }
 Check 'wallet-swap-ole' (-not $oleWhy.Count) "5 swaps 10 ms after a copy made through OLE, each caught and put back$(if ($oleWhy.Count) { '; ' + ($oleWhy -join ' // ') })"
+Check 'wallet-swap-ole-named' (-not ((AppLog) -match 'swap caught[^\r\n]*written by powershell')) 'the program the address was copied in is not named as the one that swapped it'
 $swaps = & $catches
 # Two different addresses the person copies, less than a second apart, with Ctrl+C pressed between them: left alone.
 Start-Sleep 11
