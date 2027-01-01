@@ -33,7 +33,7 @@ jobs:
           python3 -I scripts/local-model/honest-pick.py pool/pool.jsonl picked.jsonl scripts/local-model/honest-dropped.txt
           sha256sum pool/pool.jsonl picked.jsonl
   compare:
-    if: contains(fromJSON('["compare", "domains", "fresh-seal", "fresh", "names", "recent-seal", "recent", "subject", "domains2", "longer", "evidence-survey", "evidence"]'), inputs.stage)
+    if: contains(fromJSON('["compare", "domains", "fresh-seal", "fresh", "names", "recent-seal", "recent", "subject", "domains2", "longer", "evidence-survey", "evidence", "unseen-seal"]'), inputs.stage)
     runs-on: ubuntu-latest
     timeout-minutes: 58
     steps:
@@ -57,6 +57,7 @@ jobs:
         run: |
           python3 -I scripts/local-model/honest-pick.py pool/pool.jsonl pool/picked.jsonl scripts/local-model/honest-dropped.txt | grep -v ^PICK
           echo "$(cat scripts/local-model/honest-seal.txt)  pool/picked.jsonl" | sha256sum -c -
+          if [ '${{ inputs.stage }}' = unseen-seal ]; then python3 -I scripts/local-model/unseen.py "$RUNNER_TEMP/unseen" unseen.jsonl; exit; fi
           if [ '${{ inputs.stage }}' = evidence-survey ]; then node scripts/local-model/evidence-survey.js; exit; fi
           if [ '${{ inputs.stage }}' = domains ]; then echo 'module.exports.prove = prove;' >> new/scripts/brand-proof.js; node scripts/local-model/domains.js new 2>&1 | grep -v '^  '; exit; fi
           if [ '${{ inputs.stage }}' = domains2 ]; then node scripts/local-model/domains2.js new 2>&1 | grep -v '^  '; exit; fi
@@ -98,7 +99,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: evidence, path: pool-evidence.json, retention-days: 30 }
   model:
-    if: "!contains(fromJSON('[\"survey\", \"compare\", \"domains\", \"fresh-seal\", \"fresh\", \"names\", \"recent-seal\", \"recent\", \"subject\", \"domains2\", \"longer\", \"evidence-survey\", \"evidence\"]'), inputs.stage)"
+    if: "!contains(fromJSON('[\"survey\", \"compare\", \"domains\", \"fresh-seal\", \"fresh\", \"names\", \"recent-seal\", \"recent\", \"subject\", \"domains2\", \"longer\", \"evidence-survey\", \"evidence\", \"unseen-seal\"]'), inputs.stage)"
     runs-on: ubuntu-latest
     timeout-minutes: 58
     strategy:
