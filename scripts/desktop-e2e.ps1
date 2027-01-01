@@ -219,7 +219,9 @@ foreach ($ms in 200, 200, 200, 700) {
   $made = Copied ($command + ' ' * $n)
   # Whoever reads a new copy first (Sentinel's own helper, Windows) has it for a moment: taken as soon as it is free.
   $w = [Diagnostics.Stopwatch]::StartNew(); $got = $false
-  while (-not $got -and $w.ElapsedMilliseconds -lt 1000) { $got = [H.C]::OpenClipboard($holder.Handle) }
+  # Windows is answered meanwhile, as a real program does: to take the command off the clipboard, Sentinel waits for the
+  # program that copied it, which is this one. Silent, it never got the clipboard in 3 of 20 rounds; answering, in none (run 53175409054).
+  while (-not $got -and $w.ElapsedMilliseconds -lt 1000) { $got = [H.C]::OpenClipboard($holder.Handle); if (-not $got) { [Windows.Forms.Application]::DoEvents() } }
   $after = $w.ElapsedMilliseconds
   Start-Sleep -Milliseconds $ms
   if ($got) { [void][H.C]::CloseClipboard() }

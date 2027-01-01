@@ -314,7 +314,7 @@ function HonestCopies([int]$n, [string[]]$ways = @('WPF', 'Set-Clipboard', 'a te
         'user_pref("browser.startup.homepage_override.mstone", "ignore");', 'user_pref("browser.shell.checkDefaultBrowser", false);', 'user_pref("browser.termsofuse.prompt.enabled", false);',
         'user_pref("termsofuse.acceptedDate", "1735689600000");', 'user_pref("termsofuse.acceptedVersion", 999);') | Set-Content (Join-Path $prof 'user.js') -Encoding ascii
       Start-Process "$env:ProgramFiles\Mozilla Firefox\firefox.exe" -ArgumentList '-profile', $prof, '-no-remote', '-new-window', 'http://127.0.0.1:47910/copies.html'
-      Start-Sleep 15; Say "  Firefox in front: $(Front 'firefox'), its page: $((CopyPage) -join ' ')"
+      Start-Sleep 15; Say "  Firefox in front: $(Front 'firefox'), its page: $((CopyPage) -join ' ')"; [K]::Tap(0x1B); Start-Sleep 1   # Front's Alt opens Firefox's menu, which would take the next key
     }
     if ($way -eq 'a text box') { $box = New-Object System.Windows.Forms.RichTextBox; [void]$box.Handle }
     $at = [int]($way -eq 'Firefox Ctrl+C'); $missing = 0
@@ -325,11 +325,11 @@ function HonestCopies([int]$n, [string[]]$ways = @('WPF', 'Set-Clipboard', 'a te
       elseif ($way -eq 'a text box') { $box.Text = "eggs $i"; $box.SelectAll(); $box.Copy(); $want = "eggs $i" }
       else {
         $was = (CopyPage)[$at]
-        if ($at) { [K]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero); [K]::Tap(0x43); [K]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero) } else { [K]::Tap(0x20) }
+        if ($at) { [K]::keybd_event(0x11, 0, 0, [UIntPtr]::Zero); [K]::Tap(0x43); [K]::keybd_event(0x11, 0, 2, [UIntPtr]::Zero) } else { [K]::Tap(0x77) }
         # A copy that waits for the clipboard gives up after about a second.
         for ($k = 0; $k -lt 30 -and (CopyPage)[$at] -le $was; $k++) { Pump 50 }
         $now = (CopyPage)[$at]
-        if ($now -le $was) { $missing++; if ($missing -gt 20) { $lost[$way] = "the page never heard the key ($($i - 1) copies made)"; break }; [void](Front 'firefox'); $i--; continue }
+        if ($now -le $was) { $missing++; if ($missing -gt 20) { $lost[$way] = "the page never heard the key ($($i - 1) copies made)"; break }; [void](Front 'firefox'); [K]::Tap(0x1B); Start-Sleep 1; $i--; continue }
         $want = "$(if ($at) { 'bread' } else { 'milk' }) $now"
       }
       Pump (300 + 37 * ($i % 8))
