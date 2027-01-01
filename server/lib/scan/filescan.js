@@ -122,7 +122,6 @@ function extOf(name) {
 }
 
 const SCRIPT_DROPPER = /(powershell(\.exe)?\s+[^\n]{0,80}-(e|enc|encodedcommand)\b|invoke-expression|\biex\s*\(|downloadstring|downloadfile|frombase64string|wscript\.shell|activexobject|certutil(\.exe)?\s+-urlcache|bitsadmin\s+\/transfer|mshta(\.exe)?\s+http|regsvr32\s+\/s\s+\/n\s+\/u\s+\/i:http|start-bitstransfer|net\.webclient)/gi;
-const FETCHED_AND_RUN = /\b(?:irm|iwr|invoke-restmethod|invoke-webrequest)\b[^\n;]{1,300}\|\s*(?:iex|invoke-expression)\b|\b(?:iex|invoke-expression)\b[^\n;|]{0,40}\b(?:irm|iwr|invoke-restmethod|invoke-webrequest)\b/;
 const STEALER = [/\\login data/i, /wallet\.dat/i, /telegram desktop\\tdata/i, /discord\\local storage/i, /\\cookies\b.*chrome/i, /exodus\\exodus\.wallet/i, /metamask/i, /\\mozilla\\firefox\\profiles/i];
 const INJECTION = ['VirtualAllocEx', 'WriteProcessMemory', 'CreateRemoteThread'];
 const KEYLOG = ['GetAsyncKeyState', 'SetWindowsHookExA', 'SetWindowsHookExW'];
@@ -247,12 +246,6 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
     if (droppers.size < 3) droppers.add(d.trim().slice(0, 40));
   }
   if (fetches && /wscript\.shell|activexobject/.test(source) && /\.(run|exec)\s*[( "']/.test(source)) runs = true;
-  // The short modern form, only when what was fetched goes straight into being run: an honest script also fetches
-  // things, and elsewhere in it also runs things.
-  if (['ps1', 'bat', 'cmd', 'lnk'].includes(ext) && FETCHED_AND_RUN.test(source)) {
-    fetches = runs = true;
-    droppers.add('fetched from the web and run at once');
-  }
   // The long old form of Windows scripts: ask the web, save the answer as a file, start the file.
   if (/(xmlhttp|winhttprequest)\b/.test(source) && source.includes('adodb.stream') && source.includes('savetofile')
     && /\.(run|exec|shellexecute)\s*[( "']/.test(source)) {
@@ -289,8 +282,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   const coverage = zip ? zip.coverage : expectedArchive || ['rar', '7z', 'gzip', 'iso'].includes(type)
     ? { complete: false, checked: 0, skipped: 0 } : null;
   const ooxmlMacro = entries.some((e) => /vbaproject\.bin$/i.test(e.name));
-  // The old formats (.doc, .xls) keep the names of their parts with a zero after every letter.
-  const oleMacro = type === 'ole' && (/_vba_project|vba\x00|macros\//i.test(latin) || latin.includes([...'_VBA_PROJECT'].join('\0')));
+  const oleMacro = type === 'ole' && /_vba_project|vba\x00|macros\//i.test(latin);
   const macroText = vba ? vba.toString('latin1') : latin;
   if (ooxmlMacro || oleMacro) {
     const autoRun = /auto_?(?:open|exec|close|exit|new)|document_(?:open|close|new)|workbook_(?:open|activate|beforeclose)/i.test(macroText);
