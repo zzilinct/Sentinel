@@ -157,3 +157,27 @@ test('quitting waits for a file that is still being copied', async (t) => {
   const main = fs.readFileSync(path.join(__dirname, '..', 'desktop', 'src', 'main.js'), 'utf8');
   assert.match(main, /app\.on\('will-quit', \(event\) => \{\s+const moving = downloads\.moving\(\);\s+if \(!moving\) return;\s+event\.preventDefault\(\);\s+moving\.then\(\(\) => setImmediate\(\(\) => app\.quit\(\)\)\);/);
 });
+
+test('a day\'s downloads are looked up in a folder of thousands while the main process stays free', async (t) => {
+  const { changedBetween } = require('../desktop/src/arrival');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-slow-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+  const day = Date.UTC(2026, 11, 1) / 1000;
+  const put = (name, at) => { fs.writeFileSync(path.join(dir, name), 'x'); fs.utimesSync(path.join(dir, name), at, at); };
+  for (let i = 0; i < 3000; i++) put(`${String(i).padStart(4, '0')}.txt`, day + 90000);
+  put('a.exe', day); put('b.zip', day + 86399); put('before.exe', day - 1); put('after.exe', day + 86400);
+  fs.mkdirSync(path.join(dir, 'folder')); fs.utimesSync(path.join(dir, 'folder'), day, day);
+  let found;
+  const look = await pause(async () => { found = await changedBetween(dir, day * 1000, (day + 86400) * 1000); });
+  t.diagnostic(`3,000 files: ${look.total.toFixed(0)} ms, longest pause ${look.worst.toFixed(0)} ms`);
+  assert.deepEqual(found.map((f) => path.basename(f)), ['a.exe', 'b.zip']);
+  assert.ok(look.worst < 100, `stood still for ${look.worst.toFixed(0)} ms`);
+  assert.equal((await changedBetween(dir, 0, Infinity, 5)).length, 5, 'no more than asked for');
+  assert.deepEqual(await changedBetween(path.join(dir, 'none'), 0, Infinity), []);
+  // The one who asks (main.js) lists nothing itself.
+  const main = fs.readFileSync(path.join(__dirname, '..', 'desktop', 'src', 'main.js'), 'utf8');
+  const from = main.indexOf('async function checkDownloadsFrom');
+  const body = main.slice(from, main.indexOf('\n}', from));
+  assert.match(body, /await arrival\.changedBetween\(/);
+  assert.doesNotMatch(body, /Sync\(/);
+});
