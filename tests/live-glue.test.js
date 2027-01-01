@@ -1271,6 +1271,17 @@ test('the reader says where the pointer is: once for each place, once when it le
   assert.deepEqual(out, ['no page', 'over it', '{"mouse":[x,y]}', 'at rest', 'left it', '{"mouse":null}', 'still outside', 'no page again', 'looks again: True'], 'a lone movement too is looked at once more');
 });
 
+test('a pointer moved without the mouse (a finger, a pen, a program) is told too; one that rests, or no page in front, says nothing', WINDOWS, () => {
+  const out = reader(`
+    $f = [Reflection.BindingFlags]'NonPublic,Static'; $was = [Wheel].GetField('atX', $f)
+    [Wheel]::Start(); Start-Sleep -Milliseconds 500
+    'a page opens under it'; [Wheel]::Area(-30000, -30000, 60000, 60000); Start-Sleep -Milliseconds 700
+    'moved'; $was.SetValue($null, -99999); Start-Sleep -Milliseconds 700
+    [Wheel]::Area(0, 0, 0, 0); Start-Sleep -Milliseconds 300
+    'no page'; $was.SetValue($null, -99999); Start-Sleep -Milliseconds 700`).map((l) => l.replace(/\[-?\d+,-?\d+\]/, '[x,y]'));
+  assert.deepEqual(out, ['a page opens under it', 'moved', '{"mouse":[x,y]}', 'no page']);
+});
+
 test('a read at rest puts the count right, one in mid scroll does not, and nothing of a page or window place stays for the next', WINDOWS, () => {
   // The reader's own lines, from the count of a read to its anchor, for results and for messages.
   const part = (from, to, after = 0) => { const a = script.indexOf(from, after), b = script.indexOf(to, a); assert.ok(a > 0 && b > a, from); return script.slice(a, b + to.length); };
