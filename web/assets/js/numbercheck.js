@@ -359,7 +359,7 @@
       after.textContent = r.after;
       // Someone who gave a code, a card or a password needs every step, in order: the recovery guide has them.
       if (did === 'gave') after.append(' ', Object.assign(document.createElement('a'), { href: guide, textContent: 'Open the recovery guide' }), '.');
-      root.querySelector('[data-text-link]').hidden = r.kind !== 'number' && r.kind !== 'name' && r.kind !== 'short';
+      root.querySelector('[data-text-link]').hidden = Boolean(window.SENTINEL_STATIC) || r.kind !== 'number' && r.kind !== 'name' && r.kind !== 'short';
     };
 
     // A number handed over by the app's Check page: taken once, and removed.
