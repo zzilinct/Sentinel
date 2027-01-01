@@ -249,17 +249,18 @@ test('the clipboard is not opened on the timer while changes are heard and nothi
     assert.equal(words, false, 'but no text is read for it with wallet guard off');
     await looks(1);
     assert.equal(await looks(20), 0, 'nothing copied: never opened');
-    const copied = () => ear({ seq: 2, tick: 1, idle: 1, owner: null, text: '' });
-    copied();
-    assert.equal(await looks(5), 1, 'once after a copy');
+    const copied = async (more = {}) => { const was = opened; ear({ seq: 2, tick: 1, idle: 1, owner: null, text: '', ...more }); await new Promise((r) => setImmediate(r)); return opened - was; };
+    assert.equal(await copied(), 1, 'read the moment the helper says a copy is finished, not at the timer\'s next round');
+    assert.equal(await looks(5), 0, 'and once');
     for (const how of ['empty', 'throws']) {
-      copied(); refused = how;
+      refused = how; await copied();
       assert.equal(await looks(2), 2, `asked again while another program holds it (${how})`);
       refused = false;
       assert.equal(await looks(5), 1);
     }
-    copied(); fake.board = '';
-    assert.equal(await looks(30), 6, 'a picture: a few looks, and then left alone');
+    fake.board = '';
+    assert.equal(await copied() + await looks(30), 6, 'nothing but empty answers: a few looks, and then left alone');
+    assert.equal(await copied({ plain: false }) + await looks(30), 0, 'a picture: Windows says there is no text, so it is not opened at all');
     fake.board = 'eggs';
     hearing = false;
     assert.equal(await looks(3), 3, 'not heard: read on the timer, as before');
