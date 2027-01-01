@@ -62,7 +62,7 @@ function sniff(buf) {
   if (buf.length > 0x8006 && buf.subarray(0x8001, 0x8006).toString('latin1') === 'CD001') return 'iso';
   const head = buf.subarray(0, 512).toString('utf8').toLowerCase();
   if (/<!doctype html|<html|<script|<form/.test(head)) return 'html';
-  if (/^\s*(\{|\[)/.test(head) && buf.length < MAX_INFLATE) return 'json';
+  if (/^\s*(\{|\[)/.test(head)) return 'json';
   // Printable enough to be a text/script file?
   const sample = buf.subarray(0, 2048);
   let printable = 0;
@@ -194,8 +194,16 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   // F05 - double extension
   // Only a type someone would open by double-clicking hides behind a document name ("invoice.pdf.exe"); a library
   // is never opened that way, and Windows names its own that way ("Windows.Data.Pdf.dll").
-  if (exts.length >= 2 && L.DOC_EXT.has(exts[exts.length - 2]) && ((L.EXECUTABLE_EXT.has(ext) && !['dll', 'sys', 'ocx', 'drv', 'cpl'].includes(ext)) || L.ARCHIVE_EXT.has(ext))) {
-    add('F05', 'virus', 'No disguised double extension', fail(45, `"${name}" hides a .${ext} behind .${exts[exts.length - 2]}`));
+  // Spaces before the last dot ("invoice.pdf      .exe") push the real ending out of sight and change nothing else.
+  const behind = exts.length >= 2 ? exts[exts.length - 2].trim() : '';
+  const starts = L.EXECUTABLE_EXT.has(ext) && !['dll', 'sys', 'ocx', 'drv', 'cpl'].includes(ext);
+  // One file, compressed, keeps its own ending: "prices.csv.gz" always, "report.pdf.zip" on a Mac (see F11).
+  const squeezed = ['gz', 'bz2', 'xz', 'z'].includes(ext) && !executable;
+  if (L.DOC_EXT.has(behind) && !squeezed && (starts || L.ARCHIVE_EXT.has(ext))) {
+    // With a program inside it is no accident: together with F04 that is a strong suspicion, not a few signs.
+    add('F05', 'virus', 'No disguised double extension', fail(executable ? 60 : 45, `"${name}" hides a .${ext} behind .${behind}`));
+  } else if (starts && /[\u202d\u202e]|\s{8,}\.[^.]+$/.test(name)) {
+    add('F05', 'virus', 'No disguised double extension', fail(executable ? 60 : 45, `The name is written so that its real ending, .${ext}, is not seen`));
   } else {
     add('F05', 'virus', 'No disguised double extension', exts.length ? pass('Single, honest extension') : skip('The file name has no ending'));
   }
@@ -238,6 +246,12 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
     if (droppers.size < 3) droppers.add(d.trim().slice(0, 40));
   }
   if (fetches && /wscript\.shell|activexobject/.test(source) && /\.(run|exec)\s*[( "']/.test(source)) runs = true;
+  // The long old form of Windows scripts: ask the web, save the answer as a file, start the file.
+  if (/(xmlhttp|winhttprequest)\b/.test(source) && source.includes('adodb.stream') && source.includes('savetofile')
+    && /\.(run|exec|shellexecute)\s*[( "']/.test(source)) {
+    fetches = runs = true;
+    droppers.add('saved from the web and started');
+  }
   if (executable) {
     add('F08', 'malware', 'Does not download and run hidden code', skip('A program: judged by the checks for programs'));
   } else if (oneCommand || (fetches && runs)) {
@@ -271,10 +285,13 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   const oleMacro = type === 'ole' && /_vba_project|vba\x00|macros\//i.test(latin);
   const macroText = vba ? vba.toString('latin1') : latin;
   if (ooxmlMacro || oleMacro) {
-    const autoRun = /auto_?open|document_open|workbook_open|autoexec|auto_close/i.test(macroText);
+    const autoRun = /auto_?(?:open|exec|close|exit|new)|document_(?:open|close|new)|workbook_(?:open|activate|beforeclose)/i.test(macroText);
+    const reaches = /urldownloadtofile|wscript\.shell|shellexecute|powershell/i.test(macroText);
     add('F09', 'malware', 'Document has no auto-running macros', autoRun
       ? fail(55, 'Contains macros set to run as soon as the document opens')
-      : fail(36, 'Contains VBA macros: only enable them for documents you expected'));
+      : reaches ? fail(36, 'Contains VBA macros that can start other programs')
+      // Gradebooks, timesheets, order forms: a button the person presses. Told, but no mark for it alone.
+      : warn(30, 'Contains VBA macros: only enable them for documents you expected'));
   } else {
     add('F09', 'malware', 'Document has no auto-running macros', type === 'ole' || (entries.length && zip.complete) ? pass('No macros')
       : skip(type === 'zip' ? 'The archive directory is incomplete or unreadable' : 'Not an Office document'));
@@ -283,7 +300,8 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   // F10 - weaponised PDF
   if (type === 'pdf') {
     const js = /\/javascript|\/js\s*[(<]/i.test(latin);
-    const launch = /\/launch/i.test(latin);
+    // The action itself: a web address that ends in "/launch" starts nothing.
+    const launch = /\/S\s*\/Launch\b/.test(latin);
     const openAction = /\/openaction|\/aa\s*<</i.test(latin);
     const embedded = /\/embeddedfile/i.test(latin);
     if (launch || (js && openAction)) add('F10', 'malware', 'PDF does not run code when opened', fail(45, launch ? 'PDF tries to launch a program' : 'PDF runs JavaScript on open'));
@@ -319,6 +337,12 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
       add('F11', 'virus', 'Archive holds no programs', skip('Some archive contents could not be checked'));
     } else {
       add('F11', 'virus', 'Archive holds no programs', entries.length ? pass(`${entries.length} entries, none executable`) : skip('The archive is empty'));
+    }
+
+    // "report.pdf.zip" with only documents in it says what it is. What the documents hold is judged on its own (F15, F16).
+    const held = entries.filter((e) => !e.name.endsWith('/') && !e.name.startsWith('__MACOSX/'));
+    if (ext === 'zip' && zip.complete && !encrypted && held.length && held.every((e) => L.DOC_EXT.has(extOf(e.name).pop()))) {
+      Object.assign(checks.find((c) => c.id === 'F05'), pass('An archive named after the document in it'));
     }
 
     // F12 - Android banking-trojan permissions

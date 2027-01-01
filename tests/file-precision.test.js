@@ -212,6 +212,7 @@ test('ZIP scans find evidence in nested bytes, preserve the worst signal and nev
   assert.match(v.checklist.items.find((c) => c.id === 'F15').detail, /Test.KnownSample/);
   const suspect = engine.scanUpload(zip([['data.bin', fakeStealerExe()]]), 'report.zip');
   assert.equal(suspect.threats.malware.badge, 'orange');
+  assert.equal(engine.scanUpload(zip([['config.json', '{ "a": 1 }'], ['data.bin', fakeStealerExe()]]), 'report.zip').threats.malware.badge, 'orange', 'a settings file beside it changes nothing');
   const many = engine.scanUpload(zip(Array.from({ length: 45 }, (_, n) => ['tool-' + n + '.dll', 'MZ inert'])), 'kit.zip');
   assert.equal(many.overall.badge, null);
   assert.equal(many.coverage.complete, true);

@@ -59,7 +59,8 @@ test('Office macro checks still distinguish auto-running and ordinary macros', (
     lookupHash: () => null
   }).checks.find((check) => check.id === 'F09');
   assert.equal(macroCheck('_VBA_PROJECT inert text Document_Open').points, 55);
-  assert.equal(macroCheck('_VBA_PROJECT inert text ordinary macro').points, 36);
+  assert.equal(macroCheck('_VBA_PROJECT inert text ordinary macro').points, 30, 'told, without a mark for it alone');
+  assert.equal(macroCheck('_VBA_PROJECT inert text ' + j('URLDownload', 'ToFile')).points, 36);
   assert.equal(macroCheck('Document_Open without any macro marker').status, 'pass');
 });
 
@@ -186,4 +187,45 @@ test('the Android SDK is not an Android app, whatever permissions it lists', (t)
   const look = (file) => check(scanPath(big(t, file, Buffer.from('PK\x03\x04'), tail).file, file, { lookupHash: () => null }), 'F12');
   assert.equal(look('game.apk').status, 'fail', 'the manifest of a big app is found at the end');
   assert.equal(look('android.jar'), undefined);
+});
+
+/* ---------------------------------------------------------- honest files that were marked, hidden ones that were not */
+
+const { summarize } = require('../desktop/src/downloads');
+const badge = (name, data) => summarize(scanFile(Buffer.isBuffer(data) ? data : Buffer.from(data), name, { lookupHash: () => null }), null).badge;
+const f10 = (body) => scanFile(Buffer.from(`%PDF-1.7\n${body}\n%%EOF`), 'form.pdf', { lookupHash: () => null }).checks.find((c) => c.id === 'F10');
+
+test('a link to a page called launch does not start a program', () => {
+  assert.equal(f10('1 0 obj <</S/URI/URI(https://example.com/launch)>> endobj').status, 'pass');
+  assert.equal(f10('1 0 obj <</OpenAction <</S /Launch /F(x)>>>> endobj').points, 45);
+});
+
+test('a file that begins with a bracket is read like any other', () => {
+  assert.equal(scanFile(Buffer.from('{ "theme": "dark" }'), 'config.json', { lookupHash: () => null }).type, 'json');
+  assert.equal(badge('tool.ps1', '[CmdletBinding()]\nparam()\nWrite-Host ok'), null);
+  assert.equal(badge('settings.ini', '[main]\nsize=2'), null);
+});
+
+test('a document compressed under its own name is not disguised; a program under one is, and gets a strong mark', () => {
+  const entry = (name) => Buffer.concat([Buffer.from('PK\x03\x04'), zipEnd(name, 4)]);
+  const listed = (name) => { const b = entry(name); b.writeUInt16LE(1, b.length - 14); return b; };
+  const f05 = (name, data) => scanFile(data, name, { lookupHash: () => null }).checks.find((c) => c.id === 'F05').status;
+  assert.equal(f05('report.pdf.zip', listed('report.pdf')), 'pass');
+  assert.equal(f05('prices.csv.gz', Buffer.from('1f8b0800', 'hex')), 'pass');
+  assert.equal(f05('report.pdf.zip', listed('report.js')), 'fail');
+  assert.equal(f05('report.pdf.zip', listed('report.html')), 'fail', 'only documents clear it');
+  assert.equal(f05('report.pdf.zip', Buffer.from('not an archive')), 'fail');
+  assert.equal(badge('invoice.pdf.exe', 'MZ inert'), 'orange');
+  assert.equal(badge(`invoice.pdf${' '.repeat(40)}.exe`, 'MZ inert'), 'orange');
+  assert.equal(badge(`invoice${' '.repeat(40)}.exe`, 'MZ inert'), 'orange');
+  assert.equal(badge('invoice\u202efdp.exe', 'MZ inert'), 'orange');
+  assert.equal(badge('invoice\u202efdp.txt', 'plain words'), null, 'not a file that starts anything');
+  assert.equal(badge('My Tool 2.1 setup.exe', 'MZ inert'), null);
+});
+
+test('a Windows script that saves something from the web and starts it is marked', () => {
+  const ask = j('CreateObject("MSXML2', '.XML', 'HTTP")');
+  const save = j('CreateObject("ADO', 'DB.Stream")\ns.Save', 'ToFile f');
+  assert.equal(badge('d.vbs', `Set h = ${ask}\nSet s = ${save}\nw.Run f`), 'orange');
+  assert.equal(badge('d.vbs', `Set h = ${ask}\nSet s = ${save}`), null, 'a download that starts nothing');
 });
