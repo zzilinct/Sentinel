@@ -1242,12 +1242,17 @@ test('the running-browsers helper answers without starting a process each time, 
   for (let i = 0; i < 100 && !/clipboard:on/.test(said); i++) await new Promise((r) => setTimeout(r, 100));
   assert.match(said, /clipboard:on/);
   const changed = browsers._test.WATCH_SCRIPT.split('static void Changed() {')[1].split('static string Read()')[0];
-  assert.ok(changed.indexOf('if (!words) { Say("clipboard:" + seq + "||||" + none); return; }') > 0);
+  assert.ok(changed.indexOf('if (!words) { done = seq; Say("clipboard:" + seq + "||||" + none); return; }') > 0);
   assert.ok(changed.indexOf('if (!words)') < changed.indexOf('Read()'), 'not read first');
   assert.match(changed, /Read\(\)[\s\S]*o = GetClipboardOwner\(\);[\s\S]*GetWindowThreadProcessId\(o/, 'the program named is the one whose text was read');
   // A copy made through OLE: nobody is told, and nothing is opened, before the program that copies answers (run 53161046112).
-  const answers = changed.indexOf('SendMessageTimeoutW(o, 0, o, o, 0, 99, out r)');
+  assert.ok(changed.indexOf('if (seq == done) return;') > 0 && changed.indexOf('if (seq == done) return;') < changed.indexOf('Copying('), 'the later steps of a copy already read open nothing');
+  const answers = changed.indexOf('while (on && Copying(ref s, ref seen)) Thread.Sleep(50);');
   assert.ok(answers > 0 && answers < changed.indexOf('if (!words)') && answers < changed.indexOf('Read()'));
+  // One that does not answer is not taken for done because time went by: only once its text was handed over.
+  const copying = browsers._test.WATCH_SCRIPT.split('static bool Copying(')[1].split('static void Changed()')[0];
+  assert.match(copying, /SendMessageTimeoutW\(o, 0, o, o, 0, 99, out r\) != IntPtr\.Zero\) return false;[\s\S]*return promised;/);
+  assert.doesNotMatch(copying, /TickCount|Stopwatch|GetClipboardData\(13\)/);
   const exited = new Promise((resolve) => child.once('exit', resolve));
   child.stdin.end();   // Sentinel is gone
   const code = await Promise.race([exited, new Promise((r) => setTimeout(() => r('still running'), 10000))]);
