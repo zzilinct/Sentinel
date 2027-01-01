@@ -17,9 +17,10 @@
     if (r.cut) facts.push(['A very long message', 'Only its beginning and its most recent part were read.']);
     if (r.partial) facts.push(['Not every check ran', 'A word list could not be loaded. Press Check again in a moment.']);
     if (!f) {
-      return { verdict: 'clear', big: 'No signs of a scam in this text.', facts, paid: '',
-        reason: 'That does not prove it is safe. New scams read differently, and the public threat lists were not checked here.',
-        next: 'Still unsure? Contact the company or person through their own app, website or a number you already have, not the one in the text.' };
+      // Not "no signs of a scam": many scam texts match no rule, and this answer must not calm the person who pasted one.
+      return { verdict: 'clear', big: 'We cannot tell from this text.', facts, paid: '',
+        reason: 'It matches no scam Sentinel knows. That does not mean it is safe: in our test, most real scam texts matched none either.',
+        next: 'If it asks you to tap a link, pay, reply or give a code, do not. First ask the company or person through their own app, website or a number you already have, not the one in the text.' };
     }
     return { verdict: red ? 'hangup' : f.level === 'danger' ? 'callback' : 'hold', big: `${f.title}.`, reason: f.detail, next: f.advice, facts,
       // Family on a "new number" and slow scams want money sent; the rest want a card number or a sign-in.
