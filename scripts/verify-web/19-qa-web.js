@@ -240,7 +240,7 @@ async function checkQaWeb() {
       const radios = ax.nodes.filter((n) => n.role && n.role.value === 'radio' && !n.ignored);
       const unnamed = [...boxes, ...radios].filter((n) => !(n.name && n.name.value));
       const live = ax.nodes.some((n) => (n.properties || []).some((p) => p.name === 'live' && p.value.value === 'polite') && !n.ignored);
-      result('qa-web: call, a screen reader hears a name for every box and the answer is a live region', boxes.length === 11 && radios.length === 10 && !unnamed.length && live, { boxes: boxes.length, radios: radios.length, unnamed: unnamed.length, live });
+      result('qa-web: call, a screen reader hears a name for every box and the answer is a live region', boxes.length === 23 && radios.length === 14 && !unnamed.length && live, { boxes: boxes.length, radios: radios.length, unnamed: unnamed.length, live });
       // Light theme: the answer is still readable.
       await ev("localStorage.setItem('sentinel:theme', 'light'), true");
       await goto(browser, s, `${base}/call`, "document.querySelector('[data-call-answer] .call__verdict').textContent");

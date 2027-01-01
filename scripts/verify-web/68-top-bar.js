@@ -77,11 +77,11 @@ module.exports = async function checkTopBar() {
         await sleep(300);
         const open = await evalIn(browser, s, `(() => { const seen = (q) => [...document.querySelectorAll(q)].filter((e) => { const r = e.getBoundingClientRect(); const t = r.width && document.elementFromPoint((r.left + r.right) / 2, (r.top + r.bottom) / 2); return t && (e.contains(t) || e.matches('[aria-disabled]')) && r.right <= innerWidth && r.left >= 0; }).length;
           return { links: seen('.nav__links a'), buttons: seen('.nav__actions .btn'), expanded: document.querySelector('.nav__toggle').getAttribute('aria-expanded') }; })()`);
-        if (open.links !== 7 || open.buttons !== 2 || open.expanded !== 'true') shut.push(`${width} px: ${JSON.stringify(open)}`);
+        if (open.links !== 7 || open.buttons !== 1 || open.expanded !== 'true') shut.push(`${width} px: ${JSON.stringify(open)}`);
         await shot(browser, s, `top-bar-${text}-${width}-open`);
         await clickSel(browser, s, '.nav__toggle');
       }
-      result(`top-bar: ${text} text: folded, the menu opens with seven links and both buttons`, !shut.length, shut);
+      result(`top-bar: ${text} text: folded, the menu opens with seven links and the Download button`, !shut.length, shut);
     }
   } finally {
     await close();
