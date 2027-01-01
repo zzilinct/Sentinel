@@ -1759,19 +1759,8 @@ async function checkDownloadsFrom(day) {
   const DAY = 24 * 60 * 60 * 1000;
   const at = Number(day);
   if (!Number.isFinite(at) || at <= 0) throw new Error('Unknown day');
-  const fsx = require('fs');
-  const folder = app.getPath('downloads');
   // Half a day either side: the day is counted in UTC, and the person's evening may be the next day there.
-  const from = at - DAY / 2;
-  const to = at + DAY + DAY / 2;
-  let names = [];
-  try { names = fsx.readdirSync(folder); } catch { return { checked: 0, flagged: 0 }; }
-  const files = [];
-  for (const name of names) {
-    const full = path.join(folder, name);
-    try { const st = fsx.statSync(full); if (st.isFile() && st.mtimeMs >= from && st.mtimeMs < to) files.push(full); } catch { /* gone */ }
-    if (files.length >= 200) break;
-  }
+  const files = await arrival.changedBetween(app.getPath('downloads'), at - DAY / 2, at + DAY + DAY / 2);
   let flagged = 0;
   for (const full of files) {
     try { const item = await defense.inspect(full, 'exposure check'); if (item && item.badge) flagged++; } catch { /* unreadable: skipped */ }
@@ -2510,6 +2499,13 @@ app.whenReady().then(() => {
 });
 
 app.on('before-quit', () => { if (!primary) return; quitting = true; heartbeat(true); try { require('fs').unlinkSync(runningFile()); } catch { /* none */ } snip.close(); globalShortcut.unregisterAll(); clipwatch.stop(); defense.stop(null, true); runguard.stop(); downloads.stop(null, true); windowsScan.close(); watch.stop(null, true); overlay.destroy(); if (browserWatcher) browserWatcher.stop(); server.stop(); });
+// A file on its way to or from quarantine on another drive is still being copied: it arrives first.
+app.on('will-quit', (event) => {
+  const moving = downloads.moving();
+  if (!moving) return;
+  event.preventDefault();
+  moving.then(() => setImmediate(() => app.quit()));
+});
 app.on('window-all-closed', (event) => event.preventDefault());
 app.on('activate', () => showWindow());
 

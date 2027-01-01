@@ -315,13 +315,41 @@ test('a command that hides its code and fetches from an address is a doubt; ordi
   for (const c of ordinary) assert.equal(hiddenCode(c), null, c);
 });
 
+const { tasksFrom } = require('../desktop/src/startupentry.js');
 const TASKS = (list) => `<Tasks>\r\n${list.map(([name, program, args = '', off = false]) => `<!-- ${name} -->\r\n<Task version="1.2"><Settings>${off ? '<Enabled>false</Enabled>' : ''}<Hidden>false</Hidden></Settings><Triggers><LogonTrigger><Enabled>true</Enabled></LogonTrigger></Triggers><Actions><Exec><Command>${program}</Command><Arguments>${args}</Arguments></Exec></Actions></Task>`).join('\r\n')}</Tasks>`;
 test('scheduled tasks: what each runs, read from Windows\' own description', () => {
-  const { tasksFrom } = require('../desktop/src/startupentry.js');
   assert.deepEqual(tasksFrom(TASKS([['\\Vendor\\Update', '"C:\\A b\\u.exe"', '--a &quot;x &amp; y&quot;'], ['\\Off', 'C:\\x.exe', '', true], ['\\Plain', '%windir%\\system32\\sc.exe', 'start x']])),
     [{ name: '\\Vendor\\Update', cmd: '"C:\\A b\\u.exe" --a "x & y"' }, { name: '\\Plain', cmd: '"%windir%\\system32\\sc.exe" start x' }]);
   assert.deepEqual(tasksFrom(''), []);
   assert.deepEqual(tasksFrom(undefined), []);
+});
+
+test('scheduled tasks are made out in the worker, and a shortcut is asked about once for each version of it', windows, async (t) => {
+  const child = require('child_process');
+  const worker = require.resolve('../desktop/src/regread-worker.js');
+  const real = child.execFileSync;
+  let xml = TASKS([['\\Vendor\\Update', 'C:\\A b\\u.exe', '--a'], ['\\Off', 'C:\\x.exe', '', true]]);
+  child.execFileSync = () => xml;
+  delete require.cache[worker];
+  try {
+    const { read } = require(worker);
+    assert.deepEqual(read(['tasks']), [[{ name: '\\Vendor\\Update', cmd: '"C:\\A b\\u.exe" --a' }]]);
+    xml = '';
+    assert.deepEqual(read(['tasks']), [''], 'no answer is no list, as for a key');
+  } finally { child.execFileSync = real; delete require.cache[worker]; }
+
+  let asked = 0; let to = 'one.exe';
+  const box = await look(t, () => [['Other', '"C:\\none\\other.exe"']], (dir) => { asked++; return { target: path.join(dir, 'my tools', to), args: '' }; });
+  const lnk = path.join(box.startup, 'Tool.lnk');
+  fs.writeFileSync(lnk, 'a shortcut');
+  for (const n of ['one', 'two']) fs.writeFileSync(path.join(box.dir, 'my tools', `${n}.exe`), Buffer.concat([fakeStealerExe(), Buffer.from(n)]));
+  for (let i = 0; i < 3; i++) await box.go();
+  assert.equal(asked, 1, 'Windows answers on the main thread: once, not twice at every look');
+  to = 'two.exe';
+  fs.writeFileSync(lnk, 'pointed elsewhere');
+  await box.go();
+  assert.equal(asked, 2);
+  assert.deepEqual(box.threats.map((x) => x.name), ['two.exe'], 'where it leads now is looked at');
 });
 
 test('Defense: a proven threat behind a scheduled task is told, a doubt only written down, ordinary ones are silent', windows, async (t) => {
@@ -339,7 +367,7 @@ test('Defense: a proven threat behind a scheduled task is told, a doubt only wri
   const options = { ...box.options, readRunKeys: async (keys) => {
     const out = await readKeys(keys);
     const at = keys.indexOf('tasks');
-    if (at >= 0) { asked++; out[at] = TASKS([['\\Listed', p('listed.exe')], ['\\Odd', p('odd.exe')], ['\\Vendor\\Update', p('updater.exe'), '/ua'], ['\\Code', PS, code], ['\\Microsoft\\Windows\\Defrag', '%windir%\\system32\\defrag.exe', '-c']]); }
+    if (at >= 0) { asked++; out[at] = tasksFrom(TASKS([['\\Listed', p('listed.exe')], ['\\Odd', p('odd.exe')], ['\\Vendor\\Update', p('updater.exe'), '/ua'], ['\\Code', PS, code], ['\\Microsoft\\Windows\\Defrag', '%windir%\\system32\\defrag.exe', '-c']])); }
     return out;
   } };
   defense._test.configure(options);

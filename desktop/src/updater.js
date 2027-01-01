@@ -66,13 +66,32 @@ function cacheDir() {
 }
 
 /**
+ * Deleting hundreds of megabytes takes a while on a slow disk. So a folder that is no longer wanted is renamed out of the
+ * way at once (whoever asked can go on, and a new download never lands in it) and deleted off the main thread. What is
+ * left when Sentinel ends before that is deleted at the next start. Throws, as a deletion would, when it is in use.
+ */
+function oldDir() { return path.join(process.env.LOCALAPPDATA || app.getPath('temp'), 'sentinel-old-updates'); }
+let discarded = 0;
+function discard(dir) {
+  if (!fs.existsSync(dir)) return;
+  fs.mkdirSync(oldDir(), { recursive: true });
+  fs.renameSync(dir, path.join(oldDir(), `${Date.now()}-${++discarded}`));
+  emptyOld();
+}
+async function emptyOld(again = true) {
+  let left = 0;
+  for (const name of await fs.promises.readdir(oldDir()).catch(() => [])) await fs.promises.rm(path.join(oldDir(), name), { recursive: true, force: true }).catch(() => { left++; });
+  if (left && again) setTimeout(() => emptyOld(false), 30 * 1000).unref();
+}
+
+/**
  * Throw away every downloaded installer and electron-updater's record of them. Only our own cache folder.
  * An install that did not take can have its installer still running from this folder (EPERM, seen on CI), so a
  * failure is tried once more half a minute later, as tidy() does.
  */
 function clearCache(reason, again = true) {
   try {
-    fs.rmSync(cacheDir(), { recursive: true, force: true });
+    discard(cacheDir());
     log(`cleared the downloaded updates (${reason})`);
   } catch (err) {
     log(`could not clear the downloaded updates yet: ${err.message}`);
@@ -100,7 +119,7 @@ function tidy(reason, again = true) {
   const waiting = names.some((n) => { const m = /^Sentinel-Setup-(\d+\.\d+\.\d+)\.exe$/.exec(n); return m && newer(m[1], app.getVersion()); });
   if (waiting) return;
   try {
-    fs.rmSync(dir, { recursive: true, force: true });
+    discard(dir);
     log(`removed the downloaded installer (${reason})`);
   } catch (err) {
     log(`could not remove the downloaded installer yet: ${err.message}`);
@@ -126,7 +145,7 @@ function lastGoodDir() { return path.join(process.env.LOCALAPPDATA || app.getPat
 function skip() { return (hooks.store && hooks.store.get('skipVersion', null)) || null; }
 /** The installer that just ran can still hold its file for a few seconds (EPERM, as tidy() meets): tried again half a minute later. */
 function dropLastGood(again = true) {
-  try { fs.rmSync(lastGoodDir(), { recursive: true, force: true }); } catch { if (again) setTimeout(() => dropLastGood(false), 30 * 1000).unref(); }
+  try { discard(lastGoodDir()); } catch { if (again) setTimeout(() => dropLastGood(false), 30 * 1000).unref(); }
 }
 function dropGuard() {
   if (hooks.store) hooks.store.set('updateGuard', undefined);
@@ -137,7 +156,7 @@ async function keepLastGood(bad) {
   const good = app.getVersion();
   const file = path.join(lastGoodDir(), `Sentinel-Setup-${good}.exe`);
   try {
-    fs.rmSync(lastGoodDir(), { recursive: true, force: true });
+    await fs.promises.rm(lastGoodDir(), { recursive: true, force: true });
     fs.mkdirSync(lastGoodDir(), { recursive: true });
     await fs.promises.copyFile(path.join(cacheDir(), 'installer.exe'), file);
     hooks.store.set('updateGuard', { good, bad, file, sha512: await sha512(file), fails: 0 });
@@ -244,6 +263,7 @@ function init(options) {
     set({ supported: false, status: 'unavailable' });
     return;
   }
+  emptyOld();
   reviewLastAttempt();
   reviewGuard();
   // Downloads start below, so a version that is pinned (models.js) or skipped (it did not run well here) is not fetched.
@@ -371,4 +391,4 @@ async function install({ relaunch = true, hidden = false, rollback = false } = {
   return { ok: true };
 }
 
-module.exports = { init, check, install, installFile, status, pinned, cacheDir, hiddenMarker, unhealthy, rollingBack: () => rolling, _test: { newer, tidy, clearCache, keepLastGood, reviewGuard, unhealthy, lastGoodDir } };
+module.exports = { init, check, install, installFile, status, pinned, cacheDir, hiddenMarker, unhealthy, rollingBack: () => rolling, _test: { newer, tidy, oldDir, clearCache, keepLastGood, reviewGuard, unhealthy, lastGoodDir } };

@@ -665,6 +665,7 @@ test('uninstalling leaves no startup entry, no downloaded updates and no uninsta
   assert.match(un, /DeleteRegValue HKCU "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\Run" "com\.usesentinel\.desktop"/);
   assert.match(un, /RMDir \/r "\$LOCALAPPDATA\\sentinel-desktop-updater"/, 'the cache folder updater.js names');
   assert.match(read('desktop/src/updater.js'), /'sentinel-desktop-updater'/);
+  assert.match(un, /RMDir \/r "\$LOCALAPPDATA\\sentinel-old-updates"/, 'and the one its old folders are deleted from');
   assert.match(nsh, /Delete "\$INSTDIR\\Uninstall Sentinel\.exe"/);
   // Installed: the downloaded installer goes (tried again half a minute later while the finishing installer holds it),
   // and installer.exe, the base of the next differential download, stays.
@@ -684,7 +685,7 @@ test('1.21.5: clearing the downloaded updates survives an installer still holdin
   fs.writeFileSync(path.join(cache, 'pending', 'Sentinel-Setup-9.9.9.exe'), 'x');
   const load = Module._load;
   Module._load = function (req, ...rest) { return req === 'electron' ? { app: { getPath: () => dir, getVersion: () => '1.0.0', isPackaged: false } } : load.call(this, req, ...rest); };
-  const rm = fs.rmSync;
+  const rename = fs.renameSync;
   const env = process.env.LOCALAPPDATA;
   process.env.LOCALAPPDATA = dir;
   t.mock.timers.enable({ apis: ['setTimeout'] });
@@ -694,7 +695,7 @@ test('1.21.5: clearing the downloaded updates survives an installer still holdin
     delete require.cache[require.resolve('../desktop/src/updater')];
     const updater = require('../desktop/src/updater');
     updater.init({ log: (l) => lines.push(l) });   // wires the log only: the app is not packaged-and-updating in a test
-    fs.rmSync = (...a) => { if (++calls === 1) { const e = new Error("EPERM, Permission denied: 'x'"); e.code = 'EPERM'; throw e; } return rm(...a); };
+    fs.renameSync = (...a) => { if (++calls === 1) { const e = new Error("EPERM, Permission denied: 'x'"); e.code = 'EPERM'; throw e; } return rename(...a); };
     updater._test.clearCache('a previous install did not take');
     assert.ok(fs.existsSync(cache), 'the first try failed, so the folder is still there');
     assert.match(lines.join('\n'), /could not clear the downloaded updates yet: EPERM/);
@@ -703,11 +704,11 @@ test('1.21.5: clearing the downloaded updates survives an installer still holdin
     assert.ok(!fs.existsSync(cache), 'and the second try cleared it');
     assert.match(lines.join('\n'), /cleared the downloaded updates \(a previous install did not take\)/);
   } finally {
-    fs.rmSync = rm;
+    fs.renameSync = rename;
     Module._load = load;
     if (env === undefined) delete process.env.LOCALAPPDATA; else process.env.LOCALAPPDATA = env;
     delete require.cache[require.resolve('../desktop/src/updater')];
-    rm(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   }
 });
 

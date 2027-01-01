@@ -110,6 +110,8 @@
     RMDir /r "$LOCALAPPDATA\sentinel-desktop-updater"
     ; The copy of the last good installer kept while a new version proves itself (updater.js lastGoodDir).
     RMDir /r "$LOCALAPPDATA\sentinel-lastgood"
+    ; Either of them on its way out, when Sentinel ended before it was deleted (updater.js oldDir).
+    RMDir /r "$LOCALAPPDATA\sentinel-old-updates"
     ; The ransomware guard's decoys (desktop/src/ransomguard.js DECOY): three small hidden files.
     Delete "$DOCUMENTS\!Sentinel decoy, safe to ignore.rtf"
     Delete "$PICTURES\!Sentinel decoy, safe to ignore.rtf"

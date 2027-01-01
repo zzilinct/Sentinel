@@ -198,4 +198,18 @@ async function saveFolders({ exclude = [], local = process.env.LOCALAPPDATA, roa
   return found.slice(0, 3);
 }
 
-module.exports = { watch, saveFolders, PROGRAM, _test: { nestedAccepted, savedBy, usable, tune, narrowed: (d) => Boolean(watches.get(d) && watches.get(d).timer), reset: () => nestedSeen.clear() } };
+/**
+ * The files in a folder last changed from one time up to another, at most `most`. Each is asked about off the main
+ * thread: a folder can hold thousands, and a sleeping disk answers slowly.
+ */
+async function changedBetween(folder, from, to, most = 200) {
+  const files = [];
+  for (const name of await fs.promises.readdir(folder).catch(() => [])) {
+    const full = path.join(folder, name);
+    try { const st = await fs.promises.stat(full); if (st.isFile() && st.mtimeMs >= from && st.mtimeMs < to) files.push(full); } catch { /* gone */ }
+    if (files.length >= most) break;
+  }
+  return files;
+}
+
+module.exports = { changedBetween, watch, saveFolders, PROGRAM, _test: { nestedAccepted, savedBy, usable, tune, narrowed: (d) => Boolean(watches.get(d) && watches.get(d).timer), reset: () => nestedSeen.clear() } };

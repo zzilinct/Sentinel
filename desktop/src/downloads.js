@@ -435,13 +435,53 @@ function summarize(report, known, { failure = null, offline = false, noList = fa
   return { ...(note ? { note } : {}), virus: out.virus, malware: out.malware, badge: worst ? out[worst].badge : null, label, reason, looked, ...(worst ? { plain } : {}), ...(systemOff ? { windowsOff: true } : {}) };
 }
 
-/** Move a file, also across drives: a rename cannot leave its drive (EXDEV), so the file is copied and then removed. */
-function moveFile(from, to) {
-  try { fs.renameSync(from, to); } catch (err) {
-    if (err.code !== 'EXDEV') throw err;
-    fs.copyFileSync(from, to);
-    try { fs.unlinkSync(from); } catch (e) { try { fs.unlinkSync(to); } catch { /* keep going */ } throw e; }
+/** Give a file its name, unless something has that name already. Both in one go: nothing else of ours runs in between. */
+function place(from, to) {
+  if (fs.existsSync(to)) throw Object.assign(new Error('Another file has that name now'), { code: 'EEXIST' });
+  fs.renameSync(from, to);
+}
+
+const moves = new Set();   // the copies going on: quitting waits for them (main.js, will-quit)
+const moving = () => (moves.size ? Promise.allSettled([...moves]) : null);
+const PART = /^sentinel-[0-9a-f]{16}\.partial$/;   // a copy that is not finished, in the folder it is going to
+
+/**
+ * Move a file, also across drives, for quarantine and for putting back. A rename cannot leave its drive (EXDEV), so the
+ * file is copied, off the main thread (a big one takes seconds), and then removed. The copy has a name nothing opens
+ * until all of it is on the disk, and the original goes last: whatever stops this halfway, one of the two is whole.
+ */
+async function moveFile(from, to) {
+  try { return place(from, to); } catch (err) { if (err.code !== 'EXDEV') throw err; }
+  const move = copyAcross(from, to);
+  moves.add(move);
+  try { await move; } finally { moves.delete(move); }
+}
+async function copyAcross(from, to) {
+  const disk = fs.promises;
+  const part = path.join(path.dirname(to), `sentinel-${crypto.createHash('sha256').update(to).digest('hex').slice(0, 16)}.partial`);
+  const stat = await disk.lstat(from);
+  try {
+    await disk.rm(part, { force: true });   // what an earlier try left, if it was cut off
+    await disk.copyFile(from, part);
+    // Written out before the original goes, so a power cut cannot take both. A read-only copy cannot be opened for it.
+    const copy = await disk.open(part, 'r+').catch(() => null);
+    if (copy) try { await copy.sync(); } finally { await copy.close(); }
+    if (!unchanged(from, stat)) throw new Error('File changed or gone');
+    place(part, to);
+  } catch (err) {
+    await disk.unlink(part).catch(() => { /* not there, or held: cleared at a later start or try */ });
+    throw err;
   }
+  try { await disk.unlink(from); } catch (err) {
+    if (err.code === 'ENOENT') return;   // already gone: the copy is the only one left
+    await disk.unlink(to).catch(() => { /* keep going */ });
+    throw err;
+  }
+}
+
+/** Unfinished copies left in the quarantine folder when Sentinel ended in the middle; their originals are where they were. */
+async function clearUnfinished(dir) {
+  for (const name of await fs.promises.readdir(dir).catch(() => [])) if (PART.test(name)) await fs.promises.unlink(path.join(dir, name)).catch(() => { /* next start */ });
 }
 
 async function quarantine(id) {
@@ -453,9 +493,9 @@ async function quarantine(id) {
   if (!now || now !== item.sha256) throw new Error('That file has changed or gone since Sentinel checked it, so it was left alone.');
   fs.mkdirSync(opts.quarantineDir, { recursive: true });
   const target = path.join(opts.quarantineDir, `${Date.now()}-${path.basename(item.path)}.quarantined`);
-  moveFile(item.path, target);
+  await moveFile(item.path, target);
   item.quarantined = target;
   return { ok: true, movedTo: target };
 }
 
-module.exports = { init, restart, checkPlan, stop, status, recent: () => recent.map(({ path: p, ...rest }) => ({ ...rest, folder: path.dirname(p) })), quarantine, summarize, analyze, lookUp, hashStream, assess, fileKey, unchanged, _test: { scan, compare, checkSource, configure: (o) => { opts = o; } } };
+module.exports = { init, restart, checkPlan, stop, status, recent: () => recent.map(({ path: p, ...rest }) => ({ ...rest, folder: path.dirname(p) })), quarantine, summarize, analyze, lookUp, hashStream, assess, fileKey, unchanged, moveFile, moving, clearUnfinished, _test: { scan, compare, checkSource, configure: (o) => { opts = o; } } };
