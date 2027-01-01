@@ -543,7 +543,13 @@ function brandInfo(p, popular = popularSites()) {
         // and longer as well.
         let prefix = 99;
         if (t.length >= 7 && part.length > t.length) {
+          // Nor where the front is only the first letters of a longer word, or of a well-known site's name: "interc" is not
+          // Interac misspelled in "intercom-mail-500", nor "telegra" Telegram in "telegraaf-nieuws". One word, not two
+          // joined: "wallmart" is wall and mart.
+          const first = (/^[a-z]+/i.exec(rawOf.get(part) || part) || [''])[0].toLowerCase();
+          const own = first.length >= t.length && (ordinaryWords().has(first) || L.FOREIGN_WORDS.has(first) || popularNames(popular).sites.has(first)) && squash(first) !== tSquashed;
           for (const n of [t.length - 1, t.length, t.length + 1]) {
+            if (own && n <= first.length) continue;
             if (L.NOT_LOOKALIKES.has(part.slice(0, n))) continue;   // "mobileshop" starts with a word, not with T-Mobile
             prefix = Math.min(prefix, levenshtein(part.slice(0, n), t));
           }

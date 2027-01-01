@@ -101,3 +101,10 @@ test('the same words with no payment brand in them, or beside a guide, a fan or 
   ]) assert.equal(scanAddress(url(a)).overall.badge, null, a);
   alarm('interactivecoinbase.com');                                                                   // a second brand in it
 });
+
+test('the first letters of a longer word or of a well-known name are not a misspelled company; the misspelling itself still is', () => {
+  const { analyze, brandInfo } = require('../server/lib/scan/url');
+  const near = (host) => (brandInfo(analyze(`https://${host}/`)).lookalike || {}).token || null;
+  for (const host of ['via.intercom-mail-500.com', 'intercom-mail-200.com', 'interface-500.com', 'corrosion-control24.com', 'evolution-gym24.com', 'telegraaf-mail-500.nl', 'openstack-mail-500.com', 'finance-mail-500.com']) assert.equal(near(host), null, host);
+  for (const [host, token] of [['interrac-deposit500.com', 'interac'], ['interacc-mail-500.com', 'interac'], ['intrac-mail-500.com', 'interac'], ['wallmart-mail-500.com', 'walmart'], ['coinbse-mail-500.com', 'coinbase'], ['telegran-mail-500.com', 'telegram'], ['revollut-mail-500.com', 'revolut'], ['netfliix-mail-500.com', 'netflix'], ['binanse-mail-500.com', 'binance']]) assert.equal(near(host), token, host);
+});
