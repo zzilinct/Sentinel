@@ -396,4 +396,11 @@ async function install({ relaunch = true, hidden = false, rollback = false, once
   return { ok: true };
 }
 
-module.exports = { init, check, install, installFile, status, pinned, cacheDir, hiddenMarker, unhealthy, rollingBack: () => rolling, _test: { newer, tidy, oldDir, clearCache, keepLastGood, reviewGuard, unhealthy, lastGoodDir } };
+/** "Restart now", pressed by the person: an install that does not start throws the sentence to show. */
+async function installNow() {
+  const r = await install();
+  if (r.ok || r.busy) return r;
+  throw new Error(r.error === 'changed' ? state.error : `Windows did not start the installer. You still have version ${app.getVersion()}.`);
+}
+
+module.exports = { init, check, install, installNow, installFile, status, pinned, cacheDir, hiddenMarker, unhealthy, rollingBack: () => rolling, _test: { newer, tidy, oldDir, clearCache, keepLastGood, reviewGuard, unhealthy, lastGoodDir } };

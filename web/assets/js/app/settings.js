@@ -5,7 +5,7 @@
   const { api, esc, $, $$, h, ago, until, bytes, toast, stateBlock, busy, status } = window.UI;
   const {
     Masks, desktop, still, glide, state, ICON, plan, usage, left, uncapped, hours, paintAccount, signOut,
-    desktopError, failed, LATE, skel, keep, simpleView, navigate, title, lockedCard, resendLink, updateText
+    desktopError, failed, LATE, skel, keep, simpleView, navigate, title, lockedCard, resendLink, updateText, installUpdate
   } = window.SentinelApp;
   const { appWhy, liveOf, onWindows, levelRow, seg, ROW, rowHTML, paintRow } = window.SentinelApp.first;
 
@@ -847,7 +847,7 @@
           ctx.refresh();
         }));
         const install = $('[data-install-update]', row);
-        if (install) install.addEventListener('click', () => desktop.installUpdate());
+        if (install) install.addEventListener('click', () => installUpdate(install));
       } },
 
     { id: 'whats-new', group: 'help', kind: 'block', label: 'What changed', hint: 'The notes for the newest version of Sentinel.', words: ['changelog', 'release notes', 'new', 'version', 'about'], mount: whatsNewBlock },

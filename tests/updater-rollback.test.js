@@ -234,3 +234,44 @@ test('Windows refuses the installer: a restart asked for starts this version aga
     } finally { a.done(); }
   }
 });
+
+test('"Restart now" that Windows refuses says so and which version stays, everywhere it can be pressed', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const ready = async (a) => {
+    a.updater.init({ store: a.store, log: () => {} });
+    const file = path.join(a.dir, 'new.exe');
+    fs.writeFileSync(file, 'installer of 1.0.1');
+    a.au.emit('update-downloaded', { version: '1.0.1', downloadedFile: file, sha512: require('crypto').createHash('sha512').update('installer of 1.0.1').digest('base64') });
+    await until(() => a.updater.status().status === 'ready');
+    return file;
+  };
+  for (const refuse of ['throws', 'tells later']) {
+    const a = setup('1.0.0', refuse);
+    try {
+      await ready(a);
+      await assert.rejects(a.updater.installNow(), { message: 'Windows did not start the installer. You still have version 1.0.0.' });
+    } finally { a.done(); }
+  }
+  // Changed after it was checked: Windows was never asked, so that is what it says.
+  const b = setup('1.0.0');
+  try {
+    fs.appendFileSync(await ready(b), 'x');
+    await assert.rejects(b.updater.installNow(), /changed after it was checked\. It will be downloaded again\.$/);
+  } finally { b.done(); }
+  const c = setup('1.0.0');
+  try { await ready(c); assert.equal((await c.updater.installNow()).ok, true); } finally { c.done(); }
+
+  const src = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const main = src('desktop/src/main.js');
+  assert.match(main, /handle\('sentinel:install-update', \(\) => updater\.installNow\(\)\)/);
+  assert.match(main, /label: `Restart to update to [^\n]*click: updateNow \}/);
+  assert.match(main, /Click to update now\.', updateNow\)/);
+  assert.match(main, /function updateNow\(\) \{\s+updater\.installNow\(\)\.catch\(\(err\) => notify\('Sentinel was not updated', err\.message\)\)/);
+  const app = src('web/assets/js/app.js'), settings = src('web/assets/js/app/settings.js');
+  assert.match(app, /try \{ await desktop\.installUpdate\(\); \} catch \(err\) \{ toast\(desktopError\(err\), 'error'\); \}/);
+  assert.equal((app + settings).match(/desktop\.installUpdate\(/g).length, 1, 'both pages press the one that answers');
+  // The page shows the sentence itself and does not take it for a technical fault.
+  const body = /function desktopError\(err\) \{[\s\S]*?\n  \}/.exec(app.replace(/\r\n/g, '\n'))[0];
+  const shown = new Function(`${body}; return desktopError;`)();
+  assert.equal(shown(new Error("Error invoking remote method 'sentinel:install-update': Error: Windows did not start the installer. You still have version 1.25.4.")), 'Windows did not start the installer. You still have version 1.25.4.');
+});

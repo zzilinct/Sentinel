@@ -754,6 +754,11 @@
   };
   const updateText = (u) => { const t = MODEL_UPDATE_TEXT[u && u.status]; return typeof t === 'function' ? t(u) : t || 'Updates install themselves.'; };
 
+  /** "Restart now": the app quits into the installer, or says why it did not. */
+  const installUpdate = (button) => busy(button, 'Restarting', async () => {
+    try { await desktop.installUpdate(); } catch (err) { toast(desktopError(err), 'error'); }
+  });
+
   /** A placeholder that mountModels() fills in. `compact` is the scan tabs' one-line bar. */
   const modelSlot = (compact) => `<div class="models${compact ? ' models--bar' : ''}" data-models><div class="skeleton models__skeleton"></div></div>`;
 
@@ -879,7 +884,7 @@
         render();
       }));
       const restart = $('[data-model-install-update]', slot);
-      if (restart) restart.addEventListener('click', () => desktop.installUpdate());
+      if (restart) restart.addEventListener('click', () => installUpdate(restart));
     };
     render();
     if (desktop && desktop.onUpdate) {
@@ -1156,7 +1161,7 @@
     FIRST_KEY, state, Masks, desktop, glide, still, Share, plan, iphone, IPHONE_NOTE, ICON, title, left, failed,
     paintAccount, navigate, render, signOut, applyUsage, usage, uncapped, hours, restoreDrafts, desktopError, LATE,
     skel, keep, simpleView, lockedCard, linkSteps, EMAIL_STEPS, TEXT_STEPS, FILE_STEPS, watchScan, historyList,
-    resendLink, liveCard, usageCard, scanCards, updateText, mountModels, modelSlot, guardiansHTML, friendlyError,
+    resendLink, liveCard, usageCard, scanCards, updateText, installUpdate, mountModels, modelSlot, guardiansHTML, friendlyError,
     fetchOnce, pages: {}
   };
 

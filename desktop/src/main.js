@@ -1090,11 +1090,16 @@ function applyLook(l) {
   try { require('fs').writeFileSync(path.join(app.getPath('userData'), 'look.json'), JSON.stringify(l)); } catch { /* the companion keeps the look it has */ }
 }
 
+/** The update asked for from the tray or its notification. In the app's pages the page says what went wrong. */
+function updateNow() {
+  updater.installNow().catch((err) => notify('Sentinel was not updated', err.message));
+}
+
 /** The tray's update line: what is happening, not just a button that goes grey. */
 function updateItem(up) {
   const v = app.getVersion();
   if (!up.supported) return { label: `Sentinel ${v}`, enabled: false };
-  if (up.status === 'ready') return { label: `Restart to update to ${up.version}`, click: () => updater.install() };
+  if (up.status === 'ready') return { label: `Restart to update to ${up.version}`, click: updateNow };
   if (up.status === 'downloading') return { label: `Downloading update${up.version ? ` ${up.version}` : ''}${Number.isFinite(up.progress) ? ` (${up.progress}%)` : ''}...`, enabled: false };
   if (up.status === 'checking') return { label: 'Checking for updates...', enabled: false };
   if (up.status === 'current' && up.skipped) return { label: `Sentinel ${v} is up to date (${up.skipped} did not run well here and is skipped)`, click: () => updater.check() };
@@ -2060,7 +2065,7 @@ function registerBridge() {
   handle('sentinel:set-week-recap', (enabled) => setWeekRecap(Boolean(enabled)));
   // The week as the app's own account has it, with what the app counted since the last hand-over handed over first.
   handle('sentinel:week', async () => { await flushWeek(); return apiCall('/api/v1/week'); });
-  handle('sentinel:install-update', () => updater.install());
+  handle('sentinel:install-update', () => updater.installNow());
   // The text of an email screenshot, read on this computer by Windows (ocr.js); the images are not kept.
   handle('sentinel:read-screenshot', (images) => require('./ocr').read(Array.isArray(images) ? images : []));
   // Switch to a chosen model (a released version): downloaded from GitHub and checked there, never from the page.
@@ -2524,7 +2529,7 @@ app.whenReady().then(async () => {
       refreshTray(); push('sentinel:update', s);
     },
     onReady: (version) => {
-      notify(`Sentinel ${version} is ready`, 'It installs by itself when you step away from the computer, or when you quit Sentinel. Click to update now.', () => { updater.install().catch(() => {}); });
+      notify(`Sentinel ${version} is ready`, 'It installs by itself when you step away from the computer, or when you quit Sentinel. Click to update now.', updateNow);
       // Updates install themselves (see autoInstallSoon): looked at every minute while one is waiting.
       autoInstallSoon();
     }
