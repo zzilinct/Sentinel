@@ -253,6 +253,15 @@ test('speaking of keystrokes is not recording them', () => {
   assert.equal(f07('Press the keystroke for this menu').status, 'pass');
   assert.equal(f07(j('Protects you from key', 'loggers')).status, 'pass');
   assert.equal(f07(j('key', 'log'), '[BACKSPACE]').status, 'fail');
+  // The same as a .NET program keeps it, from an even and from an odd place, and in the end of a big file.
+  const wide = (s) => Buffer.from(s, 'utf16le').toString('latin1');
+  for (const pad of ['', '.']) {
+    assert.equal(f07(j('key', 'log') + pad, wide('[BACKSPACE]')).status, 'fail', `UTF-16${pad && ', one byte on'}`);
+    assert.equal(f07(j('key', 'log') + pad, wide('Press the key')).status, 'pass');
+  }
+  const head = Buffer.from(['MZ inert', j('GetAsync', 'KeyState'), j('key', 'log')].join('\0'), 'latin1');
+  const big = scanFile(head, 'inert-fixture.exe', { lookupHash: () => null, part: { size: MAX_FILE_BYTES + 1, tail: Buffer.from('[BACKSPACE]', 'utf16le') } });
+  assert.equal(big.checks.find((c) => c.id === 'F07').status, 'fail');
 });
 
 test('the measurement on real files fails when a check crashes, and only then', (t) => {

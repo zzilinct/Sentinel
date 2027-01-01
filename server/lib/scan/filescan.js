@@ -128,6 +128,10 @@ const KEYLOG = ['GetAsyncKeyState', 'SetWindowsHookExA', 'SetWindowsHookExW'];
 // Keyboard shortcuts need those calls too, and honest programs speak of keystrokes (CMake, a part of Windows). A program
 // that keeps what is typed also writes the keys down by name, has a file for them, or a chat address to send them to.
 const KEYS_KEPT = /\[(?:enter|return|back(?:space)?|tab|caps ?lock|[lr]?(?:shift|ctrl))\]|key_?(?:log|stroke)s?\.(?:txt|log|dat)|api\.telegram\.org\/bot|\/api\/webhooks\//i;
+// .NET and many Windows programs keep their texts as UTF-16, from an even or an odd place in the file. Read that way only
+// for the few programs that come this far, one reading at a time: each takes no more memory than the file.
+const keysKept = (bytes, latin) => KEYS_KEPT.test(latin)
+  || bytes.some((b) => [0, 1].some((from) => KEYS_KEPT.test(b.subarray(from).toString('utf16le'))));
 
 // A JavaScript rule table can *describe* several commands in neighbouring
 // regular expressions. Remove only complete, single-line pattern literals in
@@ -248,7 +252,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
     const keylog = KEYLOG.some((s) => latin.includes(s)) && /keylog|keystroke/i.test(latin);
     if (stealer >= 3 || (stealer >= 2 && (inject || keylog))) add('F07', 'malware', 'No password or wallet stealing behaviour', fail(70, `References ${stealer} browser/wallet credential stores with multiple indicators`));
     else if (inject) add('F07', 'malware', 'No password or wallet stealing behaviour', warn(22, 'Contains the classic process-injection API trio'));
-    else if (keylog && KEYS_KEPT.test(latin)) add('F07', 'malware', 'No password or wallet stealing behaviour', fail(40, 'Keylogger behaviour'));
+    else if (keylog && keysKept(part ? [buf, part.tail] : [buf], latin)) add('F07', 'malware', 'No password or wallet stealing behaviour', fail(40, 'Keylogger behaviour'));
     else if (stealer >= 2) add('F07', 'malware', 'No password or wallet stealing behaviour', warn(18, 'Mentions two credential stores without other stealing indicators'));
     else add('F07', 'malware', 'No password or wallet stealing behaviour', pass('No stealer indicators'));
   } else {
