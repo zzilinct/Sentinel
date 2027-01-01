@@ -32,7 +32,7 @@ const json = async (u) => { try { return await (await fetch(u, { signal: AbortSi
   for (const b of BRANDS) { for (const g of groups) if (g.length < 150 && g.some((d) => b.domains.slice(0, 3).includes(d))) for (const d of g) if (site(d).includes(b.token) || g.length < 12) add(b, d, 'owner list'); for (const d of (HINTS[b.token] || '').split(' ').filter(Boolean)) add(b, d, 'named'); }
   for (const d of new Set(names)) { const p = analyze(`https://${d}`), i = p && brandInfo(p, new Set()), b = i && (i.inDomain || i.lookalike); if (b) add(b, d, 'name'); }
   const queue = [...hints.values()], out = []; console.log(queue.length, 'hints');
-  await Promise.all(Array.from({ length: 24 }, async () => { while (queue.length) { const h = queue.shift(); const how = await prove(h).catch((e) => null); out.push([h.token, h.domain, h.why, how]); } }));
+  await Promise.all(Array.from({ length: 60 }, async () => { while (queue.length) { const h = queue.shift(); const how = await prove(h).catch((e) => null); out.push([h.token, h.domain, h.why, how]); } }));
   out.sort();
   for (const [t, d, w, how] of out) if (how) console.log(`PROVEN ${t} ${d.replace(/\./g, '[.]')} (${w}): ${how}`);
   console.log('WITHOUT PROOF ' + out.filter((x) => !x[3]).map((x) => `${x[0]}:${x[1].replace(/\./g, '[.]')}`).join(' '));
