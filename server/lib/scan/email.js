@@ -5,7 +5,7 @@
  * full URL pipeline separately; this module covers the message itself.
  */
 const L = require('./lists');
-const { analyze, brandInfo, bareSites, hostWords, isUserContent, isWellKnown, popularSites, shownVersusReal, trackerTarget } = require('./url');
+const { analyze, brandInfo, bareSites, hostWords, isUserContent, isWellKnown, popularSites, shownVersusReal, trackerTarget, unwrapLink } = require('./url');
 const { classify: classifyQr } = require('./qr');
 const { senderProof } = require('./sender');
 const { safeAccount } = require('./safeaccount');
@@ -123,6 +123,33 @@ const SCANNER = /\bmultifunction (?:device|printer)\b|\bscan ?to ?e?-?mail\b|\bc
 const FAX = /\be-?fax\b|\bfax (?:message|received|document)\b|\bnew fax\b|\bscan(?:ned)? (?:document|copy|file|from)\b/i;
 const VOICEMAIL = /\bvoice ?-?mails?\b|\bvoice (?:messages?|notes?)\b|\b(?:audio|recorded) message\b|\btranscript\b|\bmissed call\b/i;
 
+// A file, a document, an album, a place or a meeting shared by its link, as friends and small firms do from any mailbox: no page to hold
+// against a stranger. Google's forms (docs.google.com/forms) are pages, and stay.
+const SHARED_FILE = /^(?:docs\.google\.com\/(?!forms\/)|(?:drive|lookerstudio)\.google\.com\/|(?:photos|maps)\.app\.goo\.gl\/|onedrive\.live\.com\/|1drv\.ms\/|app\.box\.com\/|dl\.dropboxusercontent\.com\/|(?:acrobat|indd)\.adobe\.com\/|teams\.live\.com\/|[^/]*\.sharepoint\.com\/)/;
+/**
+ * The only links of a mail from somebody unknown, when every one of them goes to a page on a site where anyone can make one,
+ * or is a short link: { short, host }, else null. Links to well-known sites are left aside, but more than three links in all
+ * is a newsletter. One link to any other site, the sender's own included, and nothing is said.
+ */
+function onlyBuiltPages(links, senderUrl) {
+  const popular = popularSites();
+  if (!senderUrl || (!L.FREE_MAIL_PROVIDERS.has(senderUrl.host) && isWellKnown(senderUrl, popular))) return null;
+  const pages = [...new Map(links.map((l) => analyze(unwrapLink(l.href))).filter(Boolean).map((p) => [p.url, p])).values()];
+  if (pages.length > 3) return null;
+  let found = null;
+  for (const p of pages) {
+    if (p.registrable === senderUrl.registrable) return null;
+    const short = L.URL_SHORTENERS.has(p.registrable);
+    if (!short && !isUserContent(p.host)) {
+      if (isWellKnown(p, popular)) continue;
+      return null;
+    }
+    if (SHARED_FILE.test(p.host + p.path) || [...L.CLICK_TRACKERS, ...L.ARCHIVES].some((d) => p.host === d || p.host.endsWith('.' + d))) return null;
+    found = found || { short, host: p.host };
+  }
+  return found;
+}
+
 /**
  * Where a finding sits in the message, so the app can mark it in the email itself: [{ field, start, end }], with
  * offsets into the field as it was sent (from, replyTo, subject, body, and attachments joined with ", "). Only
@@ -228,7 +255,7 @@ const allOf = (words) => words.length > 0 && words.every((w) => NOBODY.has(w) ||
 // email has no text) gave the check nothing to look at: it is skipped, never passed. A finding always stands.
 const READS = {
   E01: 'address', E04: 'address', E18: 'address', E05: 'subject', E08: 'body', E12: 'body', E10: 'links', E11: 'links', E29: 'links',
-  E13: 'attachments', E14: 'attachments', E15: 'attachments', E16: ['attachments', 'body'], E17: ['attachments', 'text'], E27: 'attachments',
+  E38: ['address', 'links'], E13: 'attachments', E14: 'attachments', E15: 'attachments', E16: ['attachments', 'body'], E17: ['attachments', 'text'], E27: 'attachments',
   E06: 'text', E07: 'text', E09: 'text', E19: 'text', E20: 'text', E21: 'text', E22: 'text', E23: 'text', E24: 'text', E25: 'text', E28: 'text', E32: 'text', E33: 'text', E34: 'text', E35: 'text', E36: 'text', E37: 'text'
 };
 const NOTHING = { address: 'No sender address', subject: 'No subject', body: 'No text', text: 'No text', links: 'No links', attachments: 'No attachments' };
@@ -593,6 +620,12 @@ function analyzeEmail(mail, how = {}) {
     delete c.alone;
     if (!checks.some((x) => x !== c && x.points > 0 && (x.status === 'fail' || x.status === 'warn'))) Object.assign(c, alone);
   }
+
+  // Yellow at most, and only when nothing else marks the mail: scanEmail gives it the points that are missing for that.
+  const built = how.preview ? null : onlyBuiltPages(links, senderUrl);
+  add('E38', 'scam', 'A stranger\'s only link is not a page anyone can make', built
+    ? fail(38, built.short ? `Sends you to a short link (${built.host}) that hides where it goes, from a sender Sentinel does not know` : `Sends you to a page on ${built.host}, where anyone can make one, from a sender Sentinel does not know`)
+    : pass('None'), () => markHost({ body }, built.host));
 
   return {
     checks,

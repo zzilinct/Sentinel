@@ -491,7 +491,7 @@ window.UI = (() => {
    * about web pages. Each step only when its part of the email raised a concern; reply and how to check always.
    */
   const EMAIL_FOUND = {
-    replyTo: /^E(03|22)$/, link: /^(E1[012]|E29|EL-)/, attachment: /^E(1[3-7]|27)$/, phone: /^E21$/, money: /^E(07|19|2[03-5]|36)$/
+    replyTo: /^E(03|22)$/, link: /^(E1[012]|E29|E38|EL-)/, attachment: /^E(1[3-7]|27)$/, phone: /^E21$/, money: /^E(07|19|2[03-5]|36)$/
   };
   function emailSteps(v) {
     const ids = ((v.checklist && v.checklist.items) || []).filter((c) => c.status === 'fail' || c.status === 'warn').map((c) => c.id);

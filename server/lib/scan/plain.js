@@ -225,6 +225,8 @@ const SENTENCES = {
     /infected/, 'The email says your computer is infected and asks you to phone a number.'],
   E10: ['links', 'A link shows one address but opens a different one.', /shows (\S+) but opens (\S+)/, 'A link shows $1 but really opens $2.'],
   E11: ['links', 'The email uses shortened links that hide where they go.'],
+  E38: ['links', 'The email sends you to a page anyone could have made, so do not type a password or card number there.',
+    /short link/, 'The email sends you to a short link that hides where it goes, so ask the sender another way before you open it.'],
   E12: ['links', 'The email asks you to scan a QR code, which moves you off this protected computer.'],
   E29: ['links', 'A voicemail you can only hear through a link is often a sign-in page in disguise.',
     /^A voicemail sent as/, 'The voicemail comes as a web page or an archive, but a real one is a sound file.',

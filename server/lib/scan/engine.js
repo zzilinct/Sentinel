@@ -410,6 +410,9 @@ async function scanEmail(mail, opts = {}) {
   checks.push(linkCheck('malware', 'Links do not lead to malware'));
   checks.push(linkCheck('virus', 'Links do not download viruses'));
 
+  // A stranger's only link leads to a page anyone can make: enough for yellow, and never what makes a mail orange.
+  const built = checks.find((c) => c.id === 'E38' && c.status === 'fail');
+  if (built) built.points = Math.max(0, built.points - checks.reduce((n, c) => n + (c !== built && c.threat === 'scam' && c.status !== 'skip' ? c.points : 0), 0));
   const known = linkVerdicts.some((v) => v.ok && v.knowledge.known);
   const { threats } = score(checks, { known, matches: known ? [{}] : [], userContent: incomplete }, evidence);
   // Wording is never enough on its own. "Security alert", "verify", "will be deleted", a cancelled event: real
