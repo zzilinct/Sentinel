@@ -139,6 +139,7 @@ public static class Clip {
   [DllImport("user32.dll")] static extern IntPtr DispatchMessageW(ref MSG m);
   [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr h);
   [DllImport("user32.dll")] static extern bool CloseClipboard();
+  [DllImport("user32.dll")] static extern IntPtr GetOpenClipboardWindow();
   [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint f);
   [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
   [DllImport("user32.dll")] static extern IntPtr GetClipboardOwner();
@@ -171,9 +172,12 @@ public static class Clip {
     int[] li = new int[] { 8, 0 }; GetLastInputInfo(li);
     IntPtr o = GetClipboardOwner();
     // A program copying through OLE (WPF, Windows Forms, Office) is still finishing its copy when the change is heard:
-    // reading straight away would make it wait, or fail. Its copy is given a moment first.
+    // reading straight away would make it wait, or fail. So its copy is read once it is finished: the clipboard has
+    // changed again and nobody holds it. Nothing is opened before that. One that hands its text over only when asked
+    // never says it is finished: that one is read after 20 ms, as all of them were before (run 53148040996).
     StringBuilder cls = new StringBuilder(64);
-    if (o != IntPtr.Zero && GetClassNameW(o, cls, 64) > 0 && cls.ToString() == "CLIPBRDWNDCLASS") Thread.Sleep(20);
+    if (o != IntPtr.Zero && GetClassNameW(o, cls, 64) > 0 && cls.ToString() == "CLIPBRDWNDCLASS")
+      for (Stopwatch w = Stopwatch.StartNew(); w.ElapsedMilliseconds < 20 && (GetClipboardSequenceNumber() == seq || GetOpenClipboardWindow() != IntPtr.Zero); ) Thread.Sleep(0);
     // Read before the owner's name is looked up: that lookup walks every process (tens of ms on a busy machine), and a
     // hijacker swaps within milliseconds. Read after it, both changes were read as the swapped address and nothing was
     // caught (desktop-e2e wallet-swap-restored, runs 42533665233 and 42534207196).

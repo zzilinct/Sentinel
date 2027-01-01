@@ -320,6 +320,45 @@ for ($round = 1; $round -le $Repeat; $round++) {
 }
 Check 'wallet-swap-restored' ($missed.Count -eq 0) "$Repeat swap(s), each caught and the copied address put back; rounds missed: $(if ($missed.Count) { $missed -join ',' } else { 'none' })"
 Check 'wallet-swap-log' ((& $catches) -eq $Repeat) "app.log: $(([regex]::Match((AppLog), 'wallet address swap caught[^\r\n]*')).Value) ($(& $catches) of $Repeat)"
+# The first address copied as Firefox's Copy button and Windows Forms programs do (through OLE, in two steps), the second
+# 10 ms after the first step.
+Start-Sleep 11
+Add-Type -TypeDefinition @'
+using System; using System.Diagnostics; using System.Runtime.InteropServices; using System.Threading;
+public static class Later {
+  [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr h);
+  [DllImport("user32.dll")] static extern bool EmptyClipboard();
+  [DllImport("user32.dll")] static extern IntPtr SetClipboardData(uint f, IntPtr d);
+  [DllImport("user32.dll")] static extern bool CloseClipboard();
+  [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
+  public static volatile bool Done;
+  public static void Arm(int ms, string text) {
+    Done = false; uint was = GetClipboardSequenceNumber();
+    Thread t = new Thread(() => {
+      Stopwatch w = Stopwatch.StartNew();
+      while (GetClipboardSequenceNumber() == was) { if (w.ElapsedMilliseconds > 5000) return; }
+      w.Restart(); while (w.ElapsedMilliseconds < ms) { }
+      for (int i = 0; i < 2000 && !Done; i++) {
+        if (OpenClipboard(IntPtr.Zero)) { Done = EmptyClipboard() && SetClipboardData(13, Marshal.StringToHGlobalUni(text)) != IntPtr.Zero; CloseClipboard(); }
+        if (!Done) Thread.Sleep(0);
+      }
+    });
+    t.IsBackground = true; t.Priority = ThreadPriority.Highest; t.Start();
+  }
+}
+'@
+$oleWhy = @()
+for ($round = 1; $round -le 5; $round++) {
+  Set-Clipboard -Value 'a shopping list'; Start-Sleep 2
+  $had = & $catches
+  [Later]::Arm(10, $btcB)
+  $copied = $true; try { [Windows.Forms.Clipboard]::SetDataObject($btcA, $true, 0, 0) } catch { $copied = $false }
+  Start-Sleep 2
+  $clip = ((Get-Clipboard -Raw) + '').Trim()
+  if (-not ($copied -and [Later]::Done -and (& $catches) -eq $had + 1 -and $clip -eq $btcA)) { $oleWhy += "round ${round}: copied $copied, swapped $([Later]::Done), caught $((& $catches) - $had), put back $($clip -eq $btcA)" }
+}
+Check 'wallet-swap-ole' (-not $oleWhy.Count) "5 swaps 10 ms after a copy made through OLE, each caught and put back$(if ($oleWhy.Count) { '; ' + ($oleWhy -join ' // ') })"
+$swaps = & $catches
 # Two different addresses the person copies, less than a second apart, with Ctrl+C pressed between them: left alone.
 Start-Sleep 11
 Start-Process notepad
@@ -331,7 +370,7 @@ Start-Sleep -Milliseconds 800
 Set-Clipboard -Value $btcA
 Start-Sleep 5
 $clip = (Get-Clipboard -Raw) + ''
-Check 'wallet-own-copy' ($clip.Trim() -eq $btcA -and (& $catches) -eq $Repeat) "after copying two addresses with Ctrl+C between: clipboard is the second ($($clip.Trim() -eq $btcA)), swaps caught still $Repeat ($(& $catches))"
+Check 'wallet-own-copy' ($clip.Trim() -eq $btcA -and (& $catches) -eq $swaps) "after copying two addresses with Ctrl+C between: clipboard is the second ($($clip.Trim() -eq $btcA)), swaps caught still $swaps ($(& $catches))"
 Check 'wallet-log-private' (-not ((AppLog) -match '1A1zP1|1BvBMS')) 'app.log holds no wallet address'
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 # 4a2. Address poisoning: an address copied, then, more than 10 s later (so never taken for a swap), one planted to

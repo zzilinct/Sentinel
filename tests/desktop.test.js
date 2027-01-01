@@ -1239,6 +1239,9 @@ test('the running-browsers helper answers without starting a process each time, 
   const changed = browsers._test.WATCH_SCRIPT.split('static void Changed() {')[1].split('static string Read()')[0];
   assert.ok(changed.indexOf('if (!words) { Say("clipboard:" + seq + "||||"); return; }') > 0);
   assert.ok(changed.indexOf('if (!words)') < changed.indexOf('Read()'), 'not read first');
+  // A copy made through OLE is read as soon as it is finished, not after a fixed wait (measured in run 53148040996).
+  assert.doesNotMatch(changed, /Thread\.Sleep\([1-9]/);
+  assert.match(changed, /ElapsedMilliseconds < 20 && \(GetClipboardSequenceNumber\(\) == seq \|\| GetOpenClipboardWindow\(\) != IntPtr\.Zero\)/);
   const exited = new Promise((resolve) => child.once('exit', resolve));
   child.stdin.end();   // Sentinel is gone
   const code = await Promise.race([exited, new Promise((r) => setTimeout(() => r('still running'), 10000))]);
