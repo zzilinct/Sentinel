@@ -243,8 +243,10 @@ async function main() {
   // A dozen at a time: a few hundred one after another outlast the job.
   const proofs = [];
   for (let n = 0; n < added.length; n += 12) proofs.push(...await Promise.all(added.slice(n, n + 12).map(prove)));
+  // A site or registry that did not answer gets a second chance, alone.
+  asked.clear();
   for (const [n, a] of added.entries()) {
-    const proof = proofs[n];
+    const proof = proofs[n] || await prove(a);
     if (!proof) missing++;
     lines.push(`${proof ? 'proven  ' : 'UNPROVEN'} ${a.domain} (${a.token}): ${proof || 'no link, certificate or name server ties it to the brand, nor a redirect or registrant with a second sign'}`);
   }
