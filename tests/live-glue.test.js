@@ -878,10 +878,11 @@ test('a box the link stands deep inside covers nothing, a panel as large and the
     $fp = 7; $r = New-Object System.Windows.Rect 4, 80, 1016, 636; $link = Thing 'n0' 'Hyperlink' 707 311 276 122
     $box = Thing 'n17' 'Group' 88 258 898 384; $page = Thing 'n22' 'Document' 4 80 1016 636; $panel = Thing 'panel' 'Group' 88 258 898 384; $strip = Thing 'n17' 'Group' 88 258 898 100
     $walker = New-Object PSObject; $walker | Add-Member ScriptMethod GetParent { param($e) if ("$e" -match '^n(\\d+)$' -and [int]$Matches[1] -lt 30) { "n$(1 + $Matches[1])" } }
-    function FromPoint($p) { $script:over }
+    function FromPoint($p) { $script:asked++; if ($script:asked -eq 2 -and $script:then) { $script:then } else { $script:over } }
     ${covered}
-    foreach ($over in $link, $box, $panel, $page, $strip) { "$over $(Covered $link $link.Current.BoundingRectangle)" }`);
-  assert.deepEqual(out, ['n0 False', 'n17 False', 'panel True', 'n22 True', 'n17 True']);
+    foreach ($over in $link, $box, $panel, $page, $strip) { $asked = 0; "$over $(Covered $link $link.Current.BoundingRectangle) $asked" }
+    $over = $box; foreach ($then in $panel, $link) { $asked = 0; "$over then $then $(Covered $link $link.Current.BoundingRectangle) $asked" }`);
+  assert.deepEqual(out, ['n0 False 1', 'n17 False 2', 'panel True 1', 'n22 True 1', 'n17 True 1', 'n17 then panel True 2', 'n17 then n0 False 2'], 'the box is asked about once more: a late answer hides a menu');
 });
 
 test('results: only links in view, or in the results\' column up to one screen away, are asked for their address and words', WINDOWS, () => {
