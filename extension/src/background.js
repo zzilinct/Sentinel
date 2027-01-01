@@ -300,6 +300,11 @@ const forgetTab = (tabId) => inDoorOrder(async () => {
   if (gone.length) await dnr().updateSessionRules({ removeRuleIds: gone });
 });
 
+// Which page this worker closed in a tab, as a hash and in session storage only, until the tab closes: the block page
+// says "flagged earlier" about it when the scanner cannot be asked again. The address alone (?seen=1) proves nothing.
+const closedKey = (tabId) => `closed:${tabId}`;
+const closedHere = async (tabId, url) => (await sessionGet(closedKey(tabId))) === await pageHash(url);
+
 /**
  * The page opened and then came back flagged. The tab goes to the block page, and the flagged page goes with it: its
  * scripts stop, what was in its boxes is gone, and Back does not return to it (location.replace, not a new entry).
@@ -309,6 +314,7 @@ async function closeFlagged({ tabId, url }) {
   const tab = await Promise.resolve(ext.tabs.get(tabId)).catch(() => null);
   if (!tab || hostOf(tab.url || '') !== hostOf(url)) return;
   const to = blockUrl(url, true);
+  await sessionSet(closedKey(tabId), await pageHash(url));
   try {
     await ext.scripting.executeScript({ target: { tabId, frameIds: [0] }, injectImmediately: true, func: (where) => location.replace(where), args: [to] });
   } catch {
@@ -1019,7 +1025,7 @@ const handlers = {
     const tabId = sender.tab.id;
     let verdict = localVerdict(url) || cacheGet('research', url) || cacheGet('quick', url) || await realSiteFor({ url, tabId });
     // The scanner cannot be asked again, and the worker has forgotten what it said: the door was closed for a reason.
-    if (!verdict && (seen === true || await doorOnFor(url))) verdict = { url, host: hostOf(url), threats: {}, reasons: [], overall: { badge: 'red', level: 'earlier', label: 'Flagged earlier' } };
+    if (!verdict && ((seen === true && await closedHere(tabId, url)) || await doorOnFor(url))) verdict = { url, host: hostOf(url), threats: {}, reasons: [], overall: { badge: 'red', level: 'earlier', label: 'Flagged earlier' } };
     const to = (await inDoorOrder(() => askedAddress(tabId, url))) || url;   // after the note of what was asked for lands
     if (!isFlagged(verdict)) { await doorOffAddresses(url, to); return { verdict: null, pass: true, to }; }
     paint(tabId, verdict);
@@ -1381,6 +1387,7 @@ ext.tabs.onRemoved.addListener(async (tabId, info) => {
   linkBadges.delete(tabId);
   typedOrder.delete(tabId);
   forgetTab(tabId);
+  sessionSet(closedKey(tabId), null);
   const was = await sessionGet(typedKey(tabId));
   if (!was) return;
   await typedLeft(tabId, was);

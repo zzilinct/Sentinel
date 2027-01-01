@@ -58,7 +58,7 @@ function worker({ list = [], tabUrl = 'http://bad.test/x', fetchVerdict = null, 
       throw new Error('offline');
     } };
   vm.createContext(ctx);
-  vm.runInContext(`${[read('lib/store.js'), read('lib/say.js'), flat('lib/brand.js'), flat('lib/api.js'), flat('lib/engine.js'), flat('lib/device.js'), flat('lib/pwalarm.js'), flat('background.js')].join('\n')}\n;this.handlers = handlers; this.syncDoor = syncDoor; this.recalled = recalled; this.localVerdict = localVerdict; this.doorOnAddress = doorOnAddress; this.cacheSet = cacheSet; this.inTabOrder = inTabOrder; this.loadList = loadList; this.liveBatch = liveBatch;`, ctx);
+  vm.runInContext(`${[read('lib/store.js'), read('lib/say.js'), flat('lib/brand.js'), flat('lib/api.js'), flat('lib/engine.js'), flat('lib/device.js'), flat('lib/pwalarm.js'), flat('background.js')].join('\n')}\n;this.handlers = handlers; this.syncDoor = syncDoor; this.recalled = recalled; this.localVerdict = localVerdict; this.doorOnAddress = doorOnAddress; this.cacheSet = cacheSet; this.inTabOrder = inTabOrder; this.loadList = loadList; this.liveBatch = liveBatch; this.closeFlagged = closeFlagged;`, ctx);
   const blockTab = { id: 'me', url: 'chrome-extension://me/src/block.html', tab: { id: 7, active: true } };
   const call = async (type, msg = {}, sender = blockTab) => { await ctx.recalled; return JSON.parse(JSON.stringify(await ctx.handlers[type]({ type, ...msg }, sender))); };
   const settled = async () => { await ctx.inTabOrder('door', () => {}); };
@@ -125,6 +125,21 @@ test('an address the block page moves on from is not allowed for good: flagged l
     assert.equal(w.scripts.length, badge === 'red' ? 1 : 0, badge);
     assert.equal(w.messages.some((m) => m.msg.type === 'sentinel:warn'), badge === 'orange', badge);
   }
+});
+
+test('"flagged earlier" is said only about a page this worker closed in that tab, whatever the address claims', async () => {
+  const w = worker({ signedOut: true, tabUrl: 'http://private.test/x?a=1' });
+  await w.ctx.recalled;
+  assert.equal((await w.call('block-info', { url: 'https://honest.example/', seen: true })).pass, true, 'claimed, not closed here');
+  // Closed here in a private window, which keeps no verdict: still said after the worker forgot why.
+  await w.ctx.closeFlagged({ tabId: 7, url: 'http://private.test/x?a=1' });
+  assert.equal((await w.call('block-info', { url: 'http://private.test/x?a=1', seen: true })).verdict.overall.level, 'earlier');
+  assert.equal((await w.call('block-info', { url: 'https://honest.example/', seen: true })).pass, true);
+  const other = { ...w.blockTab, tab: { id: 8, active: true } };
+  assert.equal((await w.call('block-info', { url: 'http://private.test/x?a=1', seen: true }, other)).pass, true, 'not in another tab');
+  assert.doesNotMatch(JSON.stringify(await w.ctx.chrome.storage.session.get(['closed:7'])), /private/, 'kept as a hash');
+  await w.on.removed(7, {});
+  assert.deepEqual(await w.ctx.chrome.storage.session.get(['closed:7']), {}, 'gone with the tab');
 });
 
 test('a red answer closes one address, never the site, and a private window leaves nothing', async () => {
