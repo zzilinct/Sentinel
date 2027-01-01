@@ -177,8 +177,10 @@ test('the log never has a file or folder name in it', async (t) => {
 });
 
 test('the helper still fits on a Windows command line, and says when the guard could not be compiled', () => {
-  const script = require('../desktop/src/browsers.js')._test.WATCH_SCRIPT;
-  assert.ok(Buffer.from(script, 'utf16le').toString('base64').length < 31500);
+  const { WATCH_SCRIPT: script, helperArgs } = require('../desktop/src/browsers.js')._test;
+  // As it is sent: without its comment lines, with every program it looks for.
+  const sent = helperArgs(require('../desktop/src/remoteguard.js').PROCESS_NAMES).pop();
+  assert.ok(sent.length < 31500, `${sent.length}`);
   assert.match(script, /ransom:off\|compile/);
 });
 

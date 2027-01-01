@@ -1435,7 +1435,7 @@ function syncClipboard() {
     commands,
     wallets,
     clipOwner: () => browsers.clipOwner(),
-    listen: (handler) => browsers.clipListen(handler),
+    listen: (handler, words) => browsers.clipListen(handler, words),
     listening: () => browsers.clipListening(),
     browserOpen: () => (browserState.running || []).length > 0,
     browserInFront: () => browsers.inFront(),
@@ -2362,6 +2362,7 @@ async function boot() {
     onShift: (s) => overlay.shift(s),
     onWheel: (w) => overlay.wheel(w),
     onGrab: (g) => overlay.grab(g),
+    onPointer: (p) => overlay.pointer(p),
     onPixels: (p) => overlay.pixels(p),
     onLog: (text) => appendLog('watch.log', `${new Date().toISOString()} # ${text}`),
     // A short on-disk trail of what live scanning checked, for the person to read. Private windows never reach here.
@@ -2423,6 +2424,7 @@ app.whenReady().then(() => {
 
   appLog(`starting Sentinel ${app.getVersion()}${startHidden ? ' (hidden)' : ''}`);
   cpuProfileOnRequest();
+  if (process.env.SENTINEL_OVERLAY_TRACE) require('./stallwatch').start(process.env.SENTINEL_OVERLAY_TRACE);
   store.init(app.getPath('userData'), safeStorage, appLog);
   // Before any window: the first one is drawn in the chosen look.
   step('look', () => applyLook(look()));

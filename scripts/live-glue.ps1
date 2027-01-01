@@ -329,6 +329,75 @@ if ($Mode -in 'tab', 'old', 'edge') {
   if ($Mode -eq 'old') { node (Join-Path $PSScriptRoot 'old-check.js') $Out | ForEach-Object { Say $_ } }
   return
 }
+# Does the computer's mouse wait for Sentinel's main process (-Mode hold, scripts/hold-check.js)? This build has a test switch
+# (scripts/hold-main.js): the main process stands still for 2 s in the middle of a scroll, as built and with the hook the overlay had until 1.25.0.
+# First, in both browsers: a flagged mark explains itself under the pointer, at 125% too (the most this screen takes). And what the mouse costs at rest, moving and turning its wheel.
+if ($Mode -eq 'hold') {
+  $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Force $ffGlue | Out-Null
+  [regex]::Matches((Get-Content -Raw $PSCommandPath), "'(user_pref\([^']*;)'") | ForEach-Object { $_.Groups[1].Value } | Set-Content -Path (Join-Path $ffGlue 'user.js') -Encoding ascii
+  $script:did = 0
+  function Do-It($what) { $script:did++; Set-Content "$Out\frames.txt.do" "$did $what" -Encoding ascii }
+  # In the overlay's own pixels, which are not the screen's at 125%: as a part of the whole screen then, which no scaling changes.
+  $zoom = 1
+  function PointAt($px, $py) {
+    if ($zoom -eq 1) { [K]::SetCursorPos($px, $py) | Out-Null; [K]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); return }
+    [K]::mouse_event(0x8001, [int](($px + 1) * $zoom * 65535 / $wide[0]), [int]($py * $zoom * 65535 / $wide[1]), 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 100; Say "pointer sent to $(($px + 1) * $zoom),$($py * $zoom); this script sees it at $([System.Windows.Forms.Cursor]::Position)" | Out-Null
+  }
+  $wide = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height
+  function Tip($b, $when) {
+    [K]::SetCursorPos(5, 600) | Out-Null; [K]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); [K]::Tap(0x24); Start-Sleep 4
+    $k = Get-Content "$Out\frames.txt" | Where-Object { $_ -match '^K ' } | Select-Object -Last 1
+    $before = @(Get-Content "$Out\frames.txt" | Where-Object { $_ -match '^T ' }).Count
+    if ($k) { $at = $k.Split(' ', 4); PointAt ([int]$at[1] - 30) ([int]$at[2]); Start-Sleep -Milliseconds 300; PointAt ([int]$at[1] - 1) ([int]$at[2]); Start-Sleep 2 }
+    Shot "tip-$b-$when"
+    $t = @(Get-Content "$Out\frames.txt" | Where-Object { $_ -match '^T ' }) | Select-Object -Skip $before -Last 1
+    $ok = $k -and $t -and $t.EndsWith($at[3])
+    Say "$(if ($ok) { 'ok  ' } else { 'FAIL' }) ${b}, ${when}: the pointer rests on a flagged mark ($k); its card: $t" | Out-Null
+    if (-not $ok) { $script:glueFailed = $true }
+  }
+  function Used {
+    $all = Get-CimInstance Win32_Process -Filter "Name='Sentinel.exe' OR Name='powershell.exe'"; $own = @($all | Where-Object { $_.Name -eq 'Sentinel.exe' } | ForEach-Object { $_.ProcessId })
+    $r = [ordered]@{ main = 0.0; reader = 0.0; renderers = 0.0; gpu = 0.0 }
+    foreach ($q in $all) {
+      $role = if ($q.Name -eq 'powershell.exe') { if ($own -contains $q.ParentProcessId) { 'reader' } } elseif ($q.CommandLine -match '--type=renderer') { 'renderers' } elseif ($q.CommandLine -match '--type=gpu') { 'gpu' } elseif ($q.CommandLine -notmatch '--type=') { 'main' }
+      if ($role) { $h = Get-Process -Id $q.ProcessId -ErrorAction SilentlyContinue; if ($h) { $r[$role] += [K]::Cycles($h.Handle) } }
+    }
+    return $r
+  }
+  function Cost($b, $what, $go) {
+    $a = Used; $w = [Diagnostics.Stopwatch]::StartNew(); while ($w.Elapsed.TotalSeconds -lt 20) { . $go }; $s = $w.Elapsed.TotalSeconds; $z = Used
+    Say "cost, $b, ${what}: $(($z.Keys | ForEach-Object { '{0} {1:N2}%' -f $_, (($z[$_] - $a[$_]) / $rate / $s * 100) }) -join ', ') of one core" | Out-Null
+  }
+  $rate = [K]::Rate()
+  foreach ($b in 'firefox', 'msedge') {
+    GluePage "inbox, $b" 'http://127.0.0.1:47900/mail/glue.html?scams=1' @() $b
+    if ($b -eq 'firefox') { Start-Sleep 70 }   # its own work after a start (see below)
+    Tip $b 'usual'
+    $x, $y, $null = $script:corner; [K]::SetCursorPos(($x + 300), ($y + 300)) | Out-Null; Start-Sleep 15
+    Cost $b 'at rest' { Start-Sleep 20 }
+    Cost $b 'mouse moving' { [K]::mouse_event(1, 2, 1, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 15; [K]::mouse_event(1, -2, -1, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 15 }
+    Cost $b 'scrolling' { Notches 12 60; Notches 12 60 120 }
+    $n = 0
+    foreach ($arm in 'asis', 'hook', 'hook', 'asis', 'asis', 'hook') {
+      Do-It 'asis'; Start-Sleep 1; Do-It $arm; Start-Sleep 1
+      [K]::SetCursorPos(($x + 300), ($y + 300)) | Out-Null; [K]::Tap(0x24); Start-Sleep 3
+      $n++; Add-Content "$Out\frames.txt" "# hold $b $arm $n"
+      Do-It 'hold 1000 2000'; Notches 60 60; Start-Sleep 3
+    }
+    Do-It 'asis'; Start-Sleep 1
+    Tip $b 'afterwards'
+    if ($b -eq 'msedge') {
+      try { Add-Type ([regex]::Match((Get-Content -Raw (Join-Path $PSScriptRoot 'desktop-e2e-lib.ps1')), '(?s)@"\r?\n(.*?class Qa .*?)\r?\n"@').Groups[1].Value) -ErrorAction Stop; Say "scaling 125%: $([Qa]::SetScale(125)), now $([Qa]::Scale())" | Out-Null; $script:zoom = 1.25; Get-Process msedge, Sentinel -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 3; Start-Process $exe -ArgumentList '--hidden'; Start-Sleep 45; Start-Process msedge -ArgumentList '--no-first-run', '--start-maximized', '--hide-crash-restore-bubble', 'http://127.0.0.1:47900/mail/glue.html?scams=1'; Start-Sleep 12; [K]::Tap(0x11); Start-Sleep 10; Do-It 'tell'; Start-Sleep 1; Tip $b 'at 125%'; Do-It 'hook'; Start-Sleep 1; Tip $b 'at 125%, with the old hook' } catch { Say "no scaling on this runner: $($_.Exception.Message)" | Out-Null }
+    }
+    Get-Process $b -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
+  }
+  foreach ($s in $web, $inboxServer) { if ($s) { Stop-Process -Id $s.Id -Force -ErrorAction SilentlyContinue } }
+  $old = if (Select-String -Path (Join-Path $PSScriptRoot '..\desktop\src\overlay.js') -Pattern '{ forward: true }' -SimpleMatch -Quiet) { 'hooked' } else { '' }
+  node (Join-Path $PSScriptRoot 'hold-check.js') "$Out\frames.txt" $old | ForEach-Object { Say $_ }
+  if ($LASTEXITCODE) { $glueFailed = $true }
+  return
+}
 if ($Mode -eq 'open') {
   $ffGlue = Join-Path $env:RUNNER_TEMP 'ff-glue'; New-Item -ItemType Directory -Force $ffGlue | Out-Null
   $prefs = [regex]::Matches((Get-Content -Raw $PSCommandPath), "'(user_pref\([^']*;)'") | ForEach-Object { $_.Groups[1].Value }

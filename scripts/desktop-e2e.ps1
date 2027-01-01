@@ -203,6 +203,28 @@ if (-not $ok) {
 }
 Check 'clickfix-stopped' $ok "clipboard after copying the command: $clip"
 Check 'clickfix-log' ((AppLog) -match 'copied command stopped') 'app.log: copied command stopped'
+function ClipStatus { return (Cdp 'main' "process.mainModule.require('./clipwatch').status()").value }
+# The same while another program holds the clipboard straight after the copy: for 200 ms, and for longer than one look.
+Add-Type -Namespace H -Name C -MemberDefinition '[DllImport("user32.dll")] public static extern bool OpenClipboard(System.IntPtr h); [DllImport("user32.dll")] public static extern bool CloseClipboard();'
+$holder = New-Object System.Windows.Forms.Form
+$heldWhy = @(); $n = 0
+foreach ($ms in 200, 200, 200, 700) {
+  $n++
+  Set-Clipboard -Value 'a shopping list'; Start-Sleep 2
+  $stops = ([regex]::Matches((AppLog), 'copied command stopped')).Count
+  $a = (ClipStatus).reads
+  Set-Clipboard -Value ($command + ' ' * $n)
+  # Whoever reads a new copy first (Sentinel's own helper, Windows) has it for a moment: taken as soon as it is free.
+  $w = [Diagnostics.Stopwatch]::StartNew(); $got = $false
+  while (-not $got -and $w.ElapsedMilliseconds -lt 1000) { $got = [H.C]::OpenClipboard($holder.Handle) }
+  $after = $w.ElapsedMilliseconds
+  Start-Sleep -Milliseconds $ms
+  if ($got) { [void][H.C]::CloseClipboard() }
+  $ok = Until 10 { ((Get-Clipboard -Raw) + '') -like 'Sentinel stopped a command*' -and ([regex]::Matches((AppLog), 'copied command stopped')).Count -gt $stops }
+  Say "  held for $ms ms: $got, $after ms after the copy; stopped $ok; read $((ClipStatus).reads - $a) times"
+  if (-not ($got -and $ok)) { $heldWhy += "$ms ms (held $got, stopped $ok)" }
+}
+Check 'clickfix-held' (-not $heldWhy.Count) "another program held the clipboard after the copy, 4 times: the command was stopped each time$(if ($heldWhy.Count) { '; missed: ' + ($heldWhy -join ', ') })"
 Set-Clipboard -Value 'eggs, milk, bread'
 Start-Sleep 4
 $clip = Get-Clipboard -Raw
@@ -218,11 +240,12 @@ foreach ($snippet in @('$ df -h  # human-readable', 'curl -LO https://downloads.
   Check 'clickfix-snippet' ($clip.Trim() -eq $snippet) "clipboard after copying a developer snippet in the browser: $clip"
 }
 Check 'clickfix-snippet-log' (([regex]::Matches((AppLog), 'copied command (stopped|flagged)')).Count -eq $flaggedBefore) 'app.log: no copied command stopped or flagged for the snippets'
-# The clipboard is read every half second only while a browser is in front; with another program in front, every 1.5 s.
-function ClipStatus { return (Cdp 'main' "process.mainModule.require('./clipwatch').status()").value }
+# The clipboard is looked at every half second only while a browser is in front; with another program in front, every 1.5 s.
+# It is opened only when something was copied: nothing is, in these seconds.
 [void](Until 10 { (ClipStatus).every -eq 500 })
 $a = ClipStatus; Start-Sleep 6; $b = ClipStatus
-Check 'clickfix-fast-in-browser' ($b.every -eq 500 -and ($b.reads - $a.reads) -ge 6) "browser in front: every $($b.every) ms, $($b.reads - $a.reads) reads in 6 s"
+Check 'clickfix-fast-in-browser' ($b.every -eq 500 -and ($b.looks - $a.looks) -ge 6) "browser in front: every $($b.every) ms, $($b.looks - $a.looks) looks in 6 s"
+Check 'clipboard-left-alone' ($b.hearing -and ($b.reads - $a.reads) -eq 0) "nothing copied for 6 s: the clipboard was opened $($b.reads - $a.reads) times"
 Start-Process notepad
 Start-Sleep 3
 Say "Notepad in front: $(Front 'notepad')"
@@ -231,7 +254,7 @@ Start-Sleep 3
 # copy just after a browser left still counts as the browser's for 2 s), so the 6 s are all spent in one mode.
 [void](Until 10 { (ClipStatus).every -eq 1500 })
 $a = ClipStatus; Start-Sleep 6; $b = ClipStatus
-Check 'clickfix-slow-elsewhere' ($b.every -eq 1500 -and ($b.reads - $a.reads) -le 5) "another program in front: every $($b.every) ms, $($b.reads - $a.reads) reads in 6 s"
+Check 'clickfix-slow-elsewhere' ($b.every -eq 1500 -and ($b.looks - $a.looks) -le 5) "another program in front: every $($b.every) ms, $($b.looks - $a.looks) looks in 6 s"
 # The same kind of command copied in another program is the person's own: told about, never taken off the clipboard.
 # -Repeat goes round this too (a different command each time, counted in the log), and a miss says what Sentinel was doing.
 $toldWhy = @()
@@ -262,8 +285,16 @@ $gapFile = Join-Path $env:RUNNER_TEMP 'swap-gap.txt'
 Add-Type -Namespace W -Name C -MemberDefinition '[DllImport("user32.dll")] public static extern bool OpenClipboard(System.IntPtr h); [DllImport("user32.dll")] public static extern bool EmptyClipboard(); [DllImport("user32.dll")] public static extern System.IntPtr SetClipboardData(uint f, System.IntPtr d); [DllImport("user32.dll")] public static extern bool CloseClipboard();'
 function Put($s) {
   $p = [Runtime.InteropServices.Marshal]::StringToHGlobalUni($s)
-  for ($i = 0; $i -lt 200 -and -not [W.C]::OpenClipboard([IntPtr]::Zero); $i++) { Start-Sleep -Milliseconds 1 }
-  [void][W.C]::EmptyClipboard(); [void][W.C]::SetClipboardData(13, $p); [void][W.C]::CloseClipboard()
+  # Until Windows took it: a write refused because another program had the clipboard too is no copy, and nothing to catch.
+  for ($i = 0; $i -lt 200; $i++) {
+    if ([W.C]::OpenClipboard([IntPtr]::Zero)) {
+      $ok = [W.C]::EmptyClipboard() -and [W.C]::SetClipboardData(13, $p) -ne [IntPtr]::Zero
+      [void][W.C]::CloseClipboard()
+      if ($ok) { return }
+    }
+    Start-Sleep -Milliseconds 1
+  }
+  'refused' | Set-Content '__GAP__'; exit 1
 }
 Put '__A__'
 $t = [Diagnostics.Stopwatch]::StartNew()
@@ -292,6 +323,47 @@ for ($round = 1; $round -le $Repeat; $round++) {
 }
 Check 'wallet-swap-restored' ($missed.Count -eq 0) "$Repeat swap(s), each caught and the copied address put back; rounds missed: $(if ($missed.Count) { $missed -join ',' } else { 'none' })"
 Check 'wallet-swap-log' ((& $catches) -eq $Repeat) "app.log: $(([regex]::Match((AppLog), 'wallet address swap caught[^\r\n]*')).Value) ($(& $catches) of $Repeat)"
+# The first address copied as Firefox's Copy button and Windows Forms programs do (through OLE, in two steps), the second
+# 10 ms after the first step.
+Start-Sleep 11
+Add-Type -TypeDefinition @'
+using System; using System.Diagnostics; using System.Runtime.InteropServices; using System.Threading;
+public static class Later {
+  [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr h);
+  [DllImport("user32.dll")] static extern bool EmptyClipboard();
+  [DllImport("user32.dll")] static extern IntPtr SetClipboardData(uint f, IntPtr d);
+  [DllImport("user32.dll")] static extern bool CloseClipboard();
+  [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
+  public static volatile bool Done;
+  public static void Arm(int ms, string text) {
+    Done = false; uint was = GetClipboardSequenceNumber();
+    Thread t = new Thread(() => {
+      Stopwatch w = Stopwatch.StartNew();
+      while (GetClipboardSequenceNumber() == was) { if (w.ElapsedMilliseconds > 5000) return; }
+      w.Restart(); while (w.ElapsedMilliseconds < ms) { }
+      while (!Done && w.ElapsedMilliseconds < 1000) {
+        if (OpenClipboard(IntPtr.Zero)) { Done = EmptyClipboard() && SetClipboardData(13, Marshal.StringToHGlobalUni(text)) != IntPtr.Zero; CloseClipboard(); }
+        if (!Done) Thread.Sleep(0);
+      }
+    });
+    t.IsBackground = true; t.Priority = ThreadPriority.Highest; t.Start();
+  }
+}
+'@
+$oleWhy = @()
+for ($round = 1; $round -le 5; $round++) {
+  Set-Clipboard -Value 'a shopping list'; Start-Sleep 2
+  $had = & $catches
+  [Later]::Arm(10, $btcB)
+  $copied = $true; try { [Windows.Forms.Clipboard]::SetDataObject($btcA, $true, 5, 20) } catch { $copied = $false }
+  Start-Sleep 2
+  $clip = ((Get-Clipboard -Raw) + '').Trim()
+  # Both steps of such a copy can be read as the second address, so one swap may be caught, and put back, twice.
+  if (-not ($copied -and [Later]::Done -and (& $catches) -gt $had -and $clip -eq $btcA)) { $oleWhy += "round ${round}: copied $copied, swapped $([Later]::Done), caught $((& $catches) - $had), put back $($clip -eq $btcA)" }
+}
+Check 'wallet-swap-ole' (-not $oleWhy.Count) "5 swaps 10 ms after a copy made through OLE, each caught and put back$(if ($oleWhy.Count) { '; ' + ($oleWhy -join ' // ') })"
+Check 'wallet-swap-ole-named' (-not ((AppLog) -match 'swap caught[^\r\n]*written by powershell')) 'the program the address was copied in is not named as the one that swapped it'
+$swaps = & $catches
 # Two different addresses the person copies, less than a second apart, with Ctrl+C pressed between them: left alone.
 Start-Sleep 11
 Start-Process notepad
@@ -303,7 +375,7 @@ Start-Sleep -Milliseconds 800
 Set-Clipboard -Value $btcA
 Start-Sleep 5
 $clip = (Get-Clipboard -Raw) + ''
-Check 'wallet-own-copy' ($clip.Trim() -eq $btcA -and (& $catches) -eq $Repeat) "after copying two addresses with Ctrl+C between: clipboard is the second ($($clip.Trim() -eq $btcA)), swaps caught still $Repeat ($(& $catches))"
+Check 'wallet-own-copy' ($clip.Trim() -eq $btcA -and (& $catches) -eq $swaps) "after copying two addresses with Ctrl+C between: clipboard is the second ($($clip.Trim() -eq $btcA)), swaps caught still $swaps ($(& $catches))"
 Check 'wallet-log-private' (-not ((AppLog) -match '1A1zP1|1BvBMS')) 'app.log holds no wallet address'
 Get-Process notepad -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 # 4a2. Address poisoning: an address copied, then, more than 10 s later (so never taken for a swap), one planted to

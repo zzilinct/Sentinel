@@ -44,6 +44,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { reasonLine } = require('../shared/masks');
+const { trace, dump } = require('./trace');
 
 const RECHECK_MS = 10 * 60 * 1000;     // same host warned again after this long
 const SETTLE_MS = 350;                 // a page must stay in front this long before it is checked (long enough to skip pages flicked past)
@@ -136,7 +137,7 @@ public class Wheel : System.Windows.Forms.NativeWindow {
   [DllImport("user32.dll")] static extern bool RegisterRawInputDevices(RAWINPUTDEVICE[] devices, uint count, uint size);
   [DllImport("user32.dll")] static extern uint GetRawInputData(IntPtr raw, uint command, IntPtr data, ref uint size, uint headerSize);
   public static volatile bool Enabled;
-  public static volatile bool Registered;   // Windows is sending the mouse now (only while Enabled)
+  public static volatile bool Registered;   // Windows is sending the mouse now (only while a browser page is in front)
   public static int Seen;                   // raw input messages seen, sent or not (for the log)
   public static int Msgs;                   // any message at all: tells a dead window from a quiet mouse
   public static volatile int LastWheel = Environment.TickCount - 1000;   // when the wheel last turned (TickCount), so the page's place is confirmed after
@@ -154,8 +155,11 @@ public class Wheel : System.Windows.Forms.NativeWindow {
       var cp = new System.Windows.Forms.CreateParams();
       cp.Parent = new IntPtr(-3);   // a message-only window: never shown
       w.CreateHandle(cp);
-      // Windows is asked for the mouse only while marks are on screen, and told to stop the moment they are not: a
+      // Windows is asked for the mouse only while a browser page is in front, and told to stop the moment it is not: a
       // gaming mouse reports thousands of times a second, and every report would wake this process during a game.
+      trail = new System.Windows.Forms.Timer();
+      trail.Interval = 35;
+      trail.Tick += (s, e) => { trail.Stop(); Moved(true); };
       sync = new System.Windows.Forms.Timer();
       sync.Interval = 200;
       sync.Tick += (s, e) => w.Sync();
@@ -167,17 +171,18 @@ public class Wheel : System.Windows.Forms.NativeWindow {
     t.Start();
   }
   void Sync() {
-    if (Enabled == Registered) return;
+    bool want = Enabled || watching;
+    if (want == Registered) return;
     // The mouse, and a precision touchpad (its scrolling never arrives as a wheel): only that fingers are on it, which
     // wakes the page follower (Glide). Neither is held up; the keyboard is never asked for.
     var d = new RAWINPUTDEVICE[2];
     d[0].UsagePage = 1; d[0].Usage = 2;
     d[1].UsagePage = 0x0D; d[1].Usage = 0x05;
     // On: even when this window is not in front (RIDEV_INPUTSINK). Off: RIDEV_REMOVE, no window.
-    for (int i = 0; i < 2; i++) { if (Enabled) { d[i].Flags = 0x100; d[i].Target = Handle; } else { d[i].Flags = 0x1; d[i].Target = IntPtr.Zero; } }
-    if (RegisterRawInputDevices(d, 2, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)))) Registered = Enabled;
+    for (int i = 0; i < 2; i++) { if (want) { d[i].Flags = 0x100; d[i].Target = Handle; } else { d[i].Flags = 0x1; d[i].Target = IntPtr.Zero; } }
+    if (RegisterRawInputDevices(d, 2, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)))) Registered = want;
     // A touchpad-less machine refuses the pair on some versions: the mouse alone, as before.
-    else if (RegisterRawInputDevices(new[] { d[0] }, 1, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)))) Registered = Enabled;
+    else if (RegisterRawInputDevices(new[] { d[0] }, 1, (uint)Marshal.SizeOf(typeof(RAWINPUTDEVICE)))) Registered = want;
   }
   // Where the wheel turns the page: the message list, or the results page, with its scrollbar. Turned over something else (a
   // reading pane, another window) it moves that, and the marks ran up to 93 px with it until 1.23.2. The pointer's place
@@ -210,9 +215,30 @@ public class Wheel : System.Windows.Forms.NativeWindow {
     pulling = down; pullX = p.X; pullY = p.Y; pullAt = now;
     Console.Out.WriteLine("{\"grab\":[" + p.X + "," + p.Y + "],\"t\":" + SW.Now() + (down ? "" : ",\"up\":1") + "}"); Console.Out.Flush();
   }
+  // Where the pointer is over the page area, for the marks' cards and the island (overlay.js pointer). Until 1.25 Electron
+  // told the overlay, by a hook on the main process's thread: every time that process was busy, Windows held up each
+  // movement and each turn of the wheel on the whole computer by 300 ms (run 53111751451). Raw input holds nobody up.
+  // Looked at only when the mouse reports a movement, 30 times a second at most and once more when it stops; within the app, never kept.
+  static volatile bool watching; static int a0, d0, a1, d1;
+  static System.Windows.Forms.Timer trail;
+  static long lookedAt; static int atX = int.MinValue, atY; static bool inside;
+  public static void Area(int x, int y, int w, int h) { lock (over) { a0 = x; d0 = y; a1 = x + w; d1 = y + h; } watching = w > 0; }
+  static void Moved(bool last) {
+    if (!watching) return;
+    long now = System.Diagnostics.Stopwatch.GetTimestamp();
+    // Always once more: the word of a movement can come before Windows has moved the pointer.
+    if (!last) { trail.Start(); if (now - lookedAt < System.Diagnostics.Stopwatch.Frequency / 30) return; }
+    lookedAt = now;
+    SW.PT p;
+    if (!SW.GetPhysicalCursorPos(out p) || p.X == atX && p.Y == atY) return;
+    atX = p.X; atY = p.Y;
+    bool on; lock (over) { on = p.X >= a0 && p.X < a1 && p.Y >= d0 && p.Y < d1; }
+    if (on || inside) { Console.Out.WriteLine(on ? "{\"mouse\":[" + p.X + "," + p.Y + "]}" : "{\"mouse\":null}"); Console.Out.Flush(); }
+    inside = on;
+  }
   protected override void WndProc(ref System.Windows.Forms.Message m) {
     System.Threading.Interlocked.Increment(ref Msgs);
-    if (m.Msg == 0x00FF) System.Threading.Interlocked.Increment(ref Seen);
+    if (m.Msg == 0x00FF) { System.Threading.Interlocked.Increment(ref Seen); Moved(false); }
     if (m.Msg == 0x00FF && Enabled) {
       uint header = (uint)(8 + 2 * IntPtr.Size);
       uint size = 0;
@@ -1287,7 +1313,7 @@ function Looked {
   if (($what -replace ' idle .*') -ne $script:looked) { $script:looked = $what -replace ' idle .*'; [Glide]::Note("look $([long]([DateTime]::UtcNow - [DateTime]'1970-01-01').TotalMilliseconds) $what") }
 }
 function Resting { $n = [Environment]::TickCount; return ($n - [Glide]::LastMove) -ge 700 -and ($n - [Wheel]::LastWheel) -ge 300 }
-function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Glide]::Enabled = $false } catch { }; $script:owed = $false; $script:hoverEl = $null; $script:hoverTried = ''; $script:hoverAsks = 0; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
+function Off($why) { $script:anchor = $null; try { [Wheel]::Enabled = $false; [Wheel]::Area(0, 0, 0, 0); [Glide]::Enabled = $false } catch { }; $script:owed = $false; $script:hoverEl = $null; $script:hoverTried = ''; $script:hoverAsks = 0; if ($script:lastWin -ne '') { $script:lastWin = ''; $script:last = ''; $script:lastLinks = ''; Write-Output ('{"win":null,"why":"' + $why + '"}') } }
 while ($true) {
   # Between full looks: follow the anchor about 60 times a second and report how far the page has moved, so the
   # marks move while the page scrolls instead of jumping after it. Wake at once for a command.
@@ -1565,6 +1591,7 @@ while ($true) {
     # stand where they stood count as already told, and no mark comes back until the page moves (run 52011231244: 32 s).
     $lastWin = $winKey; $lastLinks = ''; $forceRead = $true; $banded = $false; $known = @{}; $maybe = @{}; $ready = $null; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); $changedAt = $tick
     Write-Output (@{ win = @{ browser = $fname; x = [int]$r.X; y = [int]$r.Y; w = [int]$r.Width; h = [int]$r.Height; private = [bool]$isPrivate } } | ConvertTo-Json -Compress)
+    try { [Wheel]::Area([int]$r.X, [int]$r.Y, [int]$r.Width, [int]$r.Height) } catch { }
   }
 
   # A title that turns into a checkout's after the address changed (a page still loading, or a shop's steps on one
@@ -2225,7 +2252,7 @@ function onLine(line) {
   if (msg.first) { log(`first look: ${msg.first} ms, ${Number(msg.cpu) || 0} ms of it processor time`); return; }
   if (msg.idle) { log('nobody at the keyboard: paused'); return; }
   if (msg.awake) { log('in use again'); return; }
-  if (msg.note) { if (/^rest /.test(msg.note)) log(`still page, millions of cycles by kind of work: ${msg.note.slice(5)}`); if (process.env.SENTINEL_OVERLAY_TRACE) try { fs.appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `B ${msg.note}\n`); } catch { /* best effort */ } return; }
+  if (msg.note) { if (/^rest /.test(msg.note)) log(`still page, millions of cycles by kind of work: ${msg.note.slice(5)}`); trace(`B ${msg.note}`); return; }
   if (msg.quiet) { log('page still and nobody at the mouse or keyboard: looking less often'); return; }
   if (msg.woke) { log('the first touch of the mouse or keyboard after the rest: looking at the page at once'); return; }
   if ('win' in msg) {
@@ -2236,6 +2263,7 @@ function onLine(line) {
   if (msg.wheelError) { log(`wheel following could not start: ${String(msg.wheelError).slice(0, 200)}`); return; }
   if (typeof msg.wheel === 'number') { if (opts.onWheel && latestLinks) opts.onWheel({ delta: msg.wheel, t: msg.t }); return; }
   if ('grab' in msg) { if (opts.onGrab && latestLinks) opts.onGrab({ x: Number(msg.grab[0]), y: Number(msg.grab[1]), t: msg.t, up: msg.up === 1 }); return; }
+  if ('mouse' in msg) { if (opts.onPointer) opts.onPointer(msg.mouse ? { x: Number(msg.mouse[0]), y: Number(msg.mouse[1]) } : null); return; }
   if (msg.glideError) { log(`page following by pixels could not start: ${String(msg.glideError).slice(0, 200)}`); return; }
   // The page's own pixels moved by dy since the last frame (Glide): the surest word on a scroll, a frame late.
   if (msg.px) { if (opts.onPixels && latestLinks) opts.onPixels({ dy: msg.px.dy, p: msg.px.p, t: msg.px.t, took: msg.px.c, lone: msg.px.lone === 1, top: msg.px.top }); return; }
@@ -2619,7 +2647,7 @@ async function onLinks(msg) {
   const next = read.some((l) => l.a === 1) ? resultLinks(read, msg.for, new Map(seenResults.map), 3 * MAX_LINKS).filter((l) => l.ahead) : [];
   // The end-to-end run on a GitHub desktop (scripts/live-e2e.ps1) asks for what the reader saw; nobody else sets this.
   if (process.env.SENTINEL_LINK_DUMP && !page.private) {
-    try { fs.appendFileSync(process.env.SENTINEL_LINK_DUMP, JSON.stringify({ for: msg.for, covered: msg.covered || 0, raw: msg.links, marked: links.map((l) => l.u) }) + '\n'); } catch { /* best effort */ }
+    dump({ for: msg.for, covered: msg.covered || 0, raw: msg.links, marked: links.map((l) => l.u) });
   }
   const fresh = !latestLinks || latestLinks.for !== msg.for;
   // A page read while it was still loading has no results yet: say so again when they arrive, or the log reads
@@ -2866,7 +2894,7 @@ async function onMail(msg) {
   // The end-to-end run's dump only: each read's rows as the reader compared them (name length and box), so a read that
   // differed from the last can be told apart from one that did not.
   if (process.env.SENTINEL_LINK_DUMP && !isPrivate) {
-    try { fs.appendFileSync(process.env.SENTINEL_LINK_DUMP, JSON.stringify({ for: msg.for, mailRead: (msg.mail || []).map((r) => [String(r.t || '').length, r.x, r.y, r.w, r.h, r.a || 0]), ms: msg.ms }) + '\n'); } catch { /* best effort */ }
+    dump({ for: msg.for, mailRead: (msg.mail || []).map((r) => [String(r.t || '').length, r.x, r.y, r.w, r.h, r.a || 0]), ms: msg.ms });
   }
   const fresh = !latestLinks || latestLinks.for !== msg.for;
   const clip = clipOf(msg);
@@ -2931,7 +2959,7 @@ async function onMail(msg) {
   // The end-to-end run's stand-in inbox (see onLinks): what each message got.
   if (process.env.SENTINEL_LINK_DUMP && !isPrivate) {
     const got = rows.map((r) => { const m = markFor(r.u); return { t: r.text.slice(0, 70), y: r.y, badge: m ? m.badge : 'none', label: m ? m.label : '', reason: m ? m.reason : '', ...(scanned.get(r.u) || {}) }; });
-    try { fs.appendFileSync(process.env.SENTINEL_LINK_DUMP, JSON.stringify({ for: msg.for, inbox: got }) + '\n'); } catch { /* best effort */ }
+    dump({ for: msg.for, inbox: got });
   }
   publishMarks();
 }

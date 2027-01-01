@@ -177,7 +177,8 @@ function init(options) {
 /**
  * Sentinel ended in the middle of a response: the file is still there and its line says "responding" for good. The same
  * file gets the response that was decided on, on the same line: looking at it again could not tell what a program did or
- * what the person chose. Any other file at that place is looked at as a new one.
+ * what the person chose. Only a stop the person asked for, or proof from the last day: a doubt, or an old decision, may no
+ * longer hold, so that file is looked at again, as is any other file at that place.
  */
 async function finishCutOff() {
   const cut = ledger.filter((e) => e.kind === 'threat' && e.path && !e.quarantined && (e.actions || []).length === 1 && (e.actions[0].detail === 'responding' || e.actions[0].did === 'asked'));
@@ -185,8 +186,9 @@ async function finishCutOff() {
     const now = await hashFile(e.path).catch(() => null);
     if (!now || !state.active) continue;
     log(`a response was cut off; going on with ${e.name}`);
-    if (now === e.sha256 && !vouched(now)) { await stopAndQuarantine({ ...e, entryId: e.id, asked: true }); continue; }
-    amend(e.id, { actions: [{ did: 'left in place', detail: 'File changed or gone' }] });
+    const holds = e.actions[0].did === 'asked' || (!e.gentle && Date.now() - e.at < 24 * 3600 * 1000);
+    if (now === e.sha256 && holds && !vouched(now)) { await stopAndQuarantine({ ...e, entryId: e.id, asked: true }); continue; }
+    amend(e.id, { actions: [{ did: 'left in place', detail: now === e.sha256 ? 'Looked at again' : 'File changed or gone' }] });
     await inspect(e.path, e.how || 'arrived').catch(() => null);
   }
 }

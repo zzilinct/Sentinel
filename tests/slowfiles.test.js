@@ -289,24 +289,26 @@ async function until(f) { for (let i = 0; i < 1000 && !f(); i++) await new Promi
 test('a response that was cut off is finished at the next start, on the same line', started, async (t) => {
   const box = drives(t);
   const at = (n, text) => { const f = path.join(box.a, n); fs.writeFileSync(f, text); return f; };
-  const line = (id, file, more) => ({ id, at: 1, kind: 'threat', path: file, name: path.basename(file), badge: 'red', label: 'Test', how: 'arrived', sha256: sha(file), actions: [{ did: 'detected', detail: 'responding' }], ...more });
+  const line = (id, file, more) => ({ id, at: Date.now() - 60000, kind: 'threat', path: file, name: path.basename(file), badge: 'red', label: 'Test', how: 'arrived', sha256: sha(file), actions: [{ did: 'detected', detail: 'responding' }], ...more });
   const whole = at('whole.exe', 'MZ harmless');
   const asked = at('asked.exe', 'MZ asked');
   const other = at('other.exe', 'MZ before');
   const mine = at('mine.exe', 'MZ mine');
   const done = at('done.exe', 'MZ done');
-  const lines = [line('1', whole), line('2', asked, { actions: [{ did: 'asked', detail: 'You decide' }] }), line('3', other), line('4', mine), line('5', done, { actions: [{ did: 'could not quarantine', detail: 'In use' }] }),
+  // A doubt, and a decision of two months ago: looked at again, and found harmless.
+  const doubt = at('doubt.exe', 'MZ doubt'), old = at('old.exe', 'MZ old');
+  const lines = [line('1', whole), line('2', asked, { actions: [{ did: 'asked', detail: 'You decide' }] }), line('3', other), line('4', mine), line('7', doubt, { gentle: true }), line('8', old, { at: Date.now() - 60 * 864e5 }), line('5', done, { actions: [{ did: 'could not quarantine', detail: 'In use' }] }),
     { id: '6', at: 1, kind: 'restored', restored: 1, sha256: sha(mine), path: mine, name: 'mine.exe' }];
   fs.writeFileSync(other, 'another file by now');
   const threats = startWith(t, box, lines);
   const of = (id) => defense.ledger().find((e) => e.id === id);
-  await until(() => of('4').actions[0].did === 'left in place' && of('1').quarantined && of('2').quarantined);
+  await until(() => ['7', '8'].every((id) => of(id).actions[0].did === 'left in place') && of('4').actions[0].did === 'left in place' && of('1').quarantined && of('2').quarantined);
   for (const [id, file] of [['1', whole], ['2', asked]]) {
     assert.ok(!fs.existsSync(file) && fs.existsSync(of(id).quarantined), file);
     assert.deepEqual(of(id).actions.map((a) => a.did), ['quarantined']);
   }
   assert.equal(threats.length, 2, 'the person is told now');
-  assert.deepEqual([other, mine, done].map((f) => fs.existsSync(f)), [true, true, true]);
+  assert.deepEqual([other, mine, done, doubt, old].map((f) => fs.existsSync(f)), [true, true, true, true, true]);
   assert.deepEqual([of('3').actions[0].did, of('5').actions[0].did], ['left in place', 'could not quarantine']);
 });
 
