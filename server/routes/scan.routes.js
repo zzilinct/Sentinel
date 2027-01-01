@@ -35,6 +35,7 @@ const { classify: classifyQr } = require('../lib/scan/qr');
 const texts = require('../lib/scan/texts');
 const slowscam = require('../lib/scan/slowscam');
 const week = require('../lib/week');
+const { nobodyThere } = require('../lib/presence');
 // Kinds the engine can name from evidence; "blocked" is a rule the user set, not a threat kind.
 const figures = require('../lib/figures');
 
@@ -333,7 +334,7 @@ function register(router) {
     }
     security.rateLimit(`live:${user.id}`, 240, 60 * 1000);
     // Only a request that will be answered counts as a minute of live scanning.
-    const { plan, mode, fellBack } = plans.trackLive(user, body.mode);
+    const { plan, mode, fellBack } = plans.trackLive(user, body.mode, await nobodyThere());
 
     // A private window is protected like any other, and nothing about it is kept: flagged results normally go
     // into the person's history, these do not. Nor are its addresses sent to a registry: it gets the fast checks.
@@ -390,7 +391,20 @@ function register(router) {
     const { url } = body;
     if (!url || !analyze(String(url))) throw new HttpError(400, 'bad_url', 'Not a web address');
     security.rateLimit(`visit:${user.id}`, 120, 60 * 1000);
-    const { plan, mode, fellBack } = plans.trackLive(user, body.mode);
+    const away = await nobodyThere();
+    let paid;
+    try { paid = plans.trackLive(user, body.mode, away); } catch (err) {
+      // The week's time is used up. A site on the lists is still named with the refusal, so its warning still comes.
+      if (err.code === 'live_hours_exhausted') {
+        const known = await engine.knownDanger(String(url), { userId: user.id, planId: plans.planFor(user).id, threats: ALL, mode: 'live', detail: 'compact' });
+        if (known) {
+          if (body.private !== true) countLive(user.id, [known]);
+          err.extra = { ...err.extra, known };
+        }
+      }
+      throw err;
+    }
+    const { plan, mode, fellBack } = paid;
     const research = mode === 'delicate' && plan.features.liveResearch && body.private !== true;
     const verdict = await engine.scanUrl(String(url), {
       userId: user.id, planId: plan.id, research, budgetMs: DELICATE_BUDGET_MS, threats: ALL, mode: 'live', detail: 'compact'
@@ -483,7 +497,7 @@ function register(router) {
     security.rateLimit(`live-email:${user.id}`, 120, 60 * 1000);
     const body = await readJson(req, 512 * 1024);
     // Inbox rows get the quick checks (no research), so they count against fast time, never delicate hours.
-    const { plan } = plans.trackLive(user, 'fast');
+    const { plan } = plans.trackLive(user, 'fast', await nobodyThere());
     const list = Array.isArray(body.emails) ? body.emails.slice(0, 50) : [body];
     const results = [];
     for (const item of list) {

@@ -165,6 +165,12 @@ function spawnNow(store) {
     timer = setTimeout(expire, limit);
 
     child.on('message', (msg) => {
+      if (msg && msg.type === 'there') {
+        let there = true;
+        try { there = !hooks.someoneThere || hooks.someoneThere(); } catch { /* not known: counted */ }
+        try { me.postMessage({ type: 'there', id: msg.id, there }); } catch { /* it ended meanwhile */ }
+        return;
+      }
       if (msg && msg.type === 'drawn') { if (hooks.onDrawn) hooks.onDrawn(msg); return; }
       if (!msg || settled) return;
       if (msg.type === 'listening') {
@@ -220,10 +226,11 @@ function scheduleRestart(store, code) {
 /**
  * Start the server and resolve with its origin. `onDown` is called if it
  * later dies for good; `onRestart` after it comes back on its own; `onDrawn`
- * when the companion has marked the page in front (handover.js).
+ * when the companion has marked the page in front (handover.js); `someoneThere` answers the server's question before a
+ * live minute is counted (server/lib/presence.js).
  */
 async function start(store, options = {}) {
-  hooks = { onDown: options.onDown || (() => {}), onRestart: options.onRestart || null, onDrawn: options.onDrawn || null };
+  hooks = { onDown: options.onDown || (() => {}), onRestart: options.onRestart || null, onDrawn: options.onDrawn || null, someoneThere: options.someoneThere || null };
   stopping = false;
   restartTimes = [];
   openLog();

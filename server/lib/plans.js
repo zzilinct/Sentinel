@@ -133,10 +133,10 @@ const q = {
   refund: db.prepare('UPDATE usage_counters SET used = MAX(0, used - 1) WHERE user_id = ? AND week = ? AND metric = ?'),
   minute: db.prepare('INSERT OR IGNORE INTO live_minutes (user_id, minute) VALUES (?, ?)'),
   minutePaid: db.prepare('SELECT 1 FROM live_minutes WHERE user_id = ? AND minute = ?'),
-  minutes: db.prepare('SELECT COUNT(*) AS n FROM live_minutes WHERE user_id = ? AND minute >= ?'),
+  minutes: db.prepare('SELECT COUNT(*) AS n FROM live_minutes WHERE user_id = ? AND minute >= ? AND minute < ?'),
   fastMinute: db.prepare('INSERT OR IGNORE INTO fast_minutes (user_id, minute) VALUES (?, ?)'),
   fastMinutePaid: db.prepare('SELECT 1 FROM fast_minutes WHERE user_id = ? AND minute = ?'),
-  fastMinutes: db.prepare('SELECT COUNT(*) AS n FROM fast_minutes WHERE user_id = ? AND minute >= ?'),
+  fastMinutes: db.prepare('SELECT COUNT(*) AS n FROM fast_minutes WHERE user_id = ? AND minute >= ? AND minute < ?'),
   setPlan: db.prepare('UPDATE users SET plan = ? WHERE id = ?')
 };
 
@@ -195,8 +195,9 @@ function hasTime(user, plan, mode) {
  * Count this minute of live scanning, in the mode asked for.
  * Delicate that is not in the plan, or is used up for the week, falls back to fast while fast has time left:
  * someone who runs out keeps their protection and is told why it changed. Returns the plan and the mode used.
+ * `away`: nobody is there to see it (presence.js). Answered as long as there is time, and no minute is counted.
  */
-function trackLive(user, wanted) {
+function trackLive(user, wanted, away = false) {
   const plan = planFor(user);
   assertModel(plan);
   // Delicate asks a domain registry about each site, so it is only ever a choice: a client that names no mode
@@ -220,7 +221,7 @@ function trackLive(user, wanted) {
       { mode, limitMinutes: limit, usedMinutes: m.used(user.id), resetsAt: weekResetsAt(), plan: plan.id });
   }
   const minute = Math.floor(now() / 60000);
-  if (m.cache.get(user.id) !== minute) {
+  if (!away && m.cache.get(user.id) !== minute) {
     m.put(user.id, minute);
     m.cache.set(user.id, minute);
     if (m.cache.size > 50000) m.cache.clear();
@@ -228,12 +229,16 @@ function trackLive(user, wanted) {
   return { plan, mode, fellBack };
 }
 
+// Both ends of the week: minutes counted while the computer's clock was ahead are not this week's, and once filled
+// every week until that date came.
+const weekMinutes = () => [weekStart() / 60000, weekResetsAt() / 60000];
+
 function fastMinutesUsed(userId) {
-  return q.fastMinutes.get(userId, Math.floor(weekStart() / 60000)).n;
+  return q.fastMinutes.get(userId, ...weekMinutes()).n;
 }
 
 function liveMinutesUsed(userId) {
-  return q.minutes.get(userId, Math.floor(weekStart() / 60000)).n;
+  return q.minutes.get(userId, ...weekMinutes()).n;
 }
 
 function usageSummary(user) {

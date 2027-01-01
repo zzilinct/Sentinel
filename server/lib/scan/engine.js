@@ -333,6 +333,19 @@ async function scanUrl(raw, opts = {}) {
   return verdict;
 }
 
+/**
+ * The verdict on an address this computer's own lists name, or that the person blocked; null for every other one. For
+ * live scanning whose weekly time is used up: known dangers only, nothing judged and nobody asked.
+ */
+async function knownDanger(raw, opts = {}) {
+  const p = analyze(String(raw || ''));
+  if (!p) return null;
+  const own = opts.userId && q.override.get(opts.userId, p.registrable, p.host);
+  if (!(own && own.action === 'block') && !(await knowledge.lookup(p, { useSafeBrowsing: false })).known) return null;
+  const verdict = await scanUrl(raw, { ...opts, research: false });
+  return verdict.ok && verdict.overall.badge === 'red' ? verdict : null;
+}
+
 async function scanUrls(urls, opts = {}) {
   const unique = [...new Set(urls.map(String))].slice(0, 60);
   const out = new Array(unique.length);
@@ -506,4 +519,4 @@ function record(userId, kind, target, mode, threats) {
   try { q.history.run(userId, kind, String(target).slice(0, 500), mode, lvl('scam'), lvl('virus'), lvl('malware'), now(), kindsJson === '{}' ? null : kindsJson); } catch { /* history is best-effort */ }
 }
 
-module.exports = { scanUrl, scanUrls, scanEmail, scanUpload, invalidate };
+module.exports = { knownDanger, scanUrl, scanUrls, scanEmail, scanUpload, invalidate };

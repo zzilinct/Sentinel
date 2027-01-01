@@ -25,6 +25,7 @@
     const lock = planLocked ? 'Pro & up' : needsApp ? 'Needs app' : null;
     // "On" only for what is running now: page warnings and search marks are live scanning's.
     const liveOn = Boolean(state.desktopInfo && state.desktopInfo.live && state.desktopInfo.live.enabled);
+    const spent = liveOn && state.desktopInfo.live.spent;
 
     el.innerHTML = `
       ${title('Live protection', 'Sentinel watching in real time: on search results, in your inbox and on every download.')}
@@ -34,13 +35,13 @@
 
       <div class="feature-grid">
         ${feature(Masks.svg('scam'), 'Page warnings', 'While a browser is in front, Sentinel checks the address of the page it shows and warns you before a dangerous one gets your details. No add-on.', st(!lock && liveOn, lock || 'Off'))}
-        ${feature(ICON.search, 'Search result masks', `A line of light crosses the page when you search, then a mask appears beside every result. Google, Bing, DuckDuckGo, Brave, Yahoo, Ecosia and more. Sentinel reads only what the page shows for each result, for the results on screen and those already loaded just above and below.${f.liveResearch ? ' Delicate also looks up how old each site is.' : ''}`, st(!lock && liveOn, lock || 'Off'))}
+        ${feature(ICON.search, 'Search result masks', `A line of light crosses the page when you search, then a mask appears beside every result. Google, Bing, DuckDuckGo, Brave, Yahoo, Ecosia and more. Sentinel reads only what the page shows for each result, for the results on screen and those already loaded just above and below.${f.liveResearch ? ' Delicate also looks up how old each site is.' : ''}`, st(!lock && liveOn && !spent, lock || (spent ? 'Paused' : 'Off')))}
         ${feature(ICON.mail, 'Email masks', 'Gmail and Outlook on the web: messages in your inbox list that look like a scam get a warning mask before you open them. The Windows app sees no sender address in the list, so no mark there does not mean a message is safe. Sentinel reads only what the list shows (sender, subject, first line), for the rows on screen and those already loaded just above and below, and never opens a message.', f.emailLive && !planLocked ? '<span class="status">Optional add-on</span>' : st(false, 'Pro & up'))}
         ${feature(ICON.download, 'Download protection', `Sentinel looks inside every new file in your Downloads folder, on your computer, and asks the antivirus in Windows about it.${f.liveScanning ? '' : ' Your plan only compares each new file with a list of known harmful files.'}`, st(!lock && f.liveScanning && desktop && state.desktopInfo && state.desktopInfo.downloads.active, f.liveScanning ? lock || 'Off' : 'Pro & up'))}
       </div>
 
       ${!planLocked ? `<div class="panel u-mt">
-        <div class="panel__head"><div><h2>Live scanning this week</h2><p>Minutes only count when Sentinel actually checks something. Resets ${until(state.me.week.resetsAt)}.</p></div></div>
+        <div class="panel__head"><div><h2>Live scanning this week</h2><p>Minutes only count when Sentinel actually checks something while you are at the computer. Resets ${until(state.me.week.resetsAt)}.</p></div></div>
         <div class="meters">
           ${liveMeter('Fast', 'Answers in about a second. Threat lists, the checklist and comparison with known scams.', us.fastMinutes)}
           ${liveMeter('Delicate', 'Answers in about five seconds. Everything fast does, plus how old each site is.', us.liveMinutes)}
@@ -413,7 +414,7 @@
     const focusKey = active ? ['liveToggle', 'scanWith', 'restore', 'quarantine'].find((k) => k in active.dataset) : null;
     const focusValue = focusKey ? active.dataset[focusKey] : null;
     const fellBack = live.fellBack === 'delicate_hours_used' ? ' Delicate hours for this week are used up, so results are coming from fast scanning.' : '';
-    const liveText = !live.supported ? 'Live scanning is available on Windows.'
+    const liveText = !live.supported ? 'Live scanning is available on Windows.' : live.spent ? live.spent.says
       : live.active ? (live.window ? `Watching the browser in front. Look for the island in its bottom right corner.${live.lastResults ? ` Last search: ${live.lastResults.count} results marked.` : ''}${fellBack}` : 'Ready. It starts by itself whenever a browser is in front, and rests when none is.')
         : live.enabled ? (live.reason || 'Starting') : 'Off. One click, and every browser you use is covered.';
     slot.innerHTML = `
@@ -508,7 +509,7 @@
       try {
         const r = await desktop.scanWith(b.dataset.scanWith);
         if (!r.ok) toast(r.reason || 'Live scanning could not start.', 'error');
-        else toast(`${r.name} is ${r.launched ? 'opening' : 'in front'}. Sentinel is scanning it.`, 'success');
+        else toast(`${r.name} is ${r.launched ? 'opening' : 'in front'}. ${r.spent ? r.spent.says : 'Sentinel is scanning it.'}`, r.spent ? 'info' : 'success');
       } catch (err) { toast(desktopError(err), 'error'); }
       renderDesktopControls(slot);
     })));
@@ -522,7 +523,8 @@
         if (mask) mask.classList.toggle('is-on', Boolean(s2.active));
         const counts = $('[data-live-counts]', slot);
         if (counts && s2.counts && s2.counts.checked) { counts.hidden = false; counts.textContent = `${s2.counts.checked.toLocaleString()} checked since Sentinel started, ${s2.counts.flagged.toLocaleString()} flagged. Private windows are not counted.`; }
-        if (text && s2.active) text.textContent = s2.window ? 'Watching the browser in front. Look for the island in its bottom right corner.' : 'Ready. It starts by itself whenever a browser is in front, and rests when none is.';
+        if (text && s2.spent) text.textContent = s2.spent.says;
+        else if (text && s2.active) text.textContent = s2.window ? 'Watching the browser in front. Look for the island in its bottom right corner.' : 'Ready. It starts by itself whenever a browser is in front, and rests when none is.';
         else if (text && s2.reason) text.textContent = s2.reason;
       }));
     }

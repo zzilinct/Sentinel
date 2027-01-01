@@ -568,7 +568,8 @@ test('overlapping restarts cannot leave a second reader running, and a refusal s
   const w = read('desktop/src/watch.js');
   assert.match(w, /const mine = \+\+generation;[\s\S]*if \(mine !== generation\) return;\n  start\(\);/);
   assert.match(w, /if \(err\.status === 401\) stop\('Sign in to start live scanning'\)/);
-  assert.match(w, /live_hours_exhausted'\) stop\('Live hours for this week are used up'\)/);
+  // The week's time used up is no refusal: known dangers are still warned about (weekly.test.js).
+  assert.doesNotMatch(w, /live_hours_exhausted'\) stop/);
   // The test hook that reads a named browser instead of the window in front is for development runs only.
   assert.match(read('desktop/src/main.js'), /testProcess: app\.isPackaged \? null : process\.env\.SENTINEL_TEST_PROCESS/);
 });

@@ -1074,7 +1074,7 @@
 
   /** "Am I protected right now?", answered from what the Windows app says is running, never from what a plan includes. A plan
    * only takes away: without download protection (Free) the answer is never "You are protected", says new downloads are only compared, says
-   * how long sites are checked for, and offers no switch that would refuse. usedFast is this week's fast minutes. */
+   * how long sites are checked for, and offers no switch that would refuse. usedFast is this week's fast minutes; live.spent is what the app says once they are gone. */
   function guardSays(info, plan, usedFast) {
     if (!info) return ['unknown', 'The Sentinel app did not answer', 'It could not say what it is watching. Open Live protection to try again.', 'Open', '/app/protection'];
     const live = info.live || {};
@@ -1085,8 +1085,12 @@
     const list = (words) => words.join(', ').replace(/, ([^,]*)$/, ' and $1');
     const also = list(watched);
     const missing = [downloads && !(info.downloads && info.downloads.active) && 'Download protection', info.defense && info.defense.supported !== false && !info.defense.active && 'Defense'].filter(Boolean);
-    if (!downloads && live.enabled && (/used up/.test(live.reason || '') || (weekly !== null && usedFast >= weekly))) {
-      return ['warn', 'Sites are not being checked', `This week's ${weekly} minutes of site checks are used.${also ? ` Sentinel is still watching ${also}.` : ''}`, 'See why', '/app/protection'];
+    if (live.enabled && live.spent) {
+      return ['warn', live.spent.title, `${live.spent.says}${also ? ` Sentinel is still watching ${also}.` : ''}`, 'See why', '/app/protection'];
+    }
+    // All used, and the app has not met a new page since.
+    if (!downloads && live.enabled && live.active && weekly !== null && usedFast >= weekly) {
+      return ['warn', "This week's live scanning time is used up", `Only sites on Sentinel's lists of known dangers bring a warning until the new week starts.${also ? ` Sentinel is still watching ${also}.` : ''}`, 'See why', '/app/protection'];
     }
     if (live.enabled && live.active === false && live.reason && live.reason !== 'Starting') {
       return ['warn', 'Live scanning is not running', `${live.reason.replace(/\.?$/, '.')}${also ? ` Sentinel is still watching ${also}.` : ''}`, 'See why', '/app/protection'];
@@ -1134,7 +1138,7 @@
     };
     // Counts tick while a browser is in front; only a change of what runs draws the card again.
     let was = '';
-    if (desktop.onLive) offs.push(desktop.onLive((l) => { const now = [l.enabled, l.active, l.reason].join(); if (now !== was || !card.isConnected) { was = now; follow(l); } }));
+    if (desktop.onLive) offs.push(desktop.onLive((l) => { const now = [l.enabled, l.active, l.reason, l.spent && l.spent.until].join(); if (now !== was || !card.isConnected) { was = now; follow(l); } }));
     for (const name of ['onDefense', 'onSettings']) if (desktop[name]) offs.push(desktop[name](() => follow()));
     paint();
   }
