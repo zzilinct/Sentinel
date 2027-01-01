@@ -313,7 +313,8 @@ function helperArgs(extra) {
   // Browsers, and any other programs a caller asked about (the remote-control programs of remoteguard.js): one
   // helper looks at them all, so watching more costs no extra process.
   const names = [...BROWSERS.map((b) => b.process), ...extra.filter((n) => /^[a-z0-9_.]{2,40}$/.test(n))].map((n) => `'${n}'`).join(',');
-  const script = WATCH_SCRIPT.replace('__NAMES__', names);
+  // Its comment lines stay here: they took 2,700 characters of the line.
+  const script = WATCH_SCRIPT.replace(/^[ \t]*(?:\/\/|#).*\n/gm, '').replace('__NAMES__', names);
   return ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
 }
 
