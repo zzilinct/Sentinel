@@ -24,6 +24,7 @@ function load() {
   const repo = JSON.parse(fs.readFileSync(path.join(__dirname, 'repo-emails.json'), 'utf8'));
   for (const [k, l] of Object.entries(repo)) if (Array.isArray(l) && l[0] && l[0].from) l.forEach((m, i) => add('repo', /scam/i.test(k) ? 'scam' : 'honest', `${k}${i + 1}`, m));
   for (const f of ['picked', 'fresh']) if (fs.existsSync(`pool/${f}.jsonl`)) fs.readFileSync(`pool/${f}.jsonl`, 'utf8').trim().split('\n').map(JSON.parse).forEach((m, i) => add(f === 'fresh' ? (m.newSite ? 'fresh-new-site' : 'fresh-seen-site') : f, 'honest', `h${i + 1}`, m));
+  for (const [f, label] of [['recent', 'honest'], ['handed', 'spam']]) if (fs.existsSync(`pool/${f}.jsonl`)) fs.readFileSync(`pool/${f}.jsonl`, 'utf8').trim().split('\n').map(JSON.parse).forEach((m, i) => add(label === 'spam' ? 'handed-' + m.source : f, label, `h${i + 1}`, m));
   return out;
 }
 async function run(root, file) {
@@ -36,7 +37,7 @@ async function run(root, file) {
       const app = v.endsWith('app'), list = v.startsWith('list');
       const res = await engine.scanEmail({ fromName: m.name, fromAddress: app ? '' : m.address, subject: m.subject, attachments: app ? [] : m.attachments, body: list ? m.preview : m.body.slice(0, 6000), links: app || list ? [] : m.links }, { ...base, preview: list || undefined });
       r[v] = { badge: res.overall.badge, why: res.checklist.items.filter((c) => c.status === 'fail').map((c) => { const k = (c.marks || [])[0], t = k && { subject: m.subject, body: list ? m.preview : m.body }[k.field]; return `${c.id} ${c.points} ${c.detail}${t ? ` "${t.slice(k.start, k.end).slice(0, 90).replace(/\s+/g, ' ')}"${m.set === 'picked' ? ` in <<${t.slice(Math.max(0, k.start - 90), k.end + 90).replace(/\s+/g, ' ')}>>` : ''}` : ''}`; }) };
-      if (/^(picked|fresh)/.test(m.set) && res.overall.badge) for (const l of res.links.filter((x) => x.overall.badge).slice(0, 2)) {
+      if (/^(picked|fresh|recent)/.test(m.set) && res.overall.badge) for (const l of res.links.filter((x) => x.overall.badge).slice(0, 2)) {
         const [u] = await engine.scanUrls([l.url], { research: false, mode: 'live', detail: 'compact' });
         r[v].why.push(`LINK ${l.url.slice(0, 110)}: ${u.checklist.items.filter((c) => c.status === 'fail').map((c) => `${c.id} ${c.points} ${c.detail}`).join('; ')}`);
       }
@@ -56,15 +57,15 @@ if (require.main !== module) module.exports = { load };
 else if (process.argv[2] === '--diff') {
   const [a, b] = process.argv.slice(3).map((f) => JSON.parse(fs.readFileSync(f, 'utf8'))), rank = { red: 3, orange: 2, yellow: 1 };
   if (a.length !== b.length || a.some((m, i) => m.id !== b[i].id || m.set !== b[i].set)) throw new Error('not the same mails');
-  let lost = 0; const c = {};
+  let lost = 0, spam = 0; const c = {};
   a.forEach((m, i) => { for (const v of VIEWS) {
     const x = m[v].badge, y = b[i][v].badge, n = `${m.set} ${m.label} ${v}`;
     c[n] = c[n] || { lost: 0, gained: 0, weaker: 0 };
-    if (x && !y) { c[n].lost++; if (m.label === 'scam') lost++; console.log(`GONE ${n} ${m.id}: ${dull(m[v].why.join(' | '))}`); }
+    if (x && !y) { c[n].lost++; if (m.label === 'scam') lost++; if (m.label === 'spam') spam++; console.log(`GONE ${n} ${m.id}: ${dull(m[v].why.join(' | '))}`); }
     else if (!x && y) { c[n].gained++; console.log(`NEW  ${n} ${m.id}: ${dull(b[i][v].why.join(' | '))}`); }
     else if (rank[y] < rank[x]) { c[n].weaker++; if (m.label === 'scam') console.log(`WEAKER ${n} ${m.id}: ${x} to ${y}`); }
   } });
   for (const [n, k] of Object.entries(c)) if (k.lost + k.gained + k.weaker) console.log(n, JSON.stringify(k));
-  console.log(`scams lost in any view: ${lost}`);
-  for (const m of b) if (/^(picked|fresh)/.test(m.set)) for (const v of ['list', 'opened']) if (m[v].badge) console.log(`STILL ${m.set} ${v} ${m.id}: ${dull(m[v].why.join(' | '))}`);
+  console.log(`scams lost in any view: ${lost}; unwanted mail (spam and scam not told apart) lost: ${spam}`);
+  for (const m of b) if (/^(picked|fresh|recent)/.test(m.set)) for (const v of ['list', 'opened']) if (m[v].badge) console.log(`STILL ${m.set} ${v} ${m.id}: ${dull(m[v].why.join(' | '))}`);
 } else run(path.resolve(process.argv[2]), process.argv[3]).catch((e) => { console.error(e.stack); process.exit(1); });
