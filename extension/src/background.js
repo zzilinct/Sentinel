@@ -695,6 +695,18 @@ function pwList(state) {
   return { presets: PRESETS.map(({ id, name, homes }) => ({ id, name, home: homes[0] })), accounts };
 }
 
+/**
+ * A tab's checks go one after another, and after the first 20 in ten minutes each waits a second: nobody types that many
+ * passwords, and a page trying them out gets nowhere fast. Never refused, so the person's own is still caught.
+ */
+const PW_FREE = 20, PW_WAIT = 1000, PW_FORGET = 10 * 60 * 1000;
+const pwAsked = new Map();   // tab -> { n, since }
+function pwTurn(tabId) {
+  let asked = pwAsked.get(tabId);
+  if (!asked || Date.now() - asked.since > PW_FORGET) pwAsked.set(tabId, asked = { n: 0, since: Date.now() });
+  return ++asked.n <= PW_FREE ? null : inTabOrder(`pw:${tabId}`, () => new Promise((resolve) => setTimeout(resolve, PW_WAIT)));
+}
+
 const pwHandlers = {
   async 'pw-list'(msg, sender) { fromOptions(sender); return pwList(await pwState()); },
   async 'pw-set'({ id, on }, sender) {
@@ -775,6 +787,7 @@ const pwHandlers = {
   /** A password typed anywhere else: is it one of the protected ones? On a match, the top frame shows the alarm. */
   async 'pw-check'({ password }, sender) {
     fromPage(sender);
+    await pwTurn(sender.tab.id);
     if (typeof password !== 'string' || password.length < MIN_LENGTH || password.length > 512 || !(await Store.agreed())) return { match: null };
     const state = await pwState();
     const host = frameHost(sender);
@@ -1400,6 +1413,8 @@ ext.webNavigation.onReferenceFragmentUpdated.addListener(onSameDocument);
 ext.tabs.onRemoved.addListener(async (tabId, info) => {
   linkBadges.delete(tabId);
   typedOrder.delete(tabId);
+  typedOrder.delete(`pw:${tabId}`);
+  pwAsked.delete(tabId);
   forgetTab(tabId);
   sessionSet(closedKey(tabId), null);
   const was = await sessionGet(typedKey(tabId));

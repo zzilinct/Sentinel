@@ -7,6 +7,10 @@
  * password, asks the worker whether it is that password, and on a match empties the box and shows the alarm. While
  * the worker is answering, a sign-in press is held back and replayed if the password was not a protected one.
  *
+ * There, only what the person does counts (isTrusted). A box a password manager filled is checked at the person's own
+ * press. A page that sees its box emptied learns what was in it was protected: no alarm can hide that, so the worker
+ * answers a tab that asks often only slowly (background.js pwTurn).
+ *
  * The alarm is drawn by alarm.js, like guard.js's warning: the page cannot restyle or press it, and a page that keeps
  * taking it away is closed.
  */
@@ -128,7 +132,7 @@
   const active = () => Boolean(config && (config.learn || config.lengths.length));
 
   window.addEventListener('input', (ev) => {
-    if (!active() || config.learn) return;
+    if (!ev.isTrusted || !active() || config.learn) return;
     const box = passwordBox(ev);
     if (box) check(box);
   }, true);
@@ -143,6 +147,8 @@
     if (ev.key !== 'Enter' || !config) return;
     const box = passwordBox(ev);
     if (config.learn) { if (box) learn(); return; }
+    if (!ev.isTrusted) return;
+    if (box) check(box);
     // Without a form, Enter is the page's own key handler, which cannot be replayed: the check still empties the box.
     if (box && box.form) hold(ev, box.form, null, null);
   }, true);
@@ -150,14 +156,17 @@
   window.addEventListener('submit', (ev) => {
     if (!config) return;
     if (config.learn) { learn(); return; }
+    if (!ev.isTrusted) return;
     hold(ev, ev.target, ev.submitter, null);
   }, true);
 
   window.addEventListener('click', (ev) => {
-    if (!config || config.learn || !pending) return;
+    if (!ev.isTrusted || !active() || config.learn) return;
     const el = ev.composedPath ? ev.composedPath()[0] : ev.target;
     const button = el && el.closest ? el.closest('button, input[type=submit], input[type=button], [role=button]') : null;
-    if (button) hold(ev, null, null, button);
+    if (!button) return;
+    boxes().forEach(check);
+    hold(ev, null, null, button);
   }, true);
 
   load();

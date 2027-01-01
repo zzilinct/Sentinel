@@ -94,7 +94,7 @@ function worker(store = {}, session = {}) {
   const options = { id: 'me', url: 'chrome-extension://me/src/options.html', tab: { id: 1, url: 'chrome-extension://me/src/options.html' } };
   // Answers come from another realm: compared as plain data.
   const call = async (type, msg, sender) => JSON.parse(JSON.stringify(await ctx.handlers[type]({ type, ...msg }, sender)));
-  return { store, session, sent, call, page, options };
+  return { store, session, sent, call, page, options, ctx };
 }
 
 test('learn on the sign-in site, alarm on a look-alike, never store the password', async () => {
@@ -173,7 +173,7 @@ test('the page script empties the box on a match, and holds then replays a sign-
 
   const events = [];
   const box = { tagName: 'INPUT', type: 'password', value: 'abcdefgh', form: null, dispatchEvent: (e) => events.push(e.type) };
-  const ev = (target, extra = {}) => ({ composedPath: () => [target], target, prevented: false, preventDefault() { this.prevented = true; }, stopImmediatePropagation() {}, ...extra });
+  const ev = (target, extra = {}) => ({ composedPath: () => [target], target, isTrusted: true, prevented: false, preventDefault() { this.prevented = true; }, stopImmediatePropagation() {}, ...extra });
 
   // A match: the box is emptied and the page is told.
   handlers.input(ev(box));
@@ -207,6 +207,13 @@ test('the page script empties the box on a match, and holds then replays a sign-
   box.value = 'yyyyyyyy';
   handlers.input(ev(box));
   assert.equal(replies.length, 1, 'still checked after Show password');
+  // What a script does with the box or a button is not the person: nothing is asked, nothing held, even during a check.
+  const script = (target, extra) => ev(target, { isTrusted: false, ...extra });
+  const button = { isConnected: true, closest() { return this; } };
+  const other = { ...box, value: 'xxxxxxxx' };
+  handlers.input(script(other));
+  for (const [type, e] of [['click', script(button)], ['submit', script(form)], ['keydown', script({ ...other, form }, { key: 'Enter' })]]) { handlers[type](e); assert.equal(e.prevented, false, type); }
+  assert.equal(replies.length, 1);
   // Enter in a box with no form is the page's own key handler: never held, since it could not be replayed.
   const enter = ev(box, { key: 'Enter' });
   handlers.keydown(enter);
@@ -214,6 +221,47 @@ test('the page script empties the box on a match, and holds then replays a sign-
   answer = { ok: true, match: null };
   replies.shift()();
   await new Promise((r) => setImmediate(r));
+});
+
+test('a box filled without typing is checked at the person\'s own press, which is held meanwhile', async () => {
+  for (const press of ['click', 'keydown']) {
+    const handlers = {};
+    const asked = [];
+    let reply = null;
+    const ext = {
+      runtime: { id: 'me', sendMessage: (msg) => (msg.type === 'pw-config' ? Promise.resolve({ ok: true, lengths: [8] }) : new Promise((resolve) => { asked.push(msg.password); reply = resolve; })), onMessage: { addListener() {} } },
+      storage: { onChanged: { addListener() {} } }
+    };
+    const win = { addEventListener: (type, fn) => { handlers[type] = fn; } };
+    win.top = win;
+    const box = { tagName: 'INPUT', type: 'password', value: 'filledin', form: { isConnected: true, requestSubmit() {} }, dispatchEvent() {} };
+    vm.runInContext(read('content/pwalarm.js'), vm.createContext({ chrome: ext, window: win, document: { querySelectorAll: () => [box] }, Event: class {} }));
+    await new Promise((r) => setImmediate(r));
+    const target = press === 'click' ? { closest() { return this; } } : box;
+    const ev = { composedPath: () => [target], key: 'Enter', isTrusted: true, held: false, preventDefault() { this.held = true; }, stopImmediatePropagation() {} };
+    handlers[press](ev);
+    assert.deepEqual(asked, ['filledin'], press);
+    assert.equal(ev.held, true, press);
+    reply({ ok: true, match: { name: 'Google' } });
+    await new Promise((r) => setImmediate(r));
+    assert.equal(box.value, '', press);
+  }
+});
+
+test('a tab that asks about many passwords is answered one a second after the first 20, and a protected one is still caught', async () => {
+  const w = worker();
+  await w.call('pw-set', { id: 'google', on: true }, w.options);
+  await w.call('pw-learn', { password: 'hunter2hunter2' }, w.page('https://accounts.google.com/'));
+  const waits = [];
+  w.ctx.setTimeout = (fn, ms) => { waits.push(ms); return setTimeout(fn, 0); };
+  const page = w.page('https://other.example/');
+  for (let i = 0; i < 20; i++) await w.call('pw-check', { password: `guess-number-${i}` }, page);
+  assert.deepEqual(waits, []);
+  const last = await Promise.all([1, 2, 3].map((i) => w.call('pw-check', { password: i === 3 ? 'hunter2hunter2' : `another-one-${i}` }, page)));
+  assert.deepEqual(waits, [1000, 1000, 1000]);
+  assert.deepEqual(last[2], { match: { name: 'Google' } });
+  await w.call('pw-check', { password: 'guess-number-1' }, w.page('https://other.example/', 9));
+  assert.equal(waits.length, 3, 'another tab is not slowed');
 });
 
 test('with nothing protected, a page never messages the worker', async () => {
