@@ -192,7 +192,7 @@
     const u = s.unchecked || 0;
     const missed = u ? ` ${u} link${u === 1 ? '' : 's'} in texts could not be checked against the threat lists: ${String(s.why || "Sentinel's scanner could not be reached").replace(/\.$/, '')}. The words were still checked.` : '';
     if (!n) return now + missed;
-    return `${now} Since Sentinel started: ${n} text${n === 1 ? '' : 's'} checked, ${f} flagged.${missed}`;
+    return `${now} Since Sentinel started: ${n} text${n === 1 ? '' : 's'} checked, ${f} flagged. A text without a flag can still be a scam: most scam texts match none Sentinel knows.${missed}`;
   }
   const CHAT_ON = 'Chat safety is on. Open Roblox or Discord and Sentinel watches their chat.';
   const EXPOSURE_ON = 'Exposure alerts are on. Sentinel will tell you if a site you visit is listed later.';
