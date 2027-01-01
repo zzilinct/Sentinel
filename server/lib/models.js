@@ -5,13 +5,15 @@
  *   1.x.y Argus   2.x.y Cerberus   3.x.y Talos   4.x.y Heimdall   5.x.y Lokapalas
  *
  * The list comes from the GitHub Releases the release workflow publishes (one installer per version). The three
- * newest models come with slightly smaller allowances on Pro (plans.js), and the five newest are for paid plans only. Models are an app idea: the rules only
+ * newest models come with slightly smaller allowances on Pro (plans.js), and the five newest are for
+ * paid plans only from the day a plan can be bought. Models are an app idea: the rules only
  * apply where this server runs inside the Sentinel app (SENTINEL_DEVICE_ACCOUNTS), or where SENTINEL_MODELS=1 says
  * so (tests). A browser on the hosted site always gets the hosted engine.
  */
 const fs = require('fs');
 const path = require('path');
 const { version: OWN } = require('../../package.json');
+const config = require('../config');
 
 const NAMES = { 1: 'Argus', 2: 'Cerberus', 3: 'Talos', 4: 'Heimdall', 5: 'Lokapalas' };
 const REPO = 'zzilinct/Sentinel';
@@ -102,9 +104,7 @@ function newestFree() {
  * chosen: before that, sending free accounts to an older model would only see it update itself back here.
  */
 function freeLocked() {
-  if (!enabled() || !isPaidOnly()) return false;
-  const free = newestFree();
-  return Boolean(free && keepsChoice(free));
+  return isPaidOnly() && freeLockApplies();
 }
 
 /** The model picker's data: models by category, each marked for this account's plan. */
@@ -135,8 +135,11 @@ function catalogue(planId) {
     categories: [...groups.values()].sort((a, b) => b.major - a.major)
   };
 }
+/** Can a paid plan really be bought here? Until then nobody is locked out for not having one: a new account in the app was
+ * refused every check, and the website offers the newest version only. */
+const onSale = () => !['demo', 'disabled'].includes(config.billingMode);
 // The same rule as freeLocked, for any of the newest models rather than this copy's.
-function freeLockApplies() { const free = newestFree(); return Boolean(enabled() && free && keepsChoice(free)); }
+function freeLockApplies() { if (!onSale()) return false; const free = newestFree(); return Boolean(enabled() && free && keepsChoice(free)); }
 
 /** A published release, for the app's installer (desktop/src/models.js checks it again against GitHub itself). */
 const release = (v) => versions().find((r) => r.version === v) || null;
@@ -144,5 +147,5 @@ const release = (v) => versions().find((r) => r.version === v) || null;
 /** Whether any list of releases is known yet (in memory or on disk), however old. */
 const known = () => { load(); return Boolean(releases); };
 
-module.exports = { known, NEWEST_LIMITED, NEWEST_PAID, freeLockApplies, NAMES, nameFor, label, enabled, versions, newest, isNewest, paidOnly, isPaidOnly, newestFree, freeLocked, catalogue, release, refresh, own: () => OWN,
+module.exports = { known, NEWEST_LIMITED, NEWEST_PAID, onSale, freeLockApplies, NAMES, nameFor, label, enabled, versions, newest, isNewest, paidOnly, isPaidOnly, newestFree, freeLocked, catalogue, release, refresh, own: () => OWN,
   _test: { cmp, set: (list) => { releases = list; fetchedAt = Date.now(); } } };

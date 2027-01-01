@@ -77,7 +77,7 @@ const PLANS = {
 
 /**
  * On the three newest models (models.js) Pro has slightly smaller allowances; Max and Ultimate keep theirs in full.
- * The free plan cannot use the five newest at all (models.freeLocked). Both only apply inside the app.
+ * The free plan cannot use the five newest at all once plans are on sale (models.freeLocked). Both only apply inside the app.
  */
 const NEWEST_LIMITS = {
   pro: { fastMinutes: 18 * 60, liveMinutes: 3 * 60, linkScans: 150, deepScans: 30, fileScans: 30 }
@@ -262,7 +262,7 @@ function publicPlans() {
     newestModelLimits: NEWEST_LIMITS[id] ? { ...limits, ...NEWEST_LIMITS[id] } : null,
     // Where models run (the Windows app) this is the rule as it stands there: the free lock needs an older version that
     // stays put. Anywhere else it describes the app, whose published versions have long since met that.
-    modelRule: id === 'free' ? (!models.enabled() || models.freeLockApplies() ? { olderThan: models.NEWEST_PAID } : null)
+    modelRule: id === 'free' ? (models.onSale() && (!models.enabled() || models.freeLockApplies()) ? { olderThan: models.NEWEST_PAID } : null)
       : NEWEST_LIMITS[id] ? { limitedOn: models.NEWEST_LIMITED } : null }));
 }
 
