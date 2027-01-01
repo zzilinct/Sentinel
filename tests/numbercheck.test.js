@@ -315,7 +315,7 @@ test('number check: a call that showed the bank\'s own number is always hang up 
     assert.match(r.next, /number from your card/);
   }
   assert.equal(judge('', { how: 'bank', did: 'called' }).after, '', 'never told not to call the number on the card');
-    assert.match(answer(raw, { how: 'bank', did: 'gave' }, require('../web/assets/js/callcheck.js').judge).big, /Call your bank now/);
+  assert.match(answer('', { how: 'bank', did: 'gave' }, require('../web/assets/js/callcheck.js').judge).big, /Call your bank now/);
   assert.equal(judge(num('+44', '7911', '123456'), { how: 'call' }).big, 'Cannot tell from the number.', 'other answers stay as they were');
   assert.match(read('web/assets/js/numbercheck.js'), /\['bank', 'It called with my bank/, 'the page offers the choice');
 });
