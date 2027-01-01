@@ -226,7 +226,8 @@ public class Wheel : System.Windows.Forms.NativeWindow {
   static void Moved(bool last) {
     if (!watching) return;
     long now = System.Diagnostics.Stopwatch.GetTimestamp();
-    if (!last && now - lookedAt < System.Diagnostics.Stopwatch.Frequency / 30) { trail.Start(); return; }
+    // Always once more: the word of a movement can come before Windows has moved the pointer.
+    if (!last) { trail.Start(); if (now - lookedAt < System.Diagnostics.Stopwatch.Frequency / 30) return; }
     lookedAt = now;
     SW.PT p;
     if (!SW.GetPhysicalCursorPos(out p) || p.X == atX && p.Y == atY) return;

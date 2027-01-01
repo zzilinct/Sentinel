@@ -32,7 +32,11 @@ function testSwitch() {
       return;
     }
     for (const w of BrowserWindow.getAllWindows()) {
-      if (/\/overlay\.html/.test(w.webContents.getURL())) w.setIgnoreMouseEvents(true, what === 'hook' || hooked ? { forward: true } : {});
+      if (!/\/overlay\.html/.test(w.webContents.getURL())) continue;
+      if (what === 'tell') {   // where the reader says the pointer is
+        const send = w.webContents.send.bind(w.webContents);
+        w.webContents.send = (channel, p) => { if (channel === 'overlay:pointer') fsx.appendFileSync(trace, `# pointer ${JSON.stringify(p)} over ${JSON.stringify(w.getBounds())}\n`); return send(channel, p); };
+      } else w.setIgnoreMouseEvents(true, what === 'hook' || hooked ? { forward: true } : {});
     }
     fsx.appendFileSync(trace, `# did ${line}\n`);
   }, 100);

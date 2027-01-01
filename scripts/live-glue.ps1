@@ -342,6 +342,7 @@ if ($Mode -eq 'hold') {
   function PointAt($px, $py) {
     if ($zoom -eq 1) { [K]::SetCursorPos($px, $py) | Out-Null; [K]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); return }
     [K]::mouse_event(0x8001, [int](($px + 1) * $zoom * 65535 / $wide[0]), [int]($py * $zoom * 65535 / $wide[1]), 0, [UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 100; Say "pointer sent to $(($px + 1) * $zoom),$($py * $zoom); this script sees it at $([System.Windows.Forms.Cursor]::Position)" | Out-Null
   }
   $wide = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height
   function Tip($b, $when) {
@@ -387,7 +388,7 @@ if ($Mode -eq 'hold') {
     Do-It 'asis'; Start-Sleep 1
     Tip $b 'afterwards'
     if ($b -eq 'msedge') {
-      try { Add-Type ([regex]::Match((Get-Content -Raw (Join-Path $PSScriptRoot 'desktop-e2e-lib.ps1')), '(?s)@"\r?\n(.*?class Qa .*?)\r?\n"@').Groups[1].Value) -ErrorAction Stop; Say "scaling 125%: $([Qa]::SetScale(125)), now $([Qa]::Scale())" | Out-Null; $script:zoom = 1.25; Get-Process msedge, Sentinel -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 3; Start-Process $exe -ArgumentList '--hidden'; Start-Sleep 45; Start-Process msedge -ArgumentList '--no-first-run', '--start-maximized', '--hide-crash-restore-bubble', 'http://127.0.0.1:47900/mail/glue.html?scams=1'; Start-Sleep 12; [K]::Tap(0x11); Start-Sleep 10; Tip $b 'at 125%' } catch { Say "no scaling on this runner: $($_.Exception.Message)" | Out-Null }
+      try { Add-Type ([regex]::Match((Get-Content -Raw (Join-Path $PSScriptRoot 'desktop-e2e-lib.ps1')), '(?s)@"\r?\n(.*?class Qa .*?)\r?\n"@').Groups[1].Value) -ErrorAction Stop; Say "scaling 125%: $([Qa]::SetScale(125)), now $([Qa]::Scale())" | Out-Null; $script:zoom = 1.25; Get-Process msedge, Sentinel -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 3; Start-Process $exe -ArgumentList '--hidden'; Start-Sleep 45; Start-Process msedge -ArgumentList '--no-first-run', '--start-maximized', '--hide-crash-restore-bubble', 'http://127.0.0.1:47900/mail/glue.html?scams=1'; Start-Sleep 12; [K]::Tap(0x11); Start-Sleep 10; Do-It 'tell'; Start-Sleep 1; Tip $b 'at 125%'; Do-It 'hook'; Start-Sleep 1; Tip $b 'at 125%, with the old hook' } catch { Say "no scaling on this runner: $($_.Exception.Message)" | Out-Null }
     }
     Get-Process $b -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
   }

@@ -1265,8 +1265,10 @@ test('the reader says where the pointer is: once for each place, once when it le
     'at rest'; $move.Invoke($null, @($true))
     [Wheel]::Area($p.X + 1, $p.Y - 5, 10, 10); Stir 'left it'
     Stir 'still outside'
-    [Wheel]::Area($p.X - 5, $p.Y - 5, 10, 10); [Wheel]::Area(0, 0, 0, 0); Stir 'no page again'`).map((l) => l.replace(/\[-?\d+,-?\d+\]/, '[x,y]'));
-  assert.deepEqual(out, ['no page', 'over it', '{"mouse":[x,y]}', 'at rest', 'left it', '{"mouse":null}', 'still outside', 'no page again']);
+    [Wheel]::Area($p.X - 5, $p.Y - 5, 10, 10); [Wheel]::Area(0, 0, 0, 0); Stir 'no page again'
+    $t = New-Object System.Windows.Forms.Timer; [Wheel].GetField('trail', $f).SetValue($null, $t); [Wheel].GetField('lookedAt', $f).SetValue($null, [long]0)
+    [Wheel]::Area($p.X + 1, $p.Y - 5, 10, 10); $move.Invoke($null, @($false)); "looks again: $($t.Enabled)"`).map((l) => l.replace(/\[-?\d+,-?\d+\]/, '[x,y]'));
+  assert.deepEqual(out, ['no page', 'over it', '{"mouse":[x,y]}', 'at rest', 'left it', '{"mouse":null}', 'still outside', 'no page again', 'looks again: True'], 'a lone movement too is looked at once more');
 });
 
 test('a read at rest puts the count right, one in mid scroll does not, and nothing of a page or window place stays for the next', WINDOWS, () => {
