@@ -70,7 +70,7 @@ function facts(m) {
   const d = (m.address.split('@')[1] || '').toLowerCase(), sp = d && U.analyze(`https://${d}`), sSite = sp ? sp.registrable : '', x = m.x || {}, f = {};
   f.date = x.date ? Date.parse(x.date.replace(/\(.*\)/, '')) || null : null;
   const toSite = siteOf(addressIn(x.to));
-  f.senderKind = !d ? 'none' : FREE(d) ? 'free mailbox' : toSite && toSite === sSite ? "reader's own domain" : known(sp) ? 'known' : 'stranger';
+  f.senderKind = !sp ? 'none' : FREE(d) ? 'free mailbox' : toSite && toSite === sSite ? "reader's own domain" : known(sp) ? 'known' : 'stranger';
   f.senderSite = f.senderKind === 'stranger' ? sSite : '';
   const urls = [...m.links.map((l) => l.href), ...(m.body.match(/https?:\/\/[^\s<>"')\]]+/g) || [])];
   const ps = [...new Set(urls)].slice(0, 80).map((u) => ({ u, p: U.analyze(U.unwrapLink ? (U.unwrapLink(u) || {}).url || u : u) })).filter((a) => a.p && !a.p.isIp);
