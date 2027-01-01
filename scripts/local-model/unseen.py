@@ -2,7 +2,7 @@
 unwanted  untroubled.org's spam trap, November and December 2026 ("Permission is hereby granted to use this archive without restriction");
           gfreedman/gmail-spam-detector tests (MIT): what one person's Gmail let through or caught. Spam and scam not told apart.
 honest    the same project's ham_examples (MIT); S. Kalantari, mail of Belgian sites to accounts opened for a study (CC BY 4.0, doi
-          10.5281/zenodo.10245873), never used before; colimail's test messages (Apache-2.0), all invented, kept apart.
+          10.5281/zenodo.10245873), never used before, nearly all Dutch or French; colimail's test messages (Apache-2.0), all invented, kept apart.
 Spanish   SpaPhish (CC BY 4.0, doi 10.17632/hz2d6gz7pc.5): only its columns and counts are read here, to see what it can measure."""
 import collections, csv, hashlib, json, os, re, subprocess, sys, urllib.request
 root, target = sys.argv[1:3]
@@ -37,7 +37,7 @@ for name, files in sets.items():
         except Exception: drop['unreadable'] += 1; continue
         a = parseaddr(r['from'])[1].lower()
         if '@' not in a: drop['no sender'] += 1; continue
-        if name != 'invented honest' and not english(r['subject'] + ' ' + r['body']): drop['not English'] += 1; continue
+        if name not in ('invented honest', 'belgian honest') and not english(r['subject'] + ' ' + r['body']): drop['not English'] += 1; continue
         rich = '\n'.join((q.get_payload(decode=True) or b'').decode('utf-8', 'replace') for q in m.walk() if q.get_content_type() == 'text/html' and not q.get_filename())
         rows.append({'set': name, 'file': hashlib.sha256(raw).hexdigest()[:16], 'site': site(a.split('@')[-1]), **r, 'english': english(r['subject'] + ' ' + r['body']), 'x': extra(m, rich, '')})
     rows.sort(key=lambda r: r['file']); most, each = LIMIT[name]; kept = []
