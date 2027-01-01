@@ -2404,6 +2404,7 @@ app.whenReady().then(() => {
 
   appLog(`starting Sentinel ${app.getVersion()}${startHidden ? ' (hidden)' : ''}`);
   cpuProfileOnRequest();
+  if (process.env.SENTINEL_OVERLAY_TRACE) require('./stallwatch').start(process.env.SENTINEL_OVERLAY_TRACE);
   store.init(app.getPath('userData'), safeStorage);
   // Before any window: the first one is drawn in the chosen look.
   step('look', () => applyLook(look()));
