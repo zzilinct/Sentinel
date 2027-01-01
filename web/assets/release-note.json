@@ -22,7 +22,8 @@
     {
       "title": "Websites",
       "items": [
-        "Two new signs for scam sites that are on no list yet: names made in bulk, and in delicate scanning very new sites that cannot receive email and came through a seller many scam sites use. By rules alone, with every list left out, fast scanning marked 192 of 1,280 such sites, up from 74. Fake shops are still mostly missed that way."
+        "Two new signs for scam sites that are on no list yet: names made in bulk, and in delicate scanning very new sites that cannot receive email and came through a seller many scam sites use. By rules alone, with every list left out, fast scanning marked 192 of 1,280 such sites, up from 74. Fake shops are still mostly missed that way.",
+        "A page is no longer marked only because it has the same words as a known scam page: scam pages copy honest ones."
       ]
     },
     {
@@ -39,6 +40,13 @@
         "Programs that start with Windows are checked for every user name, also names with letters such as é or ł.",
         "Sentinel asks about a remote-control program that starts minutes after a download with another name. It knows ten more of them.",
         "The ransomware card waits a moment for the full count of changed files while the program is already paused."
+      ]
+    },
+    {
+      "title": "Accounts and your data",
+      "items": [
+        "Changing your password signs out every device and ends older reset links.",
+        "Backup copies on your computer are deleted after 7 days, also when you open the app rarely."
       ]
     },
     {
