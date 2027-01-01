@@ -53,7 +53,8 @@ test('call check: every ask on its own says hang up, with a reason', () => {
     assert.equal(r.reason, a.reason);
     if (a.next) { assert.equal(r.next, a.next); continue; }
     assert.match(r.next, /use another phone or wait 10 minutes/);
-    assert.match(r.next, /never one they gave you/);
+    assert.match(r.next, /^Say "I will call back" and hang up/, 'words to end the call with');
+    assert.match(r.next, /number on your card, a bill or its own site/);
   }
 });
 
@@ -64,7 +65,7 @@ test('call check: the bank, police, tax office, a company or family calling out 
       assert.equal(r.verdict, 'callback', id);
       assert.equal(r.big, 'Hang up and call back.');
       assert.ok(r.next.includes(WHO.find((w) => w.id === id).call), 'what to do next is for who they claim to be');
-      assert.match(r.next, /keep the line open: use another phone or wait 10 minutes/);
+      assert.match(r.next, /and hang up\. Then use another phone or wait 10 minutes/);
     }
   }
   assert.equal(judge({ who: 'microsoft' }).verdict, 'hangup', 'tech companies do not call at all');
@@ -92,6 +93,15 @@ test('call check: a number from a message reaches whoever sent the message', () 
     assert.match(r.reason, /came from the message/);
   }
   assert.equal(judge({ rang: 'link', asks: ['card'] }).verdict, 'hangup');
+});
+
+test('call check: a number found online is never called the safer way, whoever they say they are', () => {
+  for (const who of [undefined, ...WHO.map((w) => w.id)]) {
+    const r = judge({ rang: 'online', who });
+    assert.equal(r.verdict, 'callback', who);
+    assert.doesNotMatch(r.reason, /safer/);
+  }
+  for (const a of ASKS) assert.equal(judge({ rang: 'online', asks: [a.id] }).verdict, 'hangup', a.id);
 });
 
 test('call check: the bank asking for a code gets the sharper reason, and the card number to call', () => {
@@ -122,7 +132,7 @@ test('call check: calm house style, no em dashes, and words short enough to stay
 // person on it would tick. The pass rule, written before anything was counted: the answer is the action officials give
 // ("hang up" when a named sign is there, "hang up and call back" when it is only a claim), its reason names this very
 // trick, and what to do next leads to the place officials name. All three, or the scenario fails.
-const CARD = /number on the back of your card/, FOUND = /number you find yourself/, FAMILY = /number you already have/, BILL = /number on your bill/;
+const CARD = /number on the back of your card/, FOUND = /number on your card, a bill or its own site/, FAMILY = /number you already have/, BILL = /number on your bill/;
 const SCAMS = [
   ['the bank says the account is under attack: move the money to a new one', { who: 'bank', asks: ['safeaccount'] }, 'hangup', /never asks you to move money/, CARD],
   ['the bank wants the code it just sent, to stop a payment', { who: 'bank', asks: ['code'] }, 'hangup', /never asks for a code/, CARD],
@@ -146,6 +156,9 @@ const SCAMS = [
   ['a shop refunded too much through the screen and wants it back', { who: 'company', asks: ['refund'] }, 'hangup', /your own money/, BILL],
   ['a shop asks about an order you never made', { rang: 'them', who: 'company' }, 'callback', /fake its number/, BILL],
   ['the power goes off today unless you pay', { who: 'company', asks: ['arrest'] }, 'hangup', /cut you off the same day/, BILL],
+  ['tech support was found in a search ad', { rang: 'online', who: 'microsoft' }, 'callback', /pay for ads/, /Do not install/],
+  ['the bank\'s number came from a search', { rang: 'online', who: 'bank' }, 'callback', /may have reached them/, CARD],
+  ['the bank says what to tell the cashier', { who: 'bank', asks: ['story'] }, 'hangup', /asks you to lie/, /Tell the staff/],
   ['an energy firm wants paying on this call', { who: 'company', asks: ['pay'] }, 'hangup', /before you can check/, BILL],
   ['a phone company wants a code dialled', { who: 'company', asks: ['divert'] }, 'hangup', /calls sent to them/, /turn off call forwarding/],
   ['an interviewer wants another call joined in', { asks: ['divert'] }, 'hangup', /listen in/, /turn off call forwarding/],

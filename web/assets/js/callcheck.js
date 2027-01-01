@@ -28,27 +28,29 @@
 (() => {
   'use strict';
 
-  // Who started the call. Only a number the person chose themselves says anything good about the call.
+  // Who started the call. Only a number off the person's own card or letter says anything good about the call: one
+  // found in a search can be a scammer's ad, and whoever placed the call has their guard down. [5]
   const RANG = [
     { id: 'them', label: 'They called me' },
     { id: 'text', label: 'They called after an odd text' },
-    { id: 'link', label: 'I called a number from a text, ad or pop-up' },
+    { id: 'link', label: 'I called a number from a message or pop-up' },
+    { id: 'online', label: 'I called a number I found online' },
     { id: 'self', label: 'I called the number on my card or letter' }
   ];
 
   // Who the caller says they are. `doubt` is why a call out of the blue from them is itself the warning. `call` is
   // who to call back, once it is safe to: a scammer can keep a landline connected after you put the phone down. Another
   // phone, or else ten minutes, is the Canadian Anti-Fraud Centre's advice [7]; 159 is the UK banks' own line [9].
-  const callBack = (who) => `Hang up. They can keep the line open: use another phone or wait 10 minutes. Then ${who}.`;
+  const callBack = (who) => `Say "I will call back" and hang up. Then use another phone or wait 10 minutes, and ${who}.`;
   const WHO = [
     { id: 'bank', label: 'Your bank', doubt: 'Anyone can say they are your bank, and fake its name and number.', call: 'call the number on the back of your card (in the UK: 159)' },
     { id: 'police', label: 'The police', doubt: 'Anyone can say they are the police, and a real officer lets you check.', call: 'call your local police on their non-emergency number' },
     { id: 'tax', label: 'Tax or government', doubt: 'Anyone can say they are from the government, and a real office lets you check.', call: 'call the number on its website or a letter' },
-    { id: 'microsoft', label: 'Tech support', next: 'Hang up. Do not install anything they ask for, and do not call a number they gave you.' },
+    { id: 'microsoft', label: 'Tech support', next: 'Say "No, thank you" and hang up. Do not install anything they ask for, and do not call a number they gave you.' },
     { id: 'family', label: 'Family', doubt: 'A voice and a number can both be copied.', call: 'call the number you already have, or ask another relative' },
     { id: 'company', label: 'A shop or energy firm', doubt: 'Anyone can name a company you use, and fake its number.', call: 'open its own app or site, or call the number on your bill' },
     { id: 'clinic', label: 'Doctor or clinic', ordinary: 'A clinic may call about a visit or a result. It never needs a code or a payment on the spot.', calm: 'Not sure? Hang up and call the clinic on the number you already have.' },
-    { id: 'delivery', label: 'Delivery', ordinary: 'A real driver may call about a door or a time. A driver never needs a code or a payment.', next: 'Hang up, then check your parcel on the company\'s own site or app.', calm: 'Check your parcel on the company\'s own site or app, not through a link they send.' },
+    { id: 'delivery', label: 'Delivery', ordinary: 'A real driver may call about a door or a time. A driver never needs a code or a payment.', next: 'Say "I will check it myself" and hang up. Then look up your parcel on the company\'s own site or app.', calm: 'Check your parcel on the company\'s own site or app, not through a link they send.' },
     { id: 'other', label: 'Someone else' }
   ];
 
@@ -60,16 +62,17 @@
     { id: 'code', label: 'A code from a text', reason: 'They want the code sent to your phone. That code is the key to your account, and nobody real ever asks for it.', happened: 'code' }, // [7] [9]
     { id: 'pin', label: 'PIN or password', reason: 'They want your PIN or password. Nobody real ever needs it, not even your bank.', happened: 'password' }, // [9] [11]
     { id: 'safeaccount', label: 'Move money to safety', reason: 'They want your money moved to a "safe account". There is no such thing: that account is theirs.', happened: 'bank' }, // [3] [7] [11]
-    { id: 'handover', label: 'Hand over cash or cards', reason: 'They want your cash, card or gold handed over. No bank or police force sends anyone to collect it.', next: 'Hang up. Keep everything, and do not open the door. In danger? Call the emergency number.', happened: 'bank' }, // [7] [10]
+    { id: 'handover', label: 'Cash, gold or your card', reason: 'They want your cash, card or gold handed over. No bank or police force sends anyone to collect it.', next: 'Say "No" and hang up. Keep everything, and do not open the door. In danger? Call the emergency number.', happened: 'bank' }, // [7] [10]
     { id: 'giftcards', label: 'Gift cards', reason: 'They want to be paid in gift cards. No bank, company or office takes gift cards as payment.', happened: 'giftcard' }, // [1] [5]
     { id: 'crypto', label: 'Crypto or Bitcoin', reason: 'They want crypto. Once it is sent it is very hard to get back, which is why scammers ask for it.', happened: 'crypto' }, // [1] [5]
-    { id: 'refund', label: 'Pay back a refund', reason: 'A refund that "went wrong" is a known trick: the extra money was never sent, it is your own money moved around.', happened: 'bank' }, // [4]
-    { id: 'divert', label: 'Dial a code, join calls', reason: 'They want your calls sent to them, or to listen in when your bank reads out a code.', next: 'Hang up. Already dialled it? Ask your phone company to turn off call forwarding.', happened: 'code', yours: true }, // [13]; call forwarding: banks' own warnings only
+    { id: 'refund', label: 'Pay back a refund', reason: 'A refund that "went wrong" is a known trick. No extra money was sent: it is your own money moved around.', happened: 'bank' }, // [4]
+    { id: 'divert', label: 'Dial a code, join calls', reason: 'They want your calls sent to them, or to listen in when your bank reads out a code.', next: 'Say "No" and hang up. Already dialled it? Ask your phone company to turn off call forwarding.', happened: 'code', yours: true }, // [13]; call forwarding: banks' own warnings only
     { id: 'fee', label: 'Pay first, get it later', reason: 'They want money before you get a prize, loan, job or refund. If you must pay to get it, it is not real.', happened: 'bank', yours: true }, // [1]
-    { id: 'card', label: 'Card or bank details', reason: 'They want your card or bank details. Give those only on a call you started, to a number you found.', happened: 'card', yours: true }, // [1] [9]
+    { id: 'card', label: 'Card or bank details', reason: 'They want your card or bank details. Give those only on a call you started, to the number on your card or bill.', happened: 'card', yours: true }, // [1] [9]
     { id: 'idnumber', label: 'Your ID number', reason: 'They want your ID number, which lets someone borrow in your name. Give it only on a call you started.', happened: 'identity', yours: true }, // [1]
     { id: 'arrest', label: 'Arrest, fine or cut-off', reason: 'They are threatening you. Real police, offices and companies do not call to threaten you into paying.' }, // [1] [5]
     { id: 'pay', label: 'Pay right now', reason: 'They want money before you can check. Anyone real gives you time, and lets you choose how to pay.', happened: 'bank', yours: true }, // [1] [5]
+    { id: 'story', label: 'What to tell the bank', reason: 'They told you what to say to your bank. Nobody real asks you to lie to it, or to hide why you need the money.', next: 'Say "No" and hang up. At the bank already? Tell the staff that someone called you and what they asked for.' }, // [10]
     { id: 'secret', label: 'Keep it secret', reason: 'They told you to keep it secret. Only scammers need you not to ask anyone.' }, // [7] [10]
     { id: 'hurry', label: 'Hurry, stay on the line', reason: 'They are rushing you and keeping you on the line, so you cannot check. A real caller will let you call back.', yours: true } // [1] [9]
   ];
@@ -91,7 +94,7 @@
     crypto: { big: 'Contact the exchange now.', reason: 'Hang up. Tell the exchange, or the company whose machine you used, that it was fraud. Ask them to reverse it.', next: 'Send no more, even to someone who says they can get it back.' }
   };
   const BANK_SECRET = { big: 'Call your bank now.', reason: `${ON_CARD}, and say they have your code or password.`, next: 'Then change that password in the real app, and anywhere else you use the same one.' };
-  const NEXT = callBack('call a number you find yourself, never one they gave you');
+  const NEXT = callBack('call the number on your card, a bill or its own site');
 
   // Said with who they claim to be, some asks have a sharper reason. Bank and police [7] [9] [10] [11], tax [12], a
   // company [5], family [6] [8], tech support [4].
@@ -104,7 +107,7 @@
     'handover:bank': 'Your bank never sends anyone for your card, cash or PIN. Whoever comes to the door is part of the scam.',
     'handover:police': 'The police never ask you to take out cash or buy gold, or send anyone to collect it.',
     'handover:family': 'No court or lawyer sends someone to your home for bail money. Scammers do.',
-    'refund:bank': 'Your bank never asks you to send a refund back. The extra money was never sent: it is your own, moved around.',
+    'refund:bank': 'Your bank never asks for a refund back. No extra money was sent: it is your own, moved around.',
     'arrest:tax': 'A real tax office writes to you first and never threatens arrest on the phone.',
     'arrest:company': 'A real company does not call to cut you off the same day unless you pay. Scammers do.',
     'idnumber:tax': 'No government office calls you out of the blue for your ID number. Scammers do.',
@@ -147,13 +150,14 @@
     // A pop-up or message about the computer: no real warning has a phone number in it. [4]
     if (rang === 'link' && who === 'microsoft') return { verdict: 'hangup', big: HANG_UP, reason: 'A real security warning never shows a phone number to call. You reached whoever made it.', next, happened };
     if (rang === 'link') return { verdict: 'callback', big: CALL_BACK, reason: 'That number came from the message, so it may reach whoever sent it.', next, happened };
+    if (rang === 'online') return { verdict: 'callback', big: CALL_BACK, reason: 'Scammers pay for ads and put up pages with their own number. You placed the call, but it may have reached them.', next, happened };
     // Microsoft does not call people about their computer, whatever else is said.
     if (who === 'microsoft') return { verdict: 'hangup', big: HANG_UP, reason: 'Microsoft and other tech companies never call you out of the blue about your computer.', next, happened };
     // Many scams start with a text, then a call that seems to fit it. [11] [14]
     if (rang === 'text') return { verdict: 'callback', big: CALL_BACK, reason: 'Scammers often send a text first and then call about it. The call does not prove the text, or the caller.', next, happened };
     if (w && w.doubt) return { verdict: 'callback', big: CALL_BACK, reason: `A call you did not expect proves nothing. ${w.doubt}`, next, happened };
     if (w && w.ordinary) return { verdict: 'hold', big: HOLD, reason: w.ordinary, next: w.calm, happened };
-    if (rang || w) return { verdict: 'hold', big: HOLD, reason: 'You cannot see who is really calling. Tick what you hear and this answer changes.', next: 'You are allowed to hang up and call back on a number you find. A real caller will not mind.', happened };
+    if (rang || w) return { verdict: 'hold', big: HOLD, reason: 'You cannot see who is really calling. Tick what you hear and this answer changes.', next: 'You are allowed to hang up and call the number on your card or a bill. A real caller will not mind.', happened };
     return { verdict: 'hold', big: HOLD, reason: 'Anyone can fake a name or a number on a call. Tick what you hear and this answer changes.', next: 'You are allowed to hang up. A real caller will not mind.', happened };
   }
 
