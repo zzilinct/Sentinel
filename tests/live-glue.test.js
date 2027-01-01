@@ -870,6 +870,20 @@ test('the search box of a bar that ends higher up covers no result, whatever the
     '340 box True', '340 header True', '340 menu True', '340 tab True', '340 apps True'], 'a link of the misplaced header covers nothing, a menu hung from it does');
 });
 
+test('a box the link stands deep inside covers nothing, a panel as large and the dimmed page do', WINDOWS, () => {
+  const covered = fn('Covered').replace('$A::FromPoint(', '(FromPoint ').replace(/\[System\.Windows\.Automation\.Automation\]::Compare\(([^)]*)\)/g, '(@($1) -join "," | ForEach-Object { $z = $_ -split ","; $z[0] -eq $z[1] })').replace(/\[Glide\]::Top/g, '-1');
+  const out = reader(`
+    Add-Type -AssemblyName WindowsBase, UIAutomationClient, UIAutomationTypes
+    function Thing($name, $kind, $x, $y, $w, $h) { $o = New-Object PSObject -Property @{ Name = $name; Current = (New-Object PSObject -Property @{ BoundingRectangle = (New-Object System.Windows.Rect $x, $y, $w, $h); ProcessId = 7; ClassName = ''; ControlType = @{ ProgrammaticName = "ControlType.$kind" } }) }; $o | Add-Member -Force ScriptMethod ToString { $this.Name }; $o }
+    $fp = 7; $r = New-Object System.Windows.Rect 4, 80, 1016, 636; $link = Thing 'n0' 'Hyperlink' 707 311 276 122
+    $box = Thing 'n17' 'Group' 88 258 898 384; $page = Thing 'n22' 'Document' 4 80 1016 636; $panel = Thing 'panel' 'Group' 88 258 898 384; $strip = Thing 'n17' 'Group' 88 258 898 100
+    $walker = New-Object PSObject; $walker | Add-Member ScriptMethod GetParent { param($e) if ("$e" -match '^n(\\d+)$' -and [int]$Matches[1] -lt 30) { "n$(1 + $Matches[1])" } }
+    function FromPoint($p) { $script:over }
+    ${covered}
+    foreach ($over in $link, $box, $panel, $page, $strip) { "$over $(Covered $link $link.Current.BoundingRectangle)" }`);
+  assert.deepEqual(out, ['n0 False', 'n17 False', 'panel True', 'n22 True', 'n17 True']);
+});
+
 test('results: only links in view, or in the results\' column up to one screen away, are asked for their address and words', WINDOWS, () => {
   const from = script.indexOf('    $list = New-Object System.Collections.ArrayList\n    # While the page moves, what lies over');
   const loops = script.slice(from, script.indexOf('    $sw.Stop(); $readMs', from));

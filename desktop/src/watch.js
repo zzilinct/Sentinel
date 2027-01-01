@@ -950,8 +950,12 @@ function Covered($el, $b) {
     $p = $hit
     for ($i = 0; $p -and $i -lt 6; $i++) { if ([System.Windows.Automation.Automation]::Compare($p, $el)) { return $false }; $p = $walker.GetParent($p) }
     # One of the link's own containers (the point fell in a gap inside it)?
+    # Google's answer box stands 17 steps above the links in it: given up after 12, it covered the cards beside its text at one
+    # read and not at the next, the list never stayed the same for 10 s and the reader never went quiet (run 53088391384).
+    # So far up only for something the whole link lies in, and never for the page itself (a dimmed page answers with that).
+    $up = if ($hr.X -le $b.X + 2 -and $hr.Y -le $b.Y + 2 -and $hr.Right -ge $b.Right - 2 -and $hr.Bottom -ge $b.Bottom - 2 -and $hit.Current.ControlType.ProgrammaticName -ne 'ControlType.Document') { 40 } else { 12 }
     $p = $walker.GetParent($el)
-    for ($i = 0; $p -and $i -lt 12; $i++) { if ([System.Windows.Automation.Automation]::Compare($p, $hit)) { return $false }; $p = $walker.GetParent($p) }
+    for ($i = 0; $p -and $i -lt $up; $i++) { if ([System.Windows.Automation.Automation]::Compare($p, $hit)) { return $false }; $p = $walker.GetParent($p) }
     # Something else is there. What it is (its kind and box, never its words) goes along for the end-to-end review.
     $script:coverHit = "$($hit.Current.ControlType.ProgrammaticName) $($hit.Current.ClassName) $([int]$hr.X),$([int]$hr.Y),$([int]$hr.Width)x$([int]$hr.Height)"
     return $true
