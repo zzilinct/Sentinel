@@ -473,3 +473,20 @@ test('the settings came late: signing out lasts, signing in and the watchers ask
   assert.equal(menu.some((m) => m.label === 'Restart Sentinel'), false);
   assert.match(main(), /notify\('Please restart Sentinel', [^\n]+, restartApp\);/);
 });
+
+test('Restart Sentinel with an update waiting: the installer restarts it, and the old version is not started beside it', async () => {
+  const run = async (status, answer) => {
+    const did = [];
+    const { restartApp } = piece('function restartApp() {', '\n\nfunction refreshTray', {
+      app: { relaunch: () => did.push('relaunch'), quit: () => did.push('quit') }, quitting: false,
+      updater: { status: () => ({ status }), install: async (o = {}) => { did.push(o.relaunch === false ? 'install only' : 'install and restart'); return answer; } } }, 'restartApp');
+    restartApp();
+    await new Promise((r) => setImmediate(r));
+    return did;
+  };
+  assert.deepEqual(await run('ready', { ok: true }), ['install and restart']);
+  assert.deepEqual(await run('ready', { ok: false, busy: true }), ['install and restart'], 'an installer that runs already is not joined by the old version');
+  assert.deepEqual(await run('ready', { ok: false, error: 'changed' }), ['install and restart', 'relaunch', 'quit'], 'nothing to install after all: a plain restart');
+  assert.deepEqual(await run('downloading'), ['relaunch', 'quit']);
+  assert.match(fs.readFileSync(path.join(__dirname, '../desktop/src/updater.js'), 'utf8'), /return \{ ok: false, busy: installing, error: 'No update is ready' \};/);
+});
