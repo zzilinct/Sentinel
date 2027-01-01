@@ -157,6 +157,11 @@ async function check(full, stat) {
  */
 let workerBroken = false;
 function analyze(file, name, known, whole = false) {
+  // Should reading the middle fail or take too long, the answer from the two ends still stands.
+  if (whole) return analyze1(file, name, known, true).catch(() => analyze1(file, name, known, false));
+  return analyze1(file, name, known, false);
+}
+function analyze1(file, name, known, whole) {
   if (!workerBroken) {
     return new Promise((resolve, reject) => {
       let worker;
@@ -165,7 +170,7 @@ function analyze(file, name, known, whole = false) {
       } catch (err) {
         workerBroken = true;
         log(`download scan worker could not start (${err.message}); scanning on the main thread`);
-        resolve(analyze(file, name, known, whole));
+        resolve(analyze1(file, name, known, whole));
         return;
       }
       const timer = setTimeout(() => { worker.terminate(); reject(Object.assign(new Error('the scan took too long'), { timedOut: true })); }, 60000);

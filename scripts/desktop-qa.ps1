@@ -80,6 +80,7 @@ $deep = $home2
 while ($deep.Length -lt 240) { $deep = Join-Path $deep 'Archive of family paperwork 2019 to 2026' }
 New-Item -ItemType Directory -Force "\\?\$deep" | Out-Null
 $rand = New-Object Random 7
+function FilmFile($path, $mb) { $b = New-Object byte[] ($mb * 1MB); $rand.NextBytes($b); [byte[]]$h = 0, 0, 0, 32, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32; $h.CopyTo($b, 0); [IO.File]::WriteAllBytes($path, $b) }   # begins as a film does
 function RandomFile($path, $mb) { $b = New-Object byte[] ($mb * 1MB); $rand.NextBytes($b); [IO.File]::WriteAllBytes($path, $b) }
 $cases = @(
   @{ id = 'spaces'; name = 'Tax return 2026 (final copy).txt'; make = { param($p) [IO.File]::WriteAllText($p, 'Income and expenses') }; want = '^No threats found' },
@@ -93,7 +94,7 @@ $cases = @(
   @{ id = 'exe-signed'; name = 'chrome.exe'; make = { param($p) Copy-Item "$env:ProgramFiles\Google\Chrome\Application\chrome.exe" $p }; want = '^No threats found' },
   @{ id = 'exe-windows'; name = 'whoami copy.exe'; make = { param($p) Copy-Item "$env:WINDIR\System32\whoami.exe" $p }; want = '^No threats found' },
   @{ id = 'video-24mb'; name = 'Birthday video.mp4'; make = { param($p) RandomFile $p 24 }; want = '^No threats found' },
-  @{ id = 'video-30mb'; name = 'Wedding video.mp4'; make = { param($p) RandomFile $p 30 }; want = '^No threats found\|.*only asked about files up to 25 MB' },
+  @{ id = 'video-30mb'; name = 'Wedding video.mp4'; make = { param($p) FilmFile $p 30 }; want = '^No threats found\|.*only asked about files up to 25 MB' },
   @{ id = 'locked'; name = 'Budget.xlsx'; make = { param($p) [IO.File]::WriteAllText($p, 'Rent,Food') }; lock = $true; want = '^Not checked\|.*another program' },
   @{ id = 'deleted'; name = 'Gone soon.txt'; make = { param($p) [IO.File]::WriteAllText($p, 'bye') }; gone = $true; want = '^Not checked\|.*moved' }
 )

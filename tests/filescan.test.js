@@ -97,6 +97,7 @@ test('an Office document called .msi is still read as one, and a VBA project in 
   assert.equal(f09(ole('installer', '', { parts }).all, 'setup.msi').points, 30);
   assert.equal(f09(ole('installer', 'Document_Open', { parts }).all, 'setup.msi').points, 55);
   assert.equal(f09(ole('installer', '_VBA_PROJECT Document_Open').all, 'setup.msi').points, 55);
+  assert.equal(f09(ole('installer', 'Macros/ Document_Open').all, 'setup.msi').points, 55);
 });
 
 /* ---------------------------------------------------------- a file too big to hold */

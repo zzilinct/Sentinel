@@ -36,8 +36,9 @@ async function realDownloads() {
   };
   await run(make('Tax return 2026.txt', 0, 'Income and expenses'));
   await run(make('Notepad copy.exe', 0, 'MZ inert test program'));
-  await run(make('ZoomInstallerFull.exe', 188, 'MZ inert test program'), { signedBy: async () => 'Zoom Video Communications, Inc.' });
+  await run(make('ZoomInstallerFull.exe', 188, 'PK\x03\x04 inert test data'), { signedBy: async () => 'Zoom Video Communications, Inc.' });
   await run(make(LONG, 900, 'video bytes'));
+  await run(make('Wedding film.mp4', 30, '\0\0\0 ftypmp42'), { systemScan: async () => 'large' });
   await run(make('Game patch.rar', 0, 'Rar!\x1a\x07\x00 test bytes'));
   await run(make('Holiday photos.zip', 0, 'PK\x05\x06'.padEnd(22, '\0')), { api: async () => { throw new Error('offline'); } });
   const gone = make('Budget.xlsx', 0, 'Rent,Food');
@@ -97,15 +98,16 @@ async function checkDownloads() {
     }
     const list = rows.rows;
     const row = (name) => list.find((r) => r.text.includes(name));
-    result('downloads: only files read to their end, with the list asked, are green', list.filter((r) => r.green).length === 2 && row('Tax return 2026').green && row('Notepad copy').green && !list.some((r) => /\bClear\b/.test(r.text)), list);
+    result('downloads: only files read to their end, with the list asked, are green', list.filter((r) => r.green).length === 3 && row('Wedding film').green && row('Tax return 2026').green && row('Notepad copy').green && !list.some((r) => /\bClear\b/.test(r.text)), list);
     result('downloads: a clean program is not handed the small print of a warning', /No threats found/.test(row('Notepad copy').text) && !/publishers/.test(row('Notepad copy').text), row('Notepad copy').text);
     result('downloads: an archive that cannot be opened says so, and is not green', /could not see what is inside/.test(row('Game patch').text) && row('Game patch').pill === 'Partly checked', row('Game patch').text);
     result('downloads: flagged first, then not checked, then partly checked', /Quarantine/.test(list[0].text) && list[1].pill === 'Not checked' && list[2].pill === 'Partly checked' && list[list.length - 1].green, list.map((r) => r.pill || r.text.slice(0, 30)));
     result('downloads: a big file says what was read, and who signed it', /Signed by Zoom Video Communications.*not the middle/.test(row('ZoomInstaller').text) && row('ZoomInstaller').pill === 'Partly checked' && /not the middle/.test(row('Family holiday').text), [row('ZoomInstaller').text, row('Family holiday').text]);
+    result('downloads: a clean large file says that Windows was not asked', /No threats found\. Windows' own virus check is only asked/.test(row('Wedding film').text), row('Wedding film').text);
     result('downloads: a file read but not compared with the list is not called clean', /could not reach its list/.test(row('Holiday photos').text) && !/No threats found/.test(row('Holiday photos').text), row('Holiday photos').text);
     result('downloads: a file not read says why', /moved/.test(row('Budget').text) && !/No threats found/.test(row('Budget').text), row('Budget').text);
     result('downloads: the strip shows how much was read', row('Tax return').lit === 50 && row('ZoomInstaller').lit > 4 && row('ZoomInstaller').lit < 10 && row('Family holiday').lit === 4 && row('Holiday photos').lit === 50 && row('Budget').lit === 0 && list.every((r) => r.hidden === 'true' && r.box > 50), list.map((r) => r.lit));
-    result('downloads: a warning never has a green strip beside it', !list[0].stripGreen && list.filter((r) => r.stripGreen).length === 2, list.map((r) => r.stripGreen));
+    result('downloads: a warning never has a green strip beside it', !list[0].stripGreen && list.filter((r) => r.stripGreen).length === 3, list.map((r) => r.stripGreen));
     result('downloads: nothing scrolls sideways', !wide.length, wide);
     result('downloads: no errors on the page', !errors.length, errors);
 

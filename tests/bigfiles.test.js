@@ -105,8 +105,64 @@ test('a large file that is deleted meanwhile is not read on', (t) => {
   let asked = 0;
   t.after(() => { fs.statSync = stat; });
   fs.statSync = (f, ...rest) => { if (f === file && ++asked === 2) fs.rmSync(file); return stat(f, ...rest); };
-  assert.throws(() => whole(file));
+  assert.equal(whole(file).part, true);
   assert.equal(asked, 2);
+});
+
+test('a sign found in the middle before the time was up, or before the file could not be read on, still counts', (t) => {
+  const file = made(t, 'setup.exe', 'MZ inert', [[9 * MB, STORES]], 60);
+  const now = Date.now;
+  let asked = 0;
+  t.after(() => { Date.now = now; });
+  Date.now = () => now() + (++asked > 3 ? 21000 : 0);   // the start, then once a piece
+  const late = whole(file);
+  Date.now = now;
+  assert.deepEqual([points(late).F07[0], late.part], ['fail', true]);
+  const read = fs.readSync;
+  t.after(() => { fs.readSync = read; });
+  fs.readSync = (fd, to, from, length, at) => { if (at > 20 * MB && at < 40 * MB) throw new Error('EIO'); return read(fd, to, from, length, at); };
+  const torn = whole(file);
+  fs.readSync = read;
+  assert.deepEqual([points(torn).F07[0], torn.part], ['fail', true]);
+});
+
+test('two words of one sign far apart on a line are found as before, in a small file and at the ends of a large one', (t) => {
+  const words = `\\Cookies ${'x'.repeat(1500)} chrome | wallet.dat | \\Default\\Login Data`;
+  const small = scanFile(Buffer.from(`MZ inert ${words}`), 'setup.exe', list);
+  assert.deepEqual(points(small).F07, ['fail', 70]);
+  const file = made(t, 'setup.exe', 'MZ inert', [[1000, words]]);
+  assert.deepEqual(points(whole(file)).F07, ['fail', 70]);
+  assert.deepEqual(points(scanPath(file, 'setup.exe', list)).F07, ['fail', 70]);
+});
+
+test('a large file of a kind the checks do not know stays read in part; a film, a picture or a text does not', (t) => {
+  const part = (name, head) => whole(made(t, name, head)).part === true;
+  for (const ext of ['vhd', 'vhdx', 'dmg', 'wim', 'tar.zst', 'lzh', 'img', 'dat']) assert.ok(part(`backup.${ext}`, '\x01\x02unknown'), ext);
+  // A disk image can begin with anything, also with what a film, a text or a program begins with.
+  for (const head of ['\0\0\0 ftypmp42', 'RIFF1234AVI ', 'x'.repeat(4096), 'MZ inert', '%PDF-1.7']) assert.ok(part('disk.vhd', head), head.slice(0, 12));
+  assert.ok(part('film.mp4', '\x01\x02unknown'), 'a film by its name alone');
+  assert.ok(part('notes', 'x'.repeat(4096)), 'a text without an ending');
+  for (const [name, head] of [['film.mp4', '\0\0\0 ftypmp42'], ['film.mkv', Buffer.from('1a45dfa3', 'hex')], ['song.mp3', 'ID3\x04'], ['photo.jpg', Buffer.from('ffd8ffe0', 'hex')], ['numbers.csv', 'a,b\n'.repeat(1024)]]) assert.ok(!part(name, head), name);
+});
+
+test('should the whole read fail, the answer from the two ends stands', async (t) => {
+  const file = made(t, 'setup.exe', 'MZ inert', [[1000, STORES]]);
+  const { Worker } = require('node:worker_threads');
+  const emit = Worker.prototype.emit;
+  t.after(() => { Worker.prototype.emit = emit; });
+  let first = true;
+  Worker.prototype.emit = function (name, m, ...rest) { if (name === 'message' && first) { first = false; return emit.call(this, name, { error: 'out of reach' }, ...rest); } return emit.call(this, name, m, ...rest); };
+  const report = await downloads.analyze(file, 'setup.exe', null, true);
+  assert.ok(report.part && points(report).F07[0] === 'fail');
+});
+
+test('the list of downloads says when Windows was not asked', () => {
+  const source = fs.readFileSync(path.join(__dirname, '..', 'web', 'assets', 'js', 'app', 'settings.js'), 'utf8').replace(/\r\n/g, '\n');
+  const row = new Function('esc', 'ICON', 'bytes', 'ago', `${/  function downloadRow\(d\) \{\n[^]*?\n  \}\n/.exec(source)[0]}; return downloadRow;`)(String, { file: '' }, String, String);
+  const clean = { id: '1', name: 'Setup.exe', size: 1, read: 1, badge: null, looked: 'all', label: 'No threats found' };
+  const large = downloads.summarize({ checks: [], evidence: {}, size: 40 * MB }, null, { system: 'large' });
+  assert.match(row({ ...clean, ...large }), /No threats found\. Windows' own virus check is only asked about files up to 25 MB/);
+  assert.doesNotMatch(row({ ...clean, reason: 'small print' }), /small print/);
 });
 
 test('memory stays flat however large the file is', (t) => {
