@@ -1974,7 +1974,7 @@ function keepAbove(handle) {
   if (readerReady) send(`above ${overlayHandle}`);
 }
 
-function status() { return { ...state, mode: currentMode() }; }
+function status() { return { ...state, mode: currentMode(), spent: state.spentUntil ? weekWords(state.spentUntil) : null }; }
 function currentMode() { return opts && opts.mode && opts.mode() === 'delicate' ? 'delicate' : 'fast'; }
 function log(text) { if (opts && opts.onLog) opts.onLog(text); }
 
@@ -1991,17 +1991,60 @@ function init(options) {
   restart();
 }
 
+/*
+ * The week's live time is used up. The reader goes on, because the sites on the lists already on this computer still
+ * bring their warning; every other page, and every mark on a link or a message, waits for the new week.
+ */
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+let weekTimer = null;
+/** What a person is told while it lasts: the same words in the notification, the tray, the island and the app. */
+function weekWords(until) {
+  const d = new Date(until);
+  const back = `${d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} at ${d.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}`;
+  return { until, back, title: `Live scanning is paused until ${d.toLocaleDateString('en-US', { weekday: 'long' })}`,
+    says: `This week's live scanning time is used up. Sites on Sentinel's lists of known dangers still bring a warning. Other pages and links are not checked until ${back}.` };
+}
+function outOfTime(until) {
+  const at = Number(until) > 0 ? Number(until) : Date.now() + 60 * 60 * 1000;
+  if (!child || state.spentUntil === at) return;   // an answer that came after scanning was stopped changes nothing
+  log(`this week's live time is used up: only known dangers are warned about until ${new Date(at).toISOString()}`);
+  state = { ...state, spentUntil: at };
+  clearTimeout(retryTimer);
+  clearTimeout(mailRetryTimer);
+  latestLinks = null;
+  if (opts.onMarks) opts.onMarks({ marks: [] });
+  // By the clock on the wall, looked at every minute: one long timer would be wrong after a sleep or a changed clock.
+  clearInterval(weekTimer);
+  weekTimer = setInterval(() => {
+    const now = Date.now();
+    if (now < state.spentUntil && now >= state.spentUntil - WEEK_MS) return;
+    timeAgain();
+    if (state.current && state.current.url && !sitePaused()) check(state.current).catch(() => {});
+  }, 60 * 1000);
+  if (weekTimer.unref) weekTimer.unref();
+  if (opts.onSpent) opts.onSpent(weekWords(at));
+  if (opts.onChange) opts.onChange(status());
+}
+function timeAgain() {
+  clearInterval(weekTimer);
+  state = { ...state, spentUntil: null };
+  log('there is live time again: pages and links are checked');
+  if (opts.onChange) opts.onChange(status());
+  send('reread');
+}
+
 let generation = 0;
 async function restart() {
   stop(null, true);
   // Two restarts can overlap (the tray and the app, or two clicks). Only the newest may start a reader,
   // or the older reader would be orphaned: never stopped, and still feeding this module.
   const mine = ++generation;
+  let me;
   if (!state.supported) return setState(false, 'Live scanning is available on Windows');
   if (!opts.enabled()) return setState(false, 'Live scanning is off');
   if (!opts.getToken()) return setState(false, 'Sign in to start live scanning');
   try {
-    const me = await opts.api('/api/v1/auth/me');
+    me = await opts.api('/api/v1/auth/me');
     if (mine !== generation) return;
     if (!me.plan.features.liveScanning && !me.plan.features.liveFast) return setState(false, 'Live scanning is not part of this plan');
   } catch (err) {
@@ -2013,6 +2056,8 @@ async function restart() {
   }
   if (mine !== generation) return;
   start();
+  const out = (m) => Boolean(m) && m.limit !== null && m.used >= m.limit;
+  if (me.week && me.usage && out(me.usage.fastMinutes) && out(me.usage.liveMinutes)) outOfTime(me.week.resetsAt);
 }
 
 /** The pay pause's title rules (shared/paywords.js), written into the reader as single-quoted PowerShell strings. */
@@ -2111,6 +2156,8 @@ function stop(reason, silent) {
   clearTimeout(retryTimer);
   clearTimeout(mailRetryTimer);
   clearTimeout(restartTimer);
+  clearInterval(weekTimer);
+  state.spentUntil = null;
   const old = child;
   child = null;
   readerReady = false;
@@ -2205,7 +2252,11 @@ async function check(page) {
   let host;
   try { host = new URL(page.url).hostname; } catch { return; }
   // A results page is the search engine's own; its links are what matter, and they are checked one by one.
-  if (page.search) { if (opts.onVerdict) opts.onVerdict({ page, badge: null, label: 'Search results' }); return; }
+  if (page.search) {
+    if (state.spentUntil) { if (opts.onUnchecked) opts.onUnchecked(status().spent); return; }
+    if (opts.onVerdict) opts.onVerdict({ page, badge: null, label: 'Search results' });
+    return;
+  }
 
   let verdict;
   let answer;
@@ -2217,15 +2268,22 @@ async function check(page) {
     const tz = remember || learn ? { tz: new Date().getTimezoneOffset() } : {};
     ({ verdict, ...answer } = await opts.api('/api/v1/live/visit', { url: page.url, private: page.private, mode: currentMode(), ...(page.checkout ? { checkout: true } : {}), ...(page.paykind ? { paykind: page.paykind } : {}), ...(remember ? { remember: true } : {}), ...(learn ? { learn: true } : {}), ...tz }));
     noteMode(answer);
+    if (state.spentUntil) timeAgain();
   } catch (err) {
-    log(`check failed${page.private ? '' : ` for ${host}`}: ${err.status || ''} ${err.code || err.message}`);
+    const spent = err.code === 'live_hours_exhausted';
+    if (spent) outOfTime(err.resetsAt);
+    else log(`check failed${page.private ? '' : ` for ${host}`}: ${err.status || ''} ${err.code || err.message}`);
     // Refused, not a hiccup: stop reading the browser altogether. A reader left running would keep asking, and the
     // gold mask would keep saying "scanning" while nothing is checked.
     if (err.status === 401) stop('Sign in to start live scanning');
     else if (err.status === 403) stop('Live scanning is not part of this plan');
-    else if (err.code === 'live_hours_exhausted') stop('Live hours for this week are used up');
-    if (opts.onUnchecked && state.current && state.current.at === page.at) opts.onUnchecked();
-    return;
+    // Out of time, the scanner still says when a site is on its lists: that warning goes on like any other.
+    if (!spent || !err.known) {
+      if (opts.onUnchecked && state.current && state.current.at === page.at) opts.onUnchecked(status().spent);
+      return;
+    }
+    verdict = err.known;
+    answer = {};
   }
   const badge = (verdict && verdict.overall && verdict.overall.badge) || null;
   const label = verdict && verdict.overall ? verdict.overall.label : 'Checked';
@@ -2526,6 +2584,7 @@ function stillNear(was, links, msg) {
 
 async function onLinks(msg) {
   if (sitePaused()) return;
+  if (state.spentUntil) return;
   const page = state.window ? { private: Boolean(state.window.private) } : { private: false };
   if (seenResults.for !== msg.for) seenResults = { for: msg.for, map: new Map() };
   const read = Array.isArray(msg.links) ? msg.links : [];
@@ -2640,8 +2699,11 @@ async function checkLinks(links, page, forUrl) {
     if (verdicts.size > 2000) { for (const k of [...verdicts.keys()].slice(0, 1000)) verdicts.delete(k); }
   } catch (err) {
     log(`results check failed: ${err.status || ''} ${err.code || err.message}`);
-    if (err.code === 'live_hours_exhausted') stop('Live hours for this week are used up');
-    else if (err.status !== 401 && err.status !== 403) {
+    if (err.code === 'live_hours_exhausted') {
+      outOfTime(err.resetsAt);
+      // A results page has no verdict of its own; a hovered link does not unsay the one its page has.
+      if (opts.onUnchecked && !String(forUrl).startsWith('hover:')) opts.onUnchecked(status().spent);
+    } else if (err.status !== 401 && err.status !== 403) {
       retryTimer = setTimeout(() => {
         if (child && latestLinks && latestLinks.for === forUrl) checkLinks(latestLinks.links.filter((l) => !l.ahead), page, forUrl).catch(() => {});
       }, RETRY_MS);
@@ -2694,6 +2756,7 @@ function hoverLink(h, pageUrl) {
 
 async function onHover(h) {
   if (sitePaused()) return;
+  if (state.spentUntil) return;
   const cur = state.current;
   if (!h) {
     if (latestLinks && latestLinks.hover) { latestLinks = { ...latestLinks, links: [], epoch: ++linkEpoch }; publishMarks(); }
@@ -2768,6 +2831,7 @@ function mailPositions(rows) {
 
 async function onMail(msg) {
   if (sitePaused()) return;
+  if (state.spentUntil) return;
   const run = generation;
   const forUrl = msg.for;
   const isPrivate = Boolean(state.window && state.window.private);

@@ -103,7 +103,9 @@ return guardSays;`)();
   assert.equal(tone({ downloads: { active: false } }), 'warn');
   assert.equal(tone({ defense: { supported: true, active: false } }), 'warn');
   assert.equal(tone({ live: off.live }), 'warn');
-  assert.equal(tone({ live: { supported: true, enabled: true, active: false, reason: 'Live hours for this week are used up' } }), 'warn', 'on, but not running, is not green');
+  assert.equal(tone({ live: { supported: true, enabled: true, active: false, reason: 'No browser found' } }), 'warn', 'on, but not running, is not green');
+  const paused = { supported: true, enabled: true, active: true, spent: { until: 1, title: 'Live scanning is paused until Monday', says: 'Known dangers still bring a warning.' } };
+  assert.equal(tone({ live: paused }), 'warn', 'used up on a paid plan is not green either');
   assert.deepEqual(says(off).slice(0, 2), ['off', 'You are not protected right now']);
   // Free, from the server's own plan: no download protection (downloads.js only compares), and minutes that run out.
   const plansFree = planFor({ plan: 'free' });
@@ -114,9 +116,10 @@ return guardSays;`)();
   const comparing = { active: true, compareOnly: true, noList: false };
   assert.equal(free({ downloads: comparing })[2], 'It checks the sites you open for 15 minutes a week, and watches new programs. It compares new downloads with a list of known harmful files. Download protection is not in this plan.');
   assert.deepEqual(free({ downloads: { ...comparing, noList: true } }), free({}), 'without a list, nothing is claimed');
-  const spent = ['warn', 'Sites are not being checked', "This week's 15 minutes of site checks are used. Sentinel is still watching new programs."];
+  const spent = ['warn', "This week's live scanning time is used up", "Only sites on Sentinel's lists of known dangers bring a warning until the new week starts. Sentinel is still watching new programs."];
   assert.deepEqual(free({}, 15).slice(0, 3), spent);
-  assert.deepEqual(free({ live: { supported: true, enabled: true, active: false, reason: 'Live hours for this week are used up' } }).slice(0, 3), spent);
+  assert.deepEqual(free({ live: paused }).slice(0, 3), ['warn', 'Live scanning is paused until Monday', 'Known dangers still bring a warning. Sentinel is still watching new programs.'], 'the words of the app itself');
+  assert.equal(free({ live: { supported: true, enabled: true, active: false, reason: 'No browser found' } }, 15)[1], 'Live scanning is not running', 'no warning is promised while nothing runs');
   for (const live of [on.live, off.live, { supported: true, enabled: true, active: false, reason: 'No browser found' }]) for (const defense of [on.defense, off.defense]) for (const downloads of [none, on.downloads]) for (const used of [0, 15]) {
     const [tone, head, body] = free({ live, defense, downloads }, used);
     assert.ok(tone !== 'ok' && !/You are protected/.test(head) && !/new downloads/.test(body) && !/Download protection (is|and .* are) off/.test(head), `${head}: ${body}`);

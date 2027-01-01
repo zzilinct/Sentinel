@@ -174,7 +174,7 @@ async function checkPeople() {
 
         /* ------------------------------------------ the Windows app's Overview */
         for (const [name, over] of [['on', {}], ['live-off', { live: { supported: true, enabled: false } }], ['all-off', { live: { supported: true, enabled: false }, downloads: { active: false }, defense: { supported: true, active: false } }],
-          ['used-up', { live: { supported: true, enabled: true, active: false, reason: 'Live hours for this week are used up' } }]]) {
+          ['used-up', { live: { supported: true, enabled: true, active: true, reason: null, spent: { until: 4102617600000, back: 'Monday, January 4 at 12:00 AM', title: 'Live scanning is paused until Monday', says: "This week's live scanning time is used up. Sites on Sentinel's lists of known dangers still bring a warning. Other pages and links are not checked until Monday, January 4 at 12:00 AM." } } }]]) {
           for (const plan of name === 'on' || name === 'used-up' ? ['free', 'max'] : ['max']) {
             await api('/billing/plan', { plan });
             // On Free the real app only compares new downloads with its list (desktop/src/downloads.js).
@@ -202,7 +202,7 @@ async function checkPeople() {
     const inView = (v) => v.heading >= 0 && v.firstStep !== null && v.firstStep <= v.screen && v.focus;
     result('people: on the Free plan the card says what Free gets: sites for 15 minutes a week, new programs, new downloads only compared, and never "You are protected"', seen.every((f) => {
       const [is, spent] = [f['guard on free'], f['guard used-up free']];
-      return /^Sentinel is on, within the Free plan$/.test(is.says) && /sites you open for 15 minutes a week, and watches new programs\. It compares new downloads with a list of known harmful files\. Download protection is not in this plan/.test(is.body) && /Sites are not being checked/.test(spent.says) && /15 minutes of site checks are used/.test(spent.body);
+      return /^Sentinel is on, within the Free plan$/.test(is.says) && /sites you open for 15 minutes a week, and watches new programs\. It compares new downloads with a list of known harmful files\. Download protection is not in this plan/.test(is.body) && /^Live scanning is paused until Monday$/.test(spent.says) && /known dangers still bring a warning\. Other pages and links are not checked until Monday/.test(spent.body);
     }), seen.map((f) => [at(f), f['guard on free'], f['guard used-up free']]));
     result('people: a bad text, file and link each show the verdict and the first thing to do without scrolling', seen.every((f) => inView(f['text in view']) && inView(f['file in view']) && inView(f['link in view'])), seen.map((f) => [at(f), f['text in view'], f['file in view'], f['link in view']]));
     result('people: a listed link names the list that has it, beside what was not checked', seen.every((f) => /Sentinel.s own threat list names this address/.test(f['link words']) && !/Threat lists name this address/.test(f['link words'])), seen.map((f) => f['link words'].slice(0, 600)));

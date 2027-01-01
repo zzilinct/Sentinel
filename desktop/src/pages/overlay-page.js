@@ -102,12 +102,12 @@
    * What the island knows about the page in front. All of it comes from the app as it happens (overlay:page,
    * overlay:verdict, overlay:marks), and it starts empty on every page: what is not known is not shown.
    */
-  var site = null;         // set on overlay:page: { host, private, search, paused, checking, label, badge, why, unchecked }
+  var site = null;         // set on overlay:page: { host, private, search, paused, checking, label, badge, why, unchecked, spent }
   var lockedNote = false;  // the parent lock refused a pause
   var seenLinks = new Map();   // this page's results and links, by their hashed key: what the last read said of each
   function newSite(p) {
     return { host: (p && p.host) || null, private: Boolean(p && p.private), search: Boolean(p && p.search), paused: Boolean(p && p.paused),
-      checking: Boolean(p && !p.search && !p.paused), label: '', badge: null, why: '', unchecked: false };
+      checking: Boolean(p && !p.search && !p.paused), label: '', badge: null, why: '', unchecked: false, spent: '' };
   }
   function linkCounts() {
     var c = { red: 0, orange: 0, yellow: 0, clear: 0, pending: 0 };
@@ -136,7 +136,7 @@
       if (c.clear) return { html: c.clear + (c.clear === 1 ? ' link checked' : ' links checked') };
     }
     if (site && site.checking) return { html: 'Checking' };
-    if (site && site.unchecked) return { html: 'Not checked' };
+    if (site && site.unchecked) return { html: site.spent ? 'Checks paused' : 'Not checked' };
     if (site && site.label && !site.search) return { html: esc(site.label) };
     return { html: 'Watching' };
   }
@@ -169,10 +169,10 @@
     document.getElementById('panelVerdict').textContent = s.badge ? (M.SEVERITY[s.badge] || 'Caution') + ': ' + s.label
       : s.search && bad ? bad + (bad === 1 ? ' result needs care' : ' results need care')
       : s.search && c.clear && !c.pending ? 'No warnings'
-      : s.paused ? 'Paused here' : s.checking ? 'Checking this site' : s.unchecked ? 'Could not check this site' : s.label || 'Watching this browser';
+      : s.paused ? 'Paused here' : s.checking ? 'Checking this site' : s.spent ? 'Not checked' : s.unchecked ? 'Could not check this site' : s.label || 'Watching this browser';
     var why = document.getElementById('panelWhy');
     // A private window's reason can name the site: the panel stays with the verdict.
-    why.textContent = s.paused ? 'Pages and links here are not checked for up to an hour.'
+    why.textContent = s.spent && !s.paused ? s.spent : s.paused ? 'Pages and links here are not checked for up to an hour.'
       : lockedNote ? 'Locked by a parent. Unlock it with the PIN in Sentinel.' : s.private ? '' : s.why;
     why.hidden = !why.textContent;
     var todo = document.getElementById('panelDo');
@@ -545,7 +545,7 @@
   // The person paused this site or asked for it to be checked again, or the parent lock refused.
   api.on('overlay:paused', function (p) {
     lockedNote = Boolean(p && p.locked);
-    if (site && p && !p.locked) { site.paused = Boolean(p.paused); site.checking = !p.paused; site.label = ''; site.badge = null; site.why = ''; site.unchecked = false; }
+    if (site && p && !p.locked) { site.paused = Boolean(p.paused); site.checking = !p.paused; site.label = ''; site.badge = null; site.why = ''; site.unchecked = false; site.spent = ''; }
     refresh();
   });
   api.on('overlay:open', function () { openPanel(true); });
@@ -570,6 +570,7 @@
     if (site && v && (v.label || v.unchecked)) {
       site.checking = false;
       site.unchecked = Boolean(v.unchecked);
+      site.spent = String(v.spent || '');
       site.label = String(v.label || '');
       site.badge = flagged ? v.badge : null;
       site.why = String(v.why || '');

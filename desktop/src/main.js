@@ -305,8 +305,18 @@ async function apiOnce(token, pathname, body) {
     signal: AbortSignal.timeout(30000)
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw Object.assign(new Error((data.error && data.error.message) || `HTTP ${res.status}`), { status: res.status, code: data.error && data.error.code });
+  if (!res.ok) throw Object.assign(new Error((data.error && data.error.message) || `HTTP ${res.status}`), { status: res.status, code: data.error && data.error.code, resetsAt: data.error && data.error.resetsAt, known: data.error && data.error.known });
   return data;
+}
+
+/**
+ * Is someone at this computer with a browser in front? Live minutes are counted only then (server/lib/presence.js), for
+ * the browser companion's checks as well: a tab that reloads itself on a locked or abandoned computer, or behind another
+ * program, used to spend the week's time.
+ */
+function someoneThere() {
+  if (['idle', 'locked'].includes(powerMonitor.getSystemIdleState(60))) return false;
+  return browsers.inFront() !== null;   // undefined: not known, so counted as before
 }
 
 /**
@@ -919,8 +929,8 @@ function buildTray() {
  */
 function trayGlance(pw, up) {
   const wanted = store.get('liveScanning', false);
-  const on = Boolean(pw.supported && wanted && pw.active);
-  const line = !pw.supported ? '' : on ? 'live scanning on' : wanted ? 'live scanning stopped, starting again' : 'live scanning off';
+  const on = Boolean(pw.supported && wanted && pw.active && !pw.spent);
+  const line = !pw.supported ? '' : wanted && pw.spent ? `only known dangers until ${pw.spent.back}` : on ? 'live scanning on' : wanted ? 'live scanning stopped, starting again' : 'live scanning off';
   return { on: on || !pw.supported, tip: `Sentinel ${app.getVersion()}${line ? `: ${line}` : ''}${up.status === 'ready' ? `. Update ${up.version} ready` : ''}` };
 }
 let trayShown = '';
@@ -1107,7 +1117,7 @@ function refreshTray() {
     { label: 'Open Sentinel', click: () => showWindow() },
     { type: 'separator' },
     { label: status.compareOnly ? (status.noList ? 'New downloads: waiting for the list of harmful files' : 'New downloads: compared with known harmful files') : status.active ? 'Download protection: on' : status.reason || 'Download protection: off', enabled: false },
-    { label: pw.active ? (pw.window ? 'Live scanning: watching the browser in front' : 'Live scanning: ready') : pw.reason || 'Live scanning is off', enabled: false },
+    { label: pw.spent ? `Live scanning: only known dangers until ${pw.spent.back}` : pw.active ? (pw.window ? 'Live scanning: watching the browser in front' : 'Live scanning: ready') : pw.reason || 'Live scanning is off', enabled: false },
     { label: 'Check a link or file...', click: () => showWindow('/app/check') },
     { label: 'Is this call a scam?', click: () => showWindow('/call') },
     { label: 'Check a phone number...', click: () => showWindow('/number') },
@@ -2129,7 +2139,8 @@ async function boot() {
       : await server.start(store, {
         onDown: (reason) => showError(reason),
         onRestart: (origin) => { ORIGIN = origin; if (win && win.isVisible()) openApp(); },
-        onDrawn: (msg) => handover.drawn(msg)
+        onDrawn: (msg) => handover.drawn(msg),
+        someoneThere
       });
   } catch (err) {
     booting = false;
@@ -2327,7 +2338,7 @@ async function boot() {
       if (guardMode === 'pause' && page && escapeKey(page) !== pauseFor) closeGuard();
       checkMoneyPage(page);
       // Delicate scanning (the person's choice, not auto scanning's fast) digs into the results in binary.
-      if (page && page.search) overlay.sweep('search', { binary: !autoSession && store.get('liveMode', 'fast') === 'delicate' });
+      if (page && page.search && !watch.status().spent) overlay.sweep('search', { binary: !autoSession && store.get('liveMode', 'fast') === 'delicate' });
     },
     onVerdict: (v) => {
       let host = null;
@@ -2343,7 +2354,13 @@ async function boot() {
       }
     },
     // The scanner could not be asked: the island says so, rather than "Checking" for as long as the page stays.
-    onUnchecked: () => overlay.setVerdict({ badge: null, unchecked: true }),
+    onUnchecked: (spent) => overlay.setVerdict({ badge: null, unchecked: true, ...(spent ? { spent: spent.says } : {}) }),
+    // The week's live time is used up: said once for that week, a restart included.
+    onSpent: (spent) => {
+      if (store.get('weekSpentTold', 0) === spent.until) return;
+      store.set('weekSpentTold', spent.until);
+      notify(spent.title, spent.says, () => showWindow('/app/protection'));
+    },
     // Paused from the island: nothing about that site is checked until the hour is up or the person asks.
     paused: (host) => sitePaused(host),
     // Before you pay: a shop's checkout whose address is young or unknown (server/lib/scan/paycheck.js).
