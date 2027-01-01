@@ -37,6 +37,7 @@ async function main() {
   if (hold) { const r = reply.result || {}; console.log(JSON.stringify(r.exceptionDetails ? { error: 'threw' } : { value: r.result ? r.result.value : null })); await new Promise((r) => setTimeout(r, hold)); }
   ws.close();
   const r = reply.result || {};
+  if (reply.error) return { error: reply.error.message };   // the page went elsewhere before it answered
   if (r.exceptionDetails) return { error: (r.exceptionDetails.exception && r.exceptionDetails.exception.description || r.exceptionDetails.text || '').split('\n')[0] };
   return { value: r.result ? r.result.value : null };
 }
