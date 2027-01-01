@@ -1200,29 +1200,33 @@ test('the end-to-end run is told what made the bar\'s edge change, with the rows
   assert.ok(!fs.existsSync(path.join(os.tmpdir(), 'never-written')));
 });
 
-test('the picture of another page is no movement of this one; what the new page does itself still is (runs 53071020586 and 53071027897: marks 0.7 to 1.1 s late)', WINDOWS, () => {
-  // Two pages of text, 600 rows each, and the new one 260 rows further down: too far to line up.
+test('the picture of another page is no movement of this one, and a page that scrolls while it is first read is not placed as at rest (runs 53071020586, 53071027897 and 53078474790)', WINDOWS, () => {
+  // Two pages of text, 600 rows each, and the new one 290 rows further down: too far to line up. The follower's own thread is
+  // another runspace here: it is shown the pictures, one every 20 ms, while the reader waits.
   const out = reader(`
     function Page($seed) { $r = New-Object Random $seed; [int[]](0..899 | ForEach-Object { if ($_ % 30 -lt 14) { $r.Next(120000, 200000) } else { 204000 } }) }
     $a = Page 1; $b = Page 2; $old = [int[]]$a[0..599]; $new = [int[]]$b[0..599]; $down = [int[]]$b[290..889]; $empty = [int[]](,204000 * 600); $waits = [int[]]$empty.Clone(); foreach ($i in 580..593) { $waits[$i] = 150000 + 3000 * ($i % 7) }
+    $n = [Reflection.BindingFlags]'NonPublic,Static'; $space = [runspacefactory]::CreateRunspace(); $space.Open()
+    function Show($pictures, $then) { $p = [powershell]::Create(); $p.Runspace = $space; [void]$p.AddScript({ param($l) foreach ($x in $l) { Start-Sleep -Milliseconds 20; [Glide]::Poke(500); [Glide]::Look($x, 10, 80) } }).AddArgument($pictures); $h = $p.BeginInvoke(); & $then; [void]$p.EndInvoke($h); $p.Dispose() }
     function Since { if ([Environment]::TickCount - [Glide]::LastMove -ge 700) { 'at rest' } else { 'moved' } }
-    function Start-Old { [Glide]::LastMove = [Environment]::TickCount - 1000; Start-Sleep -Milliseconds 720; [Glide].GetMethod('Anew', [Reflection.BindingFlags]'NonPublic,Static').Invoke($null, @()); [Glide]::NewPage($false); [Glide]::Look($old, 10, 80); [Glide]::Look($old, 10, 80) }
+    function Anew { [void][Glide].GetMethod('Anew', $n).Invoke($null, @()) }
     function Look($p) { [Glide]::Poke(500); [Glide]::Look($p, 10, 80) }
-    Start-Old; Look $new; $was = Since; [Glide]::Another(); Look $new; Look $new; "seen before it is known: $was, then $(Since)"
-    Start-Old; Look $empty; [Glide]::Another(); Look $new; "empty at first: $(Since)"
-    Start-Old; Look $empty; Look $waits; Look $new; [Glide]::Another(); Look $new; "empty, with the browser's own words in it: $(Since)"
-    Start-Old; Look $empty; Look $waits; [Glide]::Another(); Look $new; Look $new; "known while it is empty: $(Since)"
-    Start-Old; Look $new; [Glide].GetMethod('Anew', [Reflection.BindingFlags]'NonPublic,Static').Invoke($null, @()); [Glide]::Another(); "not followed just then: $(Since)"
-    Start-Old; [Glide]::Another(); Look $old; Look $new; Look $new; "seen after: $(Since)"
-    Start-Old; Look $new; Look $down; [Glide]::Another(); "scrolled before it is known: $(Since)"
-    Start-Old; Look $new; [Glide]::Another(); Look $new; Look $down; "scrolled at once: $(Since)"
-    Start-Old; [Glide]::Another(); Look $new; Look $down; "scrolled right after it came: $(Since)"
-    Start-Old; [Glide].GetMethod('Anew', [Reflection.BindingFlags]'NonPublic,Static').Invoke($null, @()); [Glide]::Another(); Look $new; Look $down; "not followed before, then scrolled: $(Since)"
-    Start-Old; [Glide]::Another(); Start-Sleep -Milliseconds 300; Look $down; "much later: $(Since)"
-    Start-Old; Look $new; "the same page: $(Since)"`).filter((l) => !l.startsWith('{'));
-  assert.deepEqual(out, ['seen before it is known: moved, then at rest', 'empty at first: at rest', 'empty, with the browser\'s own words in it: at rest', 'known while it is empty: at rest', 'not followed just then: at rest', 'seen after: at rest', 'scrolled before it is known: moved', 'scrolled at once: moved',
-    'scrolled right after it came: moved', 'not followed before, then scrolled: moved', 'much later: moved', 'the same page: moved']);
-  assert.match(script, /\$last = \$key;[^\n]*\[Glide\]::NewPage\(\$url -match \$search\); \[Glide\]::Another\(\);/, 'said when the address is another, not when only the window moved');
+    function Start-Old { [Glide]::LastMove = [Environment]::TickCount - 1000; Start-Sleep -Milliseconds 720; Anew; [Glide]::NewPage($false); Look $old; Look $old }
+    function Known($name, $pictures) { Show $pictures { [Glide]::Another() }; "$($name): $(Since)" }
+    [Glide]::Region(10, 80, 160, 600); Show @(,$old) { }
+    Start-Old; Look $new; "the same page: $(Since)"
+    Start-Old; Look $new; Known 'seen before it is known' @($new, $new)
+    Start-Old; Known 'seen after' @($old, $new, $new)
+    Start-Old; Look $empty; Look $waits; Look $new; Known "empty first, with the browser's own words in it" @($new, $new)
+    Start-Old; Look $empty; Known 'known while it is empty' @($waits, $new, $new)
+    Start-Old; Look $new; Anew; Known 'not followed just then' @($new, $new)
+    Start-Old; Look $new; Look $down; Known 'scrolled before it is known' @($down, $down)
+    Start-Old; Known 'never seen to come' @($old, $old); Look $new; "and then something does: $(Since)"
+    Start-Old; Known 'read' @($new, $new); $t = [Glide]::Turns; Show @($new, $new) { "it stood: $([Glide]::Still($t))" }
+    Look $down; Show @($down, $down) { "it scrolled meanwhile: $([Glide]::Still($t))" }; "no picture after the read: $([Glide]::Still([Glide]::Turns))"`).filter((l) => !l.startsWith('{'));
+  assert.deepEqual(out, ['the same page: moved', 'seen before it is known: at rest', 'seen after: at rest', 'empty first, with the browser\'s own words in it: at rest', 'known while it is empty: at rest', 'not followed just then: at rest',
+    'scrolled before it is known: moved', 'never seen to come: at rest', 'and then something does: moved', 'read: at rest', 'it stood: True', 'it scrolled meanwhile: False', 'no picture after the read: False']);
+  assert.match(script, /\n {2}if \(\$needRead -and \$url -match \$search\) \{\n {4}if \(\$pageAt -eq \$tick\) \{ \[Glide\]::Another\(\) \}\n/, 'before the first read of a results page, and never for an inbox');
 });
 
 test('a look that cannot be lined up does not cancel the wait before the next one', WINDOWS, () => {
