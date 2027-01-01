@@ -380,7 +380,7 @@ if ($Mode -eq 'hold') {
     Do-It 'asis'; Start-Sleep 1
     Tip $b 'afterwards'
     if ($b -eq 'msedge') {
-      try { & { . (Join-Path $PSScriptRoot 'desktop-e2e-lib.ps1'); "scaling 150%: $([Qa]::SetScale(150))" } | ForEach-Object { Say $_ | Out-Null }; Start-Sleep 10; Tip $b 'at 150%' } catch { Say "no scaling on this runner: $($_.Exception.Message)" | Out-Null }
+      try { Add-Type ([regex]::Match((Get-Content -Raw (Join-Path $PSScriptRoot 'desktop-e2e-lib.ps1')), '(?s)@"\r?\n(.*?class Qa .*?)\r?\n"@').Groups[1].Value) -ErrorAction Stop; Say "scaling 150%: $([Qa]::SetScale(150)), now $([Qa]::Scale())" | Out-Null; Start-Sleep 10; Tip $b 'at 150%' } catch { Say "no scaling on this runner: $($_.Exception.Message)" | Out-Null }
     }
     Get-Process $b -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
   }

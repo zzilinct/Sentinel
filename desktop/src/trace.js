@@ -20,9 +20,10 @@ function write(file, text) {
   to.write(`${text}\n`);
 }
 
+let told = () => {};
 /** One line of how the marks moved. */
-const trace = (line) => write(process.env.SENTINEL_OVERLAY_TRACE, line);
+const trace = (line) => { told(); write(process.env.SENTINEL_OVERLAY_TRACE, line); };
 /** One thing the reader saw. */
 const dump = (row) => write(process.env.SENTINEL_LINK_DUMP, JSON.stringify(row));
 
-module.exports = { trace, dump };
+module.exports = { trace, dump, onTrace: (f) => { told = f; } };
