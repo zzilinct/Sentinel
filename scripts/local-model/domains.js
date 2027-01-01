@@ -7,7 +7,7 @@
 const fs = require('fs'), path = require('path'), root = path.resolve(process.argv[2]);
 const { BRANDS } = require(path.join(root, 'server/lib/scan/brands')), { prove } = require(path.join(root, 'scripts/brand-proof'));
 const { analyze, brandInfo } = require(path.join(root, 'server/lib/scan/url'));
-const HINTS = { chase: 'chasetravel.com chasebonus.com ultimaterewards.com', capitalone: 'capitalonebooking.com capitalonetravel.com capitalonebank.com capitalone360.com capitalone.co.uk capitalone.ca', wellsfargo: 'wellsfargoadvisors.com wellsfargorewards.com wellsfargoemail.com',
+const HINTS = { chase: 'chasetravel.com chasebonus.com ultimaterewards.com', capitalone: 'capitalonebooking.com capitalonetravelemail.com capitalonetravel.com capitalonebank.com capitalone360.com capitalone.co.uk capitalone.ca', wellsfargo: 'wellsfargoadvisors.com wellsfargorewards.com wellsfargoemail.com',
   bankofamerica: 'merrilledge.com bankofamericatravel.com bac.com', citibank: 'citicards.com citigroup.com accountonline.com citi.co.in citibank.co.uk thankyou.com', amex: 'amextravel.com amexglobalbusinesstravel.com', americanexpress: 'americanexpress.co.uk americanexpress.io amextravel.com', usaa: 'usaa360.com',
   paypal: 'paypal-prepaid.com paypalcorp.com xoom.com', cashapp: 'cashapp.com squareup.co.uk block.xyz', stripe: 'stripe.co link.com', revolut: 'revolut.co.uk', truist: 'bbt.com suntrust.com', hsbc: 'hsbc.ca hsbc.com.au hsbc.com.sg hsbc.ae hsbc.co.in firstdirect.com', barclays: 'barclays.in barclayscorp.com barclaycard.com barclaycard.us barclaysbank.com',
   natwest: 'natwestgroup.com natwestinternational.com rbs.co.uk', lloyds: 'lloydsbankbusiness.com lloydsbankcommercial.com halifax.co.uk', santander: 'santander.pt santander.com.br santander.pl santander.de santander.cl santander.com.mx', mastercard: 'mastercard.co.uk priceless.com', interac: 'interac.com', zelle: 'earlywarning.com',
@@ -19,6 +19,29 @@ const HINTS = { chase: 'chasetravel.com chasebonus.com ultimaterewards.com', cap
   comcast: 'comcastbusiness.com business.comcast.com', xfinity: 'xfinitymobile.com', verizon: 'verizonemail.com visible.com fios.com totalbyverizon.com verizonmedia.com verizonenterprise.com', tmobile: 't-mobilemoney.com metrobyt-mobile.com metropcs.com t-mobile.de t-mobile.nl t-mobile.cz t-mobile.pl telekom.de sprint.com tmobiletuesdays.com',
   disney: 'disneycruise.com disneyvacationclub.com disneyworld.com disneyland.com disneymovieinsiders.com disneyparks.com disneyonice.com disneyemail.com disneydestinations.com disneycruiseline.com disneyplus.net', hulu: 'hulumail.com huluad.com', hbomax: 'hbonow.com wbd.com', paramountplus: 'cbs.com pplusstatic.com', intuit: 'mailchimp.com proconnect.com', quickbooks: 'quickbooks.co.uk', turbotax: 'turbotax.ca', etsy: 'etsystatic.com', xbox: 'xboxlive.com', riotgames: 'riotgames.net', battlenet: 'battle.net blizzardarcade.com', steam: 'steamgames.com valvesoftware.com steampowered.cn', roblox: 'roblox.cn robloxlabs.com', epicgames: 'epicgames.dev fortnite.com rocketleague.com', playstation: 'playstationemail.com sonyentertainmentnetwork.com playstationdirect.com sie.com', nintendo: 'nintendo.de nintendo.fr nintendo.es nintendo.it nintendo.com.au nintendo.eu',
   tesla: 'tesla.cn teslaenergy.com', nike: 'converse.com nike.com.cn nike.in', adidas: 'adidas.fr adidas.es adidas.it adidas.ca adidas.nl adidas.com.au adidas-group.com', rayban: 'ray-ban.co.uk', zoom: 'zoomcorp.com zoom.com.cn', wetransfer: 'wetransfer.net', openai: 'sora.com', coinbase: 'coinbase.cloud', binance: 'binance.me binance.org binance.charity', kraken: 'krakenfutures.com cryptowat.ch', robinhood: 'robinhood.org', bybit: 'bybit.eu', okta: 'auth0.com', yahoo: 'yahoo.de yahoo.fr yahoo.ca yahoo.in aol.com', monzo: 'monzo.me', scotiabank: 'scotiabank.com.mx scotiaonline.com tangerine.ca', tdbank: 'td.ca tdassurance.com tdinsurance.com', desjardins: 'desjardinsbank.com', commbank: 'commbank.com', westpac: 'westpacgroup.com.au', schwab: 'aboutschwab.com schwabcharitable.org schwabplan.com', etrade: 'etradefinancial.com', usps_: '', irs: 'treasury.gov', wise: 'wise.org' };
+/* A second sign, for a proof anyone could stage (a redirect to the company, a registrant name one types in oneself): */
+const dns = require('dns').promises, crypto = require('crypto');
+const txt = async (h) => (await dns.resolveTxt(h).catch(() => [])).map((x) => x.join('')).join(' ');
+// Registrars that take companies only, never a passer-by.
+const CORPORATE = /markmonitor|csc corporate|com laude|nom-iq|safenames|registrarsafe|registrarsec|ip mirror|lexsynergy|brandshelter|cloudflare.{0,3}custom/i;
+let ends;
+async function registrar(d) {
+  ends = ends || fetch('https://data.iana.org/rdap/dns.json').then((r) => r.json()).catch(() => ({ services: [] }));
+  const hit = (await ends).services.find(([e]) => e.includes(d.split('.').pop())); if (!hit) return '';
+  try { const j = await (await fetch(hit[1][0].replace(/\/$/, '') + '/domain/' + d, { signal: AbortSignal.timeout(15000) })).json(); const e = (j.entities || []).find((x) => (x.roles || []).includes('registrar')); return String((((e || {}).vcardArray || [])[1] || []).find((x) => x[0] === 'fn')?.[3] || ''); } catch { return ''; }
+}
+async function second(h) {
+  const out = [], firm = (o) => o.toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (h.why === 'owner list') out.push('public owner list');
+  const a = await registrar(h.domain), b = await registrar(h.proven[0]);
+  if (CORPORATE.test(a) && firm(a).slice(0, 10) === firm(b).slice(0, 10)) out.push('registrar for companies only, the same as ' + h.proven[0] + "'s: " + a);
+  const to = /rua=([^;]+)/i.exec(await txt('_dmarc.' + h.domain)), ours = to && h.proven.find((p) => new RegExp('@(?:[a-z0-9-]+\\.)*' + p.replace(/\./g, '\\.') + '(?![a-z0-9.-])', 'i').test(to[1]));
+  // Only when that company's own records agree to take them for this very domain.
+  if (ours && /v=dmarc1/i.test(await txt(h.domain + '._report._dmarc.' + ours)) && !/v=dmarc1/i.test(await txt('no-such-name-x7.example._report._dmarc.' + ours))) out.push('its mail reports are accepted by ' + ours);
+  const pem = /a=(https:[^;\s]+)/i.exec(await txt('default._bimi.' + h.domain));
+  if (pem) try { const c = new crypto.X509Certificate(await (await fetch(pem[1], { signal: AbortSignal.timeout(15000) })).text()), o = /^O=(.*)$/m.exec(c.subject); if (o) out.push('sender-logo certificate "' + o[1] + '"'); } catch { /* none */ }
+  return out;
+}
 const site = (d) => (analyze(`https://${d}`) || {}).registrable || d;
 const json = async (u) => { try { return await (await fetch(u, { signal: AbortSignal.timeout(60000) })).json(); } catch (e) { console.log('no list', u, e.message); return null; } };
 (async () => {
@@ -32,9 +55,9 @@ const json = async (u) => { try { return await (await fetch(u, { signal: AbortSi
   for (const b of BRANDS) { for (const g of groups) if (g.length < 150 && g.some((d) => b.domains.slice(0, 3).includes(d))) for (const d of g) if (site(d).includes(b.token) || g.length < 12) add(b, d, 'owner list'); for (const d of (HINTS[b.token] || '').split(' ').filter(Boolean)) add(b, d, 'named'); }
   for (const d of new Set(names)) { const p = analyze(`https://${d}`), i = p && brandInfo(p, new Set()), b = i && (i.inDomain || i.lookalike); if (b) add(b, d, 'name'); }
   const queue = [...hints.values()], out = []; console.log(queue.length, 'hints');
-  await Promise.all(Array.from({ length: 60 }, async () => { while (queue.length) { const h = queue.shift(); const how = await prove(h).catch((e) => null); out.push([h.token, h.domain, h.why, how]); } }));
+  await Promise.all(Array.from({ length: 60 }, async () => { while (queue.length) { const h = queue.shift(); const how = await prove(h).catch((e) => null); out.push([h.token, h.domain, h.why, how, await second(h).catch(() => [])]); } }));
   out.sort();
-  for (const [t, d, w, how] of out) if (how) console.log(`PROVEN ${t} ${d.replace(/\./g, '[.]')} (${w}): ${how}`);
+  for (const [t, d, w, how, more] of out) if (how || more.some((x) => x !== 'public owner list')) console.log(`PROVEN ${t} ${d.replace(/\./g, '[.]')} (${w}): ${how || 'NONE'} ++ ${more.join(' + ')}`);
   console.log('WITHOUT PROOF ' + out.filter((x) => !x[3]).map((x) => `${x[0]}:${x[1].replace(/\./g, '[.]')}`).join(' '));
   process.exit();
 })();
