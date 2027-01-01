@@ -1,8 +1,8 @@
-<!-- Generated from changelog/1.25.4.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.25.4">
+<!-- Generated from changelog/1.25.5.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.25.5">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.25.4 Argus</h2>
-    <p class="relnote__lead">Large downloads read to the end, and one place for calls and texts.</p>
+    <h2 id="relnote-title">New in Sentinel 1.25.5 Argus</h2>
+    <p class="relnote__lead">A question at the right moment after a scam call.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
@@ -10,31 +10,17 @@
         <section>
           <h3>Windows app</h3>
           <ul>
-            <li>Check something on screen: a suspicious link or QR code now says to be careful, instead of nothing dangerous found.</li>
-            <li>Check something on screen: a text that matches no known scam gets Sentinel cannot tell from this text, and a link that could not be checked says so. Both said nothing dangerous found.</li>
-            <li>The weekly summary says Sentinel gave no warning, instead of found nothing dangerous.</li>
-            <li>If Windows refuses to start the installer of an update, Sentinel carries on with the version you have, instead of closing and not coming back.</li>
-            <li>A command copied while Sentinel is still checking a copied link is now stopped as well.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Antivirus</h3>
-          <ul>
-            <li>Large programs, installers, PDFs, films, music, pictures and plain text files are now read from start to end, for at most 20 seconds each. If the time runs out, Sentinel says the file was partly checked. Large archives and disk images are still checked in part.</li>
-            <li>Installer packages (.msi) from honest makers are no longer mistaken for Office documents with macros.</li>
+            <li>When the call check in the app told you to hang up, Sentinel asks at your bank's site in the next hour whether someone on the phone told you to move money. Needs live scanning.</li>
+            <li>If Quick Assist is opened in that hour, Sentinel asks whether someone on the phone asked for it. Helping family is fine, and you can switch the question off for good.</li>
+            <li>Check links I copy no longer uses your weekly live scanning time, and a checked link is not kept in your history.</li>
+            <li>Check my texts: the count now says that a text without a flag can still be a scam.</li>
+            <li>Settings now says that Sentinel reads the lines on screen on search pages and in your inbox, and that a suspicious program waits 45 seconds at most for your answer.</li>
           </ul>
         </section>
         <section>
           <h3>Website</h3>
           <ul>
-            <li>The call, text and number checks share one switch at the top: They called, They texted, Missed call.</li>
-            <li>Call check on small phones: the reason is on the first screen.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Browser add-on 1.7.2</h3>
-          <ul>
-            <li>Opening the recovery guide no longer sends the website what happened.</li>
+            <li>Number check: a shorter introduction, so the reason is on the first screen of a small phone.</li>
           </ul>
         </section>
       </div>
