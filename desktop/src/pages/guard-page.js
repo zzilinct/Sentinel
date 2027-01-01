@@ -144,7 +144,7 @@
         show({
           title: 'Did someone on the phone ask you to open this?',
           sub: toolName,
-          lead: `<b>${toolName} lets another person see this computer, and control it if you let them.</b> If someone you know is helping you, that is fine. If a caller you do not know asked for it, end the connection.`,
+          lead: `<b>${toolName} lets another person see this computer, and control it if you let them.</b> If someone you know is helping you, that is fine. If a caller you do not know asked for it, end the connection. Microsoft and your bank never call and ask for this.`,
           note: 'Sentinel asks because, in the last hour, the call check told you to hang up. Nothing has been stopped.',
           color: 'orange',
           buttons: [trust(remote), { label: 'Not now', cancel: true, run: () => act('dismiss') }, end]
@@ -204,7 +204,6 @@
     // Pay pause: a gift card or crypto page soon after something scam-shaped (main.js askPause). One thing to say, one
     // way to close it; nothing is stopped.
     function pause() {
-      if (q.get('kind') === 'bank') { bankCall(); return; }
       const why = {
         remote: 'a remote-control program was running on this computer',
         page: 'it warned you about a page',
@@ -227,7 +226,7 @@
       show({
         title: 'Did someone on the phone tell you to move money?',
         sub: 'A bank or payment site is open',
-        lead: '<b>In the last hour, the call check told you to hang up.</b> That is why Sentinel asks, once.',
+        lead: '<b>In the last hour, the call check told you to hang up.</b> That is why Sentinel asks.',
         note: 'Nothing has been stopped. Your answer stays on this computer.',
         color: 'orange',
         buttons: [
@@ -375,6 +374,7 @@
     else if (mode === 'ran') ran();
     else if (mode === 'ran-ask') ranAsk();
     else if (mode === 'pause') pause();
+    else if (mode === 'money') bankCall();
     else if (mode === 'typed') typed();
     else if (mode === 'remote') remote();
     else if (mode === 'bank') bank();

@@ -85,39 +85,68 @@ test('the signs are wired: flagged pages, chat warnings, the shield, the call ch
 
 /* ------------------------------------------------------ the question at a bank */
 
-/** main.js's own checkMoneyPage and askBank, with the real rules behind them. `shown` is what the shield's window was given. */
+/**
+ * main.js's own shield window and everything that opens, closes or waits for it here, with the real rules behind them. A
+ * window that is closed goes on existing until `b.closed()`, as Windows may finish later. `b.up()` is what a person sees.
+ */
 function bank(t) {
-  t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 });
+  t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1_800_000_000_000 });
   const main = read('desktop/src/main.js').replace(/\r\n/g, '\n');
-  const fn = (name) => { const at = main.indexOf(`function ${name}(`); return main.slice(at, main.indexOf('\n}', at) + 2); };
-  const shown = [];
-  const log = [];
-  const pause = paypause.create();
+  const fn = (name) => { let at = main.indexOf(`function ${name}(`); if (at < 0) return ''; if (main.slice(at - 6, at) === 'async ') at -= 6; const line = main.slice(at, main.indexOf('\n', at)); return line.endsWith('}') ? line : main.slice(at, main.indexOf('\n}', at) + 2); };
+  const from = main.indexOf('\n    onPage: (') + 1;
+  const inert = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : k === 'then' ? undefined : inert), apply: () => inert });
   const remoteguard = require('../desktop/src/remoteguard');
   const remote = remoteguard.create();
   remote.update([]);
-  const state = { shield: true, trusted: [], open: null };
-  const at = new Function('env', `let pauseFor = null, bankWarned = new Map(); const { URL, analyze, pause, remote, remoteguard, appLog, showGuard, remoteGuardOn, trustedRemote, PAUSE_SIGNS, state } = env;
-    with ({ get guardWin() { return state.open; } }) { ${['escapeKey', 'siteOf', 'askBank', 'checkMoneyPage'].map(fn).join('\n')}\nreturn checkMoneyPage; }`)({
-    URL, analyze: require('../desktop/shared/url').analyze, pause, remote, remoteguard, state, PAUSE_SIGNS: { call: 'the call check said hang up' },
-    appLog: (l) => log.push(l), showGuard: (mode, data) => shown.push(data.kind ? 'question' : 'warning'), remoteGuardOn: () => state.shield, trustedRemote: () => state.trusted
-  });
-  return { pause, remote, shown, log, state, wait: (ms) => t.mock.timers.tick(ms), open: (url, more = {}) => { at({ url, private: false, search: false, ...more }); return shown.splice(0).join(','); } };
+  const closing = [];
+  const windows = [];
+  const cardWindow = () => {
+    const w = { gone: false, going: false, on: {}, mode: null, isDestroyed: () => w.gone, isVisible: () => !w.going, close: () => { w.going = true; closing.push(w); } };
+    const on = (ev, f) => { w.on[ev] = f; };
+    windows.push(w);
+    return new Proxy(w, { get: (o, k) => (k === 'on' ? on : k === 'loadFile' ? (_, { query }) => { w.mode = query.mode; } : k in o ? o[k] : inert) });
+  };
+  const state = { shield: true, trusted: [], full: false };
+  const env = {
+    URL, Boolean, Date, Map, String, Math, path, __dirname, analyze: require('../desktop/shared/url').analyze, remote, remoteguard, cardWindow, setTimeout, clearTimeout,
+    pause: paypause.create(), bankNotes: paypause.notes(), payNotes: paypause.notes(), paypause, PAUSE_SIGNS: { call: 'the call check said hang up' },
+    guardWin: null, guardMode: null, guardPid: 0, ranAsked: null, pauseFor: null, bankWarned: new Map(), badPage: null, pageInFront: null,
+    lookQuery: () => ({}), remoteGuardOn: () => state.shield, trustedRemote: () => state.trusted, log: [], appLog: (l) => env.log.push(l),
+    fullscreenInFront: async () => state.full, watch: { status: () => ({ window: null }) }
+  };
+  const scope = new Proxy(env, { has: () => true, get: (o, k) => (k === Symbol.unscopables ? undefined : k in o ? o[k] : inert) });
+  const own = ['escapeKey', 'siteOf', 'showGuard', 'guardGone', 'closeGuard', 'guardAsking', 'checkMoneyPage', 'askBank', 'askPause', 'askTyped', 'showTyped', 'askAboutRemote', 'guardAction'];
+  const run = new Function('env', `with (env) { ${own.map(fn).join('\n')}\nreturn { ${main.slice(from, main.indexOf('\n    },', from) + 7)} showGuard, askPause, showTyped, askAboutRemote, guardAction }; }`)(scope);
+  const b = {
+    ...run, remote, state, log: env.log, pause: env.pause, wait: (ms) => t.mock.timers.tick(ms), settle: async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); },
+    up: () => { const w = windows.filter((x) => !x.gone && !x.going).pop(); return w ? w.mode : ''; },
+    closed: () => { for (const w of closing.splice(0)) { w.gone = true; if (w.on.closed) w.on.closed(); } },
+    /** A page in front. Answers with the window that is new: 'money' is the question, 'bank' the remote-control warning. */
+    open: (url, more = {}) => { const page = { url, private: false, search: false, ...more }; const was = env.log.length + windows.length; const mode = b.up(); run.onPage(page); b.closed(); return env.log.length + windows.length !== was || b.up() !== mode ? b.up() : ''; },
+    no: () => { run.guardAction('dismiss', ''); b.closed(); }
+  };
+  return b;
 }
 const BANK = 'https://www.chase.com/';
+
+const PAYPAL = 'https://www.paypal.com/';
+const WELLS = 'https://www.wellsfargo.com/';
 
 test('at a bank: asked within an hour of "Hang up", once per site an hour, and its log never says where', (t) => {
   const b = bank(t);
   b.pause.sign('call');
   assert.equal(b.open('https://shop.example/'), '', 'no bank');
-  assert.equal(b.open(BANK), 'question');
+  assert.equal(b.open(BANK), 'money');
+  b.no();
+  assert.equal(b.up(), '');
   assert.equal(b.open('https://secure.chase.com/login'), '', 'the same bank, its login page');
-  assert.equal(b.open('https://www.paypal.com/'), 'question', 'another site');
+  assert.equal(b.open(PAYPAL), 'money', 'another site');
+  b.no();
   b.wait(50 * 60 * 1000);
   b.pause.sign('call');
   assert.equal(b.open(BANK), '', 'a new sign, the same hour');
   b.wait(11 * 60 * 1000);
-  assert.equal(b.open(BANK), 'question', 'an hour after the last time, the new sign still fresh');
+  assert.equal(b.open(BANK), 'money', 'an hour after the last time, the new sign still fresh');
   assert.deepEqual([...new Set(b.log)], ['pay pause: a bank page, after the call check said hang up; asked']);
 });
 
@@ -138,38 +167,128 @@ test('at a bank: silent with no call sign, an old one, or the shield off', (t) =
 test('at a bank: asked after "Hang up" whatever came after it', (t) => {
   const b = bank(t);
   b.pause.sign('call');
-  for (const [kind, url] of [['page', BANK], ['chat', 'https://www.paypal.com/'], ['remote', 'https://www.wellsfargo.com/']]) {
+  for (const [kind, url] of [['page', BANK], ['chat', PAYPAL], ['remote', WELLS]]) {
     b.wait(1000);
     b.pause.sign(kind);
-    assert.equal(b.open(url), 'question', `the call, then ${kind}`);
+    assert.equal(b.open(url), 'money', `the call, then ${kind}`);
+    b.no();
   }
 });
 
 test('at a bank in a private window: asked once, and which bank is not remembered', (t) => {
   const b = bank(t);
   b.pause.sign('call');
-  assert.equal(b.open(BANK, { private: true }), 'question');
-  assert.equal(b.open('https://www.paypal.com/', { private: true }), '', 'every private window is the same one');
-  assert.equal(b.open(BANK), 'question', 'an ordinary window does not know what a private one was asked');
+  assert.equal(b.open(BANK, { private: true }), 'money');
+  b.no();
+  assert.equal(b.open(PAYPAL, { private: true }), '', 'every private window is the same one');
+  assert.equal(b.open(BANK), 'money', 'an ordinary window does not know what a private one was asked');
 });
 
-test('at a bank: one window only; a running remote-control program gets its warning instead, and nothing is counted as asked', (t) => {
+test('at a bank: a running remote-control program gets its warning instead, and nothing is counted as asked', (t) => {
   const b = bank(t);
   b.pause.sign('call');
   b.remote.update(['quickassist']);
-  assert.equal(b.open(BANK), 'warning');
+  assert.equal(b.open(BANK), 'bank');
   assert.equal(b.open(BANK), '', 'the warning was given: still no question while the program runs');
+  b.no();
+  assert.deepEqual(b.log, []);
   b.remote.update([]);
-  assert.equal(b.open(BANK), 'question');
-  assert.equal(b.log.length, 1, 'the program is gone: now the question');
+  assert.equal(b.open(BANK), 'money', 'the program is gone: now the question');
+  b.no();
   b.remote.update(['anydesk']);
   b.state.trusted = ['anydesk'];
-  assert.equal(b.open('https://www.paypal.com/'), 'question');
-  assert.equal(b.log.length, 2, 'a program the person uses themselves does not hold the question back');
-  b.state.open = { isDestroyed: () => false };
-  assert.equal(b.open('https://www.wellsfargo.com/'), '', 'never over another question');
-  b.state.open = null;
-  assert.equal(b.open('https://www.wellsfargo.com/'), 'question', 'and it was not counted');
+  assert.equal(b.open(PAYPAL), 'money', 'a program the person uses themselves does not hold the question back');
+  b.no();
+  b.showGuard('ran');
+  assert.equal(b.open(WELLS), '', 'never over anything else the shield shows');
+  b.no();
+  assert.equal(b.open(WELLS), 'money', 'and it was not counted');
+});
+
+test('at a bank: a question that went with its page before 3 seconds, or was replaced, is asked again; one that stood is not', (t) => {
+  const b = bank(t);
+  b.pause.sign('call');
+  assert.equal(b.open(BANK), 'money');
+  b.wait(2900);
+  b.open('https://news.example/');
+  assert.equal(b.up(), '', 'it goes with its page');
+  b.wait(10000);
+  assert.equal(b.open(BANK), 'money', 'gone before 3 seconds: not counted');
+  b.showGuard('ran');
+  b.wait(10000);
+  b.no();
+  assert.equal(b.open(BANK), 'money', 'replaced before 3 seconds: not counted');
+  b.wait(3000);
+  b.open('https://news.example/');
+  assert.equal(b.open(BANK), '', 'it stood 3 seconds');
+  assert.equal(b.open(PAYPAL), 'money');
+  b.no();
+  assert.equal(b.open(PAYPAL), '', 'answered at once: counted');
+});
+
+test('the shield\'s window: what comes next is never lost in a window that is still closing', (t) => {
+  const b = bank(t);
+  const page = (url) => b.onPage({ url, private: false, search: false });
+  b.pause.sign('call');
+  page(BANK);
+  page(PAYPAL);          // the first question closes with its page, and Windows has not finished yet
+  assert.equal(b.up(), 'money', 'the next bank gets its question');
+  b.closed();
+  assert.equal(b.up(), 'money', 'and the old window ending does not end it');
+  page(WELLS);
+  assert.equal(b.up(), 'money');
+  b.closed();
+  b.no();
+  assert.equal(b.up(), '', 'its own buttons still close it');
+  b.remote.update(['anydesk']);
+  page(BANK);
+  page(WELLS);
+  b.closed();
+  assert.equal(b.up(), 'bank', 'nor the remote-control warning');
+});
+
+test('at a bank: the question and its answer keep their place; the pay pause and "did you type anything" wait, uncounted', async (t) => {
+  const b = bank(t);
+  b.pause.sign('call');
+  for (const yes of [false, true]) {
+    const url = yes ? PAYPAL : BANK;
+    assert.equal(b.open(url), 'money');
+    if (yes) await b.guardAction('pause-yes', '');
+    b.askPause({ page: { url, private: false }, kind: 'gift' });
+    b.showTyped({ happened: 'password' }, Date.now());
+    await b.settle();
+    assert.equal(b.up(), 'money', yes ? 'after Yes' : 'a site that is a bank and sells gift cards');
+    if (yes) { b.open('https://shop.example/'); assert.equal(b.up(), 'money', 'another page: what to do stays'); }
+    b.no();
+    b.askPause({ page: { url, private: false }, kind: 'gift' });
+    assert.equal(b.up(), 'pause', 'not counted as shown');
+    b.no();
+  }
+  b.open(WELLS);
+  await b.guardAction('pause-yes', '');
+  b.showGuard('ran-ask');
+  assert.equal(b.up(), 'ran-ask', 'a program held by the run guard must be asked about');
+});
+
+test('Quick Assist: a question that waited behind a full-screen program is dropped once the call is an hour old', async (t) => {
+  const b = bank(t);
+  const ask = async () => { b.askAboutRemote({ tool: { id: 'quickassist', name: 'Quick Assist' }, reason: 'call' }, Date.now()); await b.settle(); };
+  b.remote.update(['quickassist']);
+  b.pause.sign('call');
+  b.wait(59 * 60 * 1000);
+  b.state.full = true;
+  await ask();
+  assert.equal(b.up(), '', 'it waits');
+  b.state.full = false;
+  for (let i = 0; i < 3; i++) { b.wait(20000); await b.settle(); }
+  assert.equal(b.up(), 'remote', 'shown within the hour');
+  b.no();
+  b.state.full = true;
+  await ask();
+  b.wait(60 * 1000);
+  b.state.full = false;
+  for (let i = 0; i < 3; i++) { b.wait(20000); await b.settle(); }
+  assert.equal(b.up(), '');
 });
 
 test('at a bank: the words, the one screen after Yes, and No', () => {
@@ -178,8 +297,9 @@ test('at a bank: the words, the one screen after Yes, and No', () => {
   for (const s of ['Did someone on the phone tell you to move money?', 'Your bank never asks you to move money to keep it safe.', 'It never asks you to lie to its staff.', 'Hang up the phone now.', 'call your bank on the number on your card']) assert.ok(words.includes(s), s);
   assert.match(words, /\{ label: 'No', cancel: true, run: \(\) => act\('dismiss'\) \}/);
   assert.ok(!/[\u2013\u2014]|\p{Extended_Pictographic}/u.test(words), 'no dashes, no emoji');
+  assert.ok(!/\bonce\b/.test(words), 'another bank asks again');
   const main = read('desktop/src/main.js').replace(/\r\n/g, '\n');
-  assert.match(main, /if \(action === 'pause-yes'\) \{[\s\S]{0,140}guardMode = 'done';/, 'what to do stays when the page changes');
+  assert.match(main, /if \(action === 'pause-yes'\) \{[\s\S]{0,500}guardMode = 'hangup';/);
   assert.ok(!/appLog/.test(main.slice(main.indexOf("if (action === 'pause-yes')"), main.indexOf("if (action === 'dismiss')"))), 'the answer is not logged');
 });
 
@@ -213,7 +333,7 @@ async function app(t) {
     remoteGuardOn: () => false, showGuard: (mode) => seen.pauses.push(mode), appLog: (l) => seen.log.push(l)
   };
   const env = new Proxy(known, { has: () => true, get: (o, k) => (k === Symbol.unscopables ? undefined : k in o ? o[k] : inert) });
-  const wired = new Function('env', `with (env) { ${fn('escapeKey')}\n${fn('askPause')}\nreturn { ${['onPage', 'onWindow', 'onPay', 'onPayPage'].map(handler).join('\n')} }; }`)(env);
+  const wired = new Function('env', `with (env) { ${fn('escapeKey')}\n${fn('siteOf')}\n${main.match(/^function guardAsking.*$/m)[0]}\n${fn('askPause')}\nreturn { ${['onPage', 'onWindow', 'onPay', 'onPayPage'].map(handler).join('\n')} }; }`)(env);
   watch.init({
     ...wired, origin: 'http://127.0.0.1:1', enabled: () => true, getToken: () => 'x', mode: () => 'fast', onLog: (l) => seen.log.push(l),
     api: async (route, body) => (route.endsWith('/visit') ? {

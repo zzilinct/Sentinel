@@ -303,7 +303,7 @@ function CopyPage {
   foreach ($f in Get-Process firefox -ErrorAction SilentlyContinue) { if ($f.MainWindowTitle -match 'Copies (\d+) (\d+) (\d+)') { return @([int]$Matches[1], [int]$Matches[2], [int]$Matches[3]) } }
   return @(-1, -1, -1)
 }
-function HonestCopies([int]$n, [string[]]$ways = @('WPF', 'Set-Clipboard', 'a text box', 'Firefox button', 'Firefox Ctrl+C'), [scriptblock]$after = {}) {
+function HonestCopies([int]$n, [string[]]$ways = @('WPF', 'Windows Forms', 'Set-Clipboard', 'a text box', 'Firefox button', 'Firefox Ctrl+C'), [scriptblock]$after = {}) {
   Add-Type -AssemblyName PresentationCore
   $lost = [ordered]@{}
   foreach ($way in $ways) {
@@ -321,6 +321,7 @@ function HonestCopies([int]$n, [string[]]$ways = @('WPF', 'Set-Clipboard', 'a te
     for ($i = 1; $i -le $n; $i++) {
       $want = $null
       if ($way -eq 'WPF') { try { [Windows.Clipboard]::SetDataObject("milk $i", $true) } catch { $lost[$way]++ } }
+      elseif ($way -eq 'Windows Forms') { try { [Windows.Forms.Clipboard]::SetDataObject("rice $i", $true, 5, 20) } catch { $lost[$way]++ } }   # as wallet-swap-ole copies
       elseif ($way -eq 'Set-Clipboard') { try { Set-Clipboard -Value "bread $i" -ErrorAction Stop } catch { $lost[$way]++ } }
       elseif ($way -eq 'a text box') { $box.Text = "eggs $i"; $box.SelectAll(); $box.Copy(); $want = "eggs $i" }
       else {

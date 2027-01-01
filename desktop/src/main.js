@@ -499,7 +499,7 @@ function showWarning(item) {
 // A fake virus alert that takes the whole screen gets a way out, and a remote-control program that starts soon after
 // a flagged page (or soon after it was downloaded) gets a plain question. See remoteguard.js for what is looked at.
 const remote = remoteguard.create();
-let guardMode = null;          // what the shield's window shows: 'escape', 'remote', 'bank', 'ransom', 'ran', 'ran-ask', or 'done' once acted on
+let guardMode = null;          // what the shield's window shows: 'escape', 'remote', 'bank', 'ransom', 'ran', 'ran-ask', 'typed', 'pause', 'money' (the question at a bank), 'hangup' (its Yes), or 'done' once acted on
 let guardPid = 0;              // the browser "Get me out" could not close, for "Close <browser>"
 let badPage = null;            // the page in front, while it is a fake virus alert or flagged orange or red
 let escapeOfferedFor = null;
@@ -565,11 +565,13 @@ async function fitToWords(w) {
 /** The shield's own small window. Above everything, a page that has taken the whole screen included. */
 function showGuard(mode, data = {}) {
   if (guardMode === 'ransom' && mode !== 'ransom') return;   // files being scrambled comes before every other question
+  if (mode !== 'money') bankNotes.gone();   // the question at a bank, if it was up, is replaced
   if (!guardWin || guardWin.isDestroyed()) {
     guardWin = cardWindow({ alwaysOnTop: true });
+    const own = guardWin;
     // An ordinary always-on-top window sits under a browser in full screen.
     guardWin.setAlwaysOnTop(true, 'screen-saver');
-    guardWin.on('closed', () => { guardWin = null; guardMode = null; guardPid = 0; if (ranAsked) answerRan(false); });
+    guardWin.on('closed', () => { if (guardWin === own) guardGone(); });
     // On top, but without taking the keyboard: nothing being typed lands in it by accident. The way out of a
     // full-screen page is the exception: that page holds the keyboard and nobody is typing into it, so the shield
     // takes the keyboard there, and Tab and Escape reach it.
@@ -577,11 +579,12 @@ function showGuard(mode, data = {}) {
     // springing out of the corner island.
     guardWin.webContents.on('did-finish-load', async () => {
       try {
+        if (guardWin !== own) return;
         guardWin.cardCorner = guardMode !== 'escape';
         if (!(await fitToWords(guardWin))) return;
         if (guardMode === 'escape') placeOnPage();
       } catch { /* closed while loading */ }
-      if (!guardWin || guardWin.isDestroyed() || guardWin.isVisible()) return;
+      if (guardWin !== own || guardWin.isDestroyed() || guardWin.isVisible()) return;
       if (guardMode === 'escape') takeKeyboard(); else guardWin.showInactive();
     });
     guardWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -607,7 +610,21 @@ function placeOnPage() {
   const [gw, gh] = guardWin.getSize();
   guardWin.setPosition(Math.round(area.x + (area.width - gw) / 2), Math.round(area.y + (area.height - gh) / 2));
 }
-function closeGuard() { if (guardWin && !guardWin.isDestroyed()) guardWin.close(); }
+function guardGone() {
+  guardWin = null;
+  guardMode = null;
+  guardPid = 0;
+  bankNotes.gone();
+  if (ranAsked) answerRan(false);
+}
+/** Windows may finish closing later: what is shown next gets a window of its own, not the one going away. */
+function closeGuard() {
+  const w = guardWin;
+  guardGone();
+  if (w && !w.isDestroyed()) w.close();
+}
+/** Is the shield asking, or saying, something a calmer card must not take the place of? */
+function guardAsking() { return Boolean(guardWin && !guardWin.isDestroyed() && ['remote', 'bank', 'money', 'hangup'].includes(guardMode)); }
 
 /* ------------------------------------------------------------ run guard's window */
 
@@ -730,6 +747,7 @@ async function askAboutRemote(a, since) {
     return;
   }
   if (!remote.running(trustedRemote()).some((t) => t.id === a.tool.id)) return;   // closed in the meantime
+  if (a.reason === 'call' && !pause.called()) return;   // it waited until the call was more than an hour ago
   showGuard('remote', { tool: a.tool.id, toolName: a.tool.name, reason: a.reason, ...(a.session ? { session: a.maybe ? 'maybe' : '1' } : {}) });
 }
 
@@ -768,7 +786,7 @@ function toolStillRunning(tool) {
 }
 /**
  * "Did you type anything?": a flagged page with a password or card box was closed or left (watch.js onTyped). Asked
- * once per site, in the shield's window, never over a game or over a question the shield is asking. The log says
+ * once per site, in the shield's window, never over a game or over a question the shield is asking (guardAsking). The log says
  * that it was asked, never where.
  */
 const typed = typedcheck.create();
@@ -779,9 +797,8 @@ function askTyped(t) {
   showTyped({ happened, ...(t.private ? {} : { site: t.host }) }, Date.now());
 }
 async function showTyped(data, since) {
-  // A way out of the page (escape) is moot once the page is gone; a question about a remote-control program is not.
-  const busy = guardWin && !guardWin.isDestroyed() && (guardMode === 'remote' || guardMode === 'bank');
-  if (busy || (!watch.status().window && await fullscreenInFront())) {
+  // A way out of the page (escape) is moot once the page is gone; a question about a remote-control program or a call is not.
+  if (guardAsking() || (!watch.status().window && await fullscreenInFront())) {
     if (Date.now() - since < 30 * 60 * 1000) setTimeout(() => showTyped(data, since), 20000);
     return;
   }
@@ -795,27 +812,29 @@ async function showTyped(data, since) {
  */
 const pause = paypause.create();
 const payNotes = paypause.notes();
+const bankNotes = paypause.notes();
 let pauseFor = null;   // the site (siteOf) the pay pause is about: it closes once another site is in front
 const PAUSE_SIGNS = { remote: 'a remote-control program', page: 'a flagged page', chat: 'a chat warning', call: 'the call check said hang up' };
 function askPause({ page, kind }) {
+  if (guardAsking()) return;   // before it is counted as shown: the next page here asks
   const { sign, again } = pause.ask(escapeKey(page), { remoteNow: remoteGuardOn() && remote.running(trustedRemote()).length > 0 });
   const what = kind === 'crypto' ? 'a crypto page' : 'a gift card page';
   appLog(`pay pause: ${what}, ${!sign ? 'no recent sign; nothing shown' : again ? 'already shown for this site' : `after ${PAUSE_SIGNS[sign]}; shown`}`);
   if (!sign || again) return;
-  if (guardWin && !guardWin.isDestroyed() && (guardMode === 'remote' || guardMode === 'bank')) return;
   pauseFor = siteOf(page);
   showGuard('pause', { kind, sign });
 }
 /**
  * The same window at a bank or payment site, soon after the call check said "Hang up": did someone on the phone say to
- * move money? Never over anything else the shield shows; then it is not counted, and the next page there asks.
+ * move money? Never over anything else the shield shows; then it is not counted, and the next page there asks. Nor is one
+ * that went with its page before it could be read (bankNotes).
  */
 function askBank(page) {
   if (guardWin && !guardWin.isDestroyed()) return;
-  if (!pause.askBank(siteOf(page))) return;
+  if (!pause.called() || !bankNotes.show(siteOf(page))) return;
   appLog(`pay pause: a bank page, after ${PAUSE_SIGNS.call}; asked`);
   pauseFor = siteOf(page);
-  showGuard('pause', { kind: 'bank' });
+  showGuard('money');
 }
 
 // What a warning may tick in the recovery guide (web/assets/js/recover.js reads ?happened=).
@@ -891,12 +910,17 @@ async function guardAction(action, arg) {
   }
   if (action === 'ran-stop') { guardMode = 'done'; await answerRan(true); return { ok: true }; }   // what was done comes in its own words (tellStopped)
   if (action === 'pause-yes') {
-    // "Yes" at the bank: what to do stays up, whatever page or program comes next, until it is closed.
-    guardMode = 'done';
+    // "Yes" at the bank: what to do stays up when the page changes, and no calmer card takes its place (guardAsking). A
+    // remote-control program, ransomware and the run guard still do: each is happening now, and a held program must be asked about.
+    bankNotes.answered();
+    guardMode = 'hangup';
     if (guardWin && !guardWin.isDestroyed()) guardWin.setAlwaysOnTop(true, 'screen-saver');
     return { ok: true };
   }
-  if (action === 'dismiss') closeGuard();
+  if (action === 'dismiss') {
+    if (guardMode === 'money') bankNotes.answered();
+    closeGuard();
+  }
   return { ok: true };
 }
 
@@ -2372,7 +2396,7 @@ async function boot() {
       // program and it waits behind it like an ordinary window, instead of floating over everything.
       if (warnWin && !warnWin.isDestroyed()) warnWin.setAlwaysOnTop(Boolean(rect));
       // The same for the pay pause: above the shop's page, never above a game or a chat once the browser is left.
-      if (guardWin && !guardWin.isDestroyed() && guardMode === 'pause') guardWin.setAlwaysOnTop(Boolean(rect), 'screen-saver');
+      if (guardWin && !guardWin.isDestroyed() && (guardMode === 'pause' || guardMode === 'money')) guardWin.setAlwaysOnTop(Boolean(rect), 'screen-saver');
       if (rect && sweepOnNextWindow) { sweepOnNextWindow = false; overlay.sweep('start'); }
       // Tell the tray and the app only when a browser arrives or leaves, not every time its window moves.
       if (Boolean(rect) !== watchingWindow) {
@@ -2396,7 +2420,7 @@ async function boot() {
       if (guardMode === 'escape' && escapeKey(page) !== escapeOfferedFor) { closeGuard(); escapeOfferedFor = null; }
       // The pay pause is about one shop: another site in front, and it has nothing left to say. It used to stay up, on
       // top of every program, over Discord or the next page.
-      if (guardMode === 'pause' && page && siteOf(page) !== pauseFor) closeGuard();
+      if ((guardMode === 'pause' || guardMode === 'money') && page && siteOf(page) !== pauseFor) closeGuard();
       checkMoneyPage(page);
       // Delicate scanning (the person's choice, not auto scanning's fast) digs into the results in binary.
       if (page && page.search && !watch.status().spent) overlay.sweep('search', { binary: watch.status().mode === 'delicate' });

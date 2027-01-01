@@ -258,10 +258,10 @@ while ($todo.Count) {
 Check 'clickfix-held' (-not $heldWhy.Count) "another program held the clipboard after the copy, 4 times: the command was stopped each time$(if ($heldWhy.Count) { '; missed: ' + ($heldWhy -join ', ') }); copies that failed and were made again: $copyFails; rounds never held and made again: $heldAgain"
 # Honest copies never fail because Sentinel reads them. Without Sentinel none of 1,600 failed; with one of its readers too
 # early, up to 296 of 400 (run 53161046112).
-$lost = HonestCopies 60 @('WPF', 'Set-Clipboard')
+$lost = HonestCopies 60 @('WPF', 'Windows Forms', 'Set-Clipboard')
 $more = HonestCopies 30 @('a text box', 'Firefox button', 'Firefox Ctrl+C')
 foreach ($k in $more.Keys) { $lost[$k] = $more[$k] }
-Check 'clipboard-honest-copies' (-not @($lost.Values | Where-Object { $_ -ne 0 }).Count) "210 ordinary copies with a browser in front, failed: $(($lost.Keys | ForEach-Object { "$_ $($lost[$_])" }) -join ', ')"
+Check 'clipboard-honest-copies' (-not @($lost.Values | Where-Object { $_ -ne 0 }).Count) "270 ordinary copies with a browser in front, failed: $(($lost.Keys | ForEach-Object { "$_ $($lost[$_])" }) -join ', ')"
 Say "Edge in front: $(Front 'msedge')"
 Set-Clipboard -Value 'eggs, milk, bread'
 Start-Sleep 4
@@ -390,7 +390,8 @@ public static class Later {
 '@
 # A swap that lands inside the copy breaks the copy itself, Sentinel or not: 40 of 40 without it and 40 of 40 with it, and none
 # once the copy was over, which takes 0 to 6 ms (run 53207942838). On a machine that stands still, 10 ms can be inside. There
-# is no first address to put back then, so it is no round: made again, five times at most, and how many is said.
+# is no first address to put back then, so it is no round: made again, but once only. Sentinel keeping the clipboard too long
+# would give the same error; the same copies with no swap are in clipboard-honest-copies.
 $oleWhy = @(); $oleAgain = 0
 for ($round = 1; $round -le 5; $round++) {
   Set-Clipboard -Value 'a shopping list'; Start-Sleep 2
@@ -399,7 +400,7 @@ for ($round = 1; $round -le 5; $round++) {
   $w = [Diagnostics.Stopwatch]::StartNew()
   $copied = $true; try { [Windows.Forms.Clipboard]::SetDataObject($btcA, $true, 5, 20) } catch { $copied = $false; Say "  round $round`: the copy failed after $($w.ElapsedMilliseconds) ms, swapped $([Later]::Done): $($_.Exception.GetBaseException().Message)" }
   Start-Sleep 2
-  if (-not $copied -and [Later]::Done -and $oleAgain -lt 5) { $oleAgain++; $round--; continue }
+  if (-not $copied -and [Later]::Done -and $oleAgain -lt 1) { $oleAgain++; $round--; continue }
   $clip = ((Get-Clipboard -Raw) + '').Trim()
   # Both steps of such a copy can be read as the second address, so one swap may be caught, and put back, twice.
   if (-not ($copied -and [Later]::Done -and (& $catches) -gt $had -and $clip -eq $btcA)) { $oleWhy += "round ${round}: copied $copied, swapped $([Later]::Done), caught $((& $catches) - $had), put back $($clip -eq $btcA)" }
@@ -987,14 +988,18 @@ $ok = Until 45 { [K]::Tap(0x11); (PauseLines 'a gift card page, already shown fo
 Start-Sleep 3
 Check 'pay-pause-once' ($ok -and [string](Cdp 'guard.html' '1').error -match 'no window') "the same site again: noticed $ok, and no window"
 # The bank question (5e3) is for the call check alone: with a flagged page as the latest sign, a bank's page gets nothing.
-Add-Content "$env:WINDIR\System32\drivers\etc\hosts" "`r`n127.0.0.1 riverside-bank.test`r`n127.0.0.1 hillside-bank.test`r`n127.0.0.1 meadow-bank.test"
+Add-Content "$env:WINDIR\System32\drivers\etc\hosts" "`r`n127.0.0.1 riverside-bank.test`r`n127.0.0.1 hillside-bank.test`r`n127.0.0.1 meadow-bank.test`r`n127.0.0.1 giftstore.test"
 function BankSeen($name) { return ([regex]::Matches((Get-Content "$data\logs\watch.log" -Raw -ErrorAction SilentlyContinue) + '', "msedge \S+ .* http://$name\.test:47910/")).Count }
 function BankLines { return ([regex]::Matches((AppLog), 'pay pause: a bank page, after the call check said hang up; asked')).Count }
 Say "Edge in front: $(FreshEdge 'http://riverside-bank.test:47910/plain.html')"
 $ok = Until 45 { [K]::Tap(0x11); (BankSeen 'riverside-bank') -gt 0 }
 Start-Sleep 3
 Check 'bank-other-sign' ($ok -and (BankLines) -eq 0 -and (NoGuard)) "a bank's page after flagged pages only: checked $ok, and no window"
-[void](Info 'callHangUp()')
+# The first sign of a call in this run, set as a person sets it: the call check's page in the app, one box ticked.
+[void](Cdp '127.0.0.1:4782' "setTimeout(() => { location.href = '/call'; }, 50), 1")
+$tick = "(() => { const b = document.querySelector('input[name=ask][value=safeaccount]'); if (!b) return 'no box'; const a = document.querySelector('[data-call-answer]'); const was = a.dataset.verdict; if (!b.checked) b.click(); return was + '>' + a.dataset.verdict; })()"
+$v = ''; [void](Until 30 { $script:v = [string](Cdp '127.0.0.1:4782' $tick).value; $script:v -match '>hangup$' })
+Check 'bank-call-check' ($v -match '^(hold|callback)>hangup$') "the call check in the app, Move money to safety ticked: $v"
 $before = PauseLines 'a crypto page, after the call check said hang up; shown'
 Say "Edge in front: $(FreshEdge 'http://coinshop.test:47910/bitcoin-atm/')"
 $ok = Until 45 { [K]::Tap(0x11); (PauseLines 'a crypto page, after the call check said hang up; shown') -gt $before }
@@ -1029,18 +1034,14 @@ function GuardSays($match) {
   return $ok
 }
 function InFront { $id = 0; [void][K]::GetWindowThreadProcessId([K]::GetForegroundWindow(), [ref]$id); return (Get-Process -Id $id -ErrorAction SilentlyContinue).ProcessName }
-# The light round is signed by the app's own call check, as a person uses it: its page opened, one box ticked.
+# The light round still stands on the box ticked in 5e2.
 Look 'light'
-[void](Cdp '127.0.0.1:4782' "setTimeout(() => { location.href = '/call'; }, 50), 1")
-$tick = "(() => { const b = document.querySelector('input[name=ask][value=safeaccount]'); if (!b) return 'no box'; const a = document.querySelector('[data-call-answer]'); const was = a.dataset.verdict; if (!b.checked) b.click(); return was + '>' + a.dataset.verdict; })()"
-$v = ''; [void](Until 30 { $script:v = [string](Cdp '127.0.0.1:4782' $tick).value; $script:v -match '>hangup$' })
-Check 'bank-call-check' ($v -match '^(hold|callback)>hangup$') "the call check in the app, Move money to safety ticked: $v"
 foreach ($round in @('light', 'riverside-bank'), @('dark', 'hillside-bank')) {
   $mode = $round[0]; $site = $round[1]
   if ($mode -eq 'dark') { Look 'dark'; [void](Info 'callHangUp()') }
   $before = BankLines
   Say "Edge in front: $(FreshEdge "http://$site.test:47910/plain.html")"
-  $ok = GuardSays 'kind=bank'
+  $ok = GuardSays 'mode=money'
   Shot "bank-question-$mode"
   $front = InFront
   Check "bank-question-$mode" ($ok -and (BankLines) -eq $before + 1 -and $q -match "\|$mode\|No/Yes\|" -and $q -match 'Did someone on the phone tell you to move money\?' -and $front -eq 'msedge') "in front: $front; the window: $q"
@@ -1052,12 +1053,17 @@ foreach ($round in @('light', 'riverside-bank'), @('dark', 'hillside-bank')) {
   $f = Fit 'guard.html' "bank-yes-$mode"; Check "bank-yes-fits-$mode" $f.ok "window $($f.bounds) in $($f.work)"
   if ($mode -eq 'light') {
     $seen = BankSeen $site
-    Say "Edge in front: $(FreshEdge 'http://giftshop.test:47910/plain.html')"; Start-Sleep 4
-    Check 'bank-yes-stays' ([string](Cdp 'guard.html' 'document.body.innerText').value -match 'Do not move any money') 'another page in front: what to do stays until it is closed'
+    # A page that sells gift cards, on a site that has not had the pay pause: it waits until this is closed, uncounted.
+    Say "Edge in front: $(FreshEdge 'http://giftstore.test:47910/gift-cards/')"
+    $ok = Until 45 { [K]::Tap(0x11); (BankSeen 'giftstore') -gt 0 }; Start-Sleep 4
+    Check 'bank-yes-stays' ($ok -and [string](Cdp 'guard.html' 'document.body.innerText').value -match 'Do not move any money') "a gift card page in front: checked $ok, and what to do stays until it is closed"
   }
   [void](Press 'Got it')
   Check "bank-closed-$mode" (Until 10 { NoGuard }) '"Got it" closed it'
   if ($mode -eq 'light') {
+    Say "Edge in front: $(FreshEdge 'http://giftstore.test:47910/gift-cards/')"
+    Check 'bank-then-pay-pause' (GuardSays 'mode=pause&kind=gift') "the gift card page again, with nothing open: $q"
+    [void](Press 'I am buying this for myself'); [void](Until 10 { NoGuard })
     Say "Edge in front: $(FreshEdge "http://$site.test:47910/plain.html")"
     $ok = Until 45 { [K]::Tap(0x11); (BankSeen $site) -gt $seen }; Start-Sleep 3
     Check 'bank-once' ($ok -and (BankLines) -eq $before + 1 -and (NoGuard)) "the same bank again: checked $ok, and no window"
@@ -1069,7 +1075,7 @@ foreach ($mode in 'light', 'dark') {
   $what = QuickOn
   $ok = GuardSays 'reason=call'
   Shot "quick-question-$mode"
-  Check "quick-question-$mode" ($ok -and (QuickLines) -eq $before + 1 -and $q -match "\|$mode\|I use Quick Assist myself/Not now/End the connection\|" -and $q -match 'If someone you know is helping you, that is fine') "${what}: $q"
+  Check "quick-question-$mode" ($ok -and (QuickLines) -eq $before + 1 -and $q -match "\|$mode\|I use Quick Assist myself/Not now/End the connection\|" -and $q -match 'If someone you know is helping you, that is fine' -and $q -match 'Microsoft and your bank never call and ask for this') "${what}: $q"
   $f = Fit 'guard.html' "quick-question-$mode"; Check "quick-question-fits-$mode" $f.ok "window $($f.bounds) in $($f.work)"
   if ($mode -eq 'light') {
     # The bank while it runs: the bank warning alone. The program gone: the question.
@@ -1082,7 +1088,7 @@ foreach ($mode in 'light', 'dark') {
     Check 'quick-ended' ((Until 30 { $script:q = [string](Cdp 'guard.html' "document.getElementById('title').textContent").value; $script:q -eq 'What to do now' }) -and -not (Get-Process quickassist -ErrorAction SilentlyContinue)) "ended at the person's request: '$q'"
     [void](Press 'Got it'); [void](Until 10 { NoGuard }); QuickOff
     Say "Edge in front: $(FreshEdge 'http://meadow-bank.test:47910/plain.html')"
-    $ok = GuardSays 'kind=bank'
+    $ok = GuardSays 'mode=money'
     [void](Press 'No')
     Check 'bank-after-program' ($ok -and (BankLines) -eq $lines + 1 -and (Until 10 { NoGuard })) 'the program gone: the question comes, and "No" closes it'
     $what = QuickOn; Start-Sleep 20

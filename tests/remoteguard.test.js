@@ -287,6 +287,15 @@ test('Quick Assist within an hour of the call check saying "Hang up" gets a ques
   assert.deepEqual(reasons(now + MIN), []);
   p.flaggedPage(now + 2 * MIN);
   assert.deepEqual(reasons(now + 3 * MIN), ['page']);
+
+  // Somebody connecting after "Not now" is news: the page flagged before the question still counts for that.
+  const c = rg.create();
+  const at = (n, busy) => c.update(['quickassist'], { callAt: now - MIN, now: now + n * 15000, busy: busy && { quickassist: busy } }).map((a) => [a.reason, a.session]);
+  c.update([]);
+  c.flaggedPage(now - 5 * MIN);
+  assert.deepEqual(at(0), [['call', false]]);
+  for (let i = 1; i < 8; i++) assert.deepEqual(at(i, { programs: 1, links: 0 }), []);
+  assert.deepEqual([8, 9].flatMap((i) => at(i, { programs: 2, links: 0 })), [['page', true]]);
 });
 
 test('Quick Assist after a call: words that do not accuse a helper', () => {
@@ -295,6 +304,7 @@ test('Quick Assist after a call: words that do not accuse a helper', () => {
   assert.match(words, /If someone you know is helping you, that is fine\./);
   assert.match(words, /buttons: \[trust\(remote\), \{ label: 'Not now', cancel: true/);
   assert.ok(!/scam|install/i.test(words));
+  assert.match(words, /Microsoft and your bank never call and ask for this\./);
   assert.match(page, /Only if nobody on the phone asked you to open it\./);
   assert.match(read('desktop/src/main.js'), /callAt: pause\.callAt\(\)/);
 });

@@ -153,7 +153,8 @@ function create() {
   let prevNames = new Set();
   let traced = {};
   let flaggedAt = 0;
-  // The "Hang up" Quick Assist was asked about, and when: once for each, and a page flagged before then is no new reason.
+  // The "Hang up" Quick Assist was asked about, and when: once for each, and a page flagged before then is no new
+  // reason to ask about a start. Somebody connecting is news all the same.
   let asked = { call: 0, at: 0 };
   let usual = {};                 // tool id -> what the last looks counted, and for how long it has been more
   const askedAbout = new Set();   // tools that gave a reason to ask since Sentinel started
@@ -197,7 +198,7 @@ function create() {
       traced = { ...traces };
       const alarms = [...fresh.map((id) => [id, false]), ...connected.map((id) => [id, true])]
         .filter(([id]) => !trusted.includes(id))
-        .map(([id, session]) => ({ tool: byId[id], session, ...(session && risen.has(id) ? { maybe: true } : {}), reason: reasonFor(byId[id], { flaggedAt: byId[id].builtIn && flaggedAt <= asked.at ? 0 : flaggedAt, callAt: callAt === asked.call ? 0 : callAt, downloads, now, session }) }))
+        .map(([id, session]) => ({ tool: byId[id], session, ...(session && risen.has(id) ? { maybe: true } : {}), reason: reasonFor(byId[id], { flaggedAt: !session && byId[id].builtIn && flaggedAt <= asked.at ? 0 : flaggedAt, callAt: callAt === asked.call ? 0 : callAt, downloads, now, session }) }))
         .filter((a) => a.reason && askedAbout.add(a.tool.id));
       if (alarms.some((a) => a.reason === 'call')) asked = { call: callAt, at: now };
       return alarms;
