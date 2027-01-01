@@ -247,3 +247,26 @@ test('an internet shortcut: web addresses and this computer are silent, a progra
   for (const to of [up('fileserver', 'apps', 'planner.exe'), back('192.168.1.20', 'apps', 'planner.exe'), up('nas.local', 'apps', 'planner.exe')]) assert.deepEqual(look(to), ['yellow', 'warn'], to);
   assert.deepEqual(look(up('files.example.com', 'a', 'tool.exe'), { name: 'notes.txt' }), [null, 'skip'], 'only a shortcut is opened as one');
 });
+
+test('speaking of keystrokes is not recording them', () => {
+  const f07 = (...words) => analyze(Buffer.from(['MZ inert', j('GetAsync', 'KeyState'), ...words].join('\0'), 'latin1')).checks.find((c) => c.id === 'F07');
+  assert.equal(f07('Press the keystroke for this menu').status, 'pass');
+  assert.equal(f07(j('Protects you from key', 'loggers')).status, 'pass');
+  assert.equal(f07(j('key', 'log'), '[BACKSPACE]').status, 'fail');
+});
+
+test('the measurement on real files fails when a check crashes, and only then', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-measure-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const files = path.join(dir, 'files'); fs.mkdirSync(files);
+  fs.writeFileSync(path.join(files, 'tool.js'), 'let a = 1;');
+  const broken = path.join(dir, 'broken.js');
+  fs.writeFileSync(broken, "const c = require('crypto'); c.createHash = () => { throw new ReferenceError('broken on purpose'); };");
+  const run = (...extra) => require('node:child_process').spawnSync(process.execPath, [...extra, path.join(__dirname, '../scripts/evaluate-files.js'), files], { encoding: 'utf8' });
+  const good = run();
+  assert.equal(good.status, 0, good.stderr);
+  assert.match(good.stdout, /Left alone: 1\/1/);
+  const bad = run('-r', broken);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stdout, /errors 1[\s\S]*broken on purpose/);
+});

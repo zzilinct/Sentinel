@@ -6,7 +6,8 @@
  *   node scripts/evaluate-files.js [--max 4000] <folder> [<folder> ...]
  *
  * Meant for a GitHub Windows machine (Windows itself, Program Files, the tools installed there): legitimate files
- * only, so each mark is a false alarm. Nothing is run, moved or sent anywhere.
+ * only, so each mark is a false alarm. Nothing is run, moved or sent anywhere. A check that crashes on a file fails the
+ * run: such a file was not checked at all. One Windows does not let be read is counted, and is no failure.
  */
 const fs = require('fs');
 const path = require('path');
@@ -52,7 +53,7 @@ for (const folder of folders) {
     const ext = path.extname(file).toLowerCase();
     byType[ext] = (byType[ext] || 0) + 1;
     let report;
-    try { report = scanPath(file, path.basename(file), { lookupHash: () => null }); } catch (err) { marked.push({ file, badge: 'error', reason: err.message }); continue; }
+    try { report = scanPath(file, path.basename(file), { lookupHash: () => null }); } catch (err) { marked.push({ file, badge: err.syscall ? 'unread' : 'error', reason: err.message }); continue; }
     const v = summarize(report, null);
     if (v.badge) {
       const why = report.checks.filter((c) => c.status === 'fail' || c.status === 'warn').map((c) => `${c.id} ${c.points}: ${c.detail}`).join(' | ');
@@ -63,5 +64,6 @@ for (const folder of folders) {
 
 console.log(`Real files scanned: ${scanned} in ${Math.round((Date.now() - started) / 1000)} s (${Object.entries(byType).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', ')})`);
 const count = (b) => marked.filter((m) => m.badge === b).length;
-console.log(`Left alone: ${scanned - marked.length}/${scanned}   red ${count('red')}, orange ${count('orange')}, yellow ${count('yellow')}${count('error') ? `, errors ${count('error')}` : ''}`);
-for (const m of marked.slice(0, 80)) console.log(`  ${m.badge.padEnd(6)} ${m.file}\n         ${m.why || m.reason}`);
+console.log(`Left alone: ${scanned - marked.length}/${scanned}   red ${count('red')}, orange ${count('orange')}, yellow ${count('yellow')}${count('unread') ? `, could not be read ${count('unread')}` : ''}${count('error') ? `, errors ${count('error')}` : ''}`);
+if (count('error')) process.exitCode = 1;
+for (const m of marked.sort((a, b) => (b.badge === 'error') - (a.badge === 'error')).slice(0, 80)) console.log(`  ${m.badge.padEnd(6)} ${m.file}\n         ${m.why || m.reason}`);
