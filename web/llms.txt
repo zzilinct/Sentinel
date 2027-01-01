@@ -18,7 +18,7 @@ Sentinel has a Windows app with live scanning (marks beside search results in Ch
 
 ## Facts
 
-- Sentinel checks addresses, not page contents: it never records what you type or reads pages behind your logins.
+- Sentinel checks addresses, and reads only what a check needs: inbox lines and emails for email marks, chats and texts when you turn those checks on. It never records what you type.
 - Private and incognito windows are protected and nothing about them is kept.
 - Downloads are checked on your own computer, by Sentinel and by the antivirus in Windows. Sentinel never uploads them.
 - Source and releases: https://github.com/zzilinct/Sentinel
