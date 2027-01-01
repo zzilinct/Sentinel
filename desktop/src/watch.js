@@ -1686,7 +1686,7 @@ while ($true) {
   # just above and below (Next). Addresses, rectangles and what the page shows for the link.
   if ($needRead -and $url -match $search) {
     if ($pageAt -eq $tick) { [Glide]::Another() }
-    $turns = [Glide]::Turns; $steady = $true
+    $turns = [Glide]::Turns; $slid = $false
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $before = AnchorDy
     $found = $null
@@ -1768,7 +1768,7 @@ while ($true) {
     $dyNow = AnchorDy
     $at = PageAt $before $dyNow
     # A page just opened has no link to tell a scroll by: its picture has to have stood for as long as it was read.
-    if ($null -ne $at -and $null -eq $before -and $tick - $pageAt -lt 700 -and -not [Glide]::Still($turns)) { $at = $null; $steady = $false }
+    if ($null -ne $at -and $null -eq $before -and $tick - $pageAt -lt 700 -and -not [Glide]::Still($turns)) { $at = $null; $slid = $true }
     # The page jumped during this read, and until now it counted as at rest: not placed, the follower sees the jump first.
     # Placed as at rest, it told the pixels' count of a jump they had not seen, and when they did, nothing was left to explain
     # it: no marks for 1.25 s after a second Page Up (runs 52185510554 and 52185514167).
@@ -1782,7 +1782,7 @@ while ($true) {
       }
     }
     $rest = Resting
-    if (-not $steady) { $rest = $false }
+    if ($slid) { $rest = $false }
     $wasOwed = $owed; $owed = -not $rest
     # Not placed: the marks on screen go on with the page, and it is read again, in Firefox soon while it moves (as in an inbox).
     if ($null -eq $at) { $forceRead = $true; if (-not $rest -and (Gecko)) { $pause = 60 } }
