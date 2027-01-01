@@ -11,7 +11,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { STATIC, OUT, sleep, result, serveFiles, launch, evalIn, openPage, goto, until, readPng } = require('./_shared');
+const { STATIC, OUT, atRest, sleep, result, serveFiles, launch, evalIn, openPage, goto, until, readPng } = require('./_shared');
 
 const HIDE = `[data-mask3d] canvas, [data-mask3d] img, .mq__back, .m, .masks, [data-glyph] svg { visibility: hidden !important; }`;
 /** Every line of text a person can see now: its box, and its words. */
@@ -56,32 +56,38 @@ async function checkPhoneMasks() {
         const off = (p, q, x, y) => { let d = 0; for (let c = 0; c < 3; c++) d += Math.abs(p.px[(y * p.w + x) * p.bpp + c] - q.px[(y * q.w + x) * q.bpp + c]); return d; };
         // Gone without the masks and back with them: not something else that moved (the demo's scan line).
         const painted = (x, y) => off(a, b, x, y) > 60 && off(again, b, x, y) > 60 && off(a, again, x, y) < 60;
+        // A mask seen in only one of the two pictures it is in was still on its way.
+        const moved = (x, y) => off(a, again, x, y) >= 60 && (off(a, b, x, y) > 60 || off(again, b, x, y) > 60);
         const hit = [];
         for (const l of lines) {
-          let n = 0;
+          let n = 0, m = 0;
           // A line's box is taller than its letters: a sixth is left off the top and the bottom.
           const inset = (l.b - l.y) / 6;
-          for (let y = Math.max(0, Math.ceil(l.y + inset)); y < Math.min(a.h, l.b - inset); y++) for (let x = Math.max(0, Math.ceil(l.x)); x < Math.min(a.w, l.r); x++) if (painted(x, y)) n++;
+          for (let y = Math.max(0, Math.ceil(l.y + inset)); y < Math.min(a.h, l.b - inset); y++) for (let x = Math.max(0, Math.ceil(l.x)); x < Math.min(a.w, l.r); x++) if (painted(x, y)) n++; else if (moved(x, y)) m++;
+          if (m > 12) hit.moving = true;
           if (n > 12) hit.push(`${stop}: ${n} px of a mask on "${l.t}" at ${Math.round(l.x)},${Math.round(l.y)}`);
         }
         fs.writeFileSync(path.join(OUT, `phone-masks-${width}-${scheme}${mode && `-${mode}`}-${stop}.png`), withMasks);
         return hit;
       };
       // A mask on words stays on them; the demo's scan line, passing between two pictures, does not.
-      const read = async (stop) => { const hit = await look(stop); if (!hit.length) return hit; await sleep(2500); return look(stop); };
+      // Anything that moved over the words between two pictures gets the whole wait, and is looked at again.
+      const read = async (stop) => { let hit = await look(stop); if (hit.moving) { again++; await sleep(1300); hit = await look(stop); } if (!hit.length) return hit; await sleep(2500); return look(stop); };
       const hits = [];
+      let again = 0, slow = 0;
+      const rest = async () => { if (!await atRest(browser, s)) slow++; };
       const step = Math.round(height / 3);
       let stops = 0;
       for (let y = 0; !mode && y < await ev('document.documentElement.scrollHeight - innerHeight') + step; y += step) {
         await ev(`scrollTo({ top: ${y}, behavior: 'instant' }); true`);
-        await sleep(1300);
+        await rest();
         hits.push(...await read(`y${String(y).padStart(5, '0')}`));
         stops++;
       }
       // The falling mask, closer: it passes the words of each colour as it turns.
       for (let i = 0; i <= 24; i++) {
         await ev(`(() => { const f = document.querySelector('[data-flip]'); scrollTo({ top: scrollY + f.getBoundingClientRect().top + ${i / 24} * (f.offsetHeight - innerHeight), behavior: 'instant' }); return true; })()`);
-        await sleep(1300);
+        await rest();
         hits.push(...await read(`fall-${String(i).padStart(2, '0')}`));
       }
       for (const id of ['parcel', 'bank', 'family']) {
@@ -97,7 +103,7 @@ async function checkPhoneMasks() {
         await sleep(2500);
         hits.push(...await read(`card-${id}`));
       }
-      result(`phone-masks: ${width} px, ${scheme}${mode && `, ${mode}`}: no mask lies on words ${mode ? 'where the page has a large one' : 'anywhere on the home page'}`, (mode || stops > 10) && !hits.length, hits.length ? hits : { stops });
+      result(`phone-masks: ${width} px, ${scheme}${mode && `, ${mode}`}: no mask lies on words ${mode ? 'where the page has a large one' : 'anywhere on the home page'}`, (mode || stops > 10) && !hits.length, hits.length ? hits : { stops, neverStill: slow, lookedAtAgain: again });
 
       if (width === 390 && scheme === 'dark' && !mode) {
         await ev("scrollTo({ top: 0, behavior: 'instant' }); document.querySelector('[data-hero-mask]').style.translate = '0 160px'; true");

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       checks:
-        description: 'Run only these checks (comma separated) in the features job, and no other job; empty runs everything'
+        description: 'Run only these checks (comma separated) and no other job; empty runs everything'
         required: false
         default: ''
       perf_pages:
@@ -36,40 +36,21 @@ permissions:
   contents: read
 
 jobs:
-  verify:
-    if: ${{ !inputs.checks && !inputs.perf_pages }}
-    runs-on: windows-latest
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
-        with:
-          node-version: '22'
-      - run: npm run build:static
-      - run: node desktop/scripts/sync-shared.js   # some checks load the Windows app's own files
-      - name: Real QR pictures, from another encoder
-        run: |
-          python -m pip install --quiet qrcode pillow
-          python scripts/verify-web-qr.py qr-samples
-      - run: node scripts/verify-web.js --skip share,webchats,share-odd,webchats-odd,companion-a11y,companion-consent,companion-door,companion-device,page-shape,mask-rest,points,points-push,points-ready,serp-engines,honest-result,calm-dig,downloads,pricing,download-page,hero,auth-shell,settings,simple,states,first-choices,motion-level,app-checklist,visual-list,dig-colour,font-fit,flip,people,top-bar,home-page,handover,mask-tabs,phone-masks,not-found,call-frame --out verify-web
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: verify-web
-          path: |
-            verify-web/
-            qr-samples/
-          retention-days: 7
-
-  # The checks for 1.18's features (sharing from a phone, web chats, the companion's own pages, the resting masks, the
-  # search engines besides Bing), in a job of their own: behind everything above they never got their turn in 90 minutes.
-  features:
+  # Every check, shared out over four jobs that end at about the same time (scripts/verify-web/_shards.js): a new check
+  # joins them by being a file there. A release starts eight workflows at once and the account runs 20 jobs at a time:
+  # tests/ci-shards.test.js counts them before another is added here.
+  browser:
+    name: ${{ inputs.checks && 'chosen checks' || format('browser {0} of 4', matrix.part) }}
     if: ${{ !inputs.perf_pages }}
     runs-on: windows-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(inputs.checks && '["chosen"]' || '[1, 2, 3, 4]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - run: npm run build:static
@@ -96,27 +77,33 @@ jobs:
             Copy-Item $file (Join-Path (Join-Path $env:WINDIR 'Fonts') ($f[0] + '.ttf'))
             New-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Fonts' -Name ($f[2] + ' (TrueType)') -Value ($f[0] + '.ttf') -Force | Out-Null
           }
-      - run: node scripts/verify-web.js --only $env:CHECKS --out verify-web-features
+      - name: The checks
+        shell: pwsh
+        run: if ($env:CHECKS) { node scripts/verify-web.js --only $env:CHECKS --out verify-web } else { node scripts/verify-web.js --shard "$env:PART/4" --out verify-web }
         env:
           SENTINEL_CHROME: ${{ steps.chrome.outputs.chrome-path }}
-          CHECKS: ${{ inputs.checks || 'share,webchats,share-odd,webchats-odd,companion-a11y,companion-consent,companion-door,companion-device,page-shape,mask-rest,points,points-push,points-ready,serp-engines,honest-result,calm-dig,downloads,pricing,download-page,hero,auth-shell,settings,simple,states,first-choices,motion-level,app-checklist,visual-list,dig-colour,font-fit,flip,number,people,top-bar,home-page,handover,mask-tabs,phone-masks,not-found,call-frame' }}
+          CHECKS: ${{ inputs.checks }}
+          PART: ${{ matrix.part }}
           CHECK_MINUTES: '25'
           REPEAT: ${{ inputs.repeat || '1' }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
-          name: verify-web-features
-          path: verify-web-features/
+          name: verify-web-${{ inputs.checks && 'features' || matrix.part }}
+          path: |
+            verify-web/
+            qr-samples/
           retention-days: 7
 
-  # The companion's memory after an hour of browsing (scripts/verify-web/26-companion-soak.js), beside the checks above.
+  # The companion's memory after an hour of browsing (scripts/verify-web/26-companion-soak.js), beside the
+  # checks above. An hour is what it checks, so this job alone keeps the workflow going for an hour.
   companion-soak:
     if: ${{ !inputs.checks && !inputs.perf_pages }}
     runs-on: windows-latest
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - run: node scripts/verify-web.js --only companion-soak --out verify-web-soak
@@ -138,7 +125,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - name: Lighthouse and axe-core, for this job only

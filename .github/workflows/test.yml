@@ -18,7 +18,7 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - run: npm test
@@ -28,12 +28,17 @@ jobs:
   # higher), and that is not in the known baseline, fails the run, printed with the rule that fired. So does a
   # baseline entry these rules no longer flag (--ratchet): the baseline only shrinks, in the change that fixed it.
   # The remainder is printed counted by rule. Names only: no site is opened or looked up.
+  #
+  # It waits for the two jobs of a few seconds (firefox-addon, then mask3d), whatever they say, and all three still end
+  # before npm test does: so a push takes three of the account's 20 places, not five.
   false-alarms:
+    needs: mask3d
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - name: Main's rules on the same domains
@@ -60,7 +65,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - run: |
@@ -80,10 +85,12 @@ jobs:
   # versions, here and never on a developer's computer). The build is kept as an artifact, and the job fails while the
   # committed file is out of step with its source.
   mask3d:
+    needs: firefox-addon
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
       - run: node scripts/mask3d/build.js
