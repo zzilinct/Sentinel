@@ -153,3 +153,33 @@ test('quitting writes everything', (t) => {
     assert.deepEqual(b.names(), ['settings.json']);
   }
 });
+
+test('Defense: a line about a file it looked at waits for nothing; what was quarantined is on the disk at once, and survives a held file', async (t) => {
+  const b = box(t);
+  const defense = require('../desktop/src/defense');
+  const file = path.join(b.dir, 'data', 'defense.json');
+  const configure = () => defense._test.configure({ dataDir: path.join(b.dir, 'data'), quarantineDir: path.join(b.dir, 'q'), downloads: b.dir, enabled: () => true, api: async () => ({ known: false }), onThreat: () => {} });
+  const disk = () => { try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch { return []; } };
+  configure(); defense._test.loadLedger();
+  const { writeFileSync } = fs;
+  let whole = 0;
+  fs.writeFileSync = (f, ...x) => { if (f === file) whole++; return writeFileSync(f, ...x); };
+  t.after(() => { fs.writeFileSync = writeFileSync; });
+  for (let i = 0; i < 20; i++) defense.note({ kind: 'clean', path: `C:\\x\\${i}.exe`, name: `${i}.exe` });
+  assert.equal(disk().length, 0, 'nobody waited for the disk');
+  await until(() => disk().length === 20);
+  assert.equal(disk().length, 20);
+  assert.equal(whole, 0, 'never written in place, where an end in the middle would leave half of it');
+  fs.writeFileSync = writeFileSync;
+  const free = hold(t, file);
+  const bad = path.join(b.dir, 'bad.exe'); fs.writeFileSync(bad, 'MZ harmless');
+  const item = await defense.stopAndQuarantine({ path: bad, label: 'Test', gentle: true });
+  assert.ok(item.quarantined);
+  free();
+  // Ended here: what the next start reads can put it back.
+  configure(); defense._test.loadLedger();
+  await defense.restore(item.entryId);
+  assert.ok(fs.existsSync(bad));
+  assert.ok(disk().some((e) => e.restored), 'put back: on the disk when it is done');
+  configure();
+});

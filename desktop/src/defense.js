@@ -31,6 +31,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
 const { assess, fileKey, unchanged, lookUp, summarize, moveFile, partOf, clearUnfinished } = require('./downloads');
+const { keepFile } = require('./keepfile');
 const arrival = require('./arrival');
 const startupentry = require('./startupentry');
 
@@ -106,15 +107,26 @@ function dedupe(list) {
     return true;
   });
 }
+let book = null;   // the file it is kept in
+function kept() {
+  if (!book || book.file !== ledgerPath()) {
+    if (book) book.close();
+    book = keepFile(ledgerPath(), () => JSON.stringify(ledger, null, 2), log);
+  }
+  return book;
+}
 function loadLedger() {
-  try { ledger = JSON.parse(fs.readFileSync(ledgerPath(), 'utf8')); } catch { ledger = []; }
-  if (!Array.isArray(ledger)) ledger = [];
+  const { value, tidy } = kept().read();
+  ledger = Array.isArray(value) ? value : [];
+  tidy();
   const before = ledger.length;
   ledger = dedupe(ledger);   // newest first, so the newest of each is kept
   if (ledger.length !== before) persist();
 }
-function persist() {
-  try { fs.mkdirSync(opts.dataDir, { recursive: true }); fs.writeFileSync(ledgerPath(), JSON.stringify(ledger, null, 2)); } catch { /* best effort */ }
+/** On the disk at once: what was quarantined, removed or put back. A line about a file that was only looked at can wait. */
+function persist(entry) {
+  if (entry && ONE_LINE.has(entry.kind)) kept().later();
+  else try { kept().now(); } catch { /* said in the log, and tried again */ }
   if (opts.onChange) opts.onChange();
 }
 function record(entry) {
@@ -124,13 +136,13 @@ function record(entry) {
   if (old) ledger = ledger.filter((e) => e !== old);
   ledger.unshift({ id, at: Date.now(), ...entry });
   ledger = ledger.slice(0, 200);
-  persist();
+  persist(entry);
   return id;
 }
 function amend(id, patch) {
   const entry = ledger.find((e) => e.id === id);
   if (entry) Object.assign(entry, patch);
-  persist();
+  persist(entry);
 }
 
 // Not the Temp folder: games, launchers, browsers and Discord write thousands of programs and libraries there
