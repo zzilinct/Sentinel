@@ -233,3 +233,27 @@ test('wallet guard is on by default on Windows, its off switch is behind the par
   assert.match(read('web/privacy.html'), /Wallet guard/);
   assert.doesNotMatch(read('web/privacy.html').split('Wallet guard')[1].split('</li>')[0], /—/);
 });
+
+test('the clipboard is not opened on the timer while changes are heard and nothing was copied', async () => {
+  const { cw, fake, restore } = load();
+  let opened = 0; let refused = false; let ear = null; let hearing = true;
+  fake.clipboard.readText = async () => { opened++; if (refused) throw new Error('held by another program'); return fake.board; };
+  const looks = async (n) => { const was = opened; for (let i = 0; i < n; i++) await cw._test.tick(); return opened - was; };
+  try {
+    cw.start({ links: () => false, commands: () => true, wallets: () => false, browserOpen: () => true, browserInFront: () => null, listen: (h) => { ear = h; }, listening: () => hearing, log: () => {} });
+    assert.ok(ear, 'changes are heard for every switch, not only wallet guard');
+    await looks(1);
+    assert.equal(await looks(20), 0, 'nothing copied: never opened');
+    const copied = () => ear({ seq: 2, tick: 1, idle: 1, owner: null, text: '' });
+    copied();
+    assert.equal(await looks(5), 1, 'once after a copy');
+    copied(); refused = true;
+    assert.equal(await looks(2), 2, 'asked again while another program holds it');
+    refused = false;
+    assert.equal(await looks(5), 1);
+    hearing = false;
+    assert.equal(await looks(3), 3, 'not heard: read on the timer, as before');
+    hearing = true;
+    assert.equal(await looks(5), 1, 'heard again: once for what was missed meanwhile');
+  } finally { restore(); }
+});

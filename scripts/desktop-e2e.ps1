@@ -218,11 +218,13 @@ foreach ($snippet in @('$ df -h  # human-readable', 'curl -LO https://downloads.
   Check 'clickfix-snippet' ($clip.Trim() -eq $snippet) "clipboard after copying a developer snippet in the browser: $clip"
 }
 Check 'clickfix-snippet-log' (([regex]::Matches((AppLog), 'copied command (stopped|flagged)')).Count -eq $flaggedBefore) 'app.log: no copied command stopped or flagged for the snippets'
-# The clipboard is read every half second only while a browser is in front; with another program in front, every 1.5 s.
+# The clipboard is looked at every half second only while a browser is in front; with another program in front, every 1.5 s.
+# It is opened only when something was copied: nothing is, in these seconds.
 function ClipStatus { return (Cdp 'main' "process.mainModule.require('./clipwatch').status()").value }
 [void](Until 10 { (ClipStatus).every -eq 500 })
 $a = ClipStatus; Start-Sleep 6; $b = ClipStatus
-Check 'clickfix-fast-in-browser' ($b.every -eq 500 -and ($b.reads - $a.reads) -ge 6) "browser in front: every $($b.every) ms, $($b.reads - $a.reads) reads in 6 s"
+Check 'clickfix-fast-in-browser' ($b.every -eq 500 -and ($b.looks - $a.looks) -ge 6) "browser in front: every $($b.every) ms, $($b.looks - $a.looks) looks in 6 s"
+Check 'clipboard-left-alone' ($b.hearing -and ($b.reads - $a.reads) -eq 0) "nothing copied for 6 s: the clipboard was opened $($b.reads - $a.reads) times"
 Start-Process notepad
 Start-Sleep 3
 Say "Notepad in front: $(Front 'notepad')"
@@ -231,7 +233,7 @@ Start-Sleep 3
 # copy just after a browser left still counts as the browser's for 2 s), so the 6 s are all spent in one mode.
 [void](Until 10 { (ClipStatus).every -eq 1500 })
 $a = ClipStatus; Start-Sleep 6; $b = ClipStatus
-Check 'clickfix-slow-elsewhere' ($b.every -eq 1500 -and ($b.reads - $a.reads) -le 5) "another program in front: every $($b.every) ms, $($b.reads - $a.reads) reads in 6 s"
+Check 'clickfix-slow-elsewhere' ($b.every -eq 1500 -and ($b.looks - $a.looks) -le 5) "another program in front: every $($b.every) ms, $($b.looks - $a.looks) looks in 6 s"
 # The same kind of command copied in another program is the person's own: told about, never taken off the clipboard.
 # -Repeat goes round this too (a different command each time, counted in the log), and a miss says what Sentinel was doing.
 $toldWhy = @()

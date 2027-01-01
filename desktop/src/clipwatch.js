@@ -15,6 +15,9 @@
  * browser is in front, every 1.5 seconds otherwise. The command is judged here, on the computer: it is never sent,
  * logged or kept, except in memory for two minutes, for "Put it back".
  *
+ * While Windows tells Sentinel of each clipboard change (browsers.js), the clipboard is opened only after one: opened on
+ * the timer for nothing, it made other programs' copies fail now and then (8 of 600 in CI, 0 of 400 without the timer).
+ *
  * "Wallet guard" shares it too: clipboard hijackers wait for a copied crypto address (or an IBAN) and put their own
  * in its place. When a copied address turns into a different one of the same kind within a few seconds, and no key
  * or mouse button was touched since (so the person did not copy again), Sentinel puts theirs back and tells them.
@@ -47,6 +50,8 @@ let held = null;              // { text, line, host, reason, at, until }: the co
 let browserAt = 0;            // when a browser was last seen in front
 let every = EVERY_MS;
 let reads = 0;
+let looks = 0;                // times the timer came round, whether or not the clipboard was opened
+let changed = true;           // something was copied since the clipboard was last read, or that is not known
 const allowed = new Set();    // commands the person put back: not stopped again while Sentinel runs
 let wallet = null;            // { kind, text, at, restores }: the address last copied, in memory only
 
@@ -218,6 +223,7 @@ async function judge(now, windowMs) {
 
 /** A clipboard change heard the moment it happened (browsers.js): { tick, idle, owner, text }, text only for an address. */
 function heard(e) {
+  changed = true;
   if (!opts || !opts.wallets || !opts.wallets()) return;
   const text = String(e.text || '');
   judge({ kind: walletIn(text), text, at: e.tick, inputAt: e.tick - e.idle, owner: e.owner }, LISTEN_MS).catch(() => {});
@@ -297,6 +303,7 @@ function heldCommand() {
 }
 
 async function tick() {
+  looks++;
   const links = opts.links();
   const shieldOn = opts.commands() && opts.browserOpen();
   const browser = shieldOn && fromBrowser();
@@ -305,9 +312,13 @@ async function tick() {
   every = browser || (wallets && wallet && Date.now() - wallet.at < WALLET_MS) ? SHIELD_EVERY_MS : EVERY_MS;
   // The shield alone reads nothing while no browser is open: a command only comes from a page.
   if (!links && !shieldOn && !wallets) return;
+  const hearing = Boolean(opts.listening && opts.listening());
+  if (hearing && !changed) return;
+  // Set before reading, so a copy made meanwhile is read next time. Not heard, every look reads.
+  changed = !hearing;
   let text = '';
   reads++;
-  try { text = String(await clipboard().readText()); } catch { return; }
+  try { text = String(await clipboard().readText()); } catch { changed = true; return; }
   if (text === last) return;
   last = text;
   if (held && Date.now() > held.until) held = null;
@@ -340,7 +351,8 @@ function start(options) {
   // Whatever is on the clipboard when this starts was copied before: it is not checked.
   last = null;
   wallet = null;
-  if (opts.listen) opts.listen(opts.wallets && opts.wallets() ? heard : null);
+  changed = true;
+  if (opts.listen) opts.listen(heard);
   Promise.resolve().then(() => clipboard().readText()).then((t) => { if (last === null) last = String(t); }, () => { if (last === null) last = ''; });
   const loop = async () => {
     if (last !== null) await tick().catch(() => {});
@@ -358,7 +370,7 @@ function stop() {
   timer = null;
 }
 
-/** How often the clipboard is looked at now, and how many times it was read: for the end-to-end check. */
-const status = () => ({ every, reads, running: Boolean(timer), hearing: Boolean(opts && opts.listening && opts.listening()) });
+/** How often the clipboard is looked at now, how many times so far, and how many times it was read: for the end-to-end check. */
+const status = () => ({ every, looks, reads, running: Boolean(timer), hearing: Boolean(opts && opts.listening && opts.listening()) });
 
 module.exports = { start, stop, putBack, heldCommand, status, _test: { linkIn, stoppedLine, tick, walletIn, heard, core } };
