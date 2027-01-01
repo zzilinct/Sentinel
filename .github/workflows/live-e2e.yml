@@ -9,7 +9,7 @@ on:
         description: 'Released version to test instead of building this commit (empty: build this commit)'
         required: false
       mode:
-        description: 'Only one part. glue: whether marks stay glued to their links while scrolling, in Edge and in Firefox (scripts/live-glue.ps1). motion: whether everything Sentinel draws can still be seen when animation effects are switched while it runs (scripts/live-motion.ps1). open: how long marks wait when a page opens, told and never failed (scripts/open-check.js). still: only what the reader uses while a results page stands still, this commit, v1.23.2 and v1.23.4 in turns (scripts/still-cost.js), without the app. both: the app and the add-on in one browser (scripts/live-both.ps1)'
+        description: 'Only one part. glue: whether marks stay glued to their links while scrolling, in Edge and in Firefox (scripts/live-glue.ps1). motion: whether everything Sentinel draws can still be seen when animation effects are switched while it runs (scripts/live-motion.ps1). open: how long marks wait when a page opens, told and never failed (scripts/open-check.js). still: only what the reader uses while a results page stands still, this commit, v1.23.2 and v1.23.4 in turns (scripts/still-cost.js), without the app. both: the app and the add-on in one browser (scripts/live-both.ps1). hold: whether the computer''s mouse waits while the main process stands still on purpose (scripts/hold-check.js)'
         required: false
   push:
     branches: ['work/e2e**']
@@ -33,6 +33,10 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: desktop/package-lock.json
+      # The test switch goes into this runner's copy alone: no released build has it (scripts/hold-main.js).
+      - name: A build whose main process can be made to stand still
+        if: ${{ github.event.inputs.mode == 'hold' }}
+        run: node scripts/hold-main.js
       - name: Build the Windows installer from this commit
         if: ${{ !github.event.inputs.version && github.event.inputs.mode != 'still' }}
         working-directory: desktop
