@@ -105,7 +105,8 @@ async function checkColour() {
         result(`${tag}: the pick opens as a circle from the gem`, /circle\(/.test(String(circle)), { circle });
         // A second click while it runs: the first finishes at once, the second wins, nothing is left over.
         await click(s, gem('rose'));
-        await sleep(1100);
+        // Waited for like the first change above: with a fixed 1.1 s, run 53070726932 looked while the second circle still ran.
+        await until(browser, s, "!document.documentElement.classList.contains('vt-pick') && document.documentElement.dataset.accent !== 'sapphire'", 4000);
         const twice = await evalIn(browser, s, READ);
         result(`${tag}: a second click mid-change ends on the second colour, with nothing left running`, twice.accent === 'rose' && twice.vt === ''
           && (await evalIn(browser, s, "document.getAnimations().filter((x) => x.effect && /view-transition/.test(x.effect.pseudoElement || '')).length")) === 0, twice);
