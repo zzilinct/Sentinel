@@ -5,7 +5,7 @@
  * full URL pipeline separately; this module covers the message itself.
  */
 const L = require('./lists');
-const { analyze, brandInfo, bareSites, hostWords, popularSites, shownVersusReal } = require('./url');
+const { analyze, brandInfo, bareSites, hostWords, isUserContent, isWellKnown, popularSites, shownVersusReal, trackerTarget } = require('./url');
 const { classify: classifyQr } = require('./qr');
 const { senderProof } = require('./sender');
 const { safeAccount } = require('./safeaccount');
@@ -40,8 +40,9 @@ const URGENT_SUBJECT = /(urgent|immediately|action required|final notice|suspend
 const CREDENTIAL_ASK = /(verify your (account|identity)|confirm your (online )?(banking )?(password|account|details|information|(credit |debit |bank )?card( details| number)?)|enter your (credit |debit )?card (details|number)|update your (payment|billing)|log ?in to (restore|avoid|keep)|re-?enter your|validate your (account|mailbox)|mailbox (is )?(full|quota))/i;
 // A request to pay in a way that cannot be undone, not the words alone: a Coinbase price alert says "bitcoin", an
 // insurance letter says "beneficiary", a store sells gift cards.
+// A handling fee only when it is asked for: airlines and shops name theirs in every fare and order.
 // Not a receipt ("your purchase of an Apple Gift Card") or a gift someone sent ("redeem your gift card code").
-const MONEY_ASK = /((pay|send|buy|deposit|transfer)\b.{0,40}\b(gift ?cards?|bitcoin|btc|usdt|ethereum|crypto(currency)?|western union|moneygram|wire transfer)|gift ?cards?\b.{0,40}\b(scratch|photos?|pictures?)|\b(send|share|text|email|read)\b[^.]{0,40}\b(gift ?card|card) (codes?|pins?|numbers?)|(processing|release|clearance|unlock|handling) fee|release (the|your) funds|inheritance (funds|claim|transfer)|next of kin|lottery (win|winner|prize)|you have won)/i;
+const MONEY_ASK = /((pay|send|buy|deposit|transfer)\b.{0,40}\b(gift ?cards?|bitcoin|btc|usdt|ethereum|crypto(currency)?|western union|moneygram|wire transfer)|gift ?cards?\b.{0,40}\b(scratch|photos?|pictures?)|\b(send|share|text|email|read)\b[^.]{0,40}\b(gift ?card|card) (codes?|pins?|numbers?)|(processing|release|clearance|unlock) fee|(pay|send|cover|settle|transfer|remit|deposit|owe|require[sd]?)\b[^.!?]{0,60}\bhandling fee|handling fee\b[^.!?]{0,60}\b(to (release|receive|claim|deliver)|before|must be paid|is (due|required))|release (the|your) funds|inheritance (funds|claim|transfer)|next of kin|lottery (win|winner|prize)|you have won)/i;
 const GENERIC_GREETING = /^(\s*)(dear (customer|user|client|member|account holder|valued customer|sir\/madam|friend)|hello (customer|user)|dear [a-z0-9._%+-]+@)/i;
 const THREAT = /(legal action against you|arrest warrant|lawsuit against you|report you to|(account|mailbox|profile|card|subscription|access)\b.{0,60}\b(will be|to be|is being) (closed|terminated|suspended|deleted|disabled|locked)|permanently (disabled|deleted|locked))/i;
 const QR = /(scan (the|this) qr|qr code (below|attached))/i;
@@ -261,7 +262,9 @@ function analyzeEmail(mail, how = {}) {
   // like any other link in the message; that is how a "scan to view your document" email hides its page.
   const codes = (Array.isArray(mail.qr) ? mail.qr : []).slice(0, 5).map((t) => classifyQr(String(t)));
   for (const c of codes) if (c.url) links.push({ href: c.url, text: 'QR code' });
-  const targets = [...new Set(links.map(l => analyze(String(l.href || ''))?.url).filter(Boolean))];
+  // A mailing service's click counter is judged by the address it leads to: its own holds that address as text, which
+  // would read as a stranger's page dressed up as the company that sent the mail.
+  const targets = [...new Set(links.map(l => analyze(trackerTarget(l.href) || String(l.href || ''))?.url).filter(Boolean))];
   // An inbox row has no links to read, but its line of text often names the site: that site is judged as a link to it
   // would be, on this device's own list and rules. So is the site of an address shown as the sender's name while the
   // real one is not known: it can only add a warning.
@@ -303,7 +306,11 @@ function analyzeEmail(mail, how = {}) {
   const senderBrand = senderUrl ? brandInfo(senderUrl) : { official: null };
   // A company's own address naming another company in the subject ("Receipt for your payment to Spotify" from
   // paypal.com) is not claiming to be it: only the sender's name counts then.
-  const claimed = brandIn(from.name) || (META_NAME.test(from.name) ? META : null) || (senderBrand.official ? null : brandIn(subject, { asName: true }));
+  // Nor is a well-known site writing under its own name: "T-Mobile Offer: 4 lines for $40" from Tom's Hardware at
+  // tomshardware.com is an advert. Both are needed: the site on the list of well-known ones, and a name that is its address.
+  const ownSite = senderUrl && !L.FREE_MAIL_PROVIDERS.has(from.domain) && isWellKnown(senderUrl, popularSites())
+    && from.name.toLowerCase().replace(/[^a-z0-9]/g, '') === senderUrl.sld.replace(/-/g, '');
+  const claimed = brandIn(from.name) || (META_NAME.test(from.name) ? META : null) || (senderBrand.official || ownSite ? null : brandIn(subject, { asName: true }));
 
   // Pasted with its headers: whether the mail service that received it found it really came from the From domain.
   const proof = senderProof(mail.headers, from.domain);
@@ -373,7 +380,15 @@ function analyzeEmail(mail, how = {}) {
 
   // The same comparison as a hovered link's (url.js shownVersusReal): wrappers unwrapped, one owner's sites and the
   // mail services' own click counters left alone.
-  const mismatched = links.map((l) => ({ l, m: shownVersusReal(l.text, String(l.href || '')) })).filter((x) => x.m);
+  // Nor a well-known site's own digest, which names where a story comes from beside the link to its own page of it
+  // ("(twitter.com)" over news.ycombinator.com, from ycombinator.com). Not for a protected brand's address, nor over a page a
+  // user of that site could have made.
+  const ownPage = (l, m) => {
+    const real = analyze(String(l.href || ''));
+    return Boolean(senderUrl && real && real.registrable === senderUrl.registrable && !isUserContent(real.host) && isWellKnown(real, popularSites())
+      && !brandInfo(analyze(`https://${m.shown}`)).owner);
+  };
+  const mismatched = links.map((l) => ({ l, m: shownVersusReal(l.text, String(l.href || '')) })).filter((x) => x.m && !ownPage(x.l, x.m));
   add('E10', 'scam', 'Links go where they say they go', mismatched.length
     ? fail(30, `Link text shows ${mismatched[0].m.shown} but opens ${mismatched[0].m.real}`)
     : pass(`${links.length} link(s) checked`), () => mismatched.flatMap((x) => linkAt(x.l)));

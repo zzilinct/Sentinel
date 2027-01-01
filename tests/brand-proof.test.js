@@ -100,3 +100,17 @@ test('domains that let others put pages up, or that no proof ties to the brand, 
   // Once the brand's, or thought to be: by 2026-12-24 nothing tied them to it.
   for (const d of ['microsoft-careers.com', 'google-plus.com', 'binance.info']) assert.ok(!listed.has(d), d);
 });
+
+test('a sender-logo certificate counts only for the domain it was issued for', () => {
+  const { logoOrg } = require('../scripts/brand-proof');
+  const c = { subject: 'C=US\nO=Chase Example Bank\nCN=Chase', subjectAltName: 'DNS:chase.com, DNS:chasetravel.com' };
+  assert.equal(logoOrg(c, 'chasetravel.com'), 'Chase Example Bank');
+  assert.equal(logoOrg(c, 'chasetravel-login.com'), '', 'a stranger\'s record pointing at the bank\'s certificate');
+  assert.equal(logoOrg(null, 'chase.com'), '');
+  assert.equal(logoOrg({ subject: 'O=Chase' }, 'chase.com'), '');
+});
+
+test('partners\', customers\' and test addresses are not listed as the company\'s own', () => {
+  const listed = new Set(require('../server/lib/scan/brands').BRANDS.flatMap((b) => b.domains));
+  for (const d of ['disneyonice.com', 'mailchimp.com', 'googlepages.com', 'shopifyemail.com', 'paypal-knowledge-test.com', 'letelegramme.fr', 'capitalonebooking.com']) assert.ok(!listed.has(d), d);
+});
