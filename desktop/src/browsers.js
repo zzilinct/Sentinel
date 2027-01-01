@@ -179,8 +179,9 @@ public static class Clip {
     if (o != IntPtr.Zero && GetClassNameW(o, cls, 64) > 0 && cls.ToString() == "CLIPBRDWNDCLASS")
       for (Stopwatch w = Stopwatch.StartNew(); w.ElapsedMilliseconds < 20 && (GetClipboardSequenceNumber() == seq || GetOpenClipboardWindow() != IntPtr.Zero); ) Thread.Sleep(0);
     // Read before the owner's name is looked up: that lookup walks every process (tens of ms on a busy machine), and a
-    // hijacker swaps within milliseconds. Read after it, both changes were read as the swapped address and nothing was
-    // caught (desktop-e2e wallet-swap-restored, runs 42533665233 and 42534207196).
+    // hijacker swaps within milliseconds. (Not what failed wallet-swap-restored in runs 42533665233 and 42534207196, as
+    // this said before: the stand-in there names no window, so no owner was looked up. In run 53138918568 all 19 misses
+    // of 1,000 were first addresses Windows had refused, and every one that was copied was read within 1 ms.)
     string t = (Read() ?? "").Trim();
     if (t.Length > 120 || !Shape.IsMatch(t)) t = "";
     string owner = "";
