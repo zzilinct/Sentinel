@@ -143,6 +143,7 @@ public static class Clip {
   [DllImport("user32.dll")] static extern bool IsClipboardFormatAvailable(uint f);
   [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
   [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint f);
+  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterClipboardFormatW(string s);
   [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
   [DllImport("user32.dll")] static extern IntPtr GetClipboardOwner();
   [DllImport("user32.dll")] static extern int GetWindowThreadProcessId(IntPtr h, out int p);
@@ -168,23 +169,32 @@ public static class Clip {
   }
   internal static void Pump() { MSG m; while (GetMessageW(out m, IntPtr.Zero, 0, 0) > 0) DispatchMessageW(ref m); }
   static IntPtr Proc(IntPtr h, uint m, IntPtr w, IntPtr l) { if (m == 0x031D && on) Changed(); return DefWindowProcW(h, m, w, l); }
+  // A program copying through OLE (WPF, Windows Forms, Firefox, Office) first promises its text, then hands it over. Opened
+  // between the two, the clipboard waits for that program and the program for the clipboard, until its copy fails (run
+  // 53161046112). So nothing of Sentinel's reads it, and nobody here is told, before the program answers a message that
+  // asks nothing: it is done, or hands its text over when asked. One that does not answer is either still copying (the
+  // first copy a program makes takes the longest) or done and busy. Only what OLE keeps under "DataObject" tells
+  // which: its window while the text is promised, 0 once handed over (run 53172655850). That is looked at once per change
+  // of the clipboard, in under a millisecond. Text only promised by a program that hangs cannot be pasted either.
+  static bool Copying(ref uint s, ref uint seen) {
+    IntPtr o = GetClipboardOwner(), r; uint n = GetClipboardSequenceNumber(); StringBuilder c = new StringBuilder(64);
+    if (o == IntPtr.Zero || GetClassNameW(o, c, 64) == 0 || c.ToString() != "CLIPBRDWNDCLASS" || SendMessageTimeoutW(o, 0, o, o, 0, 99, out r) != IntPtr.Zero) return false;
+    if (n != s) { s = n; return true; }
+    if (n == seen || !OpenClipboard(hwnd)) return true;
+    seen = n;
+    IntPtr d = GetClipboardData(RegisterClipboardFormatW("DataObject")), p = GlobalLock(d);
+    bool promised = p != IntPtr.Zero && Marshal.ReadInt32(p) != 0;
+    GlobalUnlock(d); CloseClipboard();
+    return promised;
+  }
   static void Changed() {
     int tick = Environment.TickCount; uint seq = GetClipboardSequenceNumber();
     // One copy is heard two or three times, once for each of its steps. Read after the last, it is not opened again.
     if (seq == done) return;
     int[] li = new int[] { 8, 0 }; GetLastInputInfo(li);
-    IntPtr o = GetClipboardOwner();
-    // A program copying through OLE (WPF, Windows Forms, Firefox, Office) is still busy with its copy when the change is
-    // heard. Opened then, the clipboard waits for that program and the program for the clipboard, until its copy fails
-    // (run 53161046112). So nothing of Sentinel's opens it, and nobody here is told, before that program answers.
-    StringBuilder cls = new StringBuilder(64);
-    if (o != IntPtr.Zero && GetClassNameW(o, cls, 64) > 0 && cls.ToString() == "CLIPBRDWNDCLASS")
-    {
-      // It answers a message that asks nothing: it is done, or can hand its text over. One that never answers (a script)
-      // is taken as done once nothing changed for a while.
-      IntPtr r; uint s = 0, n;
-      for (int i = 0; i < 9 && SendMessageTimeoutW(o, 0, o, o, 0, 99, out r) == IntPtr.Zero && s != (n = GetClipboardSequenceNumber()); i++) { s = n; Thread.Sleep(50); }
-    }
+    uint s = 0, seen = 0;
+    while (on && Copying(ref s, ref seen)) Thread.Sleep(50);
+    if (!on) return;
     seq = GetClipboardSequenceNumber();
     string none = IsClipboardFormatAvailable(13) ? "" : "|0";
     if (!words) { done = seq; Say("clipboard:" + seq + "||||" + none); return; }
@@ -197,7 +207,7 @@ public static class Clip {
     t = (t ?? "").Trim();
     // Whose text it is, asked again: after the wait above it can be another program's than the one the change came from,
     // and the one the person copied in would be named as the one that swapped the address.
-    o = GetClipboardOwner();
+    IntPtr o = GetClipboardOwner();
     if (t.Length > 120 || !Shape.IsMatch(t)) t = "";
     string owner = "";
     if (o != IntPtr.Zero) { int pid; GetWindowThreadProcessId(o, out pid); try { owner = Process.GetProcessById(pid).ProcessName.ToLower(); } catch {} }
