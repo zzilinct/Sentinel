@@ -666,6 +666,7 @@ public class Glide {
   public static volatile int Drawn = Environment.TickCount;
   static int[] prev; static int atX, atY; static volatile int unsureAt; static bool rolled;
   static string copied;   // when the copy looked at was made: a movement is said with the time it was on the screen
+  static bool adrift;     // lost already as the doubt that is on now began
   static int took;        // and how long making it took (for the trace)
   // A band of another size is compared with nothing from before, the last copy looked at included: put right after a jump
   // by the read that also made the band narrower, that copy came back and was one more jump.
@@ -690,7 +691,7 @@ public class Glide {
     if (sure) {
       if (s != 0) { if (s < 0) Up(); else upSeen = false; Edge(prev, cur, s, false); }
       bool found = lost && unsureAt != 0;
-      if (found) lost = false;
+      if (found && !adrift) lost = false;
       prev = cur; unsureAt = 0; jumps = 0;
       // The page has moved since that word: however new, it is about a place before (back at the top, down a notch and a
       // jump within 100 ms: the top's word was taken for where the jump led).
@@ -710,7 +711,9 @@ public class Glide {
       rolled = s != 0;
     } else if (!Changed(prev, cur)) { prev = cur; if (jumps == 0) said = Old(); }
     else {
-      if (unsureAt == 0) unsureAt = now | 1;
+      // Lost before this doubt began, and the copy from before it let go: that this one clears up says nothing of the way missing in
+      // the count. The marks came back 200 to 360 px off (Firefox, runs 53111723145 to 53111830961).
+      if (unsureAt == 0) { unsureAt = now | 1; adrift = lost; }
       // Below the top third, as in Shift: the bar there, and the box left out in it, say nothing about the page.
       if (before == null || before.Length != cur.Length || Diff(before, cur, cur.Length * 3 / 10, cur.Length) >= 40) { jumps++; jumpAt = now; }
       Edge(prev, cur, 0, true);

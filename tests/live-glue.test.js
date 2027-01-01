@@ -816,6 +816,21 @@ test('a Firefox inbox that stands elsewhere than was counted has no marks until 
   assert.match(script, /Doubted \(\$readP \+ \$dy\)/); assert.match(script, /Doubted \(\$deepAt \+ \$deep - \$deepWas\)/);
 });
 
+test('pixels that lost the page for good do not find it again by the next short doubt', WINDOWS, () => {
+  const out = reader(`
+    $r = New-Object Random 7
+    $page = [int[]](1..2400 | ForEach-Object { if (($_ % 23) -lt 14) { 20000 + $r.Next(0, 9000) } else { 60000 } })
+    function At($y) { return [int[]]$page[$y..($y + 633)] }
+    $noise = [int[]](1..634 | ForEach-Object { $r.Next(0, 70000) })
+    [Glide]::Poke(60000); [Glide]::Look((At 100), 10, 80); [Glide]::Look((At 1100), 10, 80)
+    1..4 | ForEach-Object { Start-Sleep -Milliseconds 170; [Glide]::Look((At 1100), 10, 80) }; "lost $([Glide]::Unsure)"
+    [Glide]::Look($noise, 10, 80); [Glide]::Look((At 1130), 10, 80); "a short doubt $([Glide]::Unsure) $([Glide]::Total)"
+    [Glide]::Right(-1030); "put right $([Glide]::Unsure)"
+    [Glide]::Look((At 1130), 10, 80); [Glide]::Look((At 1700), 10, 80); Start-Sleep -Milliseconds 170; [Glide]::Look($noise, 10, 80); "again $([Glide]::Unsure)"
+    [Glide]::Look((At 1150), 10, 80); "found $([Glide]::Unsure) $([Glide]::Total)"`).filter((l) => !l.startsWith('{'));
+  assert.deepEqual(out, ['lost True', 'a short doubt True -30', 'put right False', 'again True', 'found False -1050']);
+});
+
 test('rows that all went another way than the page make no bar as tall as the search for one goes', WINDOWS, () => {
   const out = reader(`
     [Glide]::NewPage($true)
