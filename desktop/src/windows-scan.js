@@ -153,7 +153,8 @@ function ask(file, sha256, size, others) {
 let log = () => {};
 
 function check(file, sha256, size, others) {
-  if (process.platform !== 'win32' || size < 1 || size > MAX_FILE_BYTES) return Promise.resolve('skipped');
+  if (process.platform !== 'win32' || size < 1) return Promise.resolve('skipped');
+  if (size > MAX_FILE_BYTES) return Promise.resolve('large');   // not asked: the whole file would have to be in memory
   if (!path.isAbsolute(file) || !/^[0-9a-f]{64}$/i.test(sha256)) return Promise.resolve('unavailable');
   const key = file + '|' + sha256;
   if (current.has(key)) return current.get(key);

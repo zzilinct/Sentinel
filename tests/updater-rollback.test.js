@@ -10,9 +10,10 @@ const { EventEmitter } = require('events');
 const Module = require('module');
 
 // Real file reads (the hash) take a few turns of the event loop.
-async function until(f) { for (let i = 0; i < 2000 && !f(); i++) await new Promise((r) => setImmediate(r)); }
+// By the clock, not by a number of rounds: a slow disk needs more of them.
+async function until(f) { const end = Date.now() + 10000; while (!f() && Date.now() < end) await new Promise((r) => setImmediate(r)); }
 
-function setup(version) {
+function setup(version, refuse = null) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-rb-'));
   fs.mkdirSync(path.join(dir, 'sentinel-desktop-updater'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'sentinel-desktop-updater', 'installer.exe'), 'installer of 1.0.0');
@@ -25,7 +26,7 @@ function setup(version) {
   Module._load = function (req, ...rest) {
     if (req === 'electron') return { app };
     if (req === 'electron-updater') return { autoUpdater: au };
-    if (req === 'child_process') return { spawn: (file, args) => { ran.push([file, args]); return { on() {}, unref() {} }; } };
+    if (req === 'child_process') return { spawn: (file, args) => { ran.push([file, args]); if (refuse === 'throws') throw new Error('refused'); return { pid: refuse ? undefined : 4, on(n, f) { if (refuse) process.nextTick(f, new Error('refused')); }, unref() {} }; } };
     return load.call(this, req, ...rest);
   };
   const env = process.env.LOCALAPPDATA;
@@ -38,7 +39,7 @@ function setup(version) {
     delete require.cache[require.resolve('../desktop/src/updater')];
     fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   };
-  return { updater, store, data, ran, au, dir, done };
+  return { updater, store, data, ran, au, app, dir, done };
 }
 
 test('a bad update: the good installer is kept, the second bad start returns to it once, and the bad version is skipped', async (t) => {
@@ -210,4 +211,26 @@ test('a kept installer that was swapped is never run: the bad version is skipped
     assert.equal(told[0].refused, true);
     assert.equal(b.updater.rollingBack(), false);
   } finally { b.done(); }
+});
+
+test('Windows refuses the installer: a restart asked for starts this version again, and quitting does not try the installer once more', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  for (const refuse of ['throws', 'tells later']) for (const once of [true, false]) {
+    const a = setup('1.0.0', refuse);
+    try {
+      a.updater.init({ store: a.store, log: () => {} });
+      const file = path.join(a.dir, 'new.exe');
+      fs.writeFileSync(file, 'installer of 1.0.1');
+      a.au.emit('update-downloaded', { version: '1.0.1', downloadedFile: file, sha512: require('crypto').createHash('sha512').update('installer of 1.0.1').digest('base64') });
+      await until(() => a.updater.status().status === 'ready');
+      const r = await a.updater.install({ once });
+      assert.deepEqual([r.ok, Boolean(r.busy)], [false, false], refuse);
+      assert.equal(a.data.updateAttempt, undefined, 'not noted as an install under way');
+      let held = false;
+      a.app.emit('before-quit', { preventDefault: () => { held = true; } });
+      assert.equal(held, !once, once ? 'the quit goes straight through' : 'an ordinary quit later still installs it');
+      await until(() => once || a.ran.at(-1) === 'quit');
+      assert.equal(a.ran.filter((x) => Array.isArray(x)).length, once ? 1 : 2);
+    } finally { a.done(); }
+  }
 });

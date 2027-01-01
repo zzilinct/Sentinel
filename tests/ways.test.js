@@ -16,6 +16,6 @@ test('the call, text and number pages open with the same three ways in, each mar
     plain.push(ways[0].replace(' aria-current="page"', ''));
   }
   assert.equal(new Set(plain).size, 1, 'the same words and order on all three');
-  assert.deepEqual([...plain[0].matchAll(/href="([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]]), [['/call', 'They called'], ['/text', 'They texted'], ['/number', 'I missed a call']]);
+  assert.deepEqual([...plain[0].matchAll(/href="([^"]+)">([^<]+)</g)].map((m) => [m[1], m[2]]), [['/call', 'They called'], ['/text', 'They texted'], ['/number', 'Missed call']]);
   assert.match(read('web/partials/nav.html'), /<a href="\/call">Call or text\?<\/a>/);
 });

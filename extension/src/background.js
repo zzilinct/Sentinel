@@ -812,7 +812,7 @@ const pwHandlers = {
       const tabUrl = sender.tab.url || sender.url;
       const verdict = localVerdict(tabUrl) || cacheGet('research', tabUrl) || cacheGet('quick', tabUrl);
       const { apiBase } = await getSettings();
-      const recover = siteUrl(apiBase, '/recover?happened=password');
+      const recover = siteUrl(apiBase, '/recover#happened=password');
       Promise.resolve(ext.tabs.sendMessage(sender.tab.id, { type: 'sentinel:pw-alarm', name: a.name, host, bank: Boolean(a.bank), verdict: verdict || null, recover }, { frameId: 0 })).catch(() => {});
       return { match: { name: a.name } };
     }
@@ -1118,7 +1118,7 @@ const handlers = {
     if (!happened) return { opened: false };
     await sessionSet(`typedShown:${sender.tab.id}`, null);
     const { apiBase } = await getSettings();
-    await ext.tabs.create({ url: siteUrl(apiBase, `/recover?happened=${happened}`) });
+    await ext.tabs.create({ url: siteUrl(apiBase, `/recover#happened=${happened}`) });
     return { opened: true };
   },
   /**
@@ -1375,7 +1375,7 @@ async function onSameDocument(details) {
  */
 function warnInPlace(tabId, verdict, settings) {
   const said = globalThis.SentinelSay.page(verdict);
-  const message = { type: 'sentinel:warn', host: String(verdict.host || ''), recover: siteUrl(settings.apiBase, said.threat === 'scam' ? '/recover' : '/recover?happened=file'),
+  const message = { type: 'sentinel:warn', host: String(verdict.host || ''), recover: siteUrl(settings.apiBase, said.threat === 'scam' ? '/recover' : '/recover#happened=file'),
     said: { title: said.title, line: said.line, reason: said.reason, action: said.action, threat: said.threat, mask: said.mask } };
   return Promise.resolve(ext.tabs.sendMessage(tabId, message, { frameId: 0 })).catch(() => null);
 }

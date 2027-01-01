@@ -25,8 +25,9 @@ test('every link to a place in a public page lands on it', () => {
   const lost = [];
   for (const f of [...files('web'), ...files('server'), ...files('desktop/src'), ...files('extension')]) {
     const text = read(f);
-    // "/#how", "/pricing#faq", and the same with the site's own address in front.
-    for (const m of text.matchAll(/["'(](?:https?:\/\/(?:www\.)?usesentinel\.technology)?\/([a-z-]*)#([a-z][\w-]*)/g)) {
+    // "/#how", "/pricing#faq", and the same with the site's own address in front. "/recover#happened=card" is no place:
+    // recover.js reads it.
+    for (const m of text.matchAll(/["'(](?:https?:\/\/(?:www\.)?usesentinel\.technology)?\/([a-z-]*)#([a-z][\w-]*)(?![\w=-])/g)) {
       const page = m[1] ? `${m[1]}.html` : 'index.html';
       if (!pages.includes(page) || page === 'app.html') continue;
       if (!ids(whole(`web/${page}`)).has(m[2])) lost.push(`${f}: ${m[0].slice(1)}`);

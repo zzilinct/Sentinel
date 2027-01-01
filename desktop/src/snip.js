@@ -6,7 +6,7 @@
  * The screen is copied once, in memory, when the shortcut is pressed (before Sentinel's own window shows), and only
  * the box the person draws is read: its words by the text recogniser built into Windows (ocr.js), a QR code in it by
  * Sentinel's own reader (web/assets/js/qr.js). The words are judged here, on this computer, by the rules for texts
- * (server/lib/scan/texts.js) and chat (server/lib/scan/chat.js, for phone numbers). Only the links found are sent,
+ * (server/lib/scan/texts.js, put together by textanswer.js as on the Check page) and chat (server/lib/scan/chat.js, for phone numbers). Only the links found are sent,
  * to this computer's own scanner, for the fast private check copied links get. The picture and the words are never
  * kept, sent or logged.
  *
@@ -15,6 +15,7 @@
  */
 const path = require('path');
 const texts = require('../shared/texts');
+const textanswer = require('../shared/textanswer');
 const { SIGNS } = require('../shared/chat');
 const { classify } = require('../shared/qr');
 
@@ -58,6 +59,8 @@ function linkFinding(url, from, v, why) {
   const reason = (v.reasons && v.reasons[0] && v.reasons[0].text) || (v.overall && v.overall.label) || '';
   if (badge === 'red') return { level: 'danger', kind: 'link', title: `${where} a dangerous site: ${v.host || host}`, detail: reason || 'Flagged by Sentinel.' };
   if (badge === 'orange') return { level: 'warn', kind: 'link', title: `${where} a risky site: ${v.host || host}`, detail: reason || 'Flagged by Sentinel.' };
+  // A yellow link in the words is in the message's own finding (judge); one in a QR code has only this.
+  if (badge === 'yellow' && from === 'qr') return { level: 'warn', mild: true, kind: 'link', title: `${where} a site to be careful with: ${v.host || host}`, detail: reason || 'Suspicious.', advice: 'Do not open it until you are sure who made the code. If it says it is from a company, open its app or type its address yourself.' };
   if (badge === 'yellow') return { level: 'info', kind: 'link', title: `${where} ${v.host || host}`, detail: reason || 'Nothing clear either way.' };
   return { level: 'safe', kind: 'link', title: `${where} ${v.host || host}`, detail: 'Sentinel checked its address and found nothing wrong. It did not open the page.' };
 }
@@ -85,8 +88,8 @@ function judge(text, codes = [], verdicts = {}, why = null) {
     const v = verdicts[u];
     if (v && v.overall && v.overall.badge !== 'red' && v.overall.badge !== 'orange') calm[u] = v;
   }
-  const said = r.flag ? texts.withLinks(r, calm) : null;
-  if (said) findings.push({ level: said.level, kind: 'message', title: said.title.replace(/^This text/, 'This message'), detail: said.detail, advice: said.advice, ...(said.check ? { check: true } : {}) });
+  const said = textanswer.answer({ from: '', text: String(text || '').slice(0, 2000) }, r, calm).flag;
+  if (said) findings.push({ level: said.level, kind: 'message', title: said.title.replace(/^This text/, 'This message'), detail: said.detail, advice: said.advice, ...(said.check ? { check: true } : {}), ...(said.link ? { mild: true } : {}) });
 
   for (const code of codes) {
     const q = classify(code);
@@ -97,7 +100,8 @@ function judge(text, codes = [], verdicts = {}, why = null) {
   const links = [...from.keys()].slice(0, 10);
   for (const u of links) findings.push(linkFinding(u, from.get(u), verdicts[u], why));
 
-  const scamLike = findings.some((f) => f.level === 'danger' || f.level === 'warn');
+  // A link to be careful with is no reason to call the number beside it a scammer's.
+  const scamLike = findings.some((f) => !f.mild && (f.level === 'danger' || f.level === 'warn'));
   for (const n of phoneNumbers(t)) {
     if (SCAM_NUMBER.test(n)) {
       findings.push({ level: 'danger', kind: 'phone', title: `A number to call back: ${n}`, detail: 'Its area code is one consumer agencies name for callback scams: calling it can cost money by the minute.', advice: 'Do not call or text this number.' });

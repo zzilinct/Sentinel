@@ -19,6 +19,9 @@ const L = require('./lists');
 
 const MAX_FILE_BYTES = 25 * 1024 * 1024;   // read whole; a bigger file on this computer is read at both ends (scanPath)
 const END_BYTES = 8 * 1024 * 1024;
+const WINDOW_BYTES = 4 * 1024 * 1024;      // the middle of a bigger file is read in pieces of this size,
+const OVERLAP = 4096;                      // each beginning a little before the last one ended,
+const MIDDLE_MS = 20000;                   // for this long at most: what is left then was not read, and the report says so
 
 // SHA-256 of the industry-standard EICAR antivirus test file. The file itself
 // is deliberately not embedded in this source, so no scanner quarantines us.
@@ -122,7 +125,7 @@ function extOf(name) {
 }
 
 const SCRIPT_DROPPER = /(powershell(\.exe)?\s+[^\n]{0,80}-(e|enc|encodedcommand)\b|invoke-expression|\biex\s*\(|downloadstring|downloadfile|frombase64string|wscript\.shell|activexobject|certutil(\.exe)?\s+-urlcache|bitsadmin\s+\/transfer|mshta(\.exe)?\s+http|regsvr32\s+\/s\s+\/n\s+\/u\s+\/i:http|start-bitstransfer|net\.webclient)/gi;
-const STEALER = [/\\login data/i, /wallet\.dat/i, /telegram desktop\\tdata/i, /discord\\local storage/i, /\\cookies\b.*chrome/i, /exodus\\exodus\.wallet/i, /metamask/i, /\\mozilla\\firefox\\profiles/i];
+const STEALER = [/\\login data/i, /wallet\.dat/i, /telegram desktop\\tdata/i, /discord\\local storage/i, /\\cookies\b.{0,1000}chrome/i, /exodus\\exodus\.wallet/i, /metamask/i, /\\mozilla\\firefox\\profiles/i];
 const INJECTION = ['VirtualAllocEx', 'WriteProcessMemory', 'CreateRemoteThread'];
 const KEYLOG = ['GetAsyncKeyState', 'SetWindowsHookExA', 'SetWindowsHookExW'];
 // Keyboard shortcuts need those calls too, and honest programs speak of keystrokes (CMake, a part of Windows). A program
@@ -182,7 +185,47 @@ function isInstaller(buf, part) {
 // The part every VBA project has, as an OLE file's own directory writes it.
 const VBA_PART = /_\0v\0b\0a\0_\0p\0r\0o\0j\0e\0c\0t\0/i;
 
-/** `part` ({ size, tail, at }): buf is only the start of a bigger file, and tail its end (see scanPath). No hash then. */
+/* ------------------------------------------- the middle of a large file */
+
+// Everything the checks below look for in each kind of file. The middle of a large one is not kept: only the words found
+// here are, and the checks then read them like the rest. A new word in a check belongs here too (tests/bigfiles.test.js).
+const SCRIPT_WORDS = [SCRIPT_DROPPER, /\.(?:run|exec|shellexecute)\s*[( "']/, /(?:xmlhttp|winhttprequest)\b/, /adodb\.stream|savetofile/];
+const WORDS = {
+  program: STEALER,
+  pdf: [...SCRIPT_WORDS, /\/javascript|\/js\s*[(<]/, /\/S\s*\/Launch\b/, /\/openaction|\/aa\s*<</, /\/embeddedfile/],
+  ole: [...SCRIPT_WORDS, /_vba_project|macros\//, VBA_PART, /auto_?(?:open|exec|close|exit|new)|document_(?:open|close|new)|workbook_(?:open|activate|beforeclose)/,
+    /urldownloadtofile|shellexecute|powershell/]
+};
+// Shorter than this, a word turns up by chance in every few hundred megabytes of compressed data ("/js(", "iex(").
+const WORD_MIN = 5;
+const KEPT_MAX = 8 * 1024 * 1024;
+
+/** What the middle holds of the words its kind is checked for: { text, test }, or null when it was not read to its end. */
+function readMiddle(middle, type) {
+  const list = WORDS[['pe', 'elf', 'macho'].includes(type) ? 'program' : type];
+  const words = list && new RegExp(list.map((rx) => rx.source).join('|'), 'gi');
+  const found = new Set();
+  let kept = 0;
+  let test = false;
+  for (const piece of middle()) {
+    if (!piece) return null;
+    test ||= testSignature(piece);
+    if (!words) continue;
+    for (const [word] of piece.toString('latin1').matchAll(words)) {
+      if (word.length < WORD_MIN || found.has(word)) continue;
+      kept += word.length;
+      if (kept > KEPT_MAX) return null;
+      found.add(Buffer.from(word, 'latin1').toString('latin1'));   // a copy: a slice would keep its whole piece in memory
+    }
+  }
+  return { text: [...found].join('\n'), test };
+}
+
+/**
+ * `part` ({ size, tail, middle, at }): buf is only the start of a bigger file, and tail its end (see scanPath). No hash then.
+ * middle, when the rest is to be read too, gives it piece by piece; a null piece says that the time was up.
+ * at(from, length) reads a few bytes of it.
+ */
 function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash = lookupHash, part = null,
   depth = 0, budget = archive.budget() } = {}) {
   if (!Buffer.isBuffer(buf)) throw new TypeError('scanFile expects a Buffer');
@@ -190,8 +233,16 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   const type = sniff(buf);
   const exts = extOf(name);
   const ext = exts[exts.length - 1] || '';
+  const scriptFile = ['js', 'jse', 'vbs', 'vbe', 'ps1', 'bat', 'cmd', 'hta', 'wsf', 'lnk'].includes(ext);
+  // An archive is judged by what is in it, and a script or a page by how its parts stand together: those stay in part.
+  const rest = part && part.middle && !scriptFile && ext !== 'url' && !['zip', 'rar', '7z', 'gzip', 'iso', 'lnk', 'html'].includes(type)
+    ? readMiddle(part.middle, type) : null;
   // Every byte it holds: a file that passes has been read to its end. 25 MB takes about 50 ms.
-  const latin = part ? `${buf.toString('latin1')}\n${part.tail.toString('latin1')}` : buf.toString('latin1');
+  let latin = part ? `${buf.toString('latin1')}\n${part.tail.toString('latin1')}` : buf.toString('latin1');
+  // Signs that only mean something together (F07, F10) count from the ends alone: far apart in a large file they say
+  // little about each other. Chrome and Edge hold every word of a keylogger, in 250 MB (measured: 7 honest files marked).
+  const ends = latin;
+  if (rest) latin += `\n${rest.text}`;
   // Windows scripts and shortcut strings are commonly stored as UTF-16.
   let text = latin;
   if (buf[0] === 0xff && buf[1] === 0xfe) text = buf.subarray(2).toString('utf16le');
@@ -213,7 +264,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   }
 
   // F02 - EICAR signature inside the content (e.g. wrapped in another file)
-  if (sha256 === EICAR_SHA256 || testSignature(buf) || (part && testSignature(part.tail))) {
+  if (sha256 === EICAR_SHA256 || testSignature(buf) || (part && testSignature(part.tail)) || (rest && rest.test)) {
     evidence.virus = evidence.virus || 'EICAR antivirus test signature';
     add('F02', 'virus', 'No antivirus test signature', fail(100, 'Contains the EICAR test-virus signature'));
   } else {
@@ -262,19 +313,18 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   // F07 - stealer / injection / keylogger strings in programs
   if (executable) {
     const stealer = STEALER.filter((rx) => rx.test(latin)).length;
-    const inject = INJECTION.every((s) => latin.includes(s));
-    const keylog = KEYLOG.some((s) => latin.includes(s)) && /keylog|keystroke/i.test(latin);
+    const inject = INJECTION.every((s) => ends.includes(s));
+    const keylog = KEYLOG.some((s) => ends.includes(s)) && /keylog|keystroke/i.test(ends);
     if (stealer >= 3 || (stealer >= 2 && (inject || keylog))) add('F07', 'malware', 'No password or wallet stealing behaviour', fail(70, `References ${stealer} browser/wallet credential stores with multiple indicators`));
     else if (inject) add('F07', 'malware', 'No password or wallet stealing behaviour', warn(22, 'Contains the classic process-injection API trio'));
-    else if (keylog && keysKept(part ? [buf, part.tail] : [buf], latin)) add('F07', 'malware', 'No password or wallet stealing behaviour', fail(40, 'Keylogger behaviour'));
-    else if (stealer >= 2) add('F07', 'malware', 'No password or wallet stealing behaviour', warn(18, 'Mentions two credential stores without other stealing indicators'));
+    else if (keylog && keysKept(part ? [buf, part.tail] : [buf], ends)) add('F07', 'malware', 'No password or wallet stealing behaviour', fail(40, 'Keylogger behaviour'));
+    else if (STEALER.filter((rx) => rx.test(ends)).length >= 2) add('F07', 'malware', 'No password or wallet stealing behaviour', warn(18, 'Mentions two credential stores without other stealing indicators'));
     else add('F07', 'malware', 'No password or wallet stealing behaviour', pass('No stealer indicators'));
   } else {
     add('F07', 'malware', 'No password or wallet stealing behaviour', skip('Not an executable'));
   }
 
   // F08 - script droppers (text, scripts, HTA, shortcuts, documents)
-  const scriptFile = ['js', 'jse', 'vbs', 'vbe', 'ps1', 'bat', 'cmd', 'hta', 'wsf', 'lnk'].includes(ext);
   // An API name in a guide, a decoder, or a download by itself is not
   // evidence of execution. Ignore whole comment lines in the matching language.
   const active = scriptFile || ['lnk', 'html', 'ole', 'pdf'].includes(type);
@@ -345,12 +395,13 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
 
   // F10 - weaponised PDF
   if (type === 'pdf') {
-    const js = /\/javascript|\/js\s*[(<]/i.test(latin);
+    const script = /\/javascript|\/js\s*[(<]/i;
+    const js = script.test(latin);
     // The action itself: a web address that ends in "/launch" starts nothing.
     const launch = /\/S\s*\/Launch\b/.test(latin);
-    const openAction = /\/openaction|\/aa\s*<</i.test(latin);
+    const openAction = /\/openaction|\/aa\s*<</i.test(ends);
     const embedded = /\/embeddedfile/i.test(latin);
-    if (launch || (js && openAction)) add('F10', 'malware', 'PDF does not run code when opened', fail(45, launch ? 'PDF tries to launch a program' : 'PDF runs JavaScript on open'));
+    if (launch || (openAction && script.test(ends))) add('F10', 'malware', 'PDF does not run code when opened', fail(45, launch ? 'PDF tries to launch a program' : 'PDF runs JavaScript on open'));
     else if (js || embedded) add('F10', 'malware', 'PDF does not run code when opened', warn(16, js ? 'PDF contains JavaScript' : 'PDF carries an embedded file'));
     else add('F10', 'malware', 'PDF does not run code when opened', pass('Plain PDF'));
   } else {
@@ -451,7 +502,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   // A file with nothing in it was not looked at: only what its name says stands. F01 still knows the empty file's hash.
   if (!buf.length) for (const c of checks) if (c.status === 'pass' && !['F01', 'F05'].includes(c.id)) Object.assign(c, skip('The file is empty'));
 
-  return { sha256, size: part ? part.size : buf.length, type, name, checks, evidence, ...(part && { part: true }),
+  return { sha256, size: part ? part.size : buf.length, type, name, checks, evidence, ...(part && !rest && { part: true }),
     ...(coverage && { archive: coverage }) };
 }
 
@@ -459,8 +510,10 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
  * A file on this computer. Up to MAX_FILE_BYTES every byte is read. A bigger one is read at both ends, where a program
  * keeps its headers and an archive its list of contents, and the report says so with part: true. Memory stays flat
  * however big the file is. lookupHash is asked without a hash for such a file: the caller has already streamed it.
+ * `whole` reads what is between the ends too, for the kinds of file where that says something (scanFile), for at most
+ * middleMs. A file that is gone meanwhile ends the reading with an error.
  */
-function scanPath(file, name, { lookupHash, lookupEntryHash } = {}) {
+function scanPath(file, name, { lookupHash, lookupEntryHash, whole = false, middleMs = MIDDLE_MS } = {}) {
   const fd = fs.openSync(file, 'r');
   try {
     const { size } = fs.fstatSync(fd);
@@ -470,7 +523,18 @@ function scanPath(file, name, { lookupHash, lookupEntryHash } = {}) {
       return slice.subarray(0, fs.readSync(fd, slice, 0, END_BYTES, at));
     };
     const at = (from, length) => { const b = Buffer.alloc(length); return b.subarray(0, from < size ? fs.readSync(fd, b, 0, length, from) : 0); };
-    return scanFile(read(0), name, { lookupHash, lookupEntryHash, part: { size, tail: read(size - END_BYTES), at } });
+    const until = Date.now() + middleMs;
+    const piece = whole && Buffer.allocUnsafe(WINDOW_BYTES);
+    const middle = whole ? function* () {
+      const end = size - END_BYTES + OVERLAP;
+      for (let at = END_BYTES - OVERLAP; at < end - OVERLAP; at += WINDOW_BYTES - OVERLAP) {
+        fs.statSync(file);
+        const n = Date.now() < until ? fs.readSync(fd, piece, 0, Math.min(WINDOW_BYTES, end - at), at) : 0;
+        if (!n) { yield null; return; }   // no time left, or the file became shorter
+        yield piece.subarray(0, n);
+      }
+    } : null;
+    return scanFile(read(0), name, { lookupHash, lookupEntryHash, part: { size, tail: read(size - END_BYTES), middle, at } });
   } finally { fs.closeSync(fd); }
 }
 

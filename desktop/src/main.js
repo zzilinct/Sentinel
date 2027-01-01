@@ -1110,7 +1110,7 @@ function restartApp() {
   // Quitting installs a waiting update (updater.js): started again beside it, the old version would run in the folder the
   // installer is writing to. The installer starts the new one itself. One that is under way already is left to it.
   quitting = true;
-  updater.install().then((r) => { if (!r.ok && !r.busy) restart(); }, restart);
+  updater.install({ once: true }).then((r) => { if (!r.ok && !r.busy) restart(); }, restart);
 }
 
 function refreshTray() {

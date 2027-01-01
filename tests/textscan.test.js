@@ -117,7 +117,7 @@ test('text scan: the weekly fast scans run out like link scans do', async () => 
 });
 
 test('text scan: the public website\'s page, which has no server, gives the same answer as this route', async () => {
-  const { here } = require('../server/lib/scan/textanswer');
+  const { here } = require('../server/lib/scan/texthere');
   const c = await newUser('pro');
   for (const [from, text] of [
     ['+1 (415) 555-0199', 'USPS: Your package is on hold due to an unpaid redelivery fee of $1.99. Pay at https://usps-redeliver.top/pay'],

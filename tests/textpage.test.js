@@ -9,7 +9,7 @@ const path = require('path');
 const vm = require('vm');
 const zlib = require('zlib');
 const { engineBundle } = require('../scripts/build-static');
-const { here } = require('../server/lib/scan/textanswer');
+const { here } = require('../server/lib/scan/texthere');
 const { say } = require('../web/assets/js/textcheck.js');
 
 const ROOT = path.join(__dirname, '..');

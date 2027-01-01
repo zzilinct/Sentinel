@@ -13,6 +13,10 @@ on:
         description: 'Only installer packages (.msi) and the macro sign: why (where it comes from) or sample (the count)'
         type: string
         default: ''
+      large:
+        description: 'Only the large files: all (a fresh sample against the released checks, and the load on a slow computer) or load'
+        type: string
+        default: ''
   push:
     branches: ['work/e2e**']
     paths: ['server/lib/scan/**', 'desktop/src/downloads.js', 'scripts/evaluate*', '.github/workflows/evaluate.yml']
@@ -43,7 +47,7 @@ jobs:
           git push origin "HEAD:${GITHUB_REF_NAME}"
 
   evaluate:
-    if: ${{ !inputs.freeze && !inputs.msi }}
+    if: ${{ !inputs.freeze && !inputs.large && !inputs.msi }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -98,7 +102,7 @@ jobs:
   # False alarms on real software: Windows itself and the programs installed on a GitHub Windows machine are all
   # legitimate, so every file the desktop app would mark is a false alarm (scripts/evaluate-files.js).
   files:
-    if: ${{ !inputs.freeze && !inputs.msi }}
+    if: ${{ !inputs.freeze && !inputs.large && !inputs.msi }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
@@ -108,11 +112,83 @@ jobs:
           node-version: '24'
       - run: node desktop/scripts/sync-shared.js
       - run: node scripts/evaluate-files.js --max 12000 "$env:SystemRoot\System32" "$env:ProgramFiles" "${env:ProgramFiles(x86)}" "$env:LOCALAPPDATA\Programs" | Tee-Object files.txt
+      # Files over 25 MB, which are read between their ends too. The same files with main's checks: the count before.
+      # Rule: not one mark more than before.
+      - name: Large files, with main's checks and with these
+        shell: bash
+        run: |
+          set -o pipefail
+          git fetch --depth=1 origin main
+          git worktree add ../before FETCH_HEAD
+          cp scripts/evaluate-files.js ../before/scripts/
+          node ../before/desktop/scripts/sync-shared.js
+          WHERE=(--max 6000 --over-mb 25 'C:/Windows/Installer' 'C:/Windows/System32' 'C:/Program Files' 'C:/Program Files (x86)' 'C:/ProgramData' 'C:/hostedtoolcache')
+          node ../before/scripts/evaluate-files.js "${WHERE[@]}" | tee large-before.txt
+          node scripts/evaluate-files.js "${WHERE[@]}" | tee large-after.txt
+          marks() { grep -oE '^  (red|orange|yellow) +.*' "$1" | sort; }
+          comm -13 <(marks large-before.txt) <(marks large-after.txt) > large-new.txt
+          echo "New marks on honest large files: $(wc -l < large-new.txt)"
+          cat large-new.txt
+          test ! -s large-new.txt
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: files-evaluation
-          path: files.txt
+          path: |
+            files.txt
+            large-*.txt
+          retention-days: 7
+
+  # On request: large honest files this machine does not have (scripts/evaluate-large-sample.js, with its rule), the
+  # released checks on the same installed files as the job above, and the load on a slow computer (evaluate-load.js).
+  large:
+    if: ${{ inputs.large }}
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24'
+      - name: The released code beside this one
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG=$(gh release view --json tagName -q .tagName)
+          git fetch --depth=1 origin tag "$TAG"
+          git worktree add ../before "$TAG"
+          cp scripts/evaluate-files.js ../before/scripts/
+          node desktop/scripts/sync-shared.js
+          node ../before/desktop/scripts/sync-shared.js
+          echo "Released: $TAG" | tee sample.txt
+      - name: A slow computer
+        if: always()
+        shell: cmd
+        run: start "" /b /wait /affinity 1 node scripts/evaluate-load.js ../before "%RUNNER_TEMP%\load" > load.txt 2>&1 & type load.txt & rmdir /s /q "%RUNNER_TEMP%\load" & exit /b 0
+      - name: The same installed files, released checks and these
+        if: always() && inputs.large != 'load'
+        shell: bash
+        run: |
+          WHERE=(--max 12000 'C:/Windows/System32' 'C:/Program Files' 'C:/Program Files (x86)' "$LOCALAPPDATA/Programs")
+          node ../before/scripts/evaluate-files.js "${WHERE[@]}" | tee general-before.txt
+          node scripts/evaluate-files.js "${WHERE[@]}" | tee general-after.txt
+      - name: Fresh large files
+        if: always() && inputs.large != 'load'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          node scripts/evaluate-large-sample.js ../before "$RUNNER_TEMP/sample" 'C:/Windows/Installer' 'C:/Windows/System32' 'C:/Program Files' 'C:/Program Files (x86)' 'C:/ProgramData' 'C:/hostedtoolcache' | tee -a sample.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: large-evaluation
+          path: |
+            sample.txt
+            general-*.txt
+            load.txt
           retention-days: 7
 
   # On request: the macro sign on honest installer packages (scripts/evaluate-msi.js, with its rule).
