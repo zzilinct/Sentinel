@@ -11,7 +11,7 @@
           <h3>Windows app</h3>
           <ul>
             <li>Sentinel no longer holds the mouse back while it is busy. In our test, with Sentinel kept busy on purpose, turns of the wheel arrived up to 0.38 seconds apart; now at most 0.08, and about 0.06 is normal.</li>
-            <li>If another program keeps your settings busy when Sentinel starts, Sentinel waits for them and changes nothing until it has read them. Before, it could start with empty settings and save those over yours.</li>
+            <li>If another program keeps your settings busy when Sentinel starts, Sentinel waits up to 10 seconds, then starts with its usual settings. It changes nothing until it has read yours. Before, it could start with empty settings and save those over yours.</li>
             <li>If the settings file is damaged, Sentinel puts it aside, starts with fresh settings and tells you once.</li>
             <li>Saving settings no longer makes Sentinel stand still when another program holds the file, and a crash or power cut no longer leaves half a file.</li>
           </ul>
