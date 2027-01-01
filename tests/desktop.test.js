@@ -1238,10 +1238,11 @@ test('the running-browsers helper answers without starting a process each time, 
   for (let i = 0; i < 100 && !/clipboard:on/.test(said); i++) await new Promise((r) => setTimeout(r, 100));
   assert.match(said, /clipboard:on/);
   const changed = browsers._test.WATCH_SCRIPT.split('static void Changed() {')[1].split('static string Read()')[0];
-  assert.ok(changed.indexOf('if (!words) { Say("clipboard:" + seq + "||||" + none); return; }') > 0);
+  assert.ok(changed.indexOf('if (!words) { done = seq; Say("clipboard:" + seq + "||||" + none); return; }') > 0);
   assert.ok(changed.indexOf('if (!words)') < changed.indexOf('Read()'), 'not read first');
   assert.match(changed, /Read\(\)[\s\S]*o = GetClipboardOwner\(\);[\s\S]*GetWindowThreadProcessId\(o/, 'the program named is the one whose text was read');
   // A copy made through OLE: nobody is told, and nothing is opened, before the program that copies answers (run 53161046112).
+  assert.ok(changed.indexOf('if (seq == done) return;') > 0 && changed.indexOf('if (seq == done) return;') < changed.indexOf('SendMessageTimeoutW('), 'the later steps of a copy already read open nothing');
   const answers = changed.indexOf('SendMessageTimeoutW(o, 0, o, o, 0, 99, out r)');
   assert.ok(answers > 0 && answers < changed.indexOf('if (!words)') && answers < changed.indexOf('Read()'));
   const exited = new Promise((resolve) => child.once('exit', resolve));

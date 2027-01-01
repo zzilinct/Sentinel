@@ -151,7 +151,7 @@ public static class Clip {
   [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr h);
   [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr h);
   static readonly Regex Shape = new Regex("^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{25,106}|(bc1|ltc1|BC1|LTC1)[0-9a-zA-Z]{11,71}|[A-Za-z]{2}[0-9]{2}[A-Za-z0-9 ]{11,40})$");
-  static WndProc keep; static IntPtr hwnd; static Thread pump; static volatile bool on, words;
+  static WndProc keep; static IntPtr hwnd; static Thread pump; static volatile bool on, words; static uint done;
   public static void Listen(bool yes, bool text) {
     on = yes; words = text;
     if (yes && pump == null) { pump = new Thread(Run); pump.IsBackground = true; pump.Start(); }
@@ -170,6 +170,8 @@ public static class Clip {
   static IntPtr Proc(IntPtr h, uint m, IntPtr w, IntPtr l) { if (m == 0x031D && on) Changed(); return DefWindowProcW(h, m, w, l); }
   static void Changed() {
     int tick = Environment.TickCount; uint seq = GetClipboardSequenceNumber();
+    // One copy is heard two or three times, once for each of its steps. Read after the last, it is not opened again.
+    if (seq == done) return;
     int[] li = new int[] { 8, 0 }; GetLastInputInfo(li);
     IntPtr o = GetClipboardOwner();
     // A program copying through OLE (WPF, Windows Forms, Firefox, Office) is still busy with its copy when the change is
@@ -183,13 +185,16 @@ public static class Clip {
       IntPtr r; uint s = 0, n;
       for (int i = 0; i < 9 && SendMessageTimeoutW(o, 0, o, o, 0, 99, out r) == IntPtr.Zero && s != (n = GetClipboardSequenceNumber()); i++) { s = n; Thread.Sleep(50); }
     }
+    seq = GetClipboardSequenceNumber();
     string none = IsClipboardFormatAvailable(13) ? "" : "|0";
-    if (!words) { Say("clipboard:" + seq + "||||" + none); return; }
+    if (!words) { done = seq; Say("clipboard:" + seq + "||||" + none); return; }
     // Read before the owner's name is looked up: that lookup walks every process (tens of ms on a busy machine), and a
     // hijacker swaps within milliseconds. (Not what failed wallet-swap-restored in runs 42533665233 and 42534207196, as
     // this said before: the stand-in there names no window, so no owner was looked up. In run 53138918568 all 19 misses
     // of 1,000 were first addresses Windows had refused, and every one that was copied was read within 1 ms.)
-    string t = (Read() ?? "").Trim();
+    string t = Read();
+    if (t != null) done = seq;
+    t = (t ?? "").Trim();
     // Whose text it is, asked again: after the wait above it can be another program's than the one the change came from,
     // and the one the person copied in would be named as the one that swapped the address.
     o = GetClipboardOwner();
@@ -333,8 +338,8 @@ function helperArgs(extra) {
   // Browsers, and any other programs a caller asked about (the remote-control programs of remoteguard.js): one
   // helper looks at them all, so watching more costs no extra process.
   const names = [...BROWSERS.map((b) => b.process), ...extra.filter((n) => /^[a-z0-9_.]{2,40}$/.test(n))].map((n) => `'${n}'`).join(',');
-  // Its comment lines stay here: they took 2,700 characters of the line.
-  const script = WATCH_SCRIPT.replace(/^[ \t]*(?:\/\/|#).*\n/gm, '').replace('__NAMES__', names);
+  // Its comment lines stay here, and the spaces its lines start with: they took more than 6,000 characters of the line.
+  const script = WATCH_SCRIPT.replace(/^[ \t]*(?:\/\/|#).*\n/gm, '').replace(/^[ \t]+/gm, '').replace('__NAMES__', names);
   return ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-EncodedCommand', Buffer.from(script, 'utf16le').toString('base64')];
 }
 

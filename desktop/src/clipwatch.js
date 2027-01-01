@@ -53,6 +53,7 @@ let reads = 0;
 let looks = 0;                // times the timer came round, whether or not the clipboard was opened
 let changed = true;           // something was copied since the clipboard was last read, or that is not known
 let looking = false;          // a look is under way
+let again = false;            // a copy was finished during it
 let empty = 0;                // reads in a row that gave no text
 // Electron answers '' both for a clipboard without text (a picture) and for one another program holds just then; it never
 // says which. So an empty answer is looked at again, this many times in all, and then left until the next copy.
@@ -234,7 +235,8 @@ function heard(e) {
   if (!changed) last = '';
   // Read now, when the helper says the copy is finished, and not at the timer's next round: that one could fall into the
   // middle of the next copy and make it fail. It also leaves less time to paste a command.
-  else if (opts && timer && last !== null) tick().catch(() => {});
+  // Heard during a look, it is read as soon as that one ends.
+  else if (opts && timer && last !== null) { again = looking; tick().catch(() => {}); }
   if (!opts || !opts.wallets || !opts.wallets()) return;
   const text = String(e.text || '');
   judge({ kind: walletIn(text), text, at: e.tick, inputAt: e.tick - e.idle, owner: e.owner }, LISTEN_MS).catch(() => {});
@@ -314,10 +316,9 @@ function heldCommand() {
 }
 
 async function tick() {
-  // One at a time: what was copied meanwhile is read at the next round.
   if (looking) return;
   looking = true;
-  try { await look(); } finally { looking = false; }
+  try { do { again = false; await look(); } while (again); } finally { looking = false; }
 }
 
 async function look() {
