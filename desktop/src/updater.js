@@ -357,7 +357,7 @@ function installFile({ version, file, hidden = false, rollback = false }) {
   return install({ relaunch: true, hidden, rollback });
 }
 
-async function install({ relaunch = true, hidden = false, rollback = false } = {}) {
+async function install({ relaunch = true, hidden = false, rollback = false, once = false } = {}) {
   if (!downloaded || installing) return { ok: false, busy: installing, error: 'No update is ready' };
   const { version, file, size, mtimeMs } = downloaded;
   const now = stamp(file);
@@ -377,10 +377,15 @@ async function install({ relaunch = true, hidden = false, rollback = false } = {
   args.push(`/D=${path.dirname(process.execPath)}`);
   try {
     const child = spawn(file, args, { detached: true, stdio: 'ignore', windowsHide: true });
-    child.on('error', (err) => log(`the installer could not start: ${err.message}`));
+    let refused = null;
+    child.on('error', (err) => { refused = err; });
     child.unref();
+    // Most refusals are told an instant later, and only the missing process says so at once.
+    if (!child.pid) { await new Promise((r) => setImmediate(r)); throw refused || new Error('no process'); }
   } catch (err) {
     installing = false;
+    // once: the caller starts this version again, so the quit that comes with it must not try the installer a second time.
+    if (once) downloaded = null;
     log(`the installer could not start: ${err.message}`);
     return { ok: false, error: err.message };
   }

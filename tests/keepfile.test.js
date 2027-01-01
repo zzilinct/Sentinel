@@ -479,7 +479,7 @@ test('Restart Sentinel with an update waiting: the installer restarts it, and th
     const did = [];
     const { restartApp } = piece('function restartApp() {', '\n\nfunction refreshTray', {
       app: { relaunch: () => did.push('relaunch'), quit: () => did.push('quit') }, quitting: false,
-      updater: { status: () => ({ status }), install: async (o = {}) => { did.push(o.relaunch === false ? 'install only' : 'install and restart'); return answer; } } }, 'restartApp');
+      updater: { status: () => ({ status }), install: async (o = {}) => { did.push(o.relaunch === false || !o.once ? 'another install' : 'install and restart'); return answer; } } }, 'restartApp');
     restartApp();
     await new Promise((r) => setImmediate(r));
     return did;
