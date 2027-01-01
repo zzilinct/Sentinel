@@ -91,7 +91,10 @@ function rdapOrg(json) {
 /** The registrar's own RDAP record for the domain, which a thin registry (.com, .net) only points to. */
 const registrarLink = (json) => ((json && json.links) || []).find((l) => l.rel === 'related' && /\/domain\//i.test(String(l.href)) && (!l.type || /rdap/.test(l.type)));
 
-async function rdap(url) {
+/** Asked once each: the main sites' records are needed for every domain of theirs. */
+const asked = new Map();
+const rdap = (url) => asked.get(url) || asked.set(url, fetchJson(url)).get(url);
+async function fetchJson(url) {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { accept: 'application/rdap+json' } });
     return res.ok ? await res.json() : null;
