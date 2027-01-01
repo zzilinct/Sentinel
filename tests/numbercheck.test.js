@@ -4,7 +4,7 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
-const { judge, homeOf, CODES } = require('../web/assets/js/numbercheck.js');
+const { judge, answer, homeOf, CODES } = require('../web/assets/js/numbercheck.js');
 const read = (p) => fs.readFileSync(path.join(__dirname, '..', p), 'utf8');
 // Samples are put together here from harmless pieces: invented numbers, none of them a real caller's.
 const num = (...parts) => parts.join(' ');
@@ -263,17 +263,38 @@ test('number check: report lines for more countries, official bodies only, and w
   assert.match(judge(num('+234', '803', '123', '4567'), { home: '44' }).report, /7726/, 'a person in the UK reports to the UK');
 });
 
-test('number check: someone who already called back, talked or gave something gets the next steps, and nothing changes the verdict', () => {
+test('number check: someone who already called back, talked or gave something gets the next steps, which leave the verdict on the number alone', () => {
   const n = num('+44', '9061', '234567');
   assert.equal(judge(n).after, '');
   assert.match(judge(n, { did: 'called' }).after, /phone bill/);
   assert.match(judge(n, { did: 'talked' }).after, /hang up/i);
-  assert.match(judge(n, { did: 'gave' }).after, /Call your bank now.*Change the password/);
-  for (const did of ['called', 'talked', 'gave']) {
+  for (const did of ['called', 'talked']) {
     assert.equal(judge(n, { did }).verdict, judge(n).verdict);
     assert.ok(!/\u2014/.test(judge(n, { did }).after));
   }
   assert.match(read('web/assets/js/numbercheck.js'), /name="did"/);
+});
+
+test('number check: a code, card or password given away is answered as loudly as on the call check, whatever the number', () => {
+  const call = require('../web/assets/js/callcheck.js').judge;
+  const same = call({ did: ['card', 'secret'] });
+  assert.equal(same.big, 'Call your bank now.');
+  assert.match(same.next, /change that password/);
+  for (const raw of ['', 'x', 'ROYALMAIL', 'a@b.co', num('+44', '7911', '123456'), num('+44', '9061', '234567'), num('+1', '876', '234', '5678')]) {
+    for (const how of [undefined, 'call', 'text', 'missed', 'bank']) {
+      const r = answer(raw, { how, did: 'gave' }, call);
+      assert.deepEqual([r.verdict, r.big, r.next, r.happened], ['hangup', same.big, same.next, same.happened], `${raw} ${how}`);
+      assert.equal(r.reason, how === 'text' || how === 'missed' ? same.reason.replace('Hang up. ', '') : same.reason);
+      const own = judge(raw, { how });
+      if (own.kind !== 'empty') assert.deepEqual([r.own, r.facts[0][1]], [own.big, own.reason], 'the number\'s own answer stays, below');
+    }
+  }
+  assert.deepEqual(answer('x', { did: 'called' }, call), judge('x', { did: 'called' }));
+  // The page and the app's own view load the call check's words before they can be asked for.
+  const page = read('web/number.html');
+  assert.ok(page.indexOf('/assets/js/callcheck.js') > 0 && page.indexOf('/assets/js/callcheck.js') < page.indexOf('/assets/js/numbercheck.js'));
+  assert.match(read('web/assets/js/app.js'), /call: \['\/assets\/css\/call\.css', '\/assets\/js\/callcheck\.js'\]/);
+  assert.doesNotMatch(read('web/assets/js/numbercheck.js'), /gave: '/, 'the words stand in one place');
 });
 
 test('number check: reachable from the home page, the app\'s Check page (the desktop app shows the same page) and the call page', () => {
@@ -294,7 +315,7 @@ test('number check: a call that showed the bank\'s own number is always hang up 
     assert.match(r.next, /number from your card/);
   }
   assert.equal(judge('', { how: 'bank', did: 'called' }).after, '', 'never told not to call the number on the card');
-  assert.match(judge('', { how: 'bank', did: 'gave' }).after, /Call your bank now/);
+    assert.match(answer(raw, { how: 'bank', did: 'gave' }, require('../web/assets/js/callcheck.js').judge).big, /Call your bank now/);
   assert.equal(judge(num('+44', '7911', '123456'), { how: 'call' }).big, 'Cannot tell from the number.', 'other answers stay as they were');
   assert.match(read('web/assets/js/numbercheck.js'), /\['bank', 'It called with my bank/, 'the page offers the choice');
 });

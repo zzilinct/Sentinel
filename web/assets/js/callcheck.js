@@ -94,6 +94,9 @@
     crypto: { big: 'Contact the exchange now.', reason: 'Hang up. Tell the exchange, or the company whose machine you used, that it was fraud. Ask them to reverse it.', next: 'Send no more, even to someone who says they can get it back.' }
   };
   const BANK_SECRET = { big: 'Call your bank now.', reason: `${ON_CARD}, and say they have your code or password.`, next: 'Then change that password in the real app, and anywhere else you use the same one.' };
+  // A card and a code or password, both given: the bank first, then the password. Also the number check's one tick for
+  // "a code, card or password" (numbercheck.js), so the two pages say the same.
+  const CARD_SECRET = { big: 'Call your bank now.', reason: `${ON_CARD}, and ask them to block it. Say if they have a code or password too.`, next: BANK_SECRET.next };
   const NEXT = callBack('call the number on your card, a bill or its own site');
 
   // Said with who they claim to be, some asks have a sharper reason. Bank and police [7] [9] [10] [11], tax [12], a
@@ -132,7 +135,7 @@
     const d = DID.filter((x) => did.includes(x.id));
     if (d.length) {
       const how = ['giftcards', 'crypto'].filter((id) => asks.includes(id)).map((id) => ASKS.find((x) => x.id === id).happened);
-      const first = d[0].id === 'paid' && how.length ? PAID[how[0]] : d[0].id === 'secret' && who === 'bank' ? BANK_SECRET : d[0];
+      const first = d[0].id === 'paid' && how.length ? PAID[how[0]] : d[0].id === 'secret' && who === 'bank' ? BANK_SECRET : d[0].id === 'card' && did.includes('secret') ? CARD_SECRET : d[0];
       const done = d.flatMap((x) => (x.id === 'paid' && how.length ? how : x.happened.split(',')));
       return { verdict: 'hangup', big: first.big, reason: first.reason, next: first.next, happened: [...new Set(done)] };
     }
@@ -247,5 +250,5 @@
   }
 
   if (typeof module === 'object' && module.exports) module.exports = { RANG, WHO, ASKS, DID, judge };
-  else { window.SentinelCall = { mount }; const root = document.querySelector('[data-call]'); if (root) mount(root); }
+  else { window.SentinelCall = { mount, judge }; const root = document.querySelector('[data-call]'); if (root) mount(root); }
 })();
