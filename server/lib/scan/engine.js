@@ -27,7 +27,7 @@ const kinds = require('./kinds');
 const mySites = require('./mysites');
 const { scanFile, MAX_FILE_BYTES } = require('./filescan');
 const { analyzeEmail, markHost, ATTACHMENT_LIMIT, NAME_LIMIT } = require('./email');
-const { THREATS, LABELS, FILE_LABELS, SEVERITY, score, evidenceFrom, trustedChecks, tallyOf, reasonsOf: checkReasons } = require('./verdict');
+const { THREATS, LABELS, FILE_LABELS, SEVERITY, score, weighCopy, evidenceFrom, trustedChecks, tallyOf, reasonsOf: checkReasons } = require('./verdict');
 const { plainFor, cluesOf, withPlain, researchGaps, listGaps, noResearchHere, unreadableFile, noFileList, pageOpened, coverage } = require('./plain');
 
 // Each reason also in the plain words a person reads (plain.js), for the tip beside a mark; `text` stays the detail.
@@ -131,7 +131,7 @@ async function coreScan(p, { research: wanted, budgetMs, hint, onStage = () => {
     }
 
     onStage('checklist');
-    let checks = know.trusted ? trustedChecks(ctx) : runChecklist(ctx);
+    let checks = know.trusted ? trustedChecks(ctx) : weighCopy(runChecklist(ctx), know, ctx);
     if (fileReport) checks = checks.concat(fileReport.checks.map((c) => ({ ...c, id: `D-${c.id}`, group: 'Downloaded file', research: true })));
     if (ctx.research && ctx.research.http.truncated) checks.push({ id: 'D-limit', group: 'Downloaded content', threat: 'virus', research: true,
       title: 'Downloaded content was fully inspected', status: 'warn', points: 0,
@@ -145,8 +145,12 @@ async function coreScan(p, { research: wanted, budgetMs, hint, onStage = () => {
     const kindOf = kinds.classify({ checks, know, comparison: { kits: ctx.contentCompare.kits }, threats });
     for (const t of THREATS) Object.assign(threats[t], kinds.describe(kindOf[t]));
 
-    // Learn confirmed scam pages so copies elsewhere match next time.
-    if (threats.scam.level === 'confirmed' && ctx.contentCompare.fingerprint) {
+    // Learn the page of a site that is on a scam list, so copies elsewhere match next time. Never from Sentinel's own
+    // reading of a page, and only the page that site served itself: a listed address often sends visitors on to an
+    // honest site, or answers with its host's "not found" page.
+    const listed = know.matches.some((m) => m.threat === 'scam' && m.strength === 'confirmed');
+    const http = ctx.research && ctx.research.http;
+    if (listed && ctx.contentCompare.fingerprint && http.status === 200 && (analyze(http.finalUrl) || {}).registrable === p.registrable) {
       compare.learn(ctx.contentCompare.fingerprint, p.registrable, 'scam', threats.scam.evidence);
     }
 

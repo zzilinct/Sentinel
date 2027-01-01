@@ -190,8 +190,8 @@ function register(router) {
     const body = await readJson(req);
     const first = String(body.firstName || '').trim();
     const last = String(body.lastName || '').trim();
-    if (!first || first.length > 60 || /[<>]/.test(first)) throw new HttpError(400, 'validation_failed', 'Enter a valid first name', { errors: { firstName: 'Enter a valid first name' } });
-    if (last.length > 60 || /[<>]/.test(last)) throw new HttpError(400, 'validation_failed', 'Enter a valid last name', { errors: { lastName: 'Enter a valid last name' } });
+    if (!first || !A.validName(first)) throw new HttpError(400, 'validation_failed', 'Enter a valid first name', { errors: { firstName: 'Enter a valid first name' } });
+    if (!A.validName(last)) throw new HttpError(400, 'validation_failed', 'Enter a valid last name', { errors: { lastName: 'Enter a valid last name' } });
     A.uq.updateName.run(first, last || null, user.id);
     sendJson(res, 200, { user: A.publicUser(A.uq.byId.get(user.id)) });
   });
@@ -205,8 +205,7 @@ function register(router) {
     if (problem) throw new HttpError(400, 'validation_failed', problem, { errors: { newPassword: problem } });
     if (await security.breachedPassword(body.newPassword)) throw new HttpError(400, 'validation_failed', security.BREACHED, { errors: { newPassword: security.BREACHED } });
 
-    A.uq.setPassword.run(await A.hashPassword(String(body.newPassword)), user.id);
-    A.sq.delAllForUser.run(user.id);              // sign out everywhere else
+    A.setPassword(user.id, await A.hashPassword(String(body.newPassword)));   // signs out everywhere else
     security.audit('password_changed', { userId: user.id, req });
     // The replacement session keeps the choice made at sign-in.
     const stay = req._session ? req._session.persistent : false;

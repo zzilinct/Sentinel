@@ -25,6 +25,7 @@ const config = require('../config');
 const IN_MEMORY = config.dbPath === ':memory:';
 const FEEDS_PATH = IN_MEMORY ? ':memory:' : `${config.dbPath.replace(/\.db$/i, '')}-feeds.db`;
 const BACKUP_PATH = `${config.dbPath}.backup`;
+const KEEP_COPIES_MS = 7 * 24 * 60 * 60 * 1000;   // what web/privacy.html and docs/privacy-map.md promise
 const LEGACY_FEED_TABLES = ['feed_hosts', 'feed_urls', 'scam_tokens', 'token_df', 'feed_status'];
 const note = (msg) => { if (!config.isTest) console.log(`  database  ${msg}`); };
 
@@ -379,6 +380,11 @@ const MIGRATIONS = [
   //      person's devices agree. Appearance only: nothing about what they browse or scan.
   `
   ALTER TABLE users ADD COLUMN look TEXT;
+  `,
+
+  // 13 - learned scam pages start over: only pages of listed sites are learned from here on (scan/engine.js).
+  `
+  DELETE FROM scam_fingerprints;
   `
 ];
 
@@ -512,7 +518,7 @@ function backupAccounts() {
 }
 
 /**
- * A dated copy of the verified backup, one per day, the newest 7 kept. BACKUP_DIR can point at another disk or a
+ * A dated copy of the verified backup, one per day, each kept 7 days. BACKUP_DIR can point at another disk or a
  * mounted remote folder, so losing the data volume does not lose every copy. To restore one: stop the server,
  * copy the dated file over the database path, start it again (it is checked on opening, see healthy()).
  */
@@ -522,10 +528,29 @@ function keepDailyCopy() {
     fs.mkdirSync(dir, { recursive: true });
     const name = `sentinel-${new Date().toISOString().slice(0, 10)}.db`;
     fs.copyFileSync(BACKUP_PATH, path.join(dir, name));
-    const old = fs.readdirSync(dir).filter((f) => /^sentinel-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort().slice(0, -7);
-    for (const f of old) fs.unlinkSync(path.join(dir, f));
+    // By date and not by number: an app opened once a week would keep seven copies for seven weeks.
+    const since = new Date(now() - KEEP_COPIES_MS).toISOString().slice(0, 10);
+    for (const f of fs.readdirSync(dir)) {
+      const dated = /^sentinel-(\d{4}-\d{2}-\d{2})\.db$/.exec(f);
+      if (dated && dated[1] <= since) fs.unlinkSync(path.join(dir, f));
+    }
   } catch (err) {
     console.error(`[backup] Could not keep a dated copy: ${err.message}`);
+  }
+}
+
+/** A damaged accounts file set aside by openAccounts() is kept as long as the copies are, then deleted. */
+function dropDamaged() {
+  if (IN_MEMORY) return;
+  const dir = path.dirname(config.dbPath);
+  const start = `${path.basename(config.dbPath)}.damaged-`;
+  try {
+    for (const f of fs.readdirSync(dir)) {
+      const at = f.startsWith(start) ? parseInt(f.slice(start.length), 10) : NaN;
+      if (at < now() - KEEP_COPIES_MS) fs.unlinkSync(path.join(dir, f));
+    }
+  } catch (err) {
+    console.error(`[backup] Could not delete an old damaged copy: ${err.message}`);
   }
 }
 
@@ -533,6 +558,7 @@ function now() { return Date.now(); }
 
 /** Drop expired rows. Cheap enough to run hourly. */
 function sweep() {
+  dropDamaged();
   const t = now();
   const day = 24 * 60 * 60 * 1000;
   // A session ends when nobody has used it for its idle window (30 days when

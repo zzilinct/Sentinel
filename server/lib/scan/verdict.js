@@ -88,6 +88,18 @@ function score(checks, know, evidence, ctx = null) {
   return { threats, discountApplied: unknown };
 }
 
+/**
+ * Two pages with the same words: one copied the other, and scam pages copy honest ones (a bank's sign-in, a clinic's
+ * front page). So the match never marks a page by itself: it only adds to one that is already marked without it.
+ * (Counted from INFERENCE_NEEDS points on, it marked 18 of 366 honest sites: tests/page-copy.test.js.)
+ */
+function weighCopy(checks, know, ctx) {
+  const copy = checks.find((c) => c.id === 'C05' && c.status === 'fail');
+  if (!copy) return checks;
+  if (!score(checks.filter((c) => c !== copy), know, {}, ctx).threats.scam.badge) Object.assign(copy, { status: 'pass', points: 0, detail: 'Has the same words as a page on a scam list, but nothing else here is enough to call it one: scam pages copy honest ones' });
+  return checks;
+}
+
 function evidenceFrom(checks, know, ctx) {
   const ev = { scam: null, virus: null, malware: null };
   for (const m of know.matches) {
@@ -115,7 +127,7 @@ function evidenceFrom(checks, know, ctx) {
   // A known scam kit on a page that impersonates a brand or collects credentials.
   const impersonating = ctx.brand.inDomain || ctx.brand.inSubdomain || ctx.brand.lookalike || failed('P01') || failed('P02') || failed('P03') || failed('P06');
   if (failed('C03') && byId.C03.points >= 55 && impersonating && !ev.scam) ev.scam = 'Matches a known scam kit on an impersonating page';
-  if (failed('C05') && !ev.scam) ev.scam = 'Copy of a page already confirmed as a scam';
+  if (failed('C05') && impersonating && !ev.scam) ev.scam = 'Copy of a page already confirmed as a scam';
   if (failed('P06') && (impersonating || failed('C03')) && !ev.scam) ev.scam = 'Asks for a wallet recovery phrase while posing as a wallet';
 
   if (failed('P17') && byId.P17.points >= 60 && !ev.malware) ev.malware = 'Tells visitors to paste and run a hidden command';
@@ -147,4 +159,4 @@ function reasonsOf(checks) {
     .map((c) => ({ id: c.id, threat: c.threat, text: c.detail, title: c.title }));
 }
 
-module.exports = { THREATS, LABELS, FILE_LABELS, SEVERITY, levelFor, score, evidenceFrom, trustedChecks, tallyOf, reasonsOf };
+module.exports = { THREATS, LABELS, FILE_LABELS, SEVERITY, levelFor, score, weighCopy, evidenceFrom, trustedChecks, tallyOf, reasonsOf };

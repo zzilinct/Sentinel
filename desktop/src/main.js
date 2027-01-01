@@ -286,7 +286,7 @@ let embedded = false;
 async function requestDeviceToken() {
   if (!embedded || !ORIGIN) return null;
   try {
-    const res = await fetch(`${ORIGIN}/api/v1/auth/device`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN }, body: '{}', signal: AbortSignal.timeout(15000) });
+    const res = await fetch(`${ORIGIN}/api/v1/auth/device`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'X-Sentinel-Device': server.deviceKey }, body: '{}', signal: AbortSignal.timeout(15000) });
     const data = await res.json();
     if (res.ok && data.token) { store.setSecret('deviceToken', data.token); appLog('device account ready (background protection only)'); return data.token; }
   } catch { /* protection starts once someone signs in */ }

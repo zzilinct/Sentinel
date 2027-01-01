@@ -15,7 +15,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-honest-'));
 const PORT = 44000 + Math.floor(Math.random() * 900);   // below the numbers Windows hands to every program
 for (const k of ['SAFE_BROWSING_API_KEY', 'RESEND_API_KEY', 'GOOGLE_CLIENT_ID']) process.env[k] = '';
 Object.assign(process.env, { NODE_ENV: 'production', DB_PATH: path.join(dir, 'sentinel.db'), SESSION_SECRET: 'honest-pass-test-secret-0000000000000000', PORT: String(PORT),
-  HOST: '127.0.0.1', PUBLIC_ORIGIN: `http://127.0.0.1:${PORT}`, BILLING_MODE: 'demo', RESEARCH_ENABLED: '0', RESEARCH_LITE: '1', SENTINEL_DEVICE_ACCOUNTS: '1', FEED_REFRESH_HOURS: '0' });
+  HOST: '127.0.0.1', PUBLIC_ORIGIN: `http://127.0.0.1:${PORT}`, BILLING_MODE: 'demo', RESEARCH_ENABLED: '0', RESEARCH_LITE: '1', SENTINEL_DEVICE_ACCOUNTS: '1', SENTINEL_DEVICE_KEY: 'test-key', FEED_REFRESH_HOURS: '0' });
 
 // Nothing leaves this computer: the registry and DNS are answered here, or not at all.
 const net = { registry: null, dns: null };
@@ -207,7 +207,7 @@ test('an email check does not pass when the part of the message it looks at is n
 
 test('the server\'s own answer for an inbox row counts only what was there, and says nothing of links it never had', async () => {
   const post = async (to, body, token) => {
-    const r = await fetch(`http://127.0.0.1:${PORT}/api/v1${to}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${PORT}`, ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) });
+    const r = await fetch(`http://127.0.0.1:${PORT}/api/v1${to}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${PORT}`, 'X-Sentinel-Device': 'test-key', ...(token && { Authorization: `Bearer ${token}` }) }, body: JSON.stringify(body) });
     assert.equal(r.status, 200, `${to}: ${await r.clone().text()}`);
     return r.json();
   };
