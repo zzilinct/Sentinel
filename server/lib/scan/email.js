@@ -207,6 +207,8 @@ function brandIn(text, { asName = false } = {}) {
 // Meta as a sender's name, with what it writes about: "Meta Support", "Meta for Business". Not in the brand list, where the
 // word would count inside any web address; "Meta Analysis Weekly" is not the company.
 const META = { token: 'meta', domains: ['meta.com', 'facebook.com', 'facebookmail.com', 'metamail.com', 'fb.com', 'instagram.com', 'whatsapp.com', 'oculus.com', 'metacareers.com'] };
+// A subject about the reader's own dealings with a company, not news or an offer.
+const ACCOUNT_SUBJECT = /\b(accounts?|invoices?|payments?|paid|charged?|orders?|ordered|refund\w*|receipt|transactions?|verif\w*|confirm\w*|suspen\w*|locked|limited access|unusual|unauthori[sz]ed|sign-?(?:in|on)|log-?(?:in|on)|password|passcode|action required|security alert|invit\w*|shared|helpdesk|support)\b/i;
 const META_NAME = /^Meta(?:\s+(?:for Business|Business|Support|Help|Ads?|Platforms|Verified|Security|Policy|Policies|Appeals?|Pages?|Accounts?|Community|Copyright|Compliance|Team|Pay|Quest|Store|Careers)\b.*)?$/;
 // Words that say what a message is about, never who sends it. A sender called only that ("Voice Mail", "Mail
 // Administrator") at an address made of three or more of them ("mail-quota-center.com") names nobody at all: a real
@@ -307,9 +309,14 @@ function analyzeEmail(mail, how = {}) {
   // A company's own address naming another company in the subject ("Receipt for your payment to Spotify" from
   // paypal.com) is not claiming to be it: only the sender's name counts then.
   // Nor is a well-known site writing under its own name: "T-Mobile Offer: 4 lines for $40" from Tom's Hardware at
-  // tomshardware.com is an advert. Both are needed: the site on the list of well-known ones, and a name that is its address.
-  const ownSite = senderUrl && !L.FREE_MAIL_PROVIDERS.has(from.domain) && isWellKnown(senderUrl, popularSites())
-    && from.name.toLowerCase().replace(/[^a-z0-9]/g, '') === senderUrl.sld.replace(/-/g, '');
+  // tomshardware.com is an advert, "A Google update" from Moz Top 10 at moz.com is news. Three are needed: an address on the
+  // list of well-known sites, the one thing a scammer cannot give himself; a name that holds the site's, which a hacked
+  // mailbox there would not use; and a subject that is not about an account or a payment, for a stranger can have a
+  // well-known service send an invitation with a title of his own.
+  const site = senderUrl ? senderUrl.sld.replace(/-/g, '') : '';
+  const nameHolds = site.length >= 5 ? from.name.toLowerCase().replace(/[^a-z0-9]/g, '').includes(site) : site.length >= 3 && from.name.toLowerCase().split(/[^a-z0-9]+/).includes(site);
+  const ownSite = nameHolds && !L.FREE_MAIL_PROVIDERS.has(from.domain) && isWellKnown(senderUrl, popularSites()) && !ACCOUNT_SUBJECT.test(subject)
+    && (senderProof(mail.headers, from.domain) || {}).status !== 'not';
   const claimed = brandIn(from.name) || (META_NAME.test(from.name) ? META : null) || (senderBrand.official || ownSite ? null : brandIn(subject, { asName: true }));
 
   // Pasted with its headers: whether the mail service that received it found it really came from the From domain.

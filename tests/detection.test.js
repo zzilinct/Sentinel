@@ -1435,6 +1435,12 @@ test('the click counter of a mailing service is judged by the address it leads t
 test('a well-known site writing under its own name may name another company in the subject; nobody else may', async () => {
   const advert = ['T-Mobile Offer: 4 lines for $40/each', 'This week we compare phone plans.'];
   assert.equal((await mailSays("Tom's Hardware <news@emails.tomshardware.com>", ...advert)).overall.badge, null);
+  // Its name may hold more than the address, and a short one counts as a word.
+  for (const [from, subject] of [['Irish Times News Digest <digest@comms.irishtimes.com>', 'Google ad ban delivers major blow'], ['Moz Top 10 <top10@moz.com>', 'A Google update and the dangers of data bias']]) assert.equal((await mailSays(from, subject, 'The week in short.')).overall.badge, null, from);
+  // A hacked mailbox there, a name that only holds the letters, an invitation a stranger wrote, a likeness of the address.
+  for (const [from, subject] of [['Account Service <j.byrne@irishtimes.com>', 'PayPal: unusual activity'], ['Mozart Service <x@moz.com>', 'Google news for you'], ['Trello <do-not-reply@trello.com>', 'You are invited to PayPal security review'], ['Irish Times <x@irishtimes.com>', 'PayPal: your account is limited'], ['Irish Times <x@irishtimes-news.example>', 'Google ad ban delivers major blow']]) {
+    assert.ok(failed(await mailSays(from, subject, 'Please read.'), 'E01'), from + subject);
+  }
   for (const from of ['Tom Hardware Support <news@emails.tomshardware.com>', "Tom's Hardware <news@tomshardware-offers.example>", 'T-Mobile <news@emails.tomshardware.com>', 'gmail <offers@gmail.com>']) {
     assert.ok(failed(await mailSays(from, ...advert), 'E01') || failed(await mailSays(from, ...advert), 'E04'), from);
   }
