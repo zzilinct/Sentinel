@@ -337,11 +337,18 @@ if ($Mode -eq 'hold') {
   [regex]::Matches((Get-Content -Raw $PSCommandPath), "'(user_pref\([^']*;)'") | ForEach-Object { $_.Groups[1].Value } | Set-Content -Path (Join-Path $ffGlue 'user.js') -Encoding ascii
   $script:did = 0
   function Do-It($what) { $script:did++; Set-Content "$Out\frames.txt.do" "$did $what" -Encoding ascii }
+  # In the overlay's own pixels, which are not the screen's at 150%: as a part of the whole screen then, which no scaling changes.
+  $zoom = 1
+  function PointAt($px, $py) {
+    if ($zoom -eq 1) { [K]::SetCursorPos($px, $py) | Out-Null; [K]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); return }
+    [K]::mouse_event(0x8001, [int](($px + 1) * $zoom * 65535 / $wide[0]), [int]($py * $zoom * 65535 / $wide[1]), 0, [UIntPtr]::Zero)
+  }
+  $wide = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Width, [System.Windows.Forms.Screen]::PrimaryScreen.Bounds.Height
   function Tip($b, $when) {
     [K]::SetCursorPos(5, 600) | Out-Null; [K]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); [K]::Tap(0x24); Start-Sleep 4
     $k = Get-Content "$Out\frames.txt" | Where-Object { $_ -match '^K ' } | Select-Object -Last 1
     $before = @(Get-Content "$Out\frames.txt" | Where-Object { $_ -match '^T ' }).Count
-    if ($k) { $at = $k.Split(' ', 4); [K]::SetCursorPos([int]$at[1] - 30, [int]$at[2]) | Out-Null; Start-Sleep -Milliseconds 300; [K]::SetCursorPos([int]$at[1] - 1, [int]$at[2]) | Out-Null; [K]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); Start-Sleep 2 }
+    if ($k) { $at = $k.Split(' ', 4); PointAt ([int]$at[1] - 30) ([int]$at[2]); Start-Sleep -Milliseconds 300; PointAt ([int]$at[1] - 1) ([int]$at[2]); Start-Sleep 2 }
     Shot "tip-$b-$when"
     $t = @(Get-Content "$Out\frames.txt" | Where-Object { $_ -match '^T ' }) | Select-Object -Skip $before -Last 1
     $ok = $k -and $t -and $t.EndsWith($at[3])
@@ -380,7 +387,7 @@ if ($Mode -eq 'hold') {
     Do-It 'asis'; Start-Sleep 1
     Tip $b 'afterwards'
     if ($b -eq 'msedge') {
-      try { Add-Type ([regex]::Match((Get-Content -Raw (Join-Path $PSScriptRoot 'desktop-e2e-lib.ps1')), '(?s)@"\r?\n(.*?class Qa .*?)\r?\n"@').Groups[1].Value) -ErrorAction Stop; Say "scaling 150%: $([Qa]::SetScale(150)), now $([Qa]::Scale())" | Out-Null; Start-Sleep 10; Tip $b 'at 150%' } catch { Say "no scaling on this runner: $($_.Exception.Message)" | Out-Null }
+      try { Add-Type ([regex]::Match((Get-Content -Raw (Join-Path $PSScriptRoot 'desktop-e2e-lib.ps1')), '(?s)@"\r?\n(.*?class Qa .*?)\r?\n"@').Groups[1].Value) -ErrorAction Stop; Say "scaling 150%: $([Qa]::SetScale(150)), now $([Qa]::Scale())" | Out-Null; $script:zoom = 1.5; Get-Process msedge, Sentinel -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 3; Start-Process $exe -ArgumentList '--hidden'; Start-Sleep 45; Start-Process msedge -ArgumentList '--no-first-run', '--start-maximized', '--hide-crash-restore-bubble', 'http://127.0.0.1:47900/mail/glue.html?scams=1'; Start-Sleep 12; [K]::Tap(0x11); Start-Sleep 10; Tip $b 'at 150%' } catch { Say "no scaling on this runner: $($_.Exception.Message)" | Out-Null }
     }
     Get-Process $b -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 2
   }
