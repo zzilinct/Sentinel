@@ -54,6 +54,8 @@ under the search box are not cut from the strip, and nothing is cut when the bro
 box is; whatever the strip takes in then is, as above, only compared in memory and never kept or sent (`Glide` in
 `desktop/src/watch.js`). When a results page or an inbox has just stopped moving, the browser is also asked what is at
 the middle of the page, only so that it says its links' new places sooner: the answer is not used, kept or sent.
+After a mouse button or a key is pressed on a resting results page, the page is read once more, because a menu may have
+opened. Sentinel asks Windows only when the last input was, never which key or button.
 
 Never sent from the Windows app: page contents, what you type, chat messages, texts, emails, screenshots, file
 contents, clipboard text, your history, the addresses you visit (outside delicate scanning's site name), crash
