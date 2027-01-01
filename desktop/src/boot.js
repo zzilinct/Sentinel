@@ -4,8 +4,8 @@
  * breaks inside a require still leaves its reason in logs/app.log, and the person sees a message instead of nothing.
  */
 const path = require('path');
-const fs = require('fs');
 const { app, dialog } = require('electron');
+const logs = require('./logs');
 
 // Sentinel works from Windows' own folder, whatever folder it was started in: a folder in use cannot be renamed, deleted
 // or its USB stick taken out. First of all, so main.js, its workers, the server and every helper start from the same place.
@@ -19,21 +19,24 @@ if (process.platform === 'win32') {
  * and every error lands here, so a start that goes wrong always leaves a trace.
  */
 function appLog(text) {
-  try {
-    const file = path.join(app.getPath('userData'), 'logs', 'app.log');
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    try { if (fs.statSync(file).size > 1024 * 1024) fs.renameSync(file, file.replace(/\.log$/, '.previous.log')); } catch { /* no log yet */ }
-    fs.appendFileSync(file, `[${new Date().toISOString()}] ${text}\n`);
-  } catch { /* logging must never break the app */ }
+  logs.say(path.join(app.getPath('userData'), 'logs', 'app.log'), `[${new Date().toISOString()}] ${text}`, { roll: 1024 * 1024 });
 }
-// Set before main.js loads: it takes appLog from here.
-module.exports = { appLog };
+/** A line about a crash: everything said before it and then the line itself are in the file when this returns. */
+function appLogNow(text) {
+  logs.flush();
+  logs.plainly(() => appLog(text));
+}
+/** One line for another file in logs/, which is emptied once it has grown past `cap`. */
+function appendLog(name, line, cap) { logs.say(path.join(app.getPath('userData'), 'logs', name), line, { cap }); }
+// Set before main.js loads: it takes these from here.
+module.exports = { appLog, appendLog };
 
-process.on('uncaughtException', (err) => appLog(`uncaught exception: ${err && err.stack || err}`));
-process.on('unhandledRejection', (err) => appLog(`unhandled rejection: ${err && err.stack || err}`));
+process.on('uncaughtException', (err) => appLogNow(`uncaught exception: ${err && err.stack || err}`));
+process.on('unhandledRejection', (err) => appLogNow(`unhandled rejection: ${err && err.stack || err}`));
 
 try {
   require('./main');
+  logs.start();
 } catch (err) {
   appLog(`could not start: ${err && err.stack || err}`);
   app.whenReady().then(() => {

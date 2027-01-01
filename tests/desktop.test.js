@@ -1638,7 +1638,7 @@ test('live scanning looks settled: the corner island quietens after a moment, an
 test('a start that breaks inside a require still leaves its reason in app.log and tells the person', async () => {
   const Module = require('module');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-boot-'));
-  fs.copyFileSync(path.join(__dirname, '..', 'desktop', 'src', 'boot.js'), path.join(dir, 'boot.js'));
+  for (const f of ['boot.js', 'logs.js']) fs.copyFileSync(path.join(__dirname, '..', 'desktop', 'src', f), path.join(dir, f));
   fs.writeFileSync(path.join(dir, 'main.js'), "require('./boot').appLog('main loading'); require('./missing-on-purpose');\n");
   const shown = [];
   let exitCode = null;
