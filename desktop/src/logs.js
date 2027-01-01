@@ -6,13 +6,15 @@
  *
  * A line is stamped by whoever says it and put in a queue; what has gathered for a file is added to it in one go, in
  * order, usually within a few milliseconds. When the disk does not answer, at most MOST characters are kept and one line
- * tells how many lines were left out. flush() writes all of it at once and waits for it: when the app quits or ends
+ * tells how many lines were left out. What could not be written is tried once more a moment later, then counted in the
+ * same way. flush() writes all of it at once and waits for it: when the app quits or ends
  * itself, and before a line about a crash. A process ended from outside loses what was still in the queue.
  */
 const fs = require('fs');
 const path = require('path');
 
 const MOST = 1024 * 1024;
+const AGAIN_MS = 200;
 let waiting = [];            // { file, text, cap, roll }
 let size = 0;                // characters in `waiting`
 let job = null;              // what is being written now: { ..., fd, until } once the write itself has been handed over
@@ -40,7 +42,7 @@ function take() {
   waiting = waiting.filter((w) => w.file !== mine[0].file);
   const text = mine.map((w) => w.text).join('');
   size -= text.length;
-  return { file: mine[0].file, text, cap: mine.map((w) => w.cap).find(Boolean), roll: mine.map((w) => w.roll).find(Boolean) };
+  return { file: mine[0].file, text, cap: mine.map((w) => w.cap).find(Boolean), roll: mine.map((w) => w.roll).find(Boolean), again: mine.some((w) => w.again) };
 }
 
 async function pump() {
@@ -48,15 +50,22 @@ async function pump() {
   await null;   // the lines said in one go are written in one go
   while (waiting.length) {
     job = take();
-    await write(job);
+    const missed = await write(job);
+    const { file, text, cap, roll, again } = job;
     job = null;
-    tellLeftOut();
+    if (!missed) { tellLeftOut(); continue; }
+    // Told once a line gets through: said now, that line would only be the next to fail.
+    if (again || missed === 'begun') { leftOut.set(file, (leftOut.get(file) || 0) + text.split('\n').length - 1); continue; }
+    waiting.unshift({ file, text, cap, roll, again: true });
+    size += text.length;
+    await new Promise((r) => setTimeout(r, AGAIN_MS));
   }
   pumping = false;
 }
 
 const previous = (file) => file.replace(/\.log$/, '.previous.log');
 
+/** Says 'missed' when nothing of it was written, 'begun' when some of it may have been. */
 async function write(j) {
   const disk = fs.promises;
   let to = null;
@@ -71,7 +80,7 @@ async function write(j) {
     await to.write(bytes);
     j.done = true;
     if (j.cap && until > j.cap) await disk.writeFile(j.file, '');
-  } catch { /* logging is optional */ } finally {
+  } catch { if (!j.done) return j.fd === undefined ? 'missed' : 'begun'; } finally {
     j.done = true;
     if (to) await to.close().catch(() => {});
   }

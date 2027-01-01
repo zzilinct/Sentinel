@@ -79,6 +79,28 @@ test('both files keep their order, app.log rolls over and watch.log is emptied a
   assert.ok(fs.statSync(a.app.replace('app.log', 'app.previous.log')).size > 1024 * 1024);
 });
 
+test('a file that cannot be opened for a moment loses no line; one that stays shut has its lines counted', async (t) => {
+  const a = app(t);
+  const { open } = fs.promises;
+  let no = 1;
+  fs.promises.open = async (...x) => { if (no-- > 0) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); return open.apply(fs.promises, x); };
+  t.after(() => { fs.promises.open = open; });
+  a.appendLog('watch.log', 'one'); a.appendLog('watch.log', 'two');
+  await nap(50);
+  a.appendLog('watch.log', 'three');
+  await until(() => lines(a.watch).length >= 3);
+  assert.deepEqual(lines(a.watch), ['one', 'two', 'three']);
+  no = 2;
+  a.appendLog('watch.log', 'four'); a.appendLog('watch.log', 'five');
+  await until(() => no <= 0);
+  await nap(50);
+  assert.equal(lines(a.watch).length, 3, 'nobody asks a shut file again and again');
+  a.appendLog('watch.log', 'six');
+  await until(() => lines(a.watch).length >= 5);
+  assert.equal(lines(a.watch)[3], 'six');
+  assert.match(lines(a.watch)[4], /# 2 lines were left out here/);
+});
+
 test('a disk that hangs: memory stays limited, and one line says how many were left out', async (t) => {
   const a = app(t);
   const back = slow(t, 400);
