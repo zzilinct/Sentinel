@@ -113,7 +113,8 @@
     // Nobody has looked yet: checking is the one thing to do. Anything else already has its answer, and Check again stays quiet.
     const first = said.tone === 'none';
     const main = said.action.kind === 'check' ? '' : `<button class="btn gold block" id="act" type="button">${esc(said.action.text)}</button>`;
-    const check = left <= 0
+    // This version checks nothing on this plan, a page asked for by hand included: the one way on is another version.
+    const check = state.account.plan.modelLocked ? `<a class="btn block gold" href="${esc(site)}/app/plan" target="_blank" rel="noopener">Choose a version</a>` : left <= 0
       ? '<p class="small note">No page checks left this week.</p>'
       : `<button class="btn block ${first ? 'gold' : 'quiet'}" id="check" type="button">${esc(first ? said.action.text : 'Check again')}</button>`;
     // A stopped page is the answer on its own: a "paused" line under "Sentinel stopped it" would say the opposite.

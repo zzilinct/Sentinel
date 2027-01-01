@@ -837,6 +837,9 @@ function sentinelOrigins() {
   return new Set(patterns.map((p) => new URL(p.replace(/\*$/, '')).origin));
 }
 
+/** Whether this browser is being looked after right now, as lib/say.js protection() takes it. */
+const standing = async () => ({ ok: true, settings: await getSettings(), account, live, locked: liveBlockReason(), away: reach.away > 0, agreed: await Store.agreed(), device: listInfo(), siteAccess: await siteAccess() });
+
 async function siteAccess() {
   try { return await ext.permissions.contains({ origins: ['<all_urls>'] }); } catch { return true; }
 }
@@ -893,7 +896,7 @@ const handlers = {
     const settings = await getSettings();
     await refreshAccount();
     const { site, live: reachable } = account.signedIn ? { site: settings.apiBase, live: true } : await home(settings.apiBase);
-    return { settings, account, live, locked: liveBlockReason(), site, reachable, away: reach.away > 0, agreed: await Store.agreed(), device: listInfo(), siteAccess: await siteAccess(), browser: globalThis.browser ? 'firefox' : 'chromium' };
+    return { ...(await standing()), site, reachable, browser: globalThis.browser ? 'firefox' : 'chromium' };
   },
   /**
    * The look (light or dark, and the accent) for the companion's own pages, which ask as they open (lib/lookhere.js).
@@ -937,7 +940,9 @@ const handlers = {
     cacheReset();
     await refreshAccount(true);
     syncIntel();
-    return { account };
+    // The connect page says what is true now, in the popup's own words.
+    const { title, line } = globalThis.SentinelSay.protection(await standing());
+    return { account, said: { title, line } };
   },
   async 'live-batch'({ urls, phase = 'quick' }, sender) {
     fromScript(sender, 'serp.js', 'webchat.js');

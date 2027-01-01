@@ -157,21 +157,21 @@ async function checkCompanionCore() {
       return up + ' ' + inn;
     })()`);
     await goto(browser, web.sessionId, `${base}/connect`);
-    const connected = await until(browser, web.sessionId, "/protected|Couldn|not found/i.test((document.querySelector('[data-title]') || {}).textContent || '') && document.querySelector('[data-title]').textContent", 20000);
+    const connected = await until(browser, web.sessionId, "/Sentinel (is|cannot|checks)|Live|connected|Couldn|not found/i.test((document.querySelector('[data-title]') || {}).textContent || '') && document.querySelector('[data-title]').textContent", 20000);
     const connectBody = await evalIn(browser, web.sessionId, "(document.querySelector('[data-body]') || {}).textContent || ''");
     await shot(browser, web.sessionId, 'companion-core-connect');
     const opt = await pairedOptions(browser, id, base, null);
     const store = () => evalIn(browser, opt.sessionId, 'Promise.all([chrome.storage.sync.get(null), chrome.storage.local.get(["authToken", "account"])]).then(([s, l]) => ({ apiBase: s.apiBase, enabled: s.enabled, token: Boolean(l.authToken), signedIn: Boolean(l.account && l.account.signedIn) }))');
     const afterPair = await store();
-    result('companion-core: pairing through the connect page on 127.0.0.1:47821 says "You\'re protected" and the companion follows that server',
-      /protected/.test(connected || '') && afterPair.apiBase === base && afterPair.token, { signup: signed, title: connected, body: connectBody, store: afterPair });
+    result('companion-core: pairing through the connect page on 127.0.0.1:47821 says what the popup says about this browser (on, or paused with why), and the companion follows that server',
+      (/^Sentinel is on/.test(connected || '') || /^Live checks are paused/.test(connected || '')) && /^This browser is connected\. /.test(connectBody) && afterPair.apiBase === base && afterPair.token, { signup: signed, title: connected, body: connectBody, store: afterPair });
 
     await goto(browser, web.sessionId, 'http://plain.test/plain.html');
     const paired = await popup('paired');
     await paired.close();
     result('companion-core: popup paired answers about this page first (never green unless it was checked), then its action, Live scanning On (or Paused with why), and the password alarm line',
       // "On", or, when this server's model is one of the five newest (Free gets no live answers then), "Paused" with why.
-      paired.ready && paired.info.plan === 'Free' && paired.info.host === 'plain.test' && /^(No warning signs|Not checked yet)/.test(paired.info.text) && /Check (this page|again)/.test(paired.info.text)
+      paired.ready && paired.info.plan === 'Free' && paired.info.host === 'plain.test' && /^(No warning signs|Not checked yet)/.test(paired.info.text) && /Check (this page|again)|Choose a version/.test(paired.info.text)
         && (paired.info.live === 'On' || (paired.info.live === 'Paused' && /five newest/.test(paired.info.text))) && /Password alarm is off/.test(paired.info.pw) && !paired.info.scroll && !paired.errors.length,
       { ...paired.info, errors: paired.errors });
 

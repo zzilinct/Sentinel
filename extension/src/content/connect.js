@@ -14,7 +14,8 @@
     const reply = (res) => window.postMessage({
       type: 'sentinel:companion-connected',
       ok: Boolean(res && res.ok && res.account && res.account.signedIn),
-      plan: res && res.account && res.account.plan ? res.account.plan.name : null
+      plan: res && res.account && res.account.plan ? res.account.plan.name : null,
+      said: (res && res.said) || null   // what the popup says: on, paused or off, and why
     }, location.origin);
     Promise.resolve(ext.runtime.sendMessage({ type: 'set-token', token: data.token })).then(reply, () => reply(null));
   });

@@ -563,6 +563,39 @@ test('signed in, the scanner stops answering: the worker says so in its state, a
   assert.equal((await up.call('state')).away, false, 'a scanner that answers is not away');
 });
 
+test('the connect page says what the popup says: on, paused or off, never more', async () => {
+  const site = 'http://127.0.0.1:47821';
+  const pair = async (before) => {
+    const w = worker();
+    w.ctx.chrome.runtime.getManifest = () => ({ version: '1', content_scripts: [{ js: ['src/content/connect.js'], matches: [`${site}/*`] }] });
+    await w.ctx.recalled;
+    before(w);
+    const { said } = await w.call('set-token', { token: 't' }, { id: 'me', url: `${site}/connect`, tab: { id: 7, url: `${site}/connect` } });
+    // The page, with the add-on's own script in it.
+    const els = {};
+    const listeners = [];
+    const html = { dataset: {} };
+    const ctx = { document: { documentElement: html }, location: { origin: site }, setTimeout: () => 1, clearTimeout() {}, addEventListener: (t, f) => listeners.push(f), removeEventListener() {} };
+    ctx.window = Object.assign(ctx, { postMessage: (data) => listeners.slice().forEach((f) => f({ source: vm.runInContext('window', ctx), origin: site, data })),
+      UI: { api: async () => ({ token: 't' }), esc: (x) => x, $: (q) => (els[q] = els[q] || {}) } });
+    ctx.chrome = { runtime: { sendMessage: async () => ({ ok: true, account: { signedIn: true, plan: { name: 'Free' } }, said }) } };
+    vm.createContext(ctx);
+    vm.runInContext(read('content/connect.js'), ctx);
+    vm.runInContext(fs.readFileSync(path.join(SRC, '..', '..', 'web', 'assets', 'js', 'connect.js'), 'utf8'), ctx);
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+    return { title: els['[data-title]'].innerHTML, body: els['[data-body]'].textContent };
+  };
+  const me = (plan, used) => (w) => { const was = w.ctx.fetch; w.ctx.fetch = async (u, i) => (String(u).includes('/auth/me') ? { ok: true, json: async () => ({ user: {}, plan: { features: { liveFast: true }, ...plan }, usage: { liveMinutes: { used: 0, limit: 0 }, fastMinutes: { used, limit: 15 } }, week: { resetsAt: Date.now() + 864e5 } }) } : was(u, i)); };
+  assert.equal((await pair(me({}, 0))).title, 'Sentinel is on in this browser');
+  const spent = await pair(me({}, 15));
+  assert.equal(spent.title, 'Live checks are paused');
+  assert.match(spent.body, /^This browser is connected\. This week's live time is used up/);
+  assert.equal((await pair(me({ modelLocked: true }, 0))).title, 'Live checks are paused');
+  const off = await pair((w) => { me({}, 0)(w); w.ctx.chrome.storage.sync.get = async () => ({ enabled: false, apiBase: site }); });
+  assert.equal(off.title, 'Live scanning is off');
+  assert.doesNotMatch(fs.readFileSync(path.join(SRC, '..', '..', 'web', 'assets', 'js', 'connect.js'), 'utf8'), /protected/i);
+});
+
 test('the settings sub-line never prints "undefined", whatever the account holds', () => {
   assert.equal(Say.who({ user: { email: 'a@b.test' }, plan: { name: 'Pro' } }), 'a@b.test · Pro plan');
   assert.equal(Say.who({ user: { email: 'a@b.test' }, plan: {} }), 'a@b.test');
