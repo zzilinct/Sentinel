@@ -31,7 +31,7 @@ const READ = `(() => {
 
 module.exports = async function checkText() {
   if (!fs.existsSync(path.join(STATIC, 'text.html'))) throw new Error(`no static build with text.html in ${STATIC}: run npm run build:static`);
-  const files = await serveFiles({ '/': STATIC });
+  const files = await serveFiles({ '/Sentinel/': STATIC, '/': STATIC });   // a link a script writes goes to the public site's own folder
   const { browser, close } = await launch();
   try {
     const { sessionId: s } = await openPage(browser);
@@ -76,7 +76,7 @@ module.exports = async function checkText() {
     }
 
     await browser.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }, s);
-    await goto(browser, s, `${files.base}/number.html`, "document.querySelector('#num-in')");
+    await goto(browser, s, `${files.base}/Sentinel/number.html`, "document.querySelector('#num-in')");
     await ev("document.querySelector('#num-in').focus()");
     await typeText(browser, s, '+1 415 555 0199');
     await clickSel(browser, s, '[data-text-link] a');

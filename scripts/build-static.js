@@ -154,7 +154,7 @@ function prelaunch(html) {
   if (dead) throw new Error(`a link that needs the server, inside a sentence: ${dead[0]}`);
 
   const banner = '<div class="prelaunch" role="status">'
-    + '<b>Early version.</b> You can download the Windows app and the browser add-on today. Accounts aren&rsquo;t open yet, and Try a link checks addresses in your browser. '
+    + '<b>Early version.</b> You can download the Windows app and the browser add-on today. Accounts aren&rsquo;t open yet, and links and texts are checked in your browser. '
     + '<span class="prelaunch__more">Everything else is the real product: the verdicts on this page come from Sentinel&rsquo;s own engine.</span>'
     + '</div>';
   // Sits in normal flow at the top of <main>, so it clears the fixed header
