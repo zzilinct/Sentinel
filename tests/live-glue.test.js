@@ -461,6 +461,24 @@ test('the overlay cuts the marks where it is told, also when the page has not mo
   assert.equal(o.stepAside(), false);
 });
 
+test('a torn copy is not what the next pictures are counted from (Firefox, run 53124933868: all marks 60 to 110 px off for the rest of a scroll)', WINDOWS, () => {
+  const out = reader(`
+    # Lines of another brightness, height and distance each: nothing on this page looks like something else on it.
+    $script:x = 7; function Next($n) { $script:x = ($script:x * 75 + 74) % 65537; return $script:x % $n }
+    $list = New-Object Collections.Generic.List[int]
+    while ($list.Count -lt 2400) { $c = 20000 + (Next 25000); $h = 6 + (Next 20); $g = 6 + (Next 20); for ($i = 0; $i -lt $h; $i++) { $list.Add($c) }; for ($i = 0; $i -lt $g; $i++) { $list.Add(60000) } }
+    $page = $list.ToArray(); function At($y) { return [int[]]$page[$y..($y + 633)] }
+    # The page goes down 52 a picture. In one copy the rows from the 500th on are still 26 behind.
+    $torn = [int[]]($page[152..651] + $page[626..759])
+    [Glide]::Poke(60000); [Glide]::Look((At 100), 10, 80); [Glide]::Look($torn, 10, 80); $said = @([Glide]::Total)
+    foreach ($y in 204, 256, 308, 360, 412, 464, 516) { [Glide]::Look((At $y), 10, 80); $said += [Glide]::Total }; $said -join ' '
+    # A torn copy that only a look-alike fits: 310 further down, where the page went 20 back up.
+    [Glide]::NewPage($true); [Glide]::Right(0); [Glide]::Poke(60000); [Glide]::Look((At 90), 10, 81)
+    [Glide]::Look([int[]]($page[190..689] + $page[360..493]), 10, 81); [Glide]::Look((At 170), 10, 81); 'alike ' + [Glide]::Total`).filter((l) => !l.startsWith('{'));
+  // Until 1.25: -52, and nothing until -338, which is 26 too far, and so it stayed; and -410.
+  assert.deepEqual(out, ['-52 -104 -156 -208 -260 -312 -364 -416', 'alike -80']);
+});
+
 test('a read that puts a jump right and makes the band narrower leaves no doubt behind', WINDOWS, () => {
   const out = reader(`
     $n = [Reflection.BindingFlags]'NonPublic,Static'; $r = New-Object Random 7
