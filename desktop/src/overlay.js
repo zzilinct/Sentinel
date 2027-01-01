@@ -102,8 +102,9 @@ function ensure() {
 
 /**
  * Live scanning started (or stopped): the window is made a little later, hidden, while nothing waits for it. Made when the
- * first browser came to the front, it usually took 0.1 s, but on a computer busy starting that browser up to 5.9 s, with
- * the gold line and every mark waiting for it (run 53168788735). Never made while live scanning is off.
+ * first browser came to the front, it usually took 0.1 s, but up to 5.9 s the first time on a fresh computer, with the
+ * gold line and every mark waiting for it (run 53168788735). The browser is not why: made here with none open it once took
+ * 8 s (run 53172363722). This process stands still meanwhile, early or late. Never made while live scanning is off.
  */
 let soonTimer = null;
 function soon(on) {
