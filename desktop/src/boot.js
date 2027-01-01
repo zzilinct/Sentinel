@@ -7,6 +7,13 @@ const path = require('path');
 const fs = require('fs');
 const { app, dialog } = require('electron');
 
+// Sentinel works from Windows' own folder, whatever folder it was started in: a folder in use cannot be renamed, deleted
+// or its USB stick taken out. First of all, so main.js, its workers, the server and every helper start from the same place.
+if (process.platform === 'win32') {
+  process.env.NoDefaultCurrentDirectoryInExePath = '1';
+  try { process.chdir(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32')); } catch { /* the setting above still holds */ }
+}
+
 /**
  * The app's own log (logs/app.log, beside the server's). Every startup stage
  * and every error lands here, so a start that goes wrong always leaves a trace.

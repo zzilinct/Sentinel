@@ -70,7 +70,7 @@
       nsExec::Exec `"$PowerShellPath" -NoProfile -C "Get-CimInstance Win32_Process | ? { $$_.ExecutablePath -eq $$env:SENTINEL_EXE } | % { Stop-Process -Id $$_.ProcessId -Force }"`
       Pop $R2
       ${if} $R2 != 0
-        nsExec::Exec `"$CmdPath" /C taskkill /F /IM "${APP_EXECUTABLE_FILENAME}" /FI "USERNAME eq %USERNAME%"`
+        nsExec::Exec `"$CmdPath" /C $SYSDIR\taskkill.exe /F /IM "${APP_EXECUTABLE_FILENAME}" /FI "USERNAME eq %USERNAME%"`
         Pop $R2
       ${endIf}
       Sleep 500
