@@ -49,9 +49,7 @@ test('the sweep: every popular site the look-alike rule hits is a reviewed real 
   assert.deepEqual(after.sort(), MUST_STAY.map((e) => e.split(' ')[0]).sort());
   for (const e of KNOWN_REAL) {
     const b = brandInfo(parse(e.split(' ')[0]));
-    // telegraphindia.com: only its first letters are near, and a well-known name is read whole before that is asked.
-    if (e.startsWith('telegraphindia.com ')) assert.ok(!b.wordLike && !b.lookalike, e);
-    else assert.equal(b.wordLike && b.wordLike.why, 'popular', e);
+    assert.equal(b.wordLike && b.wordLike.why, 'popular', e);
     assert.equal(u24(e.split(' ')[0]).status, 'pass', e);
   }
 });
