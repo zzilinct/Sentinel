@@ -287,3 +287,18 @@ test('the app page paints its side bar from styles inside it; its stylesheets no
     assert.equal(critical.canMatch(sel, names), kept, sel);
   }
 });
+
+test('the colours section: every picture comes before the mask, so none is drawn over it', () => {
+  const html = build().read('index.html');
+  assert.ok(html.indexOf('flip__deco--front') > 0);
+  assert.ok(html.lastIndexOf('class="flip__deco') < html.indexOf('class="flip__stage"'));
+});
+
+test('the call and number checks can be passed on by their public address', () => {
+  const { read } = build();
+  for (const page of ['call', 'number']) {
+    const html = read(`${page}.html`);
+    assert.match(html, /<p class="call-page__share" data-share hidden><button type="button"[^>]*>Share this page<\/button> <span role="status"><\/span><\/p>/);
+    assert.match(html, new RegExp(`<link rel="canonical" href="https://zzilinct\\.github\\.io/Sentinel/${page}">`));
+  }
+});

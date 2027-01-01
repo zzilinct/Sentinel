@@ -103,4 +103,5 @@ input:checked + .call__tick--checkbox::after { transform: rotate(40deg) scale(1)
 .num__note[hidden] { display: none; }
 .num__note a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 .call-page > .call-page__after { margin-top: -12px; }
+.call-page > .call-page__share { margin: 12px 0 0; font-size: var(--t-text); overflow-wrap: anywhere; }
 .call-page__after a, .page-title:has(+ .call) p a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
