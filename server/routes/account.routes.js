@@ -269,7 +269,10 @@ function register(router) {
       device: describeAgent(s.user_agent),
       ip: s.ip ? s.ip.replace(/(\d+\.\d+)\.\d+\.\d+$/, '$1.x.x') : null
     }));
-    sendJson(res, 200, { sessions });
+    // The last password changes, newest first, so one the person did not make is seen.
+    const passwords = db.prepare("SELECT created_at AS at, detail FROM audit_log WHERE user_id = ? AND event IN ('password_changed', 'password_reset') ORDER BY created_at DESC LIMIT 3").all(user.id)
+      .map((p) => ({ at: p.at, inApp: p.detail === 'in the Windows app' }));
+    sendJson(res, 200, { sessions, passwords });
   });
 
   /** Sign out exactly one session. Every other session of the account is untouched. */

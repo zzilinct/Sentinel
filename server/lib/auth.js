@@ -475,7 +475,7 @@ module.exports = {
   uq, sq,
   id, hashPassword, setPassword, verifyPassword, sha256,
   encryptSecret, decryptSecret,
-  validateSignup, validName, createUser, publicUser, checkPassword, TERMS_VERSION, requireAgreedUser,
+  validateSignup, validName, createUser, publicUser, checkPassword, TERMS_VERSION, DEVICE_EMAIL, requireAgreedUser,
   createChallenge, completeChallenge,
   createSession, sessionCookie, refreshedCookie, IDLE, clearCookie, currentUser, requireUser, destroySession,
   googleAuthUrl, googleExchange, googleStateCookie, upsertGoogleUser, safeNext

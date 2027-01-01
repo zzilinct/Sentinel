@@ -192,6 +192,7 @@ table and the tables above say where it goes.
 | `desktop/src/chatwatch.js` | `getJson` | `https.get` | `url` | Roblox public game pages, by place number (chat safety on) |
 | `desktop/src/main.js` | `apiOnce` | `fetch` | `${ORIGIN}${pathname}` | The app's own server on 127.0.0.1, or a server address you set |
 | `desktop/src/main.js` | `requestDeviceToken` | `fetch` | `${ORIGIN}/api/v1/auth/device` | The app's own server on 127.0.0.1 (this computer's account) |
+| `desktop/src/main.js` | `requestResetLink` | `fetch` | `${ORIGIN}/api/v1/auth/device-reset` | The app's own server on 127.0.0.1 (a forgotten password, after Windows confirmed the person) |
 | `desktop/src/models.js` | `getJson` | `fetch` | `url` | GitHub API: the releases list (a model you choose) |
 | `desktop/src/models.js` | `install` | `fetch` | `exe.browser_download_url` | GitHub Releases: a model's manifest and installer (a model you choose) |
 | `desktop/src/models.js` | `install` | `fetch` | `manifest.browser_download_url` | GitHub Releases: a model's manifest and installer (a model you choose) |

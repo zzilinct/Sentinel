@@ -46,6 +46,7 @@ const snip = require('./snip');
 const scanmenu = require('./scanmenu');
 const store = require('./store');
 const parentlock = require('./parentlock');
+const passwordreset = require('./passwordreset');
 const server = require('./server');
 // The look (light, dark or Auto, and the accent): the website's own table, copied by scripts/sync-shared.js.
 const Look = require('../shared/look');
@@ -292,6 +293,21 @@ async function requestDeviceToken() {
     if (res.ok && data.token) { store.setSecret('deviceToken', data.token); appLog('device account ready (background protection only)'); return data.token; }
   } catch { /* protection starts once someone signs in */ }
   return null;
+}
+
+/** A forgotten password (passwordreset.js): asked for in the app's window, confirmed by Windows, then a link from the app's own server. */
+const askPasswordReset = passwordreset.create({
+  confirm: async () => { const r = await runPowerShell(passwordreset.SCRIPT, 5 * 60 * 1000); return r.ok ? r.out : 'Failed'; },
+  // A new password ends the app's own sign-in too, which a parent's PIN stands before (sentinel:clear-token). The PIN was
+  // for this one thing: the five minutes it opens end here.
+  guard: () => { lock.guard('a new Sentinel password', true, ['ask for', 'Asked for']); lock.relock(); refreshTray(); },
+  issue: requestResetLink,
+  open: (pathname) => win.loadURL(`${ORIGIN}${pathname}`)
+});
+async function requestResetLink(email) {
+  const res = await fetch(`${ORIGIN}/api/v1/auth/device-reset`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: ORIGIN, 'X-Sentinel-Device': server.deviceKey }, body: JSON.stringify({ email }), signal: AbortSignal.timeout(15000) });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()).token;
 }
 
 async function apiOnce(token, pathname, body) {
@@ -2049,6 +2065,9 @@ function registerBridge() {
     refreshTray();
     return { ok: true };
   });
+
+  // Only where the accounts are this computer's own, and only on Windows, which confirms who is asking.
+  handle('sentinel:reset-password', (email) => (embedded && process.platform === 'win32' ? askPasswordReset(email) : { ok: false, code: 'failed' }));
 
   handle('sentinel:set-download-protection', (enabled) => {
     lock.guard('download protection off', !enabled);

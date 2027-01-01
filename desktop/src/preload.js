@@ -29,6 +29,8 @@ contextBridge.exposeInMainWorld('sentinelDesktop', {
   },
   setToken: (token, userId) => ipcRenderer.invoke('sentinel:set-token', token, userId),
   clearToken: () => ipcRenderer.invoke('sentinel:clear-token'),
+  // A forgotten password: Windows confirms who is asking, then the app opens /reset. Resolves to { ok, code }.
+  resetPassword: (email) => ipcRenderer.invoke('sentinel:reset-password', String(email)),
   setDownloadProtection: (enabled) => ipcRenderer.invoke('sentinel:set-download-protection', Boolean(enabled)),
   planChanged: () => ipcRenderer.invoke('sentinel:plan-changed'),
   setOpenAtLogin: (enabled) => ipcRenderer.invoke('sentinel:set-open-at-login', Boolean(enabled)),
