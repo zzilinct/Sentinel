@@ -261,6 +261,24 @@ test('a newer state that can never be read: the file has to do, the other stays,
   assert.deepEqual([b.disk(), start(b.dir, [], told).get('defense'), told.length], [{ defense: false }, false, 1], 'older than the file by then: not asked for again');
 });
 
+test('what is told fails: whoever waits for the settings still goes on', async (t) => {
+  const b = box(t); const said = [];
+  fs.writeFileSync(b.file, '{"defense":true}');
+  const free = unreadable(t, [b.file]);
+  delete require.cache[STORE];
+  const store = require(STORE);
+  store.init(b.dir, plain, (l) => said.push(l), (what) => { throw new Error(`no window for ${what}`); }, 700);
+  let waited = false; let read = false;
+  store.ready().then(() => { waited = true; });
+  store.whenRead(() => { throw new Error('one of them'); });
+  store.whenRead(() => { read = true; });
+  await until(() => waited);
+  assert.equal(waited, true);
+  free();
+  await until(() => read);
+  assert.deepEqual([read, store.get('defense'), said.filter((l) => /no window for (held|late)|one of them/.test(l)).length], [true, true, 3]);
+});
+
 const main = () => fs.readFileSync(path.join(__dirname, '..', 'desktop', 'src', 'main.js'), 'utf8').replace(/\r\n/g, '\n');
 /** A piece of main.js, from one text up to another, run with what it needs. */
 function piece(from, to, needs, gives) {
@@ -272,15 +290,15 @@ function piece(from, to, needs, gives) {
 test('while the settings are held every change is refused, with or without a PIN, and quitting is not', async () => {
   const BUSY = require(STORE).BUSY;
   let known = false;
-  const store = { BUSY, known: () => known, get: (k, d) => d, set: () => {} };
+  const store = { BUSY, known: () => known, late: () => false, get: (k, d) => d, set: () => {} };
   const asked = {}; const done = [];
   const { handle } = piece('function handle(', 'function registerBridge', { ipcMain: { handle: (c, f) => { asked[c] = f; } }, store, trusted: () => true }, 'handle');
   const channels = [...main().matchAll(/^  handle\('(sentinel:[a-z-]+)'/gm)].map((m) => m[1]);
   assert.ok(channels.length > 50);
   for (const c of channels) handle(c, () => done.push(c));
   for (const c of channels) await asked[c]({}).catch((err) => assert.equal(err.message, BUSY));
-  assert.deepEqual(done.filter((c) => /:(set-|lock|clear-|my-sites-|install|live-|auto|chat|text|forget|marks|warnings|motion|type|scan-with|defense-restore|command-put|wallet|ransom-forget)/.test(c)), []);
-  for (const c of ['quit', 'info', 'quarantine', 'open-logs']) assert.ok(done.includes(`sentinel:${c}`), c);
+  assert.deepEqual(done.filter((c) => /:(set-|lock|clear-|my-sites-|install|live-stop|auto|chat|text|forget|marks|warnings|motion|type|scan-with|defense-restore|command-put|wallet|ransom-forget)/.test(c)), []);
+  for (const c of ['quit', 'live-start', 'info', 'quarantine', 'open-logs']) assert.ok(done.includes(`sentinel:${c}`), c);
   known = true; done.length = 0;
   for (const c of channels) await asked[c]({});
   assert.equal(done.length, channels.length);
@@ -412,4 +430,40 @@ test('Defense: started again in the same run nothing waiting is lost, and a line
   fs.writeFileSync(file, '[{"id":');
   defense.init({ ...o, onLogLost: () => lost++ });
   assert.deepEqual([lost, defense.ledger().length, fs.existsSync(path.join(data, 'defense.damaged.json'))], [1, 0, true]);
+});
+
+test('the settings came late: signing out lasts, signing in and the watchers ask for a restart', async (t) => {
+  const b = box(t);
+  fs.writeFileSync(b.file, JSON.stringify({ 'secret:token': 'mine', pairedUserId: 7, 'secret:serverSecret': 'real', liveScanning: true }));
+  const free = unreadable(t, [b.file]);
+  const store = start(b.dir, [], [], 600);
+  await store.ready();
+  free();
+  await until(() => store.known());
+  const asked = {}; const guarded = []; const nothing = { restart: () => {}, status: () => ({}) };
+  const needs = { handle: (c, f) => { asked[c] = f; }, store, lock: { guard: (what, weakens) => guarded.push(weakens) }, downloads: nothing, watch: nothing, refreshTray: () => {} };
+  piece("  handle('sentinel:set-token'", "\n  handle('sentinel:set-download-protection'", needs, '');
+  assert.throws(() => asked['sentinel:set-token']('t'.repeat(30), `usr_${'a'.repeat(24)}`), /Please restart Sentinel first/);
+  assert.equal(b.disk()['secret:token'], 'mine');
+  asked['sentinel:clear-token']();
+  assert.equal(guarded.at(-1), true, 'the PIN is asked for, though the account in use is another');
+  assert.deepEqual(b.disk(), { pairedUserId: null, 'secret:serverSecret': 'real', liveScanning: true });
+  assert.equal(start(b.dir).get('secret:token', null), null);
+
+  const { trayGlance } = piece('function trayGlance(', '\nlet trayShown', { store, app: { getVersion: () => '1' } }, 'trayGlance');
+  const off = { supported: true, active: false };
+  assert.match(trayGlance(off, {}).tip, /restart Sentinel to start live scanning/);
+  assert.match(trayGlance({ ...off, active: true }, {}).tip, /live scanning on/);
+  let menu = null; const did = [];
+  const app = { relaunch: () => did.push('relaunch'), quit: () => did.push('quit'), getVersion: () => '1' };
+  const tray = () => piece('function restartApp() {', '\n/**', {
+    tray: { setContextMenu: (m) => { menu = m; } }, store: { known: () => true, late: () => late, get: (k, d) => d }, Menu: { buildFromTemplate: (m) => m },
+    downloads: nothing, watch: nothing, updater: nothing, chatwatch: { reader: () => '' }, browserState: { installed: [] }, snipOn: () => false, updateItem: () => ({}), lock: null,
+    showTrayGlance: () => {}, app, quitting: false }, 'refreshTray').refreshTray();
+  let late = true; tray();
+  menu.find((m) => m.label === 'Restart Sentinel').click();
+  assert.deepEqual(did, ['relaunch', 'quit']);
+  late = false; tray();
+  assert.equal(menu.some((m) => m.label === 'Restart Sentinel'), false);
+  assert.match(main(), /notify\('Please restart Sentinel', [^\n]+, restartApp\);/);
 });

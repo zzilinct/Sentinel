@@ -28,7 +28,6 @@ function init(dir, safeStorage, log, tell = () => {}, patience) {
   disk.read((value, wasLate) => {
     data = value || {};
     late = wasLate;
-    if (late) tell('late');
   }, tell);
 }
 
@@ -61,4 +60,13 @@ function getSecret(key) {
   try { return crypto.decryptString(Buffer.from(blob, 'base64')); } catch { return null; }
 }
 
-module.exports = { init, known: () => disk.known(), ready: () => disk.ready(), whenRead: (f) => disk.whenRead(f), BUSY, get, set, setSecret, getSecret };
+/** At once and for good: read late, the account in the file is another than the one in use, and it goes as well. */
+function signOut() {
+  setSecret('token', null);
+  set('pairedUserId', null);
+  if (!late) return;
+  delete data['secret:token']; data.pairedUserId = null;
+  disk.now();
+}
+
+module.exports = { init, known: () => disk.known(), ready: () => disk.ready(), whenRead: (f) => disk.whenRead(f), late: () => late, BUSY, get, set, setSecret, getSecret, signOut };

@@ -252,7 +252,7 @@ $from = @(Get-Content $log).Count
 $t0 = Get-Date
 Start-Process $exe -ArgumentList $flags
 # What the person is told, counted from the first seconds on.
-$hook = "(() => { const N = process.mainModule.require('electron').Notification; if (!global.qaNotes) { global.qaNotes = []; const s = N.prototype.show; N.prototype.show = function () { global.qaNotes.push(this.title); return s.apply(this, arguments); }; } return 1; })()"
+$hook = "(() => { const N = process.mainModule.require('electron').Notification; if (!global.qaNotes) { global.qaNotes = []; const s = N.prototype.show; N.prototype.show = function () { global.qaNotes.push(this.title); global.qaNote = this.title === 'Please restart Sentinel' ? this : global.qaNote; return s.apply(this, arguments); }; } return 1; })()"
 $hooked = Until 9 { (Cdp 'main' $hook).value -eq 1 }
 # Opened again while it waits.
 Start-Process $exe
@@ -279,6 +279,12 @@ $boots = @($lines | Where-Object { $_ -match 'boot: starting' }).Count; $ready =
 $wins = (Cdp 'main' "process.mainModule.require('electron').BrowserWindow.getAllWindows().filter((w) => w.webContents.getURL().includes('127.0.0.1:4782')).length").value
 $times = StartTimes $lines
 Check 'held-started-once' ($early -eq 0 -and $boots -eq 1 -and $ready -eq 1 -and $wins -eq 1) "opened twice while it waited: the scanner was started $boots time(s), ready $ready time(s), $wins window(s); started after $($times[0]) ms"
+# The notice is clicked: Sentinel restarts by itself, with everything in the file, the PIN locked again and nothing held.
+$from = @(Get-Content $log).Count
+[void](Cdp 'main' "(setTimeout(() => global.qaNote.emit('click'), 200), 1)")
+$again = Until 90 { @(NewLines $from | Where-Object { $_ -match 'boot: scanner ready' }).Count -eq 1 -and (Cdp '127.0.0.1:4782' "Boolean(window.sentinelDesktop) && document.readyState === 'complete' ? 1 : 0").value -eq 1 }
+$locked = Ask 'setChatSafety(false)'
+Check 'held-restart' ($again -and $locked -match 'Locked by a parent' -and (Kept) -eq $was -and -not (Test-Path -LiteralPath $menuKey)) "restarted from the notice: $again; a switch without the PIN: '$locked'; the PIN, both switches and the secret as before: $((Kept) -eq $was)"
 
 Say '--- app.log'; Get-Content $log -ErrorAction SilentlyContinue | Select-Object -Last 40 | ForEach-Object { Say "  $_" }
 Get-Process Sentinel -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue

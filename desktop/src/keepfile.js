@@ -165,6 +165,8 @@ function keepFile(file, text, { whole = Boolean, log = () => {}, patience = 1000
     const aside = file.replace(/\.json$/, '.damaged');
     fs.renameSync(file, fs.existsSync(`${aside}.json`) ? `${aside}.2.json` : `${aside}.json`);
   }
+  /** What is told or was waiting may fail, and the others are still told and go on. */
+  function safely(f) { try { f(); } catch (err) { log(`after reading ${path.basename(file)}: ${err.message}`); } }
   function tryRead(times) {
     let found = null;
     for (let i = 0; i < times && !found; i++) {
@@ -180,21 +182,23 @@ function keepFile(file, text, { whole = Boolean, log = () => {}, patience = 1000
     last = found.last;
     if (said) log(`${path.basename(file)} could be read now`);
     take(found.value, Boolean(late));
+    if (late) tell('late');
     if (found.damaged) { log(`${path.basename(file)} was damaged; it was put aside and everything in it starts anew`); tell('damaged'); }
     if (found.missed) { log(`a newer state beside ${path.basename(file)} could not be read and was left there`); tell('missed'); }
     // The newest is given its name before the others go.
     if (found.newer || saved < changes) try { now(); } catch { /* tried again */ }
     if (saved === changes) found.beside.forEach(drop);
-    [...heard, ...readers].forEach((f) => f()); heard = []; readers = [];
+    const all = [...heard, ...readers]; heard = []; readers = [];
+    all.forEach(safely);
     return true;
   }
   /**
    * Gives the newest complete state to take(value or null, late): before this returns, or once the file can be read.
-   * `late`: only after the patience was over. tell('held'): it is over, and the file is still held. tell('damaged'):
-   * nothing in it could be used. tell('missed'): a newer state beside it could not be read.
+   * `late`: only after the patience was over. tell('held'): it is over, and the file is still held. tell('late'): read
+   * after that. tell('damaged'): nothing in it could be used. tell('missed'): a newer state beside it could not be read.
    */
   function read(take, tell = () => {}) {
-    waiting = { take, tell, until: Date.now() + patience };
+    waiting = { take, tell: (what) => safely(() => tell(what)), until: Date.now() + patience };
     if (!tryRead(5)) askAgain(waiting);
   }
   async function askAgain(w) {
@@ -205,7 +209,7 @@ function keepFile(file, text, { whole = Boolean, log = () => {}, patience = 1000
       if (w.late || Date.now() < w.until) continue;
       w.late = true;
       w.tell('held');
-      heard.forEach((f) => f()); heard = [];
+      heard.forEach(safely); heard = [];
     }
   }
   /** Settled once it has been read, or when the patience is over. */

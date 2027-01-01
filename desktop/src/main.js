@@ -926,7 +926,7 @@ function buildTray() {
 function trayGlance(pw, up) {
   const wanted = store.get('liveScanning', false);
   const on = Boolean(pw.supported && wanted && pw.active && !pw.spent);
-  const line = !pw.supported ? '' : wanted && pw.spent ? pw.spent.tray : on ? 'live scanning on' : wanted ? 'live scanning stopped, starting again' : 'live scanning off';
+  const line = !pw.supported ? '' : wanted && pw.spent ? pw.spent.tray : on ? 'live scanning on' : wanted && store.late() ? 'restart Sentinel to start live scanning' : wanted ? 'live scanning stopped, starting again' : 'live scanning off';
   return { on: on || !pw.supported, tip: `Sentinel ${app.getVersion()}${line ? `: ${line}` : ''}${up.status === 'ready' ? `. Update ${up.version} ready` : ''}` };
 }
 let trayShown = '';
@@ -1103,6 +1103,9 @@ function updateItem(up) {
   return { label: `Check for updates (Sentinel ${v})`, click: () => updater.check() };
 }
 
+/** The settings came late: no PIN is asked for, since the same protection, and more of it, runs afterwards. */
+function restartApp() { app.relaunch(); quitting = true; app.quit(); }
+
 function refreshTray() {
   if (!tray) return;
   const status = downloads.status();
@@ -1122,6 +1125,7 @@ function refreshTray() {
   showTrayGlance(pw, up);
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: 'Open Sentinel', click: () => showWindow() },
+    ...(store.late() ? [{ label: 'Restart Sentinel', click: restartApp }] : []),
     { type: 'separator' },
     { label: status.compareOnly ? (status.noList ? 'New downloads: waiting for the list of harmful files' : 'New downloads: compared with known harmful files') : status.active ? 'Download protection: on' : status.reason || 'Download protection: off', enabled: false },
     { label: pw.spent ? `Live scanning: ${pw.spent.tray}` : pw.active ? (pw.window ? 'Live scanning: watching the browser in front' : 'Live scanning: ready') : pw.reason || 'Live scanning is off', enabled: false },
@@ -1858,9 +1862,10 @@ function handle(channel, fn, check = trusted) {
     return fn(...args);
   });
 }
-// What a page may ask for while the settings are held by another program (store.js): looking, checking and quitting.
+// What a page may ask for while the settings are held by another program (store.js): looking, checking, starting live
+// scanning and quitting.
 // Whatever changes a setting or depends on the PIN waits, for it is not known whether there is one.
-const WHILE_BUSY = new Set(['look', 'info', 'checkup', 'checkup-open', 'addon-open', 'check-updates', 'defense', 'take-menu-file', 'my-sites',
+const WHILE_BUSY = new Set(['live-start', 'look', 'info', 'checkup', 'checkup-open', 'addon-open', 'check-updates', 'defense', 'take-menu-file', 'my-sites',
   'exposures', 'exposure-downloads', 'defense-act', 'week', 'read-screenshot', 'plan-changed', 'recent-downloads', 'quarantine', 'ransom-answer',
   'retry-server', 'open-logs', 'quit', 'warn-action', 'guard-action', 'menu-result-action', 'call-hangup']);
 
@@ -2066,6 +2071,7 @@ function registerBridge() {
     if (typeof userId !== 'string' || !/^usr_[a-f0-9]{24}$/.test(userId)) throw new Error('Invalid account');
     // Another account may have a smaller plan (no Pro download protection, fewer live minutes).
     lock.guard('to another account', Boolean(store.getSecret('token')) && store.get('pairedUserId', null) !== userId);
+    if (store.late()) throw new Error('Please restart Sentinel first.');   // it would be forgotten then
     store.setSecret('token', token);
     store.set('pairedUserId', userId);
     downloads.restart();
@@ -2075,9 +2081,8 @@ function registerBridge() {
   });
 
   handle('sentinel:clear-token', () => {
-    lock.guard('to this computer\'s own account', Boolean(store.getSecret('token')));
-    store.setSecret('token', null);
-    store.set('pairedUserId', null);
+    lock.guard('to this computer\'s own account', Boolean(store.getSecret('token')) || store.late());
+    store.signOut();
     // Protection carries on under this computer's own account.
     downloads.restart();
     watch.restart();
@@ -2459,7 +2464,12 @@ app.whenReady().then(async () => {
     if (what === 'damaged') notify('Your Sentinel settings were reset', 'The file they are kept in was damaged. Please look through Settings, and set your parent PIN again if you had one.', () => showWindow('/app/settings'));
     if (what === 'missed') notify('Please check your Sentinel settings', 'Your last change may be missing: the file it was saved in could not be read.', () => showWindow('/app/settings'));
     if (what === 'held') notify('Your settings are busy', 'Another program is keeping them open. They are safe. Until Sentinel can read them it uses its usual settings, and nothing can be changed.');
-    if (what === 'late') { refreshTray(); push('sentinel:settings'); notify('Please restart Sentinel', 'Your settings could be read again. All of them count after a restart.'); }
+    if (what === 'late') {
+      // Started by hand meanwhile, and switched off in the settings: what they say counts.
+      if (watch.status().active && !store.get('liveScanning', false)) setLiveScanning(false, { auto: true }).catch(() => {});
+      refreshTray(); push('sentinel:settings');
+      notify('Please restart Sentinel', 'Your settings could be read again. Click here to restart, and all of them count.', restartApp);
+    }
   });
   // Held by another program, a virus scanner most often: nothing is decided without them, but not for ever.
   if (!store.known()) await store.ready();

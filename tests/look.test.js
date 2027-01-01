@@ -237,7 +237,7 @@ test('the tray mask is gold untouched, and cast in another accent keeps its shap
   const main = read('desktop', 'src', 'main.js');
   assert.match(main, /if \(tray\) refreshTray\(\);/);
   assert.match(main, /showTrayGlance\(pw, up\);\r?\n\s*tray\.setContextMenu/);
-  assert.match(main, /on \? 'live scanning on' : wanted \? 'live scanning stopped, starting again' : 'live scanning off'/);
+  assert.match(main, /on \? 'live scanning on' : wanted && store\.late\(\) \? 'restart Sentinel to start live scanning' : wanted \? 'live scanning stopped, starting again' : 'live scanning off'/);
   assert.match(main, /tray\.setToolTip\(g\.tip\);\r?\n\s*tray\.setImage\(trayImage\(look\(\)\.accent, !g\.on\)\);/);
   assert.doesNotMatch(main, /tray\.setToolTip\(`Sentinel \$\{app\.getVersion\(\)\}`\)/);
   // The 16 px mark at 100% and the 32 px one at 200%, both cast in the accent.
