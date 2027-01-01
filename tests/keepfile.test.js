@@ -16,6 +16,9 @@ const plain = { isEncryptionAvailable: () => false };
 function box(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-keep-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+  // keepfile.js waits with timers that do not keep a program running: the app runs anyway, this test has to.
+  const awake = setInterval(() => {}, 1000);
+  t.after(() => clearInterval(awake));
   return { dir, file: path.join(dir, 'settings.json'), disk: () => JSON.parse(readFileSync(path.join(dir, 'settings.json'), 'utf8')), names: () => fs.readdirSync(dir).sort() };
 }
 /** store.js as a start of Sentinel has it. */
@@ -437,7 +440,10 @@ test('the settings came late: signing out lasts, signing in and the watchers ask
   fs.writeFileSync(b.file, JSON.stringify({ 'secret:token': 'mine', pairedUserId: 7, 'secret:serverSecret': 'real', liveScanning: true }));
   const free = unreadable(t, [b.file]);
   const store = start(b.dir, [], [], 600);
-  await store.ready();
+  // until(), not the promise alone: Sentinel's timers do not keep a process going that has nothing else to do.
+  let waited = false;
+  store.ready().then(() => { waited = true; });
+  await until(() => waited);
   free();
   await until(() => store.known());
   const asked = {}; const guarded = []; const nothing = { restart: () => {}, status: () => ({}) };

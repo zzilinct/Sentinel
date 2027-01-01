@@ -84,6 +84,14 @@ test('recovery guide: a link from a warning ticks what it was about, and nothing
   assert.deepEqual(happenedFrom('?happened=<script>,bank'), ['bank']);
   assert.deepEqual(happenedFrom(''), []);
   assert.deepEqual(happenedFrom('?other=1'), []);
+  // What was ticked stands behind the #, which no browser sends to a server; links written before that still work.
+  assert.deepEqual(happenedFrom('#happened=card,password'), ['card', 'password']);
+  assert.deepEqual(happenedFrom('?intro=1#happened=code'), ['code']);
+  const web = path.join(__dirname, '..', 'web');
+  const pages = fs.readdirSync(web, { recursive: true }).map(String).filter((f) => /\.(js|html)$/.test(f) && !/vendor|mask3d|privacy/.test(f));
+  assert.ok(pages.length > 30);
+  assert.deepEqual(pages.filter((f) => fs.readFileSync(path.join(web, f), 'utf8').includes('?happened=')), [], 'no page sends what happened to the web server');
+  for (const f of ['recover.js', 'app/checkup.js']) assert.match(fs.readFileSync(path.join(web, 'assets', 'js', f), 'utf8'), /mount\([^;]*location\.search \+ location\.hash\)/, f);
   // Every place that links here asks only for situations the guide has.
   const ids = new Set(SITUATIONS.map((s) => s.id));
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');

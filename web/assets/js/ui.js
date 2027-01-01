@@ -484,7 +484,7 @@ window.UI = (() => {
   /** The recovery guide, inside the app when this is the app, ticked for what the warning was about. */
   function recoverHref(head) {
     const happened = HAPPENED[head.kind] || (head.threat === 'scam' ? 'password' : 'file');
-    return `${location.pathname.startsWith('/app') ? '/app/recover' : '/recover'}?happened=${happened}`;
+    return `${location.pathname.startsWith('/app') ? '/app/recover' : '/recover'}#happened=${happened}`;
   }
   /**
    * An email's steps, by what its checks found (server/lib/scan/email.js ids): "Do not type anything on this page" is

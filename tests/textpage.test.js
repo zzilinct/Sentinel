@@ -96,6 +96,41 @@ test('text page: how serious it is decides the colour, and no answer says the te
   assert.equal(say(here(TEXTS[1])).paid, 'bank');
 });
 
+test('text page: quiet words with a suspicious link are not "no signs of a scam", and honest texts stay calm', () => {
+  for (const [text, host] of [['Royal Mail: your parcel is ready. Details at https://royalmail-parcel-info.com/', 'royalmail-parcel-info.com'], ['Your receipt is at https://paypal-receipt.info/', 'paypal-receipt.info']]) {
+    const r = here({ text });
+    assert.equal(r.links[0].badge, 'yellow', text);
+    const a = say(r);
+    assert.deepEqual([a.verdict, a.big], ['hold', 'Be careful with the link in this text.'], text);
+    assert.ok(a.reason.startsWith(`${host}: Uses "`), a.reason);
+    assert.match(a.next, /^Do not tap the link/);
+  }
+  // A shortened link gets no mark of its own, so it does not change the answer. Neither does any honest mail or text here.
+  assert.equal(say(here({ text: 'The menu is here https://bit.ly/3abc' })).verdict, 'clear');
+  const sets = require('../scripts/evaluate-emails.json');
+  const honest = ['honestTexts', 'legit', 'honestRows', 'freshHonest', 'freshRowHonest', 'practiceHonest', 'unseenRowHonest'].flatMap((k) => sets[k]);
+  assert.ok(honest.length > 300);
+  const warned = honest.filter((m) => { const r = here({ from: '+1 212 736 5000', text: m.text || `${m.from}: ${m.subject}. ${m.body}` }); return r.flag && /^Be careful with the link/.test(r.flag.title); });
+  assert.deepEqual(warned.map((m) => m.name), []);
+});
+
+test('text page: leaving it empties the form and the answer, so Back shows nothing of the message', () => {
+  const on = {};
+  const el = () => ({ dataset: {}, style: {}, value: '', textContent: '', setAttribute() {}, querySelector: () => el(), replaceChildren() {}, scrollIntoView() {} });
+  const parts = {};
+  const root = { innerHTML: '', querySelector: (s) => (parts[s] = parts[s] || el()), addEventListener: (t, f) => { on[t] = f; },
+    reset: () => { parts['#text-in'].value = ''; parts['#text-from'].value = ''; on.reset(); } };
+  const left = {};
+  vm.runInNewContext(read('web/assets/js/textcheck.js'), { document: { querySelector: () => root, createElement: el }, window: { SentinelMasks: { mark: () => '', svg: () => '' } },
+    sessionStorage: { getItem: () => null }, addEventListener: (t, f) => { left[t] = f; } });
+  Object.assign(root.querySelector('#text-in'), { value: 'a private message' });
+  Object.assign(root.querySelector('#text-from'), { value: 'Anna' });
+  parts['.call__answer'].dataset.verdict = 'hangup';
+  assert.ok(left.pagehide, 'it hears that the page is left');
+  left.pagehide();
+  assert.deepEqual([parts['#text-in'].value, parts['#text-from'].value, parts['.call__answer'].dataset.verdict], ['', '', 'idle']);
+});
+
 test('text page: reached from the home page, the footer, the number check and the download page; a server sends it to its text scan', async () => {
   const home = read('web/index.html');
   assert.match(home.slice(home.indexOf('id="new"')), /<b>Text scan<\/b><p>[^\n]*<a href="\/text">/);

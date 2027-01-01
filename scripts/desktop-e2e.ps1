@@ -207,13 +207,16 @@ function ClipStatus { return (Cdp 'main' "process.mainModule.require('./clipwatc
 # The same while another program holds the clipboard straight after the copy: for 200 ms, and for longer than one look.
 Add-Type -Namespace H -Name C -MemberDefinition '[DllImport("user32.dll")] public static extern bool OpenClipboard(System.IntPtr h); [DllImport("user32.dll")] public static extern bool CloseClipboard();'
 $holder = New-Object System.Windows.Forms.Form
+# A copy that failed is no round: it is made again, five times at most, and how many failed is said.
+$copyFails = 0
+function Copied($text) { for ($try = 1; $try -le 5; $try++) { try { Set-Clipboard -Value $text -ErrorAction Stop; return $true } catch { $script:copyFails++; Start-Sleep 1 } }; return $false }
 $heldWhy = @(); $n = 0
 foreach ($ms in 200, 200, 200, 700) {
   $n++
-  Set-Clipboard -Value 'a shopping list'; Start-Sleep 2
+  [void](Copied 'a shopping list'); Start-Sleep 2
   $stops = ([regex]::Matches((AppLog), 'copied command stopped')).Count
   $a = (ClipStatus).reads
-  Set-Clipboard -Value ($command + ' ' * $n)
+  $made = Copied ($command + ' ' * $n)
   # Whoever reads a new copy first (Sentinel's own helper, Windows) has it for a moment: taken as soon as it is free.
   $w = [Diagnostics.Stopwatch]::StartNew(); $got = $false
   while (-not $got -and $w.ElapsedMilliseconds -lt 1000) { $got = [H.C]::OpenClipboard($holder.Handle) }
@@ -221,10 +224,21 @@ foreach ($ms in 200, 200, 200, 700) {
   Start-Sleep -Milliseconds $ms
   if ($got) { [void][H.C]::CloseClipboard() }
   $ok = Until 10 { ((Get-Clipboard -Raw) + '') -like 'Sentinel stopped a command*' -and ([regex]::Matches((AppLog), 'copied command stopped')).Count -gt $stops }
-  Say "  held for $ms ms: $got, $after ms after the copy; stopped $ok; read $((ClipStatus).reads - $a) times"
-  if (-not ($got -and $ok)) { $heldWhy += "$ms ms (held $got, stopped $ok)" }
+  Say "  copied $made, held for $ms ms: $got, $after ms after the copy; stopped $ok; read $((ClipStatus).reads - $a) times"
+  if (-not ($made -and $got -and $ok)) { $heldWhy += "$ms ms (copied $made, held $got, stopped $ok)" }
 }
-Check 'clickfix-held' (-not $heldWhy.Count) "another program held the clipboard after the copy, 4 times: the command was stopped each time$(if ($heldWhy.Count) { '; missed: ' + ($heldWhy -join ', ') })"
+Check 'clickfix-held' (-not $heldWhy.Count) "another program held the clipboard after the copy, 4 times: the command was stopped each time$(if ($heldWhy.Count) { '; missed: ' + ($heldWhy -join ', ') }); copies that failed and were made again: $copyFails"
+# Honest copies never fail because Sentinel reads them: two ways of copying through OLE, in two steps. Without Sentinel
+# none of 1,600 failed; with one of its readers too early, up to 296 of 400 (run 53161046112).
+Add-Type -AssemblyName PresentationCore
+$lost = @{ 'WPF' = 0; 'Set-Clipboard' = 0 }
+for ($i = 0; $i -lt 60; $i++) {
+  try { [Windows.Clipboard]::SetDataObject("milk $i", $true) } catch { $lost['WPF']++ }
+  Start-Sleep -Milliseconds (300 + 37 * ($i % 8))
+  try { Set-Clipboard -Value "bread $i" -ErrorAction Stop } catch { $lost['Set-Clipboard']++ }
+  Start-Sleep -Milliseconds (300 + 37 * ($i % 8))
+}
+Check 'clipboard-honest-copies' (($lost['WPF'] + $lost['Set-Clipboard']) -eq 0) "120 ordinary copies with the browser in front: failed by WPF $($lost['WPF']), by Set-Clipboard $($lost['Set-Clipboard'])"
 Set-Clipboard -Value 'eggs, milk, bread'
 Start-Sleep 4
 $clip = Get-Clipboard -Raw
