@@ -157,7 +157,7 @@ function prelaunch(html) {
   html = html.replace(/<a ([^>]*?)class="([^"]*)"([^>]*?)aria-disabled="true"/g, '<a $1class="$2 is-soon"$3aria-disabled="true"');
 
   const banner = '<div class="prelaunch" role="status">'
-    + '<b>Preview.</b> Sentinel hasn&rsquo;t launched yet, so accounts and downloads aren&rsquo;t available here, and Try a link checks addresses in your browser. '
+    + '<b>Early version.</b> You can download the Windows app and the browser add-on today. Accounts aren&rsquo;t open yet, and Try a link checks addresses in your browser. '
     + '<span class="prelaunch__more">Everything else is the real product: the verdicts on this page come from Sentinel&rsquo;s own engine.</span>'
     + '</div>';
   // Sits in normal flow at the top of <main>, so it clears the fixed header
