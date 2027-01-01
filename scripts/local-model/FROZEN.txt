@@ -15,3 +15,6 @@ A view (row or opened) of a model passes when, on BOTH sets,
 The rules alone already mark 1 (row) and 2 (opened) of the 32 locked honest mails, over 2 in 100 before any model is added. So honest
 marks are judged on the model's own marks, and rules or model together is reported beside it: read the strict way, no model could pass there.
 A part that runs out of time is finished with --from; no mail is scored twice.
+
+31 December 2026, before the run on 300 real honest mails (honest-seal.txt): qwen4, round 1, thresholds as above. It may mark at most 6
+of the 300 that the rules leave unmarked when opened; the list is reported beside it. One run.
