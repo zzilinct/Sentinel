@@ -953,7 +953,8 @@ function Covered($el, $b, $again) {
     # Google's answer box stands 17 to 20 steps above the links in it: given up after 12, it covered the cards beside its text at one
     # read and not at the next, the list never stayed the same for 10 s and the reader never went quiet (run 53088391384).
     # So far up only for something the whole link lies in, and never for the page itself (a dimmed page answers with that).
-    $up = if ($hr.X -le $b.X + 2 -and $hr.Y -le $b.Y + 2 -and $hr.Right -ge $b.Right - 2 -and $hr.Bottom -ge $b.Bottom - 2 -and $hit.Current.ControlType.ProgrammaticName -ne 'ControlType.Document') { 40 } else { 12 }
+    # Nor again for what covered a link before in this read: 30 questions for each link under one panel used up the read's time.
+    $up = if ((-not $coverEl -or -not [System.Windows.Automation.Automation]::Compare($hit, $coverEl)) -and $hr.X -le $b.X + 2 -and $hr.Y -le $b.Y + 2 -and $hr.Right -ge $b.Right - 2 -and $hr.Bottom -ge $b.Bottom - 2 -and $hit.Current.ControlType.ProgrammaticName -ne 'ControlType.Document') { 40 } else { 12 }
     $p = $walker.GetParent($el)
     for ($i = 0; $p -and $i -lt $up; $i++) {
       if ([System.Windows.Automation.Automation]::Compare($p, $hit)) {
@@ -966,6 +967,7 @@ function Covered($el, $b, $again) {
       $p = $walker.GetParent($p)
     }
     # Something else is there. What it is (its kind and box, never its words) goes along for the end-to-end review.
+    $script:coverEl = $hit
     $script:coverHit = "$($hit.Current.ControlType.ProgrammaticName) $($hit.Current.ClassName) $([int]$hr.X),$([int]$hr.Y),$([int]$hr.Width)x$([int]$hr.Height)"
     return $true
   } catch { return $false }
@@ -1672,7 +1674,7 @@ while ($true) {
     # While the page moves, what lies over a link cannot be asked (its answer is for another moment), and titles are
     # measured only a little: the read has to be quick. A link covered at the last read at rest stays so.
     $still = Resting; $seenOver = @{}
-    $firstEl = $null; $covered = 0; $staleRead = $false; $hitBudget = $sw.ElapsedMilliseconds + 150; $reachLeft = $(if ($still) { 120 } else { 30 }); $midY = $r.Top + $r.Height / 2
+    $firstEl = $null; $covered = 0; $coverEl = $null; $staleRead = $false; $hitBudget = $sw.ElapsedMilliseconds + 150; $reachLeft = $(if ($still) { 120 } else { 30 }); $midY = $r.Top + $r.Height / 2
     $cand = New-Object System.Collections.ArrayList; $off = New-Object System.Collections.ArrayList; $ahead = New-Object System.Collections.ArrayList
     [Glide]::Mark(5)
     # Where the results show from. While the page moves, only the pixels are asked; they cost nothing.
