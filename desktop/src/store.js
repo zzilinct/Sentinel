@@ -1,51 +1,39 @@
 'use strict';
 /** Tiny settings store. Secrets are encrypted with the OS keychain via safeStorage. */
-const fs = require('fs');
 const path = require('path');
+const { keepFile } = require('./keepfile');
 
-let file = null;
+let disk = null;
 let data = {};
 let crypto = null;
 
-function init(dir, safeStorage) {
-  file = path.join(dir, 'settings.json');
+function init(dir, safeStorage, log) {
+  if (disk) disk.close();
+  disk = keepFile(path.join(dir, 'settings.json'), () => JSON.stringify(data, null, 2), log);
   crypto = safeStorage;
-  try { data = JSON.parse(fs.readFileSync(file, 'utf8')); } catch { data = {}; }
-}
-
-function save() {
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  // Written beside it and then swapped in: a crash or power cut mid-write never leaves half a file, which would
-  // start Sentinel with every setting and the sign-in gone.
-  const text = JSON.stringify(data, null, 2);
-  fs.writeFileSync(`${file}.tmp`, text, { mode: 0o600 });
-  // Antivirus, the search indexer or OneDrive can hold the file for a moment, and Windows then refuses the swap.
-  for (let i = 0; i < 5; i++) {
-    try { fs.renameSync(`${file}.tmp`, file); return; } catch (err) {
-      if (!['EPERM', 'EACCES', 'EBUSY'].includes(err.code)) throw err;
-      const until = Date.now() + 20 * (i + 1);
-      while (Date.now() < until) { /* a few milliseconds: settings are small and saved rarely */ }
-    }
-  }
-  // Still held: write it in place rather than lose the change.
-  fs.writeFileSync(file, text, { mode: 0o600 });
-  try { fs.unlinkSync(`${file}.tmp`); } catch { /* left for next time */ }
+  const { value, tidy } = disk.read();
+  data = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  tidy();
 }
 
 function get(key, fallback) {
   return Object.prototype.hasOwnProperty.call(data, key) ? data[key] : fallback;
 }
 
-function set(key, value) {
+/**
+ * On the disk when this returns, so that a switch, a PIN or a consent is still as it was left after a crash. `later`: for
+ * what may be lost then, such as which notice was said; it waits for nothing.
+ */
+function set(key, value, { later = false } = {}) {
   if (value === undefined) delete data[key]; else data[key] = value;
-  save();
+  if (later) disk.later(); else disk.now();
 }
 
 function setSecret(key, value) {
-  if (value == null) { delete data[`secret:${key}`]; save(); return; }
+  if (value == null) { delete data[`secret:${key}`]; disk.now(); return; }
   if (!crypto.isEncryptionAvailable()) throw new Error('Secure storage is not available on this system');
   data[`secret:${key}`] = crypto.encryptString(value).toString('base64');
-  save();
+  disk.now();
 }
 
 function getSecret(key) {

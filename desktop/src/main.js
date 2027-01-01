@@ -134,13 +134,13 @@ function offerChatSafety(processName) {
   const texts = TEXT_APPS[processName];
   if (texts) {
     if (store.get('textSafety', false) || store.get('textsOffered', false)) return;
-    store.set('textsOffered', true);
+    store.set('textsOffered', true, { later: true });
     notify('Phone Link is open. Sentinel can check your texts', 'It points out scam texts beside the message, on this computer only. Click to turn it on.', () => showWindow('/app/settings#text-safety'));
     return;
   }
   const name = CHAT_APPS[processName];
   if (!name || store.get('chatSafety', false) || store.get(`chatOffered:${name}`, false)) return;
-  store.set(`chatOffered:${name}`, true);
+  store.set(`chatOffered:${name}`, true, { later: true });
   notify(`${name} is open. Sentinel can watch its chat`, 'Chat safety points out scams and people who may not be safe to talk to, on this computer only. Click to turn it on.', () => showWindow('/app/settings#chat-safety'));
 }
 /** One reader for both switches: it reads only the apps whose switch is on, and stops when both are off. */
@@ -1039,7 +1039,7 @@ function shortcutIcons(accent) {
     }
     // The other accents' files go: only the one in use is kept.
     for (const f of fs.readdirSync(dir)) if (/^shortcut-[a-z]+\.ico$/.test(f) && path.join(dir, f) !== icon) try { fs.unlinkSync(path.join(dir, f)); } catch { /* in use */ }
-    store.set('shortcutAccent', accent);
+    store.set('shortcutAccent', accent, { later: true });
     return true;
   } catch (err) { appLog(`shortcut icons: ${err.message}`); return false; }
 }
@@ -1137,9 +1137,9 @@ function refreshTray() {
 let sweepOnNextWindow = false;
 let sweepExpiry = null;
 let watchingWindow = false;
-async function setLiveScanning(enabled, { byPerson = false } = {}) {
+async function setLiveScanning(enabled, { byPerson = false, auto = false } = {}) {
   if (byPerson) setAutoSession(false);
-  store.set('liveScanning', Boolean(enabled));
+  store.set('liveScanning', Boolean(enabled), { later: auto });   // auto scanning finds out again by itself
   if (enabled) {
     await watch.restart();
   } else {
@@ -1183,14 +1183,14 @@ let autoInstallTimer = null;
 let autoSession = false;
 function setAutoSession(v) {
   autoSession = Boolean(v);
-  if (store.get('autoSession', false) !== autoSession) store.set('autoSession', autoSession);
+  if (store.get('autoSession', false) !== autoSession) store.set('autoSession', autoSession, { later: true });
 }
 async function autoScanFollow(running) {
   if (!store.get('autoScan', false)) return;
   const on = store.get('liveScanning', false);
   if (running.length && !on) {
     setAutoSession(true);
-    await setLiveScanning(true);
+    await setLiveScanning(true, { auto: true });
     // The gold line crosses the browser as soon as it is in front.
     sweepOnNextWindow = true;
     clearTimeout(sweepExpiry);
@@ -1198,7 +1198,7 @@ async function autoScanFollow(running) {
     appLog('auto scanning: a browser opened, fast scanning on');
   } else if (!running.length && on && autoSession) {
     setAutoSession(false);
-    await setLiveScanning(false);
+    await setLiveScanning(false, { auto: true });
     appLog('auto scanning: every browser closed, scanning off');
   }
 }
@@ -1450,7 +1450,7 @@ function syncClipboard() {
       push('sentinel:command', clipwatch.heldCommand());
     },
     // The look-alike check's memory: ends and scrambled codes only, never an address (clipwatch.js recall).
-    memory: { read: () => store.get('walletSeen', null), write: (m) => store.set('walletSeen', m) },
+    memory: { read: () => store.get('walletSeen', null), write: (m) => store.set('walletSeen', m, { later: true }) },
     // Wallet guard: an address swapped on the clipboard. The addresses themselves never leave clipwatch.
     onWallet: (w) => {
       // A vanity address of the person's own can share both ends with another of theirs: "compare", never "scam".
@@ -1613,7 +1613,7 @@ async function checkExposures() {
   if (!fresh.length) return;
   push('sentinel:exposures', items);
   if (Date.now() - store.get('exposureNotifiedAt', 0) < EXPOSURE_NOTIFY_GAP_MS) return;
-  store.set('exposureNotifiedAt', Date.now());
+  store.set('exposureNotifiedAt', Date.now(), { later: true });
   const one = fresh.length === 1;
   notify(one ? `${fresh[0].page ? 'A page on a site you visited' : 'A site you visited'} is now listed as ${exposureWhat(fresh[0])}` : `${fresh.length} sites you visited are now on threat lists`,
     one ? `${fresh[0].host}. Click to see what to do.` : 'Click to see which ones, and what to do about each.',
@@ -1685,9 +1685,9 @@ async function weekRecap() {
   const w = s.weeks[s.weeks.length - 2];
   if (!w || w.startsAt <= store.get('weekRecapFor', 0)) return;
   // A week with nothing in it is not news.
-  if (!w.checked && !w.caught) { store.set('weekRecapFor', w.startsAt); return; }
+  if (!w.checked && !w.caught) { store.set('weekRecapFor', w.startsAt, { later: true }); return; }
   if (await fullscreenInFront()) return;   // asked again in an hour
-  store.set('weekRecapFor', w.startsAt);
+  store.set('weekRecapFor', w.startsAt, { later: true });
   notify(`Your week with Sentinel: ${w.headline}`,
     `${w.biggest || `Sentinel checked ${w.checked.toLocaleString()} links, files and messages, and found nothing dangerous.`} Click to see your week.`,
     () => showWindow('/app/week'));
@@ -2347,7 +2347,7 @@ async function boot() {
     onSpent: (spent) => {
       const told = spent.left ? `${spent.until}:fast` : spent.until;
       if (store.get('weekSpentTold', 0) === told) return;
-      store.set('weekSpentTold', told);
+      store.set('weekSpentTold', told, { later: true });
       notify(spent.title, spent.says, () => showWindow(spent.left ? '/app/settings#live-mode' : '/app/protection'));
     },
     // Paused from the island: nothing about that site is checked until the hour is up or the person asks.
@@ -2423,7 +2423,7 @@ app.whenReady().then(() => {
 
   appLog(`starting Sentinel ${app.getVersion()}${startHidden ? ' (hidden)' : ''}`);
   cpuProfileOnRequest();
-  store.init(app.getPath('userData'), safeStorage);
+  store.init(app.getPath('userData'), safeStorage, appLog);
   // Before any window: the first one is drawn in the chosen look.
   step('look', () => applyLook(look()));
   // Auto: Windows turning light or dark repaints the pages by themselves; the title bar's buttons follow here.
