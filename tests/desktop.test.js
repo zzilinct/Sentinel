@@ -1018,7 +1018,7 @@ test('live-e2e makes a repaint that only looks like a scroll, and fails unless t
   assert.match(inbox, /<div id="paint" aria-hidden="true" hidden>/);
   assert.match(inbox, /if \(ev\.key === 'p' \|\| ev\.key === 'P'\) \{ paint\.hidden = !paint\.hidden; return; \}/);
   assert.match(run, /Repaint 'painted over' 0x50 'settle'\r?\nRepaint 'paint gone' 0x50 'settle'/);
-  assert.match(read('desktop/src/overlay.js'), /`S \$\{Date\.now\(\)\} \$\{t\} \$\{dy\}\$\{settle \? ' settle' : ''\}\\n`/);
+  assert.match(read('desktop/src/overlay.js'), /`S \$\{Date\.now\(\)\} \$\{t\} \$\{dy\}\$\{settle \? ' settle' : ''\}`/);
   const head = 'M 1 marks 4 fresh ends -\nR 2 9 0.0\nF 3 0.0 0.0\n# inbox repaint one row up\n';
   // Put right: the pixels saw 41 px, the reader said 0 in 760 ms, the marks eased back onto the rows.
   const ok = repaint(`${head}P 1000 50 -41\nF 4 -41.0 0.0\nS 1760 810 0 settle\nR 5 810 0.0\nF 6 -12.0 0.0\nF 7 0.0 0.0\n`);

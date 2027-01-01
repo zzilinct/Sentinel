@@ -44,6 +44,7 @@ const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 const { reasonLine } = require('../shared/masks');
+const { trace, dump } = require('./trace');
 
 const RECHECK_MS = 10 * 60 * 1000;     // same host warned again after this long
 const SETTLE_MS = 350;                 // a page must stay in front this long before it is checked (long enough to skip pages flicked past)
@@ -2177,7 +2178,7 @@ function onLine(line) {
   if (msg.first) { log(`first look: ${msg.first} ms, ${Number(msg.cpu) || 0} ms of it processor time`); return; }
   if (msg.idle) { log('nobody at the keyboard: paused'); return; }
   if (msg.awake) { log('in use again'); return; }
-  if (msg.note) { if (/^rest /.test(msg.note)) log(`still page, millions of cycles by kind of work: ${msg.note.slice(5)}`); if (process.env.SENTINEL_OVERLAY_TRACE) try { fs.appendFileSync(process.env.SENTINEL_OVERLAY_TRACE, `B ${msg.note}\n`); } catch { /* best effort */ } return; }
+  if (msg.note) { if (/^rest /.test(msg.note)) log(`still page, millions of cycles by kind of work: ${msg.note.slice(5)}`); trace(`B ${msg.note}`); return; }
   if (msg.quiet) { log('page still and nobody at the mouse or keyboard: looking less often'); return; }
   if (msg.woke) { log('the first touch of the mouse or keyboard after the rest: looking at the page at once'); return; }
   if ('win' in msg) {
@@ -2560,7 +2561,7 @@ async function onLinks(msg) {
   const next = read.some((l) => l.a === 1) ? resultLinks(read, msg.for, new Map(seenResults.map), 3 * MAX_LINKS).filter((l) => l.ahead) : [];
   // The end-to-end run on a GitHub desktop (scripts/live-e2e.ps1) asks for what the reader saw; nobody else sets this.
   if (process.env.SENTINEL_LINK_DUMP && !page.private) {
-    try { fs.appendFileSync(process.env.SENTINEL_LINK_DUMP, JSON.stringify({ for: msg.for, covered: msg.covered || 0, raw: msg.links, marked: links.map((l) => l.u) }) + '\n'); } catch { /* best effort */ }
+    dump({ for: msg.for, covered: msg.covered || 0, raw: msg.links, marked: links.map((l) => l.u) });
   }
   const fresh = !latestLinks || latestLinks.for !== msg.for;
   // A page read while it was still loading has no results yet: say so again when they arrive, or the log reads
@@ -2802,7 +2803,7 @@ async function onMail(msg) {
   // The end-to-end run's dump only: each read's rows as the reader compared them (name length and box), so a read that
   // differed from the last can be told apart from one that did not.
   if (process.env.SENTINEL_LINK_DUMP && !isPrivate) {
-    try { fs.appendFileSync(process.env.SENTINEL_LINK_DUMP, JSON.stringify({ for: msg.for, mailRead: (msg.mail || []).map((r) => [String(r.t || '').length, r.x, r.y, r.w, r.h, r.a || 0]), ms: msg.ms }) + '\n'); } catch { /* best effort */ }
+    dump({ for: msg.for, mailRead: (msg.mail || []).map((r) => [String(r.t || '').length, r.x, r.y, r.w, r.h, r.a || 0]), ms: msg.ms });
   }
   const fresh = !latestLinks || latestLinks.for !== msg.for;
   const clip = clipOf(msg);
@@ -2867,7 +2868,7 @@ async function onMail(msg) {
   // The end-to-end run's stand-in inbox (see onLinks): what each message got.
   if (process.env.SENTINEL_LINK_DUMP && !isPrivate) {
     const got = rows.map((r) => { const m = markFor(r.u); return { t: r.text.slice(0, 70), y: r.y, badge: m ? m.badge : 'none', label: m ? m.label : '', reason: m ? m.reason : '', ...(scanned.get(r.u) || {}) }; });
-    try { fs.appendFileSync(process.env.SENTINEL_LINK_DUMP, JSON.stringify({ for: msg.for, inbox: got }) + '\n'); } catch { /* best effort */ }
+    dump({ for: msg.for, inbox: got });
   }
   publishMarks();
 }
