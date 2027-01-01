@@ -347,7 +347,8 @@ async function inspectFile(full, how, run, about) {
     if (err && (err.code === 'EBUSY' || err.code === 'EPERM' || err.code === 'EACCES')) return null;   // still being written, or not ours to read
     throw err;
   }
-  if (run !== generation || vouched(sha256)) return null;
+  if (run !== generation) return null;
+  if (vouched(sha256)) { if (unchanged(full, stat)) rememberVetted(full, theirKey(full)); return null; }
   const key = fileKey(stat, sha256);
   const prior = seen.get(full);
   if (prior?.key === key && (prior.restored || (how !== 'exposure check' && prior.until > Date.now()))) return null;
@@ -775,13 +776,15 @@ function vettedKey(exe) {
   try { return `v2|${Math.floor(Date.now() / 86400000)}|${exe.toLowerCase()}|${fileKey(fs.lstatSync(exe), '')}`; }
   catch { return null; }
 }
-function isVetted(exe) {
+// One the person put back: theirs for as long as the file is the same, so without the day.
+function theirKey(exe) {
+  try { return `theirs|${exe.toLowerCase()}|${fileKey(fs.lstatSync(exe), '')}`; } catch { return null; }
+}
+function isVetted(exe, key = vettedKey(exe)) {
   if (!vetted) { try { vetted = new Set(JSON.parse(fs.readFileSync(vettedPath(), 'utf8'))); } catch { vetted = new Set(); } }
-  const key = vettedKey(exe);
   return Boolean(key) && vetted.has(key);
 }
-function rememberVetted(exe) {
-  const key = vettedKey(exe);
+function rememberVetted(exe, key = vettedKey(exe)) {
   if (!key || !vetted || vetted.has(key)) return;
   vetted.add(key);
   if (vetted.size > 400) vetted = new Set([...vetted].slice(-300));
@@ -888,7 +891,7 @@ async function checkEntry(l, exe, primed, already) {
   const key = `${l.where}|${l.cmd}|${exe}`;
   const version = vettedKey(exe);
   const known = knownEntries.get(key);
-  if (!version || (known && known.version === version && Date.now() < known.until) || isVetted(exe)) return null;
+  if (!version || (known && known.version === version && Date.now() < known.until) || isVetted(exe) || isVetted(exe, theirKey(exe))) return null;
   if (primed) log(`startup entry ${l.where}, looked at`);
   const item = await inspect(exe, `startup entry ${l.where}`, l.task ? { already: true, quiet: true } : { already }).catch(() => null);
   // Looked at, fully or in part: not again until this entry or its file changes (version), or, if only part of it

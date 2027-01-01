@@ -186,6 +186,35 @@ test('Defense reads the file behind a Windows program and behind a shortcut, tel
   assert.ok(box.logs.every((x) => !x.includes(box.dir)), 'the log names the entry, never the file');
 });
 
+test('a startup program the person put back is read once, and again only when its file changes', windows, async (t) => {
+  const file = (dir) => path.join(dir, 'my tools', 'mine.exe');
+  const box = await look(t, (dir) => [['Mine', `"${file(dir)}"`]], () => null);
+  const body = fakeStealerExe();
+  fs.writeFileSync(file(box.dir), body);
+  fs.mkdirSync(path.join(box.dir, 'data'), { recursive: true });
+  const again = () => {   // as after a start of Sentinel
+    defense._test.configure({ ...box.options });
+    fs.writeFileSync(path.join(box.dir, 'data', 'defense.json'), JSON.stringify([{ id: 'r', kind: 'restored', restored: 1, path: file(box.dir), sha256: require('crypto').createHash('sha256').update(body).digest('hex') }]));
+    defense._test.loadLedger();
+  };
+  again();
+  let reads = 0;
+  const open = fs.createReadStream;
+  t.mock.method(fs, 'createReadStream', (f, ...rest) => { if (f === file(box.dir)) reads++; return open.call(fs, f, ...rest); });
+  for (let i = 0; i < 4; i++) await box.go();
+  assert.equal(reads, 1, 'four looks, one read');
+  const now = Date.now;
+  t.mock.method(Date, 'now', () => now() + 2 * 86400000);
+  again();
+  for (let i = 0; i < 2; i++) await box.go();
+  assert.equal(reads, 1, 'nor after a restart or on another day');
+  assert.equal(box.checked.length, 0, 'and it is not judged');
+  fs.writeFileSync(file(box.dir), Buffer.concat([body, Buffer.from('2')]));
+  await box.go();
+  assert.ok(reads > 1);
+  assert.deepEqual(box.checked.map((x) => x.badge), ['orange'], 'another file in its place is looked at as any other');
+});
+
 test('a look at forty entries that did not change costs next to nothing', windows, async (t) => {
   const box = await look(t, (dir) => Array.from({ length: 40 }, (_, i) => [`App${i}`, i % 2 ? `"${path.join(dir, 'my tools', `app${i}.exe`)}" --tray` : `wscript.exe "${path.join(dir, 'my tools', `app${i}.vbs`)}"`]), () => null);
   for (let i = 0; i < 40; i++) fs.writeFileSync(path.join(box.dir, 'my tools', `app${i}.${i % 2 ? 'exe' : 'vbs'}`), `' a small tool ${i}`);
