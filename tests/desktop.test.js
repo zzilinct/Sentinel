@@ -1240,6 +1240,7 @@ test('the running-browsers helper answers without starting a process each time, 
   const changed = browsers._test.WATCH_SCRIPT.split('static void Changed() {')[1].split('static string Read()')[0];
   assert.ok(changed.indexOf('if (!words) { Say("clipboard:" + seq + "||||"); return; }') > 0);
   assert.ok(changed.indexOf('if (!words)') < changed.indexOf('Read()'), 'not read first');
+  assert.match(changed, /Read\(\)[\s\S]*o = GetClipboardOwner\(\);[\s\S]*GetWindowThreadProcessId\(o/, 'the program named is the one whose text was read');
   // A copy made through OLE is read as soon as it is finished, not after a fixed wait (measured in run 53148040996).
   assert.doesNotMatch(changed, /Thread\.Sleep\([1-9]/);
   assert.match(changed, /ElapsedMilliseconds < 20 && \(GetClipboardSequenceNumber\(\) == seq \|\| GetOpenClipboardWindow\(\) != IntPtr\.Zero\)/);
