@@ -45,7 +45,7 @@
   const WHO = [
     { id: 'bank', label: 'Your bank', doubt: 'Anyone can say they are your bank, and fake its name and number.', call: 'call the number on the back of your card (in the UK: 159)' },
     { id: 'police', label: 'The police', doubt: 'Anyone can say they are police. A real officer lets you check.', call: 'call the local police non-emergency number' },
-    { id: 'tax', label: 'Tax or government', doubt: 'Anyone can say they are an office. A real one lets you check.', call: 'call the number on its website or a letter' },
+    { id: 'tax', label: 'Tax or government', doubt: 'Anyone can say they are an official. A real one lets you check.', call: 'call the number on its website or a letter' },
     { id: 'microsoft', label: 'Tech support', next: 'Say "No, thank you" and hang up. Do not install anything they ask for, and do not call a number they gave you.' },
     { id: 'family', label: 'Family', doubt: 'A voice and a number can both be copied.', call: 'call the number you already have, or a relative' },
     { id: 'company', label: 'A shop or energy firm', doubt: 'Anyone can name a company you use, and fake its number.', call: 'open its own app or site, or call the number on your bill' },
