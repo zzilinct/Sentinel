@@ -1056,8 +1056,10 @@ function Known($rows, $at, $by = 't') {
 # eleven live-e2e runs): from here on its word outranks the pixels' count.
 # The column of links the page is followed by: the one with the widest links at one left edge, which is the results' own.
 # Never a rail of icons or a logo beside it: those stand still while the page scrolls (Google's, until 1.23.1).
-function Column($links) {
-  $g = $links | Group-Object { $_.x } | Sort-Object { ($_.Group | ForEach-Object { $_.w } | Measure-Object -Sum).Sum } | Select-Object -Last 1
+# near: the widths just out of view, by left edge. At the top of a Google page with an answer box one result is in view (330 px)
+# and two cards beside the answer (552): the cards were followed, and a Page Down of 556 was told as 262 (run 53088391384).
+function Column($links, $near = @{}) {
+  $g = $links | Group-Object { $_.x } | Sort-Object { ($_.Group | ForEach-Object { $_.w } | Measure-Object -Sum).Sum + $near[[int]$_.Group[0].x] } | Select-Object -Last 1
   if ($g) { return $g.Group }
 }
 # How wide the band of pixels at the results' left edge can be: up to the end of their shortest title. Our own marks stand
@@ -1697,7 +1699,9 @@ while ($true) {
     # The anchor the page's movement is measured by: the link nearest the middle of the page, of the results' own column.
     # The first one was often a header link (DuckDuckGo's logo) in a bar that hides and comes back while scrolling, so the
     # anchor moved by itself and threw every mark off.
-    $column = @(Column $cand)
+    $near = @{}
+    foreach ($l in $off) { $b = $l.GetCachedPropertyValue($A::BoundingRectangleProperty); if (Next $b $b.X) { $near[[int]$b.X] += [int]$b.Width } }
+    $column = @(Column $cand $near)
     $mid = $column | Sort-Object { [Math]::Abs($_.y - $midY) } | Select-Object -First 1
     if ($mid) { $firstEl = $mid.el; $fx = $mid.x; $fy = $mid.y; $fn = $mid.n }
     # Then the results just out of view, by the same column; their titles are measured while the read has time left for it.
