@@ -428,7 +428,7 @@
           <li><b>Fast</b> marks results about a second after you search. <b>Delicate</b> also looks up how old each site is and whether it resolves, and takes about five seconds. Neither opens a suspicious page from this computer.</li>
           <li>Only the browser in front, and only while you are using it. Minimised, in the background or closed: nothing is read and no live time is spent.</li>
           <li>Private windows are protected the same way, and nothing about them is kept: no history, no log, no entry below.</li>
-          <li>Sentinel reads addresses, never what a page says or what you type.</li>
+          <li>Sentinel reads addresses, and on search pages and in your inbox the lines that are on screen. Never what you type.</li>
         </ul>
       </div>
 
@@ -629,7 +629,7 @@
       words: ['startup', 'quarantine', 'malware', 'program', 'virus', 'stop'], method: 'setDefense', hook: 'defense', on: (i) => i.defense && i.defense.active, off: (i) => onWindows(i.defense && i.defense.supported),
       state: (i) => (i.defense.active ? `Watching ${(i.defense.watched || []).join(', ')} and startup entries.` : i.defense.reason || ''),
       said: (on, r) => (on ? 'Defense is on.' : (r && r.reason) || 'Defense is off.') }),
-    appSwitch({ id: 'run-guard', group: 'protection', label: 'Check programs as they start', hint: 'When you open a program that did not come from Windows or a known maker, Sentinel checks it as it starts. A dangerous one is closed and put in quarantine. A suspicious one waits while Sentinel asks you. Part of Defense. It cannot stop everything, so keep Windows Security on.',
+    appSwitch({ id: 'run-guard', group: 'protection', label: 'Check programs as they start', hint: 'When you open a program that did not come from Windows or a known maker, Sentinel checks it as it starts. A dangerous one is closed and put in quarantine. On Windows 11, a suspicious one from an unknown maker waits while Sentinel asks you, for 45 seconds at most. Without an answer it runs. Part of Defense. It cannot stop everything, so keep Windows Security on.',
       words: ['run', 'open', 'program', 'virus', 'malware', 'usb', 'stick', 'exe', 'block', 'stop', 'pause'], method: 'setRunGuard', hook: 'run-guard', on: (i) => i.runGuard && i.runGuard.enabled, off: (i) => onWindows(i.runGuard && i.runGuard.supported),
       state: (i) => (!i.runGuard.enabled ? '' : i.defense && !i.defense.enabled ? 'Needs Defense, which is off.' : i.runGuard.active ? 'Watching for programs that start.' : i.runGuard.reason || ''),
       said: (on) => (on ? 'Programs are checked as they start.' : 'Programs are no longer checked as they start.') }),

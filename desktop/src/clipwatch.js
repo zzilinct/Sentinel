@@ -364,7 +364,7 @@ async function look() {
 
 async function checkLink(url) {
   try {
-    const { byUrl } = await opts.api('/api/v1/live/batch', { urls: [url], private: false, mode: 'fast' });
+    const { byUrl } = await opts.api('/api/v1/live/batch', { urls: [url], private: false, mode: 'fast', purpose: 'clipboard' });
     const v = byUrl && byUrl[url];
     const badge = v && v.overall ? v.overall.badge : null;
     if (opts.log) opts.log(`copied link checked: ${badge || 'clear'}`);
