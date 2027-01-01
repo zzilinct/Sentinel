@@ -20,7 +20,7 @@ const path = require('path');
 const { pathToFileURL } = require('url');
 const { app, BrowserWindow, Tray, Menu, nativeImage, nativeTheme, shell, ipcMain, Notification, safeStorage, session, powerMonitor, screen, globalShortcut } = require('electron');
 // The app's own log (logs/app.log), set up in boot.js before anything here loads.
-const { appLog } = require('./boot');
+const { appLog, appendLog } = require('./boot');
 const downloads = require('./downloads');
 const windowsScan = require('./windows-scan');
 windowsScan.setLog(appLog);   // only how long and how big when Windows did not answer, never which file
@@ -98,17 +98,6 @@ const startHidden = (() => {
     return Date.now() - at < 10 * 60 * 1000;
   } catch { return false; }
 })();
-
-/** Append one line to a file in logs/. `capBytes` empties a file that has grown past it. Logging never throws. */
-function appendLog(name, line, capBytes) {
-  try {
-    const fs = require('fs');
-    const file = path.join(app.getPath('userData'), 'logs', name);
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    fs.appendFileSync(file, `${line}\n`);
-    if (capBytes && fs.statSync(file).size > capBytes) fs.writeFileSync(file, '');
-  } catch { /* logging is optional */ }
-}
 
 /** "msedge" is a process name; people know it as Microsoft Edge. */
 function browserName(processName) {
