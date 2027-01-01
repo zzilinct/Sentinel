@@ -177,8 +177,9 @@ test('the log never has a file or folder name in it', async (t) => {
 });
 
 test('the helper still fits on a Windows command line, and says when the guard could not be compiled', () => {
-  const script = require('../desktop/src/browsers.js')._test.WATCH_SCRIPT;
-  assert.ok(Buffer.from(script, 'utf16le').toString('base64').length < 31500);
+  const { WATCH_SCRIPT: script, helperArgs } = require('../desktop/src/browsers.js')._test;
+  // As it is started, without its comment lines; with every program name asked about: desktop.test.js.
+  assert.ok(helperArgs([]).join(' ').length < 31500);
   assert.match(script, /ransom:off\|compile/);
 });
 
