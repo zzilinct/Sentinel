@@ -157,7 +157,7 @@ const BRANDS = [
   { token: 'fastrak', domains: ['bayareafastrak.org', 'fastrak.org'] },
   { token: 'peachpass', domains: ['peachpass.com', 'peachpassgo.com'] },
   { token: 'ezpass', domains: ['e-zpassiag.com', 'e-zpassny.com', 'ezpassnj.com', 'ezpassva.com', 'ezpassmd.com', 'ezpassde.com', 'ezpassma.com', 'ezpassoh.com', 'ezpass.com'] },
-  { token: 'ups', domains: ['ups.com', 'theupsstore.com', 'ups-mi.net', 'upsemail.com', 'upsfreight.com', 'upsstore.com'] },
+  { token: 'ups', domains: ['ups.com', 'theupsstore.com', 'upsemail.com', 'upsfreight.com', 'upsstore.com'] },
   { token: 'royalmail', domains: ['royalmail.com', 'royalmailgroup.com', 'parcelforce.com'] },
   { token: 'evri', domains: ['evri.com'] },
   { token: 'canadapost', domains: ['canadapost-postescanada.ca', 'canadapost.ca', 'postescanada-canadapost.ca'] },
