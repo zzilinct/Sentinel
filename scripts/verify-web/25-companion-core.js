@@ -21,7 +21,7 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
-const { ROOT, sleep, result, serveFiles, launch, evalIn, openPage, goto, pageText, shot, typeText, TYPED_PW, watchErrors, pressKey, until, passBlock, NO_UPGRADE } = require('./_shared');
+const { ROOT, OUT, sleep, result, serveFiles, launch, evalIn, openPage, goto, pageText, shot, typeText, TYPED_PW, watchErrors, pressKey, until, passBlock, NO_UPGRADE } = require('./_shared');
 const { tlsServer, startSentinel, loadCompanion, stopWorker, workerTarget, pairedOptions, page, gmailPage, outlookPage } = require('./_companion');
 
 const PORT = 47821;
@@ -522,7 +522,7 @@ async function checkCompanionCore() {
     /* ------------------------------------------------------------ 8. Firefox */
 
     const sync = spawnSync(process.execPath, [path.join(ROOT, 'desktop', 'scripts', 'sync-shared.js')], { cwd: ROOT, encoding: 'utf8' });
-    const ff = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'verify-companion-firefox.js'), '--server', base], { cwd: ROOT, encoding: 'utf8', timeout: 300000 });   // one Firefox start, two pages and the door; 180 s ran out once (run 41348129554)
+    const ff = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'verify-companion-firefox.js'), '--server', base, '--out', OUT], { cwd: ROOT, encoding: 'utf8', timeout: 420000 });   // one Firefox start, two pages, the door and the warning; 180 s ran out once (run 41348129554)
     const ffOut = `${ff.stdout || ''}${ff.stderr || ''}`.trim().split(/\r?\n/);
     result(`companion-core: the Firefox build marks every result on a search page (${/SKIP/.test(ffOut[0] || '') ? 'Firefox is not on this runner' : (ffOut[0] || '').replace(/^(PASS|FAIL)\s+/, '')})`,
       ff.status === 0 || ff.status === 2, { sync: sync.status, exit: ff.status, out: ffOut });
@@ -530,6 +530,8 @@ async function checkCompanionCore() {
     result('companion-core: loaded by hand in Firefox, which asks nothing then, the add-on asks for itself: no mark and no list before the yes', /SKIP/.test(ffOut[0] || '') || /firefox question\): ok/.test(ffAsk || ''), { ffAsk });
     const ffDevice = ffOut.find((l) => /firefox device/.test(l));
     result('companion-core: in Firefox, signed out, the marks say what only this device checked: a listed site flagged, the rest never "no warning signs"', /SKIP/.test(ffOut[0] || '') || /firefox device\): ok/.test(ffDevice || ''), { ffDevice });
+    const ffWarning = ffOut.find((l) => /firefox warning/.test(l));
+    result('companion-core: in Firefox too, the warning over a page is on top and pressable one second after the page removed, restyled or covered it, and a red page that will not leave by itself is closed', /SKIP/.test(ffOut[0] || '') || /firefox warning\): ok/.test(ffWarning || ''), { ffWarning });
   } finally {
     await withIt.close();
     await without.close();
