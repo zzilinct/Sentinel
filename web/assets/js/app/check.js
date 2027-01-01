@@ -936,7 +936,7 @@
         </div>
       </header>
       <div class="next-steps next-steps--${tone}"><h3>${f ? 'What to do now' : 'Good to know'}</h3><ol>${steps.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
-        ${scam ? `<p class="next-steps__more">${r.links.length ? 'Already tapped the link, paid or replied?' : 'Already paid or replied?'} <a href="/app/recover?happened=${happened}">Open the recovery guide</a> for every step, in order.</p>` : ''}</div>
+        ${scam ? `<p class="next-steps__more">${r.links.length ? 'Already tapped the link, paid or replied?' : 'Already paid or replied?'} <a href="/app/recover#happened=${happened}">Open the recovery guide</a> for every step, in order.</p>` : ''}</div>
       ${r.conversation ? slowSteps(r.conversation) : ''}
       ${reasons.length ? `<div class="reasons"><h3>Why</h3><ul>${reasons.map(([t, badge]) => `<li><span class="dot" ${status(badge)}></span>${esc(t)}</li>`).join('')}</ul></div>` : ''}
       <div class="notes"><p>${r.links.length ? 'Links were checked by their address only and were not opened. ' : ''}The text was checked in memory and not kept, and it is not in your history.</p></div>

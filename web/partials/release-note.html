@@ -1,8 +1,8 @@
-<!-- Generated from changelog/1.25.2.md by scripts/release-note.js: npm run build:note. Do not edit. -->
-<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.25.2">
+<!-- Generated from changelog/1.25.3.md by scripts/release-note.js: npm run build:note. Do not edit. -->
+<section class="section--tight relnote" aria-labelledby="relnote-title" data-release-note="1.25.3">
   <div class="wrap">
-    <h2 id="relnote-title">New in Sentinel 1.25.2 Argus</h2>
-    <p class="relnote__lead">No more standing still, and a clipboard left in peace.</p>
+    <h2 id="relnote-title">New in Sentinel 1.25.3 Argus</h2>
+    <p class="relnote__lead">A steadier mouse, safer settings, and a text check on the website.</p>
     <p class="relnote__newer" data-release-newer hidden></p>
     <details class="relnote__all">
       <summary>Every change in this version</summary>
@@ -10,25 +10,26 @@
         <section>
           <h3>Windows app</h3>
           <ul>
-            <li>Sentinel no longer stands still for a moment when a busy disk or virus scanner is slow to take a line of its log.</li>
-            <li>Warnings and marks no longer freeze while a large file is moved to or from quarantine on another drive, or while a full Downloads folder is checked. Such a move can take a little longer.</li>
-            <li>The small pill in the corner no longer opens over a mark. It stays folded and shows the color.</li>
-            <li>The app says Before you pay once an hour at a new shop, not on every page of its checkout.</li>
-          </ul>
-        </section>
-        <section>
-          <h3>Clipboard</h3>
-          <ul>
-            <li>Sentinel opens the clipboard only after something was copied, and waits until the copy is finished. Before, it could now and then make that copy fail: 30 of 800 copies made one common way in our test, now 0 of 800.</li>
-            <li>The wallet guard catches much faster swaps. After a page's Copy button in Firefox, swaps within 15 thousandths of a second were all missed in our test; now 117 of 118 were put back. With some programs such fast swaps are still missed.</li>
+            <li>Sentinel no longer holds the mouse back while it is busy. In our test, with Sentinel kept busy on purpose, turns of the wheel arrived up to 0.38 seconds apart; now at most 0.08, and about 0.06 is normal.</li>
+            <li>If another program keeps your settings busy when Sentinel starts, Sentinel waits up to 10 seconds, then starts with its usual settings. It changes nothing until it has read yours. Before, it could start with empty settings and save those over yours.</li>
+            <li>If the settings file is damaged, Sentinel puts it aside, starts with fresh settings and tells you once.</li>
+            <li>Saving settings no longer makes Sentinel stand still when another program holds the file, and a crash or power cut no longer leaves half a file.</li>
+            <li>Check page: a text with a suspicious link now gets Be careful with the link in this text, instead of No signs of a scam.</li>
           </ul>
         </section>
         <section>
           <h3>Antivirus</h3>
           <ul>
-            <li>A quarantine cut off by a crash is finished at the next start.</li>
-            <li>Moving a file to quarantine is more thorough when the file is in use.</li>
-            <li>Pressing Quarantine twice on a large download no longer shows an error after it worked.</li>
+            <li>When you quarantine a program that starts with Windows, its startup entry is removed too, even if another part of Sentinel was already moving the file.</li>
+            <li>A program that an update just put in place of a stopped one is checked on its own, not ended.</li>
+          </ul>
+        </section>
+        <section>
+          <h3>Website</h3>
+          <ul>
+            <li>New: paste a text message and see if it reads like a scam. It is checked in your browser and never sent anywhere.</li>
+            <li>Number check: if you gave a code, card or password, it now says Call your bank now in big words on red, with the same steps as the call check.</li>
+            <li>The number check leads to the text check and takes the number along.</li>
           </ul>
         </section>
       </div>

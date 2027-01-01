@@ -209,7 +209,7 @@ async function checkNumber() {
     await sleep(300);
     const gave = await ev("({ big: document.querySelector('.call__verdict').textContent, verdict: document.querySelector('.call__answer').dataset.verdict, guide: document.querySelector('[data-guide] a').getAttribute('href') })");
     await shot(browser, s, 'number-app-gave-phone');
-    result('number: in the app too, a code, card or password given away says "Call your bank now." on red, with the app\'s own recovery guide', gave.big === 'Call your bank now.' && gave.verdict === 'hangup' && gave.guide === '/app/recover?happened=card,password,code', gave);
+    result('number: in the app too, a code, card or password given away says "Call your bank now." on red, with the app\'s own recovery guide', gave.big === 'Call your bank now.' && gave.verdict === 'hangup' && gave.guide === '/app/recover#happened=card,password,code', gave);
 
     await clickSel(browser, s, '[data-text-link] a');
     await until(browser, s, "location.pathname === '/app/check' && document.querySelector('[data-check-text]')", 15000);

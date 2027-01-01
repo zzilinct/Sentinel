@@ -18,8 +18,9 @@ const SETUPS = [
   { id: 'phone-dark-small', width: 360, height: 640, mobile: true, scheme: 'dark' }
 ];
 const PARCEL = 'USPS: Your package is on hold due to an unpaid redelivery fee of $1.99. Pay at https://usps-redeliver.top/pay';
+const QUIET = 'Royal Mail: your parcel is ready. Details at https://royalmail-parcel-info.com/';
 const DINNER = 'Are we still on for dinner on Friday? I can bring the salad';
-const WORDS = /redeliver|unpaid|package|dinner|salad|415/i;
+const WORDS = /redeliver|unpaid|package|dinner|salad|415|royal|parcel/i;
 
 const READ = `(() => {
   const a = document.querySelector('.call__answer'), t = (s) => a.querySelector(s).textContent;
@@ -65,9 +66,12 @@ module.exports = async function checkText() {
       await ev("document.querySelector('#text-in').focus()");
       await typeText(browser, s, ' ');
       const edited = await ev(READ);
+      const careful = await check(QUIET);
+      await shot(browser, s, `text-${x.id}-careful`);
       const plain = await check(DINNER);
       await shot(browser, s, `text-${x.id}-ordinary`);
-      result(`text: ${x.id}: a parcel text is a warning with what to do and the way to the recovery guide, and its link is named`, /^(callback|hangup)$/.test(scam.verdict) && /scam|dangerous/i.test(scam.big) && /Do not tap the link/.test(scam.next) && /recover\?happened=card,password/.test(scam.recover) && /usps-redeliver\.top/.test(scam.facts), scam);
+      result(`text: ${x.id}: a parcel text is a warning with what to do and the way to the recovery guide, and its link is named`, /^(callback|hangup)$/.test(scam.verdict) && /scam|dangerous/i.test(scam.big) && /Do not tap the link/.test(scam.next) && /recover#happened=card,password/.test(scam.recover) && /usps-redeliver\.top/.test(scam.facts), scam);
+      result(`text: ${x.id}: quiet words with a suspicious link say to be careful with it, and why`, careful.verdict === 'hold' && careful.big === 'Be careful with the link in this text.' && /^royalmail-parcel-info\.com: Uses "royalmail"/.test(careful.reason) && /^Do not tap the link/.test(careful.next) && /Suspicious/.test(careful.facts) && careful.seen && !careful.over && careful.wide <= 1, careful);
       result(`text: ${x.id}: an ordinary text has no signs of a scam, and is not called safe`, plain.verdict === 'clear' && /does not prove it is safe/.test(plain.reason) && !plain.recover, plain);
       result(`text: ${x.id}: another letter typed takes the answer away`, empty.verdict === 'idle' && edited.verdict === 'idle' && edited.big === empty.big && !edited.facts, edited);
       result(`text: ${x.id}: the answer is in sight, never over the message, and nothing is wider than the screen`, scam.seen && plain.seen && [empty, scam, plain].every((m) => !m.over && m.wide <= 1), { empty, scam, plain });
@@ -76,6 +80,21 @@ module.exports = async function checkText() {
     }
 
     await browser.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }, s);
+    await goto(browser, s, `${files.base}/Sentinel/text.html`, "window.SentinelEngine && document.querySelector('#text-in')");
+    const HELD = "(() => { const a = document.querySelector('.call__answer'); return { text: document.querySelector('#text-in').value, from: document.querySelector('#text-from').value, verdict: a.dataset.verdict, page: document.querySelector('.call-page').textContent }; })()";
+    const shown = await check(PARCEL, '+1 (415) 555-0199');
+    const asksBefore = requests.length;
+    await clickSel(browser, s, '.call__more a');
+    const guide = await until(browser, s, "document.querySelector('[data-recover-picks] input:checked') && { at: location.pathname + location.hash, ticks: [...document.querySelectorAll('[data-recover-picks] input:checked')].map((i) => i.value).join() }", 15000);
+    const told = requests.slice(asksBefore).filter((r) => /happened/.test(r.url + r.post));
+    result('text: the recovery guide opens with what fits ticked, and no request says what that was', guide && guide.at === '/Sentinel/recover.html#happened=card,password' && guide.ticks === 'card,password' && !told.length, { guide, told });
+    await goto(browser, s, `${files.base}/Sentinel/recover.html?happened=code`, "document.querySelector('[data-recover-picks] input:checked')");
+    result('text: an older link to the guide, with a ?, still ticks', await ev("document.querySelector('[data-recover-picks] input[value=code]').checked"));
+    await ev('history.go(-2); true').catch(() => {});
+    await until(browser, s, "/text/.test(location.pathname) && document.querySelector('#text-in') && document.querySelector('.call__answer')", 15000);
+    await sleep(800);
+    const back = await ev(HELD);
+    result('text: Back shows nothing of the message, its sender or the answer', shown.verdict !== 'idle' && !back.text && !back.from && back.verdict === 'idle' && !/usps-redeliver/.test(back.page), { shown: shown.verdict, back });
     await goto(browser, s, `${files.base}/Sentinel/number.html`, "document.querySelector('#num-in')");
     await ev("document.querySelector('#num-in').focus()");
     await typeText(browser, s, '+1 415 555 0199');

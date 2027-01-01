@@ -358,7 +358,7 @@ function installFile({ version, file, hidden = false, rollback = false }) {
 }
 
 async function install({ relaunch = true, hidden = false, rollback = false } = {}) {
-  if (!downloaded || installing) return { ok: false, error: 'No update is ready' };
+  if (!downloaded || installing) return { ok: false, busy: installing, error: 'No update is ready' };
   const { version, file, size, mtimeMs } = downloaded;
   const now = stamp(file);
   if (now.size !== size || now.mtimeMs !== mtimeMs) {

@@ -338,8 +338,9 @@ if ($Mode -eq 'hold') {
   $script:did = 0
   function Do-It($what) { $script:did++; Set-Content "$Out\frames.txt.do" "$did $what" -Encoding ascii }
   # In the overlay's own pixels, which are not the screen's at 125%: as a part of the whole screen then, which no scaling changes.
-  $zoom = 1
+  $zoom = 1; $placed = $false
   function PointAt($px, $py) {
+    if ($placed) { [K]::SetCursorPos($px, $py) | Out-Null; return }
     if ($zoom -eq 1) { [K]::SetCursorPos($px, $py) | Out-Null; [K]::mouse_event(1, 1, 0, 0, [UIntPtr]::Zero); return }
     [K]::mouse_event(0x8001, [int](($px + 1) * $zoom * 65535 / $wide[0]), [int]($py * $zoom * 65535 / $wide[1]), 0, [UIntPtr]::Zero)
     Start-Sleep -Milliseconds 100; Say "pointer sent to $(($px + 1) * $zoom),$($py * $zoom); this script sees it at $([System.Windows.Forms.Cursor]::Position)" | Out-Null
@@ -374,6 +375,8 @@ if ($Mode -eq 'hold') {
     GluePage "inbox, $b" 'http://127.0.0.1:47900/mail/glue.html?scams=1' @() $b
     if ($b -eq 'firefox') { Start-Sleep 70 }   # its own work after a start (see below)
     Tip $b 'usual'
+    # Placed by a program, with no mouse input at all: what a finger or a pen looks like to the reader.
+    $placed = $true; Tip $b 'placed without the mouse'; $placed = $false
     $x, $y, $null = $script:corner; [K]::SetCursorPos(($x + 300), ($y + 300)) | Out-Null; Start-Sleep 15
     Cost $b 'at rest' { Start-Sleep 20 }
     Cost $b 'mouse moving' { [K]::mouse_event(1, 2, 1, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 15; [K]::mouse_event(1, -2, -1, 0, [UIntPtr]::Zero); Start-Sleep -Milliseconds 15 }

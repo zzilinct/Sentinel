@@ -18,15 +18,19 @@ function answer({ from, text }, r, byUrl) {
   const flag = texts.withLinks(r, byUrl);
   const convo = judgeConversation(text);
   const stronger = convo && (!flag || (convo.level === 'danger' && (flag.level !== 'danger' || flag.check)));
+  const links = r.links.map((url) => {
+    const v = byUrl[url];
+    const ok = v && v.ok;
+    return { url, host: ok ? v.host : null, badge: ok ? v.overall.badge : null, label: ok ? v.overall.label : 'Not checked', reason: ok && v.reasons[0] ? v.reasons[0].text : null };
+  });
+  // Quiet words with a suspicious link (yellow: withLinks counts only orange and red) are not "no signs of a scam".
+  const doubt = links.find((l) => l.badge);
+  const careful = doubt ? { level: 'warn', family: 'scam', title: 'Be careful with the link in this text', detail: `${doubt.host}: ${doubt.reason || doubt.label}`, advice: 'Do not tap the link until you are sure who sent it. If it says it is from a company, open its app or type its address yourself.' } : null;
   return {
-    flag: stronger ? { level: convo.level, family: convo.family, words: true, title: convo.title, detail: convo.detail, advice: convo.advice } : flag,
+    flag: stronger ? { level: convo.level, family: convo.family, words: true, title: convo.title, detail: convo.detail, advice: convo.advice } : flag || careful,
     conversation: convo ? { stages: convo.stages, at: convo.at, next: convo.next, level: convo.level } : null,
     sender: texts.senderKind(from),
-    links: r.links.map((url) => {
-      const v = byUrl[url];
-      const ok = v && v.ok;
-      return { url, host: ok ? v.host : null, badge: ok ? v.overall.badge : null, label: ok ? v.overall.label : 'Not checked', reason: ok && v.reasons[0] ? v.reasons[0].text : null };
-    })
+    links
   };
 }
 

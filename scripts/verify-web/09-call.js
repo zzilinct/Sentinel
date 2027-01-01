@@ -122,7 +122,7 @@ async function checkCall() {
     result('call: at phone width the page fits with no sideways scroll', fits);
     await evalIn(browser, s, "document.querySelector('.call__more a').click()");
     await until(browser, s, "location.pathname === '/recover'", 20000);
-    const guide = await evalIn(browser, s, 'location.pathname + location.search');
+    const guide = await evalIn(browser, s, 'location.pathname + location.hash');
     await evalIn(browser, s, 'history.back()');
     await until(browser, s, "location.pathname === '/call' && Boolean(document.querySelector('[data-call] button[type=reset]'))", 20000);
     await evalIn(browser, s, '0').catch(() => {});
@@ -130,7 +130,7 @@ async function checkCall() {
     const ticks = await evalIn(browser, s, "[...document.querySelectorAll('[data-call] input:checked')].map((i) => i.value).sort().join()");
     await reloadAndWait(browser, s, "Boolean(document.querySelector('[data-call] button[type=reset]'))");
     const reloaded = await evalIn(browser, s, "[...document.querySelectorAll('[data-call] input:checked')].map((i) => i.value).sort().join()");
-    result('call: to the recovery guide and Back, and after a reload, every tick and the answer are still there', guide === '/recover?happened=code' && ticks === 'bank,code' && back.verdict === 'hangup' && reloaded === 'bank,code', { guide, ticks, back: back.verdict, reloaded });
+    result('call: to the recovery guide and Back, and after a reload, every tick and the answer are still there', guide === '/recover#happened=code' && ticks === 'bank,code' && back.verdict === 'hangup' && reloaded === 'bank,code', { guide, ticks, back: back.verdict, reloaded });
 
     // The spring, both ways: each animation is held and stepped by hand, so every frame is the frame a person sees.
     await size(390, 844, true);
@@ -192,10 +192,10 @@ async function checkCall() {
     await shot(browser, s, 'call-desktop-light-hangup');
     await theme('dark');
     result('call: the bank asking for the code sent to your phone says hang up at once, in big words, with the one reason and the number on the card',
-      wide.verdict === 'hold' && hang.verdict === 'hangup' && hang.big === 'Hang up now.' && hang.size >= 36 && /Your bank never asks for a code/.test(hang.reason) && /back of your card/.test(hang.next) && hang.recover === '/recover?happened=code', hang);
+      wide.verdict === 'hold' && hang.verdict === 'hangup' && hang.big === 'Hang up now.' && hang.size >= 36 && /Your bank never asks for a code/.test(hang.reason) && /back of your card/.test(hang.next) && hang.recover === '/recover#happened=code', hang);
     await click('ask', 'giftcards');
     const more = await answer();
-    result('call: a second sign keeps the deciding reason and adds its part of the recovery guide', more.verdict === 'hangup' && /Your bank never asks for a code/.test(more.reason) && more.recover === '/recover?happened=code,giftcard', more);
+    result('call: a second sign keeps the deciding reason and adds its part of the recovery guide', more.verdict === 'hangup' && /Your bank never asks for a code/.test(more.reason) && more.recover === '/recover#happened=code,giftcard', more);
     const once = await evalIn(browser, s, 'window.__hangups');
     await start();
     await click('ask', 'pin');
@@ -234,7 +234,7 @@ async function checkCall() {
     result('call: Start over clears every tick and goes back to the first answer', reset.big === 'Give them nothing yet.' && await evalIn(browser, s, "!document.querySelector('[data-call] input:checked')"), reset);
 
     const sent = requests.slice(before);
-    const carried = sent.filter((r) => r.method !== 'GET' || /\/api\/.*(scan|guest)/i.test(r.url) || (/code|giftcard/i.test(r.url) && !r.url.includes('/recover?happened=')));
+    const carried = sent.filter((r) => r.method !== 'GET' || /\/api\/.*(scan|guest)/i.test(r.url) || /happened|code|giftcard/i.test(r.url));
     result('call: nothing ticked is sent anywhere, and no scan is spent', !carried.length, [`requests while ticking: ${sent.map((r) => `${r.method} ${r.url.replace(base, '')}`).join(', ') || 'none'}`, ...carried.map((r) => `sent: ${r.method} ${r.url}`)]);
 
     // Signed in with an unconfirmed email: the banner belongs to the app and does not push the answer down here.
