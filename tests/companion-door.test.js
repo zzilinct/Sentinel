@@ -349,6 +349,44 @@ test('signed out, this device answers: a listed site is red, a copy of a brand i
   assert.deepEqual(w.asked, [], 'not one request left the worker');
 });
 
+test('out of weekly minutes, or on a plan without live checks, this device answers as it does signed out, and the scanner is not asked', async () => {
+  const signal = 'https://files.example/download?filename=Letter.pdf.exe';
+  const states = { hours: "live = { paused: 'hours', resetsAt: Date.now() + 3600e3 }", plan: 'account.plan.features = {}', locked: 'account.plan.modelLocked = true' };
+  for (const [name, set] of Object.entries(states)) {
+    const w = worker({ tabUrl: COPY });
+    await w.ctx.recalled;
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));   // the account check of the start is over
+    loadThreatList(w);
+    vm.runInContext(set, w.ctx);
+    const { verdicts, device, locked } = await w.ctx.liveBatch([COPY, signal, 'https://listed-only-here.test/a', 'https://example.org/'], 'quick');
+    assert.equal(locked, undefined, name);
+    assert.equal(device, true, name);
+    assert.deepEqual(Object.values(verdicts).map((v) => v.overall.badge).sort(), ['orange', 'red', 'yellow', null].sort(), name);
+    await w.on.committed({ frameId: 0, tabId: 7, url: COPY });
+    assert.ok(w.messages.some((m) => m.msg.type === 'sentinel:warn'), `${name}: the copy is warned over`);
+    assert.equal(w.badges.at(-1), '?', name);
+    assert.equal((await w.call('real-site', { url: COPY, tabId: 7 })).opened, true, `${name}: the button to the real site works`);
+    await w.on.committed({ frameId: 0, tabId: 7, url: signal });
+    await w.on.h({ frameId: 0, tabId: 7, url: signal });
+    assert.equal(w.badges.at(-1), '?', name);
+    assert.deepEqual(w.asked.filter((u) => u.includes('/live/')), [], `${name}: nothing was sent`);
+  }
+});
+
+test('the minutes run out with the question itself: this device answers, and the second pass never replaces the scanner\'s first answer', async () => {
+  const w = worker({ tabUrl: COPY });
+  await w.ctx.recalled;
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  w.ctx.fetch = async () => ({ ok: false, status: 402, json: async () => ({ error: { code: 'live_hours_exhausted', message: 'x' } }) });
+  const plain = 'https://example.org/a';
+  const { verdicts, device } = await w.ctx.liveBatch([plain], 'quick');
+  assert.equal(device, true);
+  assert.equal(verdicts[plain].device, true);
+  vm.runInContext("account.plan.features = { liveScanning: true, liveResearch: true, liveFast: true }", w.ctx);
+  w.ctx.chrome.storage.sync.get = async () => ({ liveMode: 'delicate' });
+  assert.deepEqual(Object.keys((await w.ctx.liveBatch([plain], 'research')).verdicts), []);
+});
+
 test('private link clues stay local, do not spill between shortened URLs and never override evidence', async () => {
   const plain = 'https://reading-room.pages.dev/sign-in/index.html';
   const target = plain + '#student%40school.example';

@@ -83,7 +83,7 @@ const sendable = (url, isPrivate) => String(url).replace(!isPrivate && looksOff(
 
 function liveBlockReason() {
   if (!account.signedIn) return 'signed_out';
-  if (!hasLive()) return 'plan';
+  if (!hasLive() || account.plan.modelLocked) return 'plan';
   if (live.paused === 'hours' && Date.now() < live.resetsAt) return 'hours';
   return null;
 }
@@ -319,12 +319,12 @@ async function closeFlagged({ tabId, url }) {
 // `hints`: a hovered link's words, by address (never from a private window). A verdict with words is kept apart from
 // the one without: the words can add a warning (the scanner's X02).
 async function liveBatch(urls, phase, isPrivate = false, hints = null) {
-  const blocked = liveBlockReason();
-  // Signed out there is no scanner to ask: this device's lists and rules answer, and say that they are all that did.
-  const alone = blocked === 'signed_out';
-  if (blocked && !alone) return { locked: blocked };
+  // Signed out, out of weekly minutes or on a plan without live checks there is no scanner to ask: this device's lists
+  // and rules answer, the same for all three, and say that they are all that did. No minute is spent.
+  const alone = Boolean(liveBlockReason());
   const settings = await getSettings();
-  if (phase === 'research' && !delicateOn(settings)) return { locked: 'fast', verdicts: {} };
+  // The second pass is the scanner's only: this device's answer must not take the place of what the scanner said first.
+  if (phase === 'research' && (alone || !delicateOn(settings))) return { locked: 'fast', verdicts: {} };
 
   const keyOf = (url) => (hints && hints[url] ? `${url}\n${hints[url].text || ''}\n${JSON.stringify(hints[url].facts || '')}` : url);
   const out = {};
@@ -337,7 +337,7 @@ async function liveBatch(urls, phase, isPrivate = false, hints = null) {
   }
   let device = alone;
   if (alone) {
-    for (const url of pending) out[url] = phase === 'quick' ? withLinkSignal(url) || deviceClear(url) : deviceAnswer(url);
+    for (const url of pending) out[url] = deviceAnswer(url);
   } else if (pending.length) {
     try {
       // Plans without delicate ask for fast outright: once Free's fast minutes are used up, a
@@ -363,9 +363,9 @@ async function liveBatch(urls, phase, isPrivate = false, hints = null) {
       }
     } catch (err) {
       handleApiError(err);
-      if (err.code === 'live_hours_exhausted') return { locked: 'hours', verdicts: out };
-      // The scanner could not be reached: what this device knows is all there is, and the answer says so (never cached).
-      if (err.code === 'offline') { device = true; for (const url of pending) out[url] = deviceAnswer(url); }
+      // The scanner could not be reached, or the minutes ran out with this question: what this device knows is all there
+      // is, and the answer says so (never cached).
+      if (err.code === 'offline' || err.code === 'live_hours_exhausted') { device = true; if (phase === 'quick') for (const url of pending) out[url] = deviceAnswer(url); }
     }
   }
   return { verdicts: out, device };
@@ -403,8 +403,9 @@ async function onNavigate(details) {
   await recalled;
   const settings = await getSettings();
   const blocked = liveBlockReason();
-  // Signed out, this device still answers for what it knows (its lists and look-alikes); only the scanner is out of reach.
-  if (!settings.enabled || (blocked && blocked !== 'signed_out')) return;
+  // Signed out or out of minutes, this device still answers for what it knows (its lists and look-alikes); only the
+  // scanner is out of reach.
+  if (!settings.enabled) return;
   // Sentinel's own site is never judged as a visit: its check page carries the address being checked in ?url=, and
   // a look-alike sign-in there reads as a forwarded one (U62). A local copy is not on the verified list to stop that.
   if (settings.apiBase && new URL(details.url).origin === new URL(settings.apiBase).origin) return;
@@ -426,7 +427,6 @@ async function onNavigate(details) {
       cacheSet(delicateOn(settings) ? 'research' : 'quick', details.url, verdict, isPrivate);
     } catch (err) {
       handleApiError(err);
-      if (err.code !== 'offline') return;
       verdict = withLinkSignal(details.url);
       if (!verdict) return;
     }
@@ -521,7 +521,7 @@ async function payLook(tabId, url) {
  * The scanner's own verdict for a page the door or the list already stopped: for the real-site button, which the
  * cached list cannot name, and for an address the worker has forgotten since. Any verdict already cached for the site
  * is used as it is (one look-alike, one answer). When the scanner cannot be reached it is not asked again for a few
- * minutes: the block page simply has no real-site button. Null on any failure.
+ * minutes: this device's own answer for a copy of a brand is all there is, or null.
  */
 let scannerAway = 0;
 const AWAY_WAIT = 5 * 60 * 1000;
@@ -530,9 +530,9 @@ async function realSiteFor(details) {
     || cacheForHost(hostOf(details.url), (v) => v.realSite) || cacheForHost(hostOf(details.url));
   if (known) return known;
   // A site on the list kept on this device is answered there: its address is not sent to the scanner, and a copy of a brand names the
-  // brand's real site from the same rule. Signed out there is no scanner to ask.
-  if (!account.signedIn || listed(hostOf(details.url))) return lookalikeVerdict(details.url);
-  if (Date.now() - scannerAway < AWAY_WAIT) return null;
+  // brand's real site from the same rule. Signed out or out of minutes there is no scanner to ask.
+  if (liveBlockReason() || listed(hostOf(details.url))) return lookalikeVerdict(details.url);
+  if (Date.now() - scannerAway < AWAY_WAIT) return lookalikeVerdict(details.url);
   try {
     const tab = await ext.tabs.get(details.tabId).catch(() => null);
     const isPrivate = Boolean(tab && tab.incognito);
@@ -542,8 +542,9 @@ async function realSiteFor(details) {
     cacheSet(delicateOn(settings) ? 'research' : 'quick', details.url, data.verdict, isPrivate);
     return data.verdict;
   } catch (err) {
+    handleApiError(err);
     if (err.code === 'offline') scannerAway = Date.now();
-    return null;
+    return lookalikeVerdict(details.url);
   }
 }
 
@@ -1303,7 +1304,7 @@ async function onSameDocument(details) {
   await recalled;
   const settings = await getSettings();
   const blocked = liveBlockReason();
-  if (!settings.enabled || (blocked && blocked !== 'signed_out')) return;
+  if (!settings.enabled) return;
   const flagged = await sessionGet(typedKey(details.tabId));
   if (flagged && flagged.host === hostOf(details.url)) { typedWatch(details.tabId); return; }
   const verdict = localVerdict(details.url) || cacheGet('research', details.url) || cacheGet('quick', details.url);
