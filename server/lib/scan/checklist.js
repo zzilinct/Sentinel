@@ -1409,6 +1409,8 @@ const CONTENT_CHECKS = [
       if (!pg) return skip('No page content');
       const shop = /add to cart|add to bag|checkout|buy now/.test(pg.text);
       if (!shop) return skip('Not a shop page');
+      // The same gap said twice took an honest shop past yellow (1 January 2027).
+      if (pg.bareShop && ctx.research.dns && ctx.research.dns.mx === false) return skip('Counted under "A shop can be reached"');
       const policy = pg.links.some((h) => /privacy|contact|terms|refund|return|shipping/i.test(h));
       return policy ? pass('Store policies linked') : warn(12, 'Shop with no contact, refund or privacy pages');
     } },
