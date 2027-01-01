@@ -18,7 +18,7 @@ const windows = { skip: process.platform !== 'win32' };
 const b64 = (s) => Buffer.from(s, 'utf8').toString('base64');
 const tick = () => new Promise((r) => setTimeout(r, 20));
 
-function guard(check) {
+function guard(check, more = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-runguard-'));
   const g = { dir, told: [], stopped: [], notes: [], asks: [] };
   runguard._test.reset();
@@ -26,7 +26,7 @@ function guard(check) {
     enabled: () => true, listen: (h) => { g.say = h || g.say; }, tell: (l) => { g.told.push(l); return true; },
     check: async (file, by) => check(file, by), stop: async (i) => { g.stopped.push(i); return i; },
     againMs: 30, note: (e) => { g.notes.push(e); return `id${g.notes.length}`; }, folders: () => ['C:\\Users\\x\\Downloads'], ownFiles: () => ['C:\\Sentinel\\Sentinel.exe'],
-    dataDir: dir, onAsk: (q) => g.asks.push(q)
+    dataDir: dir, onAsk: (q) => g.asks.push(q), ...more
   });
   g.say('on|1');
   g.start = (o = {}) => g.say(['new', o.pid || 42, 1000, o.held === false ? 0 : 1, o.place || 'hot', o.old ? 1 : 0, b64(o.by || ''), o.key || '1.2.3', b64(o.path || 'C:\\Users\\x\\Downloads\\a.exe'), b64('C:\\x.exe')].join('|'));
@@ -153,6 +153,26 @@ test('run guard: warning signs without proof are asked about, and no answer lets
   g.done();
 });
 
+test('run guard: a start while the file is being put away is ended at once, or held until the check is through', windows, async () => {
+  let checks = 0; let now = null;
+  const g = guard(async () => { checks++; await new Promise((r) => setTimeout(r, 30)); return { badge: null, looked: 'all' }; }, { moving: () => now });
+  g.start({ path: 'D:\\x\\tool.exe' }); await new Promise((r) => setTimeout(r, 60));
+  assert.equal(checks, 1, 'clean so far');
+  now = { gentle: false };
+  g.start({ pid: 50, path: 'D:\\x\\tool.exe' }); await tick();
+  assert.deepEqual(g.stopped.map((i) => [i.path, i.pid, i.start]), [['D:\\x\\tool.exe', '50', '1000']], 'nothing is read again first, and what was known does not count');
+  assert.equal(checks, 1);
+  assert.ok(!g.told.some((l) => l.startsWith('guard release 50')));
+  now = { gentle: true };
+  g.start({ pid: 51, path: 'D:\\x\\tool.exe' }); await tick();
+  assert.ok(g.told.some((l) => /^guard hold 51 1000 \d+$/.test(l)), 'longer than the usual three seconds');
+  await new Promise((r) => setTimeout(r, 60));
+  assert.equal(checks, 2);
+  assert.ok(g.told.includes('guard release 51 1000 clear'));
+  g.done();
+  assert.match(fs.readFileSync(path.join(__dirname, '../desktop/src/main.js'), 'utf8'), /moving: \(file\) => defense\.responding\(file\)/);
+});
+
 test('run guard: ending is answered with who was ended, and never hangs without the helper', windows, async () => {
   const g = guard(() => null);
   const waiting = runguard.end({ path: 'C:\\t\\a.exe', pid: 42, start: 1000 });
@@ -198,7 +218,7 @@ test('defense: stop and quarantine ends it first, once for everyone who asks, an
   const item = await defense.checkRunning(f);
   const [one, two] = await Promise.all([defense.stopAndQuarantine({ ...item, pid: 7, start: '1' }), defense.stopAndQuarantine({ ...item })]);
   assert.equal(one, two, 'one response');
-  assert.deepEqual(box.ends, [f]);
+  assert.deepEqual(box.ends, [f, f], 'ended for each of them, for it may have been started in between');
   assert.equal(box.threats.length, 1, 'one message');
   assert.deepEqual(one.actions.map((a) => a.did), ['ended process', 'quarantined']);
   assert.ok(!fs.existsSync(f) && fs.existsSync(one.quarantined));

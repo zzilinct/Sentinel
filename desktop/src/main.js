@@ -2216,6 +2216,7 @@ async function boot() {
     tell: (line) => browsers.guardTell(line),
     check: (file, publisher) => defense.checkRunning(file, publisher),
     stop: (item) => defense.stopAndQuarantine(item),
+    moving: (file) => defense.responding(file),
     note: (entry) => defense.note(entry),
     folders: () => [app.getPath('downloads'), app.getPath('desktop'), app.getPath('temp'), ...saveFolders],
     ownFiles: () => [process.execPath].filter(defense.ours),

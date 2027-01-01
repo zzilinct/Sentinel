@@ -181,3 +181,64 @@ test('a day\'s downloads are looked up in a folder of thousands while the main p
   assert.match(body, /await arrival\.changedBetween\(/);
   assert.doesNotMatch(body, /Sync\(/);
 });
+
+/** The file in folder a, a stand-in for the program running from it (its file then cannot be deleted), and who ends it. */
+function program(t, box, { guard = true } = {}) {
+  const file = path.join(box.a, 'tool.exe');
+  fs.writeFileSync(file, 'MZ harmless');
+  const p = { file, running: null, ends: [], tries: 0, started: 0, start() { p.running = 100 + ++p.started; } };
+  const threats = [];
+  defense._test.configure({ dataDir: path.join(box.dir, 'data'), quarantineDir: box.b, downloads: path.join(box.dir, 'none'), enabled: () => true, api: async () => ({ known: false }), onThreat: (x) => threats.push(x),
+    endRunning: async (i) => {
+      if (!guard) return null;
+      p.ends.push(i.pid || 0);
+      const was = p.running; p.running = null;
+      return { found: was ? 1 : 0, ended: was ? [{ pid: was, name: 'tool.exe' }] : [], failed: [], left: [], ageMs: 1, ranMs: 1 };
+    } });
+  p.threats = threats;
+  swap(t, fs.promises, 'unlink', (was) => async (f) => { if (f === file) { p.tries++; if (p.running) throw Object.assign(new Error('EBUSY'), { code: 'EBUSY' }); } return was(f); });
+  return p;
+}
+
+test('a second request during a move is acted on', async (t) => {
+  const box = drives(t);
+  const p = program(t, box);
+  let second = null;
+  swap(t, fs.promises, 'copyFile', (was) => async (a, b) => { await was(a, b); if (!second) { p.start(); second = defense.stopAndQuarantine({ path: p.file, label: 'Test', pid: p.running, start: '1' }); await new Promise((r) => setTimeout(r, 20)); } });
+  const first = defense.stopAndQuarantine({ path: p.file, label: 'Test' });
+  assert.deepEqual(defense.responding(p.file), { gentle: false });
+  const one = await first;
+  assert.equal(await second, one, 'one response');
+  assert.equal(p.running, null);
+  assert.equal(p.tries, 1, 'the first try went through');
+  assert.ok(one.quarantined && !fs.existsSync(p.file));
+  assert.deepEqual(one.actions.map((a) => a.did), ['ended process', 'quarantined']);
+  assert.equal(p.threats.length, 1, 'one message');
+  assert.equal(defense.responding(p.file), null);
+});
+
+test('a start between two tries of a move does not stop it', async (t) => {
+  const box = drives(t);
+  const p = program(t, box);
+  // It starts again during each of the first two copies and nobody says so.
+  swap(t, fs.promises, 'copyFile', (was) => async (a, b) => { await was(a, b); if (p.started < 2) p.start(); });
+  const r = await defense.stopAndQuarantine({ path: p.file, label: 'Test' });
+  assert.ok(r.quarantined && !fs.existsSync(p.file), JSON.stringify(r.actions));
+  assert.equal(p.running, null);
+  assert.deepEqual(r.actions.map((a) => a.did), ['ended process', 'ended process', 'quarantined']);
+  assert.deepEqual(r.stopped.ended.map((x) => x.pid), [101, 102]);
+});
+
+test('a request with proof joins a move that began with a doubt, and the file goes even if that one left it', async (t) => {
+  const box = drives(t);
+  const p = program(t, box);
+  let second = null;
+  // Started and in use when the gentle one tries to remove it; the proof comes right after.
+  swap(t, fs.promises, 'copyFile', (was) => async (a, b) => { await was(a, b); if (!second) p.start(); });
+  swap(t, fs.promises, 'unlink', (was) => async (f) => { try { return await was(f); } catch (err) { if (!second && f === p.file) second = defense.stopAndQuarantine({ path: p.file, label: 'Test', pid: p.running, start: '1' }); throw err; } });
+  const first = await defense.stopAndQuarantine({ path: p.file, label: 'Test', badge: 'orange', gentle: true });
+  assert.ok(!first.quarantined, 'a doubt ends nothing');
+  const two = await second;
+  assert.ok(two.quarantined && !fs.existsSync(p.file), JSON.stringify(two.actions));
+  assert.equal(p.running, null);
+});

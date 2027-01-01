@@ -450,7 +450,8 @@ const stops = new Map();   // path -> the response going on, or just done (a gua
  * Stop it and put it away: end the program and what it started, move its file to quarantine, write each step down and
  * tell the person (opts.onThreat). For a program with proof against it, or one the person asked to stop; the caller
  * decides that. The run guard, the arrival scan and any other guard (ransomware behaviour) all come through here, and
- * two of them at once get one response, one ledger line and one message.
+ * two of them at once get one response, one ledger line and one message. What runs is ended for each of them: a large file
+ * takes a while to move, and it can be started in the meantime.
  *
  * item: { path, badge, label, reason, threat, how } and, when known, { sha256, pid, start } (start as the run guard
  * gives it). Without a pid, every program running from the file is ended. `gentle`: end nothing, only move the file if
@@ -460,15 +461,45 @@ const stops = new Map();   // path -> the response going on, or just done (a gua
 function stopAndQuarantine(item, stat) {
   const key = item.path.toLowerCase();
   // One just done stands only while its file is gone: the same file back at the same place is stopped again.
-  if (stops.has(key) && (stops.get(key).going || !fs.existsSync(item.path))) return stops.get(key);
-  const going = stopOnce(item, stat);
-  going.going = true;
+  const now = stops.get(key);
+  if (now && now.going && !item.gentle) return endAndJoin(item, stat, now);
+  if (now && (now.going || !fs.existsSync(item.path))) return now;
+  return share(item, (more) => stopOnce(item, stat, more));
+}
+/** A response others can join while it is going. `more`: who was ended after its beginning (see withEnded). */
+function share(item, work) {
+  const key = item.path.toLowerCase();
+  const more = [];
+  const going = work(more);
+  Object.assign(going, { going: true, gentle: Boolean(item.gentle), more });
   stops.set(key, going);
-  going.then(() => { going.going = false; setTimeout(() => { if (stops.get(key) === going) stops.delete(key); }, 5000).unref(); });
+  const over = () => { going.going = false; setTimeout(() => { if (stops.get(key) === going) stops.delete(key); }, 5000).unref(); };
+  going.then(over, over);
   return going;
 }
+async function endAndJoin(item, stat, now) {
+  now.more.push(await endRunning(item));
+  const done = await now.catch(() => null);
+  // The one going was for a doubt and left a file in use alone; this one is for more than that.
+  return done && (done.quarantined || !now.gentle) ? done : stopAndQuarantine(item, stat);
+}
+/** Is a response for this file going on? { gentle }, or null. */
+const responding = (file) => { const now = stops.get(String(file).toLowerCase()); return now && now.going ? { gentle: now.gentle } : null; };
 
-async function stopOnce(item, stat) {
+/** Who was ended along the way, added to what was done (before the file's own line) and to item.stopped. */
+function withEnded(item, actions, more) {
+  const said = new Set(actions.map((a) => a.detail));
+  const lines = [];
+  for (const r of more.filter((x) => x && x.ended.length + x.failed.length + x.left.length)) {
+    for (const a of endedActions(r)) if (!said.has(a.detail)) { said.add(a.detail); lines.push(a); }
+    if (!item.stopped) item.stopped = r;
+    else for (const k of ['ended', 'failed', 'left']) item.stopped[k] = [...item.stopped[k], ...r[k].filter((p) => !item.stopped[k].some((x) => x.pid === p.pid))];
+  }
+  const at = actions.findIndex((a) => /quarantine|left in place/.test(a.did));
+  return at < 0 ? [...actions, ...lines] : [...actions.slice(0, at), ...lines, ...actions.slice(at)];
+}
+
+async function stopOnce(item, stat, more) {
   item = { name: path.basename(item.path), badge: 'red', at: Date.now(), ...item };
   // The harm first: ended before anything else is read or written.
   if (!item.gentle) item.stopped = await endRunning(item);
@@ -483,10 +514,11 @@ async function stopOnce(item, stat) {
     if (!stat) stat = fs.lstatSync(item.path);
     // Only the bytes that were judged are moved: a different file at the same place is left alone.
     if (item.sha256 && item.stopped && item.stopped.ended.length && (await hashFile(item.path)) !== item.sha256) actions = [...endedActions(item.stopped), { did: 'left in place', detail: 'File changed or gone' }];
-    else actions = await respond(item, stat);
+    else actions = await respond(item, stat, more);
   } catch (err) { actions = [...endedActions(item.stopped), { did: 'could not quarantine', detail: err && err.code === 'ENOENT' ? 'The file is gone' : String(err && err.message || err) }]; }
   seen.delete(item.path);
   sweptAt.delete(item.path);
+  actions = withEnded(item, actions, more);
   item.actions = actions;
   amend(entryId, { actions, quarantined: item.quarantined || null });
   if (opts.onThreat) { try { opts.onThreat({ ...item }); } catch { /* told as far as it could be */ } }
@@ -496,6 +528,11 @@ async function stopOnce(item, stat) {
 /** End it through the run guard, in milliseconds. null when that is not running (respond then uses PowerShell). */
 async function endRunning(item) {
   try { return (opts.endRunning && await opts.endRunning(item)) || null; } catch { return null; }
+}
+/** The same without the run guard: slower, and only for the program's own file. */
+async function endPlainly(file) {
+  const out = await ps(`Get-Process | Where-Object { $_.Path -eq ${psq(file)} } | ForEach-Object { $id = $_.Id; Stop-Process -Id $id -Force; "KILLED $id" }`);
+  return { ended: [...out.matchAll(/KILLED (\d+)/g)].map((m) => ({ pid: Number(m[1]), name: path.basename(file) })), failed: [], left: [], ageMs: 0, ranMs: 0 };
 }
 function endedActions(s) {
   if (!s) return [];
@@ -555,7 +592,7 @@ async function checkRunning(full, signedByWho = null) {
  * that the processes are gone, the file is moved, while the same script carries
  * on with shortcuts and scheduled tasks.
  */
-async function respond(item, scannedStat) {
+async function respond(item, scannedStat, more = []) {
   const actions = [];
   const wantQuarantine = item.badge === 'red' || item.badge === 'orange';
   // Startup entries and scheduled tasks only at the person's request (STARTUP_IS_THEIRS).
@@ -598,6 +635,7 @@ foreach ($dir in @(${folders().filter((f) => f.startup).map((f) => psq(f.dir)).j
 'DONE'`;
 
   let quarantined = false;
+  let inUse = false;
   const quarantine = async () => {
     if (quarantined || !wantQuarantine) return;
     quarantined = true;
@@ -606,6 +644,8 @@ foreach ($dir in @(${folders().filter((f) => f.startup).map((f) => psq(f.dir)).j
     let lastErr = null;
     // A just-ended process can hold its file for a moment, so try a few times.
     for (let attempt = 0; attempt < 8 && !moved; attempt++) {
+      // Started again since the last try, it would hold its file for good.
+      if (!item.gentle && (attempt || inUse)) more.push(await endRunning({ path: item.path }) || (attempt ? await endPlainly(item.path) : null));
       try {
         if (scannedStat && !unchanged(item.path, scannedStat)) { lastErr = new Error('File changed or gone'); break; }
         fs.mkdirSync(opts.quarantineDir, { recursive: true });
@@ -638,7 +678,7 @@ foreach ($dir in @(${folders().filter((f) => f.startup).map((f) => psq(f.dir)).j
       quarantined = true;
       actions.push({ did: 'quarantined', detail: target });
       if (item.entryId) amend(item.entryId, { actions: [...actions], quarantined: target });
-    } catch { /* in use: PowerShell ends the process first */ }
+    } catch { inUse = true; /* PowerShell ends the process first */ }
   }
 
   // Only suspicion (see inspect): the file is moved if it is free, and nothing else is done: no program is ended,
@@ -991,7 +1031,11 @@ async function actOn(entry) {
   const now = await hashFile(entry.path).catch(() => null);
   if (!now || (entry.sha256 && now !== entry.sha256)) throw new Error('That file has changed or gone since Sentinel checked it, so it was left alone.');
   const item = { path: entry.path, name: entry.name, sha256: entry.sha256, badge: entry.badge, label: entry.label, entryId: entry.id, chosen: true };
-  const actions = await respond(item);
+  // Shared as any other response is, so that a start of the program in the meantime is ended too.
+  const other = stops.get(item.path.toLowerCase());
+  if (other && other.going) { const done = await endAndJoin(item, undefined, other); return { ok: true, quarantined: Boolean(done.quarantined) }; }
+  let actions;
+  await share(item, async (more) => { actions = withEnded(item, await respond(item, undefined, more), more); return item; });
   amend(entry.id, { kind: 'threat', actions: [{ did: 'quarantined at your request' }, ...actions], quarantined: item.quarantined || null });
   return { ok: true, quarantined: Boolean(item.quarantined) };
 }
@@ -1012,7 +1056,7 @@ function suspectStartup(item) {
 }
 
 module.exports = {
-  ours, init, restart, stop, status, inspect, checkRunning, stopAndQuarantine, stopProgram, suspectStartup, note: (entry) => record(entry), restore, act, ledger: () => ledger.slice(0, 50), signedBy: (full) => signer(full),
+  ours, init, restart, stop, status, inspect, checkRunning, stopAndQuarantine, responding, stopProgram, suspectStartup, note: (entry) => record(entry), restore, act, ledger: () => ledger.slice(0, 50), signedBy: (full) => signer(full),
   // For tests: set the options without starting any watcher, and stand in for the signature check.
   _test: {
     // Run key mode changes without reading anything: the first look is held off for good.

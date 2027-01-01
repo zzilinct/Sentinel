@@ -154,10 +154,18 @@ function askAgain() {
 async function look(p, again = false) {
   const k = `${p.path}|${p.key}`;
   const file = p.path.toLowerCase();
-  if (fresh(k)) return let_go(p, true);
+  // Its file is being put away right now: what is known of it from before does not count, and with proof nothing is read
+  // again first. With a doubt it is checked as ever, and held for as long as the move takes.
+  const moving = () => (opts.moving ? opts.moving(p.path) : null);
+  const now = moving();
+  if (now && !now.gentle) { await opts.stop({ path: p.path, name: path.basename(p.path), pid: p.pid, start: p.start, how: 'started', badge: 'red' }); return; }
+  if (!now && fresh(k)) return let_go(p, true);
   const first = !handling.has(file);
   handling.add(file);
   let asking = false;
+  const hold = () => opts.tell(`guard hold ${p.pid} ${p.start} ${ASK_S}`);
+  let holding = null;
+  if (now && p.held) { hold(); holding = setInterval(() => { if (moving()) hold(); }, ASK_S * 500); }
   try {
     const item = await opts.check(p.path, p.signer);
     if (!item) { let_go(p); return; }   // it could not be read
@@ -191,7 +199,7 @@ async function look(p, again = false) {
     }
     if (!first) { let_go(p); return; }   // asked already
     asking = true;
-    if (p.held) opts.tell(`guard hold ${p.pid} ${p.start} ${ASK_S}`);
+    if (p.held) hold();
     const id = opts.note({ kind: 'suspect', ...item, actions: [{ did: 'asked', detail: 'Warning signs, no proof; you decide' }] });
     opts.onAsk({
       item: { ...item, held: p.held }, seconds: ASK_S,
@@ -205,7 +213,7 @@ async function look(p, again = false) {
       // Nobody answered, or it could not be shown: it goes on, and it is asked about again next time.
       unanswered: () => { handling.delete(file); let_go(p); }
     });
-  } catch (err) { let_go(p); log(`a check failed (${err && err.code || err && err.name})`); } finally { if (!asking && first) handling.delete(file); }
+  } catch (err) { let_go(p); log(`a check failed (${err && err.code || err && err.name})`); } finally { clearInterval(holding); if (!asking && first) handling.delete(file); }
 }
 
 function let_go(p, clear) { opts.tell(`guard release ${p.pid} ${p.start}${clear ? ' clear' : ''}`); }
