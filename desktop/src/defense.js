@@ -504,14 +504,15 @@ function stopAndQuarantine(item, stat) {
   const now = stops.get(key);
   if (now && now.going && !item.gentle) return endAndJoin(item, stat, now);
   if (now && (now.going || !fs.existsSync(item.path))) return now;
-  return share(item, (more) => stopOnce(item, stat, more));
+  return share(item, stat, (more, seenAs) => stopOnce(item, seenAs, more));
 }
 /** A response others can join while it is going. `more`: who was ended after its beginning (see withEnded). */
-function share(item, work) {
+function share(item, stat, work) {
   const key = item.path.toLowerCase();
   const more = [];
-  const going = work(more);
-  Object.assign(going, { going: true, gentle: Boolean(item.gentle), more });
+  if (!stat) try { stat = fs.lstatSync(item.path); } catch { /* gone: said by the response */ }
+  const going = work(more, stat);
+  Object.assign(going, { going: true, gentle: Boolean(item.gentle), more, stat });
   stops.set(key, going);
   const over = () => { going.going = false; setTimeout(() => { if (stops.get(key) === going) stops.delete(key); }, 5000).unref(); };
   going.then(over, over);
@@ -520,11 +521,13 @@ function share(item, work) {
 async function endAndJoin(item, stat, now) {
   now.more.push(await endRunning(item));
   const done = await now.catch(() => null);
-  // The one going was for a doubt and left a file in use alone; this one is for more than that.
-  return done && (done.quarantined || !now.gentle) ? done : stopAndQuarantine(item, stat);
+  // The one going was for a doubt and left a file in use alone, or for the file that was here before; this one is for more.
+  return done && (done.quarantined || !now.gentle) && stillThat(item.path, now.stat) ? done : stopAndQuarantine(item, stat);
 }
-/** Is a response for this file going on? { gentle }, or null. */
-const responding = (file) => { const now = stops.get(String(file).toLowerCase()); return now && now.going ? { gentle: now.gentle } : null; };
+/** No other file has come to this place since: the one that was judged is there, or it has been moved away. */
+const stillThat = (file, stat) => !stat || !fs.existsSync(file) || unchanged(file, stat);
+/** Is a response for the file at this place going on? { gentle }, or null, also when it is for one that was there before. */
+const responding = (file) => { const now = stops.get(String(file).toLowerCase()); return now && now.going && stillThat(file, now.stat) ? { gentle: now.gentle } : null; };
 
 /** Who was ended along the way, added to what was done (before the file's own line) and to item.stopped. */
 function withEnded(item, actions, more) {
@@ -684,6 +687,8 @@ foreach ($dir in @(${folders().filter((f) => f.startup).map((f) => psq(f.dir)).j
     let lastErr = null;
     // A just-ended process can hold its file for a moment, so try a few times.
     for (let attempt = 0; attempt < 8 && !moved; attempt++) {
+      // Another file by now, an update for one: what runs from it was never judged.
+      if (scannedStat && !unchanged(item.path, scannedStat)) { lastErr = new Error('File changed or gone'); break; }
       // Started again since the last try, it would hold its file for good.
       if (!item.gentle && (attempt || inUse)) more.push(await endRunning({ path: item.path }) || (attempt ? await endPlainly(item.path) : null));
       try {
@@ -1083,14 +1088,16 @@ async function actOn(entry) {
     return { ok: true, quarantined: false };
   }
   // Only the file that was checked: a different one saved at the same place since is left alone.
+  let stat;
+  try { stat = fs.lstatSync(entry.path); } catch { /* said below */ }
   const now = await hashFile(entry.path).catch(() => null);
   if (!now || (entry.sha256 && now !== entry.sha256)) throw new Error('That file has changed or gone since Sentinel checked it, so it was left alone.');
   const item = { path: entry.path, name: entry.name, sha256: entry.sha256, badge: entry.badge, label: entry.label, entryId: entry.id, chosen: true };
   // Shared as any other response is, so that a start of the program in the meantime is ended too.
   const other = stops.get(item.path.toLowerCase());
-  if (other && other.going) { const done = await endAndJoin(item, undefined, other); return { ok: true, quarantined: Boolean(done.quarantined) }; }
+  if (other && other.going) { const done = await endAndJoin(item, stat, other); return { ok: true, quarantined: Boolean(done.quarantined) }; }
   let actions;
-  await share(item, async (more) => { actions = withEnded(item, await respond(item, undefined, more), more); return item; });
+  await share(item, stat, async (more, seenAs) => { actions = withEnded(item, await respond(item, seenAs, more), more); return item; });
   amend(entry.id, { kind: 'threat', actions: [{ did: 'quarantined at your request' }, ...actions], quarantined: item.quarantined || null });
   return { ok: true, quarantined: Boolean(item.quarantined) };
 }

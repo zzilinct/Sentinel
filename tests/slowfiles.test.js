@@ -326,3 +326,32 @@ test('a Put back that was cut off leaves nothing in the person\'s folder after t
   assert.deepEqual(theirs.map((f) => fs.existsSync(f)), [true, true, true, true]);
   assert.ok(fs.existsSync(path.join(box.a, 'one.exe')));
 });
+
+test('a file that came to the same place during a response is not taken for the one that was judged', async (t) => {
+  const box = drives(t);
+  const p = program(t, box);
+  // The first try finds the file in use; then an update takes its place, and it is started.
+  let updated = false;
+  swap(t, fs.promises, 'copyFile', (was) => async (a, b) => {
+    await was(a, b);
+    if (updated) return;
+    updated = true;
+    assert.deepEqual(defense.responding(p.file), { gentle: false }, 'still the same one');
+    fs.writeFileSync(p.file, 'MZ another program, put there by its updater');
+    p.start();
+    p.ends.length = 0;
+    assert.equal(defense.responding(p.file), null, 'this one is looked at as any other');
+  });
+  const r = await defense.stopAndQuarantine({ path: p.file, label: 'Test' });
+  assert.deepEqual([r.quarantined, p.ends, p.running], [undefined, [], 101], 'it was never ended');
+  assert.equal(fs.readFileSync(p.file, 'utf8'), 'MZ another program, put there by its updater');
+  // Something against the new one, while the old one's response is going on, is about the new one.
+  updated = false;
+  const second = [];
+  fs.writeFileSync(p.file, 'MZ one'); p.running = null;
+  swap(t, fs.promises, 'copyFile', (was) => async (a, b) => { await was(a, b); if (!second.length) second.push(defense.stopAndQuarantine({ path: p.file, label: 'Test', pid: p.running, start: '1' })); });
+  await defense.stopAndQuarantine({ path: p.file, label: 'Test' });
+  const two = await second[0];
+  assert.ok(two.quarantined && !fs.existsSync(p.file));
+  assert.match(fs.readFileSync(two.quarantined, 'utf8'), /another program/);
+});
