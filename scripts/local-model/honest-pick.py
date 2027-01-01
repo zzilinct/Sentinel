@@ -42,6 +42,20 @@ for kind, n in (('code', 25), ('money', 25), ('account', 90), ('welcome', 15), (
     take([m for m in ok if m['source'] == 'kalantari' and m['kind'] == kind], min(n, TOTAL - len(picked)), 1)
 with open(sys.argv[2], 'w', encoding='utf-8') as f:
     for m in picked: f.write(json.dumps(m) + '\n')
+# The one check after the rules changed: <seen keys> <fresh.jsonl>. Every honest mail left over by the same rules, smallest hash
+# first, none shown before, no near-copy of the 300 or of each other, at most three from one site. Counts only, no subjects.
+if len(sys.argv) > 5:
+    shown = set(l.strip() for l in open(sys.argv[4])) | set(m['key'] for m in picked)
+    first, old = len(picked), set(sites)
+    sites.clear()
+    take([m for m in ok if m['key'] not in shown], 10 ** 6, 3)
+    fresh = picked[first:]
+    del picked[first:]
+    with open(sys.argv[5], 'w', encoding='utf-8') as f:
+        for m in fresh: f.write(json.dumps({**m, 'newSite': m['site'] not in old}) + '\n')
+    print(f'FRESH {len(fresh)} from {len(sites)} sites; {sum(m["site"] not in old for m in fresh)} from sites not among the 300')
+    for k in ('kind', 'source', 'year'): print('FRESH', k, sorted(collections.Counter(str(m[k]) for m in fresh).items()))
+    sys.exit()
 print(f'good {len(ok)} of {len(pool)}; picked {len(picked)} from {len(sites)} sites')
 for k in ('kind', 'source', 'year'): print(k, sorted(collections.Counter(str(m[k]) for m in picked).items()))
 print('kind and source', sorted(collections.Counter(m['kind'] + ' ' + m['source'] for m in picked).items()))

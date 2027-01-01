@@ -23,7 +23,7 @@ function load() {
   }
   const repo = JSON.parse(fs.readFileSync(path.join(__dirname, 'repo-emails.json'), 'utf8'));
   for (const [k, l] of Object.entries(repo)) if (Array.isArray(l) && l[0] && l[0].from) l.forEach((m, i) => add('repo', /scam/i.test(k) ? 'scam' : 'honest', `${k}${i + 1}`, m));
-  for (const f of ['picked', 'fresh']) if (fs.existsSync(`pool/${f}.jsonl`)) fs.readFileSync(`pool/${f}.jsonl`, 'utf8').trim().split('\n').map(JSON.parse).forEach((m, i) => add(f, 'honest', `h${i + 1}`, m));
+  for (const f of ['picked', 'fresh']) if (fs.existsSync(`pool/${f}.jsonl`)) fs.readFileSync(`pool/${f}.jsonl`, 'utf8').trim().split('\n').map(JSON.parse).forEach((m, i) => add(f === 'fresh' ? (m.newSite ? 'fresh-new-site' : 'fresh-seen-site') : f, 'honest', `h${i + 1}`, m));
   return out;
 }
 async function run(root, file) {
@@ -36,7 +36,7 @@ async function run(root, file) {
       const app = v.endsWith('app'), list = v.startsWith('list');
       const res = await engine.scanEmail({ fromName: m.name, fromAddress: app ? '' : m.address, subject: m.subject, attachments: app ? [] : m.attachments, body: list ? m.preview : m.body.slice(0, 6000), links: app || list ? [] : m.links }, { ...base, preview: list || undefined });
       r[v] = { badge: res.overall.badge, why: res.checklist.items.filter((c) => c.status === 'fail').map((c) => { const k = (c.marks || [])[0], t = k && { subject: m.subject, body: list ? m.preview : m.body }[k.field]; return `${c.id} ${c.points} ${c.detail}${t ? ` "${t.slice(k.start, k.end).slice(0, 90).replace(/\s+/g, ' ')}"${m.set === 'picked' ? ` in <<${t.slice(Math.max(0, k.start - 90), k.end + 90).replace(/\s+/g, ' ')}>>` : ''}` : ''}`; }) };
-      if (m.set === 'picked' && res.overall.badge) for (const l of res.links.filter((x) => x.overall.badge).slice(0, 2)) {
+      if (/^(picked|fresh)/.test(m.set) && res.overall.badge) for (const l of res.links.filter((x) => x.overall.badge).slice(0, 2)) {
         const [u] = await engine.scanUrls([l.url], { research: false, mode: 'live', detail: 'compact' });
         r[v].why.push(`LINK ${l.url.slice(0, 110)}: ${u.checklist.items.filter((c) => c.status === 'fail').map((c) => `${c.id} ${c.points} ${c.detail}`).join('; ')}`);
       }
@@ -65,5 +65,5 @@ if (process.argv[2] === '--diff') {
   } });
   for (const [n, k] of Object.entries(c)) if (k.lost + k.gained + k.weaker) console.log(n, JSON.stringify(k));
   console.log(`scams lost in any view: ${lost}`);
-  for (const m of b) if (m.set === 'picked') for (const v of ['list', 'opened']) if (m[v].badge) console.log(`STILL ${v} ${m.id}: ${dull(m[v].why.join(' | '))}`);
+  for (const m of b) if (/^(picked|fresh)/.test(m.set)) for (const v of ['list', 'opened']) if (m[v].badge) console.log(`STILL ${m.set} ${v} ${m.id}: ${dull(m[v].why.join(' | '))}`);
 } else run(path.resolve(process.argv[2]), process.argv[3]).catch((e) => { console.error(e.stack); process.exit(1); });
