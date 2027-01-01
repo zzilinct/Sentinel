@@ -226,29 +226,36 @@ function ClipStatus { return (Cdp 'main' "process.mainModule.require('./clipwatc
 # The same while another program holds the clipboard straight after the copy: for 200 ms, and for longer than one look.
 Add-Type -Namespace H -Name C -MemberDefinition '[DllImport("user32.dll")] public static extern bool OpenClipboard(System.IntPtr h); [DllImport("user32.dll")] public static extern bool CloseClipboard();'
 $holder = New-Object System.Windows.Forms.Form
+# Its window is made before anything is copied: a machine's first one took 196 ms and more (run 53204257148), and made after
+# the copy, the first round held a clipboard Sentinel had long been at, or never got it (run 53199607183: 1,967 ms).
+[void]$holder.Handle
 # A copy that failed is no round: it is made again, five times at most, and how many failed is said.
 $copyFails = 0
 function Copied($text) { for ($try = 1; $try -le 5; $try++) { try { Set-Clipboard -Value $text -ErrorAction Stop; return $true } catch { $script:copyFails++; Start-Sleep 1 } }; return $false }
-$heldWhy = @(); $n = 0
-foreach ($ms in 200, 200, 200, 700) {
-  $n++
+# The same for a round where this script itself stood still: under 10 tries in the whole second, never held, and the command
+# stopped all the same. One refused time after time is a failure: then somebody kept the clipboard.
+$heldWhy = @(); $n = 0; $heldAgain = 0
+$todo = [Collections.Queue]@(200, 200, 200, 700)
+while ($todo.Count) {
+  $ms = $todo.Dequeue(); $n++
   [void](Copied 'a shopping list'); Start-Sleep 2
   $stops = ([regex]::Matches((AppLog), 'copied command stopped')).Count
   $a = (ClipStatus).reads
   $made = Copied ($command + ' ' * $n)
   # Whoever reads a new copy first (Sentinel's own helper, Windows) has it for a moment: taken as soon as it is free.
-  $w = [Diagnostics.Stopwatch]::StartNew(); $got = $false
+  $w = [Diagnostics.Stopwatch]::StartNew(); $got = $false; $tries = 0
   # Windows is answered meanwhile, as a real program does: to take the command off the clipboard, Sentinel waits for the
   # program that copied it, which is this one. Silent, it never got the clipboard in 3 of 20 rounds; answering, in none (run 53175409054).
-  while (-not $got -and $w.ElapsedMilliseconds -lt 1000) { $got = [H.C]::OpenClipboard($holder.Handle); if (-not $got) { [Windows.Forms.Application]::DoEvents() } }
+  while (-not $got -and $w.ElapsedMilliseconds -lt 1000) { $tries++; $got = [H.C]::OpenClipboard($holder.Handle); if (-not $got) { [Windows.Forms.Application]::DoEvents() } }
   $after = $w.ElapsedMilliseconds
   Start-Sleep -Milliseconds $ms
   if ($got) { [void][H.C]::CloseClipboard() }
   $ok = Until 10 { ((Get-Clipboard -Raw) + '') -like 'Sentinel stopped a command*' -and ([regex]::Matches((AppLog), 'copied command stopped')).Count -gt $stops }
-  Say "  copied $made, held for $ms ms: $got, $after ms after the copy; stopped $ok; read $((ClipStatus).reads - $a) times"
-  if (-not ($made -and $got -and $ok)) { $heldWhy += "$ms ms (copied $made, held $got, stopped $ok)" }
+  Say "  copied $made, held for $ms ms: $got, $after ms after the copy, try $tries; stopped $ok; read $((ClipStatus).reads - $a) times"
+  if ($made -and -not $got -and $ok -and $tries -lt 10 -and $heldAgain -lt 5) { $heldAgain++; $todo.Enqueue($ms); continue }
+  if (-not ($made -and $got -and $ok)) { $heldWhy += "$ms ms (copied $made, held $got after $tries tries, stopped $ok)" }
 }
-Check 'clickfix-held' (-not $heldWhy.Count) "another program held the clipboard after the copy, 4 times: the command was stopped each time$(if ($heldWhy.Count) { '; missed: ' + ($heldWhy -join ', ') }); copies that failed and were made again: $copyFails"
+Check 'clickfix-held' (-not $heldWhy.Count) "another program held the clipboard after the copy, 4 times: the command was stopped each time$(if ($heldWhy.Count) { '; missed: ' + ($heldWhy -join ', ') }); copies that failed and were made again: $copyFails; rounds never held and made again: $heldAgain"
 # Honest copies never fail because Sentinel reads them. Without Sentinel none of 1,600 failed; with one of its readers too
 # early, up to 296 of 400 (run 53161046112).
 $lost = HonestCopies 60 @('WPF', 'Set-Clipboard')
@@ -381,18 +388,23 @@ public static class Later {
   }
 }
 '@
-$oleWhy = @()
+# A swap that lands inside the copy breaks the copy itself, Sentinel or not: 40 of 40 without it and 40 of 40 with it, and none
+# once the copy was over, which takes 0 to 6 ms (run 53207942838). On a machine that stands still, 10 ms can be inside. There
+# is no first address to put back then, so it is no round: made again, five times at most, and how many is said.
+$oleWhy = @(); $oleAgain = 0
 for ($round = 1; $round -le 5; $round++) {
   Set-Clipboard -Value 'a shopping list'; Start-Sleep 2
   $had = & $catches
   [Later]::Arm(10, $btcB)
-  $copied = $true; try { [Windows.Forms.Clipboard]::SetDataObject($btcA, $true, 5, 20) } catch { $copied = $false }
+  $w = [Diagnostics.Stopwatch]::StartNew()
+  $copied = $true; try { [Windows.Forms.Clipboard]::SetDataObject($btcA, $true, 5, 20) } catch { $copied = $false; Say "  round $round`: the copy failed after $($w.ElapsedMilliseconds) ms, swapped $([Later]::Done): $($_.Exception.GetBaseException().Message)" }
   Start-Sleep 2
+  if (-not $copied -and [Later]::Done -and $oleAgain -lt 5) { $oleAgain++; $round--; continue }
   $clip = ((Get-Clipboard -Raw) + '').Trim()
   # Both steps of such a copy can be read as the second address, so one swap may be caught, and put back, twice.
   if (-not ($copied -and [Later]::Done -and (& $catches) -gt $had -and $clip -eq $btcA)) { $oleWhy += "round ${round}: copied $copied, swapped $([Later]::Done), caught $((& $catches) - $had), put back $($clip -eq $btcA)" }
 }
-Check 'wallet-swap-ole' (-not $oleWhy.Count) "5 swaps 10 ms after a copy made through OLE, each caught and put back$(if ($oleWhy.Count) { '; ' + ($oleWhy -join ' // ') })"
+Check 'wallet-swap-ole' (-not $oleWhy.Count) "5 swaps 10 ms after a copy made through OLE, each caught and put back$(if ($oleWhy.Count) { '; ' + ($oleWhy -join ' // ') }); copies the swap broke and that were made again: $oleAgain"
 Check 'wallet-swap-ole-named' (-not ((AppLog) -match 'swap caught[^\r\n]*written by powershell')) 'the program the address was copied in is not named as the one that swapped it'
 $swaps = & $catches
 # Two different addresses the person copies, less than a second apart, with Ctrl+C pressed between them: left alone.
