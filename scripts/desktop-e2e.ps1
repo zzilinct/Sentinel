@@ -230,17 +230,13 @@ foreach ($ms in 200, 200, 200, 700) {
   if (-not ($made -and $got -and $ok)) { $heldWhy += "$ms ms (copied $made, held $got, stopped $ok)" }
 }
 Check 'clickfix-held' (-not $heldWhy.Count) "another program held the clipboard after the copy, 4 times: the command was stopped each time$(if ($heldWhy.Count) { '; missed: ' + ($heldWhy -join ', ') }); copies that failed and were made again: $copyFails"
-# Honest copies never fail because Sentinel reads them: two ways of copying through OLE, in two steps. Without Sentinel
-# none of 1,600 failed; with one of its readers too early, up to 296 of 400 (run 53161046112).
-Add-Type -AssemblyName PresentationCore
-$lost = @{ 'WPF' = 0; 'Set-Clipboard' = 0 }
-for ($i = 0; $i -lt 60; $i++) {
-  try { [Windows.Clipboard]::SetDataObject("milk $i", $true) } catch { $lost['WPF']++ }
-  Start-Sleep -Milliseconds (300 + 37 * ($i % 8))
-  try { Set-Clipboard -Value "bread $i" -ErrorAction Stop } catch { $lost['Set-Clipboard']++ }
-  Start-Sleep -Milliseconds (300 + 37 * ($i % 8))
-}
-Check 'clipboard-honest-copies' (($lost['WPF'] + $lost['Set-Clipboard']) -eq 0) "120 ordinary copies with the browser in front: failed by WPF $($lost['WPF']), by Set-Clipboard $($lost['Set-Clipboard'])"
+# Honest copies never fail because Sentinel reads them. Without Sentinel none of 1,600 failed; with one of its readers too
+# early, up to 296 of 400 (run 53161046112).
+$lost = HonestCopies 60 @('WPF', 'Set-Clipboard')
+$more = HonestCopies 30 @('a text box', 'Firefox button', 'Firefox Ctrl+C')
+foreach ($k in $more.Keys) { $lost[$k] = $more[$k] }
+Check 'clipboard-honest-copies' (-not @($lost.Values | Where-Object { $_ -ne 0 }).Count) "210 ordinary copies with a browser in front, failed: $(($lost.Keys | ForEach-Object { "$_ $($lost[$_])" }) -join ', ')"
+Say "Edge in front: $(Front 'msedge')"
 Set-Clipboard -Value 'eggs, milk, bread'
 Start-Sleep 4
 $clip = Get-Clipboard -Raw

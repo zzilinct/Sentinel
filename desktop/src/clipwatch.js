@@ -323,9 +323,17 @@ function heldCommand() {
 async function tick() {
   if (looking) return;
   looking = true;
-  try { do { again = false; await look(); } while (again); } finally { looking = false; }
+  try {
+    do {
+      again = false;
+      const url = await look();
+      // Not waited for: the server can take its time, and a command copied meanwhile has to be seen.
+      if (url) checkLink(url);
+    } while (again);
+  } finally { looking = false; }
 }
 
+/** One look at the clipboard. Answers the single link on it, when links are to be checked. */
 async function look() {
   const links = opts.links();
   const shieldOn = opts.commands() && opts.browserOpen();
@@ -351,9 +359,10 @@ async function look() {
   if (held && Date.now() > held.until) held = null;
   if (wallets && await guardWallet(text)) return;
   if (shieldOn && await shield(text, browser)) return;
-  if (!links) return;
-  const url = linkIn(text);
-  if (!url) return;
+  return links ? linkIn(text) : null;
+}
+
+async function checkLink(url) {
   try {
     const { byUrl } = await opts.api('/api/v1/live/batch', { urls: [url], private: false, mode: 'fast' });
     const v = byUrl && byUrl[url];
