@@ -627,12 +627,14 @@ $rd = @(Start-Process (Join-Path $dl 'RustDesk.exe') -ArgumentList '-n', '900', 
 $uv = Start-Process $holder -ArgumentList "`"$js`"" -WindowStyle Hidden -PassThru
 [void](Until 60 { (Said 'UltraViewer started') -ge 1 })
 Start-Sleep 90
-Check 'session-quiet' ((Said 'RustDesk started') -ge 1 -and (Said 'UltraViewer started') -ge 1 -and (Said 'someone connected to (RustDesk|UltraViewer)') -eq 0) 'RustDesk and UltraViewer (stand-ins) only ran in the background: not asked about'
+Check 'session-quiet' ((Said 'RustDesk started') -ge 1 -and (Said 'UltraViewer started') -ge 1 -and (Said 'someone may have connected to (RustDesk|UltraViewer)') -eq 0) 'RustDesk and UltraViewer (stand-ins) only ran in the background: not asked about'
 [void](Press 'Not now')
 $rd += Start-Process (Join-Path $dl 'RustDesk.exe') -ArgumentList '-n', '900', '127.0.0.1' -WindowStyle Hidden -PassThru
 Set-Content (Join-Path $standin 'go') '1'
-Check 'session-program' (Until 75 { (Said 'someone connected to RustDesk') -ge 1 }) 'one more RustDesk program for a connection: the shield asks'
-Check 'session-connection' (Until 150 { (Said 'someone connected to UltraViewer') -ge 1 }) 'one more UltraViewer connection that stays: the shield asks'
+Check 'session-program' (Until 75 { (Said 'someone may have connected to RustDesk') -ge 1 }) 'one more RustDesk program for a connection: the shield asks'
+[void](Until 15 { $script:t = (Cdp 'guard.html' 'document.body.innerText').value; $script:t -match 'Someone may have connected to this computer through RustDesk' })
+Check 'session-words' ($t -match 'Someone may have connected to this computer through RustDesk') "the shield's window: $(([string]$t) -replace '\s+', ' ')"
+Check 'session-connection' (Until 150 { (Said 'someone may have connected to UltraViewer') -ge 1 }) 'one more UltraViewer connection that stays: the shield asks'
 [void](Press 'Not now')
 foreach ($p in @($rd) + $uv) { if ($p) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
 

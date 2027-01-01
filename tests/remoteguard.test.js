@@ -86,6 +86,15 @@ test('a connection in a program with no sign of its own: one more program, or on
   const more = { rustdesk: { programs: 3, links: 2 } };
   const one = start(); one(2, 0, { busy: both });
   assert.deepEqual([...Array(20).keys()].filter(() => one(0, 0, { busy: more }).length), [1], 'a program and a connection more are one question');
+  const away = start(); away(2, 1);
+  for (const links of [...Array(9).fill(0), ...Array(20).fill(1)]) assert.deepEqual(away(2, links), [], 'the network was away and came back');
+  assert.deepEqual([...Array(8).keys()].filter(() => away(2, 2).length), [5], 'and a further connection is still noticed after that');
+  // Opening the tool's own window adds a program too: said as a possibility. A sign of the tool's own is said as it is.
+  const said = rg.create(); said.update([...names, 'teamviewer']); said.flaggedPage(now);
+  for (const n of [2, 3]) said.update([...names, 'teamviewer'], { now, busy: rg.counts(tasks(n), '') });
+  assert.deepEqual(said.update([...names, 'teamviewer', 'teamviewer_desktop'], { now, busy: rg.counts(tasks(3), '') }).map((a) => [a.tool.id, a.maybe]).sort(), [['rustdesk', true], ['teamviewer', undefined]]);
+  assert.match(read('desktop/src/main.js'), /session: a\.maybe \? 'maybe' : '1'/);
+  assert.match(read('desktop/src/pages/guard-page.js'), /q\.get\('session'\) === 'maybe' \? `Someone may have connected to this computer/);
   for (let i = 0; i < 5; i++) assert.deepEqual(look(2, 2), []);
   assert.deepEqual(look(2, 2), [['ultraviewer', true, 'page']]);
   look = start();

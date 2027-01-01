@@ -133,7 +133,7 @@ function counts(tasks, connections) {
   return out;
 }
 // How many looks in a row (main.js, every 15 seconds) a number has to stay above what it was before: a further program is
-// there for the whole connection; a further TCP connection also comes with a check for updates, which is over sooner.
+// there for the whole connection (or is the tool's own window, opened by the person: hence `maybe` in what update answers); a further TCP connection also comes with a check for updates, which is over sooner.
 const STAYS = { programs: 2, links: 6 };
 const LOOKS_KEPT = 8;
 
@@ -160,7 +160,9 @@ function create() {
       const c = u[what];
       c.up = !starting && now[what] > Math.max(...c.was) ? c.up + 1 : 0;
       if (c.up >= STAYS[what]) said = true;
-      if (!c.up) c.was = [...c.was, now[what]].slice(-LOOKS_KEPT);
+      // No connection where there was one: the network is away. Its own connection coming back later is nothing new.
+      const away = what === 'links' && !now.links && c.was.some(Boolean);
+      if (!c.up && !away) c.was = [...c.was, now[what]].slice(-LOOKS_KEPT);
     }
     // The same connection is said once, whichever of the two it was noticed by: as it is now is the new usual.
     if (said) for (const what of Object.keys(STAYS)) u[what] = { was: [now[what]], up: 0 };
@@ -189,7 +191,7 @@ function create() {
       traced = { ...traces };
       return [...fresh.map((id) => [id, false]), ...connected.map((id) => [id, true])]
         .filter(([id]) => !trusted.includes(id))
-        .map(([id, session]) => ({ tool: byId[id], session, reason: reasonFor(byId[id], { flaggedAt, downloads, now, session }) }))
+        .map(([id, session]) => ({ tool: byId[id], session, ...(session && risen.has(id) ? { maybe: true } : {}), reason: reasonFor(byId[id], { flaggedAt, downloads, now, session }) }))
         .filter((a) => a.reason && askedAbout.add(a.tool.id));
     },
     /** Tools running now that the person has not said they use themselves (an `agent` only once there was a reason to ask). */

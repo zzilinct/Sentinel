@@ -136,8 +136,9 @@
     }
 
     function remote() {
-      const session = q.get('session') === '1';
-      const what = session ? `Someone connected to this computer through ${toolName}` : `${toolName} started`;
+      const session = ['1', 'maybe'].includes(q.get('session'));
+      const what = q.get('session') === 'maybe' ? `Someone may have connected to this computer through ${toolName}`
+        : session ? `Someone connected to this computer through ${toolName}` : `${toolName} started`;
       const why = q.get('reason') === 'download'
         ? `${what} soon after it was downloaded.`
         : q.get('reason') === 'after' ? `${what} a few minutes after you downloaded a program. That download may have brought it, under another name.`
