@@ -277,6 +277,16 @@ test('Quick Assist within an hour of the call check saying "Hang up" gets a ques
   assert.deepEqual(g.update(['quickassist'], { callAt: now - MIN, now }), [], 'opened again after the same answer');
   g.update([]);
   assert.equal(g.update(['quickassist'], { callAt: now, now }).length, 1, 'a new "Hang up"');
+
+  // A page flagged before the question is no second reason; one flagged after it is.
+  const p = rg.create();
+  const reasons = (at) => { p.update([]); return p.update(['quickassist'], { callAt: now - MIN, now: at }).map((a) => a.reason); };
+  p.update([]);
+  p.flaggedPage(now - 5 * MIN);
+  assert.deepEqual(reasons(now), ['call'], 'both hold: the words about the call');
+  assert.deepEqual(reasons(now + MIN), []);
+  p.flaggedPage(now + 2 * MIN);
+  assert.deepEqual(reasons(now + 3 * MIN), ['page']);
 });
 
 test('Quick Assist after a call: words that do not accuse a helper', () => {

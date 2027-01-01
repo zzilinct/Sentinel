@@ -145,7 +145,7 @@
           title: 'Did someone on the phone ask you to open this?',
           sub: toolName,
           lead: `<b>${toolName} lets another person see this computer, and control it if you let them.</b> If someone you know is helping you, that is fine. If a caller you do not know asked for it, end the connection.`,
-          note: 'Sentinel asks because the call check said to hang up in the last hour. Nothing has been stopped.',
+          note: 'Sentinel asks because, in the last hour, the call check told you to hang up. Nothing has been stopped.',
           color: 'orange',
           buttons: [trust(remote), { label: 'Not now', cancel: true, run: () => act('dismiss') }, end]
         });
@@ -227,7 +227,7 @@
       show({
         title: 'Did someone on the phone tell you to move money?',
         sub: 'A bank or payment site is open',
-        lead: '<b>The call check said to hang up in the last hour.</b> That is why Sentinel asks, once.',
+        lead: '<b>In the last hour, the call check told you to hang up.</b> That is why Sentinel asks, once.',
         note: 'Nothing has been stopped. Your answer stays on this computer.',
         color: 'orange',
         buttons: [

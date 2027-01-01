@@ -153,7 +153,8 @@ function create() {
   let prevNames = new Set();
   let traced = {};
   let flaggedAt = 0;
-  let askedCall = 0;              // the "Hang up" Quick Assist was asked about: once for each
+  // The "Hang up" Quick Assist was asked about, and when: once for each, and a page flagged before then is no new reason.
+  let asked = { call: 0, at: 0 };
   let usual = {};                 // tool id -> what the last looks counted, and for how long it has been more
   const askedAbout = new Set();   // tools that gave a reason to ask since Sentinel started
   /** Does this tool hold more than it did, for long enough? The first look only learns. */
@@ -196,9 +197,9 @@ function create() {
       traced = { ...traces };
       const alarms = [...fresh.map((id) => [id, false]), ...connected.map((id) => [id, true])]
         .filter(([id]) => !trusted.includes(id))
-        .map(([id, session]) => ({ tool: byId[id], session, ...(session && risen.has(id) ? { maybe: true } : {}), reason: reasonFor(byId[id], { flaggedAt, callAt: callAt === askedCall ? 0 : callAt, downloads, now, session }) }))
+        .map(([id, session]) => ({ tool: byId[id], session, ...(session && risen.has(id) ? { maybe: true } : {}), reason: reasonFor(byId[id], { flaggedAt: byId[id].builtIn && flaggedAt <= asked.at ? 0 : flaggedAt, callAt: callAt === asked.call ? 0 : callAt, downloads, now, session }) }))
         .filter((a) => a.reason && askedAbout.add(a.tool.id));
-      if (alarms.some((a) => a.reason === 'call')) askedCall = callAt;
+      if (alarms.some((a) => a.reason === 'call')) asked = { call: callAt, at: now };
       return alarms;
     },
     /** Tools running now that the person has not said they use themselves (an `agent` only once there was a reason to ask). */
