@@ -2196,6 +2196,7 @@ async function boot() {
         if (!ransom || !ransom.ended(item)) tellStopped(item);
       }
       else if (item.suspect && item.signedBy) notifyAboutFile(item.path, 'Sentinel: a new program is on a list of harmful files', `${item.name}\nIt is signed by ${item.signedBy}, so nothing was changed. Open Sentinel to quarantine it if you did not expect it.`, () => showWindow('/app/protection'));
+      else if (item.suspect && !/^startup entry/.test(item.how)) notifyAboutFile(item.path, 'Sentinel: a new file has warning signs', `${item.name}\n${item.plain || item.reason} Nothing was changed. Open Sentinel to quarantine it if you do not recognise it.`, () => showWindow('/app/protection'));
       else if (item.suspect) notify(item.badge === 'red' ? `Sentinel: a ${/^startup entry Task /.test(item.how) ? 'program in a scheduled task' : 'startup program'} is dangerous` : 'Sentinel: a startup program looks suspicious', `${item.name}\nNothing was changed. Open Sentinel to quarantine it if you do not recognise it.`, () => showWindow('/app/protection'));
       else notifyAboutFile(item.path, `Sentinel stopped ${item.label}`, `${item.name}\n${did || 'Flagged'}`, () => showWindow('/app/protection'));
       push('sentinel:defense-threat', item);

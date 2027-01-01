@@ -96,7 +96,7 @@ function inspect(buf, part, depth, left, visit) {
   const listing = part ? directory(part.tail, part.size - part.tail.length, left) : directory(buf, 0, left);
   const files = listing.entries.filter((e) => !e.name.endsWith('/') || e.size || e.compressed);
   const priority = (e) => /(?:vbaProject\.bin|AndroidManifest\.xml)$/i.test(e.name) ? 0
-    : /\.(?:exe|msi|scr|dll|lnk|ps1|vbs|bat|cmd|js|hta|jar|zip|pdf|docm|xlsm)$/i.test(e.name) ? 1 : 2;
+    : /\.(?:exe|msi|scr|dll|lnk|url|ps1|vbs|bat|cmd|js|hta|jar|zip|pdf|docm|xlsm)$/i.test(e.name) ? 1 : 2;
   files.sort((a, b) => priority(a) - priority(b));
   const coverage = { complete: listing.complete && !part, checked: 0, skipped: 0 };
   const seen = new Set();

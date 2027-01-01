@@ -229,3 +229,21 @@ test('a Windows script that saves something from the web and starts it is marked
   assert.equal(badge('d.vbs', `Set h = ${ask}\nSet s = ${save}\nw.Run f`), 'orange');
   assert.equal(badge('d.vbs', `Set h = ${ask}\nSet s = ${save}`), null, 'a download that starts nothing');
 });
+
+test('an internet shortcut: web addresses and this computer are silent, a program on another computer is told', () => {
+  const look = (to, { bytes, name = 'Open.url' } = {}) => {
+    const text = `[InternetShortcut]\r\nURL=${to}\r\nIconIndex=0\r\n`;
+    const r = scanFile(bytes ? bytes(text) : Buffer.from(text), name, { lookupHash: () => null });
+    return [summarize(r, null).badge, r.checks.find((c) => c.id === 'F13').status];
+  };
+  const up = (...p) => ['file:', '', ...p].join('/');
+  const back = (...p) => ['', '', ...p].join('\\');
+  for (const to of ['https://example.com/', 'https://example.com/setup.exe', 'steam://rungameid/10', 'mailto:a@example.com', up('', 'C:', 'Tools', 'calc.exe'), up('localhost', 'C:', 'calc.exe'),
+    up('files.example.com', 'holiday'), up('files.example.com', 'holiday', 'list.txt')]) assert.deepEqual(look(to), [null, 'pass'], to);
+  for (const to of [up('files.example.com', 'a', 'tool.exe'), up('', '', 'files.example.com', 'a', 'tool.exe'), back('files.example.com', 'a', 'tool.exe'), back('files.example.com@80', 'a', 'tool.js'),
+    up('203.0.113.7', 'a', 'my%20tool%2Eexe'), up('files.example.com', 'a', 'b#c.exe'), up('files.example.com', 'a', 'tool.exe?x'), back('?', 'UNC', 'files.example.com', 'a', 'tool.exe')]) assert.deepEqual(look(to), ['orange', 'fail'], to);
+  assert.deepEqual(look(up('files.example.com', 'a', 'tool.exe'), { bytes: (t) => Buffer.from(`\ufeff${t}`, 'utf16le') }), ['orange', 'fail'], 'saved as UTF-16');
+  // An office's own shortcut to a program on its file server: a word in the log, no more.
+  for (const to of [up('fileserver', 'apps', 'planner.exe'), back('192.168.1.20', 'apps', 'planner.exe'), up('nas.local', 'apps', 'planner.exe')]) assert.deepEqual(look(to), ['yellow', 'warn'], to);
+  assert.deepEqual(look(up('files.example.com', 'a', 'tool.exe'), { name: 'notes.txt' }), [null, 'skip'], 'only a shortcut is opened as one');
+});

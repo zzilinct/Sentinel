@@ -257,6 +257,8 @@ const SENTENCES = {
     /is not seen$/, 'The name of this file is written so that you do not see that it is a program.'],
   F13: ['disguised-file', 'This shortcut runs a hidden command.',
     /sent as a download/, 'This is a shortcut file, which is an odd thing to download.',
+    /in your own network/, 'This shortcut opens a program that is on another computer in your network.',
+    /from another computer/, 'This shortcut looks like a link, but it starts a program from a computer you may not know.',
     /^Disk images/, 'Disk images skip some of the safety warnings Windows normally shows.'],
   F04: ['program', 'This is a program, so only run it if you trust who made it.'],
   F06: ['hiding', 'Most of this program is packed or scrambled, so its real code is hidden.'],

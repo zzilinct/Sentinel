@@ -79,6 +79,7 @@ let cleanCount = 0;              // files scanned and found clean since start
 // and the person who set it up. Sentinel never changes it on its own, whatever it found: it says what it found and
 // the person chooses (act). Only a choice the person made sets `chosen` on a response.
 const LEFT_ALONE = { did: 'left as it was', detail: 'Sentinel never changes what starts with Windows on its own. Quarantine it from Sentinel if you do not recognise it.' };
+const NOT_MOVED = { did: 'left as it was', detail: 'Warning signs, no proof; nothing was changed. Quarantine it from Sentinel if you do not recognise it.' };
 
 function run(cmd, args, timeout = 15000) {
   return new Promise((resolve) => execFile(cmd, args, { timeout, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => resolve(err ? '' : String(stdout))));
@@ -405,8 +406,9 @@ async function inspectFile(full, how, run, about) {
   const publisher = worst.listOnly && PROGRAM.test(name) && !startupEntry ? await signer(full) : null;
   if (run !== generation || !unchanged(full, stat)) return stale();
   if (publisher) item.signedBy = publisher;
-  if (publisher || startupEntry || (!PROGRAM.test(name) && !evidence)) {
-    const actions = [publisher ? { did: 'left as it was', detail: `Signed by ${publisher}, and only a list names it. Quarantine it from Sentinel if you did not expect it.` } : LEFT_ALONE];
+  // A link to a program is not the program: offices put such shortcuts on people's desktops, so it is told, not moved.
+  if (publisher || startupEntry || ((!PROGRAM.test(name) || /\.url$/i.test(name)) && !evidence)) {
+    const actions = [publisher ? { did: 'left as it was', detail: `Signed by ${publisher}, and only a list names it. Quarantine it from Sentinel if you did not expect it.` } : startupEntry ? LEFT_ALONE : NOT_MOVED];
     // A doubt about what a scheduled task runs is only written down (`quiet`): updaters and hardware tools live there.
     // An entry that was already there before Sentinel looked is no news: a doubt about it goes in the log, and all such
     // doubts of one look are told together, once (checkPersistence). Proof is told at once, whenever it is found.

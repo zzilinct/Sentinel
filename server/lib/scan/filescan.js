@@ -139,6 +139,28 @@ function scriptText(ext, text) {
   return text;
 }
 
+/**
+ * The other computer an internet shortcut (.url) opens a program from: { host, near } (near: a name or address that only
+ * exists inside one's own network), or null. Read from the text alone; nothing is asked of that computer. Web addresses
+ * and plain folders are not meant: the browser, or Explorer, opens those and runs nothing.
+ */
+function programElsewhere(text) {
+  const runs = (p) => { const x = /\.([a-z0-9]+)[.\s]*$/i.exec(p); return Boolean(x) && (x[1].toLowerCase() === 'url' || L.EXECUTABLE_EXT.has(x[1].toLowerCase())); };
+  for (const m of text.matchAll(/^[ \t]*(?:base)?url[ \t]*=(.*)$/gim)) {
+    let to = m[1].trim().replace(/^"|"$/g, '');
+    try { to = decodeURIComponent(to); } catch { /* as it stands */ }
+    to = to.replace(/\\/g, '/').replace(/^(?:url:)?(?:file:)?/i, '').replace(/^\/\/[?.]\/(?:unc\/)?/i, (x) => (/unc/i.test(x) ? '//' : ''));
+    const at = /^\/{2,}([^/]+)\/(.+)$/.exec(to);
+    if (!at || /^[a-z][:|]$/i.test(at[1]) || !(runs(at[2]) || runs(at[2].replace(/[?#].*$/, '')))) continue;
+    const host = at[1].split('@')[0].toLowerCase();
+    if (/^(localhost|127\.[\d.]+|\[::1\])$/.test(host)) continue;
+    const near = at[1].includes('@') ? false : /^(?!0x)(?=.*[a-z])[\w-]+$/.test(host) || /\.(local|lan|home|internal|home\.arpa)$/.test(host)
+      || /^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)[\d.]+$/.test(host);
+    return { host: host.slice(0, 100), near };
+  }
+  return null;
+}
+
 /** `part` ({ size, tail }): buf is only the start of a bigger file, and tail its end (see scanPath). No hash then. */
 function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash = lookupHash, part = null,
   depth = 0, budget = archive.budget() } = {}) {
@@ -364,6 +386,11 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
     add('F13', 'malware', 'Not a shortcut that launches commands', /powershell|cmd\.exe|mshta|wscript|rundll32/i.test(buf.toString('utf16le') + latin)
       ? fail(50, 'Shortcut file that launches a command interpreter')
       : warn(16, 'Shortcut file sent as a download'));
+  } else if (ext === 'url') {
+    const to = programElsewhere(text);
+    add('F13', 'malware', 'Not a shortcut to a program on another computer', !to ? pass('Opens no program on another computer')
+      : to.near ? warn(36, `Shortcut to a program on another computer in your own network (${to.host})`)
+      : fail(65, `Shortcut that starts a program from another computer (${to.host})`));
   } else if (type === 'iso') {
     add('F13', 'malware', 'Not a disk image used to bypass security warnings', warn(20, 'Disk images skip Windows "downloaded from the internet" protections'));
   } else {

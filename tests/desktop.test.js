@@ -515,6 +515,26 @@ test('defense: the ledger never holds the same line twice, and duplicates alread
   }
 });
 
+// Written to disk only on the test machine.
+test('defense: a shortcut to a program on another computer is told and left where it is', { skip: !process.env.CI }, async () => {
+  const box = sandbox();
+  try {
+    defense._test.setSigner(async () => null);
+    const link = box.file('Planner.url', ['[InternetShortcut]', `URL=${['file:', '', 'files.example.com', 'apps', 'planner.exe'].join('/')}`, ''].join('\r\n'));
+    const item = await defense.inspect(link, 'arrived');
+    assert.equal(item.badge, 'orange');
+    assert.ok(fs.existsSync(link), 'not moved');
+    assert.equal(box.threats.length, 1);
+    assert.equal(box.threats[0].suspect, true);
+    const web = box.file('News.url', '[InternetShortcut]\r\nURL=https://example.com/\r\n');
+    assert.equal((await defense.inspect(web, 'arrived')).badge, null);
+    assert.equal(box.threats.length, 1, 'an ordinary one is silent');
+  } finally {
+    defense._test.setSigner(null);
+    fs.rmSync(box.dir, { recursive: true, force: true });
+  }
+});
+
 test('defense: a file that appears in the Startup folder is a startup entry, never quarantined on its own', async () => {
   const box = sandbox();
   const { APPDATA: appdata, ProgramData: programs } = process.env;
