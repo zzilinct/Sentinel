@@ -40,6 +40,7 @@ function send(channel, payload) {
 function ensure() {
   if (win && !win.isDestroyed()) return win;
   ready = false;
+  const from = Date.now();
   win = new BrowserWindow({
     show: false,
     // A tool window: never a taskbar button, never in Alt+Tab. Without this the overlay showed up in the taskbar
@@ -70,6 +71,7 @@ function ensure() {
       backgroundThrottling: false
     }
   });
+  trace(`O ${from} made in ${Date.now() - from}`);
   // Every click and key goes through to the browser. Never with `forward`: that is a mouse hook on this process's thread, and
   // the whole computer's mouse waits for it whenever this process is busy. Where the pointer is, the reader says (pointer).
   win.setIgnoreMouseEvents(true);
@@ -96,6 +98,18 @@ function ensure() {
   }
   win.loadFile(path.join(__dirname, 'pages', 'overlay.html'), { query: { theme: look.mode, accent: look.accent, ...(traced ? { trace: '1' } : {}) } });
   return win;
+}
+
+/**
+ * Live scanning started (or stopped): the window is made a little later, hidden, while nothing waits for it. Made when the
+ * first browser came to the front, it usually took 0.1 s, but on a computer busy starting that browser up to 5.9 s, with
+ * the gold line and every mark waiting for it (run 53168788735). Never made while live scanning is off.
+ */
+let soonTimer = null;
+function soon(on) {
+  if (!on) { clearTimeout(soonTimer); soonTimer = null; return; }
+  if (soonTimer || dryRun || (win && !win.isDestroyed())) return;
+  soonTimer = setTimeout(() => { soonTimer = null; ensure(); }, 10000);
 }
 
 function placeOver(rect) {
@@ -331,4 +345,4 @@ function destroy() {
   win = null;
 }
 
-module.exports = { titleWidth, init, handle, revive, setWindow, isFullscreen, sweep, setVerdict, setPage, setPaused, setPay, setLook, setMarks, setMarksLevel, shift, wheel, pixels, grab, pointer, keyboard, destroy, setKeyHint: (words) => { keyHint = words; }, setDryRun: (logger) => { dryRun = logger || null; } };
+module.exports = { titleWidth, init, soon, handle, revive, setWindow, isFullscreen, sweep, setVerdict, setPage, setPaused, setPay, setLook, setMarks, setMarksLevel, shift, wheel, pixels, grab, pointer, keyboard, destroy, setKeyHint: (words) => { keyHint = words; }, setDryRun: (logger) => { dryRun = logger || null; } };

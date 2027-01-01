@@ -18,6 +18,7 @@ using System; using System.Runtime.InteropServices;
 public static class K {
   [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int cmd);
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SendMessageTimeout(IntPtr h, uint msg, UIntPtr w, string l, uint flags, uint timeout, out UIntPtr result);
@@ -91,12 +92,19 @@ Start-Sleep 20
 # Pro for this test desktop's account (inbox and download protection are Pro features), then a fresh start so
 # download protection sees the plan.
 Say (node (Join-Path $PSScriptRoot 'e2e-pro.js') "$data\sentinel.db")
-Stop-Process -Name Sentinel -Force -ErrorAction SilentlyContinue; Start-Sleep 3
+Stop-Process -Name Sentinel -Force -ErrorAction SilentlyContinue; Start-Sleep 3; $again = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds()
 Start-Process $exe -ArgumentList '--hidden'
 $up = $false
 for ($i = 0; $i -lt 90 -and -not $up; $i++) { Start-Sleep 2; try { $up = (Invoke-WebRequest 'http://127.0.0.1:47821/api/v1/auth/config' -UseBasicParsing -TimeoutSec 3).StatusCode -eq 200 } catch {} }
 Say "scanner up again: $up"
+# The overlay's window is made about now, before any browser (overlay.js soon): nothing of it may be seen, and nothing loses the focus to it.
+$front = [K]::GetForegroundWindow()
 Start-Sleep 15
+$overlaySeen = @(Get-Process Sentinel | Where-Object { $_.MainWindowHandle -ne 0 }).Count
+$overlayFailed = $overlaySeen -gt 0 -or $front -ne [K]::GetForegroundWindow()
+$made = @(Get-Content "$Out\frames.txt" -ErrorAction SilentlyContinue | Where-Object { $_ -match '^O (\d+) ' -and [long]$Matches[1] -ge $again }) | Select-Object -Last 1
+Say "the overlay's window before any browser: $(if ($made) { $made } else { 'NOT made' }); windows of Sentinel's to be seen: $overlaySeen; the window in front is $(if ($front -eq [K]::GetForegroundWindow()) { 'the same' } else { 'ANOTHER' })"
+if (-not $made) { $overlayFailed = $true }
 if ($Mode -in 'glue', 'open', 'tab', 'old', 'edge', 'hold') {
   . (Join-Path $PSScriptRoot 'live-glue.ps1')
   if ($glueFailed) { Say 'FAILED: the marks are not glued to their links (see the FAIL lines)'; exit 1 }
@@ -188,6 +196,7 @@ function Search($url, $name, $menuAt) {
   # A menu the page itself opens (DuckDuckGo's, like Google's apps grid): marks under it go away while it is open.
   if ($menuAt) { [K]::Tap(0x24); Start-Sleep 3; [K]::Click($menuAt[0], $menuAt[1]); Start-Sleep 2; Shot "$name-page-menu"; [K]::Tap(0x1B); Start-Sleep 2; Shot "$name-page-menu-closed" }
 }
+$n0 = RoleCpu; Start-Sleep 30; $n1 = RoleCpu; Say "before any browser, 30 s: $((CpuLine $n0 $n1 30).text)"
 Search 'https://duckduckgo.com/?q=paypal+login+help' 'ddg' @(978, 119)
 Search 'https://www.bing.com/search?q=cheap+airpods+pro+outlet' 'bing'
 Search 'https://www.google.com/search?q=paypal+login+help&hl=en' 'google' @(871, 131)
@@ -451,6 +460,7 @@ if ([version]$now -ne [version]$built) { Say "FAILED: updated itself from $built
 if ($regFailed) { Say 'FAILED: Run keys are still polled, or a new entry was not heard'; exit 1 }
 if ($marksOff.Count) { Say "FAILED: marks off their results at rest: $($marksOff -join ', ')"; exit 1 }
 if ($hoverFailed) { Say 'FAILED: resting on a flagged mark did not show its reasonLine() in the tip'; exit 1 }
+if ($overlayFailed) { Say 'FAILED: the overlay''s window was not made before the first browser, was seen, or took the focus'; exit 1 }
 if ($idleFailed) { Say "FAILED: Sentinel at rest, the import over, costs more than the idle limit: $($idle.text)"; exit 1 }
 if ($wakeFailed) { Say "FAILED: $wake"; exit 1 }
 if ($jumpFailed) { Say "FAILED: $jump"; exit 1 }
