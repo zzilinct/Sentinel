@@ -55,6 +55,11 @@ box is; whatever the strip takes in then is, as above, only compared in memory a
 `desktop/src/watch.js`). When a results page or an inbox has just stopped moving, the browser is also asked what is at
 the middle of the page, only so that it says its links' new places sooner: the answer is not used, kept or sent.
 
+Check my texts (off until turned on): while Phone Link is in front with its Messages tab open, the received texts on
+screen are read and judged on the computer (`server/lib/scan/texts.js`). Of a text, only the web addresses in it go to the
+link check, also those written without `https://`. They are not opened, kept in the history or counted as live-scanning
+time (`desktop/src/chatwatch.js`).
+
 Never sent from the Windows app: page contents, what you type, chat messages, texts, emails, screenshots, file
 contents, clipboard text, your history, the addresses you visit (outside delicate scanning's site name), crash
 reports or analytics. There are none of the last two. The app never opens a suspicious page from your computer
