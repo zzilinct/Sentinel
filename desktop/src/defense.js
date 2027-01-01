@@ -365,7 +365,11 @@ async function inspectFile(full, how, run, about) {
     seen.set(full, { key, until: Date.now() + SAFETY_EVERY_MS });
   } else if (!about.quiet) sweptAt.delete(full);
   const item = { path: full, name, size: stat.size, sha256, how, at: Date.now(), badge: worst.badge, label: worst.label, threat: worst.threat, reason: worst.reason, plain: worst.plain, looked: worst.looked, ...(about.already ? { already: true } : {}) };
-  if (!worst.badge) { if (worst.looked === 'all') cleanCount++; return item; }
+  if (!worst.badge) {
+    if (worst.looked === 'all') cleanCount++;
+    if (worst.note) record({ kind: 'noted', ...item, label: 'Shortcut into your own network', reason: worst.note, actions: [{ did: 'noted', detail: 'No warning; nothing was touched' }] });
+    return item;
+  }
 
   // What the on-device scan finds in a file is a guess from its contents. A guess is
   // never enough to act against a program whose publisher Windows can vouch for: Discord's

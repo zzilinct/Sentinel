@@ -430,7 +430,9 @@ function summarize(report, known, { failure = null, offline = false, noList = fa
     label = 'Empty file';
     reason = 'There is nothing in this file to check.';
   } else if (systemOff) reason = WINDOWS_OFF;
-  return { virus: out.virus, malware: out.malware, badge: worst ? out[worst].badge : null, label, reason, looked, ...(worst ? { plain } : {}), ...(systemOff ? { windowsOff: true } : {}) };
+  // Worth a line in the log and no mark: an office's own shortcut to a program on its server (filescan F13).
+  const note = !worst && report && (report.checks.find((c) => c.id === 'F13' && /in your own network/.test(c.detail)) || {}).detail;
+  return { ...(note ? { note } : {}), virus: out.virus, malware: out.malware, badge: worst ? out[worst].badge : null, label, reason, looked, ...(worst ? { plain } : {}), ...(systemOff ? { windowsOff: true } : {}) };
 }
 
 /** Move a file, also across drives: a rename cannot leave its drive (EXDEV), so the file is copied and then removed. */

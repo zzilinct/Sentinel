@@ -529,6 +529,17 @@ test('defense: a shortcut to a program on another computer is told and left wher
     const web = box.file('News.url', '[InternetShortcut]\r\nURL=https://example.com/\r\n');
     assert.equal((await defense.inspect(web, 'arrived')).badge, null);
     assert.equal(box.threats.length, 1, 'an ordinary one is silent');
+    // An office's own: a line in the log, no mark, and no notification from either guard.
+    const office = box.file('Office.url', ['[InternetShortcut]', `URL=${['file:', '', 'fileserver', 'apps', 'planner.exe'].join('/')}`, ''].join('\r\n'));
+    assert.equal((await defense.inspect(office, 'arrived')).badge, null);
+    assert.equal(box.threats.length, 1);
+    assert.deepEqual(defense.ledger().filter((e) => e.name === 'Office.url').map((e) => [e.kind, e.label]), [['noted', 'Shortcut into your own network']]);
+    const downloads = require('../desktop/src/downloads.js');
+    const told = []; const lines = [];
+    downloads._test.configure({ api: async () => ({ known: false }), embedded: true, systemScan: async () => 'clear', onThreat: (x) => told.push(x), log: (x) => lines.push(x) });
+    await downloads._test.scan(office, fs.statSync(office));
+    assert.deepEqual(told, []);
+    assert.ok(lines.some((l) => /Office\.url.*No threats found.*in your own network/.test(l) && !/fileserver/.test(l)), lines.join('\n'));
   } finally {
     defense._test.setSigner(null);
     fs.rmSync(box.dir, { recursive: true, force: true });

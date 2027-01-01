@@ -244,7 +244,9 @@ test('an internet shortcut: web addresses and this computer are silent, a progra
     up('203.0.113.7', 'a', 'my%20tool%2Eexe'), up('files.example.com', 'a', 'b#c.exe'), up('files.example.com', 'a', 'tool.exe?x'), back('?', 'UNC', 'files.example.com', 'a', 'tool.exe')]) assert.deepEqual(look(to), ['orange', 'fail'], to);
   assert.deepEqual(look(up('files.example.com', 'a', 'tool.exe'), { bytes: (t) => Buffer.from(`\ufeff${t}`, 'utf16le') }), ['orange', 'fail'], 'saved as UTF-16');
   // An office's own shortcut to a program on its file server: a word in the log, no more.
-  for (const to of [up('fileserver', 'apps', 'planner.exe'), back('192.168.1.20', 'apps', 'planner.exe'), up('nas.local', 'apps', 'planner.exe')]) assert.deepEqual(look(to), ['yellow', 'warn'], to);
+  for (const to of [up('fileserver', 'apps', 'planner.exe'), back('192.168.1.20', 'apps', 'planner.exe'), up('nas.local', 'apps', 'planner.exe')]) assert.deepEqual(look(to), [null, 'warn'], to);
+  const near = scanFile(Buffer.from(`[InternetShortcut]\r\nURL=${up('fileserver', 'apps', 'planner.exe')}\r\n`), 'Open.url', { lookupHash: () => null });
+  assert.doesNotMatch(near.checks.find((c) => c.id === 'F13').detail, /fileserver/, 'its name goes into no log');
   assert.deepEqual(look(up('files.example.com', 'a', 'tool.exe'), { name: 'notes.txt' }), [null, 'skip'], 'only a shortcut is opened as one');
 });
 
@@ -253,6 +255,15 @@ test('speaking of keystrokes is not recording them', () => {
   assert.equal(f07('Press the keystroke for this menu').status, 'pass');
   assert.equal(f07(j('Protects you from key', 'loggers')).status, 'pass');
   assert.equal(f07(j('key', 'log'), '[BACKSPACE]').status, 'fail');
+  // The same as a .NET program keeps it, from an even and from an odd place, and in the end of a big file.
+  const wide = (s) => Buffer.from(s, 'utf16le').toString('latin1');
+  for (const pad of ['', '.']) {
+    assert.equal(f07(j('key', 'log') + pad, wide('[BACKSPACE]')).status, 'fail', `UTF-16${pad && ', one byte on'}`);
+    assert.equal(f07(j('key', 'log') + pad, wide('Press the key')).status, 'pass');
+  }
+  const head = Buffer.from(['MZ inert', j('GetAsync', 'KeyState'), j('key', 'log')].join('\0'), 'latin1');
+  const big = scanFile(head, 'inert-fixture.exe', { lookupHash: () => null, part: { size: MAX_FILE_BYTES + 1, tail: Buffer.from('[BACKSPACE]', 'utf16le') } });
+  assert.equal(big.checks.find((c) => c.id === 'F07').status, 'fail');
 });
 
 test('the measurement on real files fails when a check crashes, and only then', (t) => {

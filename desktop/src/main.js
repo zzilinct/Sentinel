@@ -722,7 +722,7 @@ function remoteSeen(names, busy) {
   pause.sign('remote');
   const a = alarms[0];
   // The program's name and why, never a page or a file name.
-  appLog(`tech-support scam shield: ${a.session ? `someone connected to ${a.tool.name}` : `${a.tool.name} started`} ${a.reason === 'page' ? 'soon after a flagged page' : 'soon after it was downloaded'}`);
+  appLog(`tech-support scam shield: ${a.session ? `someone ${a.maybe ? 'may have connected' : 'connected'} to ${a.tool.name}` : `${a.tool.name} started`} ${a.reason === 'page' ? 'soon after a flagged page' : 'soon after it was downloaded'}`);
   askAboutRemote(a, Date.now());
 }
 async function askAboutRemote(a, since) {
@@ -732,7 +732,7 @@ async function askAboutRemote(a, since) {
     return;
   }
   if (!remote.running(trustedRemote()).some((t) => t.id === a.tool.id)) return;   // closed in the meantime
-  showGuard('remote', { tool: a.tool.id, toolName: a.tool.name, reason: a.reason, ...(a.session ? { session: '1' } : {}) });
+  showGuard('remote', { tool: a.tool.id, toolName: a.tool.name, reason: a.reason, ...(a.session ? { session: a.maybe ? 'maybe' : '1' } : {}) });
 }
 
 /** A bank or payment site in front while a remote-control program runs: say so, once per site in half an hour. */
