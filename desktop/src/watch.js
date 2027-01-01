@@ -1705,7 +1705,9 @@ while ($true) {
     # The first one was often a header link (DuckDuckGo's logo) in a bar that hides and comes back while scrolling, so the
     # anchor moved by itself and threw every mark off.
     $near = @{}
-    foreach ($l in $off) { $b = $l.GetCachedPropertyValue($A::BoundingRectangleProperty); if (Next $b $b.X) { $near[[int]$b.X] = $true } }
+    # Asked only for the left edges in view, and for each until one link is found: every call costs here.
+    foreach ($c in $cand) { $near[$c.x] = $false }
+    foreach ($l in $off) { $b = $l.GetCachedPropertyValue($A::BoundingRectangleProperty); if ($near[[int]$b.X] -eq $false -and (Next $b $b.X)) { $near[[int]$b.X] = $true } }
     $column = @(Column $cand $near)
     $mid = $column | Sort-Object { [Math]::Abs($_.y - $midY) } | Select-Object -First 1
     if ($mid) { $firstEl = $mid.el; $fx = $mid.x; $fy = $mid.y; $fn = $mid.n }
