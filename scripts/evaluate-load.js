@@ -39,7 +39,7 @@ if (process.argv[2] === '--busy') {
 
 /** Out of Windows' file cache: opened once without it, which drops what it holds of the file. */
 function cold(file) {
-  execFileSync('powershell.exe', ['-NoProfile', '-Command', `$f = New-Object IO.FileStream('${file}', 'Open', 'Read', 'None', 4096, [IO.FileOptions]0x20000000); $f.Close()`]);
+  execFileSync('powershell.exe', ['-NoProfile', '-Command', `$ErrorActionPreference = 'Stop'; $f = New-Object IO.FileStream('${file}', [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::None, 4096, [IO.FileOptions]0x20000000); $f.Close()`]);
 }
 function readAll(file) {
   const at = Date.now();

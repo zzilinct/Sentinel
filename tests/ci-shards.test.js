@@ -36,7 +36,7 @@ test('no part takes more than 30 minutes by the measured times, and they are eve
 });
 
 // Jobs that do not run on a release: asked for by name only, or another task of the same workflow.
-const NOT_THEN = { 'desktop-e2e': ['quit-build', 'quit-loop'], evaluate: ['freeze'], 'fp-sample': ['sample'] };
+const NOT_THEN = { 'desktop-e2e': ['quit-build', 'quit-loop'], evaluate: ['freeze', 'large'], 'fp-sample': ['sample'] };
 const RELEASE = ['verify-web', 'test', 'desktop-e2e', 'live-e2e', 'checkup-e2e', 'update-e2e', 'evaluate', 'fp-sample'];
 
 test('a release starts at most 20 jobs at once', () => {

@@ -10,9 +10,9 @@ on:
         type: boolean
         default: false
       large:
-        description: 'Only the large files: a fresh sample against the released checks, and the load on a slow computer'
-        type: boolean
-        default: false
+        description: 'Only the large files: all (a fresh sample against the released checks, and the load on a slow computer) or load'
+        type: string
+        default: ''
   push:
     branches: ['work/e2e**']
     paths: ['server/lib/scan/**', 'desktop/src/downloads.js', 'scripts/evaluate*', '.github/workflows/evaluate.yml']
@@ -163,14 +163,14 @@ jobs:
         shell: cmd
         run: start "" /b /wait /affinity 1 node scripts/evaluate-load.js ../before "%RUNNER_TEMP%\load" > load.txt 2>&1 & type load.txt & rmdir /s /q "%RUNNER_TEMP%\load" & exit /b 0
       - name: The same installed files, released checks and these
-        if: always()
+        if: always() && inputs.large != 'load'
         shell: bash
         run: |
           WHERE=(--max 12000 'C:/Windows/System32' 'C:/Program Files' 'C:/Program Files (x86)' "$LOCALAPPDATA/Programs")
           node ../before/scripts/evaluate-files.js "${WHERE[@]}" | tee general-before.txt
           node scripts/evaluate-files.js "${WHERE[@]}" | tee general-after.txt
       - name: Fresh large files
-        if: always()
+        if: always() && inputs.large != 'load'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
