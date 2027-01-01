@@ -49,6 +49,14 @@ test('words that match nothing get the Check page\'s own answer; a clean link or
   assert.doesNotMatch(judge(`The menu is at ${url}`, [], {}, 'the scanner could not be reached').detail, /threat list/);
   assert.equal(judge(`The menu is at ${url}`).title, 'Checking...');
   for (const alone of [judge(url, [], ok), judge('', [url], ok)]) assert.deepEqual([alone.level, alone.title, alone.advice], ['safe', 'Nothing dangerous found', null]);
+  // A link that could not be checked, by itself or as a QR code: said so, in the Check page's words.
+  assert.ok(page.includes("'could not be checked just now'"));
+  for (const r of [judge(url, [], {}, 'the scanner could not be reached'), judge('', [url], {}, 'the scanner could not be reached'), judge(url, [], { [url]: { ok: false } })]) {
+    assert.deepEqual([r.level, r.title], ['info', 'This link could not be checked just now']);
+    assert.doesNotMatch(JSON.stringify(r), /Nothing dangerous|nothing wrong/);
+  }
+  assert.equal(judge(url, ['https://example.org/'], ok, null).title, 'Checking...');
+  assert.equal(judge(url, ['https://example.org/'], { ...ok, 'https://example.org/': { ok: false } }).title, 'Not every link could be checked just now');
   // No green on the card for it.
   assert.match(require('fs').readFileSync(require.resolve('../desktop/src/pages/snip-page.js'), 'utf8'), /info: '#8a857b'/);
 });

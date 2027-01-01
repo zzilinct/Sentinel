@@ -131,6 +131,10 @@ function judge(text, codes = [], verdicts = {}, why = null) {
     const listed = links.length && links.every((u) => verdicts[u] && verdicts[u].ok) ? ', and its links are on no threat list' : '';
     return { level: 'info', title: 'Sentinel cannot tell from this text', detail: `It matches no scam Sentinel knows${listed}. That does not mean it is safe: in our test, most real scam texts matched none either.`, advice: ASK_FIRST, findings, links, pending };
   }
+  // A link nobody looked at is no clean link. The words are the Check page's for one.
+  if (!pending && links.some((u) => !(verdicts[u] && verdicts[u].ok))) {
+    return { level: 'info', title: links.length === 1 ? 'This link could not be checked just now' : 'Not every link could be checked just now', detail: 'So Sentinel cannot say whether it is dangerous. Try again in a moment.', advice: 'Until then, do not open it unless you know who it is from.', findings, links, pending };
+  }
   return {
     level: 'safe', title: pending ? 'Checking...' : 'Nothing dangerous found',
     detail: pending ? 'Sentinel is checking the links it found.' : 'Sentinel found no sign of a scam here. If something asks for money, a code or your password, check with the person or company another way first.',
