@@ -8,7 +8,7 @@
   // The same checks as the website's /call and /number pages (callcheck.js, numbercheck.js), inside the app, so the
   // sidebar stays. Those pages stay open to anyone with no account; the server sends someone signed out there.
   function callView(el) {
-    el.innerHTML = `${title('Is this call a scam?', 'On the phone right now? Tick what you hear. Nothing you tick leaves this window. Not on a call, but a number you do not know called or texted? <a href="/app/number">Check the number</a>.')}
+    el.innerHTML = `${title('Is this call a scam?', 'On the phone right now? Tick what they want. Nothing you tick leaves this window. Not on a call, but a number you do not know called or texted? <a href="/app/number">Check the number</a>.')}
       <form class="call" data-call></form>`;
     window.SentinelCall.mount($('[data-call]', el), '/app/recover');
   }
