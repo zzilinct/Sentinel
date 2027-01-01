@@ -9,7 +9,8 @@
  * flagged, a chat warning, or the call check answering "Hang up". Only the kind of sign and its time are kept, in memory.
  *
  * At a bank or a payment site, where a visit is mostly an ordinary one, only the last of them counts: the call check said
- * "Hang up" and nothing came after it. Then the window asks whether someone on the phone said to move money (`askBank`).
+ * "Hang up" in the last hour, whatever came after it. Then the window asks whether someone on the phone said to move
+ * money (`askBank`).
  */
 const HOUR = 60 * 60 * 1000;
 const SIGNS = ['remote', 'page', 'chat', 'call'];
@@ -18,13 +19,6 @@ function create() {
   const signs = new Map();
   const shown = new Set();
   const banks = new Map();   // site -> when the bank question was asked there
-  /** The latest sign in the last hour, or null. */
-  const latestSign = (at) => {
-    let sign = null;
-    let latest = -Infinity;
-    for (const [kind, t] of signs) if (at - t < HOUR && t > latest) { sign = kind; latest = t; }
-    return sign;
-  };
   return {
     /** Something scam-shaped happened: 'remote', 'page', 'chat' or 'call'. */
     sign(kind, at = Date.now()) { if (SIGNS.includes(kind)) signs.set(kind, at); },
@@ -33,7 +27,9 @@ function create() {
      * whether the pause was already shown here. Show it when sign && !again; that counts as shown.
      */
     ask(site, { at = Date.now(), remoteNow = false } = {}) {
-      const sign = remoteNow ? 'remote' : latestSign(at);
+      let sign = remoteNow ? 'remote' : null;
+      let latest = -Infinity;
+      if (!sign) for (const [kind, t] of signs) if (at - t < HOUR && t > latest) { sign = kind; latest = t; }
       const key = String(site || '');
       const again = shown.has(key);
       if (sign && !again) {
@@ -44,7 +40,7 @@ function create() {
     },
     /** A bank or payment site in front: is the question to be asked here? Once per site an hour; true counts as asked. */
     askBank(site, at = Date.now()) {
-      if (latestSign(at) !== 'call' || at - banks.get(site) < HOUR) return false;
+      if (!(at - signs.get('call') < HOUR) || at - banks.get(site) < HOUR) return false;
       banks.set(site, at);
       return true;
     },

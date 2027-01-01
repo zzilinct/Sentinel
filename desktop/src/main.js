@@ -717,9 +717,8 @@ function remoteSeen(names, busy) {
   if (tracing && !traceTimer) traceTimer = setInterval(remoteLook, 15000);
   if (!tracing && traceTimer) { clearInterval(traceTimer); traceTimer = null; }
   if (!remoteGuardOn() || !alarms.length) return;
+  pause.sign('remote');
   const a = alarms[0];
-  // Quick Assist after a call is no new sign: the call is the one, and the question at the bank follows from it.
-  if (a.reason !== 'call') pause.sign('remote');
   // The program's name and why, never a page or a file name.
   appLog(`tech-support scam shield: ${a.session ? `someone ${a.maybe ? 'may have connected' : 'connected'} to ${a.tool.name}` : `${a.tool.name} started`} ${{ page: 'soon after a flagged page', call: 'after the call check said hang up' }[a.reason] || 'soon after it was downloaded'}`);
   askAboutRemote(a, Date.now());

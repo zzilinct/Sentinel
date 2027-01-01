@@ -74,7 +74,7 @@ test('the signs are wired: flagged pages, chat warnings, the shield, the call ch
   const main = read('desktop/src/main.js');
   assert.match(main, /remote\.flaggedPage\(\);\s+pause\.sign\('page'\);/);
   assert.match(main, /if \(c\.flagged\) pause\.sign\('chat'\)/);
-  assert.match(main, /if \(a\.reason !== 'call'\) pause\.sign\('remote'\);/, 'Quick Assist after a call keeps the call as the latest sign');
+  assert.match(main, /!alarms\.length\) return;\s+pause\.sign\('remote'\);/);
   assert.match(main, /handle\('sentinel:call-hangup', \(\) => \{ pause\.sign\('call'\);/);
   assert.match(main, /appLog\(`pay pause: \$\{what\}, /);
   assert.ok(!/appLog\(`pay pause:[^\n]*(page\.url|host)/.test(main), 'never the address');
@@ -121,23 +121,28 @@ test('at a bank: asked within an hour of "Hang up", once per site an hour, and i
   assert.deepEqual([...new Set(b.log)], ['pay pause: a bank page, after the call check said hang up; asked']);
 });
 
-test('at a bank: silent with no sign, an old sign, any other sign, or the shield off', (t) => {
+test('at a bank: silent with no call sign, an old one, or the shield off', (t) => {
   const b = bank(t);
   assert.equal(b.open(BANK), '', 'no sign');
   for (const kind of ['page', 'chat', 'remote']) { b.pause.sign(kind); assert.equal(b.open(BANK), '', `only ${kind}`); }
-  b.wait(1000);
-  b.pause.sign('call');
-  b.wait(1000);
-  b.pause.sign('page');
-  assert.equal(b.open(BANK), '', 'a flagged page after the call is the latest sign');
-  b.wait(1000);
   b.pause.sign('call');
   b.state.shield = false;
   assert.equal(b.open(BANK), '', 'the shield is off');
   b.state.shield = true;
   b.wait(paypause.HOUR);
-  assert.equal(b.open(BANK), '', 'an hour later');
+  b.pause.sign('page');
+  assert.equal(b.open(BANK), '', 'an hour later, whatever came since');
   assert.deepEqual(b.log, [], 'an ordinary bank visit leaves no line');
+});
+
+test('at a bank: asked after "Hang up" whatever came after it', (t) => {
+  const b = bank(t);
+  b.pause.sign('call');
+  for (const [kind, url] of [['page', BANK], ['chat', 'https://www.paypal.com/'], ['remote', 'https://www.wellsfargo.com/']]) {
+    b.wait(1000);
+    b.pause.sign(kind);
+    assert.equal(b.open(url), 'question', `the call, then ${kind}`);
+  }
 });
 
 test('at a bank in a private window: asked once, and which bank is not remembered', (t) => {
