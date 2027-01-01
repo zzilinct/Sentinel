@@ -117,18 +117,20 @@ test('a disk that hangs: memory stays limited, and one line says how many were l
   assert.deepEqual(got.slice(8), ['later']);
 });
 
-test('a crash is in the file at once, after what was said before it, also when the queue is full', async (t) => {
+for (const ms of [1, 60]) test(`a crash is in the file at once, after what was said before it, also when the queue is full (${ms} ms)`, async (t) => {
   const a = app(t);
   a.appLog('before');
-  await nap(1);   // on its way to the disk
+  await nap(ms);   // on its way to the disk, or there
   a.appLog('just before');
   a.appLog('x'.repeat(a.MOST - 100)); a.appLog('no room for this');
   a.crash(new Error('on purpose'));
-  const got = lines(a.app).filter((l) => !/^\s+at /.test(l)).map((l) => l.slice(0, 90).replace(/^\[.+?\] /, ''));
+  // On a quick disk all of it together is over the size at which a new file is begun: then it stands in the previous one.
+  const both = () => [...lines(a.app.replace('app.log', 'app.previous.log')), ...lines(a.app)];
+  const got = both().filter((l) => !/^\s+at /.test(l)).map((l) => l.slice(0, 90).replace(/^\[.+?\] /, ''));
   assert.deepEqual([got[0], got[1], got.at(-1)], ['before', 'just before', 'uncaught exception: Error: on purpose']);
   assert.match(got.at(-2), /^# 1 line was left out/);
   await nap(100);
-  assert.equal(lines(a.app).filter((l) => /before$/.test(l)).length, 2, 'and nothing twice');
+  assert.equal(both().filter((l) => /before$/.test(l)).length, 2, 'and nothing twice');
 });
 
 test('lines said just before the app quits are written, wherever the writing stood', (t) => {
