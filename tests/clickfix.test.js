@@ -212,6 +212,13 @@ test('companion: a page cannot copy a strong command, and is told the write was 
   assert.equal(p.clipboard.text, 'echo hi');
 });
 
+test('companion: the guard keeps its own rules, whatever becomes of the object they came in', async () => {
+  const p = page();
+  p.ctx.SentinelClickFix.classify = () => null;
+  p.ctx.SentinelClickFix.decide = () => null;
+  await assert.rejects(p.ctx.navigator.clipboard.writeText(LURE), (err) => err.name === 'NotAllowedError');
+});
+
 test("companion: the person's own copy gets the small notice; a script's copy gets the full warning", () => {
   const p = page();
   assert.equal(p.copy('just some text', true), false);

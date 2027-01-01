@@ -39,7 +39,9 @@
       if (ev.source !== window || ev.origin !== location.origin || !ev.data || ev.data.type !== 'sentinel:companion-connected') return;
       removeEventListener('message', onReply);
       clearTimeout(timer);
-      if (ev.data.ok) done('You’re protected', `Sentinel is now live in this browser${ev.data.plan ? ` on your ${ev.data.plan} plan` : ''}.`, true);
+      // Connected is not the same as checking: the companion says which, in its popup's words. An older one does not.
+      const said = ev.data.said || { title: 'Your browser is connected', line: 'The Sentinel button in the toolbar shows whether pages are being checked.' };
+      if (ev.data.ok) done(esc(said.title), `${ev.data.said ? 'This browser is connected. ' : ''}${said.line}`, true);
       else done('Couldn’t connect', 'The companion rejected the sign-in. Reload this page to try again.', false);
     });
     window.postMessage({ type: 'sentinel:companion-token', token }, location.origin);

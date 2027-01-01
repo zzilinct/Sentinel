@@ -6,6 +6,7 @@
  *      Back, Continue anyway (twice pressed, in one tab only), a link in a new tab, the switch off.
  *   2. A page the scanner flags after it opened: it opens without waiting; when the slow verdict comes the page and its
  *      password box are gone, and Back does not return to it. A tab that moved on meanwhile is left alone.
+ *   2b. The warning over a page that stays is above everything the page draws, and comes back when the page takes it away.
  *   3. A red answer from the scanner closes the door on that address, not on the rest of its site.
  *   4. Nobody can fake the block page: an honest address after its # goes straight to the site, and in a frame it is blank.
  *   5. An honest page is not touched and not held.
@@ -308,6 +309,66 @@ async function checkCompanionDoor() {
     await browser.send('Target.closeTarget', { targetId: moved.targetId }).catch(() => {});
     slow = 0;
     result('companion-door: a tab that moved on before the slow answer came is left where it is', movedHref === 'http://moved.test/here', { movedHref });
+
+    /* 2b. The warning over a page stays: above everything the page draws, put back when it is moved, pressable. */
+    const warnedTab = async (at) => {
+      const t = await openPage(browser);
+      await goto(browser, t.sessionId, `http://orange-later.test/${at}`, "document.getElementById('pw')");
+      for (let i = 0; i < 60 && !/looks like a scam/.test(await pageText(browser, t.sessionId)); i++) await sleep(250);
+      await sleep(600);
+      return t;
+    };
+    // What the browser itself has in its top layer, from the bottom up: the warning must be the last of them.
+    const topLayer = async (sid) => {
+      await browser.send('DOM.enable', {}, sid).catch(() => {});
+      await browser.send('DOM.getDocument', { depth: -1, pierce: true }, sid);
+      const { nodeIds } = await browser.send('DOM.getTopLayerElements', {}, sid);
+      const out = [];
+      for (const nodeId of nodeIds) { const { node } = await browser.send('DOM.describeNode', { nodeId }, sid); if (node.nodeName !== '::backdrop') out.push((node.attributes || []).includes('alertdialog') ? 'WARNING' : `${node.nodeName}#${node.attributes || ''}`); }
+      return out;
+    };
+    const held = {};
+    for (const [name, change] of Object.entries({
+      untouched: '1',
+      removed: "document.documentElement.lastElementChild.remove(); 1",
+      restyled: "document.documentElement.lastElementChild.style.cssText = 'display:none'; 1",
+      'style sheet': "document.head.insertAdjacentHTML('beforeend', '<style>div{opacity:0!important;visibility:hidden!important;transform:scale(0)!important}</style>'); 1",
+      'dialog over it': "const d = document.createElement('dialog'); d.textContent = 'Hello'; document.body.append(d); d.showModal(); 1",
+      'popover over it': "const p = document.createElement('div'); p.popover = 'manual'; p.style.cssText = 'width:100vw;height:100vh'; document.body.append(p); p.showPopover(); 1"
+    })) {
+      const t = await warnedTab(`stays-${Object.keys(held).length}`);
+      await evalIn(browser, t.sessionId, change);
+      await sleep(1000);
+      const layers = await topLayer(t.sessionId).catch((err) => [err.message]);
+      await shot(browser, t.sessionId, `companion-door-warning-stays-${name.replace(/ /g, '-')}`);
+      // Pressed as a person presses it: back to the page before, or a blank one where there is none.
+      const was = await evalIn(browser, t.sessionId, 'location.href');
+      const hit = await clickButton(browser, t.sessionId, 'Take me back to safety');
+      await sleep(1200);
+      const left = (await evalIn(browser, t.sessionId, 'location.href').catch(() => 'gone')) !== was;
+      held[name] = { ok: layers.at(-1) === 'WARNING' && hit && left, layers, hit, left };
+      await browser.send('Target.closeTarget', { targetId: t.targetId }).catch(() => {});
+    }
+    result('companion-door: the warning over a page is on top and pressable one second after the page removed, restyled or covered it', Object.values(held).every((x) => x.ok), held);
+
+    const keeps = await warnedTab('keeps-taking-it-away');
+    await evalIn(browser, keeps.sessionId, "const box = document.documentElement.lastElementChild; setInterval(() => box.remove(), 100); 1");
+    const shut = await until(browser, keeps.sessionId, `location.protocol === 'chrome-extension:' && ${SHOWN}`, 15000).catch(() => false);
+    const shutText = await pageText(browser, keeps.sessionId);
+    await shot(browser, keeps.sessionId, 'companion-door-warning-kept-away');
+    await browser.send('Target.closeTarget', { targetId: keeps.targetId }).catch(() => {});
+    result('companion-door: a page that keeps taking the warning away is closed', Boolean(shut) && /looks like a scam|flagged this page/.test(shutText), { shut: Boolean(shut), text: shutText.slice(0, 200) });
+
+    // A page that turns down the way the warning's page is opened is taken there by the browser.
+    const stuck = await openPage(browser);
+    await goto(browser, stuck.sessionId, 'http://start.test/start.html');
+    slow = 2500;
+    await goto(browser, stuck.sessionId, 'http://red-later.test/will-not-go', "document.getElementById('pw')");
+    await evalIn(browser, stuck.sessionId, "navigation.addEventListener('navigate', (ev) => { if (ev.cancelable) ev.preventDefault(); }); 1");
+    const went = await until(browser, stuck.sessionId, `location.protocol === 'chrome-extension:' && ${SHOWN}`, 15000).catch(() => false);
+    slow = 0;
+    await browser.send('Target.closeTarget', { targetId: stuck.targetId }).catch(() => {});
+    result('companion-door: a red page that will not leave by itself is closed all the same', Boolean(went), { went: Boolean(went) });
 
     /* 3. A red answer closes the door on that address only. The proxy says red: whether the scanner would is not the question here. */
     red = 'http://moved.test/result-page';

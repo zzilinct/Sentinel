@@ -248,6 +248,57 @@ test('the warnings over an open page scroll instead of being cut in a small wind
   assert.doesNotMatch(alarm, /\.wrap\{[^}]*place-items/, 'a centred grid cuts a tall panel at both ends');
 });
 
+test('a warning that is moved, restyled or drawn over puts itself back above the page, a few times, then says it is gone; an untouched one does nothing', () => {
+  const page = (o) => {
+    let tick = null, hit = null;
+    const over = [], log = [];
+    const on = {};
+    const wrap = { open: false, up: false, matches() { return this.up; }, addEventListener: (t, f) => { on[t] = f; }, removeAttribute() { this.open = false; },
+      showModal() { this.up = this.open = true; log.push('up'); }, close() { this.up = this.open = false; }, showPopover() { this.up = true; log.push('up'); }, hidePopover() { this.up = false; } };
+    const root = { activeElement: null, addEventListener() {}, querySelectorAll: () => [], querySelector: (q) => (q === '.wrap' ? wrap : null) };
+    class El { constructor() { this.dataset = {}; this.style = { set cssText(v) { El.at.css = v; } }; El.at = this; } getAttribute() { return this.css; } setAttribute(k, v) { this.css = v; }
+      appendChild(n) { n.parentNode = this; } remove() { this.parentNode = null; wrap.up = false; } attachShadow() { return root; } }
+    class Document { createElement() { return new El(); } }
+    const html = new El();
+    const document = Object.assign(new Document(), { documentElement: html, querySelectorAll: () => over, elementFromPoint: () => hit });
+    const ctx = vm.createContext({ Element: El, Document, document, EventTarget: class {}, CSSStyleDeclaration: class {}, innerWidth: 800, innerHeight: 600, matchMedia: () => ({ matches: false }), chrome: { storage: { local: { get: async () => ({}) } } },
+      addEventListener() {}, setInterval: (f) => { tick = f; return 1; }, clearInterval: () => { tick = null; } });
+    vm.runInContext(fs.readFileSync(path.join(SRC, 'content', 'alarm.js'), 'utf8'), ctx);
+    let gone = 0;
+    const ctl = ctx.SentinelAlarm.show({ title: 'x', gone: () => { gone++; }, ...o });
+    const host = El.at;
+    hit = host;
+    return { host, wrap, over, log, on, ctl, tick: () => tick && tick(), running: () => Boolean(tick), gone: () => gone, cover: (el) => { hit = el; }, html };
+  };
+  const calm = page({});
+  for (let i = 0; i < 20; i++) calm.tick();
+  assert.deepEqual([calm.log.length, calm.gone()], [1, 0]);
+  calm.ctl.close();
+  assert.equal(calm.running(), false, 'closed by the person: nothing looks any more');
+
+  for (const small of [false, true]) {
+    const w = page({ small });
+    const css = w.host.css;
+    assert.match(css, /^all:initial!important;/, 'no style sheet of the page reaches the box');
+    w.host.remove(); w.tick();
+    assert.ok(w.host.parentNode === w.html && w.wrap.up, 'put back');
+    w.host.css = 'opacity:0'; w.tick();
+    assert.equal(w.host.css, css);
+    w.over.push({}); w.tick(); w.tick();
+    assert.equal(w.log.length, 4, 'above what the page opened, once for each time');
+    w.wrap.up = false; w.tick();
+    w.host.remove(); w.tick();
+    assert.equal(w.gone(), 0);
+    w.host.remove(); w.tick();
+    assert.deepEqual([w.gone(), w.running()], [1, false]);
+  }
+  const blocked = page({});
+  blocked.cover({}); blocked.tick();
+  assert.equal(blocked.log.length, 2, 'something else under the middle of the window');
+  blocked.wrap.close(); blocked.on.close();
+  assert.ok(blocked.wrap.up, 'the browser\'s Escape does not take it away');
+});
+
 test('an inbox first opened in a background tab is checked once the person looks at it, not never', async () => {
   const src = fs.readFileSync(path.join(SRC, 'content', 'mail.js'), 'utf8');
   const timers = [];

@@ -83,7 +83,7 @@ const sendable = (url, isPrivate) => String(url).replace(!isPrivate && looksOff(
 
 function liveBlockReason() {
   if (!account.signedIn) return 'signed_out';
-  if (!hasLive()) return 'plan';
+  if (!hasLive() || account.plan.modelLocked) return 'plan';
   if (live.paused === 'hours' && Date.now() < live.resetsAt) return 'hours';
   return null;
 }
@@ -278,13 +278,15 @@ function doorOnAddress(url) {
   });
 }
 
-const doorOffAddresses = () => inDoorOrder(async () => {
+/** Opens the door on these addresses again, or with none given on every one. */
+const doorOffAddresses = (...urls) => inDoorOrder(async () => {
+  const filters = urls.map((u) => addressFilter(u.replace(/#.*$/, '')));
   const rules = await dnr().getSessionRules();
-  await dnr().updateSessionRules({ removeRuleIds: rules.filter((r) => r.action.type === 'redirect').map((r) => r.id) });
+  await dnr().updateSessionRules({ removeRuleIds: rules.filter((r) => r.action.type === 'redirect' && (!urls.length || filters.includes(r.condition.urlFilter))).map((r) => r.id) });
 });
 const doorOnFor = async (url) => Boolean(dnr()) && (await dnr().getSessionRules()).some((r) => r.condition.urlFilter === addressFilter(url.replace(/#.*$/, '')));
 
-/** "Continue anyway": this tab may open this site until the tab closes. The rule is the only record of it. */
+/** "Continue anyway", pressed by the person (warn-pass, block-pass) and never called otherwise: this tab may open this site until the tab closes. The rule is the only record of it. */
 const letThrough = (tabId, url) => inDoorOrder(async () => {
   const host = hostOf(url);
   const rules = await dnr().getSessionRules();
@@ -298,17 +300,29 @@ const forgetTab = (tabId) => inDoorOrder(async () => {
   if (gone.length) await dnr().updateSessionRules({ removeRuleIds: gone });
 });
 
+// Which page this worker closed in a tab, as a hash and in session storage only, until the tab closes: the block page
+// says "flagged earlier" about it when the scanner cannot be asked again. The address alone (?seen=1) proves nothing.
+const closedKey = (tabId) => `closed:${tabId}`;
+const HID = 'hid ';   // before the hash: closed because the page kept taking a warning away (warn-hidden)
+const closedHere = async (tabId, url, why = '') => (await sessionGet(closedKey(tabId))) === `${why}${await pageHash(url)}`;
+
 /**
  * The page opened and then came back flagged. The tab goes to the block page, and the flagged page goes with it: its
  * scripts stop, what was in its boxes is gone, and Back does not return to it (location.replace, not a new entry).
  */
-async function closeFlagged({ tabId, url }) {
+async function closeFlagged({ tabId, url }, hid = false) {
   // The scanner can take seconds, and the person may have moved on meanwhile.
   const tab = await Promise.resolve(ext.tabs.get(tabId)).catch(() => null);
   if (!tab || hostOf(tab.url || '') !== hostOf(url)) return;
   const to = blockUrl(url, true);
+  await sessionSet(closedKey(tabId), `${hid ? HID : ''}${await pageHash(url)}`);
   try {
     await ext.scripting.executeScript({ target: { tabId, frameIds: [0] }, injectImmediately: true, func: (where) => location.replace(where), args: [to] });
+    // Run in the page, that one can come to nothing. Still there after a moment: the browser takes the tab instead.
+    setTimeout(async () => {
+      const now = await Promise.resolve(ext.tabs.get(tabId)).catch(() => null);
+      if (now && now.url === tab.url) Promise.resolve(ext.tabs.update(tabId, { url: to })).catch(() => {});
+    }, 1500);
   } catch {
     await Promise.resolve(ext.tabs.update(tabId, { url: to })).catch(() => {});
   }
@@ -319,12 +333,12 @@ async function closeFlagged({ tabId, url }) {
 // `hints`: a hovered link's words, by address (never from a private window). A verdict with words is kept apart from
 // the one without: the words can add a warning (the scanner's X02).
 async function liveBatch(urls, phase, isPrivate = false, hints = null) {
-  const blocked = liveBlockReason();
-  // Signed out there is no scanner to ask: this device's lists and rules answer, and say that they are all that did.
-  const alone = blocked === 'signed_out';
-  if (blocked && !alone) return { locked: blocked };
+  // Signed out, out of weekly minutes or on a plan without live checks there is no scanner to ask: this device's lists
+  // and rules answer, the same for all three, and say that they are all that did. No minute is spent.
+  const alone = Boolean(liveBlockReason());
   const settings = await getSettings();
-  if (phase === 'research' && !delicateOn(settings)) return { locked: 'fast', verdicts: {} };
+  // The second pass is the scanner's only: this device's answer must not take the place of what the scanner said first.
+  if (phase === 'research' && (alone || !delicateOn(settings))) return { locked: 'fast', verdicts: {} };
 
   const keyOf = (url) => (hints && hints[url] ? `${url}\n${hints[url].text || ''}\n${JSON.stringify(hints[url].facts || '')}` : url);
   const out = {};
@@ -337,7 +351,7 @@ async function liveBatch(urls, phase, isPrivate = false, hints = null) {
   }
   let device = alone;
   if (alone) {
-    for (const url of pending) out[url] = phase === 'quick' ? withLinkSignal(url) || deviceClear(url) : deviceAnswer(url);
+    for (const url of pending) out[url] = deviceAnswer(url);
   } else if (pending.length) {
     try {
       // Plans without delicate ask for fast outright: once Free's fast minutes are used up, a
@@ -363,9 +377,9 @@ async function liveBatch(urls, phase, isPrivate = false, hints = null) {
       }
     } catch (err) {
       handleApiError(err);
-      if (err.code === 'live_hours_exhausted') return { locked: 'hours', verdicts: out };
-      // The scanner could not be reached: what this device knows is all there is, and the answer says so (never cached).
-      if (err.code === 'offline') { device = true; for (const url of pending) out[url] = deviceAnswer(url); }
+      // The scanner could not be reached, or the minutes ran out with this question: what this device knows is all there
+      // is, and the answer says so (never cached).
+      if (err.code === 'offline' || err.code === 'live_hours_exhausted') { device = true; if (phase === 'quick') for (const url of pending) out[url] = deviceAnswer(url); }
     }
   }
   return { verdicts: out, device };
@@ -403,8 +417,9 @@ async function onNavigate(details) {
   await recalled;
   const settings = await getSettings();
   const blocked = liveBlockReason();
-  // Signed out, this device still answers for what it knows (its lists and look-alikes); only the scanner is out of reach.
-  if (!settings.enabled || (blocked && blocked !== 'signed_out')) return;
+  // Signed out or out of minutes, this device still answers for what it knows (its lists and look-alikes); only the
+  // scanner is out of reach.
+  if (!settings.enabled) return;
   // Sentinel's own site is never judged as a visit: its check page carries the address being checked in ?url=, and
   // a look-alike sign-in there reads as a forwarded one (U62). A local copy is not on the verified list to stop that.
   if (settings.apiBase && new URL(details.url).origin === new URL(settings.apiBase).origin) return;
@@ -426,7 +441,6 @@ async function onNavigate(details) {
       cacheSet(delicateOn(settings) ? 'research' : 'quick', details.url, verdict, isPrivate);
     } catch (err) {
       handleApiError(err);
-      if (err.code !== 'offline') return;
       verdict = withLinkSignal(details.url);
       if (!verdict) return;
     }
@@ -521,7 +535,7 @@ async function payLook(tabId, url) {
  * The scanner's own verdict for a page the door or the list already stopped: for the real-site button, which the
  * cached list cannot name, and for an address the worker has forgotten since. Any verdict already cached for the site
  * is used as it is (one look-alike, one answer). When the scanner cannot be reached it is not asked again for a few
- * minutes: the block page simply has no real-site button. Null on any failure.
+ * minutes: this device's own answer for a copy of a brand is all there is, or null.
  */
 let scannerAway = 0;
 const AWAY_WAIT = 5 * 60 * 1000;
@@ -530,9 +544,9 @@ async function realSiteFor(details) {
     || cacheForHost(hostOf(details.url), (v) => v.realSite) || cacheForHost(hostOf(details.url));
   if (known) return known;
   // A site on the list kept on this device is answered there: its address is not sent to the scanner, and a copy of a brand names the
-  // brand's real site from the same rule. Signed out there is no scanner to ask.
-  if (!account.signedIn || listed(hostOf(details.url))) return lookalikeVerdict(details.url);
-  if (Date.now() - scannerAway < AWAY_WAIT) return null;
+  // brand's real site from the same rule. Signed out or out of minutes there is no scanner to ask.
+  if (liveBlockReason() || listed(hostOf(details.url))) return lookalikeVerdict(details.url);
+  if (Date.now() - scannerAway < AWAY_WAIT) return lookalikeVerdict(details.url);
   try {
     const tab = await ext.tabs.get(details.tabId).catch(() => null);
     const isPrivate = Boolean(tab && tab.incognito);
@@ -542,8 +556,9 @@ async function realSiteFor(details) {
     cacheSet(delicateOn(settings) ? 'research' : 'quick', details.url, data.verdict, isPrivate);
     return data.verdict;
   } catch (err) {
+    handleApiError(err);
     if (err.code === 'offline') scannerAway = Date.now();
-    return null;
+    return lookalikeVerdict(details.url);
   }
 }
 
@@ -680,6 +695,18 @@ function pwList(state) {
   return { presets: PRESETS.map(({ id, name, homes }) => ({ id, name, home: homes[0] })), accounts };
 }
 
+/**
+ * A tab's checks go one after another, and after the first 20 in ten minutes each waits a second: nobody types that many
+ * passwords, and a page trying them out gets nowhere fast. Never refused, so the person's own is still caught.
+ */
+const PW_FREE = 20, PW_WAIT = 1000, PW_FORGET = 10 * 60 * 1000;
+const pwAsked = new Map();   // tab -> { n, since }
+function pwTurn(tabId) {
+  let asked = pwAsked.get(tabId);
+  if (!asked || Date.now() - asked.since > PW_FORGET) pwAsked.set(tabId, asked = { n: 0, since: Date.now() });
+  return ++asked.n <= PW_FREE ? null : inTabOrder(`pw:${tabId}`, () => new Promise((resolve) => setTimeout(resolve, PW_WAIT)));
+}
+
 const pwHandlers = {
   async 'pw-list'(msg, sender) { fromOptions(sender); return pwList(await pwState()); },
   async 'pw-set'({ id, on }, sender) {
@@ -760,6 +787,7 @@ const pwHandlers = {
   /** A password typed anywhere else: is it one of the protected ones? On a match, the top frame shows the alarm. */
   async 'pw-check'({ password }, sender) {
     fromPage(sender);
+    await pwTurn(sender.tab.id);
     if (typeof password !== 'string' || password.length < MIN_LENGTH || password.length > 512 || !(await Store.agreed())) return { match: null };
     const state = await pwState();
     const host = frameHost(sender);
@@ -808,6 +836,9 @@ function sentinelOrigins() {
   const patterns = (connect && connect.matches) || [];
   return new Set(patterns.map((p) => new URL(p.replace(/\*$/, '')).origin));
 }
+
+/** Whether this browser is being looked after right now, as lib/say.js protection() takes it. */
+const standing = async () => ({ ok: true, settings: await getSettings(), account, live, locked: liveBlockReason(), away: reach.away > 0, agreed: await Store.agreed(), device: listInfo(), siteAccess: await siteAccess() });
 
 async function siteAccess() {
   try { return await ext.permissions.contains({ origins: ['<all_urls>'] }); } catch { return true; }
@@ -865,7 +896,7 @@ const handlers = {
     const settings = await getSettings();
     await refreshAccount();
     const { site, live: reachable } = account.signedIn ? { site: settings.apiBase, live: true } : await home(settings.apiBase);
-    return { settings, account, live, locked: liveBlockReason(), site, reachable, away: reach.away > 0, agreed: await Store.agreed(), device: listInfo(), siteAccess: await siteAccess(), browser: globalThis.browser ? 'firefox' : 'chromium' };
+    return { ...(await standing()), site, reachable, browser: globalThis.browser ? 'firefox' : 'chromium' };
   },
   /**
    * The look (light or dark, and the accent) for the companion's own pages, which ask as they open (lib/lookhere.js).
@@ -909,7 +940,9 @@ const handlers = {
     cacheReset();
     await refreshAccount(true);
     syncIntel();
-    return { account };
+    // The connect page says what is true now, in the popup's own words.
+    const { title, line } = globalThis.SentinelSay.protection(await standing());
+    return { account, said: { title, line } };
   },
   async 'live-batch'({ urls, phase = 'quick' }, sender) {
     fromScript(sender, 'serp.js', 'webchat.js');
@@ -1007,7 +1040,8 @@ const handlers = {
   },
   /**
    * The block page asks what to show for its address, which a web page could have written: nothing it says is believed.
-   * A flagged address gets its verdict and the recovery guide; any other gets { pass: true } and the page moves on.
+   * A flagged address gets its verdict and the recovery guide; any other gets { pass: true } and the page moves on, with
+   * its own door open again and nothing else allowed: what the site turns out to be later is still warned about.
    */
   async 'block-info'({ url, seen }, sender) {
     fromOptions(sender);
@@ -1015,9 +1049,11 @@ const handlers = {
     const tabId = sender.tab.id;
     let verdict = localVerdict(url) || cacheGet('research', url) || cacheGet('quick', url) || await realSiteFor({ url, tabId });
     // The scanner cannot be asked again, and the worker has forgotten what it said: the door was closed for a reason.
-    if (!verdict && (seen === true || await doorOnFor(url))) verdict = { url, host: hostOf(url), threats: {}, reasons: [], overall: { badge: 'red', level: 'earlier', label: 'Flagged earlier' } };
+    if (!verdict && ((seen === true && await closedHere(tabId, url)) || await doorOnFor(url))) verdict = { url, host: hostOf(url), threats: {}, reasons: [], overall: { badge: 'red', level: 'earlier', label: 'Flagged earlier' } };
     const to = (await inDoorOrder(() => askedAddress(tabId, url))) || url;   // after the note of what was asked for lands
-    if (!isFlagged(verdict)) { await letThrough(tabId, url); return { verdict: null, pass: true, to }; }
+    // Closed for taking a warning away: that is said, even where the scanner has nothing against the address (the password alarm).
+    if (!isFlagged(verdict) && await closedHere(tabId, url, HID)) verdict = { url, host: hostOf(url), threats: {}, reasons: [{ text: 'This page kept taking Sentinel\'s warning away.' }], overall: { badge: 'orange', level: 'earlier', label: 'Flagged earlier' } };
+    if (!isFlagged(verdict)) { await doorOffAddresses(url, to); return { verdict: null, pass: true, to }; }
     paint(tabId, verdict);
     await sessionSet('paySign', Date.now());
     const settings = await getSettings();
@@ -1043,6 +1079,12 @@ const handlers = {
     fromPage(sender);
     await letThrough(sender.tab.id, sender.tab.url);
     return { pass: true };
+  },
+  /** A warning over a page (the scanner's, or the password alarm) that the page would not leave up: the page is closed. */
+  async 'warn-hidden'(msg, sender) {
+    fromPage(sender);
+    if (sender.frameId === 0) await closeFlagged({ tabId: sender.tab.id, url: sender.tab.url }, true);
+    return {};
   },
   async 'block-pass'({ url }, sender) {
     fromOptions(sender);
@@ -1303,7 +1345,7 @@ async function onSameDocument(details) {
   await recalled;
   const settings = await getSettings();
   const blocked = liveBlockReason();
-  if (!settings.enabled || (blocked && blocked !== 'signed_out')) return;
+  if (!settings.enabled) return;
   const flagged = await sessionGet(typedKey(details.tabId));
   if (flagged && flagged.host === hostOf(details.url)) { typedWatch(details.tabId); return; }
   const verdict = localVerdict(details.url) || cacheGet('research', details.url) || cacheGet('quick', details.url);
@@ -1376,7 +1418,10 @@ ext.webNavigation.onReferenceFragmentUpdated.addListener(onSameDocument);
 ext.tabs.onRemoved.addListener(async (tabId, info) => {
   linkBadges.delete(tabId);
   typedOrder.delete(tabId);
+  typedOrder.delete(`pw:${tabId}`);
+  pwAsked.delete(tabId);
   forgetTab(tabId);
+  sessionSet(closedKey(tabId), null);
   const was = await sessionGet(typedKey(tabId));
   if (!was) return;
   await typedLeft(tabId, was);

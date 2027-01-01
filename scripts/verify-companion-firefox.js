@@ -3,7 +3,8 @@
  * The Firefox counterpart of verify-companion.js: installs the Firefox build of
  * the companion as a temporary add-on in a headless Firefox with a throwaway
  * profile, and checks that it asks before it reads anything (Firefox asks nothing
- * for a temporary add-on), and then that it marks every result on a search page.
+ * for a temporary add-on), that it marks every result on a search page, and that its
+ * warning over a page stays on top of whatever the page does.
  *
  *   node scripts/verify-companion-firefox.js [--firefox "C:\path\firefox.exe"] [--server http://127.0.0.1:47821]
  *
@@ -29,6 +30,20 @@ const expand = (p) => p.replace(/%([^%]+)%/g, (m, n) => process.env[n] || m);
 const FIREFOX = arg('--firefox', ['%ProgramFiles%\\Mozilla Firefox\\firefox.exe', '%ProgramFiles(x86)%\\Mozilla Firefox\\firefox.exe', '%ProgramFiles%\\LibreWolf\\librewolf.exe', '/usr/bin/firefox', '/Applications/Firefox.app/Contents/MacOS/firefox'].map(expand).find((p) => fs.existsSync(p)));
 
 const DOOR_HOST = 'paypa1-secure-login.com';   // a listed scam (server/lib/scan/lists.js)
+// Pages a stand-in scanner calls orange and red after they opened, as in verify-web/48-companion-door.js.
+const LATE = { 'orange-later.test': 'orange', 'red-later.test': 'red' };
+const RED_WAIT = 2500;   // the red answer comes this late, so the page is open and running by then
+const LATE_PAGE = (host) => `<!doctype html><html><head><meta charset="utf-8"><title>Sign in</title></head><body style="margin:40px;background:#fff"><h1>Sign in to your account</h1><input id="pw" type="password">${
+  LATE[host] === 'red' ? "<script>if (window.navigation) navigation.addEventListener('navigate', (ev) => { if (ev.cancelable) ev.preventDefault(); });</script>" : ''}</body></html>`;
+const COVER = 'width:100vw;height:100vh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#ff00ff';
+// What the page does to the warning, in its own script.
+const CHANGES = {
+  untouched: '',
+  removed: 'document.documentElement.lastElementChild.remove();',
+  restyled: "document.documentElement.lastElementChild.style.cssText = 'display:none';",
+  'dialog over it': `const d = document.createElement('dialog'); d.style.cssText = '${COVER}'; document.body.append(d); d.showModal();`,
+  'popover over it': `const p = document.createElement('div'); p.popover = 'manual'; p.style.cssText = '${COVER}'; document.body.append(p); p.showPopover();`
+};
 const RESULTS = [
   ['https://www.paypal.com/signin', 'Log in to your PayPal account'],
   ['https://en.wikipedia.org/wiki/PayPal', 'PayPal - Wikipedia'],
@@ -203,6 +218,84 @@ function lookReport(r) {
   return ok ? 0 : 1;
 }
 
+/** The scanner as it is, but for the two pages above: their answer is made here, and the red one comes late. */
+function lateScanner(answered) {
+  const up = new URL(SERVER);
+  return http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', async () => {
+      const body = Buffer.concat(chunks);
+      let u = null;
+      if (req.url.startsWith('/api/v1/live/visit')) try { u = new URL(JSON.parse(body.toString('utf8')).url); } catch { /* not one of them */ }
+      const badge = u && LATE[u.hostname];
+      if (badge) {
+        if (badge === 'red') { await sleep(RED_WAIT); answered.red = Date.now(); }
+        const label = badge === 'red' ? 'Confirmed scam' : 'Likely scam';
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ verdict: { ok: true, url: u.href, host: u.hostname, threats: { scam: { badge, label, score: badge === 'red' ? 96 : 70 } }, reasons: [{ text: 'Asks for a password on an address made last week' }], overall: { badge, level: badge === 'red' ? 'confirmed' : 'likely', label } } }));
+        return;
+      }
+      const to = http.request({ host: up.hostname, port: up.port, path: req.url, method: req.method, headers: { ...req.headers, host: up.host } }, (r) => { res.writeHead(r.statusCode, r.headers); r.pipe(res); });
+      to.on('error', () => { res.writeHead(502); res.end(); });
+      to.end(body);
+    });
+  });
+}
+
+/** How much of a picture is the page's own cover (pure magenta), in percent of the points looked at. */
+function covered(png) {
+  const { w, h, bpp, px } = require('./verify-web/_shared').readPng(png);
+  let n = 0, hit = 0;
+  for (let y = 5; y < h; y += 10) for (let x = 5; x < w; x += 10) { const i = (y * w + x) * bpp; n++; if (px[i] > 200 && px[i + 1] < 60 && px[i + 2] > 200) hit++; }
+  return Math.round((100 * hit) / n);
+}
+
+/**
+ * The warning over a page, one second after the page removed it, restyled it or opened something over it: in the top
+ * layer, in the picture, and its button answers a press at its place. Then a red page that turns down being replaced.
+ */
+async function warningStays(m, host, answered, via) {
+  const out = { stays: {} };
+  // Firefox's own side of the page: it may look into the warning's closed shadow root, which no page can.
+  const inside = async (script) => (await m.send('WebDriver:ExecuteScript', { sandbox: 'system', args: [], script: `const box = [...document.documentElement.children].reverse().find((n) => n.openOrClosedShadowRoot && n.openOrClosedShadowRoot.querySelector('[role=alertdialog]'));
+    const root = box && box.openOrClosedShadowRoot; ${script}` })).value;
+  const href = async () => { const r = await m.send('WebDriver:GetCurrentURL').catch(() => null); return r ? r.value || String(r) : ''; };
+  const ask = (base) => m.send('WebDriver:Navigate', { url: `moz-extension://${host}/src/options.html` }).then(() => m.send('WebDriver:ExecuteAsyncScript', { sandbox: null, args: [base], script: `const [base, done] = arguments; const b = window.browser || window.wrappedJSObject.browser;
+    b.storage.sync.set({ apiBase: base }).then(() => b.runtime.sendMessage({ type: 'refresh' })).then((r) => done(Boolean(r && r.account && r.account.signedIn)), (e) => done(String(e)));` }));
+  out.signedIn = (await ask(via)).value;
+  for (const [name, change] of Object.entries(CHANGES)) {
+    const r = out.stays[name] = { ok: false };
+    await m.send('WebDriver:Navigate', { url: 'http://orange-later.test/before' }).catch(() => {});
+    const url = `http://orange-later.test/${name.replace(/ /g, '-')}`;
+    await m.send('WebDriver:Navigate', { url }).catch(() => {});
+    for (let i = 0; i < 40 && !r.shown; i++) { await sleep(250); r.shown = await inside('return Boolean(root);').catch((e) => { r.error = e.message; return false; }); }
+    if (!r.shown) continue;
+    await sleep(600);
+    if (change) await m.send('WebDriver:ExecuteScript', { script: `const s = document.createElement('script'); s.textContent = ${JSON.stringify(`{${change}}`)}; document.head.append(s);`, args: [] });
+    await sleep(1000);
+    const at = await inside("if (!root) return null; const b = root.querySelector('button.go').getBoundingClientRect(); return { top: root.querySelector('[role=alertdialog]').matches(':modal'), x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2), focus: Boolean(root.activeElement) };").catch((e) => { r.error = e.message; return null; });
+    const shot = await m.send('WebDriver:TakeScreenshot', { full: false });
+    const png = Buffer.from(shot.value || shot, 'base64');
+    try { fs.writeFileSync(path.join(OUT_DIR, `companion-firefox-warning-${name.replace(/ /g, '-')}.png`), png); } catch { /* a picture is a nicety */ }
+    Object.assign(r, at, { covered: covered(png) });
+    if (!at) continue;
+    // A press by the mouse at that place, whatever lies there: the warning's button goes back to the page before.
+    await m.send('WebDriver:PerformActions', { actions: [{ type: 'pointer', id: 'mouse', parameters: { pointerType: 'mouse' }, actions: [{ type: 'pointerMove', x: at.x, y: at.y, origin: 'viewport', duration: 0 }, { type: 'pointerDown', button: 0 }, { type: 'pointerUp', button: 0 }] }] }).catch((e) => { r.error = e.message; });
+    for (let i = 0; i < 12 && !r.pressed; i++) { await sleep(250); r.pressed = (await href()) !== url; }
+    r.ok = at.top && r.covered === 0 && r.pressed;
+  }
+  await m.send('WebDriver:Navigate', { url: 'about:blank' }).catch(() => {});
+  await m.send('WebDriver:Navigate', { url: 'http://red-later.test/will-not-go' }).catch(() => {});
+  const stuck = out.stuck = { api: (await m.send('WebDriver:ExecuteScript', { script: "return 'navigation' in window;", args: [] }).catch(() => ({}))).value, href: '' };
+  for (let i = 0; i < 100 && !/block\.html/.test(stuck.href); i++) { await sleep(100); stuck.href = await href(); }
+  stuck.ms = answered.red ? Date.now() - answered.red : null;   // from the red answer to the block page
+  stuck.ok = /^moz-extension:.*block\.html\?seen=1#http:\/\/red-later\.test/.test(stuck.href);
+  await ask(SERVER);
+  out.ok = Object.values(out.stays).every((r) => r.ok) && stuck.ok;
+  return out;
+}
+
 async function main() {
   if (!FIREFOX) { console.log('SKIP  Firefox is not installed on this computer'); return 2; }
   if (!fs.existsSync(path.join(ADDON, 'manifest.json'))) throw new Error('build the Firefox companion folder first: node desktop/scripts/sync-shared.js');
@@ -223,10 +316,15 @@ async function main() {
   const proxy = http.createServer((req, res) => {
     if (/^http:\/\/sentinel-list\.test\//.test(req.url)) { listAsked.push(req.headers.cookie || ''); res.writeHead(200, { 'Content-Type': 'application/octet-stream', ETag: '"ff-list"' }); res.end(LIST); return; }
     if (/^http:\/\/html\.duckduckgo\.com\//.test(req.url)) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(PAGE); return; }
+    const late = req.url.startsWith('http://') && new URL(req.url).hostname;
+    if (LATE[late]) { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(LATE_PAGE(late)); return; }
     if (req.url.includes(DOOR_HOST)) doorHits++;
     res.writeHead(502); res.end();
   });
   await new Promise((r) => proxy.listen(0, '127.0.0.1', r));
+  const answered = {};
+  const scanner = lateScanner(answered);
+  await new Promise((r) => scanner.listen(0, '127.0.0.1', r));
 
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-firefox-'));
   const mport = 2900 + Math.floor(Math.random() * 300);
@@ -387,6 +485,8 @@ async function main() {
     }
     result.door = { ...door, hits: doorHits };
 
+    result.warning = await warningStays(m, ext.host, answered, `http://127.0.0.1:${scanner.address().port}`).catch((e) => ({ ok: false, error: e.message }));
+
     // A private window, once the person has allowed Sentinel there (Add-ons and themes, Run in Private Windows): the
     // same results page gets the same marks.
     const handles = async () => { const r = await m.send('WebDriver:GetWindowHandles'); return Array.isArray(r) ? r : r.value || []; };
@@ -437,6 +537,7 @@ async function main() {
     if (m) { await Promise.race([m.send('Marionette:Quit', { flags: ['eForceQuit'] }).catch(() => {}), sleep(5000)]); m.close(); }
     child.kill();
     proxy.close();
+    scanner.close();
     await sleep(1200);
     try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* Firefox may still be letting go */ }
   }
@@ -450,10 +551,11 @@ async function main() {
   const deviceOk = dv.listAsked > 0 && dv.listed >= 1 && dv.here >= 1 && dv.clean === 0;
   const q = result.question || {};
   const askedOk = Boolean(q.before && q.before.agreed === 'no' && q.before.yes && q.before.notNow && q.after && q.after.agreed === 'yes' && !q.after.yes) && q.marks === 0 && q.listAsked === 0;
-  const ok = askedOk && deviceOk && result.results > 0 && result.marked >= result.results && result.seenOverlay && privateOk && noteOk && doorOk;
+  const ok = askedOk && deviceOk && result.results > 0 && result.marked >= result.results && result.seenOverlay && privateOk && noteOk && doorOk && Boolean(result.warning && result.warning.ok);
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${result.version || 'firefox'}`);
   console.log(`      signed out, on this device only (firefox device): ${deviceOk ? 'ok' : 'WRONG'} ${JSON.stringify(dv)}`);
   console.log(`      a temporary add-on asks for itself (firefox question): ${askedOk ? 'ok' : 'WRONG'} ${JSON.stringify(q)}`);
+  console.log(`      the warning stays over the page (firefox warning): ${result.warning && result.warning.ok ? 'ok' : 'WRONG'} ${JSON.stringify(result.warning || null)}`);
   console.log(`      the door: ${JSON.stringify(door)}`);
   console.log(`      companion ${result.companion || '-'} installed as a temporary add-on (event page), signed in on the ${result.paired ? result.paired.plan : '?'} plan`);
   console.log(`      results on the page: ${result.results}, marked: ${result.marked} (clear ${result.kinds ? result.kinds.clear : 0}, yellow ${result.kinds ? result.kinds.yellow : 0}, orange ${result.kinds ? result.kinds.orange : 0}, red ${result.kinds ? result.kinds.red : 0})`);

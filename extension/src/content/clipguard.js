@@ -5,7 +5,7 @@
  * Runs in the page's own world, before the page's scripts, so the page only ever sees the wrapped clipboard calls.
  * Commands are recognised by clickfix.js (loaded just before this, the same rules the Windows app uses), here in the
  * browser: nothing is sent anywhere. A command only a trick would write is not copied, and the page gets a warning
- * it cannot style (alarm.js, loaded just before this too).
+ * it cannot style (alarm.js, loaded just before this too; what a page can still do to it is said there).
  *
  * The person's own copy (Ctrl+C on text they selected) is not a page's trick: it is held back with a small notice
  * that can copy it anyway. The service worker registers this script only while "Stop pasted commands" is on in the
@@ -13,12 +13,14 @@
  */
 (() => {
   'use strict';
-  const rules = globalThis.SentinelClickFix;
+  // The two rules themselves, taken before the page's scripts run: what the page does to the object later changes nothing.
+  const { classify, decide } = globalThis.SentinelClickFix || {};
   const Alarm = globalThis.SentinelAlarm;
-  if (!rules || !Alarm || globalThis.__sentinelClipGuard) return;
+  if (!classify || !Alarm || globalThis.__sentinelClipGuard) return;
   globalThis.__sentinelClipGuard = true;
-  // ponytail: a page can still reach unwrapped clipboard calls through a frame this script does not run in;
-  // the Windows app's own clipboard check is the backstop for that.
+  // ponytail: a page can still reach unwrapped clipboard calls through a frame this script does not run in,
+  // and the rules lean on the page's own text functions, which it can alter. The Windows app's own clipboard check is
+  // the backstop for both.
 
   const clip = globalThis.navigator && globalThis.navigator.clipboard;
   const writeText = clip && typeof clip.writeText === 'function' ? clip.writeText : null;
@@ -71,10 +73,10 @@
 
   /** The command only a trick would write, or null. */
   function trick(text) {
-    const found = rules.classify(text);
+    const found = classify(text);
     // The page's own verdict is not known here, so with no badge decide() stops only a strong command. One that
     // downloads and runs something is left to the Windows app, which knows the page: real installers do that too.
-    return rules.decide(found, undefined) === 'stop' ? found : null;
+    return decide(found, undefined) === 'stop' ? found : null;
   }
   function check(text) {
     const found = trick(text);

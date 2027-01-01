@@ -895,7 +895,7 @@
       return `<div class="banner"><div><b>You are signed out.</b> <a href="/login?next=${encodeURIComponent(location.pathname + location.search)}" class="u-gold">Sign in again</a> to scan. What you pasted stays here.</div></div>`;
     }
     if (err.code === 'model_requires_plan') {
-      return `<div class="banner"><div><b>${esc(err.message)}</b> Choose a model above, or <a href="/app/plan" class="u-gold">compare plans</a>.</div></div>`;
+      return `<div class="banner"><div><b>${esc(err.message)}</b> Choose an earlier version under <a href="/app/plan" class="u-gold">Plan &amp; usage</a>.</div></div>`;
     }
     if (err.code === 'weekly_limit_reached') {
       // Which allowance ran out (the server's sentence names it); with the delicate ones gone, fast scans still work.

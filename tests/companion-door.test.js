@@ -58,7 +58,7 @@ function worker({ list = [], tabUrl = 'http://bad.test/x', fetchVerdict = null, 
       throw new Error('offline');
     } };
   vm.createContext(ctx);
-  vm.runInContext(`${[read('lib/store.js'), read('lib/say.js'), flat('lib/brand.js'), flat('lib/api.js'), flat('lib/engine.js'), flat('lib/device.js'), flat('lib/pwalarm.js'), flat('background.js')].join('\n')}\n;this.handlers = handlers; this.syncDoor = syncDoor; this.recalled = recalled; this.localVerdict = localVerdict; this.doorOnAddress = doorOnAddress; this.cacheSet = cacheSet; this.inTabOrder = inTabOrder; this.loadList = loadList; this.liveBatch = liveBatch;`, ctx);
+  vm.runInContext(`${[read('lib/store.js'), read('lib/say.js'), flat('lib/brand.js'), flat('lib/api.js'), flat('lib/engine.js'), flat('lib/device.js'), flat('lib/pwalarm.js'), flat('background.js')].join('\n')}\n;this.handlers = handlers; this.syncDoor = syncDoor; this.recalled = recalled; this.localVerdict = localVerdict; this.doorOnAddress = doorOnAddress; this.cacheSet = cacheSet; this.inTabOrder = inTabOrder; this.loadList = loadList; this.liveBatch = liveBatch; this.closeFlagged = closeFlagged;`, ctx);
   const blockTab = { id: 'me', url: 'chrome-extension://me/src/block.html', tab: { id: 7, active: true } };
   const call = async (type, msg = {}, sender = blockTab) => { await ctx.recalled; return JSON.parse(JSON.stringify(await ctx.handlers[type]({ type, ...msg }, sender))); };
   const settled = async () => { await ctx.inTabOrder('door', () => {}); };
@@ -107,7 +107,68 @@ test('a closed door the worker has forgotten stays closed when the scanner is aw
   await cleared.ctx.recalled;
   cleared.ctx.doorOnAddress(url);
   await cleared.settled();
+  cleared.ctx.doorOnAddress('http://other.test/page');
   assert.equal((await cleared.call('block-info', { url })).pass, true);
+  assert.deepEqual(cleared.session.map((r) => r.condition.urlFilter), ['|http://other.test/page|'], 'its own door opens, or the page would come straight back; no other does');
+});
+
+test('an address the block page moves on from is not allowed for good: flagged later in the same tab, it is closed or warned over', async () => {
+  const url = 'http://guess.test/x';
+  for (const badge of ['red', 'orange']) {
+    const w = worker({ tabUrl: url });
+    await w.ctx.recalled;
+    assert.equal((await w.call('block-info', { url })).pass, true);
+    assert.deepEqual(w.session, [], 'no rule is left behind');
+    w.ctx.cacheSet('quick', url, { ...RED, url, host: 'guess.test', threats: { scam: { badge } }, overall: { badge, label: 'x' } });
+    await w.settled();
+    await w.on.committed({ frameId: 0, tabId: 7, url });
+    assert.equal(w.scripts.length, badge === 'red' ? 1 : 0, badge);
+    assert.equal(w.messages.some((m) => m.msg.type === 'sentinel:warn'), badge === 'orange', badge);
+  }
+});
+
+test('"flagged earlier" is said only about a page this worker closed in that tab, whatever the address claims', async () => {
+  const w = worker({ signedOut: true, tabUrl: 'http://private.test/x?a=1' });
+  await w.ctx.recalled;
+  assert.equal((await w.call('block-info', { url: 'https://honest.example/', seen: true })).pass, true, 'claimed, not closed here');
+  // Closed here in a private window, which keeps no verdict: still said after the worker forgot why.
+  await w.ctx.closeFlagged({ tabId: 7, url: 'http://private.test/x?a=1' });
+  assert.equal((await w.call('block-info', { url: 'http://private.test/x?a=1', seen: true })).verdict.overall.level, 'earlier');
+  assert.equal((await w.call('block-info', { url: 'https://honest.example/', seen: true })).pass, true);
+  const other = { ...w.blockTab, tab: { id: 8, active: true } };
+  assert.equal((await w.call('block-info', { url: 'http://private.test/x?a=1', seen: true }, other)).pass, true, 'not in another tab');
+  assert.doesNotMatch(JSON.stringify(await w.ctx.chrome.storage.session.get(['closed:7'])), /private/, 'kept as a hash');
+  await w.on.removed(7, {});
+  assert.deepEqual(await w.ctx.chrome.storage.session.get(['closed:7']), {}, 'gone with the tab');
+});
+
+test('a page that will not go is taken to the block page by the browser; one that went is left alone', async () => {
+  const late = [];
+  for (const went of [false, true]) {
+    const w = worker({ tabUrl: 'http://bad.test/x' });
+    await w.ctx.recalled;
+    w.ctx.setTimeout = (fn, ms) => { if (ms === 1500) late.push(fn); else setTimeout(fn, ms); };
+    await w.ctx.closeFlagged({ tabId: 7, url: 'http://bad.test/x' });
+    assert.equal(w.updates.length, 0, 'its own way first: Back must not return to the page');
+    if (went) w.ctx.chrome.tabs.get = async () => ({ id: 7, url: 'chrome-extension://me/src/block.html?seen=1#http://bad.test/x' });
+    await late.pop()();
+    assert.deepEqual(w.updates.map((u) => u.url), went ? [] : ['chrome-extension://me/src/block.html?seen=1#http://bad.test/x']);
+  }
+});
+
+test('a page that keeps taking a warning away is closed and the block page says why, even where the scanner knows nothing of it', async () => {
+  const url = 'https://quiet.example/login';
+  const w = worker({ tabUrl: url });
+  await w.ctx.recalled;
+  const page = { id: 'me', url, frameId: 0, tab: { id: 7, url, active: true } };
+  await w.call('warn-hidden', {}, { ...page, frameId: 3 });
+  assert.equal(w.scripts.length, 0, 'the top page only');
+  await w.call('warn-hidden', {}, page);
+  assert.equal(w.scripts.length, 1);
+  const { verdict } = await w.call('block-info', { url, seen: true });
+  assert.equal(verdict.overall.badge, 'orange');
+  assert.match(Say.page(verdict, { closed: true }).reason, /taking Sentinel's warning away/);
+  for (const f of ['guard.js', 'pwalarm.js']) assert.match(read(`content/${f}`), /gone: \(\) => send\(\{ type: 'warn-hidden' \}\)/, f);
 });
 
 test('a red answer closes one address, never the site, and a private window leaves nothing', async () => {
@@ -349,6 +410,44 @@ test('signed out, this device answers: a listed site is red, a copy of a brand i
   assert.deepEqual(w.asked, [], 'not one request left the worker');
 });
 
+test('out of weekly minutes, or on a plan without live checks, this device answers as it does signed out, and the scanner is not asked', async () => {
+  const signal = 'https://files.example/download?filename=Letter.pdf.exe';
+  const states = { hours: "live = { paused: 'hours', resetsAt: Date.now() + 3600e3 }", plan: 'account.plan.features = {}', locked: 'account.plan.modelLocked = true' };
+  for (const [name, set] of Object.entries(states)) {
+    const w = worker({ tabUrl: COPY });
+    await w.ctx.recalled;
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));   // the account check of the start is over
+    loadThreatList(w);
+    vm.runInContext(set, w.ctx);
+    const { verdicts, device, locked } = await w.ctx.liveBatch([COPY, signal, 'https://listed-only-here.test/a', 'https://example.org/'], 'quick');
+    assert.equal(locked, undefined, name);
+    assert.equal(device, true, name);
+    assert.deepEqual(Object.values(verdicts).map((v) => v.overall.badge).sort(), ['orange', 'red', 'yellow', null].sort(), name);
+    await w.on.committed({ frameId: 0, tabId: 7, url: COPY });
+    assert.ok(w.messages.some((m) => m.msg.type === 'sentinel:warn'), `${name}: the copy is warned over`);
+    assert.equal(w.badges.at(-1), '?', name);
+    assert.equal((await w.call('real-site', { url: COPY, tabId: 7 })).opened, true, `${name}: the button to the real site works`);
+    await w.on.committed({ frameId: 0, tabId: 7, url: signal });
+    await w.on.h({ frameId: 0, tabId: 7, url: signal });
+    assert.equal(w.badges.at(-1), '?', name);
+    assert.deepEqual(w.asked.filter((u) => u.includes('/live/')), [], `${name}: nothing was sent`);
+  }
+});
+
+test('the minutes run out with the question itself: this device answers, and the second pass never replaces the scanner\'s first answer', async () => {
+  const w = worker({ tabUrl: COPY });
+  await w.ctx.recalled;
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  w.ctx.fetch = async () => ({ ok: false, status: 402, json: async () => ({ error: { code: 'live_hours_exhausted', message: 'x' } }) });
+  const plain = 'https://example.org/a';
+  const { verdicts, device } = await w.ctx.liveBatch([plain], 'quick');
+  assert.equal(device, true);
+  assert.equal(verdicts[plain].device, true);
+  vm.runInContext("account.plan.features = { liveScanning: true, liveResearch: true, liveFast: true }", w.ctx);
+  w.ctx.chrome.storage.sync.get = async () => ({ liveMode: 'delicate' });
+  assert.deepEqual(Object.keys((await w.ctx.liveBatch([plain], 'research')).verdicts), []);
+});
+
 test('private link clues stay local, do not spill between shortened URLs and never override evidence', async () => {
   const plain = 'https://reading-room.pages.dev/sign-in/index.html';
   const target = plain + '#student%40school.example';
@@ -462,6 +561,39 @@ test('signed in, the scanner stops answering: the worker says so in its state, a
   const up = worker();
   await up.ctx.recalled;
   assert.equal((await up.call('state')).away, false, 'a scanner that answers is not away');
+});
+
+test('the connect page says what the popup says: on, paused or off, never more', async () => {
+  const site = 'http://127.0.0.1:47821';
+  const pair = async (before) => {
+    const w = worker();
+    w.ctx.chrome.runtime.getManifest = () => ({ version: '1', content_scripts: [{ js: ['src/content/connect.js'], matches: [`${site}/*`] }] });
+    await w.ctx.recalled;
+    before(w);
+    const { said } = await w.call('set-token', { token: 't' }, { id: 'me', url: `${site}/connect`, tab: { id: 7, url: `${site}/connect` } });
+    // The page, with the add-on's own script in it.
+    const els = {};
+    const listeners = [];
+    const html = { dataset: {} };
+    const ctx = { document: { documentElement: html }, location: { origin: site }, setTimeout: () => 1, clearTimeout() {}, addEventListener: (t, f) => listeners.push(f), removeEventListener() {} };
+    ctx.window = Object.assign(ctx, { postMessage: (data) => listeners.slice().forEach((f) => f({ source: vm.runInContext('window', ctx), origin: site, data })),
+      UI: { api: async () => ({ token: 't' }), esc: (x) => x, $: (q) => (els[q] = els[q] || {}) } });
+    ctx.chrome = { runtime: { sendMessage: async () => ({ ok: true, account: { signedIn: true, plan: { name: 'Free' } }, said }) } };
+    vm.createContext(ctx);
+    vm.runInContext(read('content/connect.js'), ctx);
+    vm.runInContext(fs.readFileSync(path.join(SRC, '..', '..', 'web', 'assets', 'js', 'connect.js'), 'utf8'), ctx);
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+    return { title: els['[data-title]'].innerHTML, body: els['[data-body]'].textContent };
+  };
+  const me = (plan, used) => (w) => { const was = w.ctx.fetch; w.ctx.fetch = async (u, i) => (String(u).includes('/auth/me') ? { ok: true, json: async () => ({ user: {}, plan: { features: { liveFast: true }, ...plan }, usage: { liveMinutes: { used: 0, limit: 0 }, fastMinutes: { used, limit: 15 } }, week: { resetsAt: Date.now() + 864e5 } }) } : was(u, i)); };
+  assert.equal((await pair(me({}, 0))).title, 'Sentinel is on in this browser');
+  const spent = await pair(me({}, 15));
+  assert.equal(spent.title, 'Live checks are paused');
+  assert.match(spent.body, /^This browser is connected\. This week's live time is used up.*copies of well-known brands are still caught on this device/);
+  assert.equal((await pair(me({ modelLocked: true }, 0))).title, 'Live checks are paused');
+  const off = await pair((w) => { me({}, 0)(w); w.ctx.chrome.storage.sync.get = async () => ({ enabled: false, apiBase: site }); });
+  assert.equal(off.title, 'Live scanning is off');
+  assert.doesNotMatch(fs.readFileSync(path.join(SRC, '..', '..', 'web', 'assets', 'js', 'connect.js'), 'utf8'), /protected/i);
 });
 
 test('the settings sub-line never prints "undefined", whatever the account holds', () => {

@@ -1,7 +1,13 @@
 /**
  * The companion's warning over an open page, shared by the notes in the corner (guard.js, typed.js), the password
- * alarm (pwalarm.js) and the pasted-command guard (clipguard.js). It lives in a closed shadow root so the page cannot restyle, remove or press
- * it, takes the keyboard while it is up (focus moves in, Tab stays inside), and ignores clicks a script made.
+ * alarm (pwalarm.js) and the pasted-command guard (clipguard.js). Its inside is a closed shadow root, which the page
+ * cannot restyle or press, it takes the keyboard while it is up (focus moves in, Tab stays inside), and it ignores
+ * clicks a script made. It stands in the browser's top layer, above everything the page draws.
+ *
+ * The page shares its document with the warning, so it can still take the warning's box away or open something over it.
+ * That cannot be prevented, only answered: the warning looks at itself four times a second and puts itself back, a few
+ * times, and then says so (gone), for the worker to close the page. What a page does inside a closed shadow root of its
+ * own, or in the page's own world (where clipguard.js runs), can still get past that; the toolbar button it cannot reach.
  *
  * Loaded into the companion's own world for the first ones and into the page's world for the last (clipguard.js
  * must wrap the page's clipboard calls), so it keeps what it needs from the page's world before any page script runs.
@@ -18,6 +24,7 @@
  *              dark treatment that reads over any site
  *     fold     { summary, buttons, link }: folded under a "why", as on the block page
  *     escape   what the Escape key does; without it, Escape does nothing
+ *     gone     called when the page kept taking the warning away
  */
 (() => {
   'use strict';
@@ -41,6 +48,8 @@
     } catch { /* a page without the companion's storage: Full */ }
   }
   const make = Document.prototype.createElement;
+  const LOOK_MS = 250, PUT_BACK = 5;   // how often the warning looks at itself, and how many times it puts itself back
+  const every = globalThis.setInterval, stop = globalThis.clearInterval;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /** "Take me back to safety": the page before this one, or a blank page. */
@@ -57,9 +66,10 @@
       :host{all:initial}
       /* A flex row with an auto margin centres the panel, and a panel taller than the window scrolls from its top
          instead of being cut at both ends (a phone-width or short window). */
-      .wrap{position:fixed;inset:0;display:flex;padding:24px;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;
+      .wrap{position:fixed;inset:0;display:flex;margin:0;border:0;width:auto;height:auto;max-width:none;max-height:none;padding:24px;overflow-y:auto;overscroll-behavior:contain;box-sizing:border-box;
         background:rgba(9,10,12,.96);font:15px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#ecebe7;animation:f .25s ease}
       .wrap.small{inset:auto 18px 18px auto;display:block;padding:0;background:none;max-width:calc(100vw - 36px);max-height:calc(100vh - 36px)}
+      .wrap::backdrop{display:none}
       @keyframes f{from{opacity:0}to{opacity:1}}
       .panel{width:min(560px,100%);margin:auto;box-sizing:border-box;background:#131519;border:1px solid #2a2d33;border-radius:22px;padding:36px 36px 28px;box-shadow:0 40px 100px rgba(0,0,0,.6);animation:r .35s cubic-bezier(.2,.8,.2,1)}
       .small .panel{width:380px;max-width:100%;background:#0c0d10;border:1px solid ${accent}6b;border-radius:18px;padding:18px 18px 14px;box-shadow:0 20px 50px rgba(0,0,0,.5);
@@ -187,10 +197,10 @@
     if (shown) shown.close();
     const before = document.activeElement;
     const host = make.call(document, 'div');
-    host.style.cssText = 'all:initial;position:fixed;inset:0;z-index:2147483647;';
-    if (o.small) host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;';
+    host.style.cssText = `all:initial!important;position:fixed!important;${o.small ? '' : 'inset:0!important;'}z-index:2147483647!important;`;
     readMotion(host);
     pageTone(host);
+    const styled = host.getAttribute('style');
     const accent = o.accent === 'calm' ? calm : o.accent || '#e5484d';
     const root = attach.call(host, { mode: 'closed' });
     const list = (o.steps || []).map((s) => `<li>${esc(s)}</li>`).join('');
@@ -204,9 +214,11 @@
           <p>${o.extra.words.map((w) => (w.b === undefined ? esc(w) : `<b>${esc(w.b)}</b>`)).join('')}</p>
           <div class="row">${o.extra.buttons.map((b) => `<button type="button" class="${esc(b.cls)}">${esc(b.text)}</button>`).join('')}</div>
         </div>`;
-    const role = o.small ? 'role="alert"' : 'role="alertdialog" aria-modal="true" aria-labelledby="t" aria-describedby="d"';
+    // A modal dialog and a popover, the two ways into the top layer. Inside the closed root, where the page cannot close them.
+    const [tag, top] = o.small ? ['div', ':popover-open'] : ['dialog', ':modal'];
+    const role = o.small ? 'popover="manual" role="alert"' : 'role="alertdialog" aria-modal="true" aria-labelledby="t" aria-describedby="d"';
     root.innerHTML = `<style>${css(accent, o.small)}</style>
-      <div class="wrap${o.small ? ' small' : ''}${o.mask ? ' brand' : ''}" ${role}>
+      <${tag} class="wrap${o.small ? ' small' : ''}${o.mask ? ' brand' : ''}" ${role}>
         <div class="panel">
           ${o.mask ? `<div class="mask"><img src="${esc(o.mask)}" alt=""></div>` : signs ? `<div class="ring">${signs.svg(o.icon)}</div>` : ''}
           <div class="words">
@@ -221,11 +233,12 @@
           <div class="foot"><span><b>SENTINEL</b></span>${o.foot ? `<span>${esc(o.foot)}</span>` : ''}</div>
           </div>
         </div>
-      </div>`;
+      </${tag}>`;
     const $ = (sel) => root.querySelector(sel);
     const ctl = {
       $,
       close() {
+        if (looking) stop(looking);
         host.remove();
         if (shown === ctl) shown = null;
         if (!o.small && before && before.focus && before.isConnected) try { before.focus(); } catch { /* gone */ }
@@ -241,7 +254,7 @@
     });
     root.addEventListener('keydown', (ev) => {
       if (!ev.isTrusted) return;
-      if (ev.key === 'Escape' && o.escape) { ev.preventDefault(); o.escape(ctl); return; }
+      if (ev.key === 'Escape' && (o.escape || !o.small)) { ev.preventDefault(); if (o.escape) o.escape(ctl); return; }
       if (ev.key !== 'Tab' || o.small) return;
       // Tab and Shift+Tab go round the warning's own controls, never back to the page behind it.
       const all = [...root.querySelectorAll('button, a[href], summary')].filter((el) => !el.closest('[hidden]') && !(el.closest('details:not([open])') && el.tagName !== 'SUMMARY'));
@@ -251,11 +264,41 @@
       ev.preventDefault();
       all[next].focus();
     });
-    (document.documentElement || document).appendChild(host);
-    shown = ctl;
-    if (!o.small) {
-      const first = $('button.go') || $('button');
+    const wrap = $('.wrap');
+    const inTop = () => [...document.querySelectorAll(':popover-open, :modal')];
+    let under = [];   // what the page had in the top layer when the warning last went above it
+    function put() {
+      const had = root.activeElement;
+      if (styled !== null && host.getAttribute('style') !== styled) host.setAttribute('style', styled);
+      const at = document.documentElement || document;
+      if (host.parentNode !== at) at.appendChild(host);
+      try {
+        if (wrap.matches(top)) { if (o.small) wrap.hidePopover(); else wrap.close(); }
+        // Taken out of the page while open, a dialog keeps its "open" and cannot be shown again with it.
+        if (!o.small) wrap.removeAttribute('open');
+        if (o.small) wrap.showPopover(); else wrap.showModal();
+        under = inTop();
+      } catch { /* drawn over the page by its z-index alone */ }
+      if (o.small) return;
+      const first = had || $('button.go') || $('button');
       if (first) first.focus();
+    }
+    const whole = () => host.parentNode === document.documentElement && host.getAttribute('style') === styled && wrap.matches(top)
+      && inTop().every((el) => under.includes(el))
+      // A dialog of the page's that cannot be listed (in a closed root) makes the warning unpressable: the middle of the window is then not it.
+      && (o.small || !innerWidth || !innerHeight || document.elementFromPoint(innerWidth / 2, innerHeight / 2) === host);
+    let times = 0, looking = null;
+    shown = ctl;
+    put();
+    if (wrap) {
+      // The browser's own Escape, pressed with the focus nowhere.
+      wrap.addEventListener('close', () => { if (shown === ctl && !wrap.open) put(); });
+      looking = every(() => {
+        if (document.hidden || whole()) return;
+        if (++times <= PUT_BACK) { put(); return; }
+        stop(looking);
+        if (o.gone) o.gone();
+      }, LOOK_MS);
     }
     return ctl;
   }

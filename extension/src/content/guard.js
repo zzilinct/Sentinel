@@ -28,6 +28,7 @@
       chip: msg.host,
       lead: said.line,
       steps: said.reason ? [said.reason] : [],
+      gone: () => send({ type: 'warn-hidden' }),
       buttons: [{ text: said.action.text, kind: 'go', on: () => (said.action.kind === 'real' ? send({ type: 'real-site' }) : globalThis.SentinelAlarm.leave()) }],
       fold: {
         summary: 'Why Sentinel warned you',
