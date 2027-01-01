@@ -2229,7 +2229,7 @@ async function boot() {
     onChecked: fileChecked,
     onThreat: (item) => {
       // To the list of recent downloads, where the file's Quarantine button is (not the file scanner's drop zone).
-      notifyAboutFile(item.path, `Sentinel: ${item.label}`, `${item.name}\n${item.reason}`, () => showWindow('/app/protection#downloads'));
+      notifyAboutFile(item.path, `Sentinel: ${item.label}`, `${item.name}\n${item.plain || item.reason} Do not open it. Click here to see what you can do.`, () => showWindow('/app/protection#downloads'));
       push('sentinel:download-threat', item);
     }
   });
