@@ -82,7 +82,7 @@ async function checkCall() {
     await shot(browser, s, 'call-phone-light-police');
     await theme('dark');
     result('call: "the police" and nothing else says hang up and call back, on screen, never green, in both themes',
-      police.verdict === 'callback' && police.big === 'Hang up and call back.' && /did not expect/.test(police.reason) && /wait a few minutes or use another phone/.test(police.next) && /non-emergency number/.test(police.next) && inView(police) && noGreen(police) && noGreen(policeLight), [police, policeLight]);
+      police.verdict === 'callback' && police.big === 'Hang up and call back.' && /did not expect/.test(police.reason) && /Use another phone or wait 10 minutes/.test(police.next) && /non-emergency number/.test(police.next) && inView(police) && noGreen(police) && noGreen(policeLight), [police, policeLight]);
 
     await start();
     await click('rang', 'self');

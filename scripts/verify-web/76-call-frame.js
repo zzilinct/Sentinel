@@ -91,7 +91,7 @@ async function checkCallFrame() {
     result('call-frame: its recovery guide is the app\'s own', Boolean(guide) && guide.frame && guide.path === '/app/recover?happened=code', guide);
     await ev('history.back(); true');
     const kept = await until(browser, s, "document.querySelector('[data-call] input:checked') && [...document.querySelectorAll('[data-call] input:checked')].map((i) => i.value).join()", 8000);
-    result('call-frame: Back finds every tick still there', kept === 'bank,code,hurry', { kept });
+    result('call-frame: Back finds every tick still there', kept === 'code,hurry,bank', { kept });
 
     await goto(browser, s, `${base}/app/check`, "document.querySelector('[data-check-text]')");
     await ev("document.querySelector('[data-check-text]').focus(); true");
