@@ -43,6 +43,7 @@ module.exports = async function checkWays() {
         all.every((m) => m.height >= 48 && m.lines === 1 && m.oneRow && m.inside && m.wide <= 1 && m.top === all[0].top && m.name === 'Someone contacted me') && all.map((m) => m.here).join('|') === 'They called|They texted|Missed call', at);
       result(`ways: ${x.id}: nothing moves while the pages load`, all.every((m) => m.moved < 0.01), all.map((m) => m.moved));
       result(`ways: ${x.id}: the call page's answer is on the first screen${x.mobile ? ', with its reason' : ''}`, (x.mobile ? at.call.reason : at.call.answer) <= at.call.screen, at.call);
+      if (x.mobile) result(`ways: ${x.id}: the number page's answer and its reason are on the first screen`, at.number.reason > 0 && at.number.reason <= at.number.screen, at.number);
     }
     // The keyboard alone, from the top of the call page to the text page and on.
     await goto(browser, s, `${files.base}/call.html`, "document.querySelector('.call__verdict')");
