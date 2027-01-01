@@ -133,11 +133,8 @@ const KEYLOG = ['GetAsyncKeyState', 'SetWindowsHookExA', 'SetWindowsHookExW'];
 const KEYS_KEPT = /\[(?:enter|return|back(?:space)?|tab|caps ?lock|[lr]?(?:shift|ctrl))\]|key_?(?:log|stroke)s?\.(?:txt|log|dat)|api\.telegram\.org\/bot|\/api\/webhooks\//i;
 // .NET and many Windows programs keep their texts as UTF-16, from an even or an odd place in the file. Read that way only
 // for the few programs that come this far, one reading at a time: each takes no more memory than the file.
-function keysKept(pieces, latin) {
-  if (KEYS_KEPT.test(latin)) return true;
-  for (const b of pieces) if ([0, 1].some((from) => KEYS_KEPT.test(b.subarray(from).toString('utf16le')))) return true;
-  return false;
-}
+const keysKept = (bytes, latin) => KEYS_KEPT.test(latin)
+  || bytes.some((b) => [0, 1].some((from) => KEYS_KEPT.test(b.subarray(from).toString('utf16le'))));
 
 // A JavaScript rule table can *describe* several commands in neighbouring
 // regular expressions. Remove only complete, single-line pattern literals in
@@ -180,7 +177,7 @@ function programElsewhere(text) {
 // here are, and the checks then read them like the rest. A new word in a check belongs here too (tests/bigfiles.test.js).
 const SCRIPT_WORDS = [SCRIPT_DROPPER, /\.(?:run|exec|shellexecute)\s*[( "']/, /(?:xmlhttp|winhttprequest)\b/, /adodb\.stream|savetofile/];
 const WORDS = {
-  program: [KEYS_KEPT, ...STEALER, ...INJECTION.map((w) => new RegExp(w)), ...KEYLOG.map((w) => new RegExp(w)), /keylog|keystroke/],
+  program: STEALER,
   pdf: [...SCRIPT_WORDS, /\/javascript|\/js\s*[(<]/, /\/S\s*\/Launch\b/, /\/openaction|\/aa\s*<</, /\/embeddedfile/],
   ole: [...SCRIPT_WORDS, /_vba_project|macros\//, /auto_?(?:open|exec|close|exit|new)|document_(?:open|close|new)|workbook_(?:open|activate|beforeclose)/,
     /urldownloadtofile|shellexecute|powershell/]
@@ -227,10 +224,9 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
     ? readMiddle(part.middle, type) : null;
   // Every byte it holds: a file that passes has been read to its end. 25 MB takes about 50 ms.
   let latin = part ? `${buf.toString('latin1')}\n${part.tail.toString('latin1')}` : buf.toString('latin1');
-  // Of the middle only strong signs count (F07, F10). Google's own chrome.exe holds the weak ones, and two things far
-  // apart in a large file say little about each other.
+  // Signs that only mean something together (F07, F10) count from the ends alone: far apart in a large file they say
+  // little about each other. Chrome and Edge hold every word of a keylogger, in 250 MB (measured: 7 honest files marked).
   const ends = latin;
-  let unread = Boolean(part && !rest);
   if (rest) latin += `\n${rest.text}`;
   // Windows scripts and shortcut strings are commonly stored as UTF-16.
   let text = latin;
@@ -302,16 +298,11 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   // F07 - stealer / injection / keylogger strings in programs
   if (executable) {
     const stealer = STEALER.filter((rx) => rx.test(latin)).length;
-    const pieces = function* () {
-      yield buf;
-      if (part) yield part.tail;
-      if (rest) for (const piece of part.middle()) if (piece) yield piece; else unread = true;
-    };
     const inject = INJECTION.every((s) => ends.includes(s));
-    const keylog = KEYLOG.some((s) => latin.includes(s)) && /keylog|keystroke/i.test(latin);
+    const keylog = KEYLOG.some((s) => ends.includes(s)) && /keylog|keystroke/i.test(ends);
     if (stealer >= 3 || (stealer >= 2 && (inject || keylog))) add('F07', 'malware', 'No password or wallet stealing behaviour', fail(70, `References ${stealer} browser/wallet credential stores with multiple indicators`));
     else if (inject) add('F07', 'malware', 'No password or wallet stealing behaviour', warn(22, 'Contains the classic process-injection API trio'));
-    else if (keylog && keysKept(pieces(), latin)) add('F07', 'malware', 'No password or wallet stealing behaviour', fail(40, 'Keylogger behaviour'));
+    else if (keylog && keysKept(part ? [buf, part.tail] : [buf], ends)) add('F07', 'malware', 'No password or wallet stealing behaviour', fail(40, 'Keylogger behaviour'));
     else if (STEALER.filter((rx) => rx.test(ends)).length >= 2) add('F07', 'malware', 'No password or wallet stealing behaviour', warn(18, 'Mentions two credential stores without other stealing indicators'));
     else add('F07', 'malware', 'No password or wallet stealing behaviour', pass('No stealer indicators'));
   } else {
@@ -493,7 +484,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   // A file with nothing in it was not looked at: only what its name says stands. F01 still knows the empty file's hash.
   if (!buf.length) for (const c of checks) if (c.status === 'pass' && !['F01', 'F05'].includes(c.id)) Object.assign(c, skip('The file is empty'));
 
-  return { sha256, size: part ? part.size : buf.length, type, name, checks, evidence, ...(unread && { part: true }),
+  return { sha256, size: part ? part.size : buf.length, type, name, checks, evidence, ...(part && !rest && { part: true }),
     ...(coverage && { archive: coverage }) };
 }
 

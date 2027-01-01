@@ -34,11 +34,8 @@ const points = (report) => Object.fromEntries(report.checks.map((c) => [c.id, [c
 const whole = (file, more) => scanPath(file, path.basename(file), { ...list, whole: true, ...more });
 
 test('a large file read between its ends gets the answer it would get as a small one', (t) => {
-  const wide = (s) => Buffer.from(s, 'utf16le');
   const cases = [
     ['setup.exe', 'MZ inert', [[MIDDLE, STORES]], 'F07', 'fail'],
-    // Written as many programs write their texts, from an odd place.
-    ['typed.exe', 'MZ inert', [[MIDDLE, 'GetAsyncKeyState'], [MIDDLE + 99, 'keystroke'], [MIDDLE + 5 * MB + 1, wide('keylog.txt')]], 'F07', 'fail'],
     ['form.pdf', '%PDF-1.7', [[MIDDLE, '<</S /Launch /F(x)>>']], 'F10', 'fail'],
     ['paper.pdf', '%PDF-1.7', [[MIDDLE, '<</S /JavaScript /JS (x)>>']], 'F10', 'warn'],
     ['order.doc', OLE, [[MIDDLE, '_VBA_PROJECT'], [MIDDLE + 6 * MB, 'Document_Open']], 'F09', 'fail'],
@@ -61,7 +58,7 @@ test('a word across the edge of two pieces is found, wherever the edge is', (t) 
   }
 });
 
-test('weak signs in the middle of a large program make no mark: browsers hold them', (t) => {
+test('signs that only count together make no mark from the middle of a large program: browsers hold them', (t) => {
   const calls = 'VirtualAllocEx WriteProcessMemory CreateRemoteThread';
   const f07 = (at, words) => points(whole(made(t, 'browser.exe', 'MZ inert', [[at, words]]))).F07;
   assert.deepEqual(f07(64, calls), ['warn', 22], 'at the start, as before');
@@ -70,6 +67,10 @@ test('weak signs in the middle of a large program make no mark: browsers hold th
   const two = `${calls} \\Default\\Login Data wallet.dat`;
   assert.deepEqual(f07(64, two), ['fail', 70], 'at the start, as before');
   assert.deepEqual(f07(MIDDLE, two), ['pass', 0]);
+  // Chrome and Edge: the calls for shortcuts, the word keystroke, and the names of keys.
+  const keys = 'GetAsyncKeyState keystroke [Enter]';
+  assert.deepEqual(f07(64, keys), ['fail', 40], 'at the start, as before');
+  assert.deepEqual(f07(MIDDLE, keys), ['pass', 0]);
   const pdf = made(t, 'form.pdf', '%PDF-1.7 /OpenAction', [[MIDDLE, '/S /JavaScript']]);
   assert.equal(downloads.summarize(whole(pdf), null).badge, null);
 });
