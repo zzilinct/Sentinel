@@ -4,6 +4,15 @@
   "summary": "Unknown numbers, scam texts and a stronger add-on",
   "groups": [
     {
+      "title": "Windows app",
+      "items": [
+        "The app opens on one button, Start scanning. It works without an account, and the account is offered below it.",
+        "A forgotten password can be found from the sign-in form. Where Sentinel cannot send email yet, the page says so and lists what you can do.",
+        "Warnings use everyday words and say what to do first. A harmful file you checked with a right-click can go to the Recycle Bin from the same card.",
+        "History shows the site's name first."
+      ]
+    },
+    {
       "title": "Calls and numbers",
       "items": [
         "The call check asks what the caller wants first, and one tap is enough for an answer. It knows more requests: cash or gold, sharing your screen, what to tell your bank, paying first, dialing a code.",
