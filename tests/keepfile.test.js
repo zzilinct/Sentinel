@@ -16,6 +16,9 @@ const plain = { isEncryptionAvailable: () => false };
 function box(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-keep-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }));
+  // keepfile.js waits with timers that do not keep a program running: the app runs anyway, this test has to.
+  const awake = setInterval(() => {}, 1000);
+  t.after(() => clearInterval(awake));
   return { dir, file: path.join(dir, 'settings.json'), disk: () => JSON.parse(readFileSync(path.join(dir, 'settings.json'), 'utf8')), names: () => fs.readdirSync(dir).sort() };
 }
 /** store.js as a start of Sentinel has it. */

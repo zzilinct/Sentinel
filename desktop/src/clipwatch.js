@@ -52,6 +52,7 @@ let every = EVERY_MS;
 let reads = 0;
 let looks = 0;                // times the timer came round, whether or not the clipboard was opened
 let changed = true;           // something was copied since the clipboard was last read, or that is not known
+let looking = false;          // a look is under way
 let empty = 0;                // reads in a row that gave no text
 // Electron answers '' both for a clipboard without text (a picture) and for one another program holds just then; it never
 // says which. So an empty answer is looked at again, this many times in all, then every ten seconds for a minute (a
@@ -231,9 +232,14 @@ async function judge(now, windowMs) {
 
 /** A clipboard change heard the moment it happened (browsers.js): { tick, idle, owner, text }, text only for an address. */
 function heard(e) {
-  changed = true;
   empty = 0;
   emptyAt = Infinity;
+  // No text on it: nothing to open it for. The next copy is new, whatever it says.
+  changed = e.plain !== false;
+  if (!changed) last = '';
+  // Read now, when the helper says the copy is finished, and not at the timer's next round: that one could fall into the
+  // middle of the next copy and make it fail. It also leaves less time to paste a command.
+  else if (opts && timer && last !== null) tick().catch(() => {});
   if (!opts || !opts.wallets || !opts.wallets()) return;
   const text = String(e.text || '');
   judge({ kind: walletIn(text), text, at: e.tick, inputAt: e.tick - e.idle, owner: e.owner }, LISTEN_MS).catch(() => {});
@@ -313,7 +319,13 @@ function heldCommand() {
 }
 
 async function tick() {
-  looks++;
+  // One at a time: what was copied meanwhile is read at the next round.
+  if (looking) return;
+  looking = true;
+  try { await look(); } finally { looking = false; }
+}
+
+async function look() {
   const links = opts.links();
   const shieldOn = opts.commands() && opts.browserOpen();
   const browser = shieldOn && fromBrowser();
@@ -372,6 +384,7 @@ function start(options) {
   if (opts.listen) opts.listen(heard, Boolean(opts.wallets && opts.wallets()));
   Promise.resolve().then(() => clipboard().readText()).then((t) => { if (last === null) last = String(t); }, () => { if (last === null) last = ''; });
   const loop = async () => {
+    looks++;
     if (last !== null) await tick().catch(() => {});
     if (opts !== options || !timer) return;
     timer = setTimeout(loop, every);
