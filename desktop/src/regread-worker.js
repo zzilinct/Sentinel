@@ -7,11 +7,13 @@
  * someone whose Windows name is José or Łukasz, no startup entry in their own folders led to a file, and none of them
  * was ever checked. So the console is set to UTF-8 (65001) first, one console for all the keys.
  *
- * workerData: { keys: ['HKCU\\...\\Run', ...] }; 'tasks' among them asks for the scheduled tasks. Posts back { outputs: [stdout or '' per key] }.
+ * workerData: { keys: ['HKCU\\...\\Run', ...] }; 'tasks' among them asks for the scheduled tasks, which are
+ * hundreds of kilobytes of XML and so are read here too. Posts back { outputs: [stdout or '' per key; for 'tasks' what tasksFrom makes of it, or ''] }.
  */
 const { parentPort, workerData } = require('worker_threads');
 const { execFileSync } = require('child_process');
 const crypto = require('crypto');
+const { tasksFrom } = require('./startupentry');
 
 function utf8(commands) {
   try {
@@ -26,7 +28,8 @@ function read(keys) {
   const registry = keys.filter((k) => k !== 'tasks');
   const parts = registry.length ? utf8(registry.map((k) => `reg query "${k}"`).join(` & echo ${mark}& `)).split(mark) : [];
   return keys.map((k) => {
-    const out = k === 'tasks' ? utf8('schtasks /query /xml ONE') : parts[registry.indexOf(k)] || '';
+    if (k === 'tasks') { const tasks = tasksFrom(utf8('schtasks /query /xml ONE')); return tasks.length ? tasks : ''; }
+    const out = parts[registry.indexOf(k)] || '';
     return out.trim() ? out : '';
   });
 }

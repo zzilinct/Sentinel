@@ -801,7 +801,7 @@ function readRunKeys(keys) {
     let w;
     try {
       const { Worker } = require('worker_threads');
-      w = new Worker(path.join(__dirname, 'regread-worker.js'), { workerData: { keys }, resourceLimits: { maxOldGenerationSizeMb: 32 } });
+      w = new Worker(path.join(__dirname, 'regread-worker.js'), { workerData: { keys }, resourceLimits: { maxOldGenerationSizeMb: 64 } });
     } catch {
       return resolve(require('./regread-worker').read(keys));
     }
@@ -813,6 +813,19 @@ function readRunKeys(keys) {
   });
 }
 
+// Only Windows itself reads a shortcut the way it will be followed, and it can be asked from the main thread alone. So it
+// is asked once for each version of a shortcut, not twice at every look; whether it changed is asked off the thread.
+const shortcuts = new Map();   // shortcut -> { version, says }
+async function readShortcut(file) {
+  const version = fileKey(await fs.promises.stat(file), '');
+  const kept = shortcuts.get(file);
+  if (kept && kept.version === version) return kept.says;
+  const says = opts.readShortcut(file);
+  if (shortcuts.size > 200) shortcuts.clear();
+  shortcuts.set(file, { version, says });
+  return says;
+}
+
 /** Scan the files behind every new startup entry: its program, a shortcut's target, what a script host is told to open. */
 async function checkPersistence() {
   if (!state.active) return;
@@ -822,7 +835,7 @@ async function checkPersistence() {
   if (tasks) tasksAt = Date.now();
   const keys = [...RUN_KEYS.map((k) => `${k.hive}\\${k.key}`), ...(entries ? [] : startupentry.ROOT_KEYS), ...(tasks ? ['tasks'] : [])];
   const outputs = await (opts.readRunKeys || readRunKeys)(keys);
-  if (!entries) entries = startupentry.reader({ roots: startupentry.rootsFrom(outputs.slice(RUN_KEYS.length)), readShortcut: opts.readShortcut });
+  if (!entries) entries = startupentry.reader({ roots: startupentry.rootsFrom(outputs.slice(RUN_KEYS.length)), readShortcut: opts.readShortcut && readShortcut });
   for (let h = 0; h < RUN_KEYS.length; h++) {
     const out = outputs[h] || '';
     for (const line of out.split(/\r?\n/)) {
@@ -836,11 +849,11 @@ async function checkPersistence() {
     for (const name of names) {
       const l = { where: `${f.label}\\${name}`, cmd: `"${path.join(f.dir, name)}"` };
       // What a shortcut runs can be code too.
-      if (/\.lnk$/i.test(name) && opts.readShortcut) { try { const s = opts.readShortcut(path.join(f.dir, name)); l.code = `"${s.target}" ${s.args || ''}`; } catch { /* damaged */ } }
+      if (/\.lnk$/i.test(name) && opts.readShortcut) { try { const s = await readShortcut(path.join(f.dir, name)); l.code = `"${s.target}" ${s.args || ''}`; } catch { /* damaged */ } }
       launches.push(l);
     }
   }
-  if (tasks) for (const t of startupentry.tasksFrom(outputs[keys.indexOf('tasks')])) launches.push({ where: `Task ${t.name}`, cmd: t.cmd, task: true });
+  if (tasks) for (const t of outputs[keys.indexOf('tasks')] || []) launches.push({ where: `Task ${t.name}`, cmd: t.cmd, task: true });
 
   const primed = persistPrimed;
   persistPrimed = true;
@@ -1010,5 +1023,5 @@ module.exports = {
       try { await checkPersistence(); } finally { state.active = was; }
     },
     loadLedger,
-    removeRunKeys, signedBy, configure: (options) => { opts = options; ledger = []; knownEntries.clear(); entries = null; tasksAt = -Infinity; saidCode.clear(); persistPrimed = false; vetted = null; }, setSigner: (fn) => { signer = fn || ((full) => signedBy(full)); } }
+    removeRunKeys, signedBy, configure: (options) => { opts = options; ledger = []; knownEntries.clear(); shortcuts.clear(); entries = null; tasksAt = -Infinity; saidCode.clear(); persistPrimed = false; vetted = null; }, setSigner: (fn) => { signer = fn || ((full) => signedBy(full)); } }
 };
