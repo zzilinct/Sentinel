@@ -55,7 +55,7 @@ async function look(file, { signedIn, embedded, api, systemScan }) {
     size = stat.size;
     if (!stat.isFile()) throw new Error('not a file');
     const sha256 = await downloads.hashStream(file);
-    return { size, sha256, ...await downloads.assess(file, stat, sha256, { api: signedIn || embedded ? api : null, embedded, systemScan }) };
+    return { size, sha256, ...await downloads.assess(file, stat, sha256, { api: signedIn || embedded ? api : null, embedded, systemScan, whole: true }) };
   } catch (failure) { return { size, report: null, summary: downloads.summarize(null, null, { failure }), asked: false }; }
 }
 

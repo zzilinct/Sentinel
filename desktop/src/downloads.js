@@ -156,16 +156,16 @@ async function check(full, stat) {
  * the log): the check itself matters more than where it runs.
  */
 let workerBroken = false;
-function analyze(file, name, known) {
+function analyze(file, name, known, whole = false) {
   if (!workerBroken) {
     return new Promise((resolve, reject) => {
       let worker;
       try {
-        worker = new Worker(path.join(__dirname, 'filescan-worker.js'), { workerData: { file, name, known }, resourceLimits: { maxOldGenerationSizeMb: 256 } });
+        worker = new Worker(path.join(__dirname, 'filescan-worker.js'), { workerData: { file, name, known, whole }, resourceLimits: { maxOldGenerationSizeMb: 256 } });
       } catch (err) {
         workerBroken = true;
         log(`download scan worker could not start (${err.message}); scanning on the main thread`);
-        resolve(analyze(file, name, known));
+        resolve(analyze(file, name, known, whole));
         return;
       }
       const timer = setTimeout(() => { worker.terminate(); reject(Object.assign(new Error('the scan took too long'), { timedOut: true })); }, 60000);
@@ -173,7 +173,7 @@ function analyze(file, name, known) {
       worker.once('error', (err) => { clearTimeout(timer); reject(err); });
     });
   }
-  return Promise.resolve().then(() => require('./filescan-worker')({ file, name, known }));
+  return Promise.resolve().then(() => require('./filescan-worker')({ file, name, known, whole }));
 }
 
 function log(text) { if (opts && opts.log) opts.log(text); }
@@ -205,7 +205,7 @@ async function scan(full, stat) {
   const sha256 = await hashStream(full);
   const key = fileKey(stat, sha256);
   if (seenHashes.get(full) === key) return;
-  const { report, summary: threats, changed } = await assess(full, stat, sha256, opts);
+  const { report, summary: threats, changed } = await assess(full, stat, sha256, { ...opts, whole: true });
   if (changed) return rememberDownload(full, stat, null, threats, started);
   // A valid signature says who signed the file and that it has not changed since, which is worth telling. It does not
   // say the file is safe (certificates get stolen), so it changes no verdict.
@@ -232,7 +232,7 @@ function rememberDownload(full, stat, sha256, threats, started) {
     name,
     path: full,
     size: stat.size,
-    read: threats.looked === 'none' ? 0 : Math.min(1, END_BYTES * 2 / stat.size),
+    read: threats.looked === 'none' ? 0 : threats.ends ? END_BYTES * 2 / stat.size : 1,
     sha256,
     scannedAt: Date.now(),
     ...threats
@@ -310,10 +310,12 @@ function unchanged(file, stat) {
 
 // Static analysis, list evidence and Windows' own provider are independent.
 // Start them together. A warning or signature can never short-circuit a hit.
+// options.whole: a large file is read between its ends too (filescan.scanPath). For a new download and for a file the
+// person asks about, one at a time; not for Defense, which looks at every running program when the app starts.
 async function assess(file, stat, sha256, options) {
   const name = path.basename(file);
   const analyzeFile = async () => {
-    const report = await analyze(file, name, null);
+    const report = await analyze(file, name, null, Boolean(options.whole));
     const members = report.memberHashes;
     delete report.memberHashes;
     // Only the embedded server sees archive hashes. Never pass them to a
@@ -368,6 +370,7 @@ const NO_LIST = 'Sentinel read all of it and found nothing, but its list of know
 const NO_LIST_EITHER = 'Its list of known harmful files has not been downloaded yet either, so the file was not compared with it.';
 const NOT_INSIDE = 'Sentinel could not see what is inside this archive.';
 const WINDOWS_OFF = 'Windows\' own virus check was not available, so only Sentinel\'s checks ran.';
+const WINDOWS_LARGE = 'Windows\' own virus check is only asked about files up to 25 MB, so only Sentinel\'s checks ran.';
 
 /**
  * Same scoring rules as the server: evidence -> red, 55+ orange, 30+ yellow; no record -> 15% lower.
@@ -410,8 +413,9 @@ function summarize(report, known, { failure = null, offline = false, noList = fa
     || (report.type === 'zip' && report.checks.some((c) => c.id === 'F11' && c.status === 'skip')));
   // 'off': no antimalware provider runs on this computer (real-time protection off, no other antivirus). Not a failed
   // check, so the verdict keeps its colour, but the answer says plainly that only Sentinel looked.
-  const systemOff = system === 'off';
-  const missingSystem = !['skipped', 'off', 'clear', 'detected'].includes(system);
+  // 'large': it was not asked, for the file's size. That is said too.
+  const systemOff = system === 'off' ? WINDOWS_OFF : system === 'large' ? WINDOWS_LARGE : '';
+  const missingSystem = !['skipped', 'off', 'large', 'clear', 'detected'].includes(system);
   const looked = !report ? 'none' : report.part || offline || sealed || missingSystem || missingMembers ? 'part' : 'all';
   let label = 'No threats found';
   if (worst) label = labels[worst][out[worst].badge];
@@ -425,14 +429,14 @@ function summarize(report, known, { failure = null, offline = false, noList = fa
       sealed && (report.archive?.checked ? 'Some files inside this archive could not be checked.' : NOT_INSIDE),
       missingMembers && !noList && 'Sentinel could not compare files inside this archive with a local list of known threats.',
       missingSystem && (system === 'policy' ? 'A Windows policy restricted this file.' : 'The Windows antimalware check did not return a conclusive result.'),
-      systemOff && WINDOWS_OFF].filter(Boolean).join(' ');
+      systemOff].filter(Boolean).join(' ');
   } else if (report.size === 0) {
     label = 'Empty file';
     reason = 'There is nothing in this file to check.';
-  } else if (systemOff) reason = WINDOWS_OFF;
+  } else if (systemOff) reason = systemOff;
   // Worth a line in the log and no mark: an office's own shortcut to a program on its server (filescan F13).
   const note = !worst && report && (report.checks.find((c) => c.id === 'F13' && /in your own network/.test(c.detail)) || {}).detail;
-  return { ...(note ? { note } : {}), virus: out.virus, malware: out.malware, badge: worst ? out[worst].badge : null, label, reason, looked, ...(worst ? { plain } : {}), ...(systemOff ? { windowsOff: true } : {}) };
+  return { ...(note ? { note } : {}), virus: out.virus, malware: out.malware, badge: worst ? out[worst].badge : null, label, reason, looked, ...(worst ? { plain } : {}), ...(systemOff ? { windowsOff: true } : {}), ...(report && report.part ? { ends: true } : {}) };
 }
 
 /** Give a file its name, unless something has that name already. Both in one go: nothing else of ours runs in between. */

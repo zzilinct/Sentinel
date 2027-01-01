@@ -862,7 +862,7 @@ test('Windows\' own check gets longer for a big file or a cold start, and keeps 
   assert.match(d, /options\.systemScan\(file, sha256, stat\.size, Promise\.all\(\[own, outerLook\]\)\)/);
 });
 
-test('a big download is read at both ends, says so, and a valid signature is named but does not make it read', async (t) => {
+test('a big archive is read at both ends, says so, and a valid signature is named but does not make it read', async (t) => {
   const downloads = require('../desktop/src/downloads.js');
   const { END_BYTES } = require('../desktop/shared/filescan');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-big-'));
@@ -870,10 +870,10 @@ test('a big download is read at both ends, says so, and a valid signature is nam
   const items = [];
   const threats = [];
   const options = (over = {}) => ({ api: async () => ({ known: false }), onChecked: (i) => items.push(i), onThreat: (i) => threats.push(i), log: () => {}, ...over });
-  const big = (name, mb = 30) => {
+  const big = (name, mb = 30, head = 'PK\x03\x04 inert test data') => {
     const file = path.join(dir, name);
     const fd = fs.openSync(file, 'w');
-    fs.writeSync(fd, Buffer.from('MZ inert test program'), 0, 21, 0);
+    fs.writeSync(fd, Buffer.from(head), 0, head.length, 0);
     fs.ftruncateSync(fd, mb * 1024 * 1024);   // sparse, so the test costs no disk
     fs.closeSync(fd);
     return file;
