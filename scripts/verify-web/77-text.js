@@ -70,7 +70,7 @@ module.exports = async function checkText() {
       await shot(browser, s, `text-${x.id}-careful`);
       const plain = await check(DINNER);
       await shot(browser, s, `text-${x.id}-ordinary`);
-      result(`text: ${x.id}: a parcel text is a warning with what to do and the way to the recovery guide, and its link is named`, /^(callback|hangup)$/.test(scam.verdict) && /scam|dangerous/i.test(scam.big) && /Do not tap the link/.test(scam.next) && /recover\?happened=card,password/.test(scam.recover) && /usps-redeliver\.top/.test(scam.facts), scam);
+      result(`text: ${x.id}: a parcel text is a warning with what to do and the way to the recovery guide, and its link is named`, /^(callback|hangup)$/.test(scam.verdict) && /scam|dangerous/i.test(scam.big) && /Do not tap the link/.test(scam.next) && /recover#happened=card,password/.test(scam.recover) && /usps-redeliver\.top/.test(scam.facts), scam);
       result(`text: ${x.id}: quiet words with a suspicious link say to be careful with it, and why`, careful.verdict === 'hold' && careful.big === 'Be careful with the link in this text.' && /^royalmail-parcel-info\.com: Uses "royalmail"/.test(careful.reason) && /^Do not tap the link/.test(careful.next) && /Suspicious/.test(careful.facts) && careful.seen && !careful.over && careful.wide <= 1, careful);
       result(`text: ${x.id}: an ordinary text has no signs of a scam, and is not called safe`, plain.verdict === 'clear' && /does not prove it is safe/.test(plain.reason) && !plain.recover, plain);
       result(`text: ${x.id}: another letter typed takes the answer away`, empty.verdict === 'idle' && edited.verdict === 'idle' && edited.big === empty.big && !edited.facts, edited);

@@ -219,7 +219,7 @@
       more.hidden = !r.happened.length;
       out.querySelector('[data-jump]').hidden = !more.hidden;
       put('[data-guide] span', said.did.length ? 'For the next steps:' : 'Already did it?');
-      if (r.happened.length) more.querySelector('a').setAttribute('href', `${guide}?happened=${r.happened.join(',')}`);
+      if (r.happened.length) more.querySelector('a').setAttribute('href', `${guide}#happened=${r.happened.join(',')}`);
       if (!was) return;
       const to = out.offsetHeight;
       // The answer sits above the boxes on a phone: when it changes height, the box under the finger stays where it is.

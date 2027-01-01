@@ -376,7 +376,7 @@
       after.textContent = r.after;
       // Someone who gave a code, a card or a password needs every step, in order: the recovery guide has them.
       out.querySelector('[data-guide]').hidden = !r.happened;
-      if (r.happened) out.querySelector('[data-guide] a').href = `${guide}?happened=${r.happened.join(',')}`;
+      if (r.happened) out.querySelector('[data-guide] a').href = `${guide}#happened=${r.happened.join(',')}`;
       out.querySelector('[data-own]').hidden = !r.own;
       put('[data-own]', r.own ? `The number itself: ${r.own}` : '');
       root.querySelector('[data-text-link]').hidden = r.kind !== 'number' && r.kind !== 'name' && r.kind !== 'short';
