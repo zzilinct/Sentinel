@@ -238,7 +238,7 @@ jobs:
 
   # Other programs' startup entries (scripts/desktop-startup-e2e.ps1): Discord, Teams, Slack, Spotify, GitHub Desktop and
   # VS Code set to start the way they really do, and Sentinel, with Defense on, must leave every one as it was and say
-  # nothing alarming about them. Its own runner, in parallel.
+  # nothing alarming about them. Then a start while another program holds the settings. Its own runner, in parallel.
   startup:
     if: ${{ !inputs.only || contains(inputs.only, 'startup') }}
     runs-on: windows-latest

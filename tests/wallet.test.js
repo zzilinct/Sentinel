@@ -259,7 +259,17 @@ test('the clipboard is not opened on the timer while changes are heard and nothi
       assert.equal(await looks(5), 1);
     }
     copied(); fake.board = '';
-    assert.equal(await looks(30), 6, 'a picture: a few looks, and then left alone');
+    const clock = Date.now; let now = clock();
+    Date.now = () => now;
+    try {
+      assert.equal(await looks(30), 6, 'a picture: a few looks');
+      for (let i = 0; i < 6; i++) { now += 9000; assert.equal(await looks(3), 0); now += 1000; assert.equal(await looks(3), 1, 'then every ten seconds'); }
+      now += 600000;
+      assert.equal(await looks(5), 0, 'and after a minute left alone');
+      // Held for twenty seconds: what was copied is still read.
+      copied(); await looks(6); now += 10000; await looks(1); fake.board = 'eggs'; now += 10000;
+      assert.equal(await looks(5), 1);
+    } finally { Date.now = clock; }
     fake.board = 'eggs';
     hearing = false;
     assert.equal(await looks(3), 3, 'not heard: read on the timer, as before');

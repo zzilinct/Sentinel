@@ -31,6 +31,7 @@ const os = require('os');
 const crypto = require('crypto');
 const { execFile, spawn } = require('child_process');
 const { assess, fileKey, unchanged, lookUp, summarize, moveFile, partOf, clearUnfinished } = require('./downloads');
+const { keepFile } = require('./keepfile');
 const arrival = require('./arrival');
 const startupentry = require('./startupentry');
 
@@ -106,15 +107,34 @@ function dedupe(list) {
     return true;
   });
 }
-function loadLedger() {
-  try { ledger = JSON.parse(fs.readFileSync(ledgerPath(), 'utf8')); } catch { ledger = []; }
-  if (!Array.isArray(ledger)) ledger = [];
-  const before = ledger.length;
-  ledger = dedupe(ledger);   // newest first, so the newest of each is kept
-  if (ledger.length !== before) persist();
+let book = null;   // the file it is kept in
+function kept() {
+  if (!book || book.file !== ledgerPath()) {
+    if (book) book.close();
+    book = keepFile(ledgerPath(), () => JSON.stringify(ledger, null, 2), { log, whole: Array.isArray });
+  }
+  return book;
 }
-function persist() {
-  try { fs.mkdirSync(opts.dataDir, { recursive: true }); fs.writeFileSync(ledgerPath(), JSON.stringify(ledger, null, 2)); } catch { /* best effort */ }
+let loaded = null;   // the file `ledger` came from: read once, memory is ahead of it from then on
+/** `then`: once it is there, which is before this returns unless another program holds the file. */
+function loadLedger(then = () => {}) {
+  if (loaded === ledgerPath()) return then();
+  loaded = ledgerPath();
+  ledger = [];
+  let inTime = true;
+  kept().read((value) => {
+    const all = [...ledger, ...(value || [])];
+    ledger = dedupe(all).slice(0, 200);   // newest first, so the newest of each is kept
+    if (ledger.length !== all.length) persist();
+    if (!inTime && opts.onChange) opts.onChange();
+    then();
+  }, (what) => { if (what === 'damaged' && opts.onLogLost) opts.onLogLost(); });
+  inTime = false;
+}
+/** On the disk at once: what was quarantined, removed or put back. A line about a file that was only looked at can wait. */
+function persist(entry, change = entry) {
+  if (entry && ONE_LINE.has(entry.kind) && !change.quarantined && !(change.actions || []).some((a) => a.undo)) kept().later();
+  else try { kept().now(); } catch { /* said in the log, and tried again */ }
   if (opts.onChange) opts.onChange();
 }
 function record(entry) {
@@ -124,13 +144,13 @@ function record(entry) {
   if (old) ledger = ledger.filter((e) => e !== old);
   ledger.unshift({ id, at: Date.now(), ...entry });
   ledger = ledger.slice(0, 200);
-  persist();
+  persist(entry);
   return id;
 }
 function amend(id, patch) {
   const entry = ledger.find((e) => e.id === id);
   if (entry) Object.assign(entry, patch);
-  persist();
+  persist(entry, patch);
 }
 
 // Not the Temp folder: games, launchers, browsers and Discord write thousands of programs and libraries there
@@ -155,11 +175,12 @@ function folders() {
 
 function init(options) {
   opts = options;
-  loadLedger();
   clearUnfinished(opts.quarantineDir);
-  restoring = restoring.then(clearCutOffRestores);   // before anything is put back: its copy has that name again
+  loadLedger(() => {
+    restoring = restoring.then(clearCutOffRestores);   // before anything is put back: its copy has that name again
+    setImmediate(() => { if (state.active) finishCutOff(); });
+  });
   restart();
-  if (state.active) finishCutOff();
 }
 
 /**
@@ -485,14 +506,15 @@ function stopAndQuarantine(item, stat) {
   const now = stops.get(key);
   if (now && now.going && !item.gentle) return endAndJoin(item, stat, now);
   if (now && (now.going || !fs.existsSync(item.path))) return now;
-  return share(item, (more) => stopOnce(item, stat, more));
+  return share(item, stat, (more, seenAs) => stopOnce(item, seenAs, more));
 }
 /** A response others can join while it is going. `more`: who was ended after its beginning (see withEnded). */
-function share(item, work) {
+function share(item, stat, work) {
   const key = item.path.toLowerCase();
   const more = [];
-  const going = work(more);
-  Object.assign(going, { going: true, gentle: Boolean(item.gentle), more });
+  if (!stat) try { stat = fs.lstatSync(item.path); } catch { /* gone: said by the response */ }
+  const going = work(more, stat);
+  Object.assign(going, { going: true, gentle: Boolean(item.gentle), more, stat });
   stops.set(key, going);
   const over = () => { going.going = false; setTimeout(() => { if (stops.get(key) === going) stops.delete(key); }, 5000).unref(); };
   going.then(over, over);
@@ -501,11 +523,13 @@ function share(item, work) {
 async function endAndJoin(item, stat, now) {
   now.more.push(await endRunning(item));
   const done = await now.catch(() => null);
-  // The one going was for a doubt and left a file in use alone; this one is for more than that.
-  return done && (done.quarantined || !now.gentle) ? done : stopAndQuarantine(item, stat);
+  // The one going was for a doubt and left a file in use alone, or for the file that was here before; this one is for more.
+  return done && (done.quarantined || !now.gentle) && stillThat(item.path, now.stat) ? done : stopAndQuarantine(item, stat);
 }
-/** Is a response for this file going on? { gentle }, or null. */
-const responding = (file) => { const now = stops.get(String(file).toLowerCase()); return now && now.going ? { gentle: now.gentle } : null; };
+/** No other file has come to this place since: the one that was judged is there, or it has been moved away. */
+const stillThat = (file, stat) => !stat || !fs.existsSync(file) || unchanged(file, stat);
+/** Is a response for the file at this place going on? { gentle }, or null, also when it is for one that was there before. */
+const responding = (file) => { const now = stops.get(String(file).toLowerCase()); return now && now.going && stillThat(file, now.stat) ? { gentle: now.gentle } : null; };
 
 /** Who was ended along the way, added to what was done (before the file's own line) and to item.stopped. */
 function withEnded(item, actions, more) {
@@ -665,6 +689,8 @@ foreach ($dir in @(${folders().filter((f) => f.startup).map((f) => psq(f.dir)).j
     let lastErr = null;
     // A just-ended process can hold its file for a moment, so try a few times.
     for (let attempt = 0; attempt < 8 && !moved; attempt++) {
+      // Another file by now, an update for one: what runs from it was never judged.
+      if (scannedStat && !unchanged(item.path, scannedStat)) { lastErr = new Error('File changed or gone'); break; }
       // Started again since the last try, it would hold its file for good.
       if (!item.gentle && (attempt || inUse)) more.push(await endRunning({ path: item.path }) || (attempt ? await endPlainly(item.path) : null));
       try {
@@ -1064,15 +1090,26 @@ async function actOn(entry) {
     return { ok: true, quarantined: false };
   }
   // Only the file that was checked: a different one saved at the same place since is left alone.
+  let stat;
+  try { stat = fs.lstatSync(entry.path); } catch { /* said below */ }
   const now = await hashFile(entry.path).catch(() => null);
   if (!now || (entry.sha256 && now !== entry.sha256)) throw new Error('That file has changed or gone since Sentinel checked it, so it was left alone.');
   const item = { path: entry.path, name: entry.name, sha256: entry.sha256, badge: entry.badge, label: entry.label, entryId: entry.id, chosen: true };
   // Shared as any other response is, so that a start of the program in the meantime is ended too.
   const other = stops.get(item.path.toLowerCase());
-  if (other && other.going) { const done = await endAndJoin(item, undefined, other); return { ok: true, quarantined: Boolean(done.quarantined) }; }
-  let actions;
-  await share(item, async (more) => { actions = withEnded(item, await respond(item, undefined, more), more); return item; });
-  amend(entry.id, { kind: 'threat', actions: [{ did: 'quarantined at your request' }, ...actions], quarantined: item.quarantined || null });
+  if (other && other.going) {
+    const done = await endAndJoin(item, stat, other);
+    // That response left what starts it with Windows alone: only the person can ask for that, and did.
+    const cleared = (await removePersistence(entry.path)).filter((a) => !done.actions.some((b) => b.detail === a.detail));
+    amend(entry.id, { kind: 'threat', actions: [{ did: 'quarantined at your request' }, ...done.actions, ...cleared], quarantined: done.quarantined || null });
+    // One line to put all of it back from: this one, and only now that it is written.
+    const first = ledger.find((e) => e.id === done.entryId && e !== entry);
+    if (first) amend(first.id, { quarantined: null, actions: (first.actions || []).map(({ undo, ...a }) => a) });
+    return { ok: true, quarantined: Boolean(done.quarantined) };
+  }
+  // `actions` on it: whoever joins this response reads them there.
+  await share(item, stat, async (more, seenAs) => { item.actions = withEnded(item, await respond(item, seenAs, more), more); return item; });
+  amend(entry.id, { kind: 'threat', actions: [{ did: 'quarantined at your request' }, ...item.actions], quarantined: item.quarantined || null });
   return { ok: true, quarantined: Boolean(item.quarantined) };
 }
 
@@ -1106,6 +1143,6 @@ module.exports = {
       const was = state.active; state.active = true;
       try { await checkPersistence(); } finally { state.active = was; }
     },
-    loadLedger,
-    removeRunKeys, signedBy, configure: (options) => { opts = options; ledger = []; knownEntries.clear(); shortcuts.clear(); entries = null; tasksAt = -Infinity; saidCode.clear(); persistPrimed = false; vetted = null; }, setSigner: (fn) => { signer = fn || ((full) => signedBy(full)); } }
+    loadLedger: () => { if (book) book.close(); book = loaded = null; loadLedger(); },   // as after a restart
+    removeRunKeys, signedBy, configure: (options) => { if (book) book.close(); book = loaded = null; opts = options; ledger = []; knownEntries.clear(); shortcuts.clear(); entries = null; tasksAt = -Infinity; saidCode.clear(); persistPrimed = false; vetted = null; }, setSigner: (fn) => { signer = fn || ((full) => signedBy(full)); } }
 };
