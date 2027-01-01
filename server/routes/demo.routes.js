@@ -130,12 +130,12 @@ async function examples() {
 
 function register(router) {
   router.get('/api/v1/demo/examples', async (req, res) => {
-    security.rateLimit(`demo-examples:${security.clientIp(req)}`, 120, 60 * 60 * 1000);
+    security.rateLimit(`demo-examples:${security.visitor(req)}`, 120, 60 * 60 * 1000);
     sendJson(res, 200, await examples(), { 'Cache-Control': 'public, max-age=300' });
   });
 
   router.post('/api/v1/demo/scan', async (req, res) => {
-    const ip = security.clientIp(req);
+    const ip = security.visitor(req);
     const body = await readJson(req, 8 * 1024);
     const url = typeof body.url === 'string' && body.url.trim() ? typedUrl(body.url) : null;
     if (!url || !analyze(url)) throw new HttpError(400, 'bad_url', 'That doesn’t look like a web address.');
@@ -156,7 +156,7 @@ function register(router) {
    * per visitor and never recorded anywhere.
    */
   router.post('/api/v1/guest/scan', async (req, res) => {
-    const ip = security.clientIp(req);
+    const ip = security.visitor(req);
     const body = await readJson(req, 8 * 1024);
     const url = typeof body.url === 'string' && body.url.trim() ? typedUrl(body.url) : null;
     if (!url || !analyze(url)) throw new HttpError(400, 'bad_url', 'That doesn’t look like a web address.');

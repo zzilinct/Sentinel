@@ -4,6 +4,7 @@
  * client IP resolution, audit logging, TOTP and password policy.
  */
 const crypto = require('crypto');
+const net = require('net');
 const config = require('../config');
 const { db, now } = require('./db');
 const { HttpError } = require('./http');
@@ -105,6 +106,26 @@ function clientIp(req) {
     if (fwd) return fwd.slice(0, 64);
   }
   return String(req.socket.remoteAddress || 'unknown').replace(/^::ffff:/, '');
+}
+
+/**
+ * Who a limit counts: an IPv4 address, or the first 64 bits of an IPv6 one. A single home line or server holds all
+ * the addresses behind those 64 bits. The security log and the list of devices keep the full address.
+ */
+function visitor(req) {
+  const ip = clientIp(req).split('%')[0];
+  if (!net.isIPv6(ip)) return ip;
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(ip);
+  if (mapped) return mapped[1];
+  const [head, tail] = new URL(`http://[${ip}]/`).hostname.slice(1, -1).split('::').map((s) => (s ? s.split(':') : []));
+  const words = tail ? [...head, ...Array(8 - head.length - tail.length).fill('0'), ...tail] : head;
+  return `${words.slice(0, 4).join(':')}::/64`;
+}
+
+/** Compare a secret someone sent with the real one, in the same time whatever they sent. */
+function sameSecret(sent, real) {
+  const h = (s) => crypto.createHash('sha256').update(String(s || '')).digest();
+  return Boolean(real) && crypto.timingSafeEqual(h(sent), h(real));
 }
 
 /* ------------------------------------------------------------ rate limits */
@@ -266,7 +287,7 @@ function totpUri(secretB32, email) {
 }
 
 module.exports = {
-  baseHeaders, corsHeaders, assertSameOrigin, isExtensionOrigin, clientIp, rateLimit, audit,
+  baseHeaders, corsHeaders, assertSameOrigin, isExtensionOrigin, clientIp, visitor, sameSecret, rateLimit, audit,
   MIN_PASSWORD, passwordProblem, breachedPassword, BREACHED, newTotpSecret, verifyTotp, totpUri, hotp, base32Decode,
   _rate: { size: () => buckets.size, MAX_BUCKETS }
 };

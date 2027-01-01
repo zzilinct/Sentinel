@@ -63,6 +63,11 @@ const EMAIL_RX = /^[^\s@<>()[\]\\,;:"]+@[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i;
 /** Bump when the Terms change materially; accounts record the version they accepted. */
 const TERMS_VERSION = '2026-09-17';
 
+/** A first or last name as people write them. Names are shown in emails, so nothing a mail program turns into a link. */
+function validName(name) {
+  return name.length <= 60 && !/[<>/:\\@\p{Cc}]/u.test(name) && !/[\p{L}\d]\.[\p{L}\d]{2}/u.test(name);
+}
+
 function validateSignup({ email, password, firstName, lastName, ageConfirmed, termsAccepted }) {
   const errors = {};
   email = String(email || '').trim().toLowerCase();
@@ -71,8 +76,8 @@ function validateSignup({ email, password, firstName, lastName, ageConfirmed, te
 
   if (!EMAIL_RX.test(email) || email.length > 254) errors.email = 'Enter a valid email address';
   if (!firstName) errors.firstName = 'First name is required';
-  else if (firstName.length > 60 || /[<>]/.test(firstName)) errors.firstName = 'Enter a valid first name';
-  if (lastName.length > 60 || /[<>]/.test(lastName)) errors.lastName = 'Enter a valid last name';
+  else if (!validName(firstName)) errors.firstName = 'Enter a valid first name';
+  if (!validName(lastName)) errors.lastName = 'Enter a valid last name';
 
   const problem = security.passwordProblem(password, { email, firstName });
   if (problem) errors.password = problem;
@@ -116,6 +121,15 @@ const sq = {
   delOthers: db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?'),
   list: db.prepare('SELECT token_hash, kind, created_at, last_seen_at, expires_at, persistent, user_agent, ip FROM sessions WHERE user_id = ? AND expires_at >= ? ORDER BY COALESCE(last_seen_at, created_at) DESC LIMIT 100')
 };
+
+const endResetLinks = db.prepare('UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL');
+
+/** Set a password (or none, with null). What the old one opened ends with it: every session and every reset link. */
+function setPassword(userId, hash) {
+  uq.setPassword.run(hash, userId);
+  endResetLinks.run(now(), userId);
+  sq.delAllForUser.run(userId);
+}
 
 function publicUser(u) {
   if (!u) return null;
@@ -346,14 +360,14 @@ function googleRedirectUri() {
 /**
  * A path on this site, and nothing else. Browsers drop tabs and newlines inside a URL and read a backslash as a
  * slash, so "/<tab>/evil.com" and "/\evil.com" lead to other sites: anything containing those is refused, and what
- * is left must still resolve to this origin.
+ * is left must still resolve to this origin. The tidied path is judged too: it is what the browser is given.
  */
 function safeNext(next) {
   const n = String(next || '').slice(0, 200);
   if (!n.startsWith('/') || /[\u0000-\u001f\u007f\\]/.test(n)) return '/app';
   try {
     const u = new URL(n, 'https://sentinel.invalid');
-    return u.origin === 'https://sentinel.invalid' ? u.pathname + u.search + u.hash : '/app';
+    return u.origin === 'https://sentinel.invalid' && !u.pathname.startsWith('//') ? u.pathname + u.search + u.hash : '/app';
   } catch { return '/app'; }
 }
 
@@ -432,20 +446,20 @@ function decodeIdToken(jwt) {
   try { return JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')); } catch { return null; }
 }
 
-async function upsertGoogleUser(claims) {
+/** `signedIn`: the person already signed in, in the browser Google sent back, if any. */
+async function upsertGoogleUser(claims, signedIn = null) {
   const email = String(claims.email).toLowerCase();
   const existing = uq.byGoogle.get(claims.sub) || uq.byEmail.get(email);
   if (existing) {
     // An account already tied to one Google account is not taken over by another with the same address.
     if (existing.google_sub && existing.google_sub !== claims.sub) throw new HttpError(409, 'google_other_account', 'This email is linked to a different Google account');
     if (!existing.google_sub) {
-      // Nobody had proved they own this address until now. Anyone could have signed up with it and a password, and
-      // waited for its owner to arrive through Google: that password, any 2FA and every session end here.
-      if (!existing.email_verified_at) {
-        uq.setPassword.run(null, existing.id);
-        uq.setTotp.run(null, 0, existing.id);
-        sq.delAllForUser.run(existing.id);
-      }
+      // Anyone could have signed up with this address and a password, and waited for its owner to arrive through
+      // Google: that password and every session end here. A confirmed address says its owner clicked a link, not that
+      // they chose the password, so only someone signed in to this very account keeps both. Two-step sign-in goes
+      // only where nobody had proved they own the address.
+      if (!existing.email_verified_at || !signedIn || signedIn.id !== existing.id) setPassword(existing.id, null);
+      if (!existing.email_verified_at) uq.setTotp.run(null, 0, existing.id);
       uq.linkGoogle.run(claims.sub, claims.picture || null, existing.id);
       uq.markVerified.run(now(), existing.id);
     }
@@ -459,9 +473,9 @@ async function upsertGoogleUser(claims) {
 module.exports = {
   db,
   uq, sq,
-  id, hashPassword, verifyPassword, sha256,
+  id, hashPassword, setPassword, verifyPassword, sha256,
   encryptSecret, decryptSecret,
-  validateSignup, createUser, publicUser, checkPassword, TERMS_VERSION, requireAgreedUser,
+  validateSignup, validName, createUser, publicUser, checkPassword, TERMS_VERSION, requireAgreedUser,
   createChallenge, completeChallenge,
   createSession, sessionCookie, refreshedCookie, IDLE, clearCookie, currentUser, requireUser, destroySession,
   googleAuthUrl, googleExchange, googleStateCookie, upsertGoogleUser, safeNext

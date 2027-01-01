@@ -250,6 +250,73 @@ test('password change signs out every other session', async () => {
   assert.equal((await c.get('/api/v1/auth/me')).status, 200, 'the session that changed the password stays signed in');
 });
 
+test('a reset link asked for before a password change no longer works after it', async () => {
+  const { outbox } = require('../server/lib/mailer');
+  const c = await signedIn();
+  await c.post('/api/v1/auth/forgot', { email: c.email });
+  const token = /reset\?token=([\w-]+)/.exec(outbox.filter((m) => m.to === c.email).pop().text)[1];
+  assert.equal((await c.post('/api/v1/account/password', { currentPassword: 'Correct-Horse-42', newPassword: 'Another-Good-Pass-9' })).status, 200);
+  assert.equal((await c.post('/api/v1/auth/reset', { token, password: 'A-Third-Good-Pass-7' })).status, 400);
+});
+
+test('a limit counts one IPv6 network as one visitor, and the log keeps the full address', () => {
+  const { visitor, clientIp } = require('../server/lib/security');
+  const from = (ip) => ({ headers: {}, socket: { remoteAddress: ip } });
+  assert.equal(visitor(from('2001:db8:1:2::1')), visitor(from('2001:db8:1:2:aaaa:bbbb:cccc:dddd')));
+  assert.equal(visitor(from('2001:db8::1')), visitor(from('2001:0db8:0:0:5::')), 'however it is written');
+  assert.notEqual(visitor(from('2001:db8:1:2::1')), visitor(from('2001:db8:1:3::1')));
+  assert.equal(visitor(from('203.0.113.7')), '203.0.113.7');
+  assert.equal(visitor(from('::ffff:203.0.113.7')), '203.0.113.7');
+  assert.equal(clientIp(from('2001:db8:1:2::1')), '2001:db8:1:2::1');
+  // Every limit goes by it: none is left that counts the full address.
+  for (const f of ['server/index.js', 'server/routes/auth.routes.js', 'server/routes/demo.routes.js']) {
+    assert.doesNotMatch(require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8'), /rateLimit\([^\n]*clientIp/, f);
+  }
+});
+
+test('confirmation emails use up only their share of the day, so a password reset still goes out', async () => {
+  const config = require('../server/config');
+  const mailer = require('../server/lib/mailer');
+  const was = { fetch: global.fetch, cap: config.mailDailyCap, key: process.env.RESEND_API_KEY, from: process.env.MAIL_FROM, error: console.error };
+  Object.assign(process.env, { RESEND_API_KEY: 'test', MAIL_FROM: 'Sentinel <test@example.com>' });
+  config.isTest = false; config.mailDailyCap = 10;
+  global.fetch = async () => new Response('{}');
+  console.error = () => {};
+  try {
+    const mail = (spend) => mailer.send({ to: 'x@example.com', subject: 's', text: 't', html: 'h', spend });
+    const sent = [];
+    for (let i = 0; i < 30; i++) sent.push((await mail('confirm')).ok);
+    assert.equal(sent.filter(Boolean).length, 8);
+    assert.deepEqual([(await mail()).ok, (await mail()).ok, (await mail()).ok], [true, true, false], 'and the cap for everything still holds');
+  } finally {
+    global.fetch = was.fetch; console.error = was.error; config.isTest = true; config.mailDailyCap = was.cap;
+    for (const [k, v] of [['RESEND_API_KEY', was.key], ['MAIL_FROM', was.from]]) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+  }
+});
+
+test('a name is a name: nothing a mail program makes a link of, and no name in mail to an unconfirmed address', async () => {
+  const { validName } = require('../server/lib/auth');
+  const { outbox } = require('../server/lib/mailer');
+  for (const good of ['Ana', "O'Brien", 'J.R.', 'J.R.R.', 'Jean-Luc', 'Martin Jr.', 'St. John', 'Zoë', '李', 'Ph.D']) assert.ok(validName(good), good);
+  for (const bad of ['see example.com', 'https://example.com', 'example.com/x', 'a@example', 'see 192.0.2.10', 'two\nlines', 'x'.repeat(61)]) assert.ok(!validName(bad), bad);
+  const c = client(app.base);
+  const email = `name_${Date.now()}@example.com`;
+  const form = { email, password: 'Correct-Horse-42', firstName: 'see example.com', ageConfirmed: true, termsAccepted: true };
+  assert.equal((await c.post('/api/v1/auth/signup', form)).status, 400);
+  assert.equal((await c.post('/api/v1/auth/signup', { ...form, firstName: 'Ana', lastName: 'see example.com' })).status, 400);
+  assert.equal((await c.post('/api/v1/auth/signup', { ...form, firstName: 'Wilhelmina' })).status, 201);
+  await c.post('/api/v1/auth/forgot', { email });
+  const mails = outbox.filter((m) => m.to === email);
+  assert.equal(mails.length, 2);
+  for (const m of mails) assert.doesNotMatch(m.text + m.html, /Wilhelmina/, m.subject);
+  const token = /verify\?token=([\w-]+)/.exec(mails[0].text)[1];
+  assert.equal((await c.post('/api/v1/auth/verify', { token })).status, 200);
+  await c.post('/api/v1/auth/forgot', { email });
+  assert.match(outbox.filter((m) => m.to === email).pop().text, /^Hi Wilhelmina,/, 'a confirmed address is greeted by name');
+  assert.equal((await c.post('/api/v1/auth/login', { email, password: 'Correct-Horse-42' })).status, 200);
+  assert.equal((await c.post('/api/v1/account/name', { firstName: 'see example.com' })).status, 400);
+});
+
 test('the lock resets the count: after it runs out, one more typo does not lock the account again', async () => {
   const { db } = require('../server/lib/auth');
   const c = await signedIn();
@@ -262,10 +329,15 @@ test('the lock resets the count: after it runs out, one more typo does not lock 
 
 test('sign-in only returns to a path on this site: tab, newline and backslash tricks go to /app', () => {
   const { safeNext } = require('../server/lib/auth');
+  // The sign-in page's own copy of the rule, read from the file as it is served.
+  const rule = /const next = (\(\) => \{[\s\S]*?\n {2}\});/.exec(require('fs').readFileSync(require('path').join(__dirname, '../web/assets/js/auth.js'), 'utf8'))[1];
+  const pageNext = (n) => new Function('params', 'location', `return (${rule})()`)(new Map([['next', n]]), { origin: 'https://sentinel.invalid' });
   assert.equal(safeNext('/app/scan?url=x#y'), '/app/scan?url=x#y');
-  for (const bad of ['//evil.com', '/\\evil.com', '/\t/evil.com', '/\n/evil.com', '/\r//evil.com', 'https://evil.com', 'evil.com', '', null]) {
+  for (const bad of ['//evil.com', '/\\evil.com', '/\t/evil.com', '/\n/evil.com', '/\r//evil.com', '/.//evil.com', '/app/..//evil.com', '/%2e//evil.com', 'https://evil.com', 'evil.com', '', null]) {
     assert.equal(safeNext(bad), '/app', JSON.stringify(bad));
+    assert.equal(pageNext(bad), '/app', `web/assets/js/auth.js: ${JSON.stringify(bad)}`);
   }
+  assert.equal(pageNext('/app/scan?url=x#y'), '/app/scan?url=x#y');
 });
 
 test('a typed host with a port is a web address, not a scheme', () => {

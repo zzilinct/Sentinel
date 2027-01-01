@@ -92,13 +92,13 @@ async function main() {
   if (!exe) { console.log(`SKIP  ${BROWSER} is not installed on this computer`); return 2; }
   if (!fs.existsSync(path.join(EXT, 'src', 'background.js'))) throw new Error('build the companion first: npm run build:ext');
 
-  // A token from the running Sentinel (the desktop app's device account).
+  // A token from a development server with device accounts on (the app gives its own to no one else).
   let token;
   try {
     const r = await fetch(`${SERVER}/api/v1/auth/device`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: SERVER }, body: '{}' });
     token = (await r.json()).token;
   } catch { /* handled below */ }
-  if (!token) { console.log(`SKIP  no Sentinel answering at ${SERVER} with a device account (start the desktop app)`); return 2; }
+  if (!token) { console.log(`SKIP  no Sentinel answering at ${SERVER} with a device account (start a development server with SENTINEL_DEVICE_ACCOUNTS=1)`); return 2; }
 
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-companion-'));
   // Loaded over the DevTools pipe with Extensions.loadUnpacked: the supported way

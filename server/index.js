@@ -62,7 +62,7 @@ function createServer() {
           sendJson(res, 200, { ok: true }, { 'Cache-Control': 'no-store' });
           return;
         }
-        security.rateLimit(`api:${security.clientIp(req)}`, 600, 60 * 1000);
+        security.rateLimit(`api:${security.visitor(req)}`, 600, 60 * 1000);
         security.assertSameOrigin(req);
         const route = router.match(req.method, url.pathname);
         if (!route) throw new HttpError(404, 'not_found', `No API route for ${req.method} ${url.pathname}`);

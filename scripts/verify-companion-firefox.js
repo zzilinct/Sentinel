@@ -305,7 +305,7 @@ async function main() {
     const r = await fetch(`${SERVER}/api/v1/auth/device`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: SERVER }, body: '{}' });
     token = (await r.json()).token;
   } catch { /* handled below */ }
-  if (!token) { console.log(`SKIP  no Sentinel answering at ${SERVER} with a device account (start the desktop app)`); return 2; }
+  if (!token) { console.log(`SKIP  no Sentinel answering at ${SERVER} with a device account (start a development server with SENTINEL_DEVICE_ACCOUNTS=1)`); return 2; }
 
   // The "search engine": a local proxy that answers the results page and nothing else.
   let doorHits = 0;

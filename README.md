@@ -140,7 +140,7 @@ add-on involved:
   the app's live list, no address held in memory after the check.
 - **No sign-up.** The embedded server issues the computer its own account on
   first start (`POST /api/v1/auth/device`, loopback only, enabled only by the
-  desktop app), so download protection and defense are on from the first minute.
+  desktop app and answered only with the key it makes at each start), so download protection and defense are on from the first minute.
 - **Run guard.** `desktop/src/runguard.js` checks programs as they start, from
   anywhere: a USB stick, Temp, a chat app's folder, a download opened before its
   scan ends. Windows' own programs, Program Files and signed programs run
