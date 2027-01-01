@@ -56,7 +56,7 @@ jobs:
           echo "$(cat scripts/local-model/honest-seal.txt)  pool/picked.jsonl" | sha256sum -c -
           if [ '${{ inputs.stage }}' = domains ]; then echo 'module.exports.prove = prove;' >> new/scripts/brand-proof.js; node scripts/local-model/domains.js new 2>&1 | grep -v '^  '; exit; fi
           if [ '${{ inputs.stage }}' = domains2 ]; then node scripts/local-model/domains2.js new 2>&1 | grep -v '^  '; exit; fi
-          if [ '${{ inputs.stage }}' = longer ]; then node scripts/local-model/longer.js new; exit; fi
+          if [ '${{ inputs.stage }}' = longer ]; then node scripts/local-model/longer.js new ${{ inputs.extra }}; exit; fi
           rm -f pool/fresh.jsonl
           if [[ '${{ inputs.stage }}' = fresh* || '${{ inputs.stage }}' = compare || '${{ inputs.stage }}' = names || '${{ inputs.stage }}' = recent* || '${{ inputs.stage }}' = subject ]]; then
             python3 -I scripts/local-model/honest-pick.py pool/pool.jsonl pool/again.jsonl scripts/local-model/honest-dropped.txt scripts/local-model/honest-seen.txt pool/fresh.jsonl | grep ^FRESH

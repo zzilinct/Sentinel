@@ -8,6 +8,8 @@ const fs = require('fs'), path = require('path'), root = path.resolve(process.ar
 fs.appendFileSync(f, '\nObject.assign(module.exports, { rdap, registryUrl });\n');
 const { ALL_CHECKS } = require(path.join(root, 'server/lib/scan/checklist')), { rdap, registryUrl } = require(f), { analyze, brandInfo } = require(path.join(root, 'server/lib/scan/url'));
 (async () => {
+  // With names behind it: what each site calls itself, to read whether it is a company of its own.
+  if (process.argv[3]) { for (const d of process.argv[3].split(',')) { const r = await fetch(`https://${d}/`, { signal: AbortSignal.timeout(15000), headers: { 'user-agent': 'Mozilla/5.0 (brand proof check)' } }).catch((e) => ({ url: e.message, text: async () => '' })); const h = await r.text(), g = (x) => ((x.exec(h) || [])[1] || '').replace(/\s+/g, ' ').trim().slice(0, 110); console.log(`SELF ${d.replace(/\./g, '[.]')} | ${r.status} ${String(r.url).replace(/\./g, '[.]').slice(0, 70)} | ${g(/<title[^>]*>([\s\S]*?)<\/title>/i)} | ${g(/((?:©|&copy;|Copyright)[^<]{3,110})/i)}`); } return; }
   const csv = await (await fetch('https://downloads.majestic.com/majestic_million.csv')).text(), hit = [];
   for (const line of csv.split('\n').slice(1)) {
     const c = line.split(','), rank = +c[0], p = analyze('https://' + c[2]); if (c[2] === 'zoomcare.com') console.log('ZOOMCARE rank', rank);
