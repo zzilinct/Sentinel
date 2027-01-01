@@ -140,6 +140,7 @@
       const what = session ? `Someone connected to this computer through ${toolName}` : `${toolName} started`;
       const why = q.get('reason') === 'download'
         ? `${what} soon after it was downloaded.`
+        : q.get('reason') === 'after' ? `${what} a few minutes after you downloaded a program. That download may have brought it, under another name.`
         : `${what} soon after Sentinel warned you about a page.`;
       show({
         title: session ? 'Did someone on the phone ask to connect to this computer?' : 'Did someone on the phone ask you to install this?',
@@ -209,7 +210,7 @@
       const pid = q.get('pid') || '';
       const name = plain(q.get('name')) || 'A program';
       const n = Number(q.get('files')) || 0;
-      const files = `at least ${n} of your files`;
+      const files = `at least ${n === 1 ? 'one' : n} of your files`;
       const publisher = plain(q.get('publisher'));
       const state = q.get('state');
       const finish = (title, lead) => show({ title, sub: name, lead, color: 'calm', steps: ['Do not delete the damaged files: some can be repaired later.', 'Keep backup drives unplugged until a full scan has come back clean.'], buttons: [
@@ -217,7 +218,7 @@
         { label: 'What to do now', primary: true, run: () => act('recover', 'locked') }
       ] });
       const off = 'Turn the computer off now: hold the power button until the screen goes dark.';
-      if (state === 'ended') { finish('Sentinel stopped a program that was scrambling your files', `<b>${name} is closed and in quarantine.</b> It had scrambled ${files}${q.get('decoy') === '1' ? ' and a hidden decoy' : ''}. The rest were not touched.`); return; }
+      if (state === 'ended') { finish('Sentinel stopped a program that was scrambling your files', `<b>${name} is closed and in quarantine.</b> It had scrambled ${files}${q.get('decoy') === '1' ? ' and a hidden decoy' : ''}. It can do no more harm.`); return; }
       if (state === 'over') {
         // It was quick, and had closed itself before it could be paused.
         const unsigned = !publisher && q.get('host') !== '1';
@@ -249,7 +250,7 @@
       }
       const stop = { label: 'Stop it', primary: true, run: async () => {
         const r = await act('ransom-stop', pid);
-        if (r && r.ok) { finish(`${name} is stopped`, `<b>${name} is closed${r.quarantined ? ' and in quarantine' : ''}.</b> It had scrambled ${files}. The rest were not touched.`); return; }
+        if (r && r.ok) { finish(`${name} is stopped`, `<b>${name} is closed${r.quarantined ? ' and in quarantine' : ''}.</b> It had scrambled ${files}. It can do no more harm.`); return; }
         show({ title: `${name} could not be closed`, sub: name, lead: `<b>It is still paused, so it does no more harm for now.</b> ${off}`, color: 'red', buttons: [{ label: 'What to do now', primary: true, run: () => act('recover', 'locked') }] });
       } };
       show({

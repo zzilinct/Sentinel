@@ -16,6 +16,7 @@
  * What it cannot see: a connection in an always-running RustDesk, UltraViewer, Supremo or AeroAdmin, which start no
  * process of their own for one and keep no log Sentinel knows. Those are noticed only when the program starts.
  */
+const { PROGRAM } = require('./arrival');
 const { MONEY_DOMAINS } = require('../shared/brands');
 const { analyze } = require('../shared/url');
 
@@ -23,6 +24,9 @@ const { analyze } = require('../shared/url');
 // `service`: the Windows service an installed copy runs as (a name pattern), which only an administrator can stop.
 // `session`: a process that runs only while someone is connected. `trace`: the log a connection is written to, under
 // ProgramData (installed) or the person's AppData (run without installing); only its time is looked at.
+// `agent`: sits on many work and school computers all day, put there by the people who look after them. It counts at a
+// bank's site only after it gave a reason to ask. `builtIn`: part of Windows, so no download brings it.
+// Process names checked against the LOLRMM list (https://lolrmm.io, Apache-2.0).
 const TOOLS = [
   { id: 'anydesk', name: 'AnyDesk', processes: ['anydesk'], file: /anydesk/i, service: 'AnyDesk*', trace: 'AnyDesk/connection_trace.txt' },
   { id: 'teamviewer', name: 'TeamViewer', processes: ['teamviewer', 'teamviewerqs', 'teamviewer_desktop'], session: ['teamviewer_desktop'], file: /teamviewer/i, service: 'TeamViewer*' },
@@ -31,7 +35,17 @@ const TOOLS = [
   { id: 'screenconnect', name: 'ScreenConnect', processes: ['screenconnect.windowsclient', 'screenconnect.clientservice'], session: ['screenconnect.windowsclient'], file: /screenconnect|connectwise/i, service: 'ScreenConnect*' },
   { id: 'supremo', name: 'Supremo', processes: ['supremo', 'supremoservice'], file: /^supremo/i, service: 'Supremo*' },
   { id: 'aeroadmin', name: 'AeroAdmin', processes: ['aeroadmin'], file: /aeroadmin/i },
-  { id: 'quickassist', name: 'Quick Assist', processes: ['quickassist'], file: /quick[ _-]?assist/i }
+  { id: 'rescue', name: 'LogMeIn Rescue', processes: ['lmi_rescue'], file: /logmein|lmi[ _-]?rescue/i },
+  { id: 'zohoassist', name: 'Zoho Assist', processes: ['za_connect', 'za_access', 'zohours'], file: /zoho[ _-]?assist|^za_(connect|access)|^zohours/i },
+  { id: 'hoptodesk', name: 'HopToDesk', processes: ['hoptodesk'], file: /hoptodesk/i, service: 'HopToDesk*' },
+  { id: 'ammyy', name: 'Ammyy Admin', processes: ['aa_v3', 'ammyy_admin'], file: /ammyy|^aa_v3/i, service: 'Ammyy*' },
+  { id: 'dwservice', name: 'DWService', processes: ['dwagent', 'dwagsvc'], file: /^dwagent/i, service: 'DWAgent*', agent: true },
+  { id: 'remoteutilities', name: 'Remote Utilities', processes: ['rutserv'], file: /remote[ _-]?utilities|^rut(serv|view)/i, service: 'RManService*', agent: true },
+  { id: 'netsupport', name: 'NetSupport', processes: ['client32'], file: /netsupport|^client32/i, agent: true },
+  { id: 'atera', name: 'Atera', processes: ['ateraagent'], file: /atera[ _-]?agent|^atera/i, service: 'AteraAgent*', agent: true },
+  { id: 'splashtop', name: 'Splashtop', processes: ['srserver', 'splashtopsos'], file: /splashtop/i, service: 'SplashtopRemoteService*', agent: true },
+  { id: 'gotoresolve', name: 'GoTo Resolve', processes: ['gotoresolveunattended', 'gotoresolveremotecontrol'], file: /goto[ _-]?(resolve|assist)/i, service: 'GoToResolve*', agent: true },
+  { id: 'quickassist', name: 'Quick Assist', processes: ['quickassist'], file: /quick[ _-]?assist/i, builtIn: true }
 ];
 const PROCESS_NAMES = TOOLS.flatMap((t) => t.processes);
 const byId = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
@@ -39,6 +53,8 @@ const byId = Object.fromEntries(TOOLS.map((t) => [t.id, t]));
 // How close together the steps of the scam have to be for Sentinel to ask.
 const PAGE_WINDOW_MS = 30 * 60 * 1000;
 const DOWNLOAD_WINDOW_MS = 60 * 60 * 1000;
+// A download that does not say what it is (an "invoice" or a "statement" that installs one of these): a shorter time.
+const DISGUISED_WINDOW_MS = 10 * 60 * 1000;
 
 /** The tools running, by id, from the process names the helper reported. */
 function toolsRunning(names) {
@@ -46,11 +62,17 @@ function toolsRunning(names) {
   return new Set(TOOLS.filter((t) => t.processes.some((p) => set.has(p))).map((t) => t.id));
 }
 
-/** Why a tool that has just started is worth a question, or null when it is not. */
-function reasonFor(tool, { flaggedAt = 0, downloads = [], now = Date.now() } = {}) {
+/**
+ * Why a tool that has just started, or was just connected to (`session`), is worth a question: 'page', 'download',
+ * 'after' (a program of another name was downloaded minutes before), or null when it is not.
+ */
+function reasonFor(tool, { flaggedAt = 0, downloads = [], now = Date.now(), session = false } = {}) {
   if (flaggedAt && now - flaggedAt >= 0 && now - flaggedAt <= PAGE_WINDOW_MS) return 'page';
   const fresh = (downloads || []).some((d) => d && tool.file.test(String(d.name || '')) && now - Number(d.scannedAt || 0) <= DOWNLOAD_WINDOW_MS);
-  return fresh ? 'download' : null;
+  if (fresh) return 'download';
+  // Not for a connection: that program was here before the download.
+  const program = !session && !tool.builtIn && (downloads || []).some((d) => d && PROGRAM.test(String(d.name || '')) && now - Number(d.scannedAt || 0) <= DISGUISED_WINDOW_MS);
+  return program ? 'after' : null;
 }
 
 /**
@@ -98,6 +120,7 @@ function create() {
   let prevNames = new Set();
   let traced = {};
   let flaggedAt = 0;
+  const askedAbout = new Set();   // tools that gave a reason to ask since Sentinel started
   return {
     flaggedPage(at = Date.now()) { flaggedAt = at; },
     update(names, { downloads = [], trusted = [], traces = {}, now = Date.now() } = {}) {
@@ -112,11 +135,11 @@ function create() {
       traced = { ...traces };
       return [...fresh.map((id) => [id, false]), ...connected.map((id) => [id, true])]
         .filter(([id]) => !trusted.includes(id))
-        .map(([id, session]) => ({ tool: byId[id], session, reason: reasonFor(byId[id], { flaggedAt, downloads, now }) }))
-        .filter((a) => a.reason);
+        .map(([id, session]) => ({ tool: byId[id], session, reason: reasonFor(byId[id], { flaggedAt, downloads, now, session }) }))
+        .filter((a) => a.reason && askedAbout.add(a.tool.id));
     },
-    /** Tools running now that the person has not said they use themselves. */
-    running(trusted = []) { return prev ? [...prev].filter((id) => !trusted.includes(id)).map((id) => byId[id]) : []; }
+    /** Tools running now that the person has not said they use themselves (an `agent` only once there was a reason to ask). */
+    running(trusted = []) { return prev ? [...prev].filter((id) => !trusted.includes(id) && (!byId[id].agent || askedAbout.has(id))).map((id) => byId[id]) : []; }
   };
 }
 
