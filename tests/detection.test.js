@@ -1435,6 +1435,12 @@ test('the click counter of a mailing service is judged by the address it leads t
 test('a well-known site writing under its own name may name another company in the subject; nobody else may', async () => {
   const advert = ['T-Mobile Offer: 4 lines for $40/each', 'This week we compare phone plans.'];
   assert.equal((await mailSays("Tom's Hardware <news@emails.tomshardware.com>", ...advert)).overall.badge, null);
+  // Its name may hold more than the address, and a short one counts as a word.
+  for (const [from, subject] of [['Irish Times News Digest <digest@comms.irishtimes.com>', 'Google ad ban delivers major blow'], ['Moz Top 10 <top10@moz.com>', 'A Google update and the dangers of data bias']]) assert.equal((await mailSays(from, subject, 'The week in short.')).overall.badge, null, from);
+  // A hacked mailbox there, a name that only holds the letters, an invitation a stranger wrote, a likeness of the address.
+  for (const [from, subject] of [['Account Service <j.byrne@irishtimes.com>', 'PayPal: unusual activity'], ['Mozart Service <x@moz.com>', 'Google news for you'], ['Trello <do-not-reply@trello.com>', 'You are invited to PayPal security review'], ['Irish Times <x@irishtimes.com>', 'PayPal: your account is limited'], ['Irish Times <x@irishtimes-news.example>', 'Google ad ban delivers major blow']]) {
+    assert.ok(failed(await mailSays(from, subject, 'Please read.'), 'E01'), from + subject);
+  }
   for (const from of ['Tom Hardware Support <news@emails.tomshardware.com>', "Tom's Hardware <news@tomshardware-offers.example>", 'T-Mobile <news@emails.tomshardware.com>', 'gmail <offers@gmail.com>']) {
     assert.ok(failed(await mailSays(from, ...advert), 'E01') || failed(await mailSays(from, ...advert), 'E04'), from);
   }
@@ -1470,4 +1476,31 @@ test('a company\'s own second address is its own; an address that only holds the
   // Nor does a new address turn a town or an everyday word into the company's name.
   const { scanAddress } = require('../server/lib/scan/offline');
   for (const host of ['sport-express.ru', 'north-logistics.com', 'halifax-hotels.ca', 'sprint-planning.com', 'thankyou-cards.com']) assert.equal(scanAddress(`https://${host}/`).overall.badge, null, host);
+});
+
+test('a sender whose longer name only holds a company\'s is a note, as its address is; beside another sign, or with a lure, it is the borrowed name', async () => {
+  const e02 = (r) => r.checklist.items.find((c) => c.id === 'E02');
+  for (const [from, subject] of [['Applebee\'s <news@applebees.com>', 'Two for one this week'], ['LegalZoom <hello@legalzoom.com>', 'How to form a company']]) {
+    const r = await mailSays(from, subject, 'The week in short.');
+    assert.notEqual(e02(r).status, 'fail', from); assert.equal(r.overall.badge, null, from);
+  }
+  for (const [from, subject, body] of [['LegalZoom <hello@legalzoom.com>', 'Zoom: your account is locked', 'Confirm your password today or lose your account.'], ['Zoom <x@zoomsupport.com>', 'Hello', 'Hello.'], ['News <x@paypal-help.com>', 'Hello', 'Hello.'], ['News <x@paypalcare.com>', 'Hello', 'Hello.'], ['News <x@nortoncare.com>', 'Hello', 'Hello.']]) {
+    const r = await mailSays(from, subject, body);
+    assert.ok(e02(r).status === 'fail' || failed(r, 'E01'), from + subject); assert.ok(r.overall.badge, from + subject);
+  }
+  // The company's name as a word of its own in the sender's name is a claim to be it.
+  for (const from of ['Apple Home <x@applehome.com>', 'Zoom Legal <x@legalzoom.com>']) assert.ok(failed(await mailSays(from, 'Hello', 'Hello.'), 'E01'), from);
+});
+
+test('a company\'s second brand is its own, and a long-standing longer name is nobody\'s; their look-alikes are caught', async () => {
+  const { scanAddress } = require('../server/lib/scan/offline');
+  for (const [from, subject] of [['D23 <news@d23.com>', 'Disney news this week'], ['Honey <hello@joinhoney.com>', 'PayPal Honey: this week'], ['Mercado Libre <info@mercadolibre.com.mx>', 'Mercado Pago'], ['ZoomCare <hello@zoomcare.com>', 'ZoomCare news'],
+    ['Norton Healthcare <news@nortonhealthcare.com>', 'Norton Healthcare: classes this spring'], ['Apple Bank <news@applebank.com>', 'Apple Bank hours']]) {
+    const r = await mailSays(from, subject, 'The week in short.');
+    assert.equal(r.overall.badge, null, from);
+  }
+  for (const host of ['zoomcare.com', 'nortonhealthcare.com', 'applebank.com', 'minecraft-builds.net', 'starwars-fans.org']) assert.equal(scanAddress(`https://${host}/`).overall.badge, null, host);
+  for (const host of ['zoomcares.com', 'zoomcare-login.com', 'nortoncare.com', 'paypalcare.com', 'paypal.zoomcare.com', 'mercadolibre-pago.com', 'd23-disney.com']) assert.ok(scanAddress(`https://${host}/`).overall.badge, host);
+  // Another company named beside the long-standing name is still a claim, and so is the company alone.
+  for (const [from, subject] of [['ZoomCare PayPal <x@zoomcare.com>', 'Hello'], ['Norton <x@nortonhealthcare.com>', 'Hello'], ['News <x@zoomcare.com>', 'PayPal: your account is locked']]) assert.ok(failed(await mailSays(from, subject, 'Hello.'), 'E01'), from);
 });

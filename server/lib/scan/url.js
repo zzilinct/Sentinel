@@ -3,8 +3,9 @@
 const crypto = require('crypto');
 const L = require('./lists');
 
-/** Companies' own addresses whose name is also a town or an everyday word: halifax-hotels.ca is not the bank. */
-const EVERYDAY_NAMES = new Set(['halifax', 'sprint', 'thankyou']);
+/** Companies' own addresses whose name is also a town, a surname, an everyday word, or a game or film with fan sites of its
+ * own: halifax-hotels.ca is not the bank, minecraft-builds.net is not Microsoft. */
+const EVERYDAY_NAMES = new Set(['halifax', 'sprint', 'thankyou', 'minecraft', 'fortnite', 'starwars', 'marvel', 'audible', 'visible', 'discover', 'converse', 'jordan', 'merrill', 'coutts', 'nutmeg', 'claris', 'shazam']);
 
 /*
  * Ordinary words, to read a name the way a person does: "overdrive" is two real words ("over", "drive"), not
@@ -542,13 +543,21 @@ function brandInfo(p, popular = popularSites()) {
         // or added before the rest ("m3tamsklgn" = metamsk + lgn), so the front is compared one letter shorter
         // and longer as well.
         let prefix = 99;
+        let inWord = 99;   // the same, where that front is only a part of a longer word
         if (t.length >= 7 && part.length > t.length) {
+          // The front may be only the first letters of a longer word, or of a well-known site's name: "interc" is not
+          // Interac misspelled in "intercom-mail-500", nor "telegra" Telegram in "telegraaf-nieuws". One word, not two
+          // joined: "wallmart" is wall and mart.
+          const first = (/^[a-z]+/i.exec(rawOf.get(part) || part) || [''])[0].toLowerCase();
+          const own = first.length >= t.length && (ordinaryWords().has(first) || L.FOREIGN_WORDS.has(first) || popularNames(popular).sites.has(first)) && squash(first) !== tSquashed;
           for (const n of [t.length - 1, t.length, t.length + 1]) {
             if (L.NOT_LOOKALIKES.has(part.slice(0, n))) continue;   // "mobileshop" starts with a word, not with T-Mobile
-            prefix = Math.min(prefix, levenshtein(part.slice(0, n), t));
+            const d = levenshtein(part.slice(0, n), t);
+            if (own && n <= first.length) inWord = Math.min(inWord, d); else prefix = Math.min(prefix, d);
           }
         }
-        if ((whole > 0 && whole <= maxDist) || swapped(part, t) || doubled || (prefix > 0 && prefix <= 1)) {
+        const near = (whole > 0 && whole <= maxDist) || swapped(part, t) || doubled || (prefix > 0 && prefix <= 1);
+        if (near || inWord === 1) {
           // Spelled close to the brand, but written in ordinary words, with no digit for a letter and no doubled
           // letter: another word ("overdrive", not "onedrive"), which a person reads as a different name. Noted,
           // not treated as a disguise.
@@ -562,6 +571,7 @@ function brandInfo(p, popular = popularSites()) {
           const il = (s) => s.replace(/i/g, 'l');
           const eyeTwin = doubled || (part.length === t.length && il(part) === il(t));
           if (listed && !eyeTwin && !lookAlikeLetters(raw)) { if (!wordLike) wordLike = { brand, word: raw, why: 'popular' }; continue; }
+          if (!near) { if (!wordLike) wordLike = { brand, word: raw }; continue; }
           lookalike = brand;
           visual = !real && eyeTwin;
           break;
@@ -569,6 +579,8 @@ function brandInfo(p, popular = popularSites()) {
       }
     }
   }
+  // Its own long-standing name (ZoomCare), read by hand: what stands in front of it still counts.
+  if (L.LONGER_NAMES.has(p.registrable)) { inDomain = null; lookalike = null; visual = false; wordLike = null; }
   const popularLookalike = lookalike || wordLike || inDomain || inSubdomain ? null : popularCopy(p, sldFlat, popular);
   return { official: null, owner: null, inDomain, inSubdomain, lookalike, visual, idn, wordLike: lookalike ? null : wordLike, popularLookalike };
 }

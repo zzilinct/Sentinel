@@ -333,10 +333,26 @@ const SCAM_KITS = [
 
 // A company's own page on a free platform, named by exact address and read to be the company's: Google's official blog is
 // a blogspot page. A name pattern would let anyone claim it, so each is listed whole. Brand token, by host.
+/**
+ * Long-standing organisations whose own longer name holds a brand's: ZoomCare is a clinic, not Zoom; Norton Healthcare a
+ * hospital group, not the antivirus. The joined word ("care", "bank", "stores") is one that lures use too ("nortoncare"),
+ * so no rule about the word can tell them apart; only knowing the organisation can.
+ *
+ * Made by scripts/local-model/longer.js (wip/r1245-localmodel) on GitHub's machines: on the Majestic Million list, the
+ * name in one piece, registered in 2012 or earlier, still read as borrowed by U22. Then read by hand: only those whose own
+ * site answers under that name (Apple Bank's refuses machines; the FDIC's bank register gives its address). Whole
+ * domains only, so "zoomcare-login.com", "zoomcares.com" and "nortoncare.com" stay borrowed names.
+ */
+const LONGER_NAMES = new Set([
+  'zoomcare.com', 'nortonhealthcare.com', 'applebank.com', 'appleseeds.com', 'appleseeds.org', 'usapple.org', 'amazonteam.org',
+  'portalamazonia.com', 'stripesstores.com', 'bridgewise.com', 'anthropics.com', 'steampunkworkshop.com', 'securityledger.com',
+  'theoutlookonline.com', 'thetelegram.com', 'columbustelegram.com', 'gctelegram.com', 'torringtontelegram.com'
+]);
+
 const OFFICIAL_ON_PLATFORMS = { 'googleblog.blogspot.com': 'google' };
 
 module.exports = {
-  OFFICIAL_ON_PLATFORMS, MULTI_SUFFIXES, RISKY_TLDS, KIT_FILES, ARCHIVES, PROTECTED_BRANDS, HOST_KEYWORDS, PATH_KEYWORDS, NOT_LOOKALIKES, FOREIGN_WORDS,
+  OFFICIAL_ON_PLATFORMS, LONGER_NAMES, MULTI_SUFFIXES, RISKY_TLDS, KIT_FILES, ARCHIVES, PROTECTED_BRANDS, HOST_KEYWORDS, PATH_KEYWORDS, NOT_LOOKALIKES, FOREIGN_WORDS,
   TECH_SUPPORT_WORDS, DELIVERY_WORDS, GOV_WORDS, URL_SHORTENERS, CLICK_TRACKERS, FREE_HOSTING, DYNAMIC_DNS, OBJECT_STORAGE,
   CRYPTOMINER_HOSTS, EXECUTABLE_EXT, MACRO_DOC_EXT, ARCHIVE_EXT, DOC_EXT, FREE_MAIL_PROVIDERS,
   DEFAULT_ALLOWLIST, SEED_BLOCKLIST, SCAM_KITS, PATH_HOSTING, TENANT_PLATFORMS

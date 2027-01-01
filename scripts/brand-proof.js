@@ -2,15 +2,22 @@
 /**
  * Proof that a domain added to a brand in server/lib/scan/brands.js is really the brand's own. A wrong entry marks a
  * stranger's domain as the brand's, so its look-alike checks go quiet there. Each added domain needs one of:
- *   redirect  https://<domain>/ ends on one of the brand's domains already listed before this change
  *   link      the brand's main site links to it
  *   tls       its certificate names the same organisation as the main site's, the main site's certificate covers it,
  *             or its own certificate also names a site under one of the brand's domains (a certificate authority checks
  *             control of every name on a certificate, so both are one owner's)
  *   dns       the brand's own name servers (under the main domain, the main domain's own set) answer for its zone
+ *   logo      the certificate behind its sender logo (BIMI) was issued for this domain, to the brand's organisation
+ * Two more are worth nothing alone: anyone can send his own domain on to the brand's site, or type the brand's name into
+ * his own registration.
+ *   redirect  https://<domain>/ ends on one of the brand's domains already listed before this change
  *   rdap      RDAP names the same registrant as the main site's, or the brand by name (asking the registrar when a thin
  *             registry such as .com only points to it)
- *   logo      the certificate behind its sender logo (BIMI) was issued for this domain, to the brand's organisation
+ * Either counts only with a second sign, which a stranger cannot give himself:
+ *   list      a public list of who owns what (Apple's password managers, DuckDuckGo's entity map) puts both with one owner
+ *   registrar the same registrar as the main site's, one that takes companies only
+ *   reports   the brand's own records agree to take the domain's mail reports (DMARC)
+ * The public list together with one of the two after it is a proof too: none of the three is the stranger's to give.
  *
  *   node scripts/brand-proof.js --base <old brands.js>
  *
@@ -85,7 +92,10 @@ function rdapOrg(json) {
 /** The registrar's own RDAP record for the domain, which a thin registry (.com, .net) only points to. */
 const registrarLink = (json) => ((json && json.links) || []).find((l) => l.rel === 'related' && /\/domain\//i.test(String(l.href)) && (!l.type || /rdap/.test(l.type)));
 
-async function rdap(url) {
+/** Asked once each: the main sites' records are needed for every domain of theirs. */
+const asked = new Map();
+const rdap = (url) => asked.get(url) || asked.set(url, fetchJson(url)).get(url);
+async function fetchJson(url) {
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(15000), headers: { accept: 'application/rdap+json' } });
     return res.ok ? await res.json() : null;
@@ -146,11 +156,58 @@ async function logo(domain) {
   } catch { return ''; }
 }
 
-/** The first proof found for one added domain, or null. */
+const PUBLIC_LISTS = ['https://raw.githubusercontent.com/apple/password-manager-resources/main/quirks/shared-credentials.json',
+  'https://raw.githubusercontent.com/duckduckgo/tracker-radar/main/build-data/generated/entity_map.json'];
+/** The groups of domains with one owner in Apple's list and DuckDuckGo's. */
+const ownerGroups = (apple, duck) => [...(apple || []).map((g) => [...(g.shared || []), ...(g.from || []), ...(g.to || [])]), ...Object.values(duck || {}).map((e) => e.properties || [])];
+/** The brand's domain that a list puts with this one. */
+const listedWith = (groups, domain, proven) => groups.filter((g) => g.includes(domain)).map((g) => proven.find((p) => g.includes(p))).find(Boolean);
+let lists;
+const publicLists = () => (lists = lists || Promise.all(PUBLIC_LISTS.map((u) => rdap(u))).then(([a, b]) => { if (!a || !b) console.log('  a public owner list did not answer'); return ownerGroups(a, b); }));
+
+// Registrars that take companies only, never a passer-by.
+const COMPANIES_ONLY = /markmonitor|csc corporate|com laude|nom-iq|safenames|registrarsafe|registrarsec/i;
+const sameRegistrar = (a, b) => COMPANIES_ONLY.test(a) && orgKey(a).slice(0, 10) === orgKey(b).slice(0, 10);
+/** The registrar's name in one RDAP answer. */
+const registrarName = (json) => {
+  const e = ((json && json.entities) || []).find((x) => (x.roles || []).includes('registrar'));
+  const fn = ((e && e.vcardArray && e.vcardArray[1]) || []).find((x) => x[0] === 'fn');
+  return fn ? String(fn[3]) : '';
+};
+const registrar = async (domain) => registrarName(await rdap(await registryUrl(domain)));
+
+/** The brand's domain that takes this one's mail reports, as its DMARC record says. */
+const reportsTo = (record, proven) => proven.find((p) => new RegExp(`^v=dmarc1.*\\brua=[^;]*@(?:[a-z0-9-]+\\.)*${p.replace(/\./g, '\\.')}(?![a-z0-9.-])`, 'i').test(record));
+const txt = async (host) => { try { return (await dns.resolveTxt(host)).map((t) => t.join('')).join(' '); } catch { return ''; } };
+/** Only when the brand's own records name this very domain: some take everybody's reports. */
+async function reports(domain, proven) {
+  const to = reportsTo(await txt(`_dmarc.${domain}`), proven);
+  const agreed = async (d) => /v=dmarc1/i.test(await txt(`${d}._report._dmarc.${to}`));
+  return to && await agreed(domain) && !await agreed('no-such-name-x7.example') ? to : '';
+}
+
+/** What a public owner list says, or null. */
+async function onList(domain, proven) {
+  const on = listedWith(await publicLists(), domain, proven);
+  return on ? `a public owner list puts it with ${on}` : null;
+}
+/** The same companies-only registrar, or the brand taking its mail reports, or null. */
+async function quietSign(domain, proven) {
+  const [a, b] = [await registrar(domain), await registrar(proven[0])];
+  if (sameRegistrar(a, b)) return `the same companies-only registrar as ${proven[0]} (${a})`;
+  const to = await reports(domain, proven);
+  return to ? `${to} agrees to take its mail reports` : null;
+}
+/** A second sign for a redirect or a registrant, or null. */
+const secondSign = async (domain, proven) => await onList(domain, proven) || quietSign(domain, proven);
+/** A proof anyone could stage counts only together with a second sign. */
+const verdict = (staged, second) => (staged && second ? `${staged}, and ${second}` : null);
+
+/** The proof found for one added domain, or null. */
 async function prove({ token, domain, proven }) {
   const main = proven[0];
   const to = await finalHost(`https://${domain}/`);
-  if (to.host && within(to.host, proven)) return `redirect to ${to.host}`;
+  let staged = to.host && within(to.host, proven) ? `redirect to ${to.host}` : null;
   const home = await finalHost(`https://${main}/`);
   if (linksTo(home.html, domain)) return `linked from ${main}`;
   // The brand's own address for it sends people there (press.stripe.com, the old Stripe Press, ends on stripe.press),
@@ -169,10 +226,14 @@ async function prove({ token, domain, proven }) {
   if (shared) return `its certificate also names a site on ${shared}`;
   const [ns, nsMain] = [await nameServers(domain), await nameServers(main)];
   if (ownDns(ns, nsMain, main) && await answersFor(ns[0], domain)) return `served by ${main}'s own name servers (${ns[0]})`;
-  const [r, rMain] = [await registrant(domain), await registrant(main)];
-  if (sameOrg(r.org, rMain.org, token)) return `RDAP registrant "${r.org}"`;
   const [l, lMain] = [await logo(domain), await logo(main)];
   if (sameOrg(l, lMain, token)) return `sender-logo certificate "${l}"`;
+  const [r, rMain] = [await registrant(domain), await registrant(main)];
+  if (!staged && sameOrg(r.org, rMain.org, token)) staged = `RDAP registrant "${r.org}"`;
+  const proof = verdict(staged, staged && await secondSign(domain, proven))
+    || verdict(await onList(domain, proven), await quietSign(domain, proven));
+  if (proof) return proof;
+  if (staged) console.log(`  ${domain}: ${staged}, but no second sign`);
   // What was seen, so a failing run says where each proof fell short.
   console.log(`  ${domain}: ends on ${to.host || 'no answer'}; certificate "${mine.org}" for ${mine.names.length} name(s) ${mine.names.slice(0, 6).join(' ')}; ${main} certificate "${theirs.org}"; name servers ${ns.join(' ') || 'none'} vs ${nsMain.join(' ') || 'none'}; registrant "${r.org}" (${r.seen}), ${main} registrant "${rMain.org}" (${rMain.seen})`);
   return null;
@@ -189,10 +250,12 @@ async function main() {
   // A dozen at a time: a few hundred one after another outlast the job.
   const proofs = [];
   for (let n = 0; n < added.length; n += 12) proofs.push(...await Promise.all(added.slice(n, n + 12).map(prove)));
+  // A site or registry that did not answer gets a second chance, alone.
+  asked.clear();
   for (const [n, a] of added.entries()) {
-    const proof = proofs[n];
+    const proof = proofs[n] || await prove(a);
     if (!proof) missing++;
-    lines.push(`${proof ? 'proven  ' : 'UNPROVEN'} ${a.domain} (${a.token}): ${proof || 'no redirect, link, certificate or registrant ties it to the brand'}`);
+    lines.push(`${proof ? 'proven  ' : 'UNPROVEN'} ${a.domain} (${a.token}): ${proof || 'no link, certificate or name server ties it to the brand, nor two of the weaker signs together'}`);
   }
   const text = `${added.length} domain(s) added to brands.js\n${lines.join('\n')}\n`;
   process.stdout.write(text);
@@ -201,4 +264,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch((err) => { console.error(err); process.exit(1); });
-module.exports = { addedDomains, linksTo, orgKey, sameOrg, covers, sharedName, ownDns, movedFrom, rdapOrg, registrarLink, logoOrg };
+module.exports = { addedDomains, linksTo, orgKey, sameOrg, covers, sharedName, ownDns, movedFrom, rdapOrg, registrarLink, logoOrg, ownerGroups, listedWith, sameRegistrar, registrarName, reportsTo, verdict };
