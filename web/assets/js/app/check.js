@@ -926,12 +926,12 @@
     // Family on a "new number" and slow scams want money sent; the rest want a card number or a sign-in.
     const happened = f && (/family/i.test(f.title) || r.conversation) ? 'bank' : 'card,password';
     const scam = f && (f.level === 'danger' || red);
-    const steps = f ? [f.advice] : [`Nothing in this text matches the scams Sentinel knows${r.links.length ? ', and its links are on no threat list' : ''}.`, 'Still unsure? Contact the company or person through their own app, website or a number you already have, not the one in the text.'];
+    const steps = f ? [f.advice] : [`It matches no scam Sentinel knows${r.links.length ? ', and its links are on no threat list' : ''}. That does not mean it is safe: in our test, most real scam texts matched none either.`, 'If it asks you to tap a link, pay, reply or give a code, do not. First ask the company or person through their own app, website or a number you already have, not the one in the text.'];
     return `<article class="result result--${tone}" data-result data-text-result="${tone}">
       <header class="result__head">
         ${resultGlyph('scam', tone)}
         <div class="result__title">
-          <h2>${esc(f ? f.title : 'No signs of a scam in this text')}</h2>
+          <h2>${esc(f ? f.title : 'Sentinel cannot tell from this text')}</h2>
           <p class="result__sub">${esc(who)}</p>
         </div>
       </header>

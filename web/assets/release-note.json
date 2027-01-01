@@ -10,7 +10,8 @@
         "If another program keeps your settings busy when Sentinel starts, Sentinel waits up to 10 seconds, then starts with its usual settings. It changes nothing until it has read yours. Before, it could start with empty settings and save those over yours.",
         "If the settings file is damaged, Sentinel puts it aside, starts with fresh settings and tells you once.",
         "Saving settings no longer makes Sentinel stand still when another program holds the file, and a crash or power cut no longer leaves half a file.",
-        "Check page: a text with a suspicious link now gets Be careful with the link in this text, instead of No signs of a scam."
+        "Check page: a text with a suspicious link now gets Be careful with the link in this text, instead of No signs of a scam.",
+        "Check page: a text that matches no known scam now gets Sentinel cannot tell from this text. In our test, most real scam texts matched nothing, so No signs of a scam promised too much."
       ]
     },
     {
@@ -23,7 +24,7 @@
     {
       "title": "Website",
       "items": [
-        "New: paste a text message and see if it reads like a scam. It is checked in your browser and never sent anywhere.",
+        "New: paste a text message and see if it matches a known scam. It is checked in your browser and never sent anywhere. It misses many scams: when nothing matches, it says it cannot tell.",
         "Number check: if you gave a code, card or password, it now says Call your bank now in big words on red, with the same steps as the call check.",
         "The number check leads to the text check and takes the number along."
       ]
