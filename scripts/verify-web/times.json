@@ -73,5 +73,7 @@
   "phone-masks": 871,
   "not-found": 40,
   "call-frame": 34,
-  "companion-consent": 34
+  "companion-consent": 34,
+  "text": 37,
+  "ways": 30
 }
