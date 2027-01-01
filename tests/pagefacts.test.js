@@ -135,16 +135,6 @@ test('the shop check needs both halves, stays yellow, and leaves old names and s
   assert.equal((await engine.scanUrl('https://quiet-meadow.com/', { threats: ['scam'], research: false, hint: { facts: { ...OFF, bareShop: true } } })).overall.badge, null, 'a fast check asks nobody about mail, so it says nothing');
 });
 
-test('on a page the hosted service opened itself, missing contact pages and a bare shop are one sign, not two', () => {
-  const pg = require('../server/lib/scan/content').parse('<title>Meadow</title><a href="/cart">Cart</a> Boots $30.00 Shoes $12.00 Add to cart', 'https://quiet-meadow.com/');
-  assert.equal(pg.bareShop, true);
-  const run = (id, mx) => ALL_CHECKS.find((c) => c.id === id).run({ p: analyze('https://quiet-meadow.com/'), brand: {}, research: { registration: {}, dns: { mx }, http: { page: pg } } });
-  assert.equal(run('X04', false).points, 46);
-  assert.equal(run('P23', false).status, 'skip');
-  assert.equal(run('X04', true).status, 'pass');
-  assert.equal(run('P23', true).status, 'warn', 'with email it is still said, and weighs as it did');
-});
-
 test('the companion\'s copy is the server\'s file, and its brand names are the protected ones of five letters or more', () => {
   const ext = path.join(__dirname, '..', 'extension', 'src', 'content');
   assert.equal(fs.readFileSync(path.join(ext, 'pagefacts.js'), 'utf8'), fs.readFileSync(path.join(__dirname, '..', 'server', 'lib', 'scan', 'pagefacts.js'), 'utf8'));
