@@ -189,3 +189,27 @@ test('a word still on its way to the helper when it is ended is no uncaught exce
     assert.doesNotThrow(() => helper.stdin.emit('error', Object.assign(new Error('write EPIPE'), { code: 'EPIPE' })));
   } finally { cp.spawn = spawnWas; Object.defineProperty(process, 'platform', platformWas); }
 });
+
+test('a download under another name that brings a remote-control program gets a question; one that was already here does not', () => {
+  const now = Date.now();
+  const statement = (age) => [{ name: 'Statement 2027.exe', scannedAt: now - age }];
+  const start = (names, downloads, before = []) => { const g = rg.create(); g.update(before); return { g, a: g.update([...before, ...names], { downloads, now }) }; };
+  const hit = start(['screenconnect.clientservice'], statement(2 * MIN)).a;
+  assert.deepEqual(hit.map((x) => [x.tool.id, x.reason]), [['screenconnect', 'after']]);
+  assert.deepEqual(start(['teamviewer'], statement(11 * MIN)).a, [], 'not long after');
+  assert.deepEqual(start(['teamviewer'], [{ name: 'holiday.jpg', scannedAt: now }]).a, [], 'a photo installs nothing');
+  assert.deepEqual(start(['quickassist'], statement(MIN)).a, [], 'Quick Assist is part of Windows: no download brought it');
+  // Family connecting to a TeamViewer that was here all along, while something else is being downloaded.
+  assert.deepEqual(start(['teamviewer_desktop'], statement(MIN), ['teamviewer']).a, []);
+  assert.match(read('desktop/src/pages/guard-page.js'), /'after' \? `\$\{what\} a few minutes after you downloaded a program\./, 'and the card does not claim a page was flagged');
+});
+
+test('a tool a company keeps on its computers is not named at every bank visit, until it gave a reason', () => {
+  const now = Date.now();
+  const g = rg.create();
+  g.update(['ateraagent', 'srserver']);
+  assert.deepEqual(g.running(), [], 'there since before');
+  g.update([]);
+  assert.deepEqual(g.update(['ateraagent'], { downloads: [{ name: 'invoice.msi', scannedAt: now - MIN }], now }).map((x) => x.reason), ['after']);
+  assert.deepEqual(g.running().map((t) => t.id), ['atera'], 'installed by a download just now: also named at the bank');
+});

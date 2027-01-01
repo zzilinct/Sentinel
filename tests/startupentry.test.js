@@ -246,7 +246,7 @@ test('all six Run keys and both Startup folders are read, heard and searched for
   const read = (f) => fs.readFileSync(path.join(__dirname, '..', f), 'utf8').replace(/\r\n/g, '\n');
   const src = read('desktop/src/defense.js');
   assert.match(src, /\[\['HKCU', 'Run'\], \['HKLM', 'Run'\], \['HKLM', 'Run', true\], \['HKLM', 'RunOnce', true\], \['HKCU', 'RunOnce'\], \['HKLM', 'RunOnce'\]\]/);
-  assert.match(src, /for \(const \{ hive, key \} of RUN_KEYS\)/);
+  assert.match(src, /for \(const \[h, \{ hive, key \}\] of RUN_KEYS\.entries\(\)\)/);
   assert.match(src, /label: 'Startup for all users'/);
   assert.match(src, /could not remove startup entry\$\{hive === 'HKLM' \? ' \(needs administrator\)'/);
   assert.match(src, /could not remove Startup shortcut \(needs administrator\)/);
@@ -342,4 +342,48 @@ test('Defense: a startup command with hidden code is told once, with nothing to 
   said = FETCH + '?day=2';
   await box.go();
   assert.equal(box.doubts.length, 1);
+});
+
+test('a startup entry with letters outside English is read as it is written', { skip: process.platform !== 'win32' || !process.env.CI ? 'writes a registry key of its own: on the test machine only' : false }, () => {
+  const { execFileSync } = require('child_process');
+  const key = `HKCU\\Software\\SentinelTest${process.pid}`;
+  const value = '"C:\\Users\\José Łukasz Müller\\AppData\\Local\\tool.exe" /tray';
+  execFileSync('reg', ['add', key, '/v', 'Straße', '/d', value, '/f'], { stdio: 'ignore', windowsHide: true });
+  try {
+    const [gone, out] = require('../desktop/src/regread-worker.js').read([`${key}none`, key]);
+    assert.equal(gone, '', 'no such key');
+    assert.ok(out.includes('Straße') && out.includes(value), out);
+  } finally { execFileSync('reg', ['delete', key, '/f'], { stdio: 'ignore', windowsHide: true }); }
+});
+
+test('entries that could not be read before this version are not called new, and later ones are', windows, async (t) => {
+  let extra = [];
+  const box = await look(t, (dir) => [['Plain', `"${path.join(dir, 'my tools', 'plain.exe')}"`], ...extra.map((n) => [n, `"${path.join(dir, 'my tools', `${n}.exe`)}"`])], () => null);
+  const put = (n) => fs.writeFileSync(path.join(box.dir, 'my tools', `${n}.exe`), Buffer.concat([fakeStealerExe(), Buffer.from(n)]));
+  put('plain'); put('José'); put('Zoë');
+  await box.go();
+  // The list as the version before left it: without the mark that every alphabet could be read.
+  const file = path.join(box.options.dataDir, 'defense-entries.json');
+  fs.writeFileSync(file, JSON.stringify(JSON.parse(fs.readFileSync(file, 'utf8')).filter((x) => x !== '0000000000065001')));
+  extra = ['José'];
+  await box.go();
+  assert.deepEqual(box.threats, [], 'seen for the first time, not new: no alarm of its own');
+  assert.deepEqual(box.doubts.at(-1), ['José.exe'], 'told with the old ones');
+  extra = ['José', 'Zoë'];
+  await box.go();
+  assert.deepEqual(box.threats.map((x) => x.name), ['Zoë.exe'], 'this one is new');
+});
+
+test('a removed Run value counts as removed in any language of Windows, and can be put back', windows, async () => {
+  const name = `SentinelTestNone${process.pid}`;   // in no registry: reg.exe has nothing to delete
+  const line = `    ${name}    REG_SZ    "C:\\none\\odd.exe" /tray`;
+  let looks = 0;
+  const options = (after) => ({ dataDir: os.tmpdir(), readRunKeys: async (keys) => { looks++; return keys.map((k, i) => (i ? '' : looks === 1 ? line : after)); } });
+  defense._test.configure(options('    Other    REG_SZ    x'));
+  const [done] = await defense._test.removeRunKeys('C:\\none\\odd.exe');
+  assert.equal(done.did, 'removed startup entry');
+  assert.deepEqual([done.undo.name, done.undo.data], [name, '"C:\\none\\odd.exe" /tray']);
+  looks = 0;
+  defense._test.configure(options(line));
+  assert.match((await defense._test.removeRunKeys('C:\\none\\odd.exe'))[0].did, /^could not remove/);
 });

@@ -295,3 +295,17 @@ test('the one who hears and decides never opens a changed file itself: an open c
   assert.equal((src.match(/\[Conditional\("BENCH"\)\]/g) || []).length, 2);
   assert.doesNotMatch(src, /#define/);
 });
+
+test('the window says how many files were changed in the end, not how many when it was noticed, and never counts the decoy', async (t) => {
+  const { g, seen } = make(t);
+  const asking = g._hear(paused('C:\\x\\fast.exe'));
+  await g._hear('total|104');
+  await asking;
+  assert.deepEqual(seen.asked.map((a) => [a.state, a.files]), [['paused', 104]]);
+  assert.equal(g.status().held[0].files, 104, 'Settings says the same');
+  const signed = make(t, { publisher: 'Somebody Ltd' });
+  await signed.g._hear(paused('C:\\x\\a.exe', { files: 3, decoy: 1 }));
+  assert.equal(signed.seen.asked[0].files, 2, 'two of the person\'s own, and the decoy');
+  const page = fs.readFileSync(path.join(__dirname, '..', 'desktop', 'src', 'pages', 'guard-page.js'), 'utf8');
+  assert.doesNotMatch(page, /The rest were not touched/, 'not known, so not said');
+});

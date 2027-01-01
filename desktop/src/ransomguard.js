@@ -70,6 +70,9 @@ function read(line) {
   return { what, value: f[1] || '', more: f[2] || '' };
 }
 
+/** How many of the person's own files it changed: the decoy is not one of them. */
+const theirs = (p) => Math.max(1, p.files - (p.decoy ? 1 : 0));
+
 /** Enough to end it without asking: nobody signed it, and it opened and scrambled the decoy as well as other files. */
 const certain = (p, publisher) => Boolean(p.decoy && p.files >= 2 && !publisher && !HOSTS.test(p.name));
 
@@ -102,6 +105,11 @@ function create(deps) {
     }
   }
 
+  // The helper says "paused" the moment it is, and a second and a half later how many files were changed by then ("total"):
+  // the fastest program had changed about 100 when the window still said 6. Nothing more is lost while this is waited for.
+  let counting = null;    // { m, done }
+  const counted = (m) => (m.what !== 'paused' || m.how === 'again' ? Promise.resolve() : new Promise((done) => { counting = { m, done }; setTimeout(done, deps.graceMs ?? 2500); }));
+
   let turn = 0;
   async function start() {
     const mine = ++turn;
@@ -129,7 +137,10 @@ function create(deps) {
     if (m.what === 'on') { deps.log(`ransomware guard: on, ${m.value} folder(s), ${m.more} decoy(s)`); return set({ active: true, reason: null, folders: Number(m.value), decoys: Number(m.more) }); }
     if (m.what === 'off' || m.what === 'gone' && !m.value) { deps.log(`ransomware guard: not watching (${m.value || 'the helper ended'})`); return set({ active: false, reason: 'Starting again' }); }
     if (m.what === 'gone') { held = held.filter((h) => h.who !== m.value); return keep(); }
-    if (m.what === 'total') return deps.log(`ransomware guard: ${m.value} file(s) damaged before the pause took hold`);
+    if (m.what === 'total') {
+      if (counting) { counting.m.files = Math.max(counting.m.files, Number(m.value) || 0); counting.done(); counting = null; keep(); }
+      return deps.log(`ransomware guard: ${m.value} file(s) damaged before the pause took hold`);
+    }
     if (m.what === 'wrong') { held = held.filter((h) => !h.pids.includes(Number(m.value))); keep(); return set({}); }
     if (m.what === 'unknown') {
       const before = foundAt;
@@ -143,19 +154,23 @@ function create(deps) {
     if (!['paused', 'over', 'sync', 'cannot'].includes(m.what)) return undefined;
     foundAt++;
     deps.log(`ransomware guard: ${m.what} ${m.name}, ${m.files} file(s)${m.decoy ? ' and a decoy' : ''}, ${m.ms} ms after the first (${m.how})`);
-    if (m.what === 'sync' || m.what === 'cannot') return deps.ask('ransom', { state: m.what, files: m.files, name: m.name });
-    if (m.what === 'over' && deps.stoppedNow(m.path)) return deps.ask('ransom', { state: 'ended', files: m.files, name: m.name, ...(m.decoy ? { decoy: '1' } : {}) }, m.path);
+    if (m.what === 'sync' || m.what === 'cannot') return deps.ask('ransom', { state: m.what, files: theirs(m), name: m.name });
+    if (m.what === 'over' && deps.stoppedNow(m.path)) return deps.ask('ransom', { state: 'ended', files: theirs(m), name: m.name, ...(m.decoy ? { decoy: '1' } : {}) }, m.path);
     held = [...held.filter((h) => h.who !== m.who), m];
     keep();
     set({});
+    const count = counted(m);
     const publisher = await Promise.resolve(deps.signedBy(m.path)).catch(() => null);
     m.publisher = publisher;
     if (!held.includes(m)) return undefined;       // answered, or found innocent, meanwhile
     if (certain(m, publisher)) {
       const r = await stop(m.pids[0]);
-      return deps.ask('ransom', { state: r.ok ? 'ended' : m.what, files: m.files, name: m.name, pid: m.pids[0], decoy: '1' }, m.path);
+      await count;
+      return deps.ask('ransom', { state: r.ok ? 'ended' : m.what, files: theirs(m), name: m.name, pid: m.pids[0], decoy: '1' }, m.path);
     }
-    return deps.ask('ransom', { state: m.what, files: m.files, name: m.name, pid: m.pids[0], ...(publisher ? { publisher } : {}), ...(HOSTS.test(m.name) ? { host: '1' } : {}) }, m.path);
+    await count;
+    if (!held.includes(m)) return undefined;
+    return deps.ask('ransom', { state: m.what, files: theirs(m), name: m.name, pid: m.pids[0], ...(publisher ? { publisher } : {}), ...(HOSTS.test(m.name) ? { host: '1' } : {}) }, m.path);
   }
 
   /** "Stop it": every process of it is ended; an unsigned program goes to quarantine too. */
@@ -167,7 +182,7 @@ function create(deps) {
     let quarantined = false;
     if (!m.publisher && !HOSTS.test(m.name)) {
       try {
-        const r = await deps.stopProgram(m.path, { label: 'Ransomware', threat: 'ransomware', reason: `It was scrambling files on this computer (${m.files} before Sentinel paused it)` });
+        const r = await deps.stopProgram(m.path, { label: 'Ransomware', threat: 'ransomware', reason: `It was scrambling files on this computer (at least ${theirs(m)} before Sentinel paused it)` });
         quarantined = Boolean(r.quarantined);
       } catch (err) { deps.log(`ransomware guard: could not quarantine it: ${err.code || err.message}`); }
     }
@@ -204,7 +219,7 @@ function create(deps) {
     held = held.filter((h) => h !== m);
     keep();
     set({});
-    deps.ask('ransom', { state: 'ended', files: m.files, name: m.name, ...(m.decoy ? { decoy: '1' } : {}) }, m.path);
+    deps.ask('ransom', { state: 'ended', files: theirs(m), name: m.name, ...(m.decoy ? { decoy: '1' } : {}) }, m.path);
     return true;
   }
 
@@ -225,7 +240,7 @@ function create(deps) {
       await removeDecoys(deps.dirs().decoys.filter(Boolean));
     },
     forget() { deps.store.set('ransomAllowed', []); if (state.active) start(); },
-    status: () => ({ enabled: enabled(), testing: !byDefault, ...state, windowsGuard: cfa, held: held.filter((h) => h.what === 'paused').map((h) => ({ pid: h.pids[0], name: h.name, files: h.files })), allowed: allowed().map((a) => path.win32.basename(a.path)) }),
+    status: () => ({ enabled: enabled(), testing: !byDefault, ...state, windowsGuard: cfa, held: held.filter((h) => h.what === 'paused').map((h) => ({ pid: h.pids[0], name: h.name, files: theirs(h) })), allowed: allowed().map((a) => path.win32.basename(a.path)) }),
     _hear: (line) => hear(read(line))
   };
 }

@@ -55,6 +55,8 @@ function inside(dir, file) {
   const rel = process.platform === 'win32' ? path.relative(dir.toLowerCase(), file.toLowerCase()) : path.relative(dir, file);
   return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
+/** Sentinel itself, and what its installer or an update puts beside it as it arrives. Anything else is looked at as anywhere. */
+const ours = (full, how) => path.relative(process.execPath, full) === '' || (how === 'arrived' && inside(opts.selfDir, full));
 let watchers = [];
 let persistTimer = null;
 let firstPersistTimer = null;
@@ -309,8 +311,8 @@ async function inspectFile(full, how, run, about) {
   let stat;
   try { stat = fs.lstatSync(full); } catch { return null; }
   if (!stat.isFile() || stat.size === 0) return null;
-  // Sentinel's own files and quarantine are never targets.
-  if (inside(opts.quarantineDir, full) || inside(opts.selfDir, full)) return null;
+  // Sentinel itself and its quarantine are never targets.
+  if (inside(opts.quarantineDir, full) || ours(full, how)) return null;
 
   const name = path.basename(full);
   // A file that appears in the Startup folder is a startup entry, whoever put it there (Squirrel apps add shortcuts).
@@ -503,7 +505,7 @@ function endedActions(s) {
 async function checkRunning(full, signedByWho = null) {
   let stat;
   try { stat = fs.lstatSync(full); } catch { return null; }
-  if (!stat.isFile() || stat.size === 0 || inside(opts.quarantineDir, full) || inside(opts.selfDir, full)) return null;
+  if (!stat.isFile() || stat.size === 0 || inside(opts.quarantineDir, full) || ours(full)) return null;
   const sha256 = await hashFile(full).catch(() => null);
   if (!sha256) return null;
   const base = { path: full, name: path.basename(full), size: stat.size, sha256, how: 'started', at: Date.now(), badge: null, looked: 'all', signedBy: signedByWho };
@@ -712,12 +714,17 @@ const RUN_KEYS = [['HKCU', 'Run'], ['HKLM', 'Run'], ['HKLM', 'Run', true], ['HKL
 async function removeRunKeys(target) {
   const actions = [];
   const lower = target.toLowerCase();
-  for (const { hive, key } of RUN_KEYS) {
-    const out = await run('reg', ['query', `${hive}\\${key}`]);
-    for (const line of out.split(/\r?\n/)) {
+  const look = () => (opts.readRunKeys || readRunKeys)(RUN_KEYS.map((k) => `${k.hive}\\${k.key}`));
+  const before = await look();
+  for (const [h, { hive, key }] of RUN_KEYS.entries()) {
+    for (const line of (before[h] || '').split(/\r?\n/)) {
       const m = /^\s+(\S.*?)\s+REG_(?:EXPAND_)?SZ\s+(.+)$/.exec(line);
       if (m && startupentry.expand(m[2], process.env).toLowerCase().includes(lower)) {
-        const ok = /success/i.test(await run('reg', ['delete', `${hive}\\${key}`, '/v', m[1], '/f']));
+        await run('reg', ['delete', `${hive}\\${key}`, '/v', m[1], '/f']);
+        // Whether it is gone is looked up, not read from what reg.exe says: it says "success" in Windows' own language, so
+        // outside English a removed entry was reported as still there, and Restore could not bring it back.
+        const after = await look();
+        const ok = after.some(Boolean) && !(after[h] || '').split(/\r?\n/).includes(line);
         const action = { did: ok ? 'removed startup entry' : `could not remove startup entry${hive === 'HKLM' ? ' (needs administrator)' : ''}`, detail: `${hive}\\...\\${key.split('\\').pop()}\\${m[1]}` };
         // Everything needed to put it back exactly as it was.
         if (ok) action.undo = { hive, key, name: m[1], data: m[2].trim(), type: /REG_EXPAND_SZ/.test(line) ? 'REG_EXPAND_SZ' : 'REG_SZ' };
@@ -787,7 +794,7 @@ function readRunKeys(keys) {
       const { Worker } = require('worker_threads');
       w = new Worker(path.join(__dirname, 'regread-worker.js'), { workerData: { keys }, resourceLimits: { maxOldGenerationSizeMb: 32 } });
     } catch {
-      return Promise.all(keys.map((k) => (k === 'tasks' ? run('schtasks', ['/query', '/xml', 'ONE']) : run('reg', ['query', k])))).then(resolve);
+      return resolve(require('./regread-worker').read(keys));
     }
     let done = false;
     const finish = (outputs) => { if (!done) { done = true; resolve(outputs); } };
@@ -830,13 +837,15 @@ async function checkPersistence() {
   persistPrimed = true;
   const run = generation;
   const before = entriesBefore();
-  const now = new Set();
+  const now = new Set(outputs.some(Boolean) ? [READ_WELL] : []);
+  // Entries with letters outside English could not be read before (regread-worker.js): seen for the first time, not new.
+  const unread = (text) => !before.has(READ_WELL) && /[^\x00-\x7f]/.test(text);
   const doubts = [];
   for (const l of launches) {
     for (const file of await entries.files(l.cmd).catch(() => [])) {
       const id = crypto.createHash('sha256').update(`${l.where}|${l.cmd}|${file}`.toLowerCase()).digest('hex').slice(0, 16);
       now.add(id);
-      const item = await checkEntry(l, file, primed, !before || before.has(id));
+      const item = await checkEntry(l, file, primed, !before || before.has(id) || unread(l.where + l.cmd + file));
       if (item && item.untold) doubts.push(item);
     }
     const host = startupentry.hiddenCode(startupentry.expand(l.code || l.cmd, process.env));
@@ -863,6 +872,7 @@ async function checkPersistence() {
 // Which entries were there at the last look, as scrambled codes: how one that was already there is told from a new one,
 // also after a restart. Null before the first look ever, or the first after the update that brought this: nothing can
 // be called new then.
+const READ_WELL = '0000000000065001';   // among the codes: the last look could read every alphabet
 const saidCode = new Set();   // for a computer where that file cannot be written
 let tasksAt = -Infinity;
 const entriesPath = () => path.join(opts.dataDir, 'defense-entries.json');
