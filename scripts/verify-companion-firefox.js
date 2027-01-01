@@ -391,7 +391,10 @@ async function main() {
     // list is not downloaded. Then the yes is pressed, as a person would.
     const here = await m.send('WebDriver:GetWindowHandle');
     const asks = async () => (await m.send('WebDriver:ExecuteScript', { script: "const seen = (id) => document.getElementById(id).getClientRects().length > 0; return { agreed: document.body.dataset.agreed, yes: seen('askYes'), notNow: seen('askNo'), title: document.getElementById('headline').textContent };", args: [] })).value;
-    result.question = { before: await asks() };
+    // Waited for, as below: a busy computer draws the page later than the 1.2 s above (run 53182758499).
+    let first = await asks();
+    for (const from = Date.now(); !first.yes && Date.now() - from < 15000;) { await sleep(100); first = await asks(); }
+    result.question = { before: first };
     await m.send('WebDriver:ExecuteAsyncScript', { script: `const [url, done] = arguments; const b = window.browser || window.wrappedJSObject.browser;
       b.storage.local.set({ listUrl: url }).then(() => b.alarms.create('sentinel:intel', { when: Date.now() + 200 })).then(() => done(true), (e) => done(String(e)));`, args: ['http://sentinel-list.test/threats.bin'], sandbox: null });
     await m.send('WebDriver:Navigate', { url: 'http://html.duckduckgo.com/html/?q=before+the+yes' });
