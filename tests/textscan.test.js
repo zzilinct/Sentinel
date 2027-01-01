@@ -115,3 +115,20 @@ test('text scan: the weekly fast scans run out like link scans do', async () => 
   assert.equal(over.status, 429);
   assert.equal(over.data.error.code, 'weekly_limit_reached');
 });
+
+test('text scan: the public website\'s page, which has no server, gives the same answer as this route', async () => {
+  const { here } = require('../server/lib/scan/textanswer');
+  const c = await newUser('pro');
+  for (const [from, text] of [
+    ['+1 (415) 555-0199', 'USPS: Your package is on hold due to an unpaid redelivery fee of $1.99. Pay at https://usps-redeliver.top/pay'],
+    ['', 'Hi Mum, this is my new number, my phone broke. Can you send me money for a bill today?'],
+    ['+1 917 555 0101', 'Your order is ready, details at https://paypa1-secure-login.com/'],
+    ['+1 917 555 0101', 'Hello, is this Jessica?'],
+    ['', 'Final notice: you have an unpaid toll balance of $6.99. Pay now at https://www.paypal.com'],
+    ['Mom', 'can you pick me up at 5']]) {
+    const mine = here({ from, text });
+    const app = (await c.post('/api/v1/scan/text', { from, text })).data.text;
+    assert.deepEqual(mine.flag, app.flag, text);
+    assert.deepEqual(mine.links.map((l) => [l.url, l.badge]), app.links.map((l) => [l.url, l.badge]), text);
+  }
+});

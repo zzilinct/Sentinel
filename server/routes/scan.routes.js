@@ -33,7 +33,7 @@ const { analyze, typedUrl } = require('../lib/scan/url');
 const { MAX_FILE_BYTES } = require('../lib/scan/filescan');
 const { classify: classifyQr } = require('../lib/scan/qr');
 const texts = require('../lib/scan/texts');
-const slowscam = require('../lib/scan/slowscam');
+const textanswer = require('../lib/scan/textanswer');
 const week = require('../lib/week');
 const { nobodyThere } = require('../lib/presence');
 // Kinds the engine can name from evidence; "blocked" is a rule the user set, not a threat kind.
@@ -288,20 +288,8 @@ function register(router) {
         }) : [];
         const byUrl = {};
         for (const v of verdicts) byUrl[v.requested] = v;
-        const flag = texts.withLinks(r, byUrl);
         onStage('conversation');
-        const convo = slowscam.judgeConversation(text);
-        const stronger = convo && (!flag || (convo.level === 'danger' && (flag.level !== 'danger' || flag.check)));
-        return {
-          flag: stronger ? { level: convo.level, family: convo.family, words: true, title: convo.title, detail: convo.detail, advice: convo.advice } : flag,
-          conversation: convo ? { stages: convo.stages, at: convo.at, next: convo.next, level: convo.level } : null,
-          sender: texts.senderKind(from),
-          links: r.links.map((url) => {
-            const v = byUrl[url];
-            const ok = v && v.ok;
-            return { url, host: ok ? v.host : null, badge: ok ? v.overall.badge : null, label: ok ? v.overall.label : 'Not checked', reason: ok && v.reasons[0] ? v.reasons[0].text : null };
-          })
-        };
+        return textanswer.answer({ from, text }, r, byUrl);
       });
       return withUsage(user, { text: result });
     });

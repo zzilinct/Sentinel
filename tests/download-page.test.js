@@ -103,3 +103,11 @@ test('download page: the page takes the fingerprint from GitHub\'s own record, a
 test('download page: it never asks anyone to paste a command, which is what Sentinel warns people about', () => {
   assert.doesNotMatch(page + script, /Get-FileHash|certutil|PowerShell/i);
 });
+
+// As the first screen, the prices and the banner call it. Inside the add-on and in the policy it is the companion.
+test('the download and home pages call the browser add-on by that one name', () => {
+  for (const f of ['download.html', 'index.html']) {
+    const seen = read('web', f).replace(/<!--[^]*?-->/g, '').replace(/<[^>]+>/g, ' ');
+    assert.doesNotMatch(seen, /companion/i, f);
+  }
+});
