@@ -80,6 +80,21 @@ module.exports = async function checkText() {
     }
 
     await browser.send('Emulation.setDeviceMetricsOverride', { width: 1366, height: 900, deviceScaleFactor: 1, mobile: false }, s);
+    await goto(browser, s, `${files.base}/Sentinel/text.html`, "window.SentinelEngine && document.querySelector('#text-in')");
+    const HELD = "(() => { const a = document.querySelector('.call__answer'); return { text: document.querySelector('#text-in').value, from: document.querySelector('#text-from').value, verdict: a.dataset.verdict, page: document.querySelector('.call-page').textContent }; })()";
+    const shown = await check(PARCEL, '+1 (415) 555-0199');
+    const asksBefore = requests.length;
+    await clickSel(browser, s, '.call__more a');
+    const guide = await until(browser, s, "document.querySelector('[data-recover-picks] input:checked') && { at: location.pathname + location.hash, ticks: [...document.querySelectorAll('[data-recover-picks] input:checked')].map((i) => i.value).join() }", 15000);
+    const told = requests.slice(asksBefore).filter((r) => /happened/.test(r.url + r.post));
+    result('text: the recovery guide opens with what fits ticked, and no request says what that was', guide && guide.at === '/Sentinel/recover.html#happened=card,password' && guide.ticks === 'card,password' && !told.length, { guide, told });
+    await goto(browser, s, `${files.base}/Sentinel/recover.html?happened=code`, "document.querySelector('[data-recover-picks] input:checked')");
+    result('text: an older link to the guide, with a ?, still ticks', await ev("document.querySelector('[data-recover-picks] input[value=code]').checked"));
+    await ev('history.go(-2); true').catch(() => {});
+    await until(browser, s, "/text/.test(location.pathname) && document.querySelector('#text-in') && document.querySelector('.call__answer')", 15000);
+    await sleep(800);
+    const back = await ev(HELD);
+    result('text: Back shows nothing of the message, its sender or the answer', shown.verdict !== 'idle' && !back.text && !back.from && back.verdict === 'idle' && !/usps-redeliver/.test(back.page), { shown: shown.verdict, back });
     await goto(browser, s, `${files.base}/Sentinel/number.html`, "document.querySelector('#num-in')");
     await ev("document.querySelector('#num-in').focus()");
     await typeText(browser, s, '+1 415 555 0199');

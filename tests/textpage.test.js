@@ -114,6 +114,23 @@ test('text page: quiet words with a suspicious link are not "no signs of a scam"
   assert.deepEqual(warned.map((m) => m.name), []);
 });
 
+test('text page: leaving it empties the form and the answer, so Back shows nothing of the message', () => {
+  const on = {};
+  const el = () => ({ dataset: {}, style: {}, value: '', textContent: '', setAttribute() {}, querySelector: () => el(), replaceChildren() {}, scrollIntoView() {} });
+  const parts = {};
+  const root = { innerHTML: '', querySelector: (s) => (parts[s] = parts[s] || el()), addEventListener: (t, f) => { on[t] = f; },
+    reset: () => { parts['#text-in'].value = ''; parts['#text-from'].value = ''; on.reset(); } };
+  const left = {};
+  vm.runInNewContext(read('web/assets/js/textcheck.js'), { document: { querySelector: () => root, createElement: el }, window: { SentinelMasks: { mark: () => '', svg: () => '' } },
+    sessionStorage: { getItem: () => null }, addEventListener: (t, f) => { left[t] = f; } });
+  Object.assign(root.querySelector('#text-in'), { value: 'a private message' });
+  Object.assign(root.querySelector('#text-from'), { value: 'Anna' });
+  parts['.call__answer'].dataset.verdict = 'hangup';
+  assert.ok(left.pagehide, 'it hears that the page is left');
+  left.pagehide();
+  assert.deepEqual([parts['#text-in'].value, parts['#text-from'].value, parts['.call__answer'].dataset.verdict], ['', '', 'idle']);
+});
+
 test('text page: reached from the home page, the footer, the number check and the download page; a server sends it to its text scan', async () => {
   const home = read('web/index.html');
   assert.match(home.slice(home.indexOf('id="new"')), /<b>Text scan<\/b><p>[^\n]*<a href="\/text">/);

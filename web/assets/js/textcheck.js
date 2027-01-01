@@ -76,6 +76,8 @@
   const idle = () => { asked++; if (out.dataset.verdict !== 'idle') draw(IDLE); };
   root.addEventListener('input', idle);
   root.addEventListener('reset', idle);
+  // Leaving the page empties it, so Back on a shared computer shows nobody's message, kept page or not.
+  addEventListener('pagehide', () => root.reset());
   root.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     const text = $('#text-in').value;
