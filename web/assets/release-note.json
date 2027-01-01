@@ -1,13 +1,21 @@
 {
-  "version": "1.24.3",
+  "version": "1.24.4",
   "model": "Argus",
-  "summary": "Marks come sooner when another program opens a link in Edge",
+  "summary": "Fewer false warnings on honest emails",
   "groups": [
     {
-      "title": "Live scanning",
+      "title": "Email",
       "items": [
-        "When another program opens a link in Edge, Sentinel now notices Edge as soon as it comes to the front. In our tests it noticed more than a second and a half late in 8 of 180 openings, and in none of 180 now.",
-        "Marks on a results page opened this way usually appear after 0.4 seconds instead of 0.7."
+        "Fewer honest emails are marked by mistake. On 733 real honest emails that were not used to make the change, mistaken marks on opened emails fell from 35 to 25, and in the inbox list from 22 to 13. Every scam in our test sets that was caught before is still caught.",
+        "Sentinel knows 322 more addresses that belong to 74 companies, each checked against proof such as the company's own certificate or website.",
+        "Links that pass through the click counters of two large mailing services are judged by the page they lead to.",
+        "A handling fee counts as a warning sign only when the email asks you to pay it, not when a fare or a shop's terms mention it."
+      ]
+    },
+    {
+      "title": "Browser add-on",
+      "items": [
+        "Version 1.6.6 has the same email rules."
       ]
     }
   ]
