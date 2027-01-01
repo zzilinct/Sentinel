@@ -39,7 +39,10 @@
 [data-verdict="hangup"] .call__next { color: #f6dcd3; }
 .call__more { font-size: var(--t-text); }
 .call__more[hidden] { display: none; }
-.call__more a { color: var(--live-200, #f3dca4); text-decoration: underline; text-underline-offset: 3px; }
+.call__more :is(a, button) { color: var(--live-200, #f3dca4); text-decoration: underline; text-underline-offset: 3px; }
+/* Looks like the link it takes turns with, with room for a thumb that takes no height from the answer. */
+.call__more button { margin: -8px 0; padding: 8px 0; border: 0; background: none; font: inherit; text-align: start; cursor: pointer; }
+.call__more button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; border-radius: 6px; }
 
 /* The choices: a few words each, two to a row on a phone, big enough for a thumb. */
 .call__picks { clear: both; display: grid; gap: 10px; }
