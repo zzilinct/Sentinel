@@ -169,3 +169,13 @@ export async function keepLook(r, rev) {
 export function siteUrl(apiBase, path) {
   return `${apiBase || BRAND.site}${path}`;
 }
+
+/**
+ * The recovery guide with `happened` ticked. Behind a #, which no browser sends, except where the guide is the Windows
+ * app's on this same computer: an app older than 1.25.3 reads only the ?, and there nothing leaves the computer.
+ */
+export function recoverUrl(apiBase, happened) {
+  const guide = siteUrl(apiBase, '/recover');
+  if (!happened) return guide;
+  return `${guide}${['127.0.0.1', 'localhost'].includes(new URL(guide).hostname) ? '?' : '#'}happened=${happened}`;
+}

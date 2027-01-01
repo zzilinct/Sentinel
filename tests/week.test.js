@@ -108,7 +108,13 @@ test('a quiet week says so, and only what is true', () => {
   const id = newUser();
   week.bump(id, 'live_links', 214);
   const w = last(week.summary(id));
-  assert.equal(w.headline, 'Nothing dangerous this week');
+  assert.equal(w.headline, 'No warnings this week');
+  // No warning is what is known; that nothing was dangerous is not. The note and the page say the same.
+  for (const f of ['desktop/src/main.js', 'web/assets/js/app.js']) {
+    const src = require('fs').readFileSync(require('path').join(__dirname, '..', f), 'utf8');
+    assert.ok(src.includes('`Sentinel checked ${w.checked.toLocaleString()} links, files and messages, and gave no warning.`'), f);
+    assert.doesNotMatch(src, /found nothing dangerous/, f);
+  }
   assert.equal(w.biggest, null);
 });
 

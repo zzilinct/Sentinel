@@ -105,7 +105,7 @@ function worker({ sync = {}, local = {} }) {
       throw new Error('offline');
     } };
   vm.createContext(ctx);
-  vm.runInContext(`${['lib/store.js', 'lib/look.js', 'lib/say.js', 'lib/brand.js', 'lib/api.js', 'lib/engine.js', 'lib/device.js', 'lib/pwalarm.js', 'background.js'].map(flat).join('\n')}\n;this.handlers = handlers; this.recalled = recalled; this.siteUrl = siteUrl; this.safeBase = safeBase;`, ctx);
+  vm.runInContext(`${['lib/store.js', 'lib/look.js', 'lib/say.js', 'lib/brand.js', 'lib/api.js', 'lib/engine.js', 'lib/device.js', 'lib/pwalarm.js', 'background.js'].map(flat).join('\n')}\n;this.handlers = handlers; this.recalled = recalled; this.recoverUrl = recoverUrl; this.safeBase = safeBase;`, ctx);
   const page = { id: 'me', url: 'chrome-extension://me/src/popup.html' };
   return { asked, opened, on, ctx, sync, local, state: async () => { await ctx.recalled; return ctx.handlers.state({}, page); } };
 }
@@ -119,7 +119,11 @@ test('an add-on updated with the old address saved drops it, asks it nothing, an
     assert.deepEqual([w.sync.apiBase, s.settings.apiBase, s.reachable, s.account.signedIn, s.locked], [undefined, '', false, false, 'signed_out']);
     assert.match(require('../extension/src/lib/say.js').protection({ ok: true, ...s }).title, /on this device only/);
     assert.deepEqual(w.asked.filter((u) => NAMES.some((n) => u.includes(n))), []);
-    assert.equal(w.ctx.siteUrl(s.settings.apiBase, '/recover#happened=password'), `${brand.site}/recover#happened=password`);
+    assert.equal(w.ctx.recoverUrl(s.settings.apiBase, 'password'), `${brand.site}/recover#happened=password`);
+    // The guide of an app on this computer: behind a ?, which an app older than 1.25.3 reads, and nothing leaves the computer.
+    for (const own of ['http://127.0.0.1:47821', 'http://localhost:3000']) assert.equal(w.ctx.recoverUrl(own, 'file'), `${own}/recover?happened=file`);
+    assert.equal(w.ctx.recoverUrl('https://127.0.0.1.example', 'file'), 'https://127.0.0.1.example/recover#happened=file');
+    assert.equal(w.ctx.recoverUrl('', ''), `${brand.site}/recover`);
     // A page on that domain cannot sign the add-on in to a server of its own.
     const answer = await new Promise((done) => w.on.external({ type: 'sentinel:connect', token: 'x' }, { origin: brand.origin }, done));
     assert.equal(answer.ok, false);

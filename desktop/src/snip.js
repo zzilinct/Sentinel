@@ -31,6 +31,7 @@ const DEFAULT_KEY = 'Super+Alt+S';
 const NUMBER = SIGNS.find((s) => s.id === 'number').re;
 const SCAM_NUMBER = SIGNS.find((s) => s.id === 'scamnum').re;
 const PHONE_WORDS = /\b(call|text|txt|number|phone|cell|whats ?app|dial|ring|helpline|hotline|support)\b/i;
+const ASK_FIRST = 'If it asks you to tap a link, pay, reply or give a code, do not. First ask the company or person through their own app, website or a number you already have, not the one in the text.';
 const FOUND = 'What Sentinel found in it:';
 const RANK = { danger: 3, warn: 2, info: 1, safe: 0, pending: 1 };
 
@@ -68,7 +69,7 @@ function linkFinding(url, from, v, why) {
 /**
  * What was read in the box, judged. `text`: the words the recogniser read; `codes`: the text of each QR code found;
  * `verdicts`: link checks so far, by address; `why`: why the links could not be checked, when they could not.
- * @returns {{ level: 'danger'|'warn'|'safe'|'empty', title: string, detail: string, advice: string|null,
+ * @returns {{ level: 'danger'|'warn'|'info'|'safe'|'empty', title: string, detail: string, advice: string|null,
  *            findings: { level: string, kind: string, title: string, detail: string }[], links: string[], pending: boolean }}
  */
 function judge(text, codes = [], verdicts = {}, why = null) {
@@ -124,6 +125,16 @@ function judge(text, codes = [], verdicts = {}, why = null) {
   if (open.length && open.every((f) => f.check)) return { level: worst, title: said.title, detail: FOUND, advice, findings, links, pending };
   if (worst === 'danger') return { level: 'danger', title: 'This looks like a scam', detail: FOUND, advice, findings, links, pending };
   if (worst === 'warn') return { level: 'warn', title: 'Be careful with this', detail: FOUND, advice, findings, links, pending };
+  // Words that match nothing are not "nothing dangerous": many scam texts match no rule. Said as on the Check page
+  // (web/assets/js/app/check.js textResult), in no colour. A clean link or QR code alone keeps its own answer.
+  if (!pending && /[\p{L}\p{N}]/u.test(t.replace(/\S*(?::\/\/|[\p{L}\p{N}-]\.[\p{L}])\S*/gu, ' '))) {
+    const listed = links.length && links.every((u) => verdicts[u] && verdicts[u].ok) ? ', and its links are on no threat list' : '';
+    return { level: 'info', title: 'Sentinel cannot tell from this text', detail: `It matches no scam Sentinel knows${listed}. That does not mean it is safe: in our test, most real scam texts matched none either.`, advice: ASK_FIRST, findings, links, pending };
+  }
+  // A link nobody looked at is no clean link. The words are the Check page's for one.
+  if (!pending && links.some((u) => !(verdicts[u] && verdicts[u].ok))) {
+    return { level: 'info', title: links.length === 1 ? 'This link could not be checked just now' : 'Not every link could be checked just now', detail: 'So Sentinel cannot say whether it is dangerous. Try again in a moment.', advice: 'Until then, do not open it unless you know who it is from.', findings, links, pending };
+  }
   return {
     level: 'safe', title: pending ? 'Checking...' : 'Nothing dangerous found',
     detail: pending ? 'Sentinel is checking the links it found.' : 'Sentinel found no sign of a scam here. If something asks for money, a code or your password, check with the person or company another way first.',

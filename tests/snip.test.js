@@ -35,6 +35,32 @@ test('a scam text with a link, a callback number and a QR code: every part is a 
   assert.equal(qr.detail, 'Listed as phishing');
 });
 
+test('words that match nothing get the Check page\'s own answer; a clean link or QR code alone keeps its own', () => {
+  const page = require('fs').readFileSync(require('path').join(__dirname, '..', 'web', 'assets', 'js', 'app', 'check.js'), 'utf8');
+  const url = 'https://example.com/menu';
+  const ok = { [url]: clean('example.com', false) };
+  const words = judge('Are we still on for dinner on Friday?');
+  assert.deepEqual([words.level, words.title], ['info', 'Sentinel cannot tell from this text']);
+  for (const said of [words.title, words.advice, ...words.detail.split('. ')]) assert.ok(page.includes(said), said);
+  const linked = judge(`The menu is at ${url}`, [], ok);
+  assert.match(linked.detail, /knows, and its links are on no threat list\. That does not mean it is safe/);
+  assert.ok(page.includes(', and its links are on no threat list'));
+  // Not checked is not "on no list", and while a link is being checked nothing is said yet.
+  assert.doesNotMatch(judge(`The menu is at ${url}`, [], {}, 'the scanner could not be reached').detail, /threat list/);
+  assert.equal(judge(`The menu is at ${url}`).title, 'Checking...');
+  for (const alone of [judge(url, [], ok), judge('', [url], ok)]) assert.deepEqual([alone.level, alone.title, alone.advice], ['safe', 'Nothing dangerous found', null]);
+  // A link that could not be checked, by itself or as a QR code: said so, in the Check page's words.
+  assert.ok(page.includes("'could not be checked just now'"));
+  for (const r of [judge(url, [], {}, 'the scanner could not be reached'), judge('', [url], {}, 'the scanner could not be reached'), judge(url, [], { [url]: { ok: false } })]) {
+    assert.deepEqual([r.level, r.title], ['info', 'This link could not be checked just now']);
+    assert.doesNotMatch(JSON.stringify(r), /Nothing dangerous|nothing wrong/);
+  }
+  assert.equal(judge(url, ['https://example.org/'], ok, null).title, 'Checking...');
+  assert.equal(judge(url, ['https://example.org/'], { ...ok, 'https://example.org/': { ok: false } }).title, 'Not every link could be checked just now');
+  // No green on the card for it.
+  assert.match(require('fs').readFileSync(require.resolve('../desktop/src/pages/snip-page.js'), 'utf8'), /info: '#8a857b'/);
+});
+
 test('nothing read: says so, and suggests a larger box', () => {
   assert.equal(judge('', []).level, 'empty');
   assert.equal(judge('  \n ', [null]).level, 'empty');
@@ -42,8 +68,8 @@ test('nothing read: says so, and suggests a larger box', () => {
 
 test('an ordinary message with a phone number is not a scam, and the number is only noted', () => {
   const r = judge('Dentist reminder: your appointment is tomorrow at 3pm. To change it, call 555-201-3344.', []);
-  assert.equal(r.level, 'safe');
-  assert.equal(r.title, 'Nothing dangerous found');
+  assert.equal(r.level, 'info');
+  assert.equal(r.title, 'Sentinel cannot tell from this text');
   assert.deepEqual(r.findings.map((f) => `${f.kind}:${f.level}`), ['phone:info']);
 });
 
@@ -93,7 +119,7 @@ test('a suspicious link gets the words of the text check, and a number beside it
   const code = judge('', [url], { [url]: scanAddress(url) });
   assert.deepEqual([code.level, code.findings[0].level, code.findings[0].title], ['warn', 'warn', 'The QR code leads to a site to be careful with: royalmail-parcel-info.com']);
   // A link with nothing wrong, and every honest mail and text here, stays as calm as before.
-  assert.equal(judge('The menu is at https://example.com/menu', [], { 'https://example.com/menu': clean('example.com', false) }).level, 'safe');
+  assert.equal(judge('The menu is at https://example.com/menu', [], { 'https://example.com/menu': clean('example.com', false) }).level, 'info');
   const sets = require('../scripts/evaluate-emails.json');
   const honest = ['honestTexts', 'legit', 'honestRows', 'freshHonest', 'freshRowHonest', 'practiceHonest', 'unseenRowHonest'].flatMap((k) => sets[k]);
   assert.ok(honest.length > 300);

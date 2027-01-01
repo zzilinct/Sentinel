@@ -9,7 +9,7 @@
  * Plans with delicate scanning (Pro and up) get a second, researched pass: masks
  * appear instantly from the checklist, then upgrade once research finishes.
  */
-import { ext, apiFetch, getSettings, setToken, siteUrl, wantsConnectTab, COLORS, ApiError, keepLook, warns, levelsFrom, OLD_LEVEL_KEYS, DEFAULTS, reach, safeBase, APP_ORIGIN } from './lib/api.js';
+import { ext, apiFetch, getSettings, setToken, siteUrl, recoverUrl, wantsConnectTab, COLORS, ApiError, keepLook, warns, levelsFrom, OLD_LEVEL_KEYS, DEFAULTS, reach, safeBase, APP_ORIGIN } from './lib/api.js';
 import { BRAND } from './lib/brand.js';
 import { listed, lookalike, linkSignal, listInfo } from './lib/engine.js';
 import { recallList, refreshList } from './lib/device.js';
@@ -812,7 +812,7 @@ const pwHandlers = {
       const tabUrl = sender.tab.url || sender.url;
       const verdict = localVerdict(tabUrl) || cacheGet('research', tabUrl) || cacheGet('quick', tabUrl);
       const { apiBase } = await getSettings();
-      const recover = siteUrl(apiBase, '/recover#happened=password');
+      const recover = recoverUrl(apiBase, 'password');
       Promise.resolve(ext.tabs.sendMessage(sender.tab.id, { type: 'sentinel:pw-alarm', name: a.name, host, bank: Boolean(a.bank), verdict: verdict || null, recover }, { frameId: 0 })).catch(() => {});
       return { match: { name: a.name } };
     }
@@ -1077,7 +1077,7 @@ const handlers = {
         priority: 2
       })).catch(() => {});
     }
-    return { verdict, recover: siteUrl(settings.apiBase, '/recover'), plain: to !== url };
+    return { verdict, recover: recoverUrl(settings.apiBase, globalThis.SentinelSay.page(verdict).threat === 'scam' ? '' : 'file'), plain: to !== url };
   },
   /** The cached list names no brand. The scanner may: the block page then offers the real site. */
   async 'block-real'({ url }, sender) {
@@ -1118,7 +1118,7 @@ const handlers = {
     if (!happened) return { opened: false };
     await sessionSet(`typedShown:${sender.tab.id}`, null);
     const { apiBase } = await getSettings();
-    await ext.tabs.create({ url: siteUrl(apiBase, `/recover#happened=${happened}`) });
+    await ext.tabs.create({ url: recoverUrl(apiBase, happened) });
     return { opened: true };
   },
   /**
@@ -1375,7 +1375,7 @@ async function onSameDocument(details) {
  */
 function warnInPlace(tabId, verdict, settings) {
   const said = globalThis.SentinelSay.page(verdict);
-  const message = { type: 'sentinel:warn', host: String(verdict.host || ''), recover: siteUrl(settings.apiBase, said.threat === 'scam' ? '/recover' : '/recover#happened=file'),
+  const message = { type: 'sentinel:warn', host: String(verdict.host || ''), recover: recoverUrl(settings.apiBase, said.threat === 'scam' ? '' : 'file'),
     said: { title: said.title, line: said.line, reason: said.reason, action: said.action, threat: said.threat, mask: said.mask } };
   return Promise.resolve(ext.tabs.sendMessage(tabId, message, { frameId: 0 })).catch(() => null);
 }
