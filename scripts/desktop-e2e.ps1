@@ -266,9 +266,11 @@ function Put($s) {
   $p = [Runtime.InteropServices.Marshal]::StringToHGlobalUni($s)
   # Until Windows took it: a write refused because another program had the clipboard too is no copy, and nothing to catch.
   for ($i = 0; $i -lt 200; $i++) {
-    $ok = [W.C]::OpenClipboard([IntPtr]::Zero) -and [W.C]::EmptyClipboard() -and [W.C]::SetClipboardData(13, $p) -ne [IntPtr]::Zero
-    [void][W.C]::CloseClipboard()
-    if ($ok) { return }
+    if ([W.C]::OpenClipboard([IntPtr]::Zero)) {
+      $ok = [W.C]::EmptyClipboard() -and [W.C]::SetClipboardData(13, $p) -ne [IntPtr]::Zero
+      [void][W.C]::CloseClipboard()
+      if ($ok) { return }
+    }
     Start-Sleep -Milliseconds 1
   }
   'refused' | Set-Content '__GAP__'; exit 1
