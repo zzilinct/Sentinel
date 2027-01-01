@@ -108,7 +108,15 @@ of Ofcom, the Australian plan of the ACMA, and the plans of New Zealand (MBIE an
 no scam-number list is used. `tests/numbercheck.test.js` fails if the script gains a `fetch`, a beacon or a local-storage
 write. Two tab-storage hand-overs (`sessionStorage`, removed as read): `sentinel:number` from the app's Check page to
 `/number`, and `sentinel:from` from `/number` to the text scan's sender box, only when its link is pressed. A message's
-words reach a server only through the existing text scan (section 4), after the person presses Check.
+words reach a server only through the existing text scan (section 4), after the person presses Check. On the public site
+the link leads to `/text`, which sends nothing.
+
+**Check a text message (`/text`, `web/assets/js/textcheck.js`, public site only).** Sends nothing. The message and its
+sender are judged in the page by the app's own rules (`server/lib/scan/textanswer.js`), built into `assets/js/engine.js`
+by `scripts/build-static.js`. That file fetches its two word lists (`words.txt.gz`, `wellknown.txt.gz`) from the same
+site, the same for everybody, as "Try a link" does. Links in the message are read by address only: not opened, not
+looked up. Nothing is stored. `tests/textpage.test.js` runs the built file and fails if it asks for anything else. Where
+there is a server, `/text` leads to the app's Check page instead.
 
 ## 4. Requests from the hosted service (Sentinel's servers)
 

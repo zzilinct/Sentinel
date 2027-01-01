@@ -91,6 +91,9 @@ function createServer() {
         const inApp = Boolean(auth.currentUser(req));
         if (inApp !== Boolean(check[1])) { send(res, 302, null, { Location: `${inApp ? '/app' : ''}${check[2]}`, 'Cache-Control': 'no-store' }); return; }
       }
+      // The website's "Check a text message" page runs the scanner in the browser because it has no server (build-static.js).
+      // Here there is one: its text scan is on the app's Check page.
+      if (/^\/text(\.html)?\/?$/.test(url.pathname)) { send(res, 302, null, { Location: '/app/check' }); return; }
       if (APP_ROUTES.test(url.pathname)) {
         // The Overview comes with its first view drawn, for someone signed in (lib/appshell.js).
         const home = /^\/app\/?$/.test(url.pathname);

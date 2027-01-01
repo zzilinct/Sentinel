@@ -2,7 +2,7 @@
 
 > Sentinel unmasks the internet: it checks the links in your search results, the messages in your inbox and the files you download, and marks the dangerous ones with a coloured mask before you open them. Yellow means look closer, orange means probably dangerous, red means Sentinel has proof.
 
-Sentinel has a Windows app with live scanning (marks beside search results in Chrome, Edge, Firefox, Brave and Opera, inbox marks in Gmail and Outlook on the web, download protection) and scans of a link, a file or a pasted message. The website checks a link's address in the browser. There is a free plan with no card needed; Pro, Max and Ultimate add how old a site is, inbox marks and download protection.
+Sentinel has a Windows app with live scanning (marks beside search results in Chrome, Edge, Firefox, Brave and Opera, inbox marks in Gmail and Outlook on the web, download protection) and scans of a link, a file or a pasted message. The website checks a link's address or a pasted text message in the browser. There is a free plan with no card needed; Pro, Max and Ultimate add how old a site is, inbox marks and download protection.
 
 ## Pages
 
@@ -11,6 +11,7 @@ Sentinel has a Windows app with live scanning (marks beside search results in Ch
 - [Pricing](https://www.usesentinel.net/pricing): Free, Pro, Max and Ultimate, and what each includes
 - [Recovery guide](https://www.usesentinel.net/recover): think you have been scammed? Tick what happened and get an ordered checklist of what to do and where to report it
 - [Is this call a scam?](https://www.usesentinel.net/call): on the phone right now? Tick what you hear and see at once whether to hang up, with no account
+- [Check a text message](https://www.usesentinel.net/text): paste a text and see whether it reads like a scam; checked in the browser, nothing is sent
 - [Spot the scam](https://www.usesentinel.net/practice): a practice inbox of twelve made-up messages; sort each as scam or real, then see the clues that give it away
 - [Privacy Policy](https://www.usesentinel.net/privacy): what Sentinel reads, keeps and never does
 - [Terms](https://www.usesentinel.net/terms): the terms of use

@@ -74,7 +74,7 @@ async function checkPublic() {
     result('public site: every link to a page on this site answers', !broken.length, broken.length ? broken.map(([u, st]) => `${st} ${u.replace(base, '')}`) : `${Object.keys(own).length} links`);
     let staticLinks = { links: new Set(), external: new Set() };
     if (files) {
-      staticLinks = await crawl(browser, s, files.base, ['/index.html', '/pricing.html', '/download.html', '/privacy.html', '/terms.html', '/refunds.html', '/recover.html', '/practice.html'], 'static build');
+      staticLinks = await crawl(browser, s, files.base, ['/index.html', '/pricing.html', '/download.html', '/privacy.html', '/terms.html', '/refunds.html', '/recover.html', '/text.html', '/practice.html'], 'static build');
       const st = await statuses(staticLinks.links);
       const bad = Object.entries(st).filter(([, x]) => x !== 200);
       result('public static build: every link to a page on the static site answers', !bad.length, bad.length ? bad.map(([u, x]) => `${x} ${u.replace(files.base, '')}`) : `${Object.keys(st).length} links`);

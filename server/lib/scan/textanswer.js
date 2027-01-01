@@ -1,0 +1,48 @@
+'use strict';
+/**
+ * The answer about one pasted text, put together from the rules in texts.js and slowscam.js and the verdicts of its
+ * links. Two callers, so the two cannot drift apart: the app's text scan (routes/scan.routes.js), whose links were
+ * checked by the engine, and the public website's page "Check a text message", where there is no server: there
+ * scripts/build-static.js bundles this file and `here` runs in the visitor's browser. Nothing here sends or keeps a word.
+ */
+const texts = require('./texts');
+const { judgeConversation } = require('./slowscam');
+const { scanAddress, _test: { checksOf } } = require('./offline');
+
+// The most of a conversation that is read, and how much of that is its start: as the app's Check page sends it.
+const MOST = 40000;
+const START = 10000;
+
+/** @param {object} r judgeText()'s answer  @param {object} byUrl each link's verdict, by the link as it was found */
+function answer({ from, text }, r, byUrl) {
+  const flag = texts.withLinks(r, byUrl);
+  const convo = judgeConversation(text);
+  const stronger = convo && (!flag || (convo.level === 'danger' && (flag.level !== 'danger' || flag.check)));
+  return {
+    flag: stronger ? { level: convo.level, family: convo.family, words: true, title: convo.title, detail: convo.detail, advice: convo.advice } : flag,
+    conversation: convo ? { stages: convo.stages, at: convo.at, next: convo.next, level: convo.level } : null,
+    sender: texts.senderKind(from),
+    links: r.links.map((url) => {
+      const v = byUrl[url];
+      const ok = v && v.ok;
+      return { url, host: ok ? v.host : null, badge: ok ? v.overall.badge : null, label: ok ? v.overall.label : 'Not checked', reason: ok && v.reasons[0] ? v.reasons[0].text : null };
+    })
+  };
+}
+
+/** The same with nothing but what ships inside Sentinel: no threat lists, no database, no network (offline.js). */
+function here(m) {
+  const whole = String((m && m.text) || '');
+  const text = whole.length > MOST ? `${whole.slice(0, START)}\n${whole.slice(START - MOST + 1)}` : whole;
+  const from = String((m && m.from) || '').slice(0, 80);
+  const r = texts.judgeText({ from, text });
+  const byUrl = {};
+  for (const url of r.links) {
+    const v = scanAddress(url);
+    // T01 is the check only a site on Sentinel's own verified list gets (verdict.js trustedChecks).
+    byUrl[url] = v.ok ? { ...v, knowledge: { trusted: checksOf(url).some((c) => c.id === 'T01') } } : v;
+  }
+  return { ...answer({ from, text }, r, byUrl), cut: whole.length > MOST };
+}
+
+module.exports = { answer, here };
