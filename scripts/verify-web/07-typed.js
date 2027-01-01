@@ -104,7 +104,7 @@ async function checkTyped() {
     const before = await targets();
     const pressed = await clickButton(browser, home.sessionId, 'Yes, I did');
     let guide = null;
-    for (let i = 0; i < 40 && !guide; i++) { await sleep(250); guide = (await targets()).find((u) => !before.includes(u) && /\/recover#happened=password$/.test(u)) || null; }
+    for (let i = 0; i < 40 && !guide; i++) { await sleep(250); guide = (await targets()).find((u) => !before.includes(u) && /\/recover\?happened=password$/.test(u)) || null; }
     const gone = !/Did you type a password/.test(await pageText(browser, home.sessionId));
     result('typed: "Yes, I did" opens the recovery guide with the password ticked, and the question goes', pressed && Boolean(guide) && gone, { pressed, guide, gone });
 

@@ -163,7 +163,7 @@ test('companion: a flagged sign-in page closed asks once, on the page in front, 
   assert.deepEqual({ tab: asks[0].tabId, happened: asks[0].msg.happened, site: asks[0].msg.site }, { tab: 6, happened: 'password', site: 'paypa1-secure-login.com' });
   assert.deepEqual(await w.call('typed-yes', {}, 6), { opened: true });
   assert.equal(w.created.length, 1);
-  assert.match(w.created[0], /\/recover#happened=password$/);
+  assert.match(w.created[0], /\/recover\?happened=password$/);
   assert.deepEqual(await w.call('typed-yes', {}, 6), { opened: false }, 'one answer per question');
 
   // The same site again: never asked twice.
