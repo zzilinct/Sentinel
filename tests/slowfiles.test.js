@@ -242,3 +242,30 @@ test('a request with proof joins a move that began with a doubt, and the file go
   assert.ok(two.quarantined && !fs.existsSync(p.file), JSON.stringify(two.actions));
   assert.equal(p.running, null);
 });
+
+test('a second press while a download is being moved, by the first or by Defense, is told where it went', async (t) => {
+  const box = drives(t);
+  use(box);
+  downloads._test.configure({ quarantineDir: box.b });
+  const put = (id) => { const file = path.join(box.a, `${id}.exe`); fs.writeFileSync(file, id); downloads._test.list({ id, path: file, badge: 'red', sha256: sha(file) }); return file; };
+  let during = null;
+  swap(t, fs.promises, 'copyFile', (was) => async (a, b) => { await was(a, b); const f = during; during = null; if (f) { f(); await new Promise((r) => setTimeout(r, 30)); } });
+  const one = put('one'); let second;
+  during = () => { second = downloads.quarantine('one'); };
+  const first = await downloads.quarantine('one');
+  assert.deepEqual(await second, { ...first, already: true }, 'the same answer, and not counted twice');
+  assert.ok(first.ok && !fs.existsSync(one) && fs.existsSync(first.movedTo));
+  // Defense is at work on it: pressed during its move, and once more after it.
+  const two = put('two'); let press;
+  during = () => { press = downloads.quarantine('two'); };
+  const item = await defense.stopAndQuarantine({ path: two, label: 'Test', gentle: true });
+  assert.deepEqual(await press, { ok: true, movedTo: item.quarantined, already: true });
+  assert.deepEqual(await downloads.quarantine('two'), { ok: true, movedTo: item.quarantined, already: true });
+  // Put back: it is there again, and a press moves it.
+  await defense.restore(item.entryId);
+  const again = await downloads.quarantine('two');
+  assert.ok(!again.already && !fs.existsSync(two) && fs.existsSync(again.movedTo));
+  // Gone for another reason is still said.
+  fs.unlinkSync(put('three'));
+  await assert.rejects(downloads.quarantine('three'), /changed or gone/);
+});

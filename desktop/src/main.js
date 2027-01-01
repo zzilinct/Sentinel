@@ -2071,7 +2071,7 @@ function registerBridge() {
 
   handle('sentinel:recent-downloads', () => downloads.recent());
 
-  handle('sentinel:quarantine', async (id) => { const r = await downloads.quarantine(String(id)); tally('files_quarantined'); return r; });
+  handle('sentinel:quarantine', async (id) => { const r = await downloads.quarantine(String(id)); if (!r.already) tally('files_quarantined'); return r; });
 
   handle('sentinel:retry-server', () => { retryCount = 0; boot(); return { ok: true }; }, trustedLocal);
   handle('sentinel:open-logs', () => { shell.showItemInFolder(server.logPath()); return { ok: true }; }, trustedLocal);

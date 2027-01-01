@@ -441,8 +441,9 @@ function place(from, to) {
   fs.renameSync(from, to);
 }
 
-const moves = new Set();   // the copies going on: quitting waits for them (main.js, will-quit)
-const moving = () => (moves.size ? Promise.allSettled([...moves]) : null);
+const moves = new Map();   // the copies going on, and from where: quitting waits for them (main.js, will-quit)
+const moving = () => (moves.size ? Promise.allSettled([...moves.keys()]) : null);
+const movedTo = new Map(); // a file's old place -> where it was moved, while it is there: who asks for the same again is told it is done
 const PART = /^sentinel-[0-9a-f]{16}\.partial$/;   // a copy that is not finished, in the folder it is going to
 
 /**
@@ -451,10 +452,14 @@ const PART = /^sentinel-[0-9a-f]{16}\.partial$/;   // a copy that is not finishe
  * until all of it is on the disk, and the original goes last: whatever stops this halfway, one of the two is whole.
  */
 async function moveFile(from, to) {
-  try { return place(from, to); } catch (err) { if (err.code !== 'EXDEV') throw err; }
-  const move = copyAcross(from, to);
-  moves.add(move);
-  try { await move; } finally { moves.delete(move); }
+  try { place(from, to); } catch (err) {
+    if (err.code !== 'EXDEV') throw err;
+    const move = copyAcross(from, to);
+    moves.set(move, from.toLowerCase());
+    try { await move; } finally { moves.delete(move); }
+  }
+  for (const [old, now] of movedTo) if (now === from) movedTo.delete(old);
+  movedTo.set(from.toLowerCase(), to);
 }
 async function copyAcross(from, to) {
   const disk = fs.promises;
@@ -484,18 +489,37 @@ async function clearUnfinished(dir) {
   for (const name of await fs.promises.readdir(dir).catch(() => [])) if (PART.test(name)) await fs.promises.unlink(path.join(dir, name)).catch(() => { /* next start */ });
 }
 
-async function quarantine(id) {
+const quarantines = new Map();   // id -> the move going on: a second press gets its answer
+function quarantine(id) {
+  if (quarantines.has(id)) return quarantines.get(id).then((r) => ({ ...r, already: true }));
+  const going = quarantineOne(id).finally(() => quarantines.delete(id));
+  quarantines.set(id, going);
+  return going;
+}
+/** Where Defense moved this file, if it did; a move of it that is going on is waited for. `already`: not counted again. */
+async function movedAlready(item) {
+  const from = item.path.toLowerCase();
+  await Promise.allSettled([...moves].filter(([, f]) => f === from).map(([move]) => move));
+  const to = movedTo.get(from);
+  if (!to || fs.existsSync(item.path)) return null;
+  item.quarantined = to;
+  return { ok: true, movedTo: to, already: true };
+}
+async function quarantineOne(id) {
   const item = recent.find((r) => r.id === id);
   if (!item) throw new Error('That file is no longer in the recent list');
   if (!item.badge) throw new Error('Only flagged files can be quarantined');
   // Only the file that was checked: a clean one downloaded to the same name since is never moved.
-  const now = await hashStream(item.path).catch(() => null);
+  const now = (await movedAlready(item)) || await hashStream(item.path).catch(() => null);
+  if (now && now.ok) return now;
+  const done = await movedAlready(item);   // it may have begun while the file was read
+  if (done) return done;
   if (!now || now !== item.sha256) throw new Error('That file has changed or gone since Sentinel checked it, so it was left alone.');
   fs.mkdirSync(opts.quarantineDir, { recursive: true });
   const target = path.join(opts.quarantineDir, `${Date.now()}-${path.basename(item.path)}.quarantined`);
-  await moveFile(item.path, target);
+  try { await moveFile(item.path, target); } catch (err) { const gone = await movedAlready(item); if (gone) return gone; throw err; }
   item.quarantined = target;
   return { ok: true, movedTo: target };
 }
 
-module.exports = { init, restart, checkPlan, stop, status, recent: () => recent.map(({ path: p, ...rest }) => ({ ...rest, folder: path.dirname(p) })), quarantine, summarize, analyze, lookUp, hashStream, assess, fileKey, unchanged, moveFile, moving, clearUnfinished, _test: { scan, compare, checkSource, configure: (o) => { opts = o; } } };
+module.exports = { init, restart, checkPlan, stop, status, recent: () => recent.map(({ path: p, ...rest }) => ({ ...rest, folder: path.dirname(p) })), quarantine, summarize, analyze, lookUp, hashStream, assess, fileKey, unchanged, moveFile, moving, clearUnfinished, _test: { scan, compare, checkSource, configure: (o) => { opts = o; }, list: (item) => { recent.unshift(item); } } };
