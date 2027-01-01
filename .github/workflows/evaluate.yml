@@ -33,7 +33,7 @@ jobs:
           python3 -I scripts/local-model/honest-pick.py pool/pool.jsonl picked.jsonl scripts/local-model/honest-dropped.txt
           sha256sum pool/pool.jsonl picked.jsonl
   compare:
-    if: inputs.stage == 'compare'
+    if: inputs.stage == 'compare' || inputs.stage == 'domains'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -54,6 +54,7 @@ jobs:
         run: |
           python3 -I scripts/local-model/honest-pick.py pool/pool.jsonl pool/picked.jsonl scripts/local-model/honest-dropped.txt | grep -v ^PICK
           echo "$(cat scripts/local-model/honest-seal.txt)  pool/picked.jsonl" | sha256sum -c -
+          if [ '${{ inputs.stage }}' = domains ]; then node scripts/local-model/domains.js new 2>&1 | grep -v '^  '; exit; fi
           cp old/scripts/evaluate-emails.json scripts/local-model/repo-emails.json
           for r in old new; do git -C $r log --oneline -1; node scripts/local-model/marks.js $r $RUNNER_TEMP/$r.json; done
           node scripts/local-model/marks.js --diff $RUNNER_TEMP/old.json $RUNNER_TEMP/new.json
