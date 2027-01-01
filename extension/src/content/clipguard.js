@@ -13,12 +13,14 @@
  */
 (() => {
   'use strict';
-  const rules = globalThis.SentinelClickFix;
+  // The two rules themselves, taken before the page's scripts run: what the page does to the object later changes nothing.
+  const { classify, decide } = globalThis.SentinelClickFix || {};
   const Alarm = globalThis.SentinelAlarm;
-  if (!rules || !Alarm || globalThis.__sentinelClipGuard) return;
+  if (!classify || !Alarm || globalThis.__sentinelClipGuard) return;
   globalThis.__sentinelClipGuard = true;
-  // ponytail: a page can still reach unwrapped clipboard calls through a frame this script does not run in;
-  // the Windows app's own clipboard check is the backstop for that.
+  // ponytail: a page can still reach unwrapped clipboard calls through a frame this script does not run in,
+  // and the rules lean on the page's own text functions, which it can alter. The Windows app's own clipboard check is
+  // the backstop for both.
 
   const clip = globalThis.navigator && globalThis.navigator.clipboard;
   const writeText = clip && typeof clip.writeText === 'function' ? clip.writeText : null;
@@ -71,10 +73,10 @@
 
   /** The command only a trick would write, or null. */
   function trick(text) {
-    const found = rules.classify(text);
+    const found = classify(text);
     // The page's own verdict is not known here, so with no badge decide() stops only a strong command. One that
     // downloads and runs something is left to the Windows app, which knows the page: real installers do that too.
-    return rules.decide(found, undefined) === 'stop' ? found : null;
+    return decide(found, undefined) === 'stop' ? found : null;
   }
   function check(text) {
     const found = trick(text);

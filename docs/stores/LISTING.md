@@ -27,7 +27,7 @@ No other browser is named in it: Edge's rules forbid that.
 > - Pages: a site on the danger list is stopped before it opens. A page found dangerous after it opened is replaced by a warning. You can go on anyway.
 > - Links: rest your pointer on a link to see where it leads and whether it looks safe.
 > - Web chats: a quiet hint under a message that asks for a code, gift cards or crypto. The messages are read in the page and never sent.
-> - Copied commands: a page cannot copy a command that only a trick would ask you to paste into Windows.
+> - Copied commands: stops pages from copying a command that only a trick would ask you to paste into Windows.
 > - Paying: a pause on gift card and crypto pages when something suspicious happened within the last hour.
 > - Password alarm, off until you turn it on: stops you typing a protected password into another site.
 > - Email marks in Gmail and Outlook on the web, off until you turn them on. They need the Pro plan or higher.
