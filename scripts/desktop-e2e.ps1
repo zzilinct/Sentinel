@@ -264,8 +264,14 @@ $gapFile = Join-Path $env:RUNNER_TEMP 'swap-gap.txt'
 Add-Type -Namespace W -Name C -MemberDefinition '[DllImport("user32.dll")] public static extern bool OpenClipboard(System.IntPtr h); [DllImport("user32.dll")] public static extern bool EmptyClipboard(); [DllImport("user32.dll")] public static extern System.IntPtr SetClipboardData(uint f, System.IntPtr d); [DllImport("user32.dll")] public static extern bool CloseClipboard();'
 function Put($s) {
   $p = [Runtime.InteropServices.Marshal]::StringToHGlobalUni($s)
-  for ($i = 0; $i -lt 200 -and -not [W.C]::OpenClipboard([IntPtr]::Zero); $i++) { Start-Sleep -Milliseconds 1 }
-  [void][W.C]::EmptyClipboard(); [void][W.C]::SetClipboardData(13, $p); [void][W.C]::CloseClipboard()
+  # Until Windows took it: a write refused because another program had the clipboard too is no copy, and nothing to catch.
+  for ($i = 0; $i -lt 200; $i++) {
+    $ok = [W.C]::OpenClipboard([IntPtr]::Zero) -and [W.C]::EmptyClipboard() -and [W.C]::SetClipboardData(13, $p) -ne [IntPtr]::Zero
+    [void][W.C]::CloseClipboard()
+    if ($ok) { return }
+    Start-Sleep -Milliseconds 1
+  }
+  'refused' | Set-Content '__GAP__'; exit 1
 }
 Put '__A__'
 $t = [Diagnostics.Stopwatch]::StartNew()
