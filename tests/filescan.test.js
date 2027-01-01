@@ -200,7 +200,7 @@ test('a link to a page called launch does not start a program', () => {
   assert.equal(f10('1 0 obj <</OpenAction <</S /Launch /F(x)>>>> endobj').points, 45);
 });
 
-test('a file that begins with a bracket is read like any other, alone and inside an archive', () => {
+test('a file that begins with a bracket is read like any other', () => {
   assert.equal(scanFile(Buffer.from('{ "theme": "dark" }'), 'config.json', { lookupHash: () => null }).type, 'json');
   assert.equal(badge('tool.ps1', '[CmdletBinding()]\nparam()\nWrite-Host ok'), null);
   assert.equal(badge('settings.ini', '[main]\nsize=2'), null);
