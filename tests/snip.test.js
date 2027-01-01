@@ -77,6 +77,33 @@ test('a warning from the wording is lowered when every link is the real site', (
   assert.notEqual(after.findings.find((f) => f.kind === 'message')?.level, 'danger');
 });
 
+test('a suspicious link gets the words of the text check, and a number beside it is not called a scammer\'s', () => {
+  const { here } = require('../server/lib/scan/textanswer');
+  const { scanAddress } = require('../server/lib/scan/offline');
+  const url = 'https://royalmail-parcel-info.com/';
+  const text = `Royal Mail: your parcel is ready. Details at ${url} or call 0345 774 0740`;
+  const r = judge(text, [], { [url]: scanAddress(url) });
+  const same = here({ text }).flag;
+  assert.equal(same.title, 'Be careful with the link in this text');
+  assert.deepEqual([r.level, r.title, r.advice], ['warn', 'Be careful with this', same.advice]);
+  const said = r.findings.find((f) => f.kind === 'message');
+  assert.deepEqual([said.level, said.title, said.detail], ['warn', same.title, same.detail]);
+  assert.doesNotMatch(JSON.stringify(r), /looks like a scam|likely part of it/);
+  // The same address in a QR code has no words around it: the code's own finding says it.
+  const code = judge('', [url], { [url]: scanAddress(url) });
+  assert.deepEqual([code.level, code.findings[0].level, code.findings[0].title], ['warn', 'warn', 'The QR code leads to a site to be careful with: royalmail-parcel-info.com']);
+  // A link with nothing wrong, and every honest mail and text here, stays as calm as before.
+  assert.equal(judge('The menu is at https://example.com/menu', [], { 'https://example.com/menu': clean('example.com', false) }).level, 'safe');
+  const sets = require('../scripts/evaluate-emails.json');
+  const honest = ['honestTexts', 'legit', 'honestRows', 'freshHonest', 'freshRowHonest', 'practiceHonest', 'unseenRowHonest'].flatMap((k) => sets[k]);
+  assert.ok(honest.length > 300);
+  const warned = honest.filter((m) => {
+    const t = m.text || `${m.from}: ${m.subject}. ${m.body}`;
+    return judge(t, [], Object.fromEntries(judge(t).links.map((u) => [u, scanAddress(u)]))).findings.some((f) => /^Be careful with the link/.test(f.title));
+  });
+  assert.deepEqual(warned.map((m) => m.name), []);
+});
+
 test('links that could not be checked say why', () => {
   const r = judge('See https://example.com/a', [], {}, "Sentinel's scanner could not be reached");
   const f = r.findings.find((x) => x.kind === 'link');

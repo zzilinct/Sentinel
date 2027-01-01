@@ -1,13 +1,13 @@
 'use strict';
 /**
  * The answer about one pasted text, put together from the rules in texts.js and slowscam.js and the verdicts of its
- * links. Two callers, so the two cannot drift apart: the app's text scan (routes/scan.routes.js), whose links were
- * checked by the engine, and the public website's page "Check a text message", where there is no server: there
- * scripts/build-static.js bundles this file and `here` runs in the visitor's browser. Nothing here sends or keeps a word.
+ * links. Three callers, so they cannot drift apart: the app's text scan (routes/scan.routes.js), whose links were checked
+ * by the engine; the Windows app's "Check something on screen" (desktop/src/snip.js); and the public website's page
+ * "Check a text message", where there is no server: there scripts/build-static.js bundles this file and `here` runs in
+ * the visitor's browser. Nothing here sends or keeps a word.
  */
 const texts = require('./texts');
 const { judgeConversation } = require('./slowscam');
-const { scanAddress, _test: { checksOf } } = require('./offline');
 
 // The most of a conversation that is read, and how much of that is its start: as the app's Check page sends it.
 const MOST = 40000;
@@ -25,7 +25,7 @@ function answer({ from, text }, r, byUrl) {
   });
   // Quiet words with a suspicious link (yellow: withLinks counts only orange and red) are not "no signs of a scam".
   const doubt = links.find((l) => l.badge);
-  const careful = doubt ? { level: 'warn', family: 'scam', title: 'Be careful with the link in this text', detail: `${doubt.host}: ${doubt.reason || doubt.label}`, advice: 'Do not tap the link until you are sure who sent it. If it says it is from a company, open its app or type its address yourself.' } : null;
+  const careful = doubt ? { level: 'warn', family: 'scam', link: true, title: 'Be careful with the link in this text', detail: `${doubt.host}: ${doubt.reason || doubt.label}`, advice: 'Do not tap the link until you are sure who sent it. If it says it is from a company, open its app or type its address yourself.' } : null;
   return {
     flag: stronger ? { level: convo.level, family: convo.family, words: true, title: convo.title, detail: convo.detail, advice: convo.advice } : flag || careful,
     conversation: convo ? { stages: convo.stages, at: convo.at, next: convo.next, level: convo.level } : null,
@@ -36,6 +36,7 @@ function answer({ from, text }, r, byUrl) {
 
 /** The same with nothing but what ships inside Sentinel: no threat lists, no database, no network (offline.js). */
 function here(m) {
+  const { scanAddress, _test: { checksOf } } = require('./offline');   // only here: the Windows app carries no copy of it
   const whole = String((m && m.text) || '');
   const text = whole.length > MOST ? `${whole.slice(0, START)}\n${whole.slice(START - MOST + 1)}` : whole;
   const from = String((m && m.from) || '').slice(0, 80);
