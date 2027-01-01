@@ -360,7 +360,8 @@ function start(options) {
   wallet = null;
   changed = true;
   empty = 0;
-  if (opts.listen) opts.listen(heard);
+  // With wallet guard off, only that something was copied: no text is read for it.
+  if (opts.listen) opts.listen(heard, Boolean(opts.wallets && opts.wallets()));
   Promise.resolve().then(() => clipboard().readText()).then((t) => { if (last === null) last = String(t); }, () => { if (last === null) last = ''; });
   const loop = async () => {
     if (last !== null) await tick().catch(() => {});

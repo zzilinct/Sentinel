@@ -1445,7 +1445,7 @@ function syncClipboard() {
     commands,
     wallets,
     clipOwner: () => browsers.clipOwner(),
-    listen: (handler) => browsers.clipListen(handler),
+    listen: (handler, words) => browsers.clipListen(handler, words),
     listening: () => browsers.clipListening(),
     browserOpen: () => (browserState.running || []).length > 0,
     browserInFront: () => browsers.inFront(),

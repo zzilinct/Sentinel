@@ -236,14 +236,17 @@ test('wallet guard is on by default on Windows, its off switch is behind the par
 
 test('the clipboard is not opened on the timer while changes are heard and nothing was copied', async () => {
   const { cw, fake, restore } = load();
-  let opened = 0; let refused = false; let ear = null; let hearing = true;
+  let opened = 0; let refused = false; let ear = null; let hearing = true; let words; let wallets = false;
   fake.board = 'eggs';
   // Held by another program, Electron answers '' (electron_api_clipboard.cc and clipboard_win.cc); it does not throw.
   fake.clipboard.readText = async () => { opened++; if (refused === 'throws') throw new Error('not read'); return refused ? '' : fake.board; };
   const looks = async (n) => { const was = opened; for (let i = 0; i < n; i++) await cw._test.tick(); return opened - was; };
   try {
-    cw.start({ links: () => false, commands: () => true, wallets: () => false, browserOpen: () => true, browserInFront: () => null, listen: (h) => { ear = h; }, listening: () => hearing, log: () => {} });
+    const options = { links: () => false, commands: () => true, wallets: () => wallets, browserOpen: () => true, browserInFront: () => null, listen: (h, w) => { ear = h; words = w; }, listening: () => hearing, log: () => {} };
+    wallets = true; cw.start(options); assert.equal(words, true);
+    wallets = false; cw.start(options);
     assert.ok(ear, 'changes are heard for every switch, not only wallet guard');
+    assert.equal(words, false, 'but no text is read for it with wallet guard off');
     await looks(1);
     assert.equal(await looks(20), 0, 'nothing copied: never opened');
     const copied = () => ear({ seq: 2, tick: 1, idle: 1, owner: null, text: '' });

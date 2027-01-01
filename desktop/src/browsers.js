@@ -117,6 +117,8 @@ async function installed() {
  * text is given only when it is shaped like a wallet address or an IBAN, and is otherwise dropped on the spot: a
  * hijacker swaps the address within milliseconds of the copy, far quicker than any look at the clipboard on a timer.
  * "ransom ..." carries the ransomware guard's part (ransomguard.cs), compiled only when that guard is switched on.
+ * Told "changes" instead, it says only that something was copied ("clipboard:<sequence>||||") and never opens the
+ * clipboard: wallet guard is off.
  * "quiet" stops it hearing. "clipboard:on" or "clipboard:off" says whether it is listening.
  */
 const WATCH_SCRIPT = `
@@ -146,9 +148,9 @@ public static class Clip {
   [DllImport("kernel32.dll")] static extern IntPtr GlobalLock(IntPtr h);
   [DllImport("kernel32.dll")] static extern bool GlobalUnlock(IntPtr h);
   static readonly Regex Shape = new Regex("^(0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{25,106}|(bc1|ltc1|BC1|LTC1)[0-9a-zA-Z]{11,71}|[A-Za-z]{2}[0-9]{2}[A-Za-z0-9 ]{11,40})$");
-  static WndProc keep; static IntPtr hwnd; static Thread pump; static volatile bool on;
-  public static void Listen(bool yes) {
-    on = yes;
+  static WndProc keep; static IntPtr hwnd; static Thread pump; static volatile bool on, words;
+  public static void Listen(bool yes, bool text) {
+    on = yes; words = text;
     if (yes && pump == null) { pump = new Thread(Run); pump.IsBackground = true; pump.Start(); }
     else Say(yes && hwnd != IntPtr.Zero ? "clipboard:on" : "clipboard:off");
   }
@@ -165,6 +167,7 @@ public static class Clip {
   static IntPtr Proc(IntPtr h, uint m, IntPtr w, IntPtr l) { if (m == 0x031D && on) Changed(); return DefWindowProcW(h, m, w, l); }
   static void Changed() {
     int tick = Environment.TickCount; uint seq = GetClipboardSequenceNumber();
+    if (!words) { Say("clipboard:" + seq + "||||"); return; }
     int[] li = new int[] { 8, 0 }; GetLastInputInfo(li);
     IntPtr o = GetClipboardOwner();
     // A program copying through OLE (WPF, Windows Forms, Office) is still finishing its copy when the change is heard:
@@ -281,8 +284,9 @@ while ($true) {
       [Console]::Out.WriteLine('clip:' + $c + '|' + (([int64][Environment]::TickCount - $li[1]) -band 4294967295)); [Console]::Out.Flush()
     }
     elseif ($pending.Result -eq 'busy') { $q = 0; [void][SB.F]::SHQueryUserNotificationState([ref]$q); [Console]::Out.WriteLine('busy:' + $q); [Console]::Out.Flush() }
-    elseif ($pending.Result -eq 'listen') { [SB.Clip]::Listen($true) }
-    elseif ($pending.Result -eq 'quiet') { [SB.Clip]::Listen($false) }
+    elseif ($pending.Result -eq 'listen') { [SB.Clip]::Listen($true, $true) }
+    elseif ($pending.Result -eq 'changes') { [SB.Clip]::Listen($true, $false) }
+    elseif ($pending.Result -eq 'quiet') { [SB.Clip]::Listen($false, $false) }
     elseif ($pending.Result -eq 'runkeys') { [SB.RunKeys]::Start() }
     elseif ($pending.Result -like 'ransom *') {
       $a = $pending.Result.Substring(7)
@@ -302,6 +306,7 @@ let watcherHandle = '';      // that window
 let frontHandler = null;     // told each time the window in front changes, and null when the helper ended
 const waiters = { clip: [], busy: [] };   // answers owed for "clip" and "busy"
 let clipHandler = null;      // wallet guard's ear for clipboard changes, or null when it does not want them
+let clipWord = 'listen';      // or 'changes': only that something was copied, never what
 let clipHearing = false;     // the helper said "clipboard:on"
 let ransom = null;           // the ransomware guard: { hear, code, start } or null when it is off
 let guardHandler = null;     // the run guard's ear (runguard.js): 'ready' when the helper starts, its own words, 'gone' when it ended
@@ -357,7 +362,7 @@ function startProcessWatcher(onNames, extra = [], onGone = null) {
       else if (line.startsWith('guard:')) tellGuard(line.slice(6));
     }
   });
-  if (clipHandler) tellHelper('listen');
+  if (clipHandler) tellHelper(clipWord);
   if (runKeysHandler) tellHelper('runkeys');
   ransomCoded = false;
   startRansom();
@@ -387,11 +392,13 @@ function tellHelper(word) {
 
 /**
  * Wallet guard hears each clipboard change as it happens: handler({ seq, tick, idle, owner, text }), text only for a
- * wallet-shaped one. null stops it. Asked again each time the helper starts.
+ * wallet-shaped one. With `words` false it hears only that something was copied: nothing is read. null stops it. Asked
+ * again each time the helper starts.
  */
-function clipListen(handler) {
+function clipListen(handler, words = true) {
   clipHandler = handler || null;
-  tellHelper(clipHandler ? 'listen' : 'quiet');
+  clipWord = words ? 'listen' : 'changes';
+  tellHelper(clipHandler ? clipWord : 'quiet');
 }
 /**
  * Defense hears when a Run key changes: handler('on' | 'on|partial' | 'off' | 'changed' | 'gone'). 'gone' means the

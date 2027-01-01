@@ -1231,6 +1231,14 @@ test('the running-browsers helper answers without starting a process each time, 
     child.stdin.write('listen\n');
   });
   assert.equal(hearing, 'on');
+  // Told "changes" (wallet guard off), it says only that something was copied, before anything is read.
+  said = '';
+  child.stdin.write('changes\n');
+  for (let i = 0; i < 100 && !/clipboard:on/.test(said); i++) await new Promise((r) => setTimeout(r, 100));
+  assert.match(said, /clipboard:on/);
+  const changed = browsers._test.WATCH_SCRIPT.split('static void Changed() {')[1].split('static string Read()')[0];
+  assert.ok(changed.indexOf('if (!words) { Say("clipboard:" + seq + "||||"); return; }') > 0);
+  assert.ok(changed.indexOf('if (!words)') < changed.indexOf('Read()'), 'not read first');
   const exited = new Promise((resolve) => child.once('exit', resolve));
   child.stdin.end();   // Sentinel is gone
   const code = await Promise.race([exited, new Promise((r) => setTimeout(() => r('still running'), 10000))]);
