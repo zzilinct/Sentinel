@@ -300,12 +300,12 @@ test('number check: a call that showed the bank\'s own number is always hang up 
 });
 
 test('number check: a +1 area code of no known country is "North America", never the United States and never called fake for it', () => {
-  for (const area of ['274', '555', '888']) {
+  for (const area of ['883', '555', '888']) {
     const r = judge(num('+1', area, '234', '5678'), { how: 'call' });
     assert.equal(facts(r).Country, 'North America (+1)', area);
     assert.equal(r.verdict, 'hold');
     assert.doesNotMatch(r.reason, /No real line|made up/);
   }
-  for (const area of ['212', '415', '989']) assert.equal(facts(judge(num('+1', area, '234', '5678'))).Country, 'the United States (+1)', area);
+  for (const area of ['212', '274', '989']) assert.equal(facts(judge(num('+1', area, '234', '5678'))).Country, 'the United States (+1)', area);
   assert.equal(facts(judge(num('+1', '428', '234', '5678'))).Country, 'Canada (+1)', 'New Brunswick\'s newer code');
 });
