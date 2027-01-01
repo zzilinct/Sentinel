@@ -1059,10 +1059,10 @@ foreach ($round in @('light', 'riverside-bank'), @('dark', 'hillside-bank')) {
     Check 'bank-yes-stays' ($ok -and [string](Cdp 'guard.html' 'document.body.innerText').value -match 'Do not move any money') "a gift card page in front: checked $ok, and what to do stays until it is closed"
   }
   [void](Press 'Got it')
-  Check "bank-closed-$mode" (Until 10 { NoGuard }) '"Got it" closed it'
+  # In the light round the gift card page is still in front, and the pay pause that waited comes instead (below).
+  if ($mode -eq 'dark') { Check "bank-closed-$mode" (Until 10 { NoGuard }) '"Got it" closed it' }
   if ($mode -eq 'light') {
-    Say "Edge in front: $(FreshEdge 'http://giftstore.test:47910/gift-cards/')"
-    Check 'bank-then-pay-pause' (GuardSays 'mode=pause&kind=gift') "the gift card page again, with nothing open: $q"
+    Check 'bank-then-pay-pause' (GuardSays 'mode=pause&kind=gift') "still on the gift card page, not opened again: $q"
     [void](Press 'I am buying this for myself'); [void](Until 10 { NoGuard })
     Say "Edge in front: $(FreshEdge "http://$site.test:47910/plain.html")"
     $ok = Until 45 { [K]::Tap(0x11); (BankSeen $site) -gt $seen }; Start-Sleep 3

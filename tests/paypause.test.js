@@ -93,7 +93,7 @@ function bank(t) {
   t.mock.timers.enable({ apis: ['Date', 'setTimeout'], now: 1_800_000_000_000 });
   const main = read('desktop/src/main.js').replace(/\r\n/g, '\n');
   const fn = (name) => { let at = main.indexOf(`function ${name}(`); if (at < 0) return ''; if (main.slice(at - 6, at) === 'async ') at -= 6; const line = main.slice(at, main.indexOf('\n', at)); return line.endsWith('}') ? line : main.slice(at, main.indexOf('\n}', at) + 2); };
-  const from = main.indexOf('\n    onPage: (') + 1;
+  const handler = (name) => { const from = main.indexOf(`\n    ${name}: (`) + 1; return main.slice(from, main.indexOf('\n    },', from) + 7); };
   const inert = new Proxy(function () {}, { get: (_, k) => (k === Symbol.toPrimitive ? () => '' : k === 'then' ? undefined : inert), apply: () => inert });
   const remoteguard = require('../desktop/src/remoteguard');
   const remote = remoteguard.create();
@@ -110,20 +110,23 @@ function bank(t) {
   const env = {
     URL, Boolean, Date, Map, String, Math, path, __dirname, analyze: require('../desktop/shared/url').analyze, remote, remoteguard, cardWindow, setTimeout, clearTimeout,
     pause: paypause.create(), bankNotes: paypause.notes(), payNotes: paypause.notes(), paypause, PAUSE_SIGNS: { call: 'the call check said hang up' },
-    guardWin: null, guardMode: null, guardPid: 0, ranAsked: null, pauseFor: null, bankWarned: new Map(), badPage: null, pageInFront: null,
+    guardWin: null, guardMode: null, guardPid: 0, ranAsked: null, pauseFor: null, bankWarned: new Map(), badPage: null, pageInFront: null, pauseSkipped: null, quitting: false,
     lookQuery: () => ({}), remoteGuardOn: () => state.shield, trustedRemote: () => state.trusted, log: [], appLog: (l) => env.log.push(l),
-    fullscreenInFront: async () => state.full, watch: { status: () => ({ window: null }) }
+    fullscreenInFront: async () => state.full, watch: { status: () => ({ window: null }), keepAbove() {} }
   };
   const scope = new Proxy(env, { has: () => true, get: (o, k) => (k === Symbol.unscopables ? undefined : k in o ? o[k] : inert) });
-  const own = ['escapeKey', 'siteOf', 'showGuard', 'guardGone', 'closeGuard', 'guardAsking', 'checkMoneyPage', 'askBank', 'askPause', 'askTyped', 'showTyped', 'askAboutRemote', 'guardAction'];
-  const run = new Function('env', `with (env) { ${own.map(fn).join('\n')}\nreturn { ${main.slice(from, main.indexOf('\n    },', from) + 7)} showGuard, askPause, showTyped, askAboutRemote, guardAction }; }`)(scope);
+  const own = ['escapeKey', 'siteOf', 'showGuard', 'guardGone', 'closeGuard', 'guardAsking', 'checkMoneyPage', 'askBank', 'askPause', 'resumePause', 'askTyped', 'showTyped', 'askAboutRemote', 'guardAction'];
+  const run = new Function('env', `with (env) { ${own.map(fn).join('\n')}\nreturn { ${handler('onPage')}\n${handler('onWindow')} showGuard, askPause, showTyped, askAboutRemote, guardAction }; }`)(scope);
   const b = {
     ...run, remote, state, log: env.log, pause: env.pause, wait: (ms) => t.mock.timers.tick(ms), settle: async () => { for (let i = 0; i < 20; i++) await Promise.resolve(); },
     up: () => { const w = windows.filter((x) => !x.gone && !x.going).pop(); return w ? w.mode : ''; },
     closed: () => { for (const w of closing.splice(0)) { w.gone = true; if (w.on.closed) w.on.closed(); } },
     /** A page in front. Answers with the window that is new: 'money' is the question, 'bank' the remote-control warning. */
     open: (url, more = {}) => { const page = { url, private: false, search: false, ...more }; const was = env.log.length + windows.length; const mode = b.up(); run.onPage(page); b.closed(); return env.log.length + windows.length !== was || b.up() !== mode ? b.up() : ''; },
-    no: () => { run.guardAction('dismiss', ''); b.closed(); }
+    no: () => { run.guardAction('dismiss', ''); b.closed(); },
+    /** Windows closes the window in front itself (Alt+F4). */
+    altF4: () => { const w = windows.filter((x) => !x.gone && !x.going).pop(); w.gone = true; w.on.closed(); },
+    quit: () => { env.quitting = true; }
   };
   return b;
 }
@@ -260,14 +263,51 @@ test('at a bank: the question and its answer keep their place; the pay pause and
     assert.equal(b.up(), 'money', yes ? 'after Yes' : 'a site that is a bank and sells gift cards');
     if (yes) { b.open('https://shop.example/'); assert.equal(b.up(), 'money', 'another page: what to do stays'); }
     b.no();
-    b.askPause({ page: { url, private: false }, kind: 'gift' });
+    if (yes) {
+      assert.equal(b.up(), '', 'not on another page');
+      b.askPause({ page: { url, private: false }, kind: 'gift' });
+    }
     assert.equal(b.up(), 'pause', 'not counted as shown');
     b.no();
+    assert.equal(b.up(), '', 'and shown once');
   }
   b.open(WELLS);
   await b.guardAction('pause-yes', '');
   b.showGuard('ran-ask');
   assert.equal(b.up(), 'ran-ask', 'a program held by the run guard must be asked about');
+});
+
+test('the pay pause that gave way comes once the card is answered or closed, only while its page is in front', async (t) => {
+  const b = bank(t);
+  b.pause.sign('call');
+  const gaveWay = (url, kind = 'crypto') => { assert.equal(b.open(url), 'money'); b.askPause({ page: { url, private: false }, kind }); assert.equal(b.up(), 'money'); };
+  gaveWay(BANK);
+  b.onWindow(null);
+  b.no();
+  assert.equal(b.up(), '', 'the browser was left');
+  b.onWindow({ x: 0, y: 0, w: 800, h: 600 });
+  b.no();
+  assert.equal(b.up(), '', 'and it is not kept for later: the page is reported again when the browser comes back');
+  gaveWay(PAYPAL);
+  await b.guardAction('pause-yes', '');
+  b.onPage(null);
+  b.no();
+  assert.equal(b.up(), '', 'a tab without a page');
+  gaveWay(WELLS);
+  await b.guardAction('pause-yes', '');
+  b.no();
+  assert.equal(b.up(), 'pause', '"Got it" on the page that sends crypto');
+  b.no();
+  b.wait(paypause.HOUR);
+  b.pause.sign('call');
+  gaveWay(BANK);
+  b.altF4();
+  assert.equal(b.up(), 'pause', 'closed without an answer');
+  b.no();
+  gaveWay(PAYPAL);
+  b.quit();
+  b.altF4();
+  assert.equal(b.up(), '', 'no new window while Sentinel is quitting');
 });
 
 test('Quick Assist: a question that waited behind a full-screen program is dropped once the call is an hour old', async (t) => {

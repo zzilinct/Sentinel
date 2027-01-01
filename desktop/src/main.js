@@ -571,7 +571,7 @@ function showGuard(mode, data = {}) {
     const own = guardWin;
     // An ordinary always-on-top window sits under a browser in full screen.
     guardWin.setAlwaysOnTop(true, 'screen-saver');
-    guardWin.on('closed', () => { if (guardWin === own) guardGone(); });
+    guardWin.on('closed', () => { if (guardWin === own) { guardGone(); if (!quitting) resumePause(); } });
     // On top, but without taking the keyboard: nothing being typed lands in it by accident. The way out of a
     // full-screen page is the exception: that page holds the keyboard and nobody is typing into it, so the shield
     // takes the keyboard there, and Tab and Escape reach it.
@@ -815,8 +815,12 @@ const payNotes = paypause.notes();
 const bankNotes = paypause.notes();
 let pauseFor = null;   // the site (siteOf) the pay pause is about: it closes once another site is in front
 const PAUSE_SIGNS = { remote: 'a remote-control program', page: 'a flagged page', chat: 'a chat warning', call: 'the call check said hang up' };
+let pauseSkipped = null;   // { page, kind } the pay pause gave way on, while that page is in front (onPage and onWindow forget it)
+/** The card it gave way to was answered or closed, and the person is still on that page: now it is shown. */
+function resumePause() { if (pauseSkipped) askPause(pauseSkipped); }
 function askPause({ page, kind }) {
-  if (guardAsking()) return;   // before it is counted as shown: the next page here asks
+  pauseSkipped = guardAsking() ? { page, kind } : null;
+  if (pauseSkipped) return;   // before it is counted as shown
   const { sign, again } = pause.ask(escapeKey(page), { remoteNow: remoteGuardOn() && remote.running(trustedRemote()).length > 0 });
   const what = kind === 'crypto' ? 'a crypto page' : 'a gift card page';
   appLog(`pay pause: ${what}, ${!sign ? 'no recent sign; nothing shown' : again ? 'already shown for this site' : `after ${PAUSE_SIGNS[sign]}; shown`}`);
@@ -911,7 +915,8 @@ async function guardAction(action, arg) {
   if (action === 'ran-stop') { guardMode = 'done'; await answerRan(true); return { ok: true }; }   // what was done comes in its own words (tellStopped)
   if (action === 'pause-yes') {
     // "Yes" at the bank: what to do stays up when the page changes, and no calmer card takes its place (guardAsking). A
-    // remote-control program, ransomware and the run guard still do: each is happening now, and a held program must be asked about.
+    // remote-control program, ransomware, the run guard and the way out of a full-screen flagged page (escape) still do:
+    // each is happening now, and a held program must be asked about.
     bankNotes.answered();
     guardMode = 'hangup';
     if (guardWin && !guardWin.isDestroyed()) guardWin.setAlwaysOnTop(true, 'screen-saver');
@@ -920,6 +925,7 @@ async function guardAction(action, arg) {
   if (action === 'dismiss') {
     if (guardMode === 'money') bankNotes.answered();
     closeGuard();
+    resumePause();
   }
   return { ok: true };
 }
@@ -2389,7 +2395,7 @@ async function boot() {
       syncIslandKey(Boolean(rect));
       overlay.setWindow(rect);
       handover.window();
-      if (!rect) payNotes.gone();
+      if (!rect) { payNotes.gone(); pauseSkipped = null; }
       if (rect) watch.keepAbove(overlay.handle());
       if (rect) offerEscape();
       // A warning about a dangerous page stays on top only while a browser is in front: switch to a game or any other
@@ -2408,6 +2414,7 @@ async function boot() {
     // A new page: last page's verdict and marks are gone; a search gets the gold line.
     onPage: (page) => {
       pageInFront = null;
+      pauseSkipped = null;
       handover.page(page);
       islandHost = page && !page.private ? escapeKey(page) : null;
       overlay.setPage(page ? { host: islandHost, private: page.private, search: page.search, paused: sitePaused(islandHost) } : null);
