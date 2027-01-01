@@ -36,7 +36,7 @@ function setup(version) {
     Module._load = load;
     if (env === undefined) delete process.env.LOCALAPPDATA; else process.env.LOCALAPPDATA = env;
     delete require.cache[require.resolve('../desktop/src/updater')];
-    fs.rmSync(dir, { recursive: true, force: true });
+    fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 });
   };
   return { updater, store, data, ran, au, dir, done };
 }
@@ -98,6 +98,29 @@ test('a bad update: the good installer is kept, the second bad start returns to 
     c.au.emit('update-available', { version: '1.0.2' });
     assert.equal(c.au.downloads, 1, 'a newer version is');
   } finally { c.done(); }
+});
+
+// Deleted on the main thread, hundreds of megabytes held up warnings and marks on a slow disk.
+test('old installers are out of the way at once and deleted in the background, also what an earlier run left', async () => {
+  const a = setup('1.0.1');
+  const rm = fs.rmSync;
+  try {
+    const pending = path.join(a.dir, 'sentinel-desktop-updater', 'pending');
+    const old = a.updater._test.oldDir();
+    for (const d of [pending, a.updater._test.lastGoodDir(), path.join(old, '1-1')]) { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'Sentinel-Setup-1.0.1.exe'), 'x'); }
+    fs.rmSync = () => { throw new Error('deleted on the main thread'); };
+    a.data.updateAttempt = { version: '1.0.1', at: 1 };
+    const lines = [];
+    a.updater.init({ store: a.store, log: (l) => lines.push(l) });
+    assert.deepEqual([fs.existsSync(pending), fs.existsSync(a.updater._test.lastGoodDir())], [false, false]);
+    assert.deepEqual(lines, ['updater: updated to 1.0.1', 'updater: removed the downloaded installer (the update is installed)']);
+    // A download that begins right now is not touched by what is still being deleted.
+    fs.mkdirSync(pending); fs.writeFileSync(path.join(pending, 'Sentinel-Setup-1.0.2.exe'), 'new');
+    await until(() => !fs.readdirSync(old).length);
+    assert.deepEqual(fs.readdirSync(old), []);
+    assert.deepEqual(fs.readdirSync(pending), ['Sentinel-Setup-1.0.2.exe']);
+    assert.ok(fs.existsSync(path.join(a.dir, 'sentinel-desktop-updater', 'installer.exe')), 'the base of the next download stays');
+  } finally { fs.rmSync = rm; a.done(); }
 });
 
 // Seen on CI (run 50686032593, first attempt): the bad version was still running while the old installer ran, the
