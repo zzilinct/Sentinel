@@ -226,7 +226,7 @@ async function scan(full, stat) {
 
 function rememberDownload(full, stat, sha256, threats, started) {
   const name = path.basename(full);
-  log(`download scanned: ${name} (${Math.round(stat.size / 1024)} KB) - ${threats.label}${threats.reason ? ` (${threats.reason})` : ''}${threats.note ? ' (a shortcut into your own network)' : ''}, ${Date.now() - started} ms`);
+  log(`download scanned: ${name} (${Math.round(stat.size / 1024)} KB) - ${threats.label}${threats.reason ? ` (${threats.reason})` : ''}, ${Date.now() - started} ms`);
   const item = {
     id: crypto.randomBytes(8).toString('hex'),
     name,

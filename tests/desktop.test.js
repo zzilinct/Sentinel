@@ -539,7 +539,7 @@ test('defense: a shortcut to a program on another computer is told and left wher
     downloads._test.configure({ api: async () => ({ known: false }), embedded: true, systemScan: async () => 'clear', onThreat: (x) => told.push(x), log: (x) => lines.push(x) });
     await downloads._test.scan(office, fs.statSync(office));
     assert.deepEqual(told, []);
-    assert.ok(lines.some((l) => /Office\.url.*a shortcut into your own network/.test(l) && !/fileserver/.test(l)), lines.join('\n'));
+    assert.ok(lines.some((l) => /Office\.url.*No threats found.*in your own network/.test(l) && !/fileserver/.test(l)), lines.join('\n'));
   } finally {
     defense._test.setSigner(null);
     fs.rmSync(box.dir, { recursive: true, force: true });

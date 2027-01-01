@@ -396,7 +396,7 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   } else if (ext === 'url') {
     const to = programElsewhere(text);
     add('F13', 'malware', 'Not a shortcut to a program on another computer', !to ? pass('Opens no program on another computer')
-      : to.near ? warn(20, `Shortcut to a program on another computer in your own network (${to.host})`)
+      : to.near ? warn(20, 'Shortcut to a program on another computer in your own network')
       : fail(65, `Shortcut that starts a program from another computer (${to.host})`));
   } else if (type === 'iso') {
     add('F13', 'malware', 'Not a disk image used to bypass security warnings', warn(20, 'Disk images skip Windows "downloaded from the internet" protections'));

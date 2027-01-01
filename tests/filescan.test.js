@@ -245,6 +245,8 @@ test('an internet shortcut: web addresses and this computer are silent, a progra
   assert.deepEqual(look(up('files.example.com', 'a', 'tool.exe'), { bytes: (t) => Buffer.from(`\ufeff${t}`, 'utf16le') }), ['orange', 'fail'], 'saved as UTF-16');
   // An office's own shortcut to a program on its file server: a word in the log, no more.
   for (const to of [up('fileserver', 'apps', 'planner.exe'), back('192.168.1.20', 'apps', 'planner.exe'), up('nas.local', 'apps', 'planner.exe')]) assert.deepEqual(look(to), [null, 'warn'], to);
+  const near = scanFile(Buffer.from(`[InternetShortcut]\r\nURL=${up('fileserver', 'apps', 'planner.exe')}\r\n`), 'Open.url', { lookupHash: () => null });
+  assert.doesNotMatch(near.checks.find((c) => c.id === 'F13').detail, /fileserver/, 'its name goes into no log');
   assert.deepEqual(look(up('files.example.com', 'a', 'tool.exe'), { name: 'notes.txt' }), [null, 'skip'], 'only a shortcut is opened as one');
 });
 
