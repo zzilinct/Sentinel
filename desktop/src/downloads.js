@@ -158,7 +158,8 @@ async function check(full, stat) {
 let workerBroken = false;
 function analyze(file, name, known, whole = false) {
   // Should reading the middle fail or take too long, the answer from the two ends still stands.
-  if (whole) return analyze1(file, name, known, true).catch(() => analyze1(file, name, known, false));
+  // A small file is read whole either way: a second run would only fail again, and the next download waits for it.
+  if (whole) return analyze1(file, name, known, true).catch((err) => { if (fs.statSync(file).size <= require('../shared/filescan').MAX_FILE_BYTES) throw err; return analyze1(file, name, known, false); });
   return analyze1(file, name, known, false);
 }
 function analyze1(file, name, known, whole) {

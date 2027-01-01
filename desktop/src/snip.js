@@ -127,7 +127,8 @@ function judge(text, codes = [], verdicts = {}, why = null) {
   if (worst === 'warn') return { level: 'warn', title: 'Be careful with this', detail: FOUND, advice, findings, links, pending };
   // Words that match nothing are not "nothing dangerous": many scam texts match no rule. Said as on the Check page
   // (web/assets/js/app/check.js textResult), in no colour. A clean link or QR code alone keeps its own answer.
-  if (!pending && /[\p{L}\p{N}]/u.test(t.replace(/\S*(?::\/\/|[\p{L}\p{N}-]\.[\p{L}])\S*/gu, ' '))) {
+  // Plain words in a QR code are read by no rule at all.
+  if (!pending && (codes.some((c) => classify(c).kind === 'text') || /[\p{L}\p{N}]/u.test(t.replace(/\S*(?::\/\/|[\p{L}\p{N}-]\.[\p{L}])\S*/gu, ' ')))) {
     const listed = links.length && links.every((u) => verdicts[u] && verdicts[u].ok) ? ', and its links are on no threat list' : '';
     return { level: 'info', title: 'Sentinel cannot tell from this text', detail: `It matches no scam Sentinel knows${listed}. That does not mean it is safe: in our test, most real scam texts matched none either.`, advice: ASK_FIRST, findings, links, pending };
   }

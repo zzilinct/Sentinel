@@ -203,8 +203,8 @@ const KEPT_MAX = 8 * 1024 * 1024;
 // A large file counts as read to its end only where the checks know what they read: a program, a PDF, an old Office file
 // or installer, plain text, and a picture, a film or music that is one by its first bytes and by its name. A disk image
 // or an unknown archive can begin like any of them, so its name keeps it in part; an unknown kind of file stays there too.
-const HOLDS_FILES = /^(vhdx?|vmdk|vdi|qcow2?|dmg|wim|esd|swm|ffu|img|ima|iso|bin|udf|nrg|mdf|cue|ccd|zst|zstd|tzst|lz4?|lzma|lzh|lha|br|cpio|xar|pkg|deb|rpm|squashfs|sfs|appimage|cab|msix|appx|msixbundle|appxbundle|zipx?|pbix?|one|pst|ost|eml|mbox)$/;
-const TEXT_EXT = new Set(['txt', 'csv', 'tsv', 'log', 'json', 'xml', 'md', 'sql', 'srt', 'vtt']);
+const HOLDS_FILES = /^(vhdx?|vmdk|vdi|qcow2?|dmg|wim|esd|swm|ffu|img|ima|iso|bin|udf|nrg|mdf|cue|ccd|zst|zstd|tzst|lz4?|lzma|lzh|lha|br|cpio|xar|pkg|deb|rpm|squashfs|sfs|appimage|cab|msix|appx|msixbundle|appxbundle|zipx?|pbix?|one|pst|ost|eml|msg|mbox)$/;
+const TEXT_EXT = new Set(['txt', 'csv', 'tsv', 'log', 'json', 'md', 'sql', 'srt', 'vtt']);
 const MEDIA_EXT = new Set(['mp4', 'm4v', 'm4a', 'm4b', 'mov', '3gp', 'mkv', 'webm', 'mka', 'avi', 'wav', 'webp', 'mp3', 'flac', 'ogg', 'oga', 'ogv', 'opus',
   'wmv', 'wma', 'asf', 'mpg', 'mpeg', 'jpg', 'jpeg', 'png', 'gif', 'tif', 'tiff', 'heic', 'psd']);
 const MEDIA = /^(?:........66747970|1a45dfa3|52494646........(?:41564920|57415645|57454250)|494433|fff[23ab]|664c6143|4f676753|3026b2758e66cf11|000001b[3a]|ffd8ff|89504e470d0a1a0a|47494638|49492a00|4d4d002a|38425053)/;

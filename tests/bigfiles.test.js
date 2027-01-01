@@ -137,7 +137,7 @@ test('two words of one sign far apart on a line are found as before, in a small 
 
 test('a large file of a kind the checks do not know stays read in part; a film, a picture or a text does not', (t) => {
   const part = (name, head) => whole(made(t, name, head)).part === true;
-  for (const ext of ['vhd', 'vhdx', 'dmg', 'wim', 'tar.zst', 'lzh', 'img', 'dat']) assert.ok(part(`backup.${ext}`, '\x01\x02unknown'), ext);
+  for (const ext of ['vhd', 'vhdx', 'dmg', 'wim', 'tar.zst', 'lzh', 'img', 'msg', 'xml', 'dat']) assert.ok(part(`backup.${ext}`, '\x01\x02unknown'), ext);
   // A disk image can begin with anything, also with what a film, a text or a program begins with.
   for (const head of ['\0\0\0 ftypmp42', 'RIFF1234AVI ', 'x'.repeat(4096), 'MZ inert', '%PDF-1.7']) assert.ok(part('disk.vhd', head), head.slice(0, 12));
   assert.ok(part('film.mp4', '\x01\x02unknown'), 'a film by its name alone');
@@ -154,6 +154,18 @@ test('should the whole read fail, the answer from the two ends stands', async (t
   Worker.prototype.emit = function (name, m, ...rest) { if (name === 'message' && first) { first = false; return emit.call(this, name, { error: 'out of reach' }, ...rest); } return emit.call(this, name, m, ...rest); };
   const report = await downloads.analyze(file, 'setup.exe', null, true);
   assert.ok(report.part && points(report).F07[0] === 'fail');
+});
+
+test('a small file whose check fails is not checked a second time', async (t) => {
+  const file = made(t, 'small.exe', 'MZ inert');
+  fs.truncateSync(file, 1000);
+  const { Worker } = require('node:worker_threads');
+  const emit = Worker.prototype.emit;
+  t.after(() => { Worker.prototype.emit = emit; });
+  let runs = 0;
+  Worker.prototype.emit = function (name, m, ...rest) { if (name === 'message') { runs++; return emit.call(this, name, { error: 'out of reach' }, ...rest); } return emit.call(this, name, m, ...rest); };
+  await assert.rejects(downloads.analyze(file, 'small.exe', null, true));
+  assert.equal(runs, 1);
 });
 
 test('the list of downloads says when Windows was not asked', () => {

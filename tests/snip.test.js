@@ -94,6 +94,10 @@ test('QR codes that are not links are explained: a sign-in code is dangerous', (
   assert.deepEqual(r.links, []);
 });
 
+test('plain words in a QR code were judged by no rule, and that is said', () => {
+  assert.equal(judge('', ['Breakfast']).title, 'Sentinel cannot tell from this text');
+});
+
 test('a warning from the wording is lowered when every link is the real site', () => {
   const text = 'E-ZPass: you have an unpaid toll balance of $6.99. Pay now at https://www.e-zpassny.com/pay';
   const before = judge(text, []);
