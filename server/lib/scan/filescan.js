@@ -122,6 +122,7 @@ function extOf(name) {
 }
 
 const SCRIPT_DROPPER = /(powershell(\.exe)?\s+[^\n]{0,80}-(e|enc|encodedcommand)\b|invoke-expression|\biex\s*\(|downloadstring|downloadfile|frombase64string|wscript\.shell|activexobject|certutil(\.exe)?\s+-urlcache|bitsadmin\s+\/transfer|mshta(\.exe)?\s+http|regsvr32\s+\/s\s+\/n\s+\/u\s+\/i:http|start-bitstransfer|net\.webclient)/gi;
+const FETCHED_AND_RUN = /\b(?:irm|iwr|invoke-restmethod|invoke-webrequest)\b[^\n;]{1,300}\|\s*(?:iex|invoke-expression)\b|\b(?:iex|invoke-expression)\b[^\n;|]{0,40}\b(?:irm|iwr|invoke-restmethod|invoke-webrequest)\b/;
 const STEALER = [/\\login data/i, /wallet\.dat/i, /telegram desktop\\tdata/i, /discord\\local storage/i, /\\cookies\b.*chrome/i, /exodus\\exodus\.wallet/i, /metamask/i, /\\mozilla\\firefox\\profiles/i];
 const INJECTION = ['VirtualAllocEx', 'WriteProcessMemory', 'CreateRemoteThread'];
 const KEYLOG = ['GetAsyncKeyState', 'SetWindowsHookExA', 'SetWindowsHookExW'];
@@ -137,6 +138,28 @@ function scriptText(ext, text) {
   if (ext === 'ps1') return text.replace(/^[\t ]*#.*$/gm, '');
   if (ext === 'vbs') return text.replace(/^[\t ]*'.*$/gm, '');
   return text;
+}
+
+/**
+ * Does a PDF run a script when it opens? Nearly every PDF names the page it opens at (OpenAction), and an ordinary form
+ * keeps small scripts in its fields (AA) that add up a column: neither runs code on opening. Only an opening action
+ * that is a script does, written in place or in the object it points to.
+ */
+function scriptOnOpen(latin) {
+  const scriptAt = (at, closing) => {
+    const end = latin.indexOf(closing, at);
+    return /\/S\s*\/JavaScript\b/.test(latin.slice(at, Math.min(end < 0 ? Infinity : end, at + 2000)));
+  };
+  const looked = new Set();
+  for (const m of latin.matchAll(/\/(?:OpenAction|AA\s*<<\s*\/O)(?![A-Za-z])\s*(?:(\d{1,9})\s+(\d{1,5})\s+R\b)?/g)) {
+    if (!m[1]) { if (scriptAt(m.index + m[0].length, '>>')) return true; continue; }
+    if (looked.has(m[1])) continue;
+    if (looked.add(m[1]).size > 10) return true;   // no honest file opens in this many ways
+    // A file saved more than once holds the object more than once. None: it is packed out of sight, beside a script.
+    const objects = [...latin.matchAll(new RegExp(`(?<!\\d)${m[1]}\\s+${m[2]}\\s+obj\\b`, 'g'))];
+    if (!objects.length || objects.some((o) => scriptAt(o.index, 'endobj'))) return true;
+  }
+  return false;
 }
 
 /** `part` ({ size, tail }): buf is only the start of a bigger file, and tail its end (see scanPath). No hash then. */
@@ -194,8 +217,16 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   // F05 - double extension
   // Only a type someone would open by double-clicking hides behind a document name ("invoice.pdf.exe"); a library
   // is never opened that way, and Windows names its own that way ("Windows.Data.Pdf.dll").
-  if (exts.length >= 2 && L.DOC_EXT.has(exts[exts.length - 2]) && ((L.EXECUTABLE_EXT.has(ext) && !['dll', 'sys', 'ocx', 'drv', 'cpl'].includes(ext)) || L.ARCHIVE_EXT.has(ext))) {
-    add('F05', 'virus', 'No disguised double extension', fail(45, `"${name}" hides a .${ext} behind .${exts[exts.length - 2]}`));
+  // Spaces before the last dot ("invoice.pdf      .exe") push the real ending out of sight and change nothing else.
+  const behind = exts.length >= 2 ? exts[exts.length - 2].trim() : '';
+  const starts = L.EXECUTABLE_EXT.has(ext) && !['dll', 'sys', 'ocx', 'drv', 'cpl'].includes(ext);
+  // One file, compressed, keeps its own ending: "prices.csv.gz" always, "report.pdf.zip" on a Mac (see F11).
+  const squeezed = ['gz', 'bz2', 'xz', 'z'].includes(ext) && !executable;
+  if (L.DOC_EXT.has(behind) && !squeezed && (starts || L.ARCHIVE_EXT.has(ext))) {
+    // With a program inside it is no accident: together with F04 that is a strong suspicion, not a few signs.
+    add('F05', 'virus', 'No disguised double extension', fail(executable ? 60 : 45, `"${name}" hides a .${ext} behind .${behind}`));
+  } else if (starts && /[\u202d\u202e]|\s{8,}\.[^.]+$/.test(name)) {
+    add('F05', 'virus', 'No disguised double extension', fail(executable ? 60 : 45, `The name is written so that its real ending, .${ext}, is not seen`));
   } else {
     add('F05', 'virus', 'No disguised double extension', exts.length ? pass('Single, honest extension') : skip('The file name has no ending'));
   }
@@ -238,6 +269,18 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
     if (droppers.size < 3) droppers.add(d.trim().slice(0, 40));
   }
   if (fetches && /wscript\.shell|activexobject/.test(source) && /\.(run|exec)\s*[( "']/.test(source)) runs = true;
+  // The short modern form, only when what was fetched goes straight into being run: an honest script also fetches
+  // things, and elsewhere in it also runs things.
+  if (['ps1', 'bat', 'cmd', 'lnk'].includes(ext) && FETCHED_AND_RUN.test(source)) {
+    fetches = runs = true;
+    droppers.add('fetched from the web and run at once');
+  }
+  // The long old form of Windows scripts: ask the web, save the answer as a file, start the file.
+  if (/(xmlhttp|winhttprequest)\b/.test(source) && source.includes('adodb.stream') && source.includes('savetofile')
+    && /\.(run|exec|shellexecute)\s*[( "']/.test(source)) {
+    fetches = runs = true;
+    droppers.add('saved from the web and started');
+  }
   if (executable) {
     add('F08', 'malware', 'Does not download and run hidden code', skip('A program: judged by the checks for programs'));
   } else if (oneCommand || (fetches && runs)) {
@@ -283,10 +326,10 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
   // F10 - weaponised PDF
   if (type === 'pdf') {
     const js = /\/javascript|\/js\s*[(<]/i.test(latin);
-    const launch = /\/launch/i.test(latin);
-    const openAction = /\/openaction|\/aa\s*<</i.test(latin);
+    // The action itself: a web address that ends in "/launch" starts nothing.
+    const launch = /\/S\s*\/Launch\b/.test(latin);
     const embedded = /\/embeddedfile/i.test(latin);
-    if (launch || (js && openAction)) add('F10', 'malware', 'PDF does not run code when opened', fail(45, launch ? 'PDF tries to launch a program' : 'PDF runs JavaScript on open'));
+    if (launch || (js && scriptOnOpen(latin))) add('F10', 'malware', 'PDF does not run code when opened', fail(45, launch ? 'PDF tries to launch a program' : 'PDF runs JavaScript on open'));
     else if (js || embedded) add('F10', 'malware', 'PDF does not run code when opened', warn(16, js ? 'PDF contains JavaScript' : 'PDF carries an embedded file'));
     else add('F10', 'malware', 'PDF does not run code when opened', pass('Plain PDF'));
   } else {
@@ -319,6 +362,12 @@ function scanFile(buf, name = 'upload', { lookupHash = dbLookup, lookupEntryHash
       add('F11', 'virus', 'Archive holds no programs', skip('Some archive contents could not be checked'));
     } else {
       add('F11', 'virus', 'Archive holds no programs', entries.length ? pass(`${entries.length} entries, none executable`) : skip('The archive is empty'));
+    }
+
+    // "report.pdf.zip" with only documents in it says what it is. What the documents hold is judged on its own (F15, F16).
+    const held = entries.filter((e) => !e.name.endsWith('/') && !e.name.startsWith('__MACOSX/'));
+    if (ext === 'zip' && zip.complete && !encrypted && held.length && held.every((e) => L.DOC_EXT.has(extOf(e.name).pop()))) {
+      Object.assign(checks.find((c) => c.id === 'F05'), pass('An archive named after the document in it'));
     }
 
     // F12 - Android banking-trojan permissions
