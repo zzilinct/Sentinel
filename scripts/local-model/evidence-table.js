@@ -11,6 +11,16 @@ const SIGNS = [['link: page strangers build, short link', (f) => f.userPages > 0
   ['sender site under 90 days', (f) => f.senderAge === 'young'], ['sender site under a year', (f) => f.senderAge === 'young' || f.senderAge === 'year'], ['sender site gone now or registered again', (f) => f.senderAge === 'gone' || f.senderAge === 'again'], ['sender site age unknown', (f) => f.senderAge === 'unknown'],
   ['proof headers there', (f) => f.proofSeen], ['proof failed', (f) => f.proofBad], ['bounces go elsewhere', (f) => f.bounce], ['answers go elsewhere', (f) => f.reply], ['answers go to a free mailbox', (f) => f.replyFree],
   ['attachment', (f) => f.files > 0], ['picture instead of text', (f) => f.picture], ['another address in the text', (f) => f.otherAddress], ['a free mailbox in the text', (f) => f.otherFree], ['phone number in the text', (f) => f.phone], ['wallet address', (f) => f.wallet], ['not addressed to the reader', (f) => f.undisclosed], ['under 250 letters', (f) => f.letters < 250]];
+// Signs put together. Chosen on the open half and the honest mail, so only the locked half says anything new about them.
+const unknownSender = (f) => /stranger|free/.test(f.senderKind), young = (f) => has(f, 'young', 'year'), lost = (f) => has(f, 'gone', 'again');
+const one = (most) => (f) => f.oneStranger && unknownSender(f) && f.links <= most;
+const page = (most) => (f) => f.userPages > 0 && unknownSender(f) && !f.toSender && n(f) === 0 && f.links <= most;
+const TOGETHER = [...[1, 2, 3, 5, 10, 80].map((k) => [`A: unknown sender, one unknown site linked, at most ${k} links`, one(k)]), ['A (3), and that site known to be under a year', (f) => one(3)(f) && young(f)], ['A (3), and under a year, gone or registered again', (f) => one(3)(f) && (young(f) || lost(f))], ['A (3), and that site over a year', (f) => one(3)(f) && has(f, 'old')],
+  ...[1, 3, 5, 80].map((k) => [`B: unknown sender, only a built page or short link, at most ${k}`, page(k)]), ['A (3) or B (3)', (f) => one(3)(f) || page(3)(f)]];
+const ageNow = (f) => young(f) || f.senderAge === 'young' || f.senderAge === 'year', ageLost = (f) => lost(f) || f.senderAge === 'gone' || f.senderAge === 'again';
+const SMALL = [['answers to a free mailbox', (f) => f.replyFree], ['wallet', (f) => f.wallet], ["reader's address in the link", (f) => f.readerInLink], ['proof failed', (f) => f.proofBad], ['a page or packed file attached', (f) => f.fileKinds.some((k) => /^(s?html?|xht|svg|rar|zip|7z|t?gz|iso|img|js|vbs|exe|lnk|one)$/.test(k))]];
+const CEILING = [['A or B', (f) => one(3)(f) || page(3)(f)], ...SMALL, ['site of link or sender under a year', ageNow], ['  the same, or gone or registered again', (f) => ageNow(f) || ageLost(f)]];
+
 exports.print = (mails) => {
   const sets = [['EN open', (m) => m.set === 'live en open' && m.label === 'scam'], ['EN lock', (m) => m.set === 'live en locked' && m.label === 'scam'], ['other', (m) => m.set === 'live other' && m.label === 'scam'],
     ['a', (m) => m.set === 'blind a' && m.label === 'scam'], ['b', (m) => m.set === 'blind b' && m.label === 'scam'], ['c', (m) => m.set === 'blind c' && m.label === 'scam'], ['repo', (m) => m.set === 'repo' && m.label === 'scam']];
@@ -27,6 +37,8 @@ exports.print = (mails) => {
   const fine = pick(good, () => true), free = pick(good, (m) => !m.withReply);
   head('the same signs on honest mail (handed in: unwanted, not told apart), unmarked ones', good); row('mails', fine.map((l) => l.length)); row('marked with the reply address read too', pick(good, (m) => m.withReply).map((l) => l.length)); row('marked', pick(good, (m) => m.marked).map((l) => l.length)); row('unmarked', free.map((l) => l.length)); row('raw facts found', fine.map((l) => l.filter((m) => m.x || m.f.date).length));
   for (const [k, t] of SIGNS) row(k, free.map((l) => l.filter((m) => t(m.f)).length));
+  const both = (t, list) => { head(`${t}: missed scams`, sets); for (const [k, g] of list) row(k, miss.map((l) => l.filter((m) => g(m.f)).length)); head(`${t}: unmarked honest mail`, good); for (const [k, g] of list) row(k, free.map((l) => l.filter((m) => g(m.f)).length)); };
+  both('signs put together', TOGETHER); both('rare signs, each added to the ones above it', CEILING.map(([k], i) => [k, (f) => CEILING.slice(0, i + 1).some(([, g]) => g(f))]));
   const k = {}; for (const m of miss.slice(0, 3).flat()) for (const e of m.f.fileKinds) k[e] = (k[e] || 0) + 1; console.log('\nattachments of the missed live scams', JSON.stringify(k));
 };
 if (require.main === module) exports.print(JSON.parse(require('fs').readFileSync(process.argv[2], 'utf8')));
