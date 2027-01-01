@@ -6,7 +6,7 @@
  */
 const fs = require('fs');
 const path = require('path');
-const { STATIC, sleep, result, serveFiles, launch, evalIn, openPage, goto, shot } = require('./_shared');
+const { STATIC, atRest, sleep, result, serveFiles, launch, evalIn, openPage, goto, shot } = require('./_shared');
 
 // The most screens the page may take. The three readings of the flip hold still for three of them.
 const LONGEST = { desktop: 16, laptop: 16, tablet: 19, phone: 24, handset: 24 };
@@ -33,7 +33,7 @@ module.exports = async function checkHomePage() {
         let y = 0, n = 0;
         for (; n < 40; n++) {
           await evalIn(browser, s, `scrollTo({ top: ${y}, behavior: 'instant' }); true`);
-          await sleep(n && !phone ? 1700 : 1300);
+          await atRest(browser, s, n && !phone ? 1700 : 1300);
           if (PICTURED.includes(name)) await shot(browser, s, `home-${name}-${scheme}-${String(n).padStart(2, '0')}`);
           const end = await evalIn(browser, s, 'document.documentElement.scrollHeight - innerHeight');
           if (y >= end) break;
