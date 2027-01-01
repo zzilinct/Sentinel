@@ -589,7 +589,7 @@ test('the connect page says what the popup says: on, paused or off, never more',
   assert.equal((await pair(me({}, 0))).title, 'Sentinel is on in this browser');
   const spent = await pair(me({}, 15));
   assert.equal(spent.title, 'Live checks are paused');
-  assert.match(spent.body, /^This browser is connected\. This week's live time is used up/);
+  assert.match(spent.body, /^This browser is connected\. This week's live time is used up.*copies of well-known brands are still caught on this device/);
   assert.equal((await pair(me({ modelLocked: true }, 0))).title, 'Live checks are paused');
   const off = await pair((w) => { me({}, 0)(w); w.ctx.chrome.storage.sync.get = async () => ({ enabled: false, apiBase: site }); });
   assert.equal(off.title, 'Live scanning is off');
