@@ -142,6 +142,16 @@ test('the app stops a command copied in a browser, only tells about one copied i
     assert.deepEqual(await cw.putBack(), { ok: true });
     assert.equal(board, cmd(3));
     assert.deepEqual(await cw.putBack(), { ok: false, why: 'gone' }, 'nothing held any more');
+
+    // A copied link is being checked and the server has not answered: a command copied meanwhile is stopped all the same.
+    let asked = 0;
+    cw.start({ links: () => true, commands: () => true, browserOpen: () => true, browserInFront: () => 'edge', page: () => ({ host: 'lure.test', badge: null }), onCommand: (c) => events.push(c), log: () => {}, api: () => { asked++; return new Promise(() => {}); } });
+    await new Promise((r) => setImmediate(r));
+    board = 'https://shop.example/a';
+    await Promise.race([cw._test.tick(), new Promise((r) => setTimeout(r, 200))]);
+    assert.equal(asked, 1);
+    board = cmd(4); await cw._test.tick();
+    assert.match(board, /^Sentinel stopped a command copied from lure\.test/);
   } finally {
     cw.stop();
     Module._load = load;
