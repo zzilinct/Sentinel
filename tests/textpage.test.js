@@ -91,7 +91,9 @@ test('text page: how serious it is decides the colour, and no answer says the te
   assert.equal(say({ flag: { ...flag, level: 'warn' }, links: [] }).verdict, 'hold');
   const clear = say(here(TEXTS[4]));
   assert.equal(clear.verdict, 'clear');
-  assert.match(clear.reason, /does not prove it is safe.*threat lists were not checked here/);
+  assert.equal(clear.big, 'We cannot tell from this text.');
+  assert.match(clear.reason, /does not mean it is safe/);
+  assert.match(clear.next, /do not\. First ask/);
   assert.equal(clear.paid, '');
   assert.equal(say(here(TEXTS[1])).paid, 'bank');
 });
