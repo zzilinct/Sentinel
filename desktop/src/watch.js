@@ -670,12 +670,28 @@ public class Glide {
   // A band of another size is compared with nothing from before, the last copy looked at included: put right after a jump
   // by the read that also made the band narrower, that copy came back and was one more jump.
   static void Anew() { prev = null; seen = null; }
+  // The reader says another page is in front. The one change of picture by which it took the old page's place is no movement
+  // of either: until 1.24.3 it was taken for a jump, compared with the old page again for half a second, and every read was
+  // thrown away until 700 ms after that (17 of 24 tabs another program opened in Edge, 19 of 24 tabs switched to, runs
+  // 53071020586 and 53071027897). It is seen before the reader knows, or up to 131 ms after. A second change is the new page's own.
+  static volatile int turnAt = Environment.TickCount - 1000, turnWas = Environment.TickCount - 1000, due;
+  public static void Another() {
+    int now = Environment.TickCount;
+    due = 0;
+    if (prev == null) return;
+    if (now - turnAt >= 700) { due = now + 250 | 1; return; }
+    if (now - turnWas >= 700) LastMove = now - 1000;
+    fresh = true; jumps = 0;
+  }
   public static void Look(int[] cur, int x, int y) {
     // Put right after a jump: what is compared from now on is the page as it stood since, not as it was before.
     if (fresh) { fresh = false; if (seen != null) { prev = seen; unsureAt = 0; } }
     LetUp();
     int[] before = seen; seen = cur;
-    if (before == null || before.Length != cur.Length || Diff(before, cur, 0, cur.Length) >= 40) Drawn = Environment.TickCount;
+    if (before == null || before.Length != cur.Length || Diff(before, cur, 0, cur.Length) >= 40) {
+      Drawn = Environment.TickCount;
+      if (before != null && before.Length == cur.Length && atX == x && atY == y && Changed(before, cur)) { turnWas = turnAt; turnAt = Drawn; }
+    }
     if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; atX = x; atY = y; unsureAt = 0; jumps = 0; said = Old(); return; }
     int now = Environment.TickCount;
     bool caused = cause - now > 0;
@@ -709,6 +725,7 @@ public class Glide {
       if (s != 0 || found || rolled) Say(-s);
       rolled = s != 0;
     } else if (!Changed(prev, cur)) { prev = cur; if (jumps == 0) said = Old(); }
+    else if (due != 0 && due - now > 0) { due = 0; prev = cur; unsureAt = 0; Watch(400); }
     else {
       if (unsureAt == 0) unsureAt = now | 1;
       // Below the top third, as in Shift: the bar there, and the box left out in it, say nothing about the page.
@@ -1574,7 +1591,7 @@ while ($true) {
   $key = $fname + '|' + $url + '|' + $pay + '|' + $payKind
   if ($key -ne $last) {
     [SW]::Lifts = (Gecko) -or $url -notmatch $mail
-    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $ready = $null; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); $hidden = @{}; $known = @{}; $maybe = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
+    $last = $key; $lastLinks = ''; $anchor = $null; $owed = $false; $banded = $false; $ready = $null; $scrollEl = $null; $barEl = $null; $boxEl = $null; $barTries = 0; $barLow = 0; [Glide]::NewPage($url -match $search); [Glide]::Another(); $hidden = @{}; $known = @{}; $maybe = @{}; $forceRead = $true; $changedAt = $tick; $reach = @{}; $pageAt = $tick; $hoverEl = $null; $hoverTried = ''; $hoverAsks = 0
     Write-Output (@{ browser = $fname; url = $url; private = [bool]$isPrivate; search = [bool]($url -match $search); pay = $pay; paykind = $payKind } | ConvertTo-Json -Compress)
   }
 

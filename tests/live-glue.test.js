@@ -1200,6 +1200,27 @@ test('the end-to-end run is told what made the bar\'s edge change, with the rows
   assert.ok(!fs.existsSync(path.join(os.tmpdir(), 'never-written')));
 });
 
+test('the picture of another page is no movement of this one; what the new page does itself still is (runs 53071020586 and 53071027897: marks 0.7 to 1.1 s late)', WINDOWS, () => {
+  // Two pages of text, 600 rows each, and the new one 260 rows further down: too far to line up.
+  const out = reader(`
+    function Page($seed) { $r = New-Object Random $seed; [int[]](0..899 | ForEach-Object { if ($_ % 30 -lt 14) { $r.Next(120000, 200000) } else { 204000 } }) }
+    $a = Page 1; $b = Page 2; $old = [int[]]$a[0..599]; $new = [int[]]$b[0..599]; $down = [int[]]$b[290..889]; $empty = [int[]](,204000 * 600)
+    function Since { if ([Environment]::TickCount - [Glide]::LastMove -ge 700) { 'at rest' } else { 'moved' } }
+    function Start-Old { [Glide]::LastMove = [Environment]::TickCount - 1000; Start-Sleep -Milliseconds 720; [Glide]::NewPage($false); [Glide]::Look($old, 10, 80); [Glide]::Look($old, 10, 80) }
+    function Look($p) { [Glide]::Poke(500); [Glide]::Look($p, 10, 80) }
+    Start-Old; Look $new; $was = Since; [Glide]::Another(); Look $new; Look $new; "seen before it is known: $was, then $(Since)"
+    Start-Old; Look $empty; [Glide]::Another(); Look $new; "empty at first: $(Since)"
+    Start-Old; [Glide]::Another(); Look $old; Look $new; Look $new; "seen after: $(Since)"
+    Start-Old; Look $new; Look $down; [Glide]::Another(); "scrolled before it is known: $(Since)"
+    Start-Old; Look $new; [Glide]::Another(); Look $new; Look $down; "scrolled at once: $(Since)"
+    Start-Old; [Glide]::Another(); Look $new; Look $down; "scrolled right after it came: $(Since)"
+    Start-Old; [Glide]::Another(); Start-Sleep -Milliseconds 300; Look $down; "much later: $(Since)"
+    Start-Old; Look $new; "the same page: $(Since)"`).filter((l) => !l.startsWith('{'));
+  assert.deepEqual(out, ['seen before it is known: moved, then at rest', 'empty at first: at rest', 'seen after: at rest', 'scrolled before it is known: moved', 'scrolled at once: moved',
+    'scrolled right after it came: moved', 'much later: moved', 'the same page: moved']);
+  assert.match(script, /\$last = \$key;[^\n]*\[Glide\]::NewPage\(\$url -match \$search\); \[Glide\]::Another\(\);/, 'said when the address is another, not when only the window moved');
+});
+
 test('a look that cannot be lined up does not cancel the wait before the next one', WINDOWS, () => {
   const out = reader(`
     $n = [Reflection.BindingFlags]'NonPublic,Static'; $r = New-Object Random 3
