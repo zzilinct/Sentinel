@@ -879,13 +879,14 @@ Check 'real-site-closes' (Until 10 { [string](Cdp 'warn.html' '1').error -match 
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
 # 5e. Before you pay: a shop's checkout. A young shop (registered 3 weeks ago) gets a calm card beside the page, found
-# by its address (/checkout/) and, on another page, by its title alone; a shop registered years ago gets nothing. Both
+# by its address (/checkout/) and, at another young shop, by its title alone; the next page of the first shop's checkout
+# gets no second card within the hour, and a shop registered years ago gets nothing. The
 # shops are harmless local pages behind a hosts mapping. Their ages are put where an earlier lookup would have left
 # them (scripts/e2e-pay.js): live scanning here is fast, and fast looks nothing up.
 Say (node (Join-Path $PSScriptRoot 'e2e-pay.js') "$data\sentinel.db")
 # 5d's warning is still open: out of the way, so the photographs show the card.
 [void](Cdp 'warn.html' 'window.close(), 1')
-Add-Content "$env:WINDIR\System32\drivers\etc\hosts" "`r`n127.0.0.1 youngshop.test`r`n127.0.0.1 oldshop.test"
+Add-Content "$env:WINDIR\System32\drivers\etc\hosts" "`r`n127.0.0.1 youngshop.test`r`n127.0.0.1 newshop.test`r`n127.0.0.1 oldshop.test"
 function PayCard { return [string](Cdp 'overlay.html' "(document.getElementById('pay').classList.contains('is-on') ? 'on|' : 'off|') + document.getElementById('payText').textContent").value }
 function PayLog { return ([regex]::Matches((Get-Content "$data\logs\watch.log" -Raw -ErrorAction SilentlyContinue) + '', 'before you pay: shown')).Count }
 function Shop($url) {
@@ -901,6 +902,12 @@ Check 'pay-young-checkout' ($ok -and (PayLog) -gt $before) "a young shop's /chec
 if (-not $ok) { Say "  diag: $(WatchLine 'youngshop\.test')"; Get-Content "$data\logs\watch.log" -Tail 6 -ErrorAction SilentlyContinue | ForEach-Object { Say "  diag watch.log: $_" } }
 $before = PayLog
 Shop 'http://youngshop.test:47910/order.html'
+$ok = Until 45 { [bool](WatchLine 'msedge \S+ .* http://youngshop\.test:47910/order\.html') }
+Start-Sleep 5
+$c = PayCard
+Check 'pay-young-once' ($ok -and $c -match '^off\|' -and (PayLog) -eq $before) "the next page of the same shop's checkout: checked $ok, the card '$c', shown again: $((PayLog) -ne $before)"
+$before = PayLog
+Shop 'http://newshop.test:47910/order.html'
 $ok = Until 45 { [K]::Tap(0x11); $script:c = PayCard; $script:c -match '^on\|This shop.s address was registered 3 weeks ago' }
 Check 'pay-young-by-title' ($ok -and (PayLog) -gt $before) "a young shop's page titled Secure Checkout (an address that says nothing): the card '$c'"
 $before = PayLog
