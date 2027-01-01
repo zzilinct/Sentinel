@@ -68,4 +68,9 @@ test('it never makes a mail orange: beside other signs it adds only what is miss
   assert.ok(without.overall.badge);
   assert.equal(beside.overall.badge, without.overall.badge);
   assert.equal(beside.threats.scam.score, without.threats.scam.score);
+  // Nothing but words, and many of them: no mark without the link, and still only yellow with it.
+  const wordy = { subject: 'Final notice, action required: your postal delivery', body: 'Dear customer, act now within 24 hours or your account will be suspended. Pay the redelivery fee of 1.99. Scan the QR code below.' };
+  const words = await scan([], wordy), linked = await scan(['https://bit.ly/3abcde'], wordy);
+  assert.equal(words.overall.badge, null);
+  assert.equal(linked.overall.badge, 'yellow');
 });

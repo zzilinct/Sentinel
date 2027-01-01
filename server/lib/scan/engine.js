@@ -433,8 +433,11 @@ async function scanEmail(mail, opts = {}) {
   // Sentinel. A mask needs evidence: a sender that is not who it claims, a look-alike domain, a payment demand, a
   // dangerous attachment or a bad link.
   for (const t of THREATS) {
-    const evidenced = checks.some((c) => c.threat === t && c.status === 'fail');
-    if (!evidenced && SEVERITY[threats[t].level] >= SEVERITY.suspicious) {
+    const evidenced = checks.some((c) => c.threat === t && c.status === 'fail' && c !== built);
+    // Words and a stranger's link to a page anyone can make: yellow, however many the words.
+    if (!evidenced && built && t === 'scam' && SEVERITY[threats[t].level] > SEVERITY.suspicious) {
+      threats[t] = { ...threats[t], level: 'suspicious', badge: 'yellow', label: LABELS[t].suspicious, score: Math.min(threats[t].score, 54) };
+    } else if (!evidenced && !(built && t === 'scam') && SEVERITY[threats[t].level] >= SEVERITY.suspicious) {
       threats[t] = { ...threats[t], level: 'caution', badge: null, label: LABELS[t].caution, score: Math.min(threats[t].score, 29) };
     }
   }
