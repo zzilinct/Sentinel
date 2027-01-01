@@ -87,8 +87,8 @@ async function checkCallFrame() {
     const told = await ev(`(() => { const a = document.querySelector('[data-call-answer]').getBoundingClientRect(); return { big: document.querySelector('.call__verdict').textContent, top: Math.round(a.top), bottom: Math.round(a.bottom), screen: innerHeight }; })()`).catch((e) => String(e));
     result('call-frame: in the app the side bar marks the page, and ticks change an answer that stays on screen', here.here === CALL && here.title.startsWith(CALL) && told.big === 'Hang up now.' && told.top >= 0 && told.bottom <= told.screen, { here, told });
     await clickSel(browser, s, '.call__more a');
-    const guide = await until(browser, s, "document.querySelector('[data-recover-plan] li') && { path: location.pathname + location.search, frame: Boolean(document.querySelector('.shell .side')) }", 10000);
-    result('call-frame: its recovery guide is the app\'s own', Boolean(guide) && guide.frame && guide.path === '/app/recover?happened=code', guide);
+    const guide = await until(browser, s, "document.querySelector('[data-recover-plan] li') && { path: location.pathname + location.hash, frame: Boolean(document.querySelector('.shell .side')) }", 10000);
+    result('call-frame: its recovery guide is the app\'s own', Boolean(guide) && guide.frame && guide.path === '/app/recover#happened=code', guide);
     await ev('history.back(); true');
     const kept = await until(browser, s, "document.querySelector('[data-call] input:checked') && [...document.querySelectorAll('[data-call] input:checked')].map((i) => i.value).join()", 8000);
     result('call-frame: Back finds every tick still there', kept === 'code,hurry,bank', { kept });
@@ -101,8 +101,8 @@ async function checkCallFrame() {
     const num = { ...await ev(FRAME), given: await ev("(document.querySelector('#num-in') || {}).value") };
     result('call-frame: a number put in Check something opens the number check inside the app, with the number in it', num.frame && num.given === '+44 7911 123456', num);
     await clickSel(browser, s, 'input[name=did][value=gave]'); await sleep(200);
-    const after = await ev("(document.querySelector('[data-after] a') || { getAttribute: () => '' }).getAttribute('href')");
-    result('call-frame: and its recovery guide is the app\'s own', after === '/app/recover', { after });
+    const after = await ev("(document.querySelector('[data-guide] a') || { getAttribute: () => '' }).getAttribute('href')");
+    result('call-frame: and its recovery guide is the app\'s own', after === '/app/recover#happened=card,password,code', { after });
 
     /* ------------------------------------------------------------- pictures */
     const wide = [];

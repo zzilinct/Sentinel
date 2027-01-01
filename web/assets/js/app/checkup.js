@@ -30,7 +30,7 @@
         </div>
         <div class="recover__plan" data-recover-plan></div>
       </div>`;
-    window.SentinelRecover.mount($('[data-recover]', el), location.search);
+    window.SentinelRecover.mount($('[data-recover]', el), location.search + location.hash);
   }
 
   function checkupView(el) {

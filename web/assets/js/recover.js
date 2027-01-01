@@ -115,9 +115,12 @@
     return /^en\b/i.test(String(lang || '')) ? 'us' : 'other';
   }
 
-  /** What a link asked to be ticked (recover?happened=password,remote), only the ids this page knows. */
-  function happenedFrom(search) {
-    const raw = new URLSearchParams(search || '').get('happened') || '';
+  /**
+   * What a link asked to be ticked (recover#happened=password,remote), only the ids this page knows. Behind the #, which
+   * a browser never sends to the site. Older links, the Windows app and the companion have it behind a ?.
+   */
+  function happenedFrom(asked) {
+    const raw = new URLSearchParams(String(asked || '').replace('#', '&')).get('happened') || '';
     return [...new Set(raw.split(',').map((s) => s.trim()))].filter((id) => SITUATIONS.some((s) => s.id === id));
   }
 
@@ -128,7 +131,7 @@
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
   /** The guide inside `root`: on the recover page, and inside the app (app.js, /app/recover). */
-  function mount(root, search) {
+  function mount(root, link) {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch { saved = {}; }
     const state = {
@@ -139,7 +142,7 @@
     const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch { /* private window: still works, just not remembered */ } };
     // Opened from a warning ("Already paid or let someone in?"): what it was about is ticked already, beside anything
     // ticked on an earlier visit.
-    const asked = happenedFrom(search);
+    const asked = happenedFrom(link);
     if (asked.some((id) => !state.picked.includes(id))) { state.picked = [...new Set([...state.picked, ...asked])]; save(); }
 
     const picks = root.querySelector('[data-recover-picks]');
@@ -205,5 +208,5 @@
 
   window.SentinelRecover = { mount };
   const root = document.querySelector('[data-recover]');
-  if (root) mount(root, location.search);
+  if (root) mount(root, location.search + location.hash);
 })();

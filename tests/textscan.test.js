@@ -123,6 +123,7 @@ test('text scan: the public website\'s page, which has no server, gives the same
     ['+1 (415) 555-0199', 'USPS: Your package is on hold due to an unpaid redelivery fee of $1.99. Pay at https://usps-redeliver.top/pay'],
     ['', 'Hi Mum, this is my new number, my phone broke. Can you send me money for a bill today?'],
     ['+1 917 555 0101', 'Your order is ready, details at https://paypa1-secure-login.com/'],
+    ['Royal Mail', 'Royal Mail: your parcel is ready. Details at https://royalmail-parcel-info.com/'],
     ['+1 917 555 0101', 'Hello, is this Jessica?'],
     ['', 'Final notice: you have an unpaid toll balance of $6.99. Pay now at https://www.paypal.com'],
     ['Mom', 'can you pick me up at 5']]) {

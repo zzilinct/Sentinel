@@ -1104,7 +1104,14 @@ function updateItem(up) {
 }
 
 /** The settings came late: no PIN is asked for, since the same protection, and more of it, runs afterwards. */
-function restartApp() { app.relaunch(); quitting = true; app.quit(); }
+function restartApp() {
+  const restart = () => { app.relaunch(); quitting = true; app.quit(); };
+  if (updater.status().status !== 'ready') { restart(); return; }
+  // Quitting installs a waiting update (updater.js): started again beside it, the old version would run in the folder the
+  // installer is writing to. The installer starts the new one itself. One that is under way already is left to it.
+  quitting = true;
+  updater.install().then((r) => { if (!r.ok && !r.busy) restart(); }, restart);
+}
 
 function refreshTray() {
   if (!tray) return;

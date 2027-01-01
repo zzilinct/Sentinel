@@ -12,6 +12,7 @@
  *   judge(raw, { how, home, did }) -> { verdict: 'hangup' | 'callback' | 'hold', big, reason, next, after, facts: [[label, value]], kind }
  *   how: 'call' | 'text' | 'missed' | 'bank' (a call that showed the bank's own number) | undefined. home: the person's own calling code ('44'), to read a number typed with no +
  *   and to say where to report it. did: what the person already did ('called', 'talked', 'gave'); `after` is what to do now.
+ *   answer() is what the page shows: judge(), and for 'gave' the call check's answer above it.
  *   report: where to report it, for the countries whose official bodies are known.
  */
 (() => {
@@ -222,11 +223,11 @@
     63: 'Report a scam text in the eGovPH app (eReport). If you lost money, call the CICC hotline on 1326.'
   };
 
-  // What to do now for someone who already did something. Short, fixed steps from the FTC, the NCSC and Scamwatch.
+  // What to do now for someone who already called or talked. Who gave something away is answered as /call does (answer).
+  // Short, fixed steps from the FTC, the NCSC and Scamwatch.
   const AFTER = {
     called: 'If you called it back, check the cost on your next phone bill and tell your phone company the number. Do not call it again, and do nothing the person asked.',
-    talked: 'If they call again, hang up. Do nothing they asked: no payment, no app, no code. If they said they were your bank, call the number on your card.',
-    gave: 'Call your bank now on the number on your card or in its app, and ask it to stop payments and cancel the card. Change the password you gave, and on every account that uses it. A code you read out can open that account: change its password first.'
+    talked: 'If they call again, hang up. Do nothing they asked: no payment, no app, no code. If they said they were your bank, call the number on your card.'
   };
 
   const next = (how) => {
@@ -292,6 +293,18 @@
     return { verdict: sev >= 3 ? 'hangup' : sev === 2 ? 'callback' : 'hold', big, reason: why, next: next(how), after: AFTER[did] || '', report: REPORT[home] || REPORT[cc] || '', facts: how ? [['How it reached you', SENDS[how]], ...facts] : facts, kind: 'number', cc };
   }
 
+  /**
+   * judge(), and for someone who already gave a code, card or password the call check's own answer for that (`call` is
+   * callcheck.js's judge): the bank comes before anything the number shows. What the number shows goes below it (`own`).
+   */
+  function answer(raw, o, call) {
+    const r = judge(raw, o);
+    if (o.did !== 'gave') return r;
+    const c = call({ did: ['card', 'secret'] });
+    return { ...r, ...c, reason: o.how === 'text' || o.how === 'missed' ? c.reason.replace(/^Hang up\. /, '') : c.reason,
+      own: r.kind === 'empty' ? '' : r.big, facts: r.kind === 'empty' ? r.facts : [['What the number shows', r.reason], ...r.facts] };
+  }
+
   /** The person's own calling code from the browser's language ("en-GB" is +44), for the few countries the page knows. */
   const homeOf = (lang) => ({ GB: '44', US: '1', CA: '1', AU: '61', NZ: '64', IE: '353', IN: '91', NG: '234', PH: '63' })[String(lang || '').split('-').pop().toUpperCase()];
 
@@ -311,6 +324,8 @@
           <p class="call__verdict"></p>
           <p class="call__reason"></p>
           <p class="call__next"></p>
+          <p class="call__more" data-guide hidden>For the next steps: <a>Open the recovery guide</a>.</p>
+          <p class="call__more" data-own hidden></p>
         </div>
       </div>
       <div class="call__asks">
@@ -343,8 +358,9 @@
       const form = new FormData(root);
       const how = form.get('how') || undefined;
       const did = form.get('did') || undefined;
-      const r = judge(input.value, { how, home, did });
+      const r = answer(input.value, { how, home, did }, window.SentinelCall && window.SentinelCall.judge);
       const was = out.dataset.verdict;
+      const before = out.offsetHeight;
       out.dataset.verdict = r.verdict;
       if (r.verdict !== was) out.querySelector('.call__mark').innerHTML = window.SentinelMasks.mark('scam', SEAL[r.verdict]);
       put('.call__verdict', r.big);
@@ -359,8 +375,14 @@
       after.hidden = !r.after;
       after.textContent = r.after;
       // Someone who gave a code, a card or a password needs every step, in order: the recovery guide has them.
-      if (did === 'gave') after.append(' ', Object.assign(document.createElement('a'), { href: guide, textContent: 'Open the recovery guide' }), '.');
+      out.querySelector('[data-guide]').hidden = !r.happened;
+      if (r.happened) out.querySelector('[data-guide] a').href = `${guide}#happened=${r.happened.join(',')}`;
+      out.querySelector('[data-own]').hidden = !r.own;
+      put('[data-own]', r.own ? `The number itself: ${r.own}` : '');
       root.querySelector('[data-text-link]').hidden = r.kind !== 'number' && r.kind !== 'name' && r.kind !== 'short';
+      // The answer sits above the choices on a phone: when it changes height, the one under the finger stays where it is.
+      const to = out.offsetHeight;
+      if (was && to !== before && matchMedia('(max-width: 999px)').matches && scrollY > 0 && out.getBoundingClientRect().top < 40) scrollBy({ top: to - before, behavior: 'instant' });
     };
 
     // A number handed over by the app's Check page: taken once, and removed.
@@ -373,6 +395,6 @@
     draw();
   }
 
-  if (typeof module === 'object' && module.exports) module.exports = { judge, homeOf, CODES };
+  if (typeof module === 'object' && module.exports) module.exports = { judge, answer, homeOf, CODES };
   else { window.SentinelNumber = { judge, homeOf, mount }; const root = document.querySelector('[data-number]'); if (root) mount(root); }
 })();

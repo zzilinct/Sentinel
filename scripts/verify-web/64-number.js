@@ -104,12 +104,30 @@ async function checkNumber() {
       result(`number: ${x.id}: nothing was sent while a number was typed: no request but plain GETs, none carrying a digit of it`, !sent.length, sent);
     }
 
-    // 1.22.5: someone who already did something gets the next steps (Nothing yet is chosen to start with).
-    await put(UK_PREMIUM);
-    await clickSel(browser, s, 'input[name=did][value=gave]');
-    await sleep(200);
-    const gave = await ev("({ shown: !document.querySelector('[data-after]').hidden, text: document.querySelector('[data-after]').textContent, guide: Boolean(document.querySelector('[data-after] a[href=\"/recover\"]')), verdict: document.querySelector('[data-number-answer]').dataset.verdict })");
-    result('number: "I gave a code, card or password" shows what to do now and the recovery guide, and the verdict stays the same', gave.shown && /Call your bank now/.test(gave.text) && gave.guide && gave.verdict === 'hangup', gave);
+    // Someone who gave a code, card or password is told so in the big words on red, whatever the number looks like, in the
+    // call check's own words for the same thing, with the number's own answer below (Nothing yet is chosen to start with).
+    const SAID = "({ verdict: document.querySelector('.call__answer').dataset.verdict, big: document.querySelector('.call__verdict').textContent, next: document.querySelector('.call__next').textContent, red: getComputedStyle(document.querySelector('.call__plate'), '::after').opacity === '1', own: (document.querySelector('[data-own]') || {}).textContent || '', guide: (document.querySelector('[data-guide]:not([hidden]) a') || { getAttribute() {} }).getAttribute('href') || '', wide: document.documentElement.scrollWidth - innerWidth })";
+    for (const x of [SETUPS[0], SETUPS[2]]) {
+      await browser.send('Emulation.setDeviceMetricsOverride', { width: x.width, height: x.height, deviceScaleFactor: x.mobile ? 2 : 1, mobile: x.mobile }, s);
+      await browser.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: x.scheme }, { name: 'prefers-reduced-motion', value: 'reduce' }] }, s);
+      await goto(browser, s, `${files.base}/call.html`, "document.querySelector('[data-call-answer] .call__verdict')");
+      await clickSel(browser, s, 'input[name=did][value=card]');
+      await clickSel(browser, s, 'input[name=did][value=secret]');
+      await sleep(400);
+      const onCall = await ev(SAID);
+      await clickSel(browser, s, '.call [type=reset]');
+      await goto(browser, s, `${files.base}/number.html`, "document.querySelector('[data-number-answer] .call__verdict')");
+      const gave = {};
+      for (const [id, text, how] of [['ordinary', UK_MOBILE, ''], ['premium', UK_PREMIUM, ''], ['one-ring', JAMAICA, 'missed'], ['bank', UK_MOBILE, 'bank'], ['nothing-typed', '', '']]) {
+        await put(text, how);
+        await clickSel(browser, s, 'input[name=did][value=gave]');
+        await sleep(300);
+        gave[id] = await ev(SAID);
+        await shot(browser, s, `number-${x.id}-gave-${id}`);
+      }
+      result(`number: ${x.id}: "I gave a code, card or password" says "Call your bank now." on red with the call check's own steps, and the number's answer below`,
+        onCall.big === 'Call your bank now.' && Object.entries(gave).every(([id, g]) => g.verdict === 'hangup' && g.red && g.big === onCall.big && g.next === onCall.next && /recover.*happened=card,password,code/.test(g.guide) && g.wide <= 1 && (id === 'nothing-typed' ? !g.own : /^The number itself: ./.test(g.own))), { onCall, gave });
+    }
 
     // "Share this page", here and on the call check: the share sheet gets the page's public address and nothing else, with
     // a number typed and a query in the address bar; where there is no sheet it is copied, and where that fails it is shown.
@@ -186,6 +204,12 @@ async function checkNumber() {
     const there = await until(browser, s, "location.pathname === '/app/number' && document.querySelector('#num-in') && document.querySelector('#num-in').value", 15000);
     const kept = await ev("({ handed: sessionStorage.getItem('sentinel:number'), big: document.querySelector('.call__verdict').textContent, input: document.querySelector('#num-in').value })");
     result('number: the app\'s Check page opens the number check with the pasted number already in it, and the hand-over is taken out of storage', /here on this device/.test(says) && there === UK_MOBILE && kept.handed === null && kept.big === 'Cannot tell from the number.', { says, there, kept });
+
+    await clickSel(browser, s, 'input[name=did][value=gave]');
+    await sleep(300);
+    const gave = await ev("({ big: document.querySelector('.call__verdict').textContent, verdict: document.querySelector('.call__answer').dataset.verdict, guide: document.querySelector('[data-guide] a').getAttribute('href') })");
+    await shot(browser, s, 'number-app-gave-phone');
+    result('number: in the app too, a code, card or password given away says "Call your bank now." on red, with the app\'s own recovery guide', gave.big === 'Call your bank now.' && gave.verdict === 'hangup' && gave.guide === '/app/recover#happened=card,password,code', gave);
 
     await clickSel(browser, s, '[data-text-link] a');
     await until(browser, s, "location.pathname === '/app/check' && document.querySelector('[data-check-text]')", 15000);

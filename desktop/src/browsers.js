@@ -114,6 +114,7 @@ async function installed() {
  * game, video or presentation is full screen ("busy:3"), so nothing interrupts it (main.js fullscreenInFront).
  * Told "listen", it hears every clipboard change the moment it happens (a message-only window registered with
  * AddClipboardFormatListener, on its own thread) and says "clipboard:<sequence>|<tick>|<idle ms>|<owner>|<text>". The
+ * ("|0" at the end: no text on it, a picture say.) Said once the copy is finished, so the clipboard can be opened then. The
  * text is given only when it is shaped like a wallet address or an IBAN, and is otherwise dropped on the spot: a
  * hijacker swaps the address within milliseconds of the copy, far quicker than any look at the clipboard on a timer.
  * "ransom ..." carries the ransomware guard's part (ransomguard.cs), compiled only when that guard is switched on.
@@ -139,7 +140,8 @@ public static class Clip {
   [DllImport("user32.dll")] static extern IntPtr DispatchMessageW(ref MSG m);
   [DllImport("user32.dll")] static extern bool OpenClipboard(IntPtr h);
   [DllImport("user32.dll")] static extern bool CloseClipboard();
-  [DllImport("user32.dll")] static extern IntPtr GetOpenClipboardWindow();
+  [DllImport("user32.dll")] static extern bool IsClipboardFormatAvailable(uint f);
+  [DllImport("user32.dll")] static extern IntPtr SendMessageTimeoutW(IntPtr h, uint m, IntPtr w, IntPtr l, uint f, uint ms, out IntPtr r);
   [DllImport("user32.dll")] static extern IntPtr GetClipboardData(uint f);
   [DllImport("user32.dll")] static extern uint GetClipboardSequenceNumber();
   [DllImport("user32.dll")] static extern IntPtr GetClipboardOwner();
@@ -168,16 +170,21 @@ public static class Clip {
   static IntPtr Proc(IntPtr h, uint m, IntPtr w, IntPtr l) { if (m == 0x031D && on) Changed(); return DefWindowProcW(h, m, w, l); }
   static void Changed() {
     int tick = Environment.TickCount; uint seq = GetClipboardSequenceNumber();
-    if (!words) { Say("clipboard:" + seq + "||||"); return; }
     int[] li = new int[] { 8, 0 }; GetLastInputInfo(li);
     IntPtr o = GetClipboardOwner();
-    // A program copying through OLE (WPF, Windows Forms, Office) is still finishing its copy when the change is heard:
-    // reading straight away would make it wait, or fail. So its copy is read once it is finished: the clipboard has
-    // changed again and nobody holds it. Nothing is opened before that. One that hands its text over only when asked
-    // never says it is finished: that one is read after 20 ms, as all of them were before (run 53148040996).
+    // A program copying through OLE (WPF, Windows Forms, Firefox, Office) is still busy with its copy when the change is
+    // heard. Opened then, the clipboard waits for that program and the program for the clipboard, until its copy fails
+    // (run 53161046112). So nothing of Sentinel's opens it, and nobody here is told, before that program answers.
     StringBuilder cls = new StringBuilder(64);
     if (o != IntPtr.Zero && GetClassNameW(o, cls, 64) > 0 && cls.ToString() == "CLIPBRDWNDCLASS")
-      for (Stopwatch w = Stopwatch.StartNew(); w.ElapsedMilliseconds < 20 && (GetClipboardSequenceNumber() == seq || GetOpenClipboardWindow() != IntPtr.Zero); ) Thread.Sleep(0);
+    {
+      // It answers a message that asks nothing: it is done, or can hand its text over. One that never answers (a script)
+      // is taken as done once nothing changed for a while.
+      IntPtr r; uint s = 0, n;
+      for (int i = 0; i < 9 && SendMessageTimeoutW(o, 0, o, o, 0, 99, out r) == IntPtr.Zero && s != (n = GetClipboardSequenceNumber()); i++) { s = n; Thread.Sleep(50); }
+    }
+    string none = IsClipboardFormatAvailable(13) ? "" : "|0";
+    if (!words) { Say("clipboard:" + seq + "||||" + none); return; }
     // Read before the owner's name is looked up: that lookup walks every process (tens of ms on a busy machine), and a
     // hijacker swaps within milliseconds. (Not what failed wallet-swap-restored in runs 42533665233 and 42534207196, as
     // this said before: the stand-in there names no window, so no owner was looked up. In run 53138918568 all 19 misses
@@ -189,7 +196,7 @@ public static class Clip {
     if (t.Length > 120 || !Shape.IsMatch(t)) t = "";
     string owner = "";
     if (o != IntPtr.Zero) { int pid; GetWindowThreadProcessId(o, out pid); try { owner = Process.GetProcessById(pid).ProcessName.ToLower(); } catch {} }
-    Say("clipboard:" + seq + "|" + (uint)tick + "|" + unchecked((uint)(tick - li[1])) + "|" + owner + "|" + t);
+    Say("clipboard:" + seq + "|" + (uint)tick + "|" + unchecked((uint)(tick - li[1])) + "|" + owner + "|" + t + none);
   }
   static string Read() {
     for (int i = 0; i < 20; i++) {
@@ -353,8 +360,8 @@ function startProcessWatcher(onNames, extra = [], onGone = null) {
       else if (line.startsWith('clipboard:')) {
         const rest = line.slice(10);
         if (rest === 'on' || rest === 'off') { clipHearing = rest === 'on'; continue; }
-        const [seq, tick, idle, owner, ...text] = rest.split('|');
-        if (clipHandler) { try { clipHandler({ seq: Number(seq), tick: Number(tick), idle: Number(idle), owner: owner || null, text: text.join('|') }); } catch { /* keep going */ } }
+        const [seq, tick, idle, owner, text, none] = rest.split('|');
+        if (clipHandler) { try { clipHandler({ seq: Number(seq), tick: Number(tick), idle: Number(idle), owner: owner || null, text, plain: none !== '0' }); } catch { /* keep going */ } }
       }
       else if (line.startsWith('clip:')) {
         const [owner, idle] = line.slice(5).split('|');
@@ -399,7 +406,7 @@ function tellHelper(word) {
 }
 
 /**
- * Wallet guard hears each clipboard change as it happens: handler({ seq, tick, idle, owner, text }), text only for a
+ * Wallet guard hears each clipboard change as it happens: handler({ seq, tick, idle, owner, text, plain }), text only for a
  * wallet-shaped one. With `words` false it hears only that something was copied: nothing is read. null stops it. Asked
  * again each time the helper starts.
  */

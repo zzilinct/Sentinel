@@ -1,30 +1,31 @@
 {
-  "version": "1.25.2",
+  "version": "1.25.3",
   "model": "Argus",
-  "summary": "No more standing still, and a clipboard left in peace",
+  "summary": "A steadier mouse, safer settings, and a text check on the website",
   "groups": [
     {
       "title": "Windows app",
       "items": [
-        "Sentinel no longer stands still for a moment when a busy disk or virus scanner is slow to take a line of its log.",
-        "Warnings and marks no longer freeze while a large file is moved to or from quarantine on another drive, or while a full Downloads folder is checked. Such a move can take a little longer.",
-        "The small pill in the corner no longer opens over a mark. It stays folded and shows the color.",
-        "The app says Before you pay once an hour at a new shop, not on every page of its checkout."
-      ]
-    },
-    {
-      "title": "Clipboard",
-      "items": [
-        "Sentinel opens the clipboard only after something was copied. Before, it could now and then make another program's copy fail: 27 of 1,600 test copies, now 0 of 1,000.",
-        "The wallet guard catches much faster swaps. After a page's Copy button in Firefox, swaps within 15 thousandths of a second were all missed in our test; now all 118 were put back. With some programs such fast swaps are still missed."
+        "Sentinel no longer holds the mouse back while it is busy. In our test, with Sentinel kept busy on purpose, turns of the wheel arrived up to 0.38 seconds apart; now at most 0.08, and about 0.06 is normal.",
+        "If another program keeps your settings busy when Sentinel starts, Sentinel waits up to 10 seconds, then starts with its usual settings. It changes nothing until it has read yours. Before, it could start with empty settings and save those over yours.",
+        "If the settings file is damaged, Sentinel puts it aside, starts with fresh settings and tells you once.",
+        "Saving settings no longer makes Sentinel stand still when another program holds the file, and a crash or power cut no longer leaves half a file.",
+        "Check page: a text with a suspicious link now gets Be careful with the link in this text, instead of No signs of a scam."
       ]
     },
     {
       "title": "Antivirus",
       "items": [
-        "A quarantine cut off by a crash is finished at the next start.",
-        "Moving a file to quarantine is more thorough when the file is in use.",
-        "Pressing Quarantine twice on a large download no longer shows an error after it worked."
+        "When you quarantine a program that starts with Windows, its startup entry is removed too, even if another part of Sentinel was already moving the file.",
+        "A program that an update just put in place of a stopped one is checked on its own, not ended."
+      ]
+    },
+    {
+      "title": "Website",
+      "items": [
+        "New: paste a text message and see if it reads like a scam. It is checked in your browser and never sent anywhere.",
+        "Number check: if you gave a code, card or password, it now says Call your bank now in big words on red, with the same steps as the call check.",
+        "The number check leads to the text check and takes the number along."
       ]
     }
   ]

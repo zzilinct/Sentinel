@@ -162,7 +162,7 @@ public class Wheel : System.Windows.Forms.NativeWindow {
       trail.Tick += (s, e) => { trail.Stop(); Moved(true); };
       sync = new System.Windows.Forms.Timer();
       sync.Interval = 200;
-      sync.Tick += (s, e) => w.Sync();
+      sync.Tick += (s, e) => { w.Sync(); Moved(true); };
       sync.Start();
       System.Windows.Forms.Application.Run();
     });
@@ -218,11 +218,18 @@ public class Wheel : System.Windows.Forms.NativeWindow {
   // Where the pointer is over the page area, for the marks' cards and the island (overlay.js pointer). Until 1.25 Electron
   // told the overlay, by a hook on the main process's thread: every time that process was busy, Windows held up each
   // movement and each turn of the wheel on the whole computer by 300 ms (run 53111751451). Raw input holds nobody up.
-  // Looked at only when the mouse reports a movement, 30 times a second at most and once more when it stops; within the app, never kept.
+  // Looked at when the mouse reports a movement, 30 times a second at most and once more when it stops, and with every tick of
+  // sync: a finger, a pen and a program that places the pointer send no mouse input. Within the app, never kept.
   static volatile bool watching; static int a0, d0, a1, d1;
   static System.Windows.Forms.Timer trail;
   static long lookedAt; static int atX = int.MinValue, atY; static bool inside;
-  public static void Area(int x, int y, int w, int h) { lock (over) { a0 = x; d0 = y; a1 = x + w; d1 = y + h; } watching = w > 0; }
+  // A page that comes to the front under a resting pointer is not a movement: no card, and the island does not open.
+  public static void Area(int x, int y, int w, int h) {
+    lock (over) { a0 = x; d0 = y; a1 = x + w; d1 = y + h; }
+    SW.PT p;
+    if (w > 0 && !watching && SW.GetPhysicalCursorPos(out p)) { atX = p.X; atY = p.Y; inside = false; }
+    watching = w > 0;
+  }
   static void Moved(bool last) {
     if (!watching) return;
     long now = System.Diagnostics.Stopwatch.GetTimestamp();

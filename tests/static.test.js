@@ -62,6 +62,7 @@ test('static build: a link a script writes stays inside the site\'s own folder, 
   require('vm').runInNewContext(read('assets/js/static.js'), { window: {}, document: { addEventListener: (t, f) => { heard[t] = f; } } });
   const press = (href) => { const a = { getAttribute: () => href, setAttribute: (_, v) => { href = v; } }; heard.click({ target: { closest: () => a } }); return href; };
   assert.equal(press('/recover?happened=card'), '/Sentinel/recover.html?happened=card');
+  assert.equal(press('/recover#happened=card'), '/Sentinel/recover.html#happened=card');
   assert.equal(press('/'), '/Sentinel/index.html');
   assert.equal(press('/app/check'), '/Sentinel/download.html', 'only the app has it');
   assert.equal(press('/Sentinel/recover.html'), '/Sentinel/recover.html');
