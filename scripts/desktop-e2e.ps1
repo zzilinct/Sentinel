@@ -85,6 +85,25 @@ Check 'pay-pause-no-sign' ($ok -and [string](Cdp 'guard.html' '1').error -match 
 if (-not $ok) { Get-Content "$data\logs\watch.log" -Tail 6 -ErrorAction SilentlyContinue | ForEach-Object { Say "  diag watch.log: $_" } }
 Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 
+# 1c. Quick Assist opened while nothing scam-shaped has happened: nothing is asked. The real one when this Windows has it,
+# otherwise a harmless stand-in: a copy of ping.exe under its name. 5e3 opens the same one after a "Hang up".
+$quickReal = [bool](Get-AppxPackage -AllUsers '*QuickAssist*' -ErrorAction SilentlyContinue) -or (Test-Path "$env:WINDIR\System32\quickassist.exe")
+$quickDir = Join-Path $env:TEMP 'quick-standin'; New-Item -ItemType Directory -Force $quickDir | Out-Null
+Copy-Item "$env:WINDIR\System32\PING.EXE" "$quickDir\quickassist.exe"
+function QuickOn {
+  if ($quickReal) { try { Start-Process 'ms-quick-assist:' -ErrorAction Stop } catch { Say "  Quick Assist itself did not open: $_" }; if (Until 20 { [bool](Get-Process quickassist -ErrorAction SilentlyContinue) }) { return 'Quick Assist itself' } }
+  Start-Process "$quickDir\quickassist.exe" -ArgumentList '-n', '900', '127.0.0.1' -WindowStyle Hidden
+  return 'a stand-in (ping.exe under its name)'
+}
+# Gone, and long enough for Sentinel's helper to have looked again (every 4 s with auto scanning on).
+function QuickOff { Get-Process quickassist -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue; Start-Sleep 12 }
+function NoGuard { return [string](Cdp 'guard.html' '1').error -match 'no window' }
+function QuickLines { return ([regex]::Matches((AppLog), 'tech-support scam shield: Quick Assist started after the call check said hang up')).Count }
+Say "Quick Assist is part of this Windows: $quickReal"
+$what = QuickOn; Start-Sleep 25
+Check 'quick-no-sign' ((Get-Process quickassist -ErrorAction SilentlyContinue) -and (AppLog) -notmatch 'Quick Assist started' -and (NoGuard)) "$what running for 25 s with no sign: no line, no window"
+QuickOff
+
 # 2. Chat safety in "Discord": Chrome under the name Discord.exe, showing a page with Discord's message list.
 $chromeDir = "$env:ProgramFiles\Google\Chrome\Application"
 New-Item -ItemType HardLink -Path "$chromeDir\Discord.exe" -Target "$chromeDir\chrome.exe" -Force | Out-Null
@@ -955,6 +974,14 @@ Say "Edge in front: $(FreshEdge 'http://giftshop.test:47910/gift-cards/')"
 $ok = Until 45 { [K]::Tap(0x11); (PauseLines 'a gift card page, already shown for this site') -gt $again }
 Start-Sleep 3
 Check 'pay-pause-once' ($ok -and [string](Cdp 'guard.html' '1').error -match 'no window') "the same site again: noticed $ok, and no window"
+# The bank question (5e3) is for the call check alone: with a flagged page as the latest sign, a bank's page gets nothing.
+Add-Content "$env:WINDIR\System32\drivers\etc\hosts" "`r`n127.0.0.1 riverside-bank.test`r`n127.0.0.1 hillside-bank.test`r`n127.0.0.1 meadow-bank.test"
+function BankSeen($name) { return ([regex]::Matches((Get-Content "$data\logs\watch.log" -Raw -ErrorAction SilentlyContinue) + '', "msedge \S+ .* http://$name\.test:47910/")).Count }
+function BankLines { return ([regex]::Matches((AppLog), 'pay pause: a bank page, after the call check said hang up; asked')).Count }
+Say "Edge in front: $(FreshEdge 'http://riverside-bank.test:47910/plain.html')"
+$ok = Until 45 { [K]::Tap(0x11); (BankSeen 'riverside-bank') -gt 0 }
+Start-Sleep 3
+Check 'bank-other-sign' ($ok -and (BankLines) -eq 0 -and (NoGuard)) "a bank's page after flagged pages only: checked $ok, and no window"
 [void](Info 'callHangUp()')
 $before = PauseLines 'a crypto page, after the call check said hang up; shown'
 Say "Edge in front: $(FreshEdge 'http://coinshop.test:47910/bitcoin-atm/')"
@@ -977,6 +1004,91 @@ Shot 'pay-pause-by-title'
 Check 'pay-pause-by-title' ($shown -and $q -match 'Sending crypto') "a page titled Send Bitcoin at /home.html: noticed $ok, $(([string]$q).Substring(0, [Math]::Min(300, ([string]$q).Length)) -replace '\s+', ' ')"
 [void](Press 'I am buying this for myself')
 Check 'pay-pause-log-private' (-not ((AppLog) -match 'pay pause:[^\r\n]*(\.test|https?:)')) 'app.log says which kind of page and sign, never where'
+# 5e3. The question at a bank, and Quick Assist, after the call check said "Hang up": each in the light and the dark look on
+# a 1024x768 screen. The banks are a harmless local page behind hosts mappings, known as banks by their names.
+[void](Until 10 { NoGuard })
+$screenWas = @([Qa]::GetSystemMetrics(0), [Qa]::GetSystemMetrics(1))
+if ($screenWas[0] -ne 1024 -or $screenWas[1] -ne 768) { Say "screen to 1024x768: $([Qa]::Resolution(1024, 768)) (0 is done)"; Start-Sleep 4 }
+function Look($mode) { [void](Info "setLook({ mode: '$mode', at: { mode: Date.now() } })"); Start-Sleep 1 }
+function GuardSays($match) {
+  $script:q = ''
+  $ok = Until 40 { [K]::Tap(0x11); $script:q = [string](Cdp 'guard.html' "location.search + '|' + document.documentElement.dataset.theme + '|' + [...document.querySelectorAll('#row button')].map((x) => x.textContent).join('/') + '|' + document.body.innerText").value -replace '\s+', ' '; $script:q -match $match }
+  Start-Sleep 1
+  return $ok
+}
+function InFront { $id = 0; [void][K]::GetWindowThreadProcessId([K]::GetForegroundWindow(), [ref]$id); return (Get-Process -Id $id -ErrorAction SilentlyContinue).ProcessName }
+# The light round is signed by the app's own call check, as a person uses it: its page opened, one box ticked.
+Look 'light'
+[void](Cdp '127.0.0.1:4782' "setTimeout(() => { location.href = '/call'; }, 50), 1")
+$tick = "(() => { const b = document.querySelector('input[name=ask][value=safeaccount]'); if (!b) return 'no box'; const a = document.querySelector('[data-call-answer]'); const was = a.dataset.verdict; if (!b.checked) b.click(); return was + '>' + a.dataset.verdict; })()"
+$v = ''; [void](Until 30 { $script:v = [string](Cdp '127.0.0.1:4782' $tick).value; $script:v -match '>hangup$' })
+Check 'bank-call-check' ($v -match '^(hold|callback)>hangup$') "the call check in the app, Move money to safety ticked: $v"
+foreach ($round in @('light', 'riverside-bank'), @('dark', 'hillside-bank')) {
+  $mode = $round[0]; $site = $round[1]
+  if ($mode -eq 'dark') { Look 'dark'; [void](Info 'callHangUp()') }
+  $before = BankLines
+  Say "Edge in front: $(FreshEdge "http://$site.test:47910/plain.html")"
+  $ok = GuardSays 'kind=bank'
+  Shot "bank-question-$mode"
+  $front = InFront
+  Check "bank-question-$mode" ($ok -and (BankLines) -eq $before + 1 -and $q -match "\|$mode\|No/Yes\|" -and $q -match 'Did someone on the phone tell you to move money\?' -and $front -eq 'msedge') "in front: $front; the window: $q"
+  $f = Fit 'guard.html' "bank-question-$mode"; Check "bank-question-fits-$mode" $f.ok "window $($f.bounds) in $($f.work)"
+  [void](Press 'Yes')
+  $ok = GuardSays 'Hang up\. Do not move any money\.'
+  Shot "bank-yes-$mode"
+  Check "bank-yes-$mode" ($ok -and $q -match '\|Got it\|' -and $q -match 'Your bank never asks you to move money to keep it safe\. It never asks you to lie to its staff\.' -and $q -match 'the number on your card') "after Yes: $q"
+  $f = Fit 'guard.html' "bank-yes-$mode"; Check "bank-yes-fits-$mode" $f.ok "window $($f.bounds) in $($f.work)"
+  if ($mode -eq 'light') {
+    $seen = BankSeen $site
+    Say "Edge in front: $(FreshEdge 'http://giftshop.test:47910/plain.html')"; Start-Sleep 4
+    Check 'bank-yes-stays' ([string](Cdp 'guard.html' 'document.body.innerText').value -match 'Do not move any money') 'another page in front: what to do stays until it is closed'
+  }
+  [void](Press 'Got it')
+  Check "bank-closed-$mode" (Until 10 { NoGuard }) '"Got it" closed it'
+  if ($mode -eq 'light') {
+    Say "Edge in front: $(FreshEdge "http://$site.test:47910/plain.html")"
+    $ok = Until 45 { [K]::Tap(0x11); (BankSeen $site) -gt $seen }; Start-Sleep 3
+    Check 'bank-once' ($ok -and (BankLines) -eq $before + 1 -and (NoGuard)) "the same bank again: checked $ok, and no window"
+  }
+}
+foreach ($mode in 'light', 'dark') {
+  Look $mode; [void](Info 'callHangUp()')
+  $before = QuickLines
+  $what = QuickOn
+  $ok = GuardSays 'reason=call'
+  Shot "quick-question-$mode"
+  Check "quick-question-$mode" ($ok -and (QuickLines) -eq $before + 1 -and $q -match "\|$mode\|I use Quick Assist myself/Not now/End the connection\|" -and $q -match 'If someone you know is helping you, that is fine') "${what}: $q"
+  $f = Fit 'guard.html' "quick-question-$mode"; Check "quick-question-fits-$mode" $f.ok "window $($f.bounds) in $($f.work)"
+  if ($mode -eq 'light') {
+    # The bank while it runs: the bank warning alone. The program gone: the question.
+    $lines = BankLines
+    Say "Edge in front: $(FreshEdge 'http://meadow-bank.test:47910/plain.html')"
+    $ok = GuardSays 'mode=bank'
+    Shot 'bank-warning-with-quick-assist'
+    Check 'bank-one-window' ($ok -and (BankLines) -eq $lines) "a bank's page while it runs: the warning, and the question not asked: $q"
+    [void](Press 'End the connection')
+    Check 'quick-ended' ((Until 30 { $script:q = [string](Cdp 'guard.html' "document.getElementById('title').textContent").value; $script:q -eq 'What to do now' }) -and -not (Get-Process quickassist -ErrorAction SilentlyContinue)) "ended at the person's request: '$q'"
+    [void](Press 'Got it'); [void](Until 10 { NoGuard }); QuickOff
+    Say "Edge in front: $(FreshEdge 'http://meadow-bank.test:47910/plain.html')"
+    $ok = GuardSays 'kind=bank'
+    [void](Press 'No')
+    Check 'bank-after-program' ($ok -and (BankLines) -eq $lines + 1 -and (Until 10 { NoGuard })) 'the program gone: the question comes, and "No" closes it'
+    $what = QuickOn; Start-Sleep 20
+    Check 'quick-once' ((QuickLines) -eq $before + 1 -and (NoGuard)) 'opened again after the same "Hang up": not asked twice'
+    QuickOff
+  } else {
+    [void](Press 'I use Quick Assist myself'); Start-Sleep 1
+    Shot 'quick-trust-dark'
+    [void](Press 'Yes, stop asking'); [void](Until 10 { NoGuard }); QuickOff
+    [void](Info 'callHangUp()'); $what = QuickOn; Start-Sleep 20
+    Check 'quick-trusted' (@((Info 'info()').remoteGuard.trusted) -contains 'Quick Assist' -and (QuickLines) -eq $before + 1 -and (NoGuard)) '"I use Quick Assist myself": a new "Hang up" and a new start, and nothing is asked'
+    QuickOff
+  }
+}
+Check 'bank-log-private' (-not ((AppLog) -match 'pay pause:[^\r\n]*(\.test|-bank|https?:)')) 'app.log says a bank page was asked about, never which'
+[void](Info 'forgetTrustedRemote()'); Look 'auto'
+if ($screenWas[0] -ne 1024 -or $screenWas[1] -ne 768) { [void][Qa]::Resolution($screenWas[0], $screenWas[1]); Start-Sleep 4 }
+
 # 5f. Your week: what sections 2 to 5e did reaches the week, as numbers only. The app counts chat messages, the stopped
 # command, the wallet swap and AnyDesk's download on this computer and hands them over (week() hands them over at once);
 # live scanning's pages and the look-alike of 5d are counted by the scanner. Asked before section 6 ends the app.

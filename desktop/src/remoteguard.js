@@ -57,6 +57,8 @@ const PAGE_WINDOW_MS = 30 * 60 * 1000;
 const DOWNLOAD_WINDOW_MS = 60 * 60 * 1000;
 // A download that does not say what it is (an "invoice" or a "statement" that installs one of these): a shorter time.
 const DISGUISED_WINDOW_MS = 10 * 60 * 1000;
+// The call check in the app answered "Hang up" (paypause.js): Quick Assist, which needs no download, started after that.
+const CALL_WINDOW_MS = 60 * 60 * 1000;
 
 /** The tools running, by id, from the process names the helper reported. */
 function toolsRunning(names) {
@@ -66,9 +68,11 @@ function toolsRunning(names) {
 
 /**
  * Why a tool that has just started, or was just connected to (`session`), is worth a question: 'page', 'download',
- * 'after' (a program of another name was downloaded minutes before), or null when it is not.
+ * 'after' (a program of another name was downloaded minutes before), 'call' (Windows' own program, after the call check
+ * said "Hang up"; first, because its words fit best), or null when it is not.
  */
-function reasonFor(tool, { flaggedAt = 0, downloads = [], now = Date.now(), session = false } = {}) {
+function reasonFor(tool, { flaggedAt = 0, callAt = 0, downloads = [], now = Date.now(), session = false } = {}) {
+  if (tool.builtIn && !session && callAt && now - callAt >= 0 && now - callAt < CALL_WINDOW_MS) return 'call';
   if (flaggedAt && now - flaggedAt >= 0 && now - flaggedAt <= PAGE_WINDOW_MS) return 'page';
   const fresh = (downloads || []).some((d) => d && tool.file.test(String(d.name || '')) && now - Number(d.scannedAt || 0) <= DOWNLOAD_WINDOW_MS);
   if (fresh) return 'download';
@@ -149,6 +153,7 @@ function create() {
   let prevNames = new Set();
   let traced = {};
   let flaggedAt = 0;
+  let askedCall = 0;              // the "Hang up" Quick Assist was asked about: once for each
   let usual = {};                 // tool id -> what the last looks counted, and for how long it has been more
   const askedAbout = new Set();   // tools that gave a reason to ask since Sentinel started
   /** Does this tool hold more than it did, for long enough? The first look only learns. */
@@ -176,7 +181,7 @@ function create() {
       if (!wanted) usual = {};
       return wanted;
     },
-    update(names, { downloads = [], trusted = [], traces = {}, busy = {}, now = Date.now() } = {}) {
+    update(names, { downloads = [], trusted = [], traces = {}, busy = {}, callAt = 0, now = Date.now() } = {}) {
       const set = new Set(names || []);
       const running = toolsRunning(set);
       const fresh = prev ? [...running].filter((id) => !prev.has(id)) : [];
@@ -189,10 +194,12 @@ function create() {
       prev = running;
       prevNames = set;
       traced = { ...traces };
-      return [...fresh.map((id) => [id, false]), ...connected.map((id) => [id, true])]
+      const alarms = [...fresh.map((id) => [id, false]), ...connected.map((id) => [id, true])]
         .filter(([id]) => !trusted.includes(id))
-        .map(([id, session]) => ({ tool: byId[id], session, ...(session && risen.has(id) ? { maybe: true } : {}), reason: reasonFor(byId[id], { flaggedAt, downloads, now, session }) }))
+        .map(([id, session]) => ({ tool: byId[id], session, ...(session && risen.has(id) ? { maybe: true } : {}), reason: reasonFor(byId[id], { flaggedAt, callAt: callAt === askedCall ? 0 : callAt, downloads, now, session }) }))
         .filter((a) => a.reason && askedAbout.add(a.tool.id));
+      if (alarms.some((a) => a.reason === 'call')) askedCall = callAt;
+      return alarms;
     },
     /** Tools running now that the person has not said they use themselves (an `agent` only once there was a reason to ask). */
     running(trusted = []) { return prev ? [...prev].filter((id) => !trusted.includes(id) && (!byId[id].agent || askedAbout.has(id))).map((id) => byId[id]) : []; }

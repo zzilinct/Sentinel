@@ -74,13 +74,108 @@ test('the signs are wired: flagged pages, chat warnings, the shield, the call ch
   const main = read('desktop/src/main.js');
   assert.match(main, /remote\.flaggedPage\(\);\s+pause\.sign\('page'\);/);
   assert.match(main, /if \(c\.flagged\) pause\.sign\('chat'\)/);
-  assert.match(main, /!alarms\.length\) return;\s+pause\.sign\('remote'\);/);
+  assert.match(main, /if \(a\.reason !== 'call'\) pause\.sign\('remote'\);/, 'Quick Assist after a call keeps the call as the latest sign');
   assert.match(main, /handle\('sentinel:call-hangup', \(\) => \{ pause\.sign\('call'\);/);
   assert.match(main, /appLog\(`pay pause: \$\{what\}, /);
   assert.ok(!/appLog\(`pay pause:[^\n]*(page\.url|host)/.test(main), 'never the address');
   assert.match(read('web/assets/js/callcheck.js'), /r\.verdict === 'hangup' && was && was !== 'hangup' && window\.sentinelDesktop && window\.sentinelDesktop\.callHangUp\) window\.sentinelDesktop\.callHangUp\(\)/);
   const bg = read('extension/src/background.js');
   assert.match(bg, /if \(severe\) await sessionSet\('paySign', Date\.now\(\)\);\s+if \(severe && settings\.warnOnNavigate/);
+});
+
+/* ------------------------------------------------------ the question at a bank */
+
+/** main.js's own checkMoneyPage and askBank, with the real rules behind them. `shown` is what the shield's window was given. */
+function bank(t) {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_800_000_000_000 });
+  const main = read('desktop/src/main.js').replace(/\r\n/g, '\n');
+  const fn = (name) => { const at = main.indexOf(`function ${name}(`); return main.slice(at, main.indexOf('\n}', at) + 2); };
+  const shown = [];
+  const log = [];
+  const pause = paypause.create();
+  const remoteguard = require('../desktop/src/remoteguard');
+  const remote = remoteguard.create();
+  remote.update([]);
+  const state = { shield: true, trusted: [], open: null };
+  const at = new Function('env', `let pauseFor = null, bankWarned = new Map(); const { URL, analyze, pause, remote, remoteguard, appLog, showGuard, remoteGuardOn, trustedRemote, PAUSE_SIGNS, state } = env;
+    with ({ get guardWin() { return state.open; } }) { ${['escapeKey', 'siteOf', 'askBank', 'checkMoneyPage'].map(fn).join('\n')}\nreturn checkMoneyPage; }`)({
+    URL, analyze: require('../desktop/shared/url').analyze, pause, remote, remoteguard, state, PAUSE_SIGNS: { call: 'the call check said hang up' },
+    appLog: (l) => log.push(l), showGuard: (mode, data) => shown.push(data.kind ? 'question' : 'warning'), remoteGuardOn: () => state.shield, trustedRemote: () => state.trusted
+  });
+  return { pause, remote, shown, log, state, wait: (ms) => t.mock.timers.tick(ms), open: (url, more = {}) => { at({ url, private: false, search: false, ...more }); return shown.splice(0).join(','); } };
+}
+const BANK = 'https://www.chase.com/';
+
+test('at a bank: asked within an hour of "Hang up", once per site an hour, and its log never says where', (t) => {
+  const b = bank(t);
+  b.pause.sign('call');
+  assert.equal(b.open('https://shop.example/'), '', 'no bank');
+  assert.equal(b.open(BANK), 'question');
+  assert.equal(b.open('https://secure.chase.com/login'), '', 'the same bank, its login page');
+  assert.equal(b.open('https://www.paypal.com/'), 'question', 'another site');
+  b.wait(50 * 60 * 1000);
+  b.pause.sign('call');
+  assert.equal(b.open(BANK), '', 'a new sign, the same hour');
+  b.wait(11 * 60 * 1000);
+  assert.equal(b.open(BANK), 'question', 'an hour after the last time, the new sign still fresh');
+  assert.deepEqual([...new Set(b.log)], ['pay pause: a bank page, after the call check said hang up; asked']);
+});
+
+test('at a bank: silent with no sign, an old sign, any other sign, or the shield off', (t) => {
+  const b = bank(t);
+  assert.equal(b.open(BANK), '', 'no sign');
+  for (const kind of ['page', 'chat', 'remote']) { b.pause.sign(kind); assert.equal(b.open(BANK), '', `only ${kind}`); }
+  b.wait(1000);
+  b.pause.sign('call');
+  b.wait(1000);
+  b.pause.sign('page');
+  assert.equal(b.open(BANK), '', 'a flagged page after the call is the latest sign');
+  b.wait(1000);
+  b.pause.sign('call');
+  b.state.shield = false;
+  assert.equal(b.open(BANK), '', 'the shield is off');
+  b.state.shield = true;
+  b.wait(paypause.HOUR);
+  assert.equal(b.open(BANK), '', 'an hour later');
+  assert.deepEqual(b.log, [], 'an ordinary bank visit leaves no line');
+});
+
+test('at a bank in a private window: asked once, and which bank is not remembered', (t) => {
+  const b = bank(t);
+  b.pause.sign('call');
+  assert.equal(b.open(BANK, { private: true }), 'question');
+  assert.equal(b.open('https://www.paypal.com/', { private: true }), '', 'every private window is the same one');
+  assert.equal(b.open(BANK), 'question', 'an ordinary window does not know what a private one was asked');
+});
+
+test('at a bank: one window only; a running remote-control program gets its warning instead, and nothing is counted as asked', (t) => {
+  const b = bank(t);
+  b.pause.sign('call');
+  b.remote.update(['quickassist']);
+  assert.equal(b.open(BANK), 'warning');
+  assert.equal(b.open(BANK), '', 'the warning was given: still no question while the program runs');
+  b.remote.update([]);
+  assert.equal(b.open(BANK), 'question');
+  assert.equal(b.log.length, 1, 'the program is gone: now the question');
+  b.remote.update(['anydesk']);
+  b.state.trusted = ['anydesk'];
+  assert.equal(b.open('https://www.paypal.com/'), 'question');
+  assert.equal(b.log.length, 2, 'a program the person uses themselves does not hold the question back');
+  b.state.open = { isDestroyed: () => false };
+  assert.equal(b.open('https://www.wellsfargo.com/'), '', 'never over another question');
+  b.state.open = null;
+  assert.equal(b.open('https://www.wellsfargo.com/'), 'question', 'and it was not counted');
+});
+
+test('at a bank: the words, the one screen after Yes, and No', () => {
+  const page = read('desktop/src/pages/guard-page.js').replace(/\r\n/g, '\n');
+  const words = page.slice(page.indexOf('function bankCall()'), page.indexOf('// Ransomware guard (ransomguard.js)'));
+  for (const s of ['Did someone on the phone tell you to move money?', 'Your bank never asks you to move money to keep it safe.', 'It never asks you to lie to its staff.', 'Hang up the phone now.', 'call your bank on the number on your card']) assert.ok(words.includes(s), s);
+  assert.match(words, /\{ label: 'No', cancel: true, run: \(\) => act\('dismiss'\) \}/);
+  assert.ok(!/[\u2013\u2014]|\p{Extended_Pictographic}/u.test(words), 'no dashes, no emoji');
+  const main = read('desktop/src/main.js').replace(/\r\n/g, '\n');
+  assert.match(main, /if \(action === 'pause-yes'\) \{[\s\S]{0,140}guardMode = 'done';/, 'what to do stays when the page changes');
+  assert.ok(!/appLog/.test(main.slice(main.indexOf("if (action === 'pause-yes')"), main.indexOf("if (action === 'dismiss')"))), 'the answer is not logged');
 });
 
 /* ------------------------------------------------------ before you pay, in the Windows app */

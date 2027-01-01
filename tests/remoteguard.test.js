@@ -259,6 +259,36 @@ test('a download under another name that brings a remote-control program gets a 
   assert.match(read('desktop/src/pages/guard-page.js'), /'after' \? `\$\{what\} a few minutes after you downloaded a program\./, 'and the card does not claim a page was flagged');
 });
 
+test('Quick Assist within an hour of the call check saying "Hang up" gets a question, once for that answer', () => {
+  const now = Date.now();
+  const start = (o = {}, names = ['quickassist'], before = []) => { const g = rg.create(); g.update(before, o); return g.update(names, { now, ...o }).map((a) => a.reason); };
+  assert.deepEqual(start({ callAt: now - 59 * MIN }), ['call']);
+  assert.deepEqual(start(), [], 'no sign: silent, as before');
+  assert.deepEqual(start({ callAt: now - 60 * MIN }), [], 'an old sign');
+  assert.deepEqual(start({ callAt: now - MIN, trusted: ['quickassist'] }), [], '"I use this myself"');
+  assert.deepEqual(start({ callAt: now - MIN }, ['quickassist'], ['quickassist']), [], 'already running before the sign');
+  assert.deepEqual(start({ callAt: now - MIN }, ['anydesk']), [], 'any other program still needs a page or a download');
+
+  const g = rg.create();
+  g.update([]);
+  assert.deepEqual(g.update(['quickassist'], { callAt: now - MIN, now }).map((a) => [a.tool.id, a.session]), [['quickassist', false]]);
+  assert.equal(g.wantsCounts({ now }), false, 'the call is no reason to count connections');
+  g.update([], { callAt: now - MIN, now });
+  assert.deepEqual(g.update(['quickassist'], { callAt: now - MIN, now }), [], 'opened again after the same answer');
+  g.update([]);
+  assert.equal(g.update(['quickassist'], { callAt: now, now }).length, 1, 'a new "Hang up"');
+});
+
+test('Quick Assist after a call: words that do not accuse a helper', () => {
+  const page = read('desktop/src/pages/guard-page.js');
+  const words = page.slice(page.indexOf('if (afterCall) {'), page.indexOf("const session = ['1', 'maybe']"));
+  assert.match(words, /If someone you know is helping you, that is fine\./);
+  assert.match(words, /buttons: \[trust\(remote\), \{ label: 'Not now', cancel: true/);
+  assert.ok(!/scam|install/i.test(words));
+  assert.match(page, /Only if nobody on the phone asked you to open it\./);
+  assert.match(read('desktop/src/main.js'), /callAt: pause\.callAt\(\)/);
+});
+
 test('a tool a company keeps on its computers is not named at every bank visit, until it gave a reason', () => {
   const now = Date.now();
   const g = rg.create();

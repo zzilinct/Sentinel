@@ -39,6 +39,7 @@ const ransomguard = require('./ransomguard');
 const oddstartup = require('./oddstartup');
 const typedcheck = require('./typedcheck');
 const paypause = require('./paypause');
+const { analyze } = require('../shared/url');
 const defense = require('./defense');
 const runguard = require('./runguard');
 const checkup = require('./checkup');
@@ -674,6 +675,11 @@ function escapeKey(page) {
   if (page.private) return 'private';
   try { return new URL(page.url).hostname; } catch { return String(page.url || ''); }
 }
+/** The same for the pay pause: a bank's www. and its secure. are one site. */
+function siteOf(page) {
+  const p = page && !page.private ? analyze(page.url) : null;
+  return p ? p.registrable : escapeKey(page);
+}
 
 /** When each tool's connection log last changed (0: none), from the file's time alone. See remoteguard.js. */
 function remoteTraces() {
@@ -704,17 +710,18 @@ let remoteNames = [];
 let traceTimer = null;
 function remoteSeen(names, busy) {
   remoteNames = names;
-  const alarms = remote.update(names, { downloads: downloads.recent(), trusted: trustedRemote(), traces: remoteTraces(), busy });
+  const alarms = remote.update(names, { downloads: downloads.recent(), trusted: trustedRemote(), traces: remoteTraces(), busy, callAt: pause.callAt() });
   // A connection in an always-running tool can start no new process: while one runs, it is looked at every 15 seconds
   // (AnyDesk's log by its time; the others counted, and only while there is a reason to ask about them).
   const tracing = remoteGuardOn() && [...remoteguard.toolsRunning(names)].some((id) => !trustedRemote().includes(id) && !remoteguard.byId[id].session);
   if (tracing && !traceTimer) traceTimer = setInterval(remoteLook, 15000);
   if (!tracing && traceTimer) { clearInterval(traceTimer); traceTimer = null; }
   if (!remoteGuardOn() || !alarms.length) return;
-  pause.sign('remote');
   const a = alarms[0];
+  // Quick Assist after a call is no new sign: the call is the one, and the question at the bank follows from it.
+  if (a.reason !== 'call') pause.sign('remote');
   // The program's name and why, never a page or a file name.
-  appLog(`tech-support scam shield: ${a.session ? `someone ${a.maybe ? 'may have connected' : 'connected'} to ${a.tool.name}` : `${a.tool.name} started`} ${a.reason === 'page' ? 'soon after a flagged page' : 'soon after it was downloaded'}`);
+  appLog(`tech-support scam shield: ${a.session ? `someone ${a.maybe ? 'may have connected' : 'connected'} to ${a.tool.name}` : `${a.tool.name} started`} ${{ page: 'soon after a flagged page', call: 'after the call check said hang up' }[a.reason] || 'soon after it was downloaded'}`);
   askAboutRemote(a, Date.now());
 }
 async function askAboutRemote(a, since) {
@@ -727,11 +734,15 @@ async function askAboutRemote(a, since) {
   showGuard('remote', { tool: a.tool.id, toolName: a.tool.name, reason: a.reason, ...(a.session ? { session: a.maybe ? 'maybe' : '1' } : {}) });
 }
 
-/** A bank or payment site in front while a remote-control program runs: say so, once per site in half an hour. */
+/**
+ * A bank or payment site in front while a remote-control program runs: say so, once per site in half an hour. With none
+ * running, the bank question (askBank). Never both: someone may be connected at this moment, and the warning has the
+ * button that ends it and already says not to move money.
+ */
 function checkMoneyPage(page) {
   if (!page || page.search || !remoteGuardOn() || !remoteguard.moneySite(page.url)) return;
   const tool = remote.running(trustedRemote())[0];
-  if (!tool) return;
+  if (!tool) { askBank(page); return; }
   // A private window's site is not kept, even here.
   let key = 'private';
   if (!page.private) { try { key = new URL(page.url).hostname; } catch { return; } }
@@ -785,7 +796,7 @@ async function showTyped(data, since) {
  */
 const pause = paypause.create();
 const payNotes = paypause.notes();
-let pauseFor = null;   // the site the pay pause is about: it closes once another site is in front
+let pauseFor = null;   // the site (siteOf) the pay pause is about: it closes once another site is in front
 const PAUSE_SIGNS = { remote: 'a remote-control program', page: 'a flagged page', chat: 'a chat warning', call: 'the call check said hang up' };
 function askPause({ page, kind }) {
   const { sign, again } = pause.ask(escapeKey(page), { remoteNow: remoteGuardOn() && remote.running(trustedRemote()).length > 0 });
@@ -793,8 +804,19 @@ function askPause({ page, kind }) {
   appLog(`pay pause: ${what}, ${!sign ? 'no recent sign; nothing shown' : again ? 'already shown for this site' : `after ${PAUSE_SIGNS[sign]}; shown`}`);
   if (!sign || again) return;
   if (guardWin && !guardWin.isDestroyed() && (guardMode === 'remote' || guardMode === 'bank')) return;
-  pauseFor = escapeKey(page);
+  pauseFor = siteOf(page);
   showGuard('pause', { kind, sign });
+}
+/**
+ * The same window at a bank or payment site, soon after the call check said "Hang up": did someone on the phone say to
+ * move money? Never over anything else the shield shows; then it is not counted, and the next page there asks.
+ */
+function askBank(page) {
+  if (guardWin && !guardWin.isDestroyed()) return;
+  if (!pause.askBank(siteOf(page))) return;
+  appLog(`pay pause: a bank page, after ${PAUSE_SIGNS.call}; asked`);
+  pauseFor = siteOf(page);
+  showGuard('pause', { kind: 'bank' });
 }
 
 // What a warning may tick in the recovery guide (web/assets/js/recover.js reads ?happened=).
@@ -869,6 +891,12 @@ async function guardAction(action, arg) {
     return { ok: true };
   }
   if (action === 'ran-stop') { guardMode = 'done'; await answerRan(true); return { ok: true }; }   // what was done comes in its own words (tellStopped)
+  if (action === 'pause-yes') {
+    // "Yes" at the bank: what to do stays up, whatever page or program comes next, until it is closed.
+    guardMode = 'done';
+    if (guardWin && !guardWin.isDestroyed()) guardWin.setAlwaysOnTop(true, 'screen-saver');
+    return { ok: true };
+  }
   if (action === 'dismiss') closeGuard();
   return { ok: true };
 }
@@ -2369,7 +2397,7 @@ async function boot() {
       if (guardMode === 'escape' && escapeKey(page) !== escapeOfferedFor) { closeGuard(); escapeOfferedFor = null; }
       // The pay pause is about one shop: another site in front, and it has nothing left to say. It used to stay up, on
       // top of every program, over Discord or the next page.
-      if (guardMode === 'pause' && page && escapeKey(page) !== pauseFor) closeGuard();
+      if (guardMode === 'pause' && page && siteOf(page) !== pauseFor) closeGuard();
       checkMoneyPage(page);
       // Delicate scanning (the person's choice, not auto scanning's fast) digs into the results in binary.
       if (page && page.search && !watch.status().spent) overlay.sweep('search', { binary: watch.status().mode === 'delicate' });

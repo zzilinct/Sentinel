@@ -7,6 +7,7 @@
     const tool = q.get('tool') || '';
     const toolName = plain(q.get('toolName')) || 'This program';
     const browser = plain(q.get('browser')) || 'the browser';
+    const afterCall = mode === 'remote' && q.get('reason') === 'call';
     const $ = (id) => document.getElementById(id);
     const act = (action, arg) => window.sentinelDesktop.guardAction(action, arg == null ? '' : String(arg));
 
@@ -82,7 +83,9 @@
     const trust = (back) => ({ label: `I use ${toolName} myself`, quiet: true, run: () => show({
       title: `Do you use ${toolName} yourself?`,
       sub: toolName,
-      lead: '<b>Only if nobody asked you to install it.</b> Sentinel will stop asking about it. You can turn the question back on in Settings.',
+      lead: afterCall
+        ? '<b>Only if nobody on the phone asked you to open it.</b> Sentinel will stop asking about it. You can turn the question back on in Settings.'
+        : '<b>Only if nobody asked you to install it.</b> Sentinel will stop asking about it. You can turn the question back on in Settings.',
       color: 'orange',
       buttons: [
         { label: 'Yes, stop asking', run: async () => {
@@ -136,6 +139,18 @@
     }
 
     function remote() {
+      // Quick Assist after the call check said "Hang up". Families help each other with it, so nobody is accused.
+      if (afterCall) {
+        show({
+          title: 'Did someone on the phone ask you to open this?',
+          sub: toolName,
+          lead: `<b>${toolName} lets another person see this computer, and control it if you let them.</b> If someone you know is helping you, that is fine. If a caller you do not know asked for it, end the connection.`,
+          note: 'Sentinel asks because the call check said to hang up in the last hour. Nothing has been stopped.',
+          color: 'orange',
+          buttons: [trust(remote), { label: 'Not now', cancel: true, run: () => act('dismiss') }, end]
+        });
+        return;
+      }
       const session = ['1', 'maybe'].includes(q.get('session'));
       const what = q.get('session') === 'maybe' ? `Someone may have connected to this computer through ${toolName}`
         : session ? `Someone connected to this computer through ${toolName}` : `${toolName} started`;
@@ -189,6 +204,7 @@
     // Pay pause: a gift card or crypto page soon after something scam-shaped (main.js askPause). One thing to say, one
     // way to close it; nothing is stopped.
     function pause() {
+      if (q.get('kind') === 'bank') { bankCall(); return; }
       const why = {
         remote: 'a remote-control program was running on this computer',
         page: 'it warned you about a page',
@@ -203,6 +219,30 @@
         note: `Sentinel shows this because ${why} in the last hour.`,
         color: 'calm',
         buttons: [{ label: 'I am buying this for myself', primary: true, cancel: true, run: () => act('dismiss') }]
+      });
+    }
+
+    // At a bank or payment site after the call check said "Hang up" (main.js askBank).
+    function bankCall() {
+      show({
+        title: 'Did someone on the phone tell you to move money?',
+        sub: 'A bank or payment site is open',
+        lead: '<b>The call check said to hang up in the last hour.</b> That is why Sentinel asks, once.',
+        note: 'Nothing has been stopped. Your answer stays on this computer.',
+        color: 'orange',
+        buttons: [
+          { label: 'No', cancel: true, run: () => act('dismiss') },
+          { label: 'Yes', primary: true, run: async () => {
+            await act('pause-yes');
+            show({
+              title: 'Hang up. Do not move any money.',
+              lead: '<b>Your bank never asks you to move money to keep it safe.</b> It never asks you to lie to its staff.',
+              steps: ['Hang up the phone now.', 'Then call your bank on the number on your card.'],
+              color: 'red',
+              buttons: [{ label: 'Got it', primary: true, cancel: true, run: () => act('dismiss') }]
+            });
+          } }
+        ]
       });
     }
 
