@@ -19,8 +19,14 @@
           <label for="email">Email</label>
           <input class="input" id="email" name="email" type="email" autocomplete="email" required>
         </div>
+        <!-- The Windows app with a parent's PIN set (reset.js). -->
+        <div class="field" data-pin hidden>
+          <label for="pin">Parent lock PIN</label>
+          <input class="input" id="pin" name="pin" type="password" inputmode="numeric" maxlength="8" autocomplete="off">
+        </div>
         <button class="btn btn--gold btn--lg btn--block" type="submit">Send reset link</button>
       </form>
+      <p class="auth__fine" data-windows hidden>Windows shows its own box. Sentinel never sees your Windows PIN, fingerprint or face. If no box appears, look for it on the taskbar.</p>
       <!-- Shown instead of the form where no email can be sent (reset.js). -->
       <div class="auth__instead" data-no-mail hidden>
         <h2>What you can do</h2>

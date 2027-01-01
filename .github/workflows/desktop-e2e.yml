@@ -265,7 +265,9 @@ jobs:
         if: always()
         with:
           name: startup
-          path: e2e-startup/
+          path: |
+            e2e-startup/
+            desktop/dist/Sentinel-Setup-*.exe
           retention-days: 7
 
   # The run guard (scripts/desktop-runguard-e2e.ps1): harmless programs called known bad, started from everywhere people

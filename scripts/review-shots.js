@@ -666,7 +666,7 @@ async function firstStart(send) {
     const real = window.fetch; window.fetch = async (u, o) => { const r = await real(u, o); if (!/auth\\/config/.test(String(u && u.url || u))) return r; const b = await r.json(); return new Response(JSON.stringify({ ...b, verificationAvailable: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }); }; })();`;
   const LOOKS = [['window', 1024, 680, false, 'light'], ['window-dark', 1366, 860, false, 'dark'], ['narrow', 390, 844, true, 'light'], ['narrow-dark', 390, 844, true, 'dark']];
   for (const [size, width, height, mobile, scheme] of LOOKS) {
-    const open = async (signedOut, url) => {
+    const open = async (signedOut, url, more = '') => {
       const { targetId } = await send('Target.createTarget', { url: 'about:blank', ...(signedOut ? { browserContextId } : {}) });
       const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
       const run = async (expression) => {
@@ -677,7 +677,7 @@ async function firstStart(send) {
       await send('Page.enable', {}, sessionId);
       await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile }, sessionId);
       await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] }, sessionId);
-      if (signedOut) await send('Page.addScriptToEvaluateOnNewDocument', { source: stand }, sessionId);
+      if (signedOut) await send('Page.addScriptToEvaluateOnNewDocument', { source: `${stand}${more}` }, sessionId);
       await send('Page.navigate', { url: BASE + url }, sessionId);
       await sleep(3000);
       const pic = async (name) => {
@@ -705,6 +705,18 @@ async function firstStart(send) {
     p = await open(true, '/forgot');
     check(await p.run("!document.querySelector('[data-form]').checkVisibility() && document.querySelector('[data-no-mail]').checkVisibility()"), `${size}: where no email can be sent, no link is promised`);
     await p.pic('forgot-no-email');
+    await p.close();
+
+    // The Windows app: Windows confirms instead of an email. Its answer is a stand-in here.
+    p = await open(true, '/forgot', `Object.assign(window.sentinelDesktop, { info: async () => ({ embeddedServer: true, platform: 'win32', parentLock: { locked: false } }), resetPassword: async () => ({ ok: false, code: window.answer }) });`);
+    check(await p.run("document.querySelector('[data-form] button').textContent === 'Confirm with Windows' && document.querySelector('[data-form]').checkVisibility() && !document.querySelector('[data-pin]').checkVisibility() && !document.querySelector('[data-no-mail]').checkVisibility()"), `${size}: in the app, Windows confirms a forgotten password`);
+    await p.pic('forgot-windows');
+    for (const answer of ['no-pin', 'no-account', 'locked']) {
+      await p.run(`window.answer = '${answer}'; document.querySelector('#email').value = 'sam@example.com'; document.querySelector('[data-no-mail]').hidden = true; document.querySelector('[data-form]').requestSubmit()`);
+      await sleep(400);
+      check(await p.run("document.querySelector('[data-note] .banner').checkVisibility() && document.documentElement.scrollWidth <= innerWidth"), `${size}: ${answer} is answered in words, and nothing runs off the side`);
+      await p.pic(`forgot-windows-${answer}`);
+    }
     await p.close();
 
     p = await open(false, '/app');

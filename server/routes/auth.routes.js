@@ -184,13 +184,31 @@ function register(router) {
     A.setPassword(user.id, await A.hashPassword(String(body.password)));
     // The link came through the mailbox, which confirms the address. Where it was not confirmed before, two-step
     // sign-in was set up by someone who never showed the address is theirs, and the mailbox's owner has no code for it.
-    if (!user.email_verified_at) {
+    // In the Windows app no link comes by mail (device-reset below): the address stays unconfirmed and the code is still asked.
+    if (!user.email_verified_at && !config.deviceAccounts) {
       A.uq.setTotp.run(null, 0, user.id);
       A.uq.markVerified.run(Date.now(), user.id);
     }
     A.uq.touch.run(user.last_login_at || Date.now(), user.id);   // clears any lockout
-    security.audit('password_reset', { userId: user.id, req });
+    security.audit('password_reset', { userId: user.id, req, detail: config.deviceAccounts ? 'in the Windows app' : null });
     sendJson(res, 200, { ok: true });
+  });
+
+  /**
+   * A reset link for the Windows app itself, once Windows has confirmed who is asking (desktop/src/passwordreset.js).
+   * Only the app knows the key of this start, so a web page, an add-on, another program or another Windows account gets
+   * the same refusal whatever address it names. Unlike the device account, no key means no link on any server.
+   */
+  router.post('/api/v1/auth/device-reset', async (req, res) => {
+    if (!config.deviceAccounts) throw new HttpError(404, 'not_found', 'Not found');
+    if (!['127.0.0.1', '::1'].includes(security.clientIp(req)) || !security.sameSecret(req.headers['x-sentinel-device'], config.deviceKey)) throw new HttpError(403, 'app_only', 'Only the Sentinel app can ask for this');
+    const user = A.uq.byEmail.get(String((await readJson(req)).email || '').trim().toLowerCase());
+    // The computer's own account has no password and never gets one.
+    if (!user || user.email === A.DEVICE_EMAIL) { sendJson(res, 200, { token: null }); return; }
+    const token = crypto.randomBytes(32).toString('base64url');
+    resets.insert.run(A.sha256(token), user.id, Date.now(), Date.now() + 10 * 60 * 1000);
+    security.audit('password_reset_requested', { userId: user.id, req, detail: 'in the Windows app' });
+    sendJson(res, 200, { token });
   });
 
   router.post('/api/v1/auth/logout', (req, res) => {
@@ -251,7 +269,7 @@ function register(router) {
     if ((config.deviceKey || config.isProd) && !security.sameSecret(req.headers['x-sentinel-device'], config.deviceKey)) throw new HttpError(403, 'app_only', 'Only the Sentinel app can ask for this');
     const origin = req.headers.origin || '';
     if (security.isExtensionOrigin(origin) || origin === config.brand.origin) throw new HttpError(403, 'local_only', 'Device accounts are for this computer only');
-    const email = 'this-computer@sentinel.local';
+    const email = A.DEVICE_EMAIL;
     let user = A.uq.byEmail.get(email);
     if (!user) {
       user = await A.createUser({ email, password: null, firstName: 'This', lastName: 'computer', emailVerified: true, ageConfirmed: false, termsAccepted: false });

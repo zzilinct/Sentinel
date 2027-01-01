@@ -893,7 +893,8 @@
           <div class="field"><label for="pw-new">New password</label><input class="input" id="pw-new" type="password" name="newPassword" autocomplete="new-password" required minlength="15"><span class="field__hint">At least 15 characters.</span></div>
         </div>
         <button class="btn u-mt" type="submit">Update password</button>
-      </form>`;
+      </form>
+      <p class="muted u-mt" data-pw-when hidden></p>`;
     const pw = $('form', body);
     pw.addEventListener('submit', async (ev) => {
       ev.preventDefault();
@@ -1043,8 +1044,13 @@
     // The first wait is this browser alone, as a new account sees it (the address and device name are stand-ins).
     if (!slot.innerHTML) slot.innerHTML = skel('devices', sessionsHTML([{ id: '', kind: 'web', device: 'Chrome on Windows', current: true, ip: '127.0.0.1', createdAt: Date.now() }]));
     try {
-      const { sessions } = await api('/account/sessions');
+      const { sessions, passwords = [] } = await api('/account/sessions');
       slot.innerHTML = sessionsHTML(sessions);
+      const when = $('[data-pw-when]');
+      if (when && passwords.length) {
+        when.textContent = `Password changed: ${passwords.map((p) => new Date(p.at).toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) + (p.inApp ? ', with Forgot password in the Windows app' : '')).join('; ')}. If one of these was not you, change it now.`;
+        when.hidden = false;
+      }
       $$('[data-revoke-one]', slot).forEach((b) => b.addEventListener('click', () => busy(b, 'Signing out', async () => {
         try {
           await api('/account/sessions/revoke', { method: 'POST', body: { id: b.dataset.revokeOne } });
