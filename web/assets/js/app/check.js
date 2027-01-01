@@ -643,14 +643,20 @@
     if (v.kind !== 'url') return `<div class="panel actions"><span class="muted">Share what Sentinel found.</span><span class="actions__btns">${copy}</span></div>`;
     const trusted = v.override === 'allow';
     const blocked = v.override === 'block';
+    const report = '<button class="btn btn--sm" data-act="report" aria-expanded="false">Report this site</button>';
+    const block = `<button class="btn btn--sm" data-act="${blocked ? 'clear' : 'block'}">${blocked ? 'Unblock' : 'Block this site'}</button>`;
+    // Under a likely or confirmed scam, switching the warning off is never one press beside the others: it comes last,
+    // as a quiet link, and asks.
+    const warned = !trusted && !blocked && canWarn(window.UI.headline(v).tone);
     return `<div class="panel actions">
-      <span class="muted">${trusted ? 'You trust this site, so its masks are hidden for you.' : blocked ? 'You blocked this site, so it always shows a red mask for you.' : 'Think Sentinel got this wrong, or want to note what it is?'}</span>
+      <span class="muted">${trusted ? 'You trust this site, so its masks are hidden for you.' : blocked ? 'You blocked this site, so it always shows a red mask for you.' : 'What else you can do'}</span>
       <span class="actions__btns">
-        ${copy}
-        <button class="btn btn--sm" data-act="report" aria-expanded="false">Report this site</button>
-        <button class="btn btn--sm" data-act="${trusted ? 'clear' : 'allow'}">${trusted ? 'Stop trusting' : 'Trust this site'}</button>
-        <button class="btn btn--sm" data-act="${blocked ? 'clear' : 'block'}">${blocked ? 'Unblock' : 'Block this site'}</button>
+        ${warned ? `${WARN_BTN}${block}${report}<button class="btn btn--sm" data-copy-report>Copy report</button>
+        <button class="actions__trust" type="button" data-trust-ask aria-expanded="false">I know this site is safe</button>`
+          : `${copy}${report}<button class="btn btn--sm" data-act="${trusted ? 'clear' : 'allow'}">${trusted ? 'Stop trusting' : 'Trust this site'}</button>${block}`}
       </span>
+      ${warned ? `<div class="actions__ask" data-trust-box role="group" aria-label="Stop the warnings" hidden><span>Stop all warnings for ${esc(v.domain)}?</span>
+        <span class="actions__btns"><button class="btn btn--gold btn--sm" type="button" data-trust-keep>Keep the warnings</button><button class="btn btn--sm" type="button" data-act="allow">Stop them</button></span></div>` : ''}
       <form class="report" data-report-form data-draft="report:${esc(v.url)}" hidden>
         <div class="row2">
           <div class="field"><label for="rp-cat">What kind of site is it?</label><select class="input" id="rp-cat" name="category">${(canWarn(window.UI.headline(v).tone) ? [['false_alarm', 'It is safe: Sentinel got this wrong']] : []).concat(REPORT_CATEGORIES).map(([id, label]) => `<option value="${id}">${label}</option>`).join('')}</select></div>
@@ -671,12 +677,19 @@
       report.setAttribute('aria-expanded', String(open));
       if (open) $('select', form).focus();
     });
+    const ask = $('[data-trust-ask]', root);
+    if (ask) {
+      const box = $('[data-trust-box]', root);
+      const show = (open) => { box.hidden = !open; ask.setAttribute('aria-expanded', String(open)); (open ? $('[data-trust-keep]', box) : ask).focus(); };
+      ask.addEventListener('click', () => show(box.hidden));
+      $('[data-trust-keep]', box).addEventListener('click', () => show(false));
+    }
     if (form) form.addEventListener('submit', (ev) => {
       ev.preventDefault();
       busy($('button[type=submit]', form), 'Saving', async () => {
         try {
           await api('/report', { method: 'POST', body: { url: v.url, category: form.category.value, note: form.note.value } });
-          toast(form.category.value === 'false_alarm' ? 'Saved on this computer. Trust this site to stop its warning for you.'
+          toast(form.category.value === 'false_alarm' ? 'Saved on this computer. To stop its warning for you, choose "I know this site is safe".'
             : 'Saved on this computer. Block this site to always get a red mask for it.', 'success');
           form.hidden = true;
           report.disabled = true;

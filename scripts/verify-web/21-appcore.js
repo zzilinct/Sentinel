@@ -214,10 +214,10 @@ async function checkAppCore() {
     await fill('[data-check-text]', 'https://wikipedia.org');
     const leftText = await evalIn(browser, s, "({ meta: document.querySelector('[data-says]').textContent, side: document.querySelector('[data-usage-mini]').innerText.replace(/\\s+/g, ' ') })");
     await pressEnter(browser, s);
-    const limit = await until(browser, s, "(() => { const b = document.querySelector('[data-out] .banner'); return b && { text: b.innerText.trim(), link: (b.querySelector('a') || {}).getAttribute && b.querySelector('a').getAttribute('href') }; })()", 10000);
+    const limit = await until(browser, s, "(() => { const b = document.querySelector('[data-out] .banner'); return b && { text: b.innerText.trim(), link: [...b.querySelectorAll('a')].map((a) => a.getAttribute('href')).join(' ') }; })()", 10000);
     await shot(browser, s, 'appcore-limit');
     result('appcore: with the week\'s 10 fast scans used, the Check page and the sidebar say none are left', /No fast scans are left this week/.test(leftText.meta) && /Fast scans 0 left/.test(leftText.side), leftText);
-    result('appcore: an 11th scan says the week\'s scans are used, when they come back, and links to plans', Boolean(limit) && /used all 10 fast link scans/.test(limit.text) && /come back in/.test(limit.text) && limit.link === '/app/plan', limit);
+    result('appcore: an 11th scan says the week\'s scans are used, when they come back, and links to plans', Boolean(limit) && /used all 10 fast link scans/.test(limit.text) && /come back in/.test(limit.text) && limit.link === '/app/call /app/plan' && /do not open a link you are unsure of/.test(limit.text), limit);
     u = await usage();
     const hdr = { 'Content-Type': 'application/octet-stream', 'X-File-Name': 'note.txt' };
     for (let i = u.usage.fileScans.used; i < u.usage.fileScans.limit; i++) {

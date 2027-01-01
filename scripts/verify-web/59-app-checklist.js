@@ -93,7 +93,7 @@ const WINDOWS = [
     { what: 'warning card: go to the real site', sel: '#real' }, { what: 'warning card: Got it', sel: '#close' }, { what: 'warning card: where it was seen', sel: '#browser' }],
     { badge: 'orange', label: 'Likely scam', host: 'paypa1-secure-login.example', reasons: ['The address imitates paypal.com', 'The site is three days old', 'It asks for a password'].join(String.fromCharCode(10)), real: 'paypal.com', browser: 'Microsoft Edge' }, "document.getElementById('real').textContent", [520, 560]],
   ['loading', '/d/pages/loading.html', [{ what: 'first start: the mark', sel: '.mark' }, { what: 'first start: the bar', sel: '.bar' }], {}, "document.querySelector('.bar')", [800, 560]],
-  ['error', '/d/pages/error.html', [{ what: 'did not start: the mark', sel: '.mark' }, { what: 'did not start: Try again', sel: '#retry' }, { what: 'did not start: Open log', sel: '#logs' },
+  ['error', '/d/pages/error.html', [{ what: 'did not start: the mark', sel: '.mark' }, { what: 'did not start: Try again', sel: '#retry' }, { what: 'did not start: For support', sel: 'summary' },
     { what: 'did not start: Quit', sel: '#quit' }, { what: 'did not start: the countdown', sel: '#auto' }], { message: 'Sentinel could not start its checks.', log: 'sentinel.log', retryIn: '30' }, "document.getElementById('log').textContent", [800, 560]],
   ['island', '/d/pages/overlay.html', [{ what: 'island: the corner', sel: '#corner', through: true }, { what: 'island: its mask', sel: '#cornerMask svg', through: true }, { what: 'island: a mark by each checked link (the fifth, still being checked, is a small dot)', sel: '#marks .mark:not(.is-pending)', n: 4, all: true, through: true }],
     {}, 'window.__on && window.__on["overlay:watching"]', [1366, 768]]

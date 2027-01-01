@@ -16,14 +16,18 @@ test('an email is never told about "this page", and always ends with how to chec
   for (const list of [steps(), steps('E31'), steps('E03', 'E10', 'E13', 'E21', 'E07')]) {
     assert.ok(!has(list, /page/), list.join(' | '));
     assert.match(list[0], /^Do not reply/);
-    assert.match(list[list.length - 1], /^Not sure\? Contact the company the way you normally do/);
+    assert.match(list[list.length - 1], /^Contact the company the way you normally do/);
     assert.ok(list.every((s) => !s.includes('—')), 'no em dashes');
   }
 });
 
 test('only what was found: nothing found means just do not reply and check', () => {
   assert.equal(steps().length, 2);
-  assert.equal(steps('E05', 'E08').length, 2, 'wording alone adds no step about links or files');
+  assert.equal(steps('E05', 'E08').length, 2, 'wording alone adds no step of its own');
+  // The sender or the words were wrong, no link was: the card still says not to click, the usual next move.
+  assert.match(steps()[0], /do not open its links or attachments/);
+  assert.match(steps('E03')[1], /^Do not open its links or attachments/);
+  assert.ok(!has(steps('E10'), /links or attachments/), 'a link that was found has its own step');
 });
 
 test('each finding brings its own step', () => {
@@ -45,7 +49,7 @@ test('each finding brings its own step', () => {
 
 test('a check that passed or was skipped adds nothing', () => {
   const list = steps();
-  assert.ok(!has(list, /attachment|call the number|links/));
+  assert.ok(!has(list, /^Do not open the attachment|call the number|^Do not open its links\. /));
 });
 
 test('a warning counts as found, in the order a person meets them', () => {

@@ -417,7 +417,7 @@ if ($Part -eq 'install') {
   $ok = Until 60 { $script:err = [string](Cdp 'error.html' 'document.body.innerText').value; [bool]$script:err }
   Start-Sleep 2
   Shot 'ports-all-taken'
-  Check 'ports-all-taken-told' ($ok -and $err -match 'Another program is using') "the error page says: $(($err -replace '\s+', ' ').Substring(0, [Math]::Min(300, ($err -replace '\s+', ' ').Length)))"
+  Check 'ports-all-taken-told' ($ok -and $err -match 'Another program is in the way') "the error page says: $(($err -replace '\s+', ' ').Substring(0, [Math]::Min(300, ($err -replace '\s+', ' ').Length)))"
   @($squat) + $squats | ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
   $t0 = Get-Date
   $back = Until 150 { (Cdp '127.0.0.1:4782' '1').value -eq 1 }

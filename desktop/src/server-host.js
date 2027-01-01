@@ -54,8 +54,11 @@ async function main() {
   for (const p of candidates) {
     if (await isFree(p)) { port = p; break; }
   }
-  // Said in the error window as it is, in words a person can act on.
-  if (!port) throw new Error(`Another program is using the connections Sentinel's scanner needs (ports ${candidates[0]} to ${candidates[candidates.length - 1]}). Restarting the computer frees them.`);
+  // Said in the error window as it is, in words a person can act on. The port numbers are for the log (server.js).
+  if (!port) {
+    console.error(`no free port: ${candidates.join(', ')} are all taken`);
+    throw new Error("Another program is in the way of Sentinel's scanner. Restart the computer to clear it.");
+  }
 
   // The server reads its configuration at require time, so settle it first.
   process.env.PORT = String(port);

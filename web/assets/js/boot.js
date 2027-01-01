@@ -26,6 +26,19 @@ document.documentElement.classList.add('js');
 /* The confirm-email reminder, put away on this device (app.js, BAR_AWAY): not drawn, not even for a moment. */
 (function () { try { if (localStorage.getItem('sentinel:confirm-away')) document.documentElement.dataset.confirm = 'away'; } catch (e) { /* storage blocked: it shows */ } })();
 
+/*
+ * The Windows app, signed out: until someone has signed in on this computer (app.js keeps that), the sign-in page opens
+ * on "Start scanning", which needs no account (login.html, data-step="start"). ?signin=1 asks for the form, ?start=1
+ * for the first step; an address that carries something for the form shows the form.
+ */
+(function () {
+  if (!window.sentinelDesktop || location.pathname !== '/login') return;
+  var q = new URLSearchParams(location.search), known = false;
+  try { known = Boolean(localStorage.getItem('sentinel:signed-in')); } catch (e) { /* storage blocked: the first step */ }
+  var form = known || ['signin', 'created', 'plan', 'error', 'mfa', 'email'].some(function (k) { return q.has(k); });
+  if (q.has('start') || !form) document.documentElement.dataset.start = '';
+})();
+
 /* The hour's word for the Overview's greeting (app.html, home-top), so the server's first view greets correctly before app.js runs. */
 (function () { var h = new Date().getHours(); document.documentElement.dataset.part = h < 5 ? 'late' : h < 12 ? 'morning' : h < 18 ? 'afternoon' : 'evening'; })();
 

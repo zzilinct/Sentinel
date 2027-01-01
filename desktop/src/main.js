@@ -73,6 +73,7 @@ let quitting = false;
 let warnWin = null;
 let warnReal = null;          // the real site the open warning offers (the server's realSite), never one the page names
 let guardWin = null;
+let menuChecked = null;       // the harmful file that window is about: { file, sha256 }, for "Move to Recycle Bin"
 let menuWin = null;           // the right-click scan's own result window, signed out (pages/filescan.html)
 let booting = false;
 let retryTimer = null;
@@ -467,7 +468,8 @@ function showWarning(item) {
     browser: { chrome: 'Chrome', msedge: 'Microsoft Edge', brave: 'Brave', firefox: 'Firefox' }[item.browser] || item.browser,
     badge: v.overall.badge,
     label: v.overall.label,
-    reasons: (v.reasons || []).slice(0, 4).map((r) => r.text).join('\n'),
+    // In plain words (the server sends them beside the detail), each said once.
+    reasons: [...new Set((v.reasons || []).map((r) => r.plain || r.text))].slice(0, 4).join('\n'),
     real: ''
   };
   // "Go to the real paypal.com": only the server's realSite (brands.js, or the person's own site), a bare https address.
@@ -1330,12 +1332,13 @@ async function scanHere(file) {
   // that did not come up answers nothing, and the result says the file was not compared.
   await new Promise((r) => setImmediate(r));
   for (const until = Date.now() + 8000; booting && Date.now() < until;) await new Promise((r) => setTimeout(r, 100));
-  const { size, report, summary, asked } = await scanmenu.look(file, { signedIn, embedded: embedded || !ORIGIN, api: apiCall, systemScan: windowsScan.check });
+  const { size, sha256, report, summary, asked } = await scanmenu.look(file, { signedIn, embedded: embedded || !ORIGIN, api: apiCall, systemScan: windowsScan.check });
   appLog(`right-click menu: ${summary.label}`);
+  menuChecked = sha256 && ['red', 'orange'].includes(summary.badge) ? { file, sha256 } : null;
   const query = { ...scanmenu.offlineResult(file, size, summary, report), asked: asked ? '1' : '', ...lookQuery() };
   if (!menuWin || menuWin.isDestroyed()) {
     menuWin = cardWindow();
-    menuWin.on('closed', () => { menuWin = null; });
+    menuWin.on('closed', () => { menuWin = null; menuChecked = null; });
     menuWin.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
     menuWin.webContents.on('will-navigate', (e) => e.preventDefault());
     // As tall as the answer, in the middle of the screen. Asked for with a right-click, so it comes to the front with
@@ -1349,8 +1352,15 @@ async function scanHere(file) {
   menuWin.loadFile(path.join(__dirname, 'pages', 'filescan.html'), { query });
   if (menuWin.isVisible()) { menuWin.moveTop(); menuWin.focus(); }
 }
-/** The result window's button: Done. */
-function menuResultAction() {
+/** The result window's buttons: Done, and Move to Recycle Bin. The page never names the file: it is the one checked here. */
+async function menuResultAction(action) {
+  if (action === 'trash') {
+    const checked = menuChecked;
+    menuChecked = null;
+    const r = await scanmenu.trashChecked(checked, (file) => shell.trashItem(file));
+    appLog(`right-click menu: the checked file ${r.ok ? 'was moved to the Recycle Bin' : r.changed ? 'had changed since the check and was left alone' : 'could not be moved to the Recycle Bin'}`);
+    return r;
+  }
   if (menuWin && !menuWin.isDestroyed()) menuWin.close();
   return { ok: true };
 }
@@ -2079,7 +2089,7 @@ function registerBridge() {
     return { ok: true };
   });
   handle('sentinel:guard-action', (action, arg) => guardAction(String(action), String(arg || '')), trustedLocal);
-  handle('sentinel:menu-result-action', () => menuResultAction(), trustedLocal);
+  handle('sentinel:menu-result-action', (action) => menuResultAction(action), trustedLocal);
   // The call check answered "Hang up" (only that, never what was ticked): a sign for the pay pause.
   handle('sentinel:call-hangup', () => { pause.sign('call'); return { ok: true }; });
 }
@@ -2346,7 +2356,7 @@ async function boot() {
       // Windows stores in its notification centre) names no site, and the app's lists are not told.
       // Pop-up warnings (Settings) decide the notification and the card. The mark and the island say it either way.
       if (Masks.warns(warningsLevel(), item.verdict.overall.badge)) {
-        notify(`Sentinel: ${item.verdict.overall.label}`, `${item.private ? 'The page in your private window' : item.host}\n${first ? first.text : 'Leave this site.'}`, () => showWarning(item));
+        notify(`Sentinel: ${item.verdict.overall.label}`, `${item.private ? 'The page in your private window' : item.host}\n${first ? first.plain || first.text : 'Leave this site.'}`, () => showWarning(item));
         showWarning(item);
       }
       if (!item.private) push('sentinel:page-threat', { browser: browserName(item.browser), host: item.host, url: item.url, label: item.verdict.overall.label, badge: item.verdict.overall.badge, at: Date.now() });

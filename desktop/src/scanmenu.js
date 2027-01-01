@@ -44,7 +44,7 @@ function unregister() { return reg(['delete', KEY, '/f']); }
 /**
  * Check a file here: download protection's checks, and its question to the list of known harmful files, signed in or
  * not. Signed out, only the app's own server on this computer is asked (as this computer, like background protection);
- * with another server set, nothing is asked. Resolves { size, report, summary, asked }.
+ * with another server set, nothing is asked. Resolves { size, sha256, report, summary, asked }.
  */
 async function look(file, { signedIn, embedded, api, systemScan }) {
   const fs = require('fs');
@@ -55,7 +55,7 @@ async function look(file, { signedIn, embedded, api, systemScan }) {
     size = stat.size;
     if (!stat.isFile()) throw new Error('not a file');
     const sha256 = await downloads.hashStream(file);
-    return { size, ...await downloads.assess(file, stat, sha256, { api: signedIn || embedded ? api : null, embedded, systemScan }) };
+    return { size, sha256, ...await downloads.assess(file, stat, sha256, { api: signedIn || embedded ? api : null, embedded, systemScan }) };
   } catch (failure) { return { size, report: null, summary: downloads.summarize(null, null, { failure }), asked: false }; }
 }
 
@@ -81,4 +81,15 @@ function offlineResult(file, size, summary, report) {
   };
 }
 
-module.exports = { KEY, LABEL, command, fileFrom, register, unregister, look, offlineResult };
+/**
+ * "Move to Recycle Bin" on that window: only the very file that was checked. One changed or put in its place since is
+ * left alone. trash is Electron's shell.trashItem. Resolves { ok, changed }.
+ */
+async function trashChecked(checked, trash) {
+  if (!checked) return { ok: false };
+  const now = await require('./downloads').hashStream(checked.file).catch(() => null);
+  if (!now || now !== checked.sha256) return { ok: false, changed: true };
+  try { await trash(path.resolve(checked.file)); return { ok: true }; } catch { return { ok: false }; }
+}
+
+module.exports = { trashChecked, KEY, LABEL, command, fileFrom, register, unregister, look, offlineResult };

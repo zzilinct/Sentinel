@@ -75,6 +75,8 @@
       state.me = me;
       state.config = config;
       state.plans = config.plans;
+      // Someone has signed in on this computer: from now on the app's sign-in page opens on its form (boot.js).
+      if (desktop) try { localStorage.setItem('sentinel:signed-in', '1'); } catch { /* the first step shows again */ }
       // Signed in: the look this account chose on its other devices (look.js), without waiting for it.
       if (window.SentinelLook && SentinelLook.sync) SentinelLook.sync();
       // Signed in on any other page: a share made signed out moments ago (in another tab, or before signing in here)
@@ -688,12 +690,14 @@
     // and every entry has its own Delete beside it.
     return `<ul class="list">${items.map((it) => {
       const link = clickable && it.kind === 'url';
-      const target = link ? `<a class="list__target" href="/app/check?url=${encodeURIComponent(it.target)}" title="Check again">${esc(it.target)}</a>` : esc(it.target);
+      // The site's name first: "https://www." says nothing and took the room on a phone. The whole address is its title.
+      const shown = esc(it.kind === 'url' ? it.target.replace(/^https:[/][/](www[.])?/i, '') : it.target);
+      const target = link ? `<a class="list__target" href="/app/check?url=${encodeURIComponent(it.target)}" title="Check again: ${esc(it.target)}">${shown}</a>` : `<span title="${esc(it.target)}">${shown}</span>`;
       return `
       <li class="${link ? 'is-link' : ''}" ${link ? `data-rescan="${esc(it.target)}"` : ''}>
         <span class="list__icon">${it.kind === 'file' ? ICON.file : it.kind === 'email' ? ICON.mail : ICON.link}</span>
         <span class="list__main"><b class="${it.kind === 'url' ? 'mono' : ''}">${target}</b><span>${esc(it.mode === 'live' ? 'Live' : 'Manual')} ${esc({ url: 'link', file: 'file', email: 'email' }[it.kind] || it.kind)} scan &middot; ${ago(it.created_at)}</span></span>
-        <span class="list__masks">${masksFor(it) || '<span class="status is-on">Clear</span>'}</span>
+        <span class="list__masks">${masksFor(it) || '<span class="status is-on">No warning</span>'}</span>
         ${clickable ? `<button type="button" class="list__forget" data-forget="${it.id}" aria-label="Delete ${esc(it.target)} from history" title="Delete from history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button>` : ''}
         ${link ? '<span class="list__go" aria-hidden="true">&rarr;</span>' : ''}
       </li>`;
@@ -899,7 +903,13 @@
     }
     if (err.code === 'weekly_limit_reached') {
       // Which allowance ran out (the server's sentence names it); with the delicate ones gone, fast scans still work.
-      return `<div class="banner"><div><b>${esc(err.message)}</b> They come back ${until(err.extra.resetsAt)}. ${/delicate/.test(err.message) && location.pathname === '/app/check' ? 'Fast scans still work: turn off Look deeper above. ' : ''}<a href="/app/plan" class="u-gold">See plans</a></div></div>`;
+      // Then what to do with the thing in hand, before any plan: waiting or paying is not an answer to "is this a scam?".
+      const file = /virus/.test(err.message);
+      const now = /delicate/.test(err.message) ? (location.pathname === '/app/check' ? 'Fast scans still work: turn off Look deeper above. ' : '')
+        : file ? 'Until then, do not open the file if you did not expect it. '
+          : 'Until then, do not open a link you are unsure of. Type the company’s address yourself, or call a number you already have. ';
+      const call = file || /delicate/.test(err.message) ? '' : '<a href="/app/call" class="u-gold">Is this call a scam?</a> still works and uses no scans. ';
+      return `<div class="banner"><div><b>${esc(err.message)}</b> They come back ${until(err.extra.resetsAt)}. ${now}${call}<a href="/app/plan" class="u-gold">See plans</a></div></div>`;
     }
     if (err.code === 'plan_required') {
       return `<div class="banner"><div><b>${esc(err.message)}</b> <a href="/app/plan" class="u-gold">Compare plans</a></div></div>`;

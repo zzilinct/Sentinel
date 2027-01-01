@@ -7,7 +7,8 @@
     document.getElementById('host').textContent = q.get('host') || '';
     document.getElementById('lead').innerHTML = badge === 'red'
       ? '<b>Leave this page.</b> Do not enter passwords, codes or card details on it.'
-      : '<b>Do not enter anything on this page.</b> Sentinel found warning signs, but no proof.';
+      : badge === 'orange' ? '<b>Close this page.</b> Do not enter anything on it. Several things about it match scam pages.'
+        : '<b>Do not enter anything on this page.</b> Sentinel found warning signs, but no proof.';
     // The strongest reason (the scanner lists them strongest first) in the heading line, the others below.
     const reasons = (q.get('reasons') || '').split('\n').filter(Boolean).slice(0, 4);
     document.getElementById('why').textContent = reasons.shift() || '';

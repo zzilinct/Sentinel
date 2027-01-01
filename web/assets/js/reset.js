@@ -12,6 +12,15 @@
   };
 
   if (page === 'forgot') {
+    // A server that cannot send email says so here, before anyone types, instead of promising a link that never comes.
+    // Not answered: the form stays.
+    api('/auth/config').then((c) => {
+      if (c.verificationAvailable) return;
+      $('[data-lead]').textContent = 'Sentinel cannot send emails yet, so it cannot send you a link to choose a new password.';
+      form.hidden = true;
+      $('[data-in-app]').hidden = !window.sentinelDesktop;
+      $('[data-no-mail]').hidden = false;
+    }).catch(() => { /* the form stays */ });
     form.addEventListener('submit', async (ev) => {
       ev.preventDefault();
       await busy($('button', form), 'Sending', async () => {

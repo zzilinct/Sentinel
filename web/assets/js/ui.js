@@ -219,7 +219,7 @@ window.UI = (() => {
     const threat = t || 'scam';
     if (v.override === 'allow') return { title: 'You trust this site', sub: 'Sentinel is not warning you about it, because you marked it as trusted.', tone: 'clear', threat };
     if (!th || !th.badge) {
-      if (partly(v)) return { title: 'Partly checked', sub: 'No warning signs in what Sentinel could check.', tone: 'partial', threat };
+      if (partly(v)) return { title: 'No warning signs so far', sub: v.knowledge && v.knowledge.trusted ? 'This is a well-known site on Sentinel’s verified list.' : 'Some checks could not run yet.', tone: 'partial', threat };
       if (th && th.level === 'caution') return { title: 'Nothing conclusive', sub: 'A few things stood out, but none of them proves a problem.', tone: 'partial', threat };
       return { title: 'No threats found', sub: clearSub(v), tone: 'clear', threat };
     }
@@ -241,8 +241,11 @@ window.UI = (() => {
       // Left closed on purpose: named, unless the line under the verdict has said it already.
       return missing.length && !/did not open/.test(head.sub) ? `Not checked: ${missing.map((g) => g.text).join('; ')}.` : '';
     }
-    const what = missing.length ? `Not checked: ${missing.map((g) => g.text).join('; ')}.` : 'Sentinel could not finish every check.';
-    return `${head.title === 'Partly checked' ? '' : 'Partly checked. '}${what}${head.tone === 'partial' ? ' This is not a sign of danger.' : ''}${missing.some((g) => g.retry) || !missing.length ? ' Scan again in a few minutes for a fuller answer.' : ''}`;
+    // Lists still on their way are said as that; how many is under "See everything Sentinel checked" (Threat sources).
+    const lists = head.tone === 'partial' && missing.some((g) => g.what === 'lists');
+    const rest = lists ? missing.filter((g) => g.what !== 'lists') : missing;
+    const what = [lists && 'Sentinel does not have all its scam lists yet.', rest.length && `Not checked: ${rest.map((g) => g.text).join('; ')}.`].filter(Boolean).join(' ') || 'Sentinel could not finish every check.';
+    return `${head.tone === 'partial' ? '' : 'Partly checked. '}${what}${head.tone === 'partial' ? ' This is not a sign of danger.' : ''}${missing.some((g) => g.retry) || !missing.length ? ' Scan again in a few minutes for a fuller answer.' : ''}`;
   }
 
   /** Everything that did not run, as one line. Without a concern of its own, a check that never ran is not a row. */
@@ -493,13 +496,16 @@ window.UI = (() => {
   function emailSteps(v) {
     const ids = ((v.checklist && v.checklist.items) || []).filter((c) => c.status === 'fail' || c.status === 'warn').map((c) => c.id);
     const found = (k) => ids.some((id) => EMAIL_FOUND[k].test(id));
+    // Neither a link nor an attachment was found out, only the sender or the words: the usual next move is still to click.
+    const neither = !found('link') && !found('attachment');
     return [
-      found('replyTo') ? 'Do not reply. Your answer would go to the people who sent it, not to the company.' : 'Do not reply to it.',
+      found('replyTo') ? 'Do not reply. Your answer would go to the people who sent it, not to the company.' : neither ? 'Do not reply, and do not open its links or attachments.' : 'Do not reply to it.',
+      found('replyTo') && neither && 'Do not open its links or attachments.',
       ...(found('link') ? ['Do not open its links. To check your account, type the company\'s address yourself.', S.password && `Already entered a password? ${S.password}`] : []),
       ...(found('attachment') ? ['Do not open the attachment. Delete the email.', FILE[1]] : []),
       found('phone') && 'Do not call the number in the email. Use the one on your card or bill, or the company\'s own app or official website.',
       found('money') && 'Do not send money, gift cards or codes, whatever the email says will happen.',
-      'Not sure? Contact the company the way you normally do: its own app, its site typed in yourself, or the number on your card or statement.'
+      'Contact the company the way you normally do: its own app, its site typed in yourself, or the number on your card or statement.'
     ].filter(Boolean);
   }
 

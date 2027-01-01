@@ -12,7 +12,7 @@
   <main class="auth__form" id="main">
     <div class="auth__inner">
       <h1>Forgot your password?</h1>
-      <p>Enter your account email and we’ll send you a link to choose a new one.</p>
+      <p data-lead>Enter your account email and we’ll send you a link to choose a new one.</p>
       <div data-note></div>
       <form data-form data-draft="forgot" method="post" novalidate>
         <div class="field">
@@ -21,7 +21,16 @@
         </div>
         <button class="btn btn--gold btn--lg btn--block" type="submit">Send reset link</button>
       </form>
-      <p class="auth__switch"><a href="/login">Back to sign in</a></p>
+      <!-- Shown instead of the form where no email can be sent (reset.js). -->
+      <div class="auth__instead" data-no-mail hidden>
+        <h2>What you can do</h2>
+        <ol>
+          <li><b>Look for a saved password.</b> Your browser or phone may have kept it, under Passwords in its settings.</li>
+          <li data-in-app hidden><b>Carry on without signing in.</b> Scanning works without an account. <a href="/login?start=1">Go to Start scanning</a></li>
+          <li><b>Create a new account</b> with another email address. The history and settings of the old account stay with the old one. <a href="/signup">Create an account</a></li>
+        </ol>
+      </div>
+      <p class="auth__switch"><a href="/login?signin=1">Back to sign in</a></p>
     </div>
     <!-- @include legal -->
   </main>

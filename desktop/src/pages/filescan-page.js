@@ -18,11 +18,16 @@
     else if (why && badge !== 'green') where.textContent = 'Nothing about the file left this computer.';
     if (badge === 'green') {
       lead.textContent = ['Sentinel found nothing harmful in this file.', why].filter(Boolean).join(' ');
+    } else if (why && badge === 'part') {
+      // What was found comes first; then what was not read, and what that means for opening it.
+      const b = document.createElement('b');
+      b.textContent = 'Nothing harmful in the parts Sentinel read.';
+      lead.append(b, ` ${why} Open it only if you know where it came from.`);
     } else if (why) {
       lead.textContent = why;
     } else {
       lead.innerHTML = badge === 'red'
-        ? '<b>Do not open this file.</b> Delete it, unless you are sure where it came from.'
+        ? '<b>Do not open this file.</b> Move it to the Recycle Bin, unless you are sure where it came from.'
         : '<b>Be careful with this file.</b> Only open it if you know who made it and why you have it.';
     }
     const ul = document.getElementById('found');
@@ -31,6 +36,27 @@
       li.textContent = f;
       if (ul.children.length) li.dataset.trim = '';
       ul.appendChild(li);
+    }
+    // A harmful file goes from here, without looking for it in its folder (main.js trashChecked). The keyboard starts on
+    // Done: this card comes to the front by itself, and a key pressed by accident must not move a file.
+    const trash = document.getElementById('trash');
+    const close = document.getElementById('close');
+    if (badge === 'red' || badge === 'orange') {
+      trash.hidden = false;
+      if (badge === 'red') { trash.className = 'primary'; close.className = ''; }
+      trash.onclick = async () => {
+        trash.disabled = true;
+        const r = await window.sentinelDesktop.menuResultAction('trash').catch(() => null);
+        ul.hidden = true;
+        trash.hidden = true;
+        close.className = 'primary';
+        lead.setAttribute('role', 'status');
+        lead.textContent = r && r.ok ? 'It is in the Recycle Bin. Do not open it from there.'
+          : r && r.changed ? 'This file has changed or gone since Sentinel checked it, so it was left alone. Do not open it.'
+            : 'Windows could not move it. Do not open it.';
+        close.focus();
+        if (window.sentinelDesktop.cardFit) window.sentinelDesktop.cardFit();
+      };
     }
     document.getElementById('close').onclick = () => window.sentinelDesktop.menuResultAction('close');
     document.getElementById('close').focus();

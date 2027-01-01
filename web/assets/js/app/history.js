@@ -12,7 +12,7 @@
   // The three counts above History, and the list's frame: drawn for real and, empty, as the first wait (skel).
   const statsHTML = (s) => [['scam', s.scams, 'Scams caught', 'red'], ['virus', s.viruses, 'Viruses caught', 'orange'], ['malware', s.malware, 'Malware caught', 'yellow']]
     .map(([glyph, n, label, badge]) => `<button type="button" class="usage-row" data-stat="${glyph}" aria-pressed="false"><span class="usage-row__icon" ${status(badge)}>${Masks.svg(glyph)}</span><span class="usage-row__l">${label}</span><b class="usage-row__n tabular">${n}</b></button>`).join('');
-  const HISTORY_FILTERS = [['all', 'All'], ['flagged', 'Flagged'], ['clear', 'Clear'], ['scam', 'Scam'], ['virus', 'Virus'], ['malware', 'Malware'], ['live', 'Live'], ['manual', 'Manual']];
+  const HISTORY_FILTERS = [['all', 'All'], ['flagged', 'Flagged'], ['clear', 'No warning'], ['scam', 'Scam'], ['virus', 'Virus'], ['malware', 'Malware'], ['live', 'Live'], ['manual', 'Manual']];
   const NO_SCANS = () => stateBlock('waiting', 'No scans yet. What you check shows here for 30 days, so you can look again.', { action: '<a class="btn btn--sm btn--gold" href="/app/check">Check something</a>' });
   const historyFrame = (s, any, filter, rows = '') => `<div class="panel__head"><div><h2 data-total>${s.total} scan${s.total === 1 ? '' : 's'}</h2><p>${s.flagged} flagged</p></div>
         <span class="tools__end"><button type="button" class="btn btn--sm btn--ghost" data-history-clear ${any ? '' : 'hidden'}>Clear history</button>
@@ -22,7 +22,7 @@
 
   async function historyView(el, params) {
     const zero = { total: 0, flagged: 0, scams: 0, viruses: 0, malware: 0 };
-    el.innerHTML = `${title('History', 'Everything Sentinel checked for you in the last 30 days. Click a link to scan it again.')}
+    el.innerHTML = `${title('History', 'Everything Sentinel checked for you in the last 30 days. Choose a link to check it again.')}
       <div class="usage-list" data-stats>${skel('stats', `<div class="usage-list">${statsHTML(zero)}</div>`)}</div>
       <div class="panel u-mt" data-list>${skel('history', historyFrame(zero, false, params.get('filter') || 'all', NO_SCANS()))}</div>`;
     let data;

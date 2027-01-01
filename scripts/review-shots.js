@@ -452,6 +452,7 @@ async function main() {
     }
     await staticSite(send);
     await featureShots(send);
+    await firstStart(send);
     await textScan(send);
     await emailMarks(send);
     await weekCheck(send);
@@ -651,6 +652,83 @@ async function featureShots(send) {
 // What Windows' text recognition returns for a phone screenshot of a scam text (desktop/src/ocr.js: lines, top to bottom).
 const TEXT_SHOT = ['9:41', '5G 87', '<', '+1 (415) 555-0199 >', 'Text Message', 'Today 10:32 AM',
   'USPS: Your package is on hold due to an', 'unpaid redelivery fee of $1.99. Pay at', 'https://usps-redeliver.top/pay', 'Delivered', 'Text Message'];
+
+/**
+ * The Windows app's first minutes, its bridge stood in for (nothing is started): the first step before and after Start
+ * scanning, the form, "Forgot password" where no email can be sent, the Overview in a small laptop's window, the answer
+ * when the week's scans are used, and the question before a scam's warning is switched off. first-<name>-<size>.png.
+ */
+async function firstStart(send) {
+  const check = (ok, what, got) => { console.log(`${ok ? 'PASS' : 'FAIL'}  first start: ${what}${ok ? '' : `  got ${JSON.stringify(got)}`}`); if (!ok) throw new Error(`first start: ${what}`); };
+  const { browserContextId } = await send('Target.createBrowserContext', {});
+  const stand = `(() => { let on = false; const live = () => ({ enabled: on, active: on, supported: true, reason: on ? '' : 'Live scanning is off' });
+    window.sentinelDesktop = { framed: false, info: async () => ({ live: live() }), liveStart: async () => { on = true; return { ok: true, ...live() }; }, onLive: () => () => {} };
+    const real = window.fetch; window.fetch = async (u, o) => { const r = await real(u, o); if (!/auth\\/config/.test(String(u && u.url || u))) return r; const b = await r.json(); return new Response(JSON.stringify({ ...b, verificationAvailable: false }), { status: 200, headers: { 'Content-Type': 'application/json' } }); }; })();`;
+  const LOOKS = [['window', 1024, 680, false, 'light'], ['window-dark', 1366, 860, false, 'dark'], ['narrow', 390, 844, true, 'light'], ['narrow-dark', 390, 844, true, 'dark']];
+  for (const [size, width, height, mobile, scheme] of LOOKS) {
+    const open = async (signedOut, url) => {
+      const { targetId } = await send('Target.createTarget', { url: 'about:blank', ...(signedOut ? { browserContextId } : {}) });
+      const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+      const run = async (expression) => {
+        const { result, exceptionDetails } = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }, sessionId);
+        if (exceptionDetails) throw new Error(`first start: ${exceptionDetails.exception ? exceptionDetails.exception.description : exceptionDetails.text}`);
+        return result.value;
+      };
+      await send('Page.enable', {}, sessionId);
+      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile }, sessionId);
+      await send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: scheme }] }, sessionId);
+      if (signedOut) await send('Page.addScriptToEvaluateOnNewDocument', { source: stand }, sessionId);
+      await send('Page.navigate', { url: BASE + url }, sessionId);
+      await sleep(3000);
+      const pic = async (name) => {
+        fs.writeFileSync(path.join(OUT, `first-${name}-${size}.png`), Buffer.from((await send('Page.captureScreenshot', { format: 'png' }, sessionId)).data, 'base64'));
+        console.log(`first-${name}-${size}.png`);
+      };
+      return { run, pic, close: () => send('Target.closeTarget', { targetId }) };
+    };
+    const seen = "[...document.querySelectorAll('.auth__inner')].filter((e) => e.checkVisibility()).map((e) => e.dataset.step).join()";
+
+    let p = await open(true, '/login?next=%2Fapp');
+    check(await p.run(seen) === 'start', `${size}: the app opens on Start scanning, and only that`, await p.run(seen));
+    await p.pic('start');
+    await p.run("document.querySelector('[data-start-go]').click()");
+    await sleep(700);
+    check(await p.run("document.querySelector('[data-start-title]').textContent === 'Sentinel is scanning' && document.activeElement === document.querySelector('[data-start-title]')"), `${size}: one press starts it, with no account, and the page says so`);
+    await p.pic('started');
+    await p.close();
+
+    p = await open(true, '/login?signin=1');
+    check(await p.run(seen) === 'password' && await p.run("document.querySelector('a[href=\"/forgot\"]').checkVisibility()"), `${size}: the form is one press away, with Forgot password on it`);
+    await p.pic('signin');
+    await p.close();
+
+    p = await open(true, '/forgot');
+    check(await p.run("!document.querySelector('[data-form]').checkVisibility() && document.querySelector('[data-no-mail]').checkVisibility()"), `${size}: where no email can be sent, no link is promised`);
+    await p.pic('forgot-no-email');
+    await p.close();
+
+    p = await open(false, '/app');
+    if (!mobile) check(await p.run("(() => { const n = document.querySelector('.side__nav'); return n.scrollHeight <= n.clientHeight + 1; })()"), `${size}: every page is in sight in the menu`, await p.run("(() => { const n = document.querySelector('.side__nav'); return [n.scrollHeight, n.clientHeight]; })()"));
+    await p.pic('overview');
+    await p.run("document.querySelector('[data-recent]').scrollIntoView({ block: 'start', behavior: 'instant' })");
+    await sleep(400);
+    await p.pic('recent');
+    await p.run("document.querySelector('main').insertAdjacentHTML('afterbegin', `<div id=\"stand\" style=\"padding:24px\">${SentinelApp.friendlyError({ code: 'weekly_limit_reached', message: 'You have used all 10 fast link scans on the Free plan this week.', extra: { resetsAt: Date.now() + 2 * 864e5 } })}</div>`); document.querySelector('#stand').scrollIntoView({ block: 'start', behavior: 'instant' })");
+    await sleep(400);
+    await p.pic('limit');
+    await p.close();
+
+    p = await open(false, `/app/check?url=${encodeURIComponent('https://paypa1-secure-login.com/account/verify')}`);
+    await sleep(3000);
+    await p.run("document.querySelector('[data-trust-ask]').click()");
+    await sleep(400);
+    check(await p.run("document.activeElement.hasAttribute('data-trust-keep') && !document.querySelector('.actions > .actions__btns [data-act=allow]')"), `${size}: trusting a scam asks first, and the safe answer has the keyboard`);
+    await p.run("document.querySelector('.actions').scrollIntoView({ block: 'center', behavior: 'instant' })");
+    await sleep(400);
+    await p.pic('trust');
+    await p.close();
+  }
+}
 
 /**
  * The text scan (app.js textView), at a computer's size and a phone's: a phone screenshot read the way the Windows app
@@ -973,7 +1051,7 @@ async function desktopCards(send) {
   fs.cpSync(path.join(ROOT, 'web', 'assets', 'fonts'), path.join(ROOT, 'desktop', 'shared', 'fonts'), { recursive: true });
   const url = (name, q) => `file:///${path.join(pages, `${name}.html`).replace(/\\/g, '/')}?${new URLSearchParams(q)}`;
   // The two pages the app window shows before the site is up.
-  for (const [name, address] of [['loading', url('loading', {})], ['error', url('error', { message: 'Sentinel could not start its local server.', log: 'C:\\Users\\you\\AppData\\Roaming\\Sentinel\\logs\\server.log', retryIn: '10' })]]) {
+  for (const [name, address] of [['loading', url('loading', {})], ['error', url('error', { message: "Another program is in the way of Sentinel's scanner. Restart the computer to clear it.", log: 'C:\\Users\\you\\AppData\\Roaming\\Sentinel\\logs\\server.log', retryIn: '10' })]]) {
     const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
     const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
     await send('Page.enable', {}, sessionId);
@@ -999,6 +1077,7 @@ async function desktopCards(send) {
     ['guard-pause', url('guard', { mode: 'pause', kind: 'gift', sign: 'remote' })],
     ['filescan-found', url('filescan', { name: `${'Invoice for the garden and parking works '.repeat(3).trim()}.pdf.exe`, size: '734003', badge: 'red', label: 'Dangerous file',
       found: ['A program hiding behind a document name (.pdf.exe)', 'Downloads and runs another program', 'Turns off Windows security settings', long].join('\n') })],
+    ['warn-orange', url('warn', { host: 'parcel-fee-desk.test', url: 'https://parcel-fee-desk.test/pay', browser: 'Microsoft Edge', badge: 'orange', label: 'Likely scam', reasons: ['The address uses words scam pages use to rush you', 'The site is new', 'It asks for a card number'].join('\n') })],
     ['filescan-part', url('filescan', { name: 'ZoomInstallerFull.exe', size: '188743680', badge: 'part', label: 'Partly checked', why: 'Sentinel read the start and end of this file, not the middle.' })]
   ];
   // The screen's height in DIP less a 48 px taskbar: 1366x768 at 100%, 1366x768 at 125%, 1920x1080 at 150%.

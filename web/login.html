@@ -10,9 +10,25 @@
 <div class="auth">
   <!-- @include auth-art -->
   <main class="auth__form" id="main">
+    <!-- The Windows app's first step (boot.js decides before the first paint, auth.js runs it): start scanning, which
+         needs no account. The form is one press away. A browser never sees it. -->
+    <div class="auth__inner" data-step="start">
+      <h1 data-start-title tabindex="-1">Welcome to Sentinel</h1>
+      <p data-start-text>Sentinel checks the websites you open and warns you about scams. You do not need an account.</p>
+      <div data-note-start></div>
+      <button class="btn btn--gold btn--lg btn--block auth__go" type="button" data-start-go>Start scanning</button>
+      <p class="auth__fine" data-start-fine>Your browser opens, and Sentinel checks each page you visit.</p>
+      <p class="auth__try">Unsure about something now? Check <a href="/guest">a link</a>, <a href="/call">a phone call</a> or <a href="/number">a phone number</a>.</p>
+      <section class="auth__account" aria-labelledby="account-title">
+        <h2 id="account-title">An account is optional</h2>
+        <p>It adds your history, the settings, and a place to check messages and files.</p>
+        <div class="auth__pair"><a class="btn" href="/signup" data-keep-query>Create an account</a><a class="btn" href="/login?signin=1" data-keep-query>Sign in</a></div>
+      </section>
+    </div>
+
     <div class="auth__inner" data-step="password">
-      <h1>Welcome back</h1>
-      <p>Your scans and settings are where you left them.</p>
+      <h1>Sign in to Sentinel</h1>
+      <p>New here? Create a free account, or check a link without one.</p>
 
       <div data-note></div>
       <!-- @include google-button -->
@@ -35,8 +51,10 @@
         </label>
         <button class="btn btn--gold btn--lg btn--block" type="submit">Sign in</button>
       </form>
-      <p class="auth__switch">New to Sentinel? <a href="/signup" data-keep-query>Create an account</a></p>
-      <p class="auth__switch auth__switch--next"><a href="/guest">Continue as a guest</a> <span class="muted">(ten link scans a day, nothing saved)</span></p>
+      <div class="auth__other">
+        <a class="btn btn--block" href="/signup" data-keep-query>Create a free account</a>
+        <a class="btn btn--block" href="/guest" data-without>Check a link without an account</a>
+      </div>
     </div>
 
     <div class="auth__inner" data-step="code" hidden>

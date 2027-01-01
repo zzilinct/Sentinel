@@ -690,7 +690,8 @@ test('a window whose page process ends comes back; a run that did not quit is lo
   assert.match(read('desktop/src/preload.js'), /onSettings: \(callback\) => on\('sentinel:settings', callback\)/);
   assert.match(require('./fixtures').appScript(), /'onDownloadThreat', 'onSettings'\]/);
   const host = read('desktop/src/server-host.js');
-  assert.match(host, /Another program is using the connections/);
+  assert.match(host, /Another program is in the way of Sentinel's scanner\. Restart the computer/);
+  assert.match(host, /console\.error\(`no free port/, 'the numbers are in the log only');
   assert.doesNotMatch(host, /No free port/);
 });
 

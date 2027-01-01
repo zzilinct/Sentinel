@@ -180,17 +180,19 @@ test('no green when part of a scan did not run: not the verdict, not the tiles, 
   for (const coverageOf of [{ complete: false, missing: [LISTS] }, { complete: false, missing: [PAGE, LISTS] }, { complete: false, missing: [] }, undefined]) {
     const v = result({ coverage: coverageOf });
     const html = win.UI.verdict(v);
-    assert.equal(win.UI.headline(v).title, 'Partly checked', JSON.stringify(coverageOf));
+    assert.equal(win.UI.headline(v).title, 'No warning signs so far', JSON.stringify(coverageOf));
     assert.equal(win.UI.headline(v).tone, 'partial');
     assert.doesNotMatch(html, /result--clear/);
     assert.doesNotMatch(html, /var\(--green\)/, 'nothing green');
     assert.doesNotMatch(html, /No threats found|>Clear</);
     assert.match(html, /Nothing found so far/);
     assert.match(words(html), /not a sign of danger/, 'a gap is not a finding');
-    assert.match(win.UI.reportText(v), /^Sentinel scan: Partly checked/, 'nor does the copied report say otherwise');
+    assert.match(win.UI.reportText(v), /^Sentinel scan: No warning signs so far/, 'nor does the copied report say otherwise');
   }
   const twoGaps = win.UI.verdict(result({ coverage: { complete: false, missing: [PAGE, LISTS] } }));
-  assert.match(twoGaps, /Not checked: the page itself.*; 3 of 15 threat lists/);
+  assert.match(twoGaps, /does not have all its scam lists yet\. Not checked: the page itself/);
+  assert.doesNotMatch(twoGaps, /3 of 15/, 'the count is under the details');
+  assert.match(win.UI.headline(result({ coverage: { complete: false, missing: [LISTS] }, knowledge: { trusted: true, sources: [] } })).sub, /verified list/, 'a known site says so');
   assert.equal((twoGaps.match(/data-partly/g) || []).length, 1, 'said once');
 });
 

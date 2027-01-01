@@ -6,7 +6,12 @@
   const params = new URLSearchParams(location.search);
   const isSignup = location.pathname.startsWith('/signup');
 
-  $$('[data-keep-query]').forEach((a) => { a.href += location.search; });
+  // What came with the address goes along, except which of the sign-in page's two steps to show.
+  $$('[data-keep-query]').forEach((a) => {
+    const to = new URL(a.href);
+    params.forEach((v, k) => { if (k !== 'start' && k !== 'signin') to.searchParams.set(k, v); });
+    a.href = to.href;
+  });
 
   const next = () => {
     const n = params.get('next') || '';
@@ -68,6 +73,45 @@
   if (next() === '/app/share' && !params.get('error')) note('[data-note]', `${isSignup ? 'Create your account' : 'Sign in'} and Sentinel checks what you shared. It waits on this device until then.`, 'ok');
   if (params.get('error')) note('[data-note]', `Google sign-in didn’t complete (${esc(params.get('error'))}). Try again or use your email.`);
 
+  /* ------------------------------------------- the Windows app's first step */
+
+  // "Start scanning" without an account (boot.js shows this step). The app scans as this computer, and says here what it
+  // is really doing, never more than that.
+  const desktop = window.sentinelDesktop;
+  if (desktop && $('[data-without]')) {
+    $('[data-without]').href = '/login?start=1';
+    $('[data-without]').textContent = 'Use Sentinel without signing in';
+  }
+  if (desktop && 'start' in document.documentElement.dataset) startStep();
+
+  function startStep() {
+    const go = $('[data-start-go]');
+    const heading = $('[data-start-title]');
+    const fresh = { title: heading.textContent, text: $('[data-start-text]').textContent, fine: $('[data-start-fine]').textContent };
+    let on = false;
+    const paint = (live) => {
+      on = Boolean(live && live.enabled && live.active);
+      const stopped = live && live.enabled && !live.active && live.reason && live.reason !== 'Starting';
+      heading.textContent = on ? 'Sentinel is scanning' : fresh.title;
+      $('[data-start-text]').textContent = on ? 'It checks the websites you open and warns you if one looks like a scam. You can close this window.' : fresh.text;
+      $('[data-start-fine]').textContent = on ? 'To stop, right-click Sentinel’s mask beside the clock and choose Stop scanning.' : fresh.fine;
+      go.hidden = on;
+      note('[data-note-start]', stopped ? `Scanning is not running. ${esc(live.reason.replace(/\.?$/, '.'))}` : '');
+    };
+    const ask = () => desktop.info().then((i) => paint(i.live), () => { /* the page stays as it is */ });
+    ask();
+    // Started or stopped from the tray while this page is open. Counts tick too: only a change is drawn.
+    let was = '';
+    if (desktop.onLive) desktop.onLive((l) => { const now = [l.enabled, l.active, l.reason].join(); if (now !== was) { was = now; if (go.getAttribute('aria-busy') !== 'true') ask(); } });
+    go.addEventListener('click', () => busy(go, 'Starting', async () => {
+      let said = '';
+      try { const l = await desktop.liveStart(); if (!l.active) said = l.reason || 'Scanning could not start. Try again.'; } catch { said = 'Scanning could not start. Try again.'; }
+      await ask();
+      if (said && !on) note('[data-note-start]', esc(said));
+      if (on) heading.focus({ preventScroll: true });
+    }));
+  }
+
   /* --------------------------------------------------------- password */
 
   const form = $('[data-form]');
@@ -83,7 +127,7 @@
     if (params.has('email')) { params.delete('email'); history.replaceState(null, '', location.pathname + (params.toString() ? `?${params}` : '') + location.hash); }
     if (email && form.elements.email) form.elements.email.value = email;
     if (params.get('created')) {
-      note('[data-note]', '<b>Account created.</b> Sign in to start using it.', 'ok');
+      note('[data-note]', `<b>Account created.</b> Sign in to start using it.${params.get('mail') ? ' We also sent you an email: open its link to confirm your address.' : ''}`, 'ok');
       if (email) pw.focus();
     }
     // On your own computer the box starts ticked; in a browser it is a choice you make.
@@ -128,6 +172,8 @@
           // The account is saved. Signing in is a separate, deliberate step.
           try { sessionStorage.setItem('sentinel:email', data.email || ''); } catch { /* private window */ }
           const q = new URLSearchParams({ created: '1' });
+          // Only when an email really went out.
+          if (res.verification === 'sent') q.set('mail', '1');
           const n = params.get('next');
           if (n) q.set('next', n);
           if (params.get('plan')) q.set('plan', params.get('plan'));
@@ -138,7 +184,7 @@
       } catch (err) {
         if (err.code === 'email_taken') {
           try { sessionStorage.setItem('sentinel:email', data.email || ''); } catch { /* private window */ }
-          note('[data-note]', `That email is already registered. <a href="/login">Sign in instead</a>, or use <a href="/forgot">Forgot password</a> if you cannot get in.`);
+          note('[data-note]', `That email is already registered. <a href="/login?signin=1">Sign in instead</a>, or use <a href="/forgot">Forgot password</a> if you cannot get in.`);
         } else if (!showErrors(form, err.errors)) note('[data-note]', esc(err.message));
       }
     });
