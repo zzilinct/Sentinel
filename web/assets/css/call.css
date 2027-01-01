@@ -2,6 +2,14 @@
 .call-page { max-width: 1040px; margin: 0 auto; padding: 96px 16px 64px; }
 .call-page h1 { font: 400 var(--t-d3)/1.1 var(--display); }
 .call-page > p { margin: 8px 0 22px; color: var(--text-2); max-width: 60ch; }
+/* "Someone contacted me": the three ways in, the same on the call, text and number pages. Links in the page itself, so nothing
+   moves while it loads; the look is that of the home page's three tabs. */
+.ways { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 560px; margin: 0 0 24px; padding: 6px; border-radius: 18px; box-shadow: var(--press); }
+.ways a { display: grid; place-items: center; min-height: 48px; padding: 4px 6px; border-radius: 12px; text-align: center; font: 500 var(--t-text)/1.2 var(--sans); color: var(--text-2); }
+.ways a:hover, .ways [aria-current] { color: var(--text); }
+.ways [aria-current] { background: var(--relief), var(--surface); box-shadow: var(--raise-sm); }
+.ways a:focus-visible { outline: 2px solid var(--gold-300); outline-offset: 2px; }
+
 /* The nav leaves on a phone, so the answer can take the top of the screen. */
 @media (max-width: 999px) { .page-call .nav { position: absolute; } }
 
@@ -108,9 +116,8 @@ input:checked + .call__tick--checkbox::after { transform: rotate(40deg) scale(1)
 .num__note { margin: 0; max-width: 60ch; font-size: var(--t-text); line-height: 1.45; color: var(--text-2); }
 .num__note[hidden] { display: none; }
 .num__note a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
-.call-page > .call-page__after { margin-top: -12px; }
 .call-page > .call-page__share { margin: 12px 0 0; font-size: var(--t-text); overflow-wrap: anywhere; }
-.call-page__after a, .page-title:has(+ .call) p a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+.page-title:has(+ .call) p a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
 
 /* Check a text message (text.html, textcheck.js): the same plate, but the answer comes after the button, never over what is being typed. */
 .text__in { font-size: max(16px, var(--t-body)); }
