@@ -38,7 +38,7 @@
       ['Virus and malware scans', 'A file, or the address of a download', (p) => amount(p.limits.fileScans)],
       ['Whole emails pasted in', '', (p) => yes(p.features.emailManual)]
     ] },
-    { ask: 'Does it watch while I browse?', hint: 'Yes, on every plan, for the time shown each week.', rows: [
+    { ask: 'Does it watch while I browse?', hint: 'Yes, on every plan, for the time shown each week. After that, known scam sites still bring a warning.', rows: [
       ['Fast live scanning', 'Results in about a second', (p) => time(p.limits.fastMinutes)],
       ['Delicate live scanning', 'Also looks up how old each site is', (p) => time(p.limits.liveMinutes)],
       ['Masks on links', '', masksCell],
