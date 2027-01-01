@@ -33,7 +33,7 @@ test('only what was found: nothing found means just do not reply and check', () 
 test('each finding brings its own step', () => {
   assert.match(steps('E03')[0], /would go to the people who sent it/, 'a reply-to elsewhere says why not to reply');
   assert.doesNotMatch(steps()[0], /would go/);
-  for (const id of ['E10', 'E11', 'E12', 'E29', 'EL-scam']) {
+  for (const id of ['E10', 'E11', 'E12', 'E29', 'E38', 'EL-scam']) {
     const list = steps(id);
     assert.ok(has(list, /^Do not open its links/), id);
     assert.ok(has(list, /^Already entered a password\?/), id);

@@ -782,6 +782,7 @@
     E09: ['A threat', 'Threatens to close your account or take action against you, to scare you into acting.'],
     E10: ['Link goes somewhere else', 'The words show one address, but the link opens a different one.'],
     E11: ['Hidden link address', 'A shortened link hides where it really goes.'],
+    E38: ['Anyone can make this page', 'This link leads to a page anyone could have made, or hides where it goes. Ask the sender another way before you open it.'],
     E12: ['QR code lure', 'Asks you to scan a code with your phone, where it is harder to see where it leads.'],
     E13: ['A program', 'This attachment is a program. Opening it would run it on your computer.'],
     E14: ['Hides its real type', 'The name ends like a document, but the file is something else.'],
