@@ -23,7 +23,7 @@ function build(extraArgs = []) {
 
 test('static build: every page ships, every relative link resolves, nothing points at the server-only routes', () => {
   const { out, read, hrefs } = build();
-  for (const page of ['index.html', 'pricing.html', 'download.html', 'privacy.html', 'terms.html', 'refunds.html', 'recover.html', 'practice.html', '404.html']) {
+  for (const page of ['index.html', 'pricing.html', 'download.html', 'privacy.html', 'terms.html', 'refunds.html', 'recover.html', 'text.html', 'practice.html', '404.html']) {
     assert.ok(fs.existsSync(path.join(out, page)), `${page} missing`);
     const html = read(page);
     assert.ok(!html.includes('@include'), `${page} has an unexpanded include`);
@@ -49,7 +49,7 @@ test('static build: every page ships, every relative link resolves, nothing poin
   for (const f of ['robots.txt', 'sitemap.xml', 'llms.txt']) assert.ok(fs.existsSync(path.join(out, f)), `${f} missing`);
   assert.match(read('robots.txt'), /^Sitemap: \S+\/sitemap\.xml$/m);
   // One H1 per public page, and every public page names its canonical address.
-  for (const page of ['index.html', 'pricing.html', 'download.html', 'privacy.html', 'terms.html', 'refunds.html', 'recover.html', 'practice.html']) {
+  for (const page of ['index.html', 'pricing.html', 'download.html', 'privacy.html', 'terms.html', 'refunds.html', 'recover.html', 'text.html', 'practice.html']) {
     const html = read(page);
     assert.equal((html.match(/<h1[\s>]/g) || []).length, 1, `${page} needs exactly one h1`);
     assert.match(html, /<link rel="canonical" href="[^"]+">/, `${page} has no canonical link`);
@@ -76,7 +76,7 @@ test('static build: before launch no link or button leads nowhere, and none is s
   const home = read('index.html');
   assert.ok(home.includes('class="prelaunch"'), 'the preview banner is shown');
   assert.equal(home.match(new RegExp(`href="${brand.origin}/(signup|login|app)`, 'g')), null, 'no links into the unlaunched origin');
-  for (const page of ['index.html', 'pricing.html', 'download.html', 'privacy.html', 'terms.html', 'refunds.html', 'recover.html', 'call.html', 'number.html', 'practice.html', '404.html']) {
+  for (const page of ['index.html', 'pricing.html', 'download.html', 'privacy.html', 'terms.html', 'refunds.html', 'recover.html', 'call.html', 'number.html', 'text.html', 'practice.html', '404.html']) {
     const html = read(page);
     for (const [a] of html.matchAll(/<a\b[^>]*>/g)) assert.match(a, /\shref="(?!#"|")/, `${page}: ${a} goes nowhere`);
     assert.doesNotMatch(html, /data-soon|aria-disabled|>Account<\/h2>/, page);
@@ -296,7 +296,7 @@ test('the colours section: every picture comes before the mask, so none is drawn
 
 test('the call and number checks can be passed on by their public address', () => {
   const { read } = build();
-  for (const page of ['call', 'number']) {
+  for (const page of ['call', 'number', 'text']) {
     const html = read(`${page}.html`);
     assert.match(html, /<p class="call-page__share" data-share hidden><button type="button"[^>]*>Share this page<\/button> <span role="status"><\/span><\/p>/);
     assert.match(html, new RegExp(`<link rel="canonical" href="https://zzilinct\\.github\\.io/Sentinel/${page}">`));
@@ -308,7 +308,7 @@ test('the call and number checks can be passed on by their public address', () =
 test('every field on a page of the website has its look in a stylesheet that page loads', () => {
   const { read } = build();
   let seen = 0;
-  for (const page of ['index', 'pricing', 'download', 'recover', 'call', 'number', 'practice']) {
+  for (const page of ['index', 'pricing', 'download', 'recover', 'call', 'number', 'text', 'practice']) {
     const html = read(`${page}.html`);
     const css = [...html.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map((m) => read(m[1])).join('');
     const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].filter((m) => !/vendor|mask3d|engine|static|boot/.test(m[1])).map((m) => read(m[1]));

@@ -54,8 +54,12 @@ let looks = 0;                // times the timer came round, whether or not the 
 let changed = true;           // something was copied since the clipboard was last read, or that is not known
 let empty = 0;                // reads in a row that gave no text
 // Electron answers '' both for a clipboard without text (a picture) and for one another program holds just then; it never
-// says which. So an empty answer is looked at again, this many times in all, and then left until the next copy.
+// says which. So an empty answer is looked at again, this many times in all, then every ten seconds for a minute (a
+// program can hold it that long), and then left until the next copy.
 const EMPTY_READS = 6;
+const EMPTY_AGAIN_MS = 10000;
+const EMPTY_AGAIN = 6;
+let emptyAt = Infinity;       // when to look again after that
 const allowed = new Set();    // commands the person put back: not stopped again while Sentinel runs
 let wallet = null;            // { kind, text, at, restores }: the address last copied, in memory only
 
@@ -229,6 +233,7 @@ async function judge(now, windowMs) {
 function heard(e) {
   changed = true;
   empty = 0;
+  emptyAt = Infinity;
   if (!opts || !opts.wallets || !opts.wallets()) return;
   const text = String(e.text || '');
   judge({ kind: walletIn(text), text, at: e.tick, inputAt: e.tick - e.idle, owner: e.owner }, LISTEN_MS).catch(() => {});
@@ -318,7 +323,8 @@ async function tick() {
   // The shield alone reads nothing while no browser is open: a command only comes from a page.
   if (!links && !shieldOn && !wallets) return;
   const hearing = Boolean(opts.listening && opts.listening());
-  if (hearing && !changed) return;
+  if (hearing && !changed && Date.now() < emptyAt) return;
+  emptyAt = Infinity;
   // Set before reading, so a copy made meanwhile is read next time. Not heard, every look reads.
   changed = !hearing;
   let text = '';
@@ -326,6 +332,7 @@ async function tick() {
   try { text = String(await clipboard().readText()); } catch { /* as good as empty */ }
   if (text) empty = 0;
   else if (++empty < EMPTY_READS) changed = true;
+  else if (empty < EMPTY_READS + EMPTY_AGAIN) emptyAt = Date.now() + EMPTY_AGAIN_MS;
   if (text === last) return;
   last = text;
   if (held && Date.now() > held.until) held = null;
@@ -360,6 +367,7 @@ function start(options) {
   wallet = null;
   changed = true;
   empty = 0;
+  emptyAt = Infinity;
   // With wallet guard off, only that something was copied: no text is read for it.
   if (opts.listen) opts.listen(heard, Boolean(opts.wallets && opts.wallets()));
   Promise.resolve().then(() => clipboard().readText()).then((t) => { if (last === null) last = String(t); }, () => { if (last === null) last = ''; });

@@ -82,7 +82,7 @@ async function checkNumber() {
       const uk = await put(UK_MOBILE);
       await shot(browser, s, `number-${x.id}-uk-mobile`);
       result(`number: ${x.id}: an ordinary mobile says it cannot tell, shows its country and kind of line, says who has it cannot be known, and is never green`,
-        uk.verdict === 'hold' && uk.big === 'Cannot tell from the number.' && /does not make the caller safe/.test(uk.reason) && !/abroad/.test(uk.reason) && /the United Kingdom \(\+44\)/.test(uk.facts) && /A mobile number/.test(uk.facts) && /Cannot be known/.test(uk.facts) && noGreen(uk) && seen(uk, x) && !uk.link, uk);   // no link to the app's message check: this copy has no app
+        uk.verdict === 'hold' && uk.big === 'Cannot tell from the number.' && /does not make the caller safe/.test(uk.reason) && !/abroad/.test(uk.reason) && /the United Kingdom \(\+44\)/.test(uk.facts) && /A mobile number/.test(uk.facts) && /Cannot be known/.test(uk.facts) && noGreen(uk) && seen(uk, x) && uk.link, uk);   // the way to the website's own message check (77-text.js)
 
       const prem = await put(UK_PREMIUM);
       await shot(browser, s, `number-${x.id}-premium`);

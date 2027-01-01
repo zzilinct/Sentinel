@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<!-- @include head -->
+<link rel="stylesheet" href="/assets/css/lux.css">
+<link rel="stylesheet" href="/assets/css/call.css">
+<title>Check a text message · Sentinel</title>
+<meta name="description" content="A text you are not sure about? Paste it and see if it reads like a parcel, toll, bank or family scam. Checked in your browser, no account needed.">
+<meta property="og:url" content="https://www.usesentinel.net/text">
+<link rel="canonical" href="https://www.usesentinel.net/text">
+</head>
+<body class="page-call page-text">
+<!-- @include nav -->
+<main id="main">
+  <div class="call-page">
+    <h1>Check a text message</h1>
+    <p>A text from someone you do not know, or one that wants something from you? Paste it. It is checked here in your browser, so the message is never sent anywhere. No account needed.</p>
+    <p class="call-page__after">Want to know about the number it came from? <a href="/number">Check the number</a>.</p>
+    <form class="call call--text" data-text>
+      <noscript><p>This check needs JavaScript, which is off. Until you are sure who sent a text, do not tap its link, reply or call its number. If it says it is from a company, open that company&rsquo;s own app or type its address yourself. Already paid or gave card details? Call your bank now, on the number on your card.</p></noscript>
+    </form>
+    <p class="call-page__share" data-share hidden><button type="button" class="btn btn--ghost btn--sm">Share this page</button> <span role="status"></span></p>
+  </div>
+</main>
+<!-- @include footer -->
+<script src="/assets/js/masks.js"></script>
+<script src="/assets/js/site.js"></script>
+<!-- The scanner itself. Only the website's build makes this file (scripts/build-static.js); a server sends /text to its own text scan. -->
+<script src="/assets/js/engine.js" defer></script>
+<script src="/assets/js/textcheck.js" defer></script>
+</body>
+</html>

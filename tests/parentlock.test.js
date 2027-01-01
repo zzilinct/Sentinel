@@ -189,7 +189,7 @@ test('every way to switch protection off or quit goes through the lock: the app,
   // Your sites: taking one site off, or all of them.
   assert.match(main, /lock\.guard\(`\$\{String\(host\)\.slice\(0, 253\)\} off Your sites`, true, \['take', 'Took'\]\);/);
   assert.match(main, /lock\.guard\('every site off Your sites', true, \['take', 'Took'\]\);/);
-  assert.match(main, /handle\('sentinel:quit', \(\) => \{ lock\.guard\('Sentinel off', true\);/);
+  assert.match(main, /handle\('sentinel:quit', \(\) => \{ if \(store\.known\(\)\) lock\.guard\('Sentinel off', true\);/);
   // The tray: chat safety's own switch (since 1.11.1), auto scanning, Stop scanning, starting with the computer, Quit.
   assert.match(main, /if \(trayGuard\('chat safety off', !item\.checked\)\) \{ setChatSafety\(item\.checked\);/);
   assert.match(main, /if \(trayGuard\('auto scanning off', !item\.checked\)\) setAutoScan/);

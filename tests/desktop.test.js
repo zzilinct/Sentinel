@@ -502,6 +502,7 @@ test('defense: the ledger never holds the same line twice, and duplicates alread
     const lines = defense.ledger().filter((e) => e.name === 'MyMacros.exe');
     assert.equal(lines.length, 1, 'looked at twice, written once');
     assert.equal(lines[0].id, first.id, 'with the same id, so a notification already shown still works');
+    defense._test.loadLedger();   // what was still to be written is there
     // A ledger saved by an older version, with the same line three times, newest first.
     const line = { kind: 'suspect', path: exe, name: 'MyMacros.exe', how: 'startup entry HKCU Run\\MyMacros', sha256: 'ab' };
     const saved = [{ id: 'new', at: 3, ...line }, { id: 'old', at: 2, ...line }, { id: 'older', at: 1, ...line, path: exe.toUpperCase() },
@@ -580,7 +581,9 @@ test('defense: Run keys, Startup shortcuts and scheduled tasks are changed only 
   assert.equal(sets.length, 2, sets.join('\n'));
   assert.ok(sets.every((l) => /const item = \{ path: entry\.path|respond\(\{ path: target/.test(l)), sets.join('\n'));
   const removers = src.split('\n').filter((l) => /removePersistence\(/.test(l) && !/async function/.test(l));
-  assert.deepEqual(removers.map((l) => l.trim()), ['const actions = await removePersistence(entry.path);'], 'only act() removes what starts a blocked file');
+  const acts = src.slice(src.indexOf('async function actOn('), src.indexOf('function stopProgram('));
+  assert.equal(removers.length, 2, removers.join('\n'));
+  assert.ok(removers.every((l) => acts.includes(l) && l.includes('await removePersistence(entry.path)')), 'only act() removes what starts a file');
   // Nothing else in the desktop app writes to the Run keys or scheduled tasks.
   for (const f of fs.readdirSync(path.join(ROOT, 'desktop', 'src')).filter((n) => n.endsWith('.js') && n !== 'defense.js')) {
     const s = read(`desktop/src/${f}`);
@@ -718,7 +721,7 @@ test('a window whose page process ends comes back; a run that did not quit is lo
   assert.match(main, /contents\.on\('render-process-gone'[\s\S]*if \(w === win\) \{ contents\.reload\(\); return; \}[\s\S]*if \(overlay\.revive\(\)\) watch\.keepAbove\(overlay\.handle\(\)\)/);
   assert.match(main, /the last run did not quit normally/);
   assert.match(main, /app\.on\('before-quit'[^\n]*unlinkSync\(runningFile\(\)\)/);
-  assert.equal((main.match(/push\('sentinel:settings'/g) || []).length, 4, 'Start with my computer, Auto scanning, what new downloads get, and a program the ransomware guard paused');
+  assert.equal((main.match(/push\('sentinel:settings'/g) || []).length, 5, 'Start with my computer, Auto scanning, what new downloads get, a program the ransomware guard paused, and settings that could be read late');
   assert.match(read('desktop/src/preload.js'), /onSettings: \(callback\) => on\('sentinel:settings', callback\)/);
   assert.match(require('./fixtures').appScript(), /'onDownloadThreat', 'onSettings'\]/);
   const host = read('desktop/src/server-host.js');

@@ -111,3 +111,17 @@ input:checked + .call__tick--checkbox::after { transform: rotate(40deg) scale(1)
 .call-page > .call-page__after { margin-top: -12px; }
 .call-page > .call-page__share { margin: 12px 0 0; font-size: var(--t-text); overflow-wrap: anywhere; }
 .call-page__after a, .page-title:has(+ .call) p a { color: var(--text); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Check a text message (text.html, textcheck.js): the same plate, but the answer comes after the button, never over what is being typed. */
+.text__in { font-size: max(16px, var(--t-body)); }
+.text__do { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.call--text .call__answer { scroll-margin: 16px; }
+.call--text .call__reason:empty { display: none; }
+.call--text .call__mark { color: var(--live-200, #e2c27f); }
+.text__more { display: grid; gap: 16px; }
+@media (max-width: 999px) { .call--text .call__answer { position: relative; top: auto; } .call--text .call__reason { display: block; } }
+@media (min-width: 1000px) {
+  .call--text .call__answer { grid-row: 1 / span 2; }
+  .call--text .call__verdict { font-size: var(--t-title-l); }
+  .text__more { grid-column: 1; }
+}

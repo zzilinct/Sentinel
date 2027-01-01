@@ -302,6 +302,7 @@
 
   /** guide: where the recovery guide is, the website's page or the app's own (app/call.js). */
   function mount(root, guide = '/recover') {
+    const here = Boolean(window.SENTINEL_STATIC);   // the public website: it has no server, and checks a text in the page
     root.innerHTML = `
       <div class="call__answer" data-call-answer data-number-answer aria-live="polite" aria-atomic="true">
         <i class="call__plate"></i>
@@ -329,7 +330,7 @@
         <dl class="num__facts" data-facts hidden></dl>
         <p class="num__note">Sentinel reads only the digits you typed. It cannot see who is behind a number, and a number that looks ordinary can still be a scammer's.</p>
         <p class="num__note" data-report hidden></p>
-        <p class="num__note" data-text-link hidden>Got the message too? <a href="/app/check">Check what it says</a>. The words are sent to Sentinel for that check, after you press Check.</p>
+        <p class="num__note" data-text-link hidden>Got the message too? <a href="${here ? '/text' : '/app/check'}">Check what it says</a>. ${here ? 'That is done in your browser too: nothing is sent.' : 'The words are sent to Sentinel for that check, after you press Check.'}</p>
         <button type="reset" class="btn btn--ghost btn--sm">Start over</button>
       </div>`;
     const out = root.querySelector('[data-call-answer]');
@@ -359,7 +360,7 @@
       after.textContent = r.after;
       // Someone who gave a code, a card or a password needs every step, in order: the recovery guide has them.
       if (did === 'gave') after.append(' ', Object.assign(document.createElement('a'), { href: guide, textContent: 'Open the recovery guide' }), '.');
-      root.querySelector('[data-text-link]').hidden = Boolean(window.SENTINEL_STATIC) || r.kind !== 'number' && r.kind !== 'name' && r.kind !== 'short';
+      root.querySelector('[data-text-link]').hidden = r.kind !== 'number' && r.kind !== 'name' && r.kind !== 'short';
     };
 
     // A number handed over by the app's Check page: taken once, and removed.

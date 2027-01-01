@@ -108,7 +108,15 @@ of Ofcom, the Australian plan of the ACMA, and the plans of New Zealand (MBIE an
 no scam-number list is used. `tests/numbercheck.test.js` fails if the script gains a `fetch`, a beacon or a local-storage
 write. Two tab-storage hand-overs (`sessionStorage`, removed as read): `sentinel:number` from the app's Check page to
 `/number`, and `sentinel:from` from `/number` to the text scan's sender box, only when its link is pressed. A message's
-words reach a server only through the existing text scan (section 4), after the person presses Check.
+words reach a server only through the existing text scan (section 4), after the person presses Check. On the public site
+the link leads to `/text`, which sends nothing.
+
+**Check a text message (`/text`, `web/assets/js/textcheck.js`, public site only).** Sends nothing. The message and its
+sender are judged in the page by the app's own rules (`server/lib/scan/textanswer.js`), built into `assets/js/engine.js`
+by `scripts/build-static.js`. That file fetches its two word lists (`words.txt.gz`, `wellknown.txt.gz`) from the same
+site, the same for everybody, as "Try a link" does. Links in the message are read by address only: not opened, not
+looked up. Nothing is stored. `tests/textpage.test.js` runs the built file and fails if it asks for anything else. Where
+there is a server, `/text` leads to the app's Check page instead.
 
 ## 4. Requests from the hosted service (Sentinel's servers)
 
@@ -128,6 +136,7 @@ On the person's own computer (Windows app, `%APPDATA%\Sentinel`), never sent:
 | What | How long |
 |---|---|
 | Account, settings, scan history, trusted and blocked sites (the app's own server database) | As in the hosted table below; the database never leaves the computer |
+| `settings.damaged.json` and `settings.damaged.2.json`, `defense.damaged.json` and `defense.damaged.2.json`: a settings file or Defense log that could not be read any more, put aside instead of being written over | Until you delete them or remove Sentinel's data |
 | `logs/watch.log`: time, browser, verdict and address of each checked page, without the part after `?` or `#`. Never a private window, never a hovered link | Rolling, emptied past 512 KB |
 | Defense: its log (`defense.json`: name, path, fingerprint, what was found and done; for a startup command or scheduled task that runs out of sight and can fetch from the internet, its name and the site it names, never the command itself), startup programs it found clean (`defense-vetted.json`: path, size and date), and which startup entries it has seen (`defense-entries.json`: scrambled codes only) | The log: the last 200 lines. The others: the last 400 and 2,000 |
 | Ransomware guard: programs you let go on (path, size and date), a program it paused until you answer (path, process number, how many files). Never a file or folder name; the 512 bytes it looks at in a changed file are dropped at once. Never sent | The first until you choose Ask again, the second until you answer |
