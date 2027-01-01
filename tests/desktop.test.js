@@ -329,18 +329,16 @@ test('the app window hands a new window to the browser only for https or its own
   assert.match(handler, /new URL\(url\)\.origin === ORIGIN/);
 });
 
-test('defense: only Sentinel itself is exempt, and what its installer puts beside it; any other program is looked at', async () => {
+test('defense: only Sentinel itself is exempt; any other program is looked at', async () => {
   const box = sandbox();
   try {
     defense._test.setSigner(async () => null);
     const self = path.join(box.dir, 'Programs', 'Sentinel');
-    defense._test.configure({ dataDir: path.join(box.dir, 'data'), quarantineDir: path.join(box.dir, 'data', 'quarantine'), downloads: path.join(box.dir, 'dl'), selfDir: self, enabled: () => true, api: async () => ({ known: false }), onThreat: () => {} });
+    defense._test.configure({ dataDir: path.join(box.dir, 'data'), quarantineDir: path.join(box.dir, 'data', 'quarantine'), downloads: path.join(box.dir, 'dl'), enabled: () => true, api: async () => ({ known: false }), onThreat: () => {} });
     for (const dir of [self, `${self} Helper`, path.join(box.dir, 'data', 'quarantine-x')]) fs.mkdirSync(dir, { recursive: true });
-    const own = path.join(self, 'FreeRobuxGenerator.exe');
-    fs.writeFileSync(own, fakeStealerExe());
-    assert.equal(await defense.inspect(own, 'arrived'), null, 'an update arriving is left alone');
     assert.equal(await defense.inspect(process.execPath, 'startup entry HKCU Run\\Own'), null, 'Sentinel itself is left alone');
     assert.equal(await defense.checkRunning(process.execPath), null);
+    assert.deepEqual([process.execPath, path.join(path.dirname(process.execPath), 'other.exe')].filter(defense.ours), [process.execPath]);
     for (const dir of [self, `${self} Helper`, path.join(box.dir, 'data', 'quarantine-x')]) {
       const next = path.join(dir, 'FreeRobuxGenerator.exe');
       fs.writeFileSync(next, fakeStealerExe());

@@ -55,8 +55,10 @@ function inside(dir, file) {
   const rel = process.platform === 'win32' ? path.relative(dir.toLowerCase(), file.toLowerCase()) : path.relative(dir, file);
   return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
-/** Sentinel itself, and what its installer or an update puts beside it as it arrives. Anything else is looked at as anywhere. */
-const ours = (full, how) => path.relative(process.execPath, full) === '' || (how === 'arrived' && inside(opts.selfDir, full));
+/** Sentinel's own program: the very file it was started from, not whatever has that name. Anything else is looked at as anywhere. */
+const fileId = (p) => { try { const st = fs.statSync(p, { bigint: true }); return `${st.dev}|${st.ino}`; } catch { return null; } };
+const SELF = fileId(process.execPath);
+const ours = (full) => path.relative(process.execPath, full) === '' && SELF !== null && fileId(full) === SELF;
 let watchers = [];
 let persistTimer = null;
 let firstPersistTimer = null;
@@ -312,7 +314,7 @@ async function inspectFile(full, how, run, about) {
   try { stat = fs.lstatSync(full); } catch { return null; }
   if (!stat.isFile() || stat.size === 0) return null;
   // Sentinel itself and its quarantine are never targets.
-  if (inside(opts.quarantineDir, full) || ours(full, how)) return null;
+  if (inside(opts.quarantineDir, full) || ours(full)) return null;
 
   const name = path.basename(full);
   // A file that appears in the Startup folder is a startup entry, whoever put it there (Squirrel apps add shortcuts).
@@ -977,7 +979,7 @@ function suspectStartup(item) {
 }
 
 module.exports = {
-  init, restart, stop, status, inspect, checkRunning, stopAndQuarantine, stopProgram, suspectStartup, note: (entry) => record(entry), restore, act, ledger: () => ledger.slice(0, 50), signedBy: (full) => signer(full),
+  ours, init, restart, stop, status, inspect, checkRunning, stopAndQuarantine, stopProgram, suspectStartup, note: (entry) => record(entry), restore, act, ledger: () => ledger.slice(0, 50), signedBy: (full) => signer(full),
   // For tests: set the options without starting any watcher, and stand in for the signature check.
   _test: {
     // Run key mode changes without reading anything: the first look is held off for good.

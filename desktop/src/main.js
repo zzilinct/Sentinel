@@ -2169,7 +2169,6 @@ async function boot() {
     desktop: app.getPath('desktop'),
     quarantineDir: path.join(app.getPath('userData'), 'quarantine'),
     dataDir: app.getPath('userData'),
-    selfDir: path.dirname(process.execPath),
     enabled: () => store.get('defense', true),
     log: appLog,
     // Run key changes, heard as they happen by the running-browsers helper instead of reg.exe every minute.
@@ -2211,7 +2210,7 @@ async function boot() {
     stop: (item) => defense.stopAndQuarantine(item),
     note: (entry) => defense.note(entry),
     folders: () => [app.getPath('downloads'), app.getPath('desktop'), app.getPath('temp'), ...saveFolders],
-    ownFolders: () => [path.dirname(process.execPath), updater.cacheDir()],
+    ownFiles: () => [process.execPath].filter(defense.ours),
     dataDir: app.getPath('userData'),
     log: appLog,
     onChange: () => push('sentinel:defense', defense.status()),
