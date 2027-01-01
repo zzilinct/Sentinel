@@ -169,7 +169,10 @@ test('the page is followed by the results\' own column, never by the rail beside
     "$(@(Column @($l[7]))[0].x) $(@(Column @()).Count)"
     # Google in run 53088391384, at its top: one result in view and two cards beside the answer; the other results are just below.
     $top = @(@{x=88;w=330}, @{x=707;w=276}, @{x=707;w=276}, @{x=174;w=130})
-    "$(@(Column $top @{ 88 = 407 + 281 + 339; 485 = 68 })[0].x)"
+    "$(@(Column $top @{ 88 = $true; 485 = $true })[0].x)"
+    # A list beside the results that goes on far below: with more results under these, and with these the last.
+    $side = @(@{x=88;w=330}, @{x=88;w=281}, @{x=88;w=262}, @{x=707;w=276})
+    "$(@(Column $side @{ 88 = $true; 707 = $true })[0].x) $(@(Column $side @{ 707 = $true })[0].x)"
     function El($name, $parent, $scrolls) {
       $e = New-Object psobject -Property @{ Name = $name; Parent = $parent; Scrolls = $scrolls; Current = (New-Object psobject -Property @{ BoundingRectangle = (New-Object psobject -Property @{ Height = 500.0 }) }) }
       $e | Add-Member ScriptMethod TryGetCurrentPattern { param($p, $o) $o.Value = $this.GetCurrentPattern($p); return $this.Scrolls -ne $null }
@@ -180,7 +183,7 @@ test('the page is followed by the results\' own column, never by the rail beside
     $page = El 'page' $null $true; $list = El 'list' $page $true; $table = El 'table' $list $false; $row = El 'row' $table $null
     (Scroller $walker.GetParent($row)).Name
     "$(Room $list) [$(Room $table)]"`);
-  assert.deepEqual(out, ['3 at 88', '150 0', '88', 'list', '600 900 []']);
+  assert.deepEqual(out, ['3 at 88', '150 0', '88', '88 88', 'list', '600 900 []']);
 });
 
 test('where the browser names no scroller (Firefox), a list is cut by the box it scrolls in, not by its rows', WINDOWS, () => {
