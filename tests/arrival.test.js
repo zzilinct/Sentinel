@@ -14,7 +14,7 @@ test('inside a subfolder only programs are passed on, not deep, not hidden, and 
   reset();
   assert.equal(nestedAccepted('tools\\setup.exe'), true);
   assert.equal(nestedAccepted('tools/bin/run.bat'), true);
-  for (const n of ["run.bat", "run.cmd", "run.ps1", "run.vbs", "run.js", "run.jse", "run.wsf", "run.hta", "setup.msi", "x.scr", "link.lnk", "lib.dll", "x.reg"]) assert.equal(nestedAccepted("tools/" + n), true, n);
+  for (const n of ["run.bat", "run.cmd", "run.ps1", "run.vbs", "run.js", "run.jse", "run.wsf", "run.hta", "setup.msi", "x.scr", "link.lnk", "link.url", "lib.dll", "x.reg"]) assert.equal(nestedAccepted("tools/" + n), true, n);
   assert.equal(nestedAccepted('tools\\readme.txt'), false);
   assert.equal(nestedAccepted('.cache\\x.exe'), false);
   assert.equal(nestedAccepted('proj\\node_modules\\x\\y.exe'), false);

@@ -23,7 +23,7 @@ const path = require('path');
 const MAX_DEPTH = 4;
 const NESTED_PER_MINUTE = 60;
 const NOISY_PER_MINUTE = 20;
-const PROGRAM = /\.(exe|msi|msix|scr|com|pif|bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta|jar|dll|cpl|lnk|reg)$/i;
+const PROGRAM = /\.(exe|msi|msix|scr|com|pif|bat|cmd|ps1|vbs|vbe|js|jse|wsf|hta|jar|dll|cpl|lnk|url|reg)$/i;
 const NOISY = /\.(dll|js)$/i;
 const SKIPPED = /(^|[\\/])(\.[^\\/]+|node_modules|\$RECYCLE\.BIN)([\\/]|$)/i;
 

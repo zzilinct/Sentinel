@@ -155,6 +155,10 @@ $p = "$env:APPDATA\ChatApp\files\cat pictures.exe"; Variant $p 'roaming'; Bad $p
 Start-Process $p -ArgumentList "$logs\roaming.log", '60'
 [void](Stopped 'from-chat-folder' $p "$logs\roaming.log" 3000); CloseCard
 
+$p = Join-Path (Split-Path $exe) 'tools\helper.exe'; Variant $p 'program'; Bad $p
+Start-Process $p -ArgumentList "$logs\program.log", '60'
+[void](Stopped 'from-program-folder' $p "$logs\program.log" 3000); CloseCard
+
 # Started by another program, which is fine and stays.
 $ok = "$env:APPDATA\Launcher\launcher.exe"; Variant $ok 'launcher'
 $p = Join-Path $work 'child\payload.exe'; Variant $p 'child'; Bad $p

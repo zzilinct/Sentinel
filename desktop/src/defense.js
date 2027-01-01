@@ -55,8 +55,10 @@ function inside(dir, file) {
   const rel = process.platform === 'win32' ? path.relative(dir.toLowerCase(), file.toLowerCase()) : path.relative(dir, file);
   return Boolean(rel) && !rel.startsWith('..') && !path.isAbsolute(rel);
 }
-/** Sentinel itself, and what its installer or an update puts beside it as it arrives. Anything else is looked at as anywhere. */
-const ours = (full, how) => path.relative(process.execPath, full) === '' || (how === 'arrived' && inside(opts.selfDir, full));
+/** Sentinel's own program: the very file it was started from, not whatever has that name. Anything else is looked at as anywhere. */
+const fileId = (p) => { try { const st = fs.statSync(p, { bigint: true }); return `${st.dev}|${st.ino}`; } catch { return null; } };
+const SELF = fileId(process.execPath);
+const ours = (full) => path.relative(process.execPath, full) === '' && SELF !== null && fileId(full) === SELF;
 let watchers = [];
 let persistTimer = null;
 let firstPersistTimer = null;
@@ -77,6 +79,7 @@ let cleanCount = 0;              // files scanned and found clean since start
 // and the person who set it up. Sentinel never changes it on its own, whatever it found: it says what it found and
 // the person chooses (act). Only a choice the person made sets `chosen` on a response.
 const LEFT_ALONE = { did: 'left as it was', detail: 'Sentinel never changes what starts with Windows on its own. Quarantine it from Sentinel if you do not recognise it.' };
+const NOT_MOVED = { did: 'left as it was', detail: 'Warning signs, no proof; nothing was changed. Quarantine it from Sentinel if you do not recognise it.' };
 
 function run(cmd, args, timeout = 15000) {
   return new Promise((resolve) => execFile(cmd, args, { timeout, windowsHide: true, maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => resolve(err ? '' : String(stdout))));
@@ -312,7 +315,7 @@ async function inspectFile(full, how, run, about) {
   try { stat = fs.lstatSync(full); } catch { return null; }
   if (!stat.isFile() || stat.size === 0) return null;
   // Sentinel itself and its quarantine are never targets.
-  if (inside(opts.quarantineDir, full) || ours(full, how)) return null;
+  if (inside(opts.quarantineDir, full) || ours(full)) return null;
 
   const name = path.basename(full);
   // A file that appears in the Startup folder is a startup entry, whoever put it there (Squirrel apps add shortcuts).
@@ -344,7 +347,8 @@ async function inspectFile(full, how, run, about) {
     if (err && (err.code === 'EBUSY' || err.code === 'EPERM' || err.code === 'EACCES')) return null;   // still being written, or not ours to read
     throw err;
   }
-  if (run !== generation || vouched(sha256)) return null;
+  if (run !== generation) return null;
+  if (vouched(sha256)) { if (unchanged(full, stat)) rememberVetted(full, theirKey(full)); return null; }
   const key = fileKey(stat, sha256);
   const prior = seen.get(full);
   if (prior?.key === key && (prior.restored || (how !== 'exposure check' && prior.until > Date.now()))) return null;
@@ -403,8 +407,9 @@ async function inspectFile(full, how, run, about) {
   const publisher = worst.listOnly && PROGRAM.test(name) && !startupEntry ? await signer(full) : null;
   if (run !== generation || !unchanged(full, stat)) return stale();
   if (publisher) item.signedBy = publisher;
-  if (publisher || startupEntry || (!PROGRAM.test(name) && !evidence)) {
-    const actions = [publisher ? { did: 'left as it was', detail: `Signed by ${publisher}, and only a list names it. Quarantine it from Sentinel if you did not expect it.` } : LEFT_ALONE];
+  // A link to a program is not the program: offices put such shortcuts on people's desktops, so it is told, not moved.
+  if (publisher || startupEntry || ((!PROGRAM.test(name) || /\.url$/i.test(name)) && !evidence)) {
+    const actions = [publisher ? { did: 'left as it was', detail: `Signed by ${publisher}, and only a list names it. Quarantine it from Sentinel if you did not expect it.` } : startupEntry ? LEFT_ALONE : NOT_MOVED];
     // A doubt about what a scheduled task runs is only written down (`quiet`): updaters and hardware tools live there.
     // An entry that was already there before Sentinel looked is no news: a doubt about it goes in the log, and all such
     // doubts of one look are told together, once (checkPersistence). Proof is told at once, whenever it is found.
@@ -771,13 +776,15 @@ function vettedKey(exe) {
   try { return `v2|${Math.floor(Date.now() / 86400000)}|${exe.toLowerCase()}|${fileKey(fs.lstatSync(exe), '')}`; }
   catch { return null; }
 }
-function isVetted(exe) {
+// One the person put back: theirs for as long as the file is the same, so without the day.
+function theirKey(exe) {
+  try { return `theirs|${exe.toLowerCase()}|${fileKey(fs.lstatSync(exe), '')}`; } catch { return null; }
+}
+function isVetted(exe, key = vettedKey(exe)) {
   if (!vetted) { try { vetted = new Set(JSON.parse(fs.readFileSync(vettedPath(), 'utf8'))); } catch { vetted = new Set(); } }
-  const key = vettedKey(exe);
   return Boolean(key) && vetted.has(key);
 }
-function rememberVetted(exe) {
-  const key = vettedKey(exe);
+function rememberVetted(exe, key = vettedKey(exe)) {
   if (!key || !vetted || vetted.has(key)) return;
   vetted.add(key);
   if (vetted.size > 400) vetted = new Set([...vetted].slice(-300));
@@ -884,7 +891,7 @@ async function checkEntry(l, exe, primed, already) {
   const key = `${l.where}|${l.cmd}|${exe}`;
   const version = vettedKey(exe);
   const known = knownEntries.get(key);
-  if (!version || (known && known.version === version && Date.now() < known.until) || isVetted(exe)) return null;
+  if (!version || (known && known.version === version && Date.now() < known.until) || isVetted(exe) || isVetted(exe, theirKey(exe))) return null;
   if (primed) log(`startup entry ${l.where}, looked at`);
   const item = await inspect(exe, `startup entry ${l.where}`, l.task ? { already: true, quiet: true } : { already }).catch(() => null);
   // Looked at, fully or in part: not again until this entry or its file changes (version), or, if only part of it
@@ -977,7 +984,7 @@ function suspectStartup(item) {
 }
 
 module.exports = {
-  init, restart, stop, status, inspect, checkRunning, stopAndQuarantine, stopProgram, suspectStartup, note: (entry) => record(entry), restore, act, ledger: () => ledger.slice(0, 50), signedBy: (full) => signer(full),
+  ours, init, restart, stop, status, inspect, checkRunning, stopAndQuarantine, stopProgram, suspectStartup, note: (entry) => record(entry), restore, act, ledger: () => ledger.slice(0, 50), signedBy: (full) => signer(full),
   // For tests: set the options without starting any watcher, and stand in for the signature check.
   _test: {
     // Run key mode changes without reading anything: the first look is held off for good.

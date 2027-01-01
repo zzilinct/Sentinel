@@ -6,15 +6,17 @@
  *    a way out: Sentinel asks Windows to close that browser window (see watch.js, the reader's "close").
  * 2. The "agent" on the phone has the person install a remote-control program and connects. A remote-control
  *    program that starts soon after a flagged page, or soon after it was downloaded, gets a plain question. So does a
- *    new connection in one that is always running (installed with its service): see `session` and `trace` below.
+ *    new connection in one that is always running (installed with its service): see `session` and `trace` below, and
+ *    `counts` for the programs that have neither.
  *
  * What it looks at: process names (the running-browsers helper's list in browsers.js, so no new polling), the
- * file names download protection already lists, and, while AnyDesk runs, the time its connection log last changed.
+ * file names download protection already lists, while AnyDesk runs, the time its connection log last changed, and, while
+ * there is a reason to ask about one of the others, how many of its programs run and how many connections they hold.
  * It reads no screen, window, page or file's contents, and it never stops a program by itself: only the person's
  * "End the connection" does that.
  *
- * What it cannot see: a connection in an always-running RustDesk, UltraViewer, Supremo or AeroAdmin, which start no
- * process of their own for one and keep no log Sentinel knows. Those are noticed only when the program starts.
+ * What it cannot see: a connection that adds neither a program nor a lasting TCP connection (one over UDP alone), one
+ * made before the reason to ask, and one in a work computer's agent (`agent`) that starts no further program.
  */
 const { PROGRAM } = require('./arrival');
 const { MONEY_DOMAINS } = require('../shared/brands');
@@ -109,9 +111,36 @@ function namesFromTasklist(out) {
 }
 
 /**
+ * How busy each tool without a `session` or `trace` is, from `tasklist /FO CSV /NH` and `netstat -ano`: { id: { programs,
+ * links } }. RustDesk starts one more program of its own for a connection (src/server/connection.rs, start_ipc), and so
+ * should HopToDesk, which is made from it; others can hold one more TCP connection. Only the numbers are kept. netstat's
+ * words are in Windows' own language and not read: a connection is a TCP line to an address that is not this computer's.
+ */
+function counts(tasks, connections) {
+  const idOf = {};
+  const out = {};
+  for (const [, name, pid] of String(tasks || '').matchAll(/^"([^"]+)","(\d+)"/gm)) {
+    const tool = TOOLS.find((t) => !t.session && !t.trace && t.processes.includes(name.toLowerCase().replace(/\.exe$/, '')));
+    if (!tool) continue;
+    idOf[pid] = tool;
+    (out[tool.id] = out[tool.id] || { programs: 0, links: 0 }).programs++;
+  }
+  for (const [, to, pid] of String(connections || '').matchAll(/^\s*TCP\s+\S+\s+(\S+)\s.*?(\d+)\s*$/gm)) {
+    const tool = idOf[pid];
+    // Agents connect all day for their own errands.
+    if (tool && !tool.agent && !/^(0\.0\.0\.0|\[::\]|127\.[\d.]+|\[::1\]):/.test(to)) out[tool.id].links++;
+  }
+  return out;
+}
+// How many looks in a row (main.js, every 15 seconds) a number has to stay above what it was before: a further program is
+// there for the whole connection; a further TCP connection also comes with a check for updates, which is over sooner.
+const STAYS = { programs: 2, links: 6 };
+const LOOKS_KEPT = 8;
+
+/**
  * One per app. `update` is given the process names each time the helper reports, and `traces` (tool id -> the time
- * its connection log last changed, 0 when there is none); it answers with the tools that have just started, or that
- * were already running and have just been connected to (`session`), and deserve a question. The first report is only
+ * its connection log last changed, 0 when there is none) and, now and then, `busy` (`counts`); it answers with the tools
+ * that have just started, or that were already running and have just been connected to (`session`), and deserve a question. The first report is only
  * a starting point: a program that was already running when Sentinel started is someone's own setup, not a new
  * connection.
  */
@@ -120,14 +149,37 @@ function create() {
   let prevNames = new Set();
   let traced = {};
   let flaggedAt = 0;
+  let usual = {};                 // tool id -> what the last looks counted, and for how long it has been more
   const askedAbout = new Set();   // tools that gave a reason to ask since Sentinel started
+  /** Does this tool hold more than it did, for long enough? The first look only learns. */
+  function more(id, now) {
+    const u = usual[id] = usual[id] || { starting: 1, programs: { was: [], up: 0 }, links: { was: [], up: 0 } };
+    const starting = u.starting > 0 && u.starting--;
+    let said = false;
+    for (const what of Object.keys(STAYS)) {
+      const c = u[what];
+      c.up = !starting && now[what] > Math.max(...c.was) ? c.up + 1 : 0;
+      if (c.up >= STAYS[what]) { said = true; c.was = []; c.up = 0; }   // the same connection is said once
+      if (!c.up) c.was = [...c.was, now[what]].slice(-LOOKS_KEPT);
+    }
+    return said;
+  }
   return {
     flaggedPage(at = Date.now()) { flaggedAt = at; },
-    update(names, { downloads = [], trusted = [], traces = {}, now = Date.now() } = {}) {
+    /** Is it worth counting now? Only while a tool that is running could get a question; what was counted before is then old. */
+    wantsCounts({ downloads = [], trusted = [], now = Date.now() } = {}) {
+      const wanted = Boolean(prev) && [...prev].some((id) => !trusted.includes(id) && !byId[id].session && !byId[id].trace && reasonFor(byId[id], { flaggedAt, downloads, now, session: true }));
+      if (!wanted) usual = {};
+      return wanted;
+    },
+    update(names, { downloads = [], trusted = [], traces = {}, busy = {}, now = Date.now() } = {}) {
       const set = new Set(names || []);
       const running = toolsRunning(set);
       const fresh = prev ? [...running].filter((id) => !prev.has(id)) : [];
-      const connected = prev ? [...running].filter((id) => prev.has(id) && (
+      // One that has just started is still opening its own programs and connections: a minute to settle.
+      for (const id of fresh) usual[id] = { starting: 4, programs: { was: [], up: 0 }, links: { was: [], up: 0 } };
+      const risen = new Set(Object.keys(busy).filter((id) => running.has(id) && more(id, busy[id])));
+      const connected = prev ? [...running].filter((id) => prev.has(id) && (risen.has(id) ||
         (byId[id].session || []).some((p) => set.has(p) && !prevNames.has(p)) ||
         (id in traces && id in traced && traces[id] > traced[id]))) : [];
       prev = running;
@@ -143,4 +195,4 @@ function create() {
   };
 }
 
-module.exports = { TOOLS, PROCESS_NAMES, byId, create, moneySite, reasonFor, toolsRunning, adminStopScript, namesFromTasklist, PAGE_WINDOW_MS, DOWNLOAD_WINDOW_MS };
+module.exports = { TOOLS, PROCESS_NAMES, byId, create, moneySite, reasonFor, toolsRunning, counts, adminStopScript, namesFromTasklist, PAGE_WINDOW_MS, DOWNLOAD_WINDOW_MS };

@@ -25,7 +25,7 @@ function guard(check) {
   runguard.init({
     enabled: () => true, listen: (h) => { g.say = h || g.say; }, tell: (l) => { g.told.push(l); return true; },
     check: async (file, by) => check(file, by), stop: async (i) => { g.stopped.push(i); return i; },
-    againMs: 30, note: (e) => { g.notes.push(e); return `id${g.notes.length}`; }, folders: () => ['C:\\Users\\x\\Downloads'], ownFolders: () => ['C:\\Sentinel'],
+    againMs: 30, note: (e) => { g.notes.push(e); return `id${g.notes.length}`; }, folders: () => ['C:\\Users\\x\\Downloads'], ownFiles: () => ['C:\\Sentinel\\Sentinel.exe'],
     dataDir: dir, onAsk: (q) => g.asks.push(q)
   });
   g.say('on|1');
@@ -33,6 +33,18 @@ function guard(check) {
   g.done = () => { runguard.stop(); fs.rmSync(dir, { recursive: true, force: true }); };
   return g;
 }
+
+test('run guard: the helper is told which file is Sentinel\'s own, never a folder', windows, () => {
+  const g = guard(() => null);
+  g.say('ready');
+  const own = Buffer.from(g.told.find((l) => l.startsWith('guard start ')).split(' ')[3], 'base64').toString();
+  assert.equal(own, 'C:\\Sentinel\\Sentinel.exe');
+  g.done();
+  assert.match(fs.readFileSync(path.join(__dirname, '../desktop/src/main.js'), 'utf8'), /ownFiles: \(\) => \[process\.execPath\]\.filter\(defense\.ours\)/);
+  const cs = fs.readFileSync(path.join(__dirname, '../desktop/src/runguard.cs'), 'utf8');
+  assert.match(cs, /own\.TryGetValue\(path, out mine\) && mine == Key\(path\)/, 'and the file is still the one it was');
+  assert.doesNotMatch(cs, /Under\([^)]*, own\)/);
+});
 
 test('run guard: a clean program is let go, and is not checked again while it is unchanged', windows, async () => {
   let checks = 0;

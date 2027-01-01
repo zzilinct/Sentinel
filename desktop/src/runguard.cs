@@ -45,7 +45,8 @@ public static class Guard {
   static readonly Dictionary<int, P> live = new Dictionary<int, P>();
   static readonly Dictionary<string, bool> known = new Dictionary<string, bool>();      // what|key -> checked today
   static HashSet<long> seen = new HashSet<long>();
-  static string[] hot = new string[0], own = new string[0], system = new string[0];
+  static string[] hot = new string[0], system = new string[0];
+  static Dictionary<string, string> own = new Dictionary<string, string>();   // Sentinel's own program -> its key at the start
   static string windows = "", windowsTemp = "";
   static HashSet<string> drives;
   static int holdMs = 3000, run = 0;
@@ -67,6 +68,11 @@ public static class Guard {
     foreach (string s in U(b).Split('\n')) if (s.Trim().Length > 2) l.Add(Long(s.Trim()).TrimEnd('\\') + "\\");
     return l.ToArray();
   }
+  static Dictionary<string, string> Files(string b) {
+    Dictionary<string, string> l = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+    foreach (string s in U(b).Split('\n')) if (s.Trim().Length > 2) { string f = Long(s.Trim()), k = Key(f); if (k != "0") l[f] = k; }
+    return l;
+  }
   static bool Under(string path, string[] dirs) { foreach (string d in dirs) if (path.StartsWith(d, StringComparison.OrdinalIgnoreCase)) return true; return false; }
 
   // What the app asks for. Called on the helper's own loop.
@@ -75,7 +81,7 @@ public static class Guard {
     try {
       if (a[0] == "start") {
         lock (gate) {
-          hot = Folders(a[1]); own = Folders(a[2]); holdMs = int.Parse(a[3]);
+          hot = Folders(a[1]); own = Files(a[2]); holdMs = int.Parse(a[3]);
           windows = Environment.GetFolderPath(Environment.SpecialFolder.Windows).TrimEnd('\\') + "\\"; windowsTemp = windows + "Temp\\";
           List<string> s = new List<string>(); s.Add(windows);
           foreach (string v in new string[] { "ProgramFiles", "ProgramFiles(x86)", "ProgramW6432" }) { string d = Environment.GetEnvironmentVariable(v); if (!string.IsNullOrEmpty(d)) s.Add(d.TrimEnd('\\') + "\\"); }
@@ -167,7 +173,7 @@ public static class Guard {
     StringBuilder sb = new StringBuilder(2048); int n = 2048;
     if (!QueryFullProcessImageNameW(h, 0, sb, ref n)) return;
     string path = Long(sb.ToString());
-    if (Under(path, own)) return;
+    string mine; if (own.TryGetValue(path, out mine) && mine == Key(path)) return;
     P p = new P(); p.pid = pid; p.start = start; p.path = path;
     lock (gate) { P up; if (live.TryGetValue(ppid, out up) && up.start <= start) p.parent = up; }
     bool sys = Under(path, system) && !path.StartsWith(windowsTemp, StringComparison.OrdinalIgnoreCase);
@@ -178,7 +184,7 @@ public static class Guard {
       if (Hosts.Contains(Path.GetFileName(path))) {
         foreach (Match m in Given.Matches(CommandLine(h))) {
           string f = Long(m.Groups[1].Value + m.Groups[2].Value + m.Groups[3].Value);   // one of the three
-          if (!Under(f, system) && !Under(f, own) && File.Exists(f) && Hot(f)) { what = f; break; }
+          if (!Under(f, system) && File.Exists(f) && Hot(f)) { what = f; break; }
         }
       }
       // Windows' and installed programs are not followed, unless something worth a look started them.

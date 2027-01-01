@@ -61,6 +61,48 @@ test('a program that starts soon after it was downloaded gets a question, and a 
   assert.deepEqual(mine.running([]).map((t) => t.id), ['anydesk']);
 });
 
+test('a connection in a program with no sign of its own: one more program, or one more connection that stays', () => {
+  const now = Date.now();
+  const names = ['rustdesk', 'ultraviewer_desktop'];
+  const tasks = (rust) => [...Array(rust).keys()].map((i) => `"RustDesk.exe","${10 + i}","Services","0","9,000 K"`).concat('"UltraViewer_Desktop.exe","20","Console","1","9,000 K"', '"chrome.exe","30","Console","1","9,000 K"').join('\r\n');
+  // netstat's words are in Windows' own language.
+  const net = (links) => ['  TCP    0.0.0.0:80     0.0.0.0:0     ABHÖREN     20', '  TCP    127.0.0.1:81   127.0.0.1:82  HERGESTELLT 20', '  TCP    [::]:80        [::]:0        ABHÖREN     20', '  UDP    0.0.0.0:83     *:*                       20', '  TCP    192.0.2.1:84   192.0.2.9:443 HERGESTELLT 30',
+    ...[...Array(links).keys()].map((i) => `  TCP    192.0.2.1:${90 + i}   198.51.100.7:443 HERGESTELLT 20`)].join('\r\n');
+  const busy = (rust, links) => rg.counts(tasks(rust), net(links));
+  assert.deepEqual(busy(2, 1), { rustdesk: { programs: 2, links: 0 }, ultraviewer: { programs: 1, links: 1 } });
+  const start = () => { const g = rg.create(); g.update(names); g.flaggedPage(now); return (rust, links, o) => g.update(names, { now, busy: busy(rust, links), ...o }).map((a) => [a.tool.id, a.session, a.reason]); };
+
+  let look = start();
+  for (let i = 0; i < 40; i++) assert.deepEqual(look(2, 1), [], 'running in the background is not a connection');
+  for (let i = 0; i < 40; i++) assert.deepEqual(look(i % 4 ? 2 : 1, i % 6 ? 2 : 1), [], 'a program that restarts, or a short errand, is not one either');
+  look = start();
+  look(2, 1);
+  assert.deepEqual(look(3, 1), [], 'one look is not enough');
+  assert.deepEqual(look(3, 1), [['rustdesk', true, 'page']]);
+  for (let i = 0; i < 10; i++) assert.deepEqual(look(3, 1), [], 'asked about once');
+  look = start();
+  look(2, 1);
+  for (let i = 0; i < 5; i++) assert.deepEqual(look(2, 2), []);
+  assert.deepEqual(look(2, 2), [['ultraviewer', true, 'page']]);
+  look = start();
+  look(2, 1); look(3, 1);
+  assert.deepEqual(look(3, 1, { trusted: ['rustdesk'] }), [], 'never for a trusted program');
+
+  const g = rg.create();
+  g.update(names);
+  assert.equal(g.wantsCounts({ now }), false, 'nothing is counted without a reason to ask');
+  g.flaggedPage(now);
+  assert.equal(g.wantsCounts({ now }), true);
+  assert.equal(g.wantsCounts({ now, trusted: ['rustdesk', 'ultraviewer'] }), false);
+  const other = rg.create();
+  other.update(['anydesk', 'teamviewer']); other.flaggedPage(now);
+  assert.equal(other.wantsCounts({ now }), false, 'nor for programs with a sign of their own');
+  // One that has just started opens its own programs first.
+  const young = rg.create();
+  young.update([]); young.flaggedPage(now); young.update(['rustdesk'], { now });
+  for (const n of [1, 2, 3, 3, 3, 3]) assert.deepEqual(young.update(['rustdesk'], { now, busy: rg.counts(tasks(n), '') }), []);
+});
+
 test('banks and payment services are recognised by their own domains', () => {
   for (const u of ['https://www.paypal.com/signin', 'https://secure.chase.com/web/auth', 'https://www.onlinebanking.usbank.com/', 'https://www.monzo.com/']) {
     assert.equal(rg.moneySite(u), true, u);

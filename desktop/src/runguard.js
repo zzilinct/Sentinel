@@ -8,7 +8,7 @@
  *            Each new program is noticed within about 50 ms. The other ways were measured in CI (the run-guard job,
  *            scripts/desktop-runguard-e2e.ps1): Windows' own start events and event tracing need an administrator,
  *            and a WMI query makes Windows walk every process once a second.
- *   sort     Windows, Program Files and Sentinel: nothing to do. Signed by a publisher Windows can vouch for: only its
+ *   sort     Windows, Program Files and Sentinel's own program: nothing to do. Signed by a publisher Windows can vouch for: only its
  *            fingerprint is compared with the list. Seen before and unchanged: nothing. The rest is checked at once.
  *   hold     An unsigned program run for the first time from where downloads, sticks and archives are opened waits
  *            while it is checked, HOLD_MS at most. Windows lets it go by itself if Sentinel ends (Windows 11; on
@@ -54,7 +54,7 @@ function setState(active, reason, holds = false) { state = { active, reason, hol
 
 /**
  * options: { enabled(), listen(handler), tell(line), check(file, publisher), stop(item), note(entry), folders(),
- * ownFolders(), dataDir, onAsk(question), onChange(), log(text), holdMs }. onAsk gets { item, answer(stop) } and calls
+ * ownFiles(), dataDir, onAsk(question), onChange(), log(text), holdMs }. onAsk gets { item, answer(stop) } and calls
  * answer(true) to stop the program, answer(false) to let it run.
  */
 function init(options) { opts = options; restart(); }
@@ -113,7 +113,7 @@ function begin() {
   const lines = [...known()].filter(([, day]) => day === today()).map(([k]) => `1 ${k}`);
   const older = [...known()].filter(([, day]) => day !== today()).map(([k]) => `0 ${k}`);
   if (lines.length + older.length) opts.tell(`guard known ${b64([...lines, ...older].join('\n'))}`);
-  opts.tell(`guard start ${b64(opts.folders().filter(Boolean).join('\n'))} ${b64(opts.ownFolders().filter(Boolean).join('\n'))} ${opts.holdMs === undefined ? HOLD_MS : opts.holdMs}`);
+  opts.tell(`guard start ${b64(opts.folders().filter(Boolean).join('\n'))} ${b64(opts.ownFiles().join('\n'))} ${opts.holdMs === undefined ? HOLD_MS : opts.holdMs}`);
 }
 
 async function lookAtOld() {

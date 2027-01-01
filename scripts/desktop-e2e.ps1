@@ -614,6 +614,28 @@ Check 'session-trace' $ok 'AnyDesk (a stand-in) kept running and its connection 
 [void](Press 'Not now')
 if ($ad) { Stop-Process -Id $ad.Id -Force -ErrorAction SilentlyContinue }
 
+# The others have no sign of their own: one more program of theirs, or one more connection that stays. Both stand-ins run
+# quietly for a while first, which must not be asked about. Their names were downloaded just now: a reason to ask.
+function Said($what) { return ([regex]::Matches((AppLog), "tech-support scam shield: $what")).Count }
+Copy-Item $ping (Join-Path $dl 'RustDesk.exe'); Copy-Item $ping (Join-Path $dl 'UltraViewer_Desktop.exe')
+[void](Until 90 { (AppLog) -match 'download scanned: RustDesk\.exe' -and (AppLog) -match 'download scanned: UltraViewer_Desktop\.exe' })
+$holder = Join-Path $standin 'UltraViewer_Desktop.exe'; Copy-Item (Get-Command node).Source $holder
+$js = Join-Path $standin 'hold.js'
+"const fs = require('fs'), net = require('net'); let s; setInterval(() => { if (!s && fs.existsSync(__dirname + '/go')) s = net.connect(443, 'github.com').on('error', () => {}).on('close', () => { s = null; }).setKeepAlive(true, 5000); }, 500);" | Set-Content $js -Encoding ascii
+$rd = @(Start-Process (Join-Path $dl 'RustDesk.exe') -ArgumentList '-n', '900', '127.0.0.1' -WindowStyle Hidden -PassThru)
+[void](Until 60 { (Said 'RustDesk started') -ge 1 })
+$uv = Start-Process $holder -ArgumentList "`"$js`"" -WindowStyle Hidden -PassThru
+[void](Until 60 { (Said 'UltraViewer started') -ge 1 })
+Start-Sleep 90
+Check 'session-quiet' ((Said 'RustDesk started') -ge 1 -and (Said 'UltraViewer started') -ge 1 -and (Said 'someone connected to (RustDesk|UltraViewer)') -eq 0) 'RustDesk and UltraViewer (stand-ins) only ran in the background: not asked about'
+[void](Press 'Not now')
+$rd += Start-Process (Join-Path $dl 'RustDesk.exe') -ArgumentList '-n', '900', '127.0.0.1' -WindowStyle Hidden -PassThru
+Set-Content (Join-Path $standin 'go') '1'
+Check 'session-program' (Until 75 { (Said 'someone connected to RustDesk') -ge 1 }) 'one more RustDesk program for a connection: the shield asks'
+Check 'session-connection' (Until 150 { (Said 'someone connected to UltraViewer') -ge 1 }) 'one more UltraViewer connection that stays: the shield asks'
+[void](Press 'Not now')
+foreach ($p in @($rd) + $uv) { if ($p) { Stop-Process -Id $p.Id -Force -ErrorAction SilentlyContinue } }
+
 # 5b. A page shaped like a fake virus alert, full screen in Edge, on an address that reads like one.
 Add-Content "$env:WINDIR\System32\drivers\etc\hosts" "`r`n127.0.0.1 defender-virusalert-helpline.test"
 Say "Edge in front: $(FreshEdge 'http://defender-virusalert-helpline.test:47910/alert.html')"

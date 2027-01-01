@@ -229,3 +229,44 @@ test('a Windows script that saves something from the web and starts it is marked
   assert.equal(badge('d.vbs', `Set h = ${ask}\nSet s = ${save}\nw.Run f`), 'orange');
   assert.equal(badge('d.vbs', `Set h = ${ask}\nSet s = ${save}`), null, 'a download that starts nothing');
 });
+
+test('an internet shortcut: web addresses and this computer are silent, a program on another computer is told', () => {
+  const look = (to, { bytes, name = 'Open.url' } = {}) => {
+    const text = `[InternetShortcut]\r\nURL=${to}\r\nIconIndex=0\r\n`;
+    const r = scanFile(bytes ? bytes(text) : Buffer.from(text), name, { lookupHash: () => null });
+    return [summarize(r, null).badge, r.checks.find((c) => c.id === 'F13').status];
+  };
+  const up = (...p) => ['file:', '', ...p].join('/');
+  const back = (...p) => ['', '', ...p].join('\\');
+  for (const to of ['https://example.com/', 'https://example.com/setup.exe', 'steam://rungameid/10', 'mailto:a@example.com', up('', 'C:', 'Tools', 'calc.exe'), up('localhost', 'C:', 'calc.exe'),
+    up('files.example.com', 'holiday'), up('files.example.com', 'holiday', 'list.txt')]) assert.deepEqual(look(to), [null, 'pass'], to);
+  for (const to of [up('files.example.com', 'a', 'tool.exe'), up('', '', 'files.example.com', 'a', 'tool.exe'), back('files.example.com', 'a', 'tool.exe'), back('files.example.com@80', 'a', 'tool.js'),
+    up('203.0.113.7', 'a', 'my%20tool%2Eexe'), up('files.example.com', 'a', 'b#c.exe'), up('files.example.com', 'a', 'tool.exe?x'), back('?', 'UNC', 'files.example.com', 'a', 'tool.exe')]) assert.deepEqual(look(to), ['orange', 'fail'], to);
+  assert.deepEqual(look(up('files.example.com', 'a', 'tool.exe'), { bytes: (t) => Buffer.from(`\ufeff${t}`, 'utf16le') }), ['orange', 'fail'], 'saved as UTF-16');
+  // An office's own shortcut to a program on its file server: a word in the log, no more.
+  for (const to of [up('fileserver', 'apps', 'planner.exe'), back('192.168.1.20', 'apps', 'planner.exe'), up('nas.local', 'apps', 'planner.exe')]) assert.deepEqual(look(to), ['yellow', 'warn'], to);
+  assert.deepEqual(look(up('files.example.com', 'a', 'tool.exe'), { name: 'notes.txt' }), [null, 'skip'], 'only a shortcut is opened as one');
+});
+
+test('speaking of keystrokes is not recording them', () => {
+  const f07 = (...words) => analyze(Buffer.from(['MZ inert', j('GetAsync', 'KeyState'), ...words].join('\0'), 'latin1')).checks.find((c) => c.id === 'F07');
+  assert.equal(f07('Press the keystroke for this menu').status, 'pass');
+  assert.equal(f07(j('Protects you from key', 'loggers')).status, 'pass');
+  assert.equal(f07(j('key', 'log'), '[BACKSPACE]').status, 'fail');
+});
+
+test('the measurement on real files fails when a check crashes, and only then', (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-measure-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const files = path.join(dir, 'files'); fs.mkdirSync(files);
+  fs.writeFileSync(path.join(files, 'tool.js'), 'let a = 1;');
+  const broken = path.join(dir, 'broken.js');
+  fs.writeFileSync(broken, "const c = require('crypto'); c.createHash = () => { throw new ReferenceError('broken on purpose'); };");
+  const run = (...extra) => require('node:child_process').spawnSync(process.execPath, [...extra, path.join(__dirname, '../scripts/evaluate-files.js'), files], { encoding: 'utf8' });
+  const good = run();
+  assert.equal(good.status, 0, good.stderr);
+  assert.match(good.stdout, /Left alone: 1\/1/);
+  const bad = run('-r', broken);
+  assert.equal(bad.status, 1);
+  assert.match(bad.stdout, /errors 1[\s\S]*broken on purpose/);
+});
