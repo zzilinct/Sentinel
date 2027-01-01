@@ -193,9 +193,9 @@ const DNS_UNKNOWN = { unavailable: true, resolves: true, addresses: [], privateA
 
 /* ------------------------------------------------------------ page fetch */
 
-async function fetchPage(url) {
+async function fetchPage(url, signal) {
   try {
-    const res = await safeFetch(url);
+    const res = await safeFetch(url, { signal });
     const type = String(res.headers['content-type'] || '').toLowerCase();
     const disposition = String(res.headers['content-disposition'] || '');
     const isHtml = type.includes('html') || (!type && /^\s*</.test(res.body.subarray(0, 200).toString('utf8')));
@@ -235,8 +235,8 @@ function pickHeaders(h) {
  * @param {object} p parsed URL
  * @returns {Promise<object>} research facts (download buffers are never cached)
  */
-/** Resolve with `fallback` if `promise` has not settled within `ms`. */
-const within = (promise, ms, fallback) => (ms ? Promise.race([promise, new Promise((r) => setTimeout(() => r(fallback), ms).unref())]) : promise);
+/** Resolve with `fallback` if `promise` has not settled within `ms`, and then tell `late` (an AbortController) to end the work. */
+const within = (promise, ms, fallback, late = null) => (ms ? Promise.race([promise, new Promise((r) => setTimeout(() => { r(fallback); if (late) late.abort(); }, ms).unref())]) : promise);
 
 /**
  * `lite`     registration and DNS only: the site itself is never contacted.
@@ -262,11 +262,12 @@ async function research(p, { lite = false, budgetMs = 0, onAnswer = () => {} } =
   const job = (async () => {
     let answered = 0;
     const lookups = lite ? 2 : 3;
+    const late = new AbortController();
     const answer = (lookup) => lookup.finally(() => onAnswer(++answered, lookups));
     const [registration, dnsInfo, http] = await Promise.all([
       answer(p.isIp ? Promise.resolve({ available: false, reason: 'ip_address' }) : within(rdap(p.registrable), budgetMs, { available: false, reason: 'not answered in time' })),
       answer(p.isIp ? Promise.resolve({ resolves: true, addresses: [p.host], privateAddress: !isPublicAddress(p.host.replace(/^\[|\]$/g, '')), mx: false, nameservers: [] }) : within(dnsFacts(p.host, p.registrable), budgetMs, { ...DNS_UNKNOWN })),
-      lite ? Promise.resolve({ ok: false, error: 'the page is not opened during live scanning on this computer', chain: [], tls: null, disposition: '', contentType: '' }) : answer(within(fetchPage(requestUrl.href), budgetMs, { ok: false, error: 'not answered in time', chain: [], tls: null, disposition: '', contentType: '' }))
+      lite ? Promise.resolve({ ok: false, error: 'the page is not opened during live scanning on this computer', chain: [], tls: null, disposition: '', contentType: '' }) : answer(within(fetchPage(requestUrl.href, late.signal), budgetMs, { ok: false, error: 'not answered in time', chain: [], tls: null, disposition: '', contentType: '' }, late))
     ]);
 
     const facts = { performed: true, lite, checkedAt: now(), registration, dns: dnsInfo, http };

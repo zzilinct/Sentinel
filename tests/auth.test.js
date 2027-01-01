@@ -301,8 +301,21 @@ test('the desktop device account is off by default and can never touch a person\
     assert.equal((await login(client(app.base), email)).status, 200);
     // It has no password, so nobody can sign in as it.
     assert.equal((await client(app.base).post('/api/v1/auth/login', { email: 'this-computer@sentinel.local', password: PASSWORD })).status, 401);
+    // The app's own server has a key only the app knows: without it, no token.
+    config.deviceKey = 'key-of-this-start';
+    assert.equal((await c.post('/api/v1/auth/device', {})).status, 403);
+    assert.equal((await c.post('/api/v1/auth/device', {}, { headers: { 'X-Sentinel-Device': 'another' } })).status, 403);
+    assert.equal((await c.post('/api/v1/auth/device', {}, { headers: { 'X-Sentinel-Device': 'key-of-this-start' } })).status, 200);
+    config.deviceKey = '';
+    config.isProd = true;   // the app runs its server in production: a key that went missing opens nothing
+    assert.equal((await c.post('/api/v1/auth/device', {}, { headers: { 'X-Sentinel-Device': '' } })).status, 403);
+    config.isProd = false;
+    // The app hands its server the key and sends it along.
+    const src = (f) => fs.readFileSync(path.join(ROOT, 'desktop/src', f), 'utf8');
+    assert.match(src('server.js'), /SENTINEL_DEVICE_KEY: deviceKey/);
+    assert.match(src('main.js'), /auth\/device`[^\n]*'X-Sentinel-Device': server\.deviceKey/);
   } finally {
-    config.deviceAccounts = false;
+    config.deviceAccounts = false; config.deviceKey = ''; config.isProd = false;
   }
 });
 
@@ -436,6 +449,55 @@ test('a server starts over a stale claim whose process number belongs to somethi
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('whoever owns the mailbox gets the account: a reset on an unconfirmed address, and Google after a confirmed one', async () => {
+  const A = require('../server/lib/auth');
+  const security = require('../server/lib/security');
+  const { outbox } = require('../server/lib/mailer');
+  const row = (email) => db.prepare('SELECT * FROM users WHERE email = ?').get(email);
+  const twoStep = async (c, email) => {
+    const { secret } = (await c.post('/api/v1/account/2fa/setup', {})).data;
+    assert.equal((await c.post('/api/v1/account/2fa/enable', { code: security.hotp(security.base32Decode(secret), Math.floor(Date.now() / 30000)), password: PASSWORD })).status, 200);
+    assert.equal(row(email).totp_enabled, 1);
+  };
+  const reset = async (email) => {
+    await client(app.base).post('/api/v1/auth/forgot', { email });
+    const token = /reset\?token=([\w-]+)/.exec(outbox.filter((m) => m.to === email).pop().text)[1];
+    assert.equal((await client(app.base).post('/api/v1/auth/reset', { token, password: 'A-New-Good-Pass-11' })).status, 200);
+  };
+  const first = async (confirmed) => {
+    const email = freshEmail(), c = client(app.base);
+    await signup(c, email); await login(c, email);
+    if (confirmed) db.prepare('UPDATE users SET email_verified_at = ? WHERE email = ?').run(Date.now(), email);
+    return { email, c };
+  };
+
+  // Never confirmed: the reset confirms the address and ends the two-step sign-in set up before it.
+  const a = await first(false);
+  await twoStep(a.c, a.email);
+  await reset(a.email);
+  const inAgain = await client(app.base).post('/api/v1/auth/login', { email: a.email, password: 'A-New-Good-Pass-11' });
+  assert.equal(inAgain.status, 200);
+  assert.equal(inAgain.data.twoFactorRequired, undefined);
+  assert.ok(row(a.email).email_verified_at);
+  // Confirmed before: a reset leaves two-step sign-in on.
+  const b = await first(true);
+  await twoStep(b.c, b.email);
+  await reset(b.email);
+  assert.equal(row(b.email).totp_enabled, 1);
+
+  // Google for the first time on a confirmed address: the password and the sessions from before end...
+  const claims = (email) => ({ sub: `g-${email}`, email, email_verified: true });
+  const d = await first(true);
+  assert.equal((await A.upsertGoogleUser(claims(d.email))).password_hash, null);
+  assert.equal((await d.c.get('/api/v1/auth/me')).status, 401);
+  // ...unless the person is signed in to that account in the same browser. Someone signed in to another is not.
+  const e = await first(true);
+  assert.ok((await A.upsertGoogleUser(claims(e.email), row(e.email))).password_hash);
+  assert.equal((await e.c.get('/api/v1/auth/me')).status, 200);
+  const f = await first(true);
+  assert.equal((await A.upsertGoogleUser(claims(f.email), row(e.email))).password_hash, null);
 });
 
 test('Google sign-in finishes only in the browser that started it, and takes no unverified account over', async () => {

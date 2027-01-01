@@ -132,7 +132,7 @@ Everything else checked passes; the details follow.
 | A26 | OAuth ID token audience, issuer, expiry and `email_verified` are checked | ASVS 2.x | pass | `auth.js:415-422` |
 | A27 | A Google sign-in to an unverified password account wipes the squatter's password, 2FA and sessions | CS-AUTH | pass | `auth.js:440-450` |
 | A28 | Client tokens are issued only to a browser session, never to a bearer token or extension origin | API2 (fix from 1.19.2 held) | pass | `auth.routes.js:208-224` |
-| A29 | The device account is offered only on the desktop's server, from loopback, never to an extension or the public site | 1.19.2 fix held | pass | `auth.routes.js:231-238` |
+| A29 | The device account is offered only on the desktop's server, from loopback, to the app itself (a key made at each start), never to an extension or the public site | 1.19.2 fix held | pass | `auth.routes.js:231-238` |
 | A30 | Every scanning route checks the caller's account and plan on the server, not in the page | API1, API5 | pass | `auth.js` `requireAgreedUser`, used across `scan.routes.js` |
 | A31 | Security events (sign-in, failure, reset, 2FA, session revoke) are logged without secrets | CS-LOG | pass | `security.js:133-139`, calls across routes |
 | A32 | Account deletion removes the user and unlinks the audit log from them | GDPR Art. 17 | pass | `account.routes.js:217-222` |

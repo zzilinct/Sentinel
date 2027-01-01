@@ -212,7 +212,7 @@ async function checkAppCore() {
     for (let i = u.usage.linkScans.used; i < u.usage.linkScans.limit; i++) await api('/scan/link', { url: `https://example.com/page-${i}`, mode: 'fast' });
     await open('/app/check', "document.querySelector('[data-check-text]')");
     await fill('[data-check-text]', 'https://wikipedia.org');
-    const leftText = await evalIn(browser, s, "({ meta: document.querySelector('[data-says]').textContent, side: document.querySelector('[data-usage-mini]').innerText.replace(/\\s+/g, ' ') })");
+    const leftText = await evalIn(browser, s, "({ meta: document.querySelector('[data-says]').textContent, side: [...document.querySelectorAll('[data-usage-mini] .usage-mini__row')].map((r) => [...r.children].map((c) => c.textContent).join(' ')).join(', ') })");
     await pressEnter(browser, s);
     const limit = await until(browser, s, "(() => { const b = document.querySelector('[data-out] .banner'); return b && { text: b.innerText.trim(), link: [...b.querySelectorAll('a')].map((a) => a.getAttribute('href')).join(' ') }; })()", 10000);
     await shot(browser, s, 'appcore-limit');

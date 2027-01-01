@@ -32,7 +32,7 @@ document.documentElement.classList.add('js');
  * for the first step; an address that carries something for the form shows the form.
  */
 (function () {
-  if (!window.sentinelDesktop || location.pathname !== '/login') return;
+  if (!window.sentinelDesktop || !window.sentinelDesktop.liveStart || location.pathname !== '/login') return;
   var q = new URLSearchParams(location.search), known = false;
   try { known = Boolean(localStorage.getItem('sentinel:signed-in')); } catch (e) { /* storage blocked: the first step */ }
   var form = known || ['signin', 'created', 'plan', 'error', 'mfa', 'email'].some(function (k) { return q.has(k); });

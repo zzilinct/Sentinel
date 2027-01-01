@@ -37,7 +37,7 @@ const SPY = `(() => {
 
 const DOWNLOAD = '.nav__actions a[href="/download"]';
 const PUBLIC = [
-  ['/forgot', 'a[href^="/login"]', '/login', 'form[data-form] button[type=submit]'],
+  ['/forgot', '.auth__switch a[href^="/login"]', '/login', 'form[data-form] button[type=submit]'],
   // auth.js makes this link's address a whole one, so it no longer starts with the path.
   ['/login', 'a[href*="/signup"]', '/signup', '#email'],
   ['/login', '.auth__word', '/', DOWNLOAD],

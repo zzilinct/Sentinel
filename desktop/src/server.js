@@ -38,6 +38,8 @@ function startTimeout() {
 const MAX_RESTARTS = 3;        // within RESTART_WINDOW_MS before giving up
 const RESTART_WINDOW_MS = 2 * 60 * 1000;
 const LOG_MAX_BYTES = 2 * 1024 * 1024;
+// Known to this app and its server only, new at each start: the server gives this computer's token to no one else.
+const deviceKey = crypto.randomBytes(32).toString('hex');
 
 let child = null;
 let port = null;
@@ -119,6 +121,7 @@ function spawnNow(store) {
       // Delicate live scanning may still ask the public registry how old a domain is, and whether it resolves.
       RESEARCH_LITE: '1',
       SENTINEL_DEVICE_ACCOUNTS: '1',
+      SENTINEL_DEVICE_KEY: deviceKey,
       // The look chosen in the app (main.js writes it), which the companion's popup asks this server for.
       SENTINEL_LOOK_FILE: path.join(app.getPath('userData'), 'look.json')
     };
@@ -234,4 +237,4 @@ function stop() {
   if (log) { log.end(); log = null; }
 }
 
-module.exports = { start, stop, logPath, bundleDir, get port() { return port; } };
+module.exports = { start, stop, deviceKey, logPath, bundleDir, get port() { return port; } };

@@ -132,8 +132,8 @@ async function checkDownloads() {
         const chosen = await evalIn(browser, s, 'document.documentElement.dataset.theme');
         result(`downloads: the theme chosen in the app wins over Windows (${state}, ${theme})`, chosen !== theme, chosen);
       }
-      const seen = await evalIn(browser, s, "({ label: document.getElementById('label').textContent, lead: document.getElementById('lead').textContent, where: document.getElementById('where').textContent, buttons: document.querySelectorAll('button').length })");
-      result(`downloads: the right-click answer for ${state} is plain`, seen.label === query.label && seen.lead === query.why && !/nothing harmful/.test(seen.lead) && seen.buttons === 1 && (query.asked ? /fingerprint/.test(seen.where) : /Nothing about the file left this computer/.test(seen.where)), seen);
+      const seen = await evalIn(browser, s, "({ label: document.getElementById('label').textContent, lead: document.getElementById('lead').textContent, where: document.getElementById('where').textContent, buttons: [...document.querySelectorAll('button')].filter((b) => b.checkVisibility()).length })");
+      result(`downloads: the right-click answer for ${state} is plain`, seen.label === query.label && seen.lead === (query.badge === 'part' ? `Nothing harmful in the parts Sentinel read. ${query.why} Open it only if you know where it came from.` : query.why) && !/found nothing harmful/.test(seen.lead) && seen.buttons === 1 && (query.asked ? /fingerprint/.test(seen.where) : /Nothing about the file left this computer/.test(seen.where)), seen);
     }
   } finally {
     await close();

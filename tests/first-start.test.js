@@ -11,11 +11,11 @@ const read = (...p) => fs.readFileSync(path.join(__dirname, '..', ...p), 'utf8')
 
 test('the app opens on Start scanning until someone has signed in; a browser always gets the form', () => {
   const boot = read('web', 'assets', 'js', 'boot.js');
-  const at = boot.indexOf('(function () {\n  if (!window.sentinelDesktop || location.pathname');
+  const at = boot.indexOf('(function () {\n  if (!window.sentinelDesktop || !window.sentinelDesktop.liveStart');
   const rule = boot.slice(at, boot.indexOf('})();', at) + 5);
   const first = (search, { desktop = true, signedIn = false, pathname = '/login' } = {}) => {
     const dataset = {};
-    vm.runInNewContext(rule, { window: desktop ? { sentinelDesktop: {} } : {}, location: { pathname, search }, URLSearchParams, document: { documentElement: { dataset } },
+    vm.runInNewContext(rule, { window: desktop ? { sentinelDesktop: { liveStart() {} } } : {}, location: { pathname, search }, URLSearchParams, document: { documentElement: { dataset } },
       localStorage: { getItem: () => (signedIn ? '1' : null) } });
     return 'start' in dataset;
   };

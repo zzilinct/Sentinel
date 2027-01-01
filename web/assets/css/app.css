@@ -759,7 +759,7 @@ html[data-start] .auth__inner[data-step="password"], html:not([data-start]) .aut
 .auth__account p { margin-top: 6px; font-size: var(--t-ui); color: var(--muted); }
 .auth__pair { margin-top: 16px; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .auth__other { margin-top: 24px; display: grid; gap: 10px; }
-.auth__instead { margin-top: 26px; }
+.auth__instead { margin: 26px 0 32px; }
 .auth__instead ol { margin: 12px 0 0; padding-left: 1.3em; display: grid; gap: 14px; line-height: 1.5; color: var(--text-2); }
 .auth__instead b { font-weight: 500; color: var(--text); }
 .auth__actions { margin-top: 26px; display: flex; gap: 10px; flex-wrap: wrap; }

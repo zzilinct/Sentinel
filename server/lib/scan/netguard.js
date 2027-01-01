@@ -18,7 +18,8 @@ const { MAX_FILE_BYTES } = require('./filescan');
 const MAX_BYTES = 1.5 * 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const TIMEOUT_MS = 8000;
-const TOTAL_MS = 12000;   // one request, start to finish, however slowly the site answers
+const TOTAL_MS = 12000;   // one page, redirects included, start to finish, however slowly the site answers
+const MAX_OPEN = 40;      // pages being fetched at once, for everyone together: each may hold MAX_FILE_BYTES in memory
 
 /* ----------------------------------------------------------- address rules */
 
@@ -92,7 +93,9 @@ function guardedLookup(hostname, options, callback) {
 
 /* ------------------------------------------------------------------ fetch */
 
-function requestOnce(url, { method = 'GET', headers = {} } = {}) {
+const tooLong = () => Object.assign(new Error('Research request took too long'), { code: 'timeout' });
+
+function requestOnce(url, { method = 'GET', headers = {}, signal }) {
   return new Promise((resolve, reject) => {
     let u;
     try { u = new URL(url); } catch { return reject(new BlockedError('Invalid URL')); }
@@ -129,6 +132,13 @@ function requestOnce(url, { method = 'GET', headers = {} } = {}) {
       }
     }, (res) => {
       const tls = collectTls(res.socket, u.hostname);
+      // Only where a redirect leads is used, never its body.
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location) {
+        res.on('error', () => {});
+        res.destroy();
+        resolve({ url: u.href, status: res.statusCode, headers: res.headers, body: Buffer.alloc(0), truncated: false, tls, ms: Date.now() - started });
+        return;
+      }
       const encoding = String(res.headers['content-encoding'] || '').toLowerCase();
       let stream = res;
       if (encoding === 'gzip' || encoding === 'x-gzip') stream = res.pipe(zlib.createGunzip());
@@ -185,9 +195,9 @@ function requestOnce(url, { method = 'GET', headers = {} } = {}) {
       if (stream !== res) res.on('error', incomplete);
     });
     req.on('timeout', () => req.destroy(Object.assign(new Error('Research request timed out'), { code: 'timeout' })));
-    // TIMEOUT_MS only fires on a silent socket: a site that drips a byte a second never trips it. This caps the
-    // whole request; whatever arrived by then is used, marked truncated. (Destroying a finished request does nothing.)
-    setTimeout(() => req.destroy(Object.assign(new Error('Research request took too long'), { code: 'timeout' })), TOTAL_MS).unref();
+    // TIMEOUT_MS only fires on a silent socket: a site that drips a byte a second never trips it. The signal
+    // (safeFetch) ends it; whatever arrived by then is used, marked truncated. (Destroying a finished request does nothing.)
+    signal.addEventListener('abort', () => req.destroy(tooLong()), { once: true });
     req.on('error', reject);
     req.end();
   });
@@ -215,13 +225,47 @@ function collectTls(socket, hostname) {
   }
 }
 
-/** Fetch with manual, individually validated redirects. */
-async function safeFetch(url, options = {}) {
+let open = 0;
+const waiting = [];
+
+/** A place among the MAX_OPEN fetches, or the signal's end, whichever comes first. */
+function takePlace(signal) {
+  if (open < MAX_OPEN) { open++; return Promise.resolve(); }
+  return new Promise((resolve, reject) => {
+    waiting.push(resolve);
+    signal.addEventListener('abort', () => {
+      const i = waiting.indexOf(resolve);
+      if (i >= 0) { waiting.splice(i, 1); reject(tooLong()); }
+    }, { once: true });
+  });
+}
+
+/** Given back: straight to the next one waiting, so the count stays. */
+function givePlace() {
+  const next = waiting.shift();
+  if (next) next(); else open--;
+}
+
+/**
+ * Fetch with manual, individually validated redirects, all inside one TOTAL_MS. `signal` ends it sooner, when nobody
+ * waits for the answer any more.
+ */
+async function safeFetch(url, { signal = null, ...options } = {}) {
+  const stop = new AbortController();
+  const end = () => stop.abort();
+  const timer = setTimeout(end, TOTAL_MS);
+  timer.unref();
+  if (signal) { if (signal.aborted) end(); else signal.addEventListener('abort', end, { once: true }); }
   const chain = [];
   let current = url;
+  let placed = false;
   try {
+    if (stop.signal.aborted) throw tooLong();
+    await takePlace(stop.signal);
+    placed = true;
     for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      const res = await requestOnce(current, options);
+      if (stop.signal.aborted) throw tooLong();
+      const res = await requestOnce(current, { ...options, signal: stop.signal });
       chain.push({ url: res.url, status: res.status });
       const location = res.headers.location;
       if (res.status >= 300 && res.status < 400 && location) {
@@ -233,8 +277,12 @@ async function safeFetch(url, options = {}) {
   } catch (err) {
     err.chain = chain;
     throw err;
+  } finally {
+    clearTimeout(timer);
+    if (signal) signal.removeEventListener('abort', end);
+    if (placed) givePlace();
   }
   throw Object.assign(new Error('Too many redirects'), { code: 'too_many_redirects', chain });
 }
 
-module.exports = { safeFetch, isPublicAddress };
+module.exports = { safeFetch, isPublicAddress, MAX_OPEN };

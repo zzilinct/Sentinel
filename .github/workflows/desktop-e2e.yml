@@ -42,6 +42,9 @@ permissions:
 env:
   SENTINEL_NO_UPDATE: '1'
 
+# A release starts eight workflows at once and the account runs 20 jobs at a time (tests/ci-shards.test.js). Five jobs start
+# here; the others each wait for one of them to end, whatever it says, on a fresh machine of their own. All have ended well
+# before core (use), which takes about 47 minutes.
 jobs:
   e2e:
     if: ${{ !inputs.only || contains(inputs.only, 'e2e') }}
@@ -49,7 +52,7 @@ jobs:
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -85,12 +88,13 @@ jobs:
   # What the PowerShell readers cost at rest, in a game and in a chat left open, and what the app says when one dies
   # (scripts/desktop-reader-cost.ps1).
   reader-cost:
-    if: ${{ !inputs.only || contains(inputs.only, 'reader-cost') }}
+    needs: e2e
+    if: ${{ !cancelled() && (!inputs.only || contains(inputs.only, 'reader-cost')) }}
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -116,12 +120,13 @@ jobs:
   # Real-use QA (scripts/desktop-qa.ps1): "Scan with Sentinel" from the right-click menu started cold, signed out and in,
   # with awkward names and files, and the shield's windows at 125% and 150% display scaling. Its own runner, in parallel.
   qa:
-    if: ${{ !inputs.only || contains(inputs.only, 'qa') }}
+    needs: runguard
+    if: ${{ !cancelled() && (!inputs.only || contains(inputs.only, 'qa')) }}
     runs-on: windows-latest
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -170,7 +175,7 @@ jobs:
         part: ${{ fromJSON(inputs.only && !contains(inputs.only, 'core-install') && '["use"]' || inputs.only && !contains(inputs.only, 'core-use') && '["install"]' || '["install","use"]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -195,14 +200,15 @@ jobs:
 
   # The updater, from a feed on the runner offering this same commit built as the next version, then uninstalling.
   core-update:
-    if: ${{ !inputs.only || contains(inputs.only, 'core-update') }}
+    needs: reader-cost
+    if: ${{ !cancelled() && (!inputs.only || contains(inputs.only, 'core-update')) }}
     runs-on: windows-latest
     env:
       SENTINEL_NO_UPDATE: ''
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -239,7 +245,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -270,7 +276,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -297,12 +303,13 @@ jobs:
   # code as Sentinel through ELECTRON_RUN_AS_NODE, NODE_OPTIONS or --inspect, and the app still starts. The same checks
   # on a copy with its fuses put back must each find the door open, so none of them passes by not looking.
   fuses:
-    if: ${{ !inputs.only || contains(inputs.only, 'fuses') }}
+    needs: core-update
+    if: ${{ !cancelled() && (!inputs.only || contains(inputs.only, 'fuses')) }}
     runs-on: windows-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -328,12 +335,13 @@ jobs:
   # The colour chosen in the app, photographed in the real window (scripts/desktop-look-e2e.ps1): the title bar and page
   # inside, the tray icon and the taskbar button, in gold and in other colours. Run alone with only: look.
   look:
-    if: ${{ !inputs.only || contains(inputs.only, 'look') }}
+    needs: ransom
+    if: ${{ !cancelled() && (!inputs.only || contains(inputs.only, 'look')) }}
     runs-on: windows-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -360,12 +368,13 @@ jobs:
   # change before a program that scrambles them is paused, what it costs, then the same in the installed app. Its own
   # runner, in parallel. "ransom-bench" runs the measurements alone, without building the app.
   ransom:
-    if: ${{ !inputs.only || contains(inputs.only, 'ransom') }}
+    needs: startup
+    if: ${{ !cancelled() && (!inputs.only || contains(inputs.only, 'ransom')) }}
     runs-on: windows-latest
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -406,7 +415,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ matrix.ref || github.sha }}
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
           cache: npm
@@ -433,7 +442,7 @@ jobs:
         shard: ${{ fromJSON(inputs.quit_shards || '[1]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '24'
       - id: which

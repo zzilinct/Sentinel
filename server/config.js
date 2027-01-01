@@ -84,6 +84,7 @@ module.exports = {
   // The desktop app's own server may create the account for the computer it runs
   // on, so protection starts with no sign-up. Never on a hosted server.
   deviceAccounts: process.env.SENTINEL_DEVICE_ACCOUNTS === '1',
+  deviceKey: process.env.SENTINEL_DEVICE_KEY || '',
   // Research may reach private addresses only in the test suite's fixture server.
   researchAllowPrivate: isTest && process.env.RESEARCH_ALLOW_PRIVATE === '1',
   trustProxy: process.env.TRUST_PROXY === '1',

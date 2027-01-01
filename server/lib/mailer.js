@@ -7,7 +7,11 @@ const config = require('../config');
 
 const outbox = [];
 
-async function send({ to, subject, text, html }) {
+// Confirmation mail goes to anyone who signs up, so it may use four fifths of the day's cap: a day full of sign-ups still
+// leaves room for password resets.
+const CONFIRM_SHARE = 0.8;
+
+async function send({ to, subject, text, html, spend = null }) {
   if (config.isTest) {
     outbox.push({ to, subject, text, html, at: Date.now() });
     return { ok: true, test: true };
@@ -31,9 +35,12 @@ async function send({ to, subject, text, html }) {
   }
 
   // The daily spending cap on email, across every account, so a flood of sign-ups cannot run up a bill.
-  try { require('./security').rateLimit('spend:mail', config.mailDailyCap, 24 * 60 * 60 * 1000); }
-  catch {
-    console.error(`[mail] Daily cap of ${config.mailDailyCap} emails reached, so this was not sent: "${subject}"`);
+  try {
+    const { rateLimit } = require('./security');
+    if (spend === 'confirm') rateLimit('spend:mail:confirm', Math.floor(config.mailDailyCap * CONFIRM_SHARE), 24 * 60 * 60 * 1000);
+    rateLimit('spend:mail', config.mailDailyCap, 24 * 60 * 60 * 1000);
+  } catch {
+    console.error(`[mail] Daily cap of ${config.mailDailyCap} emails (or its share for confirmations) reached, so this was not sent: "${subject}"`);
     return { ok: false, reason: 'daily_cap' };
   }
 

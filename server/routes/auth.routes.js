@@ -12,9 +12,7 @@ const Look = require('../../web/assets/js/look.js');
 
 const resets = {
   insert: db.prepare('INSERT INTO password_resets (token_hash, user_id, created_at, expires_at) VALUES (?, ?, ?, ?)'),
-  get: db.prepare('SELECT * FROM password_resets WHERE token_hash = ?'),
-  // Using one link invalidates every outstanding link for that account.
-  use: db.prepare('UPDATE password_resets SET used_at = ? WHERE user_id = ? AND used_at IS NULL')
+  get: db.prepare('SELECT * FROM password_resets WHERE token_hash = ?')
 };
 
 const verifications = {
@@ -24,6 +22,9 @@ const verifications = {
 };
 
 const escapeHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+// Until the address is confirmed, whoever reads the mail may not be who typed the name, so it is left out.
+const hello = (user) => (user.email_verified_at ? `Hi ${user.first_name},` : 'Hello,');
 
 /**
  * Issue a 24-hour, single-use verification link and email it. Returns what
@@ -37,14 +38,15 @@ async function sendVerification(user, req) {
   const result = await mailer.send({
     to: user.email,
     subject: 'Confirm your Sentinel email address',
-    text: `Hi ${user.first_name},
+    spend: 'confirm',
+    text: `${hello(user)}
 
 Confirm this is your email address to finish setting up Sentinel. The link works once and expires in 24 hours:
 
 ${link}
 
 If you didn't create a Sentinel account, you can ignore this email.`,
-    html: mailer.layout('Confirm your email address', `<p style="color:#b9b6ae;line-height:1.6;margin:0 0 24px">Hi ${escapeHtml(user.first_name)}, confirm this is your email address to finish setting up Sentinel. The link works once and expires in 24 hours.</p>
+    html: mailer.layout('Confirm your email address', `<p style="color:#b9b6ae;line-height:1.6;margin:0 0 24px">${escapeHtml(hello(user))} confirm this is your email address to finish setting up Sentinel. The link works once and expires in 24 hours.</p>
       <a href="${link}" style="display:inline-block;background:${mailer.GOLD};color:#16130b;text-decoration:none;font-weight:600;padding:13px 22px;border-radius:11px">Confirm email address</a>
       <p style="color:#86847e;font-size:13px;line-height:1.6;margin:24px 0 0">Didn't create a Sentinel account? Ignore this email.</p>`)
   });
@@ -70,7 +72,7 @@ function register(router) {
   });
 
   router.post('/api/v1/auth/signup', async (req, res) => {
-    const ip = security.clientIp(req);
+    const ip = security.visitor(req);
     security.rateLimit(`signup:${ip}`, config.isTest ? 10000 : 8, 60 * 60 * 1000, 'Too many accounts created from this network. Try again later.');
     const clean = A.validateSignup(await readJson(req));
     if (await security.breachedPassword(clean.password)) throw new HttpError(400, 'validation_failed', security.BREACHED, { errors: { password: security.BREACHED } });
@@ -87,7 +89,7 @@ function register(router) {
 
   router.post('/api/v1/auth/verify', async (req, res) => {
     const body = await readJson(req);
-    security.rateLimit(`verify:${security.clientIp(req)}`, 30, 60 * 60 * 1000);
+    security.rateLimit(`verify:${security.visitor(req)}`, 30, 60 * 60 * 1000);
     const row = verifications.get.get(A.sha256(String(body.token || '')));
     if (!row || row.used_at || row.expires_at < Date.now()) {
       throw new HttpError(400, 'verify_invalid', 'This verification link has expired or was already used. Request a new one from Security settings.');
@@ -110,7 +112,7 @@ function register(router) {
   router.post('/api/v1/auth/login', async (req, res) => {
     const body = await readJson(req);
     const email = String(body.email || '').trim().toLowerCase().slice(0, 254);
-    const ip = security.clientIp(req);
+    const ip = security.visitor(req);
     security.rateLimit(`login:ip:${ip}`, config.isTest ? 10000 : 30, 15 * 60 * 1000, 'Too many sign-in attempts. Please wait a few minutes.');
     security.rateLimit(`login:email:${email}`, 12, 15 * 60 * 1000, 'Too many sign-in attempts. Please wait a few minutes.');
 
@@ -130,7 +132,7 @@ function register(router) {
 
   router.post('/api/v1/auth/login/2fa', async (req, res) => {
     const body = await readJson(req);
-    security.rateLimit(`2fa:${security.clientIp(req)}`, 20, 15 * 60 * 1000);
+    security.rateLimit(`2fa:${security.visitor(req)}`, 20, 15 * 60 * 1000);
     const { user, next, staySignedIn } = A.completeChallenge(body.challenge, body.code);
     security.audit('login_2fa', { userId: user.id, req });
     const { token, persistent } = A.createSession(user.id, req, { staySignedIn });
@@ -142,7 +144,7 @@ function register(router) {
   router.post('/api/v1/auth/forgot', async (req, res) => {
     const body = await readJson(req);
     const email = String(body.email || '').trim().toLowerCase().slice(0, 254);
-    security.rateLimit(`forgot:ip:${security.clientIp(req)}`, 10, 60 * 60 * 1000, 'Too many reset requests. Please try again later.');
+    security.rateLimit(`forgot:ip:${security.visitor(req)}`, 10, 60 * 60 * 1000, 'Too many reset requests. Please try again later.');
     security.rateLimit(`forgot:email:${email}`, 3, 60 * 60 * 1000, 'Too many reset requests. Please try again later.');
 
     const user = A.uq.byEmail.get(email);
@@ -153,8 +155,8 @@ function register(router) {
       await mailer.send({
         to: user.email,
         subject: 'Reset your Sentinel password',
-        text: `Hi ${user.first_name},\n\nUse this link to choose a new Sentinel password. It expires in 30 minutes and works once:\n\n${link}\n\nIf you didn't ask for this, you can ignore this email: your password hasn't changed.`,
-        html: mailer.layout('Reset your password', `<p style="color:#b9b6ae;line-height:1.6;margin:0 0 24px">Hi ${escapeHtml(user.first_name)}, use the button below to choose a new password. The link expires in 30 minutes and works once.</p>
+        text: `${hello(user)}\n\nUse this link to choose a new Sentinel password. It expires in 30 minutes and works once:\n\n${link}\n\nIf you didn't ask for this, you can ignore this email: your password hasn't changed.`,
+        html: mailer.layout('Reset your password', `<p style="color:#b9b6ae;line-height:1.6;margin:0 0 24px">${escapeHtml(hello(user))} use the button below to choose a new password. The link expires in 30 minutes and works once.</p>
           <a href="${link}" style="display:inline-block;background:${mailer.GOLD};color:#16130b;text-decoration:none;font-weight:600;padding:13px 22px;border-radius:11px">Choose a new password</a>
           <p style="color:#86847e;font-size:13px;line-height:1.6;margin:24px 0 0">Didn't ask for this? Ignore this email. Your password hasn't changed.</p>`)
       });
@@ -168,7 +170,7 @@ function register(router) {
 
   router.post('/api/v1/auth/reset', async (req, res) => {
     const body = await readJson(req);
-    security.rateLimit(`reset:${security.clientIp(req)}`, 20, 60 * 60 * 1000);
+    security.rateLimit(`reset:${security.visitor(req)}`, 20, 60 * 60 * 1000);
     const row = resets.get.get(A.sha256(String(body.token || '')));
     if (!row || row.used_at || row.expires_at < Date.now()) {
       throw new HttpError(400, 'reset_invalid', 'This reset link has expired or was already used. Request a new one.');
@@ -179,9 +181,13 @@ function register(router) {
     if (problem) throw new HttpError(400, 'validation_failed', problem, { errors: { password: problem } });
     if (await security.breachedPassword(body.password)) throw new HttpError(400, 'validation_failed', security.BREACHED, { errors: { password: security.BREACHED } });
 
-    A.uq.setPassword.run(await A.hashPassword(String(body.password)), user.id);
-    resets.use.run(Date.now(), user.id);
-    A.sq.delAllForUser.run(user.id);
+    A.setPassword(user.id, await A.hashPassword(String(body.password)));
+    // The link came through the mailbox, which confirms the address. Where it was not confirmed before, two-step
+    // sign-in was set up by someone who never showed the address is theirs, and the mailbox's owner has no code for it.
+    if (!user.email_verified_at) {
+      A.uq.setTotp.run(null, 0, user.id);
+      A.uq.markVerified.run(Date.now(), user.id);
+    }
     A.uq.touch.run(user.last_login_at || Date.now(), user.id);   // clears any lockout
     security.audit('password_reset', { userId: user.id, req });
     sendJson(res, 200, { ok: true });
@@ -240,6 +246,9 @@ function register(router) {
     if (!['127.0.0.1', '::1', 'localhost'].includes(ip)) throw new HttpError(403, 'local_only', 'Device accounts are for this computer only');
     // Only the app itself. The CORS rules let any installed extension and the public site call this server, and the
     // token in the answer reads this computer's history and sites.
+    // The app makes a key at each start and hands it to this server alone (desktop/src/server.js). In production no
+    // key means no token; a development server without one still answers.
+    if ((config.deviceKey || config.isProd) && !security.sameSecret(req.headers['x-sentinel-device'], config.deviceKey)) throw new HttpError(403, 'app_only', 'Only the Sentinel app can ask for this');
     const origin = req.headers.origin || '';
     if (security.isExtensionOrigin(origin) || origin === config.brand.origin) throw new HttpError(403, 'local_only', 'Device accounts are for this computer only');
     const email = 'this-computer@sentinel.local';
@@ -276,7 +285,7 @@ function register(router) {
   });
 
   router.get('/api/v1/auth/google/start', (req, res) => {
-    security.rateLimit(`google:${security.clientIp(req)}`, 30, 15 * 60 * 1000);
+    security.rateLimit(`google:${security.visitor(req)}`, 30, 15 * 60 * 1000);
     const q = parseUrl(req).searchParams;
     // The sign-in page's "stay signed in" box travels with the OAuth state.
     const { url, cookie } = A.googleAuthUrl(q.get('next'), { staySignedIn: q.get('stay') === '1' });
@@ -294,7 +303,7 @@ function register(router) {
     if (!code || !state) throw new HttpError(400, 'missing_code', 'Google sign-in did not complete');
 
     const { claims, nextUrl, staySignedIn } = await A.googleExchange(code, state, req);
-    const user = await A.upsertGoogleUser(claims);
+    const user = await A.upsertGoogleUser(claims, A.currentUser(req));
     const done = A.googleStateCookie('');
     if (user.totp_enabled) {
       const challenge = A.createChallenge(user.id, nextUrl, { staySignedIn });

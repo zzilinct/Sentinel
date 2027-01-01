@@ -39,7 +39,7 @@ const PAGES = [
   ['app-check-clean', `/app/check?url=${encodeURIComponent('https://www.wikipedia.org/')}`, { wait: 6000 }],
   ['app-history', '/app/history'], ['app-sites', '/app/sites'],
   ['app-protection', '/app/protection'], ['app-plan', '/app/plan'], ['app-settings', '/app/settings'], ['app-assistants', '/app/assistants'],
-  ['call', '/call'], ['practice', '/practice'],
+  ['call', '/call'], ['number', '/number'], ['practice', '/practice'],
   // The same pages with every fold open: the words inside one are read by people too.
   ['home-open', '/', { open: true, sections: ['#everywhere', '#how', '#security'] }], ['pricing-open', '/pricing', { open: true }], ['download-open', '/download', { open: true }]
 ];

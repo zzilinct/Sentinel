@@ -19,7 +19,7 @@
     if (n.startsWith('/') && !/[\u0000-\u001f\u007f\\]/.test(n)) {
       try {
         const u = new URL(n, location.origin);
-        if (u.origin === location.origin) return u.pathname + u.search + u.hash;
+        if (u.origin === location.origin && !u.pathname.startsWith('//')) return u.pathname + u.search + u.hash;
       } catch { /* not a path */ }
     }
     return params.get('plan') ? '/app/plan' : '/app';

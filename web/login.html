@@ -10,22 +10,6 @@
 <div class="auth">
   <!-- @include auth-art -->
   <main class="auth__form" id="main">
-    <!-- The Windows app's first step (boot.js decides before the first paint, auth.js runs it): start scanning, which
-         needs no account. The form is one press away. A browser never sees it. -->
-    <div class="auth__inner" data-step="start">
-      <h1 data-start-title tabindex="-1">Welcome to Sentinel</h1>
-      <p data-start-text>Sentinel checks the websites you open and warns you about scams. You do not need an account.</p>
-      <div data-note-start></div>
-      <button class="btn btn--gold btn--lg btn--block auth__go" type="button" data-start-go>Start scanning</button>
-      <p class="auth__fine" data-start-fine>Your browser opens, and Sentinel checks each page you visit.</p>
-      <p class="auth__try">Unsure about something now? Check <a href="/guest">a link</a>, <a href="/call">a phone call</a> or <a href="/number">a phone number</a>.</p>
-      <section class="auth__account" aria-labelledby="account-title">
-        <h2 id="account-title">An account is optional</h2>
-        <p>It adds your history, the settings, and a place to check messages and files.</p>
-        <div class="auth__pair"><a class="btn" href="/signup" data-keep-query>Create an account</a><a class="btn" href="/login?signin=1" data-keep-query>Sign in</a></div>
-      </section>
-    </div>
-
     <div class="auth__inner" data-step="password">
       <h1>Sign in to Sentinel</h1>
       <p>New here? Create a free account, or check a link without one.</p>
@@ -70,6 +54,23 @@
       </form>
       <p class="auth__switch"><a href="/login">Use a different account</a></p>
     </div>
+    <!-- The Windows app's first step (boot.js decides before the first paint, auth.js runs it): start scanning, which
+         needs no account. The form is one press away. A browser never sees it, and it stands after the form,
+         so the page's first heading and links are the form's. -->
+    <div class="auth__inner" data-step="start">
+      <h1 data-start-title tabindex="-1">Welcome to Sentinel</h1>
+      <p data-start-text>Sentinel checks the websites you open and warns you about scams. You do not need an account.</p>
+      <div data-note-start></div>
+      <button class="btn btn--gold btn--lg btn--block auth__go" type="button" data-start-go>Start scanning</button>
+      <p class="auth__fine" data-start-fine>Your browser opens, and Sentinel checks each page you visit.</p>
+      <p class="auth__try">Unsure about something now? Check <a href="/guest">a link</a>, <a href="/call">a phone call</a> or <a href="/number">a phone number</a>.</p>
+      <section class="auth__account" aria-labelledby="account-title">
+        <h2 id="account-title">An account is optional</h2>
+        <p>It adds your history, the settings, and a place to check messages and files.</p>
+        <div class="auth__pair"><a class="btn" href="/signup" data-keep-query>Create an account</a><a class="btn" href="/login?signin=1" data-keep-query>Sign in</a></div>
+      </section>
+    </div>
+
     <!-- @include legal -->
   </main>
 </div>
