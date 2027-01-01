@@ -31,6 +31,9 @@ const RESULTS = [
 const LONG = ', the official site and home page';
 // The corner says where the page is on the screen.
 const CORNER = '<style id="hide-ours">.sentinel-masks{clip-path:inset(0 100% 0 0)!important;animation:none!important}</style><i style="position:fixed;z-index:9;left:0;top:0;width:12px;height:12px;background:#f0f"></i><i style="position:fixed;z-index:9;left:12px;top:0;width:12px;height:12px;background:#0ff"></i>';
+// The list ends left of the app's corner pill. That unfolds for 4.2 s when a scroll brings more flagged rows, over the place of a mark in
+// the row beside it, and was read as the app's mark on that row (352 pixels, all there are, where its mark has 310): 3 of 3 runs.
+const LIST = '<style>#box{right:160px!important}</style>';
 const serp = (short) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>paypal login - Google Search</title>
   <style>body{font:14px/1.5 Arial,sans-serif;margin:0;background:#fff}#bar{position:sticky;top:0;height:70px;z-index:1;background:#dde}#rso{padding:20px 40px 900px}.g{height:96px}h3{display:inline-block;font-size:20px;line-height:26px;margin:4px 0}</style></head>
   <body>${CORNER}<div id="bar"></div><div id="search"><div id="rso">${RESULTS.map(([u, t]) => `<div class="g"><a href="${u}"><h3>${t}${short ? '' : LONG}</h3></a></div>`).join('')}</div></div></body></html>`;
@@ -73,7 +76,7 @@ const ROWS = `(() => {
 })()`;
 
 async function main() {
-  const sites = await tlsServer([HOST, GMAIL], (req, res, host) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(host === HOST ? serp(/[?&]short=1/.test(req.url)) : inbox(true).replace('<header>', `${CORNER}<header>`).replace('</body>', `<script>rows.forEach((r, i) => { const m = mail(i); r.setAttribute('aria-label', [m.name, m.subject, m.when, m.text].join(', ')); });</script></body>`)); });
+  const sites = await tlsServer([HOST, GMAIL], (req, res, host) => { res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' }); res.end(host === HOST ? serp(/[?&]short=1/.test(req.url)) : inbox(true).replace('<header>', `${CORNER}${LIST}<header>`).replace('</body>', `<script>rows.forEach((r, i) => { const m = mail(i); r.setAttribute('aria-label', [m.name, m.subject, m.when, m.text].join(', ')); });</script></body>`)); });
   const args = [`--host-resolver-rules=${sites.rules}`, '--ignore-certificate-errors', '--test-type', '--disable-search-engine-choice-screen'];
   const hand = hands();
   const chrome = await launch(args);
