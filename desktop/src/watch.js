@@ -664,7 +664,11 @@ public class Glide {
   // cannot be lined up keeps the older copy, so the next one still counts the whole distance.
   // When two copies in a row last differed (TickCount): the page has stood on the screen since.
   public static volatile int Drawn = Environment.TickCount;
-  static int[] prev; static int atX, atY; static volatile int unsureAt; static bool rolled;
+  static int[] prev; static int atX, atY;
+  // The picture that one was lined up with, and how far the page went between the two. A torn copy (its upper part already the next
+  // picture) passes for a whole one, and then nothing lines up with it but its lower part, over 250 px on: one picture's way was
+  // counted twice, and all marks stood 60 to 110 px off for the rest of the scroll (Firefox, run 53124933868).
+  static int[] older; static int went; static volatile int unsureAt; static bool rolled;
   static string copied;   // when the copy looked at was made: a movement is said with the time it was on the screen
   static bool adrift;     // lost already as the doubt that is on now began
   static int took;        // and how long making it took (for the trace)
@@ -673,15 +677,22 @@ public class Glide {
   static void Anew() { prev = null; seen = null; }
   public static void Look(int[] cur, int x, int y) {
     // Put right after a jump: what is compared from now on is the page as it stood since, not as it was before.
-    if (fresh) { fresh = false; if (seen != null) { prev = seen; unsureAt = 0; } }
+    if (fresh) { fresh = false; if (seen != null) { prev = seen; older = null; unsureAt = 0; } }
     LetUp();
     int[] before = seen; seen = cur;
     if (before == null || before.Length != cur.Length || Diff(before, cur, 0, cur.Length) >= 40) Drawn = Environment.TickCount;
-    if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; atX = x; atY = y; unsureAt = 0; jumps = 0; said = Old(); return; }
+    if (prev == null || prev.Length != cur.Length || atX != x || atY != y) { if (atY != y) bar = -1; prev = cur; older = null; atX = x; atY = y; unsureAt = 0; jumps = 0; said = Old(); return; }
     int now = Environment.TickCount;
     bool caused = cause - now > 0;
     bool sure;
     int s = Shift(prev, cur, Math.Min(400, cur.Length / 2), out sure);
+    int[] from = prev; int way = s;
+    // So where the last one does not fit, or only far off, the one before it is asked as well.
+    if (older != null && older.Length == cur.Length && (!sure || Math.Abs(s) > cur.Length / 4)) {
+      bool fits; int t = Shift(older, cur, Math.Min(400, cur.Length / 2), out fits);
+      if (fits && (!sure || Math.Abs(t) < Math.Abs(s))) { sure = true; from = older; way = t; s = t - went; }
+    }
+    if (sure && (s != 0 || from != prev)) { older = from; went = way; }
     // Our own opening sweep crosses a results page as it opens: its tint and its line change every row, and no movement lines
     // the two copies up. That is not the page jumping, for which all marks stepped aside until the sweep was over and the page
     // had rested. In the pictures of run 52824916243 a page that stood under the sweep had 60% or more of its rows as they
@@ -689,7 +700,7 @@ public class Glide {
     // of a torn copy is as it was too.
     if (!sure && veil - now > 0 && now - wentAt > 300 && Stood(prev, cur, 0, Near(cur))) sure = true;
     if (sure) {
-      if (s != 0) { if (s < 0) Up(); else upSeen = false; Edge(prev, cur, s, false); }
+      if (s != 0) { if (s < 0) Up(); else upSeen = false; if (way != 0) Edge(from, cur, way, false); }
       bool found = lost && unsureAt != 0;
       if (found && !adrift) lost = false;
       prev = cur; unsureAt = 0; jumps = 0;
@@ -709,7 +720,7 @@ public class Glide {
       // And once when it has stopped, so the marks are not carried on.
       if (s != 0 || found || rolled) Say(-s);
       rolled = s != 0;
-    } else if (!Changed(prev, cur)) { prev = cur; if (jumps == 0) said = Old(); }
+    } else if (!Changed(prev, cur)) { prev = cur; older = null; if (jumps == 0) said = Old(); }
     else {
       // Lost before this doubt began, and the copy from before it let go: that this one clears up says nothing of the way missing in
       // the count. The marks came back 200 to 360 px off (Firefox, runs 53111723145 to 53111830961).
@@ -726,7 +737,7 @@ public class Glide {
         // for 0.8 s once the place was put right.
         if (!lost && (!caused || now - unsureAt > 150)) { lost = true; told = -1; Say(0); }
       }
-      if (now - unsureAt > 500) { prev = cur; unsureAt = 0; }
+      if (now - unsureAt > 500) { prev = cur; older = null; unsureAt = 0; }
     }
   }
   static void Say(int dy) {
