@@ -287,21 +287,6 @@
    "U22 Uses \"amazon\" but is not amazon.com"
   ]
  },
- "amazonteam.org": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"amazon\" but is not amazon.com"
-  ]
- },
- "anthropics.com": {
-  "badge": "orange",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"anthropic\" but is not anthropic.com",
-   "U24 Near-identical spelling of anthropic.com"
-  ]
- },
  "appbitly.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -360,15 +345,6 @@
    "U22 Uses \"apple\" but is not apple.com"
   ]
  },
- "applebank.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"apple\" but is not apple.com",
-   "U25 Address uses: bank",
-   "U37 \"apple\" combined with \"bank\": a classic combosquatting pattern"
-  ]
- },
  "applebitcoin.co": {
   "badge": "yellow",
   "threat": "scam",
@@ -394,13 +370,6 @@
   ]
  },
  "applemediaservices.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"apple\" but is not apple.com"
-  ]
- },
- "appleseeds.org": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
@@ -757,13 +726,6 @@
    "U22 Uses \"cloudflare\" but is not cloudflare.com"
   ]
  },
- "columbustelegram.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"telegram\" but is not telegram.org"
-  ]
- },
  "costco97.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -1062,13 +1024,6 @@
   "rules": [
    "U22 Uses \"wechat\" but is not wechat.com",
    "U26 Address uses: free"
-  ]
- },
- "gctelegram.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"telegram\" but is not telegram.org"
   ]
  },
  "gmail-backup.com": {
@@ -1970,13 +1925,6 @@
    "U22 Uses \"norton\" but is not norton.com"
   ]
  },
- "nortonhealthcare.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"norton\" but is not norton.com"
-  ]
- },
  "oakley-sunglasses.net.co": {
   "badge": "yellow",
   "threat": "scam",
@@ -2122,15 +2070,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"playstation\" but is not playstation.com"
-  ]
- },
- "portalamazonia.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"amazon\" but is not amazon.com",
-   "U25 Address uses: portal",
-   "U37 \"amazon\" combined with \"portal\": a classic combosquatting pattern"
   ]
  },
  "pres-outlook.org": {
@@ -2506,13 +2445,6 @@
    "U22 Uses \"stripe\" but is not stripe.com"
   ]
  },
- "stripesstores.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"stripe\" but is not stripe.com"
-  ]
- },
  "t-google.com": {
   "badge": "orange",
   "threat": "scam",
@@ -2739,27 +2671,11 @@
    "U22 Uses \"facebook\" but is not facebook.com"
   ]
  },
- "theoutlookonline.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"outlook\" but is not outlook.com",
-   "U25 Address uses: online",
-   "U37 \"outlook\" combined with \"online\": a classic combosquatting pattern"
-  ]
- },
  "thesteamteam.com": {
   "badge": "yellow",
   "threat": "scam",
   "rules": [
    "U22 Uses \"steam\" but is not s.team"
-  ]
- },
- "thetelegram.com": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"telegram\" but is not telegram.org"
   ]
  },
  "thewhatsappdirectory.com": {
@@ -2858,13 +2774,6 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"nintendo\" but is not nintendo.com"
-  ]
- },
- "usapple.org": {
-  "badge": "yellow",
-  "threat": "scam",
-  "rules": [
-   "U22 Uses \"apple\" but is not apple.com"
   ]
  },
  "verge-blockchain.info": {

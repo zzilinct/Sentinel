@@ -17,6 +17,7 @@
  *   list      a public list of who owns what (Apple's password managers, DuckDuckGo's entity map) puts both with one owner
  *   registrar the same registrar as the main site's, one that takes companies only
  *   reports   the brand's own records agree to take the domain's mail reports (DMARC)
+ * The public list together with one of the two after it is a proof too: none of the three is the stranger's to give.
  *
  *   node scripts/brand-proof.js --base <old brands.js>
  *
@@ -185,15 +186,20 @@ async function reports(domain, proven) {
   return to && await agreed(domain) && !await agreed('no-such-name-x7.example') ? to : '';
 }
 
-/** A second sign for a redirect or a registrant, or null. */
-async function secondSign(domain, proven) {
+/** What a public owner list says, or null. */
+async function onList(domain, proven) {
   const on = listedWith(await publicLists(), domain, proven);
-  if (on) return `a public owner list puts it with ${on}`;
+  return on ? `a public owner list puts it with ${on}` : null;
+}
+/** The same companies-only registrar, or the brand taking its mail reports, or null. */
+async function quietSign(domain, proven) {
   const [a, b] = [await registrar(domain), await registrar(proven[0])];
   if (sameRegistrar(a, b)) return `the same companies-only registrar as ${proven[0]} (${a})`;
   const to = await reports(domain, proven);
   return to ? `${to} agrees to take its mail reports` : null;
 }
+/** A second sign for a redirect or a registrant, or null. */
+const secondSign = async (domain, proven) => await onList(domain, proven) || quietSign(domain, proven);
 /** A proof anyone could stage counts only together with a second sign. */
 const verdict = (staged, second) => (staged && second ? `${staged}, and ${second}` : null);
 
@@ -224,7 +230,8 @@ async function prove({ token, domain, proven }) {
   if (sameOrg(l, lMain, token)) return `sender-logo certificate "${l}"`;
   const [r, rMain] = [await registrant(domain), await registrant(main)];
   if (!staged && sameOrg(r.org, rMain.org, token)) staged = `RDAP registrant "${r.org}"`;
-  const proof = verdict(staged, staged && await secondSign(domain, proven));
+  const proof = verdict(staged, staged && await secondSign(domain, proven))
+    || verdict(await onList(domain, proven), await quietSign(domain, proven));
   if (proof) return proof;
   if (staged) console.log(`  ${domain}: ${staged}, but no second sign`);
   // What was seen, so a failing run says where each proof fell short.
@@ -248,7 +255,7 @@ async function main() {
   for (const [n, a] of added.entries()) {
     const proof = proofs[n] || await prove(a);
     if (!proof) missing++;
-    lines.push(`${proof ? 'proven  ' : 'UNPROVEN'} ${a.domain} (${a.token}): ${proof || 'no link, certificate or name server ties it to the brand, nor a redirect or registrant with a second sign'}`);
+    lines.push(`${proof ? 'proven  ' : 'UNPROVEN'} ${a.domain} (${a.token}): ${proof || 'no link, certificate or name server ties it to the brand, nor two of the weaker signs together'}`);
   }
   const text = `${added.length} domain(s) added to brands.js\n${lines.join('\n')}\n`;
   process.stdout.write(text);

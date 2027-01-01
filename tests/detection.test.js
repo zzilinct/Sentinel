@@ -1491,3 +1491,16 @@ test('a sender whose longer name only holds a company\'s is a note, as its addre
   // The company's name as a word of its own in the sender's name is a claim to be it.
   for (const from of ['Apple Home <x@applehome.com>', 'Zoom Legal <x@legalzoom.com>']) assert.ok(failed(await mailSays(from, 'Hello', 'Hello.'), 'E01'), from);
 });
+
+test('a company\'s second brand is its own, and a long-standing longer name is nobody\'s; their look-alikes are caught', async () => {
+  const { scanAddress } = require('../server/lib/scan/offline');
+  for (const [from, subject] of [['D23 <news@d23.com>', 'Disney news this week'], ['Honey <hello@joinhoney.com>', 'PayPal Honey: this week'], ['Mercado Libre <info@mercadolibre.com.mx>', 'Mercado Pago'], ['ZoomCare <hello@zoomcare.com>', 'ZoomCare news'],
+    ['Norton Healthcare <news@nortonhealthcare.com>', 'Norton Healthcare: classes this spring'], ['Apple Bank <news@applebank.com>', 'Apple Bank hours']]) {
+    const r = await mailSays(from, subject, 'The week in short.');
+    assert.equal(r.overall.badge, null, from);
+  }
+  for (const host of ['zoomcare.com', 'nortonhealthcare.com', 'applebank.com', 'minecraft-builds.net', 'starwars-fans.org']) assert.equal(scanAddress(`https://${host}/`).overall.badge, null, host);
+  for (const host of ['zoomcares.com', 'zoomcare-login.com', 'nortoncare.com', 'paypalcare.com', 'paypal.zoomcare.com', 'mercadolibre-pago.com', 'd23-disney.com']) assert.ok(scanAddress(`https://${host}/`).overall.badge, host);
+  // Another company named beside the long-standing name is still a claim, and so is the company alone.
+  for (const [from, subject] of [['ZoomCare PayPal <x@zoomcare.com>', 'Hello'], ['Norton <x@nortonhealthcare.com>', 'Hello'], ['News <x@zoomcare.com>', 'PayPal: your account is locked']]) assert.ok(failed(await mailSays(from, subject, 'Hello.'), 'E01'), from);
+});

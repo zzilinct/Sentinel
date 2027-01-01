@@ -810,6 +810,7 @@ const KNOWLEDGE_CHECKS = [
   { id: 'U49', group: 'Address', threat: 'scam', title: 'No brand name glued to a lure word',
     run: ({ p, brand }) => {
       if (brand.owner || brand.inDomain || p.isIp) return skip('Not applicable');
+      if (L.LONGER_NAMES.has(p.registrable)) return pass('The long-standing name of an organisation of its own');
       // Short brand names only count as whole words ("apple" is also in "pineapple"). But glued to nothing
       // except lure words, in any of the languages the lists are full of, the name is borrowed:
       // "applesoporte", "appleidmapa", "wwapplecloud".
@@ -1265,7 +1266,8 @@ function brandInTitle(ctx) {
   if (!pg || !pg.titleLower) return null;
   const words = new Set(pg.titleLower.split(/[^a-z0-9]+/));
   return L.PROTECTED_BRANDS.find((b) => (b.token.length >= 5 ? pg.titleLower.includes(b.token) : words.has(b.token))
-    && !b.domains.some((d) => ctx.p.registrable === d || ctx.p.host.endsWith('.' + d))) || null;
+    && !b.domains.some((d) => ctx.p.registrable === d || ctx.p.host.endsWith('.' + d))
+    && !(L.LONGER_NAMES.has(ctx.p.registrable) && ctx.p.sld.includes(b.token))) || null;
 }
 
 const hasPassword = (pg) => pg.inputs.some((i) => i.type === 'password');

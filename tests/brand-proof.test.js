@@ -145,4 +145,5 @@ test('the proof itself asks for the second sign', () => {
   const prove = src.slice(src.indexOf('async function prove('), src.indexOf('async function main('));
   assert.doesNotMatch(prove, /return `(redirect|RDAP)/);
   assert.match(prove, /verdict\(staged, staged && await secondSign\(domain, proven\)\)/);
+  assert.match(prove, /verdict\(await onList\(domain, proven\), await quietSign\(domain, proven\)\)/, 'the public list needs one more too');
 });

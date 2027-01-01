@@ -3,8 +3,9 @@
 const crypto = require('crypto');
 const L = require('./lists');
 
-/** Companies' own addresses whose name is also a town or an everyday word: halifax-hotels.ca is not the bank. */
-const EVERYDAY_NAMES = new Set(['halifax', 'sprint', 'thankyou']);
+/** Companies' own addresses whose name is also a town, a surname, an everyday word, or a game or film with fan sites of its
+ * own: halifax-hotels.ca is not the bank, minecraft-builds.net is not Microsoft. */
+const EVERYDAY_NAMES = new Set(['halifax', 'sprint', 'thankyou', 'minecraft', 'fortnite', 'starwars', 'marvel', 'audible', 'visible', 'discover', 'converse', 'jordan', 'merrill', 'coutts', 'nutmeg', 'claris', 'shazam']);
 
 /*
  * Ordinary words, to read a name the way a person does: "overdrive" is two real words ("over", "drive"), not
@@ -578,6 +579,8 @@ function brandInfo(p, popular = popularSites()) {
       }
     }
   }
+  // Its own long-standing name (ZoomCare), read by hand: what stands in front of it still counts.
+  if (L.LONGER_NAMES.has(p.registrable)) { inDomain = null; lookalike = null; visual = false; wordLike = null; }
   const popularLookalike = lookalike || wordLike || inDomain || inSubdomain ? null : popularCopy(p, sldFlat, popular);
   return { official: null, owner: null, inDomain, inSubdomain, lookalike, visual, idn, wordLike: lookalike ? null : wordLike, popularLookalike };
 }

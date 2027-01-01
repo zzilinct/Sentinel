@@ -325,7 +325,11 @@ function analyzeEmail(mail, how = {}) {
   // Home" from applehome.com, where a person reads the company first.
   const longerName = borrowed && borrowed.status === 'warn' && from.name.toLowerCase().replace(/[^a-z0-9]/g, '') === site
     && !from.name.toLowerCase().split(/[^a-z0-9]+/).includes(senderBrand.inDomain.token);
-  const claimed = (longerName ? null : brandIn(from.name)) || (META_NAME.test(from.name) ? META : null) || (senderBrand.official || ownSite ? null : brandIn(subject, { asName: true }));
+  // A long-standing organisation's own name ("Norton Healthcare" from nortonhealthcare.com, see LONGER_NAMES) is taken out
+  // before looking for a company's; any other company named beside it still counts.
+  const ownLonger = senderUrl && L.LONGER_NAMES.has(senderUrl.registrable) ? new RegExp(site.split('').join('[^a-z0-9]*'), 'gi') : null;
+  const unnamed = (s) => (ownLonger ? s.replace(ownLonger, ' ') : s);
+  const claimed = (longerName ? null : brandIn(unnamed(from.name))) || (META_NAME.test(from.name) ? META : null) || (senderBrand.official || ownSite ? null : brandIn(unnamed(subject), { asName: true }));
 
   // Pasted with its headers: whether the mail service that received it found it really came from the From domain.
   const proof = senderProof(mail.headers, from.domain);
