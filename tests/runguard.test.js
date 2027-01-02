@@ -274,6 +274,7 @@ static class Main1 { static int Main() {
   string was = "", now = ""; string[] all = { "weight", "decoyHit", "firstAt", "lastAt", "pausedAt", "askedAt", "unknownSaid", "totalAt", "total", "steps", "trial", "trying", "hurtAt", "askMs", "settleAt", "lastPath", "baseAt", "evAt", "progs" };
   foreach (string n in all) if (n != "baseAt") was += n + "=" + get(n) + " ";
   object done = t.GetMethod("Warm", f).Invoke(null, null);
+  done = (bool)done && (bool)t.GetMethod("Walk", f).Invoke(null, null);   // and again at rest
   foreach (string n in all) if (n != "baseAt") now += n + "=" + get(n) + " ";
   int left = 0; foreach (string n in new[] { "when", "damaged", "held", "q", "jobs", "answers" }) { object o = get(n); left += (int)o.GetType().GetProperty("Count").GetValue(o, null); }
   Console.Write((was == now ? "same" : was + "/ " + now) + "|" + left + "|" + done); return 0;

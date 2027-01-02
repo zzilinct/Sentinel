@@ -161,7 +161,7 @@ public static class Ransom {
   /// Before the watching begins: everything here is compiled, and a damaged file that does not exist is counted once. .NET
   /// does both only when a method is first called, and reads what it needs from the disk: measured at the first damaged file
   /// of 72 helpers, 7 ms as a rule, half a second at most, and never again after it. Files go on being
-  /// changed meanwhile. What the count leaves behind is put back, and one file is too few for anybody to be paused.
+  /// changed meanwhile. One file is too few for anybody to be paused.
   /// True when it went through to its end.
   static bool Warm() {
     bool done = false;
@@ -171,9 +171,27 @@ public static class Ransom {
       foreach (Type t in types) foreach (MethodInfo m in t.GetMethods(all)) {
         if ((m.Attributes & MethodAttributes.PinvokeImpl) != 0) Marshal.Prelink(m); else if (!m.IsAbstract) RuntimeHelpers.PrepareMethod(m.MethodHandle);
       }
-      evAt = Now; Damage("", ""); Could(true); Nearest(); done = true;
+      done = Walk();
     } catch { }
-    Forget(); damaged.Clear(); hurtAt = lastAt = firstAt = evAt = 0; askMs = 10; steps = 0; lastPath = null; Drop();
+    return done;
+  }
+
+  const long RestMs = 60 * 1000;
+  static bool own; static long walkedAt;
+  /// The whole way once, over this process alone and a file that does not exist. Before the watching begins, and once a
+  /// minute of rest: Windows takes back memory nobody uses, and then every step of the first catch waits for the disk.
+  /// No other program is opened for it, and what the count leaves behind is put back.
+  static bool Walk() {
+    bool done = false, young;
+    try {
+      own = true; evAt = walkedAt = Now;
+      Damage("", ""); List<Prog> could = Could(true); Nearest();
+      foreach (Prog p in progs.Values) { Score(p, 0); Over(p); Allowed(p); About(p); Look(p.path, out young); }
+      byte[] b = new byte[512]; for (int i = 0; i < 512; i++) b[i] = (byte)(i * 167 + 13); Judge(b, 512);
+      NtSuspendProcess(IntPtr.Zero); NtResumeProcess(IntPtr.Zero);   // no program at all: both only say so
+      done = progs.Count == 1;
+    } catch { }
+    own = false; Forget(); damaged.Remove(""); hurtAt = lastAt = firstAt = evAt = 0; askMs = 10; steps = 0; lastPath = null; Drop();
     return done;
   }
   static void Drop() { if (progs != null) foreach (Prog p in progs.Values) CloseHandle(p.h); progs = null; }
@@ -228,7 +246,7 @@ public static class Ransom {
         if (q.Count == 0 && answers.Count == 0) {
           // Nothing going on: asleep until Windows says a file changed.
           long due = Math.Min(trial != null ? trialAt : settleAt > 0 ? settleAt : long.MaxValue, Math.Min(again.Count > 0 ? again.Peek().at : long.MaxValue, soon.Count > 0 ? soon.Peek().at : long.MaxValue));
-          int wait = due < long.MaxValue ? (int)Math.Max(1, due - Now) : askedAt > 0 || totalAt > 0 ? 200 : progs != null ? 5000 : Timeout.Infinite;
+          int wait = due < long.MaxValue ? (int)Math.Max(1, due - Now) : askedAt > 0 || totalAt > 0 ? 200 : progs != null ? 5000 : (int)RestMs;
           Monitor.Wait(q, wait);
         }
         if (answers.Count > 0) j = answers.Dequeue(); else if (q.Count > 0) e = q.Dequeue();
@@ -238,10 +256,12 @@ public static class Ransom {
         if (e != null) { long s = Stopwatch.GetTimestamp(); evAt = e.at; Handle(e); T("heard", s, e.tick + "|" + e.kind + "|" + q.Count + "|" + e.path); }
         Due(soon); Due(again);
         Tidy();
+        if (e == null && j == null && Resting()) Walk();
       } catch { }
     }
   }
 
+  static bool Resting() { return on && progs == null && totalAt == 0 && again.Count == 0 && soon.Count == 0 && Now - walkedAt >= RestMs; }
   static void Due(Queue<Again> w) { while (w.Count > 0 && w.Peek().at <= Now) { Again a = w.Dequeue(); waiting.Remove(a.path); evAt = a.seen; Judge(a.path, a.key, a.tries); } }
   /// Has a file looked at. The answer comes back through `answers`.
   static void Post(Job j) {
@@ -420,7 +440,7 @@ public static class Ransom {
     if (!EnumProcesses(ids, ids.Length * 4, out size)) return;
     for (int i = 0; i < size / 4; i++) {
       int pid = ids[i];
-      if (pid <= 4 || pid == self || progs.ContainsKey(pid) || notThese.Contains(pid)) continue;
+      if (pid <= 4 || (pid == self) != own || progs.ContainsKey(pid) || notThese.Contains(pid)) continue;
       bool can = true;
       IntPtr h = OpenProcess(0x1000 | 0x800, false, pid);
       if (h == IntPtr.Zero) { can = false; h = OpenProcess(0x1000, false, pid); }
