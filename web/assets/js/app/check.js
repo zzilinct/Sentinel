@@ -74,15 +74,16 @@
 
   /** What Sentinel saw and what it will do with it, as [the kind, the check and its cost]. */
   function says(r, file) {
+    const names = plan().features.research ? ' It also asks the public domain registries how old the sites are.' : '';
     const deep = r.mode === 'delicate' ? ', and looks up how old the site is' : '';
     switch (r.kind) {
       case 'link': return ['A link.', `Sentinel checks it against the threat lists, the checklist and known scams${deep}. ${spends(r.meter)}`];
       case 'download': return ['A download link.', r.path === '/scan/threat'
         ? `Sentinel checks the address it comes from, not the file. Scan the file too once you have it. ${spends(r.meter)}`
         : `Sentinel checks the address it comes from${deep}. Scan the file too once you have it. ${spends(r.meter)}`];
-      case 'message': return ['A message.', `Sentinel reads its words for known scams and checks its links by their address, without opening them. ${spends(r.meter)}`];
+      case 'message': return ['A message.', `Sentinel reads its words for known scams and checks its links by their address, without opening them.${names} ${spends(r.meter)}`];
       case 'email': return ['An email.', r.limited
-        ? `Sentinel checks its words and links as a message. Checking who really sent it is part of Max. ${spends(r.meter)}`
+        ? `Sentinel checks its words and links as a message.${names} Checking who really sent it is part of Max. ${spends(r.meter)}`
         : `Sentinel checks the sender, the message, up to 60 links and 256 attachment names. Headers help verify who sent it. ${spends(r.meter)}`];
       case 'number': return ['A phone number.', 'Sentinel reads what the number shows, here on this device. Nothing is sent and no check is used. Sent you a message too? Paste the whole message instead.'];
       case 'file': return [`${file.name}, ${bytes(file.size)}.`, file.size > 25 * 1024 * 1024
@@ -537,13 +538,18 @@
         box.value = preset;
         choice = null;
         refresh();
-        if (!history.state || history.state.scanned !== preset) form.requestSubmit();
+        // A link only: words in the address wait for a press, as a shared message does below.
+        if (/^\/scan\/(link|threat)$/.test(pick().path) && (!history.state || history.state.scanned !== preset)) form.requestSubmit();
       } else if (handed && handed.text) {
         box.value = handed.text;
         $('[name=from]', form).value = '';
         choice = null;
         box.dispatchEvent(new Event('input', { bubbles: true }));
-        form.requestSubmit();
+        // What came from outside waits for a press: another web page can open this one with words of its own (an
+        // address, or a form sent here, which the service worker cannot tell from the phone's Share menu), and a check
+        // may ask a registry about the sites in them.
+        if (handed.wait) go.focus();
+        else form.requestSubmit();
       } else if (handed && handed.image) {
         refresh();
         readPicture(handed.image);
@@ -881,8 +887,8 @@
   /* ======================================================= shared from a phone */
 
   // The phone's Share menu opens /app/share (manifest.webmanifest share_target): a link, words or a picture go to the
-  // Check page, which checks them at once (share.js decides which). The share
-  // box is emptied as it is read, so nothing shared stays on the device after this.
+  // Check page (share.js decides which it is). A link is checked at once, a picture is read at once, and words wait in
+  // the box for a press of Check. The share box is emptied as it is read, so nothing shared stays on the device after this.
   function shareView(el, params) {
     el.innerHTML = `${title('Shared with Sentinel', 'Opening the right check for what you shared.')}<div data-out aria-live="polite"></div>`;
     const fromQuery = state.shared && state.shared.query;
@@ -898,7 +904,7 @@
       const r = share ? Share.route({ ...share, image: Boolean(share.image) }) : { kind: 'empty' };
       const go = (href) => { history.replaceState({}, '', href); render(); };
       if (r.kind === 'link') return go(`/app/check?url=${encodeURIComponent(r.url)}`);
-      if (r.kind === 'text') { state.shared = { text: r.text }; return go('/app/check'); }
+      if (r.kind === 'text') { state.shared = { text: r.text, wait: true }; return go('/app/check'); }
       if (r.kind === 'image') { state.shared = { image: share.image }; return go('/app/check'); }
       const sub = $('.page-title p', el);
       if (sub) sub.textContent = 'Check a message or a link straight from another app.';
@@ -912,6 +918,13 @@
   }
 
   /* ============================================================ a text's result */
+
+  /** How the links were looked at, no more than was done: r.records is null when nobody was asked (scan.routes.js recordsOf). */
+  function linksNote(r) {
+    if (!r.links.length) return '';
+    if (!r.records) return 'Links were checked by their address only and were not opened. ';
+    return `Links were checked by their address and were not opened. ${{ answered: 'How old their sites are was looked up too.', some: 'How old their sites are was looked up too, but not for all of them.' }[r.records] || 'How old their sites are could not be checked.'} `;
+  }
 
   /** The verdict card for a text: what it is, why, what to do, and each link's own result. */
   function textResult(r, from) {
@@ -939,7 +952,7 @@
         ${scam ? `<p class="next-steps__more">${r.links.length ? 'Already tapped the link, paid or replied?' : 'Already paid or replied?'} <a href="/app/recover#happened=${happened}">Open the recovery guide</a> for every step, in order.</p>` : ''}</div>
       ${r.conversation ? slowSteps(r.conversation) : ''}
       ${reasons.length ? `<div class="reasons"><h3>Why</h3><ul>${reasons.map(([t, badge]) => `<li><span class="dot" ${status(badge)}></span>${esc(t)}</li>`).join('')}</ul></div>` : ''}
-      <div class="notes"><p>${r.links.length ? 'Links were checked by their address only and were not opened. ' : ''}The text was checked in memory and not kept, and it is not in your history.</p></div>
+      <div class="notes"><p>${linksNote(r)}The text was checked in memory and not kept, and it is not in your history.</p></div>
     </article>${scam && !f.check && canWarn(tone) ? warnRow() : ''}`;
   }
 

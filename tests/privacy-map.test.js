@@ -140,7 +140,7 @@ test('privacy: choosing Delicate in the companion says the registry is asked and
   assert.match(read('extension/src/options.html'), /<p class="small note-row" id="delicateNote" hidden>With Delicate on,[^<]*asked how old the site is[^<]*the site itself is not opened/);
   assert.match(read('extension/src/options.js'), /document\.getElementById\('delicateNote'\)\.hidden = mode\.value !== 'delicate'/);
   // A fast scan asks no one: Safe Browsing is part of a delicate scan only.
-  assert.match(read('server/lib/scan/engine.js'), /knowledge\.lookup\(p, \{ useSafeBrowsing: Boolean\(research\) \}\)/);
+  assert.match(read('server/lib/scan/engine.js'), /knowledge\.lookup\(p, \{ useSafeBrowsing: research && !askName \}\)/);
 });
 
 test('privacy: companion email protection is off until it is turned on', () => {
@@ -182,7 +182,7 @@ test('privacy page: no third-party script, style or font on the website', () => 
 
 // The policy's own words and the date at its top move together: section 11 promises the date changes with the policy.
 // Changed privacy.html? Set "last updated" to today, then put the new date and fingerprint (printed below) here.
-const POLICY = { date: '1 January 2027', fingerprint: '907c4c4fff815793' };
+const POLICY = { date: '1 January 2027', fingerprint: 'dcf78cccaa31692c' };
 test('privacy page: its "last updated" date was set the last time its words changed', () => {
   const html = read('web/privacy.html').replace(/\r\n/g, '\n');
   const date = (/last updated (\d{1,2} [A-Z][a-z]+ \d{4})/.exec(html) || [])[1];

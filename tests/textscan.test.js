@@ -118,7 +118,8 @@ test('text scan: the weekly fast scans run out like link scans do', async () => 
 
 test('text scan: the public website\'s page, which has no server, gives the same answer as this route', async () => {
   const { here } = require('../server/lib/scan/texthere');
-  const c = await newUser('pro');
+  // On Free: a paid plan also looks up the sites' names (tests/textlookup.test.js), which the public page never does.
+  const c = await newUser();
   for (const [from, text] of [
     ['+1 (415) 555-0199', 'USPS: Your package is on hold due to an unpaid redelivery fee of $1.99. Pay at https://usps-redeliver.top/pay'],
     ['', 'Hi Mum, this is my new number, my phone broke. Can you send me money for a bill today?'],

@@ -5,7 +5,7 @@
  *           service worker takes the share. Driven exactly as Android sends a share, without installing anything: a
  *           GET of /app/share with title, text and url, and a multipart form POST to it (words, and a picture).
  *           Signed out, the share waits on the device, off the address bar, through sign-in, then opens the check.
- *           A link opens the link scan, words the text scan with their links checked, a picture the screenshot reader.
+ *           A link opens the link scan, a picture the screenshot reader, and words the text scan, where they wait for a press of Check.
  *           The share box is empty afterwards, nothing shared reaches the server as a POST, a share that missed the
  *           service worker is asked for again, and on an iPhone the page says plainly what to do instead.
  */
@@ -47,6 +47,15 @@ async function checkShare() {
       await sleep(400);
     };
 
+    /** A shared message stands in the box and waits for a press (another web page can send words here too): then it is pressed. */
+    const press = async (start) => {
+      const filled = await until(browser, s, "(() => { const b = document.querySelector('[data-check-text]'); return location.pathname === '/app/check' && b && b.value.startsWith(START) && { early: Boolean(document.querySelector('[data-out] [data-text-result]')) }; })()".replace('START', JSON.stringify(start)), 30000);
+      await sleep(1200);
+      const waited = Boolean(filled) && !(await evalIn(browser, s, "Boolean(document.querySelector('[data-out] [data-text-result]'))"));
+      await evalIn(browser, s, "(() => { const b = document.querySelector('.ask__go'); if (b) b.click(); return true; })()");
+      return waited;
+    };
+
     /* ------------------------------------------------ installable, with a share target */
 
     await goto(browser, s, `${base}/login`);
@@ -69,7 +78,7 @@ async function checkShare() {
     const waiting = await box();
     await shot(browser, s, 'share-signed-out');
     result('share: signed out, a shared message asks to sign in, says it waits, and keeps it on the device, not in the address',
-      /checks what you shared/.test(atLogin || '') && /next=%2Fapp%2Fshare$/.test(loginUrl) && !/USPS|usps/.test(loginUrl) && waiting.data && waiting.data.text === SMS,
+      /what you shared opens in Check/.test(atLogin || '') && /next=%2Fapp%2Fshare$/.test(loginUrl) && !/USPS|usps/.test(loginUrl) && waiting.data && waiting.data.text === SMS,
       { note: atLogin, url: loginUrl.replace(base, ''), waiting: waiting.data && waiting.data.text.slice(0, 40) });
 
     const email = `share-${Date.now()}@example.com`;
@@ -79,9 +88,10 @@ async function checkShare() {
     if (a !== 201 || b !== 200) throw new Error(`the test account could not sign in: ${a} ${b}`);
     // The sign-in page, signed in, carries on to where it was going.
     await browser.send('Page.navigate', { url: loginUrl }, s);
+    const textWaited = await press('USPS');
     const textOut = await until(browser, s, "(() => { const r = document.querySelector('[data-out] [data-text-result]'); return location.pathname === '/app/check' && r && { tone: r.dataset.textResult, title: r.querySelector('h2').textContent.trim(), why: r.innerText.includes('usps-redeliver.top'), box: document.querySelector('[data-check-text]').value }; })()", 30000);
     await shot(browser, s, 'share-text');
-    result('share: after signing in, the shared message opens in Check, filled in, checked with its link, without a press', Boolean(textOut) && textOut.box === SMS && textOut.why, textOut);
+    result('share: after signing in, the shared message opens in Check, filled in, and is checked with its link once Check is pressed', textWaited && Boolean(textOut) && textOut.box === SMS && textOut.why, textOut);
     const after = await box();
     result('share: once the check opens, nothing shared is left on the device', !after.data && !after.image, after);
 
@@ -95,8 +105,9 @@ async function checkShare() {
 
     await goto(browser, s, `${base}/app`);
     await post({ title: '', text: SMS.replace('USPS', 'Royal Mail'), url: '' });
+    const postWaited = await press('Royal Mail');
     const postOut = await until(browser, s, "(() => { const r = document.querySelector('[data-out] [data-text-result]'); return location.pathname === '/app/check' && r && { box: document.querySelector('[data-check-text]').value, why: r.innerText.includes('usps-redeliver.top') }; })()", 30000);
-    result('share: a message shared as a multipart form POST (as Android sends every share) opens Check and is checked', Boolean(postOut) && /^Royal Mail/.test(postOut.box) && postOut.why, postOut);
+    result('share: a message shared as a multipart form POST (as Android sends every share) opens Check and is checked once Check is pressed', postWaited && Boolean(postOut) && /^Royal Mail/.test(postOut.box) && postOut.why, postOut);
 
     await goto(browser, s, `${base}/app`);
     await post({ title: '', text: '', url: '' }, PICTURE);

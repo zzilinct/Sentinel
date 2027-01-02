@@ -73,15 +73,16 @@ const NO_RESEARCH_LOCAL = 'This copy of Sentinel runs on your computer, and susp
 
 // onStage(id, extra): told as each stage really starts, in the order they run, so the app can say what is being checked.
 // An answer from the cache or from a scan already running reports nothing: it has no stages left to run.
-async function coreScan(p, { research: wanted, budgetMs, hint, onStage = () => {} }) {
+// askName: only the registry is asked, and only about this name (research.js askRegistry): no DNS, no page, no Safe Browsing.
+async function coreScan(p, { research: wanted, askName = null, budgetMs, hint, onStage = () => {} }) {
   // Full research where pages may be opened (the hosted service); registry and DNS only where they may not (the desktop app).
-  const lite = Boolean(wanted) && !config.researchEnabled && config.researchLite;
+  const lite = Boolean(wanted) && (askName ? config.researchEnabled || config.researchLite : !config.researchEnabled && config.researchLite);
   const research = Boolean(wanted) && (config.researchEnabled || lite);
   // Results computed before a feed import (including in-flight scans) cannot
   // satisfy a lookup after that import has completed.
   // What the search result says about the page (its title, what was searched) changes the answer: part of the key.
   const hintKey = hint ? `|h:${require('crypto').createHash('sha1').update(`${hint.title}|${hint.query}|${hint.text || ''}|${JSON.stringify(hint.facts || null)}`).digest('hex').slice(0, 12)}` : '';
-  const key = `${feeds.revision()}|${research ? (lite ? 'l' : 'r') : 'q'}|${p.url}${hintKey}`;
+  const key = `${feeds.revision()}|${research ? (askName ? `n:${askName}` : lite ? 'l' : 'r') : 'q'}|${p.url}${hintKey}`;
   const cached = cacheGet(key);
   if (cached) return cached;
   const flightKey = budgetMs ? `${key}|b` : key;
@@ -90,7 +91,7 @@ async function coreScan(p, { research: wanted, budgetMs, hint, onStage = () => {
   const job = (async () => {
     onStage('knowledge');
     // Google Safe Browsing (hosted, only with a key) is part of a delicate scan, a choice: a fast one asks no one.
-    const know = await knowledge.lookup(p, { useSafeBrowsing: Boolean(research) });
+    const know = await knowledge.lookup(p, { useSafeBrowsing: research && !askName });
     onStage('compare');
     const brand = brandInfo(p);
     const ctx = {
@@ -111,7 +112,7 @@ async function coreScan(p, { research: wanted, budgetMs, hint, onStage = () => {
     let fileReport = null;
     if (research && !know.trusted) {
       onStage('research', { done: 0, total: lite ? 2 : 3 });
-      ctx.research = await researchMod.research(p, { lite, budgetMs, onAnswer: (done, total) => onStage('research', { done, total }) });
+      ctx.research = askName ? await researchMod.askRegistry(askName, budgetMs) : await researchMod.research(p, { lite, budgetMs, onAnswer: (done, total) => onStage('research', { done, total }) });
       const http = ctx.research.http;
       if (http.ok && http.page) {
         ctx.contentCompare = compare.compareContent(http.page.text, http.page.htmlLower, p.host);
@@ -131,7 +132,7 @@ async function coreScan(p, { research: wanted, budgetMs, hint, onStage = () => {
     }
 
     onStage('checklist');
-    let checks = know.trusted ? trustedChecks(ctx) : weighCopy(runChecklist(ctx), know, ctx);
+    let checks = know.trusted ? trustedChecks(ctx) : weighCopy(askName && ctx.research ? onlyAdded(ctx) : runChecklist(ctx), know, ctx);
     if (fileReport) checks = checks.concat(fileReport.checks.map((c) => ({ ...c, id: `D-${c.id}`, group: 'Downloaded file', research: true })));
     if (ctx.research && ctx.research.http.truncated) checks.push({ id: 'D-limit', group: 'Downloaded content', threat: 'virus', research: true,
       title: 'Downloaded content was fully inspected', status: 'warn', points: 0,
@@ -197,6 +198,14 @@ async function coreScan(p, { research: wanted, budgetMs, hint, onStage = () => {
   }
 }
 
+/**
+ * The checks with what the registry said, where that adds to a check, and as they are without it everywhere else: an old
+ * site's good age never takes away a warning that the same text gets when nobody is asked.
+ */
+function onlyAdded(ctx) {
+  const without = new Map(runChecklist({ ...ctx, research: null, researchSkipReason: 'Not looked up for a text' }).map((c) => [c.id, c]));
+  return runChecklist(ctx).map((c) => (c.points > without.get(c.id).points ? c : without.get(c.id)));
+}
 
 // Warnings that lead to the real site: the brand a page imitates, taken from the impersonation checks that failed.
 // Only when exactly one brand is named; a page that borrows two, or none, gets no button.
@@ -305,7 +314,7 @@ function shape(core, { threats: visible, userId, mode, detail = 'full', planId, 
 
 /**
  * @param {string} raw
- * @param {{userId?: string, planId?: string, research?: boolean, threats?: string[], mode?: string, detail?: string, record?: boolean}} opts
+ * @param {{userId?: string, planId?: string, research?: boolean, askName?: string, names?: object, threats?: string[], mode?: string, detail?: string, record?: boolean}} opts
  */
 /** A result's title and the search it came from, trimmed; null when there is neither. */
 function cleanHint(h) {
@@ -327,7 +336,7 @@ async function scanUrl(raw, opts = {}) {
   if (!p) {
     return { ok: false, kind: 'url', url: raw, error: 'not_a_web_link', message: 'That is not a web address Sentinel can check' };
   }
-  const core = await coreScan(p, { research: Boolean(opts.research), budgetMs: opts.budgetMs, hint: cleanHint(opts.hint), onStage: opts.onStage });
+  const core = await coreScan(p, { research: Boolean(opts.research), askName: opts.askName, budgetMs: opts.budgetMs, hint: cleanHint(opts.hint), onStage: opts.onStage });
   const verdict = shape(core, { threats: visible, userId: opts.userId, mode: opts.mode || 'manual', detail: opts.detail, planId: opts.planId, asked: Boolean(opts.research) });
   if (opts.record && opts.userId) record(opts.userId, 'url', p.url, verdict.mode, verdict.threats);
   return verdict;
@@ -355,7 +364,7 @@ async function scanUrls(urls, opts = {}) {
   // started too late for research gets the quick answer instead. "Lite" research (registry and DNS, never the
   // page) is light enough to run twelve at a time.
   const deadline = opts.budgetMs ? Date.now() + opts.budgetMs : 0;
-  const lite = opts.research && !config.researchEnabled && config.researchLite;
+  const lite = opts.research && (opts.names || (!config.researchEnabled && config.researchLite));
   const width = opts.research ? (lite ? 12 : 6) : 16;
   const workers = Array.from({ length: Math.min(width, unique.length) }, async () => {
     while (next < unique.length) {
@@ -363,6 +372,8 @@ async function scanUrls(urls, opts = {}) {
       try {
         const left = deadline ? deadline - Date.now() : 0;
         const each = deadline ? { research: opts.research && left > 400, budgetMs: Math.max(1, left) } : {};
+        // `names`: the one name that may be asked about for each address (texts.js namesOf). Without one, nobody is asked.
+        if (opts.names) { each.askName = opts.names[unique[i]]; if (!each.askName) each.research = false; }
         const hint = opts.hints && Object.prototype.hasOwnProperty.call(opts.hints, unique[i]) ? opts.hints[unique[i]] : null;
         out[i] = await scanUrl(unique[i], { ...opts, ...each, hint, record: false, onStage: undefined });
       } catch {

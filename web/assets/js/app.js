@@ -621,7 +621,7 @@
   const linkSteps = (research) => [['knowledge', 'Looking it up in the threat lists'], ['compare', 'Comparing the address with known scams'],
     ['research', research ? 'Looking up how old the site is' : 'How old the site is (Pro & up)', !research], ['checklist', 'Running the checklist']];
   const EMAIL_STEPS = [['message', 'Reading the email'], ['links', 'Checking its links and sender']];
-  const TEXT_STEPS = [['message', 'Reading the message'], ['links', 'Checking its links by their address'], ['conversation', 'Looking for the steps of a slow scam']];
+  const TEXT_STEPS = [['message', 'Reading the message'], ['links', 'Checking its links, without opening them'], ['conversation', 'Looking for the steps of a slow scam']];
   const FILE_STEPS = [['send', 'Handing the file to Sentinel'], ['inspect', 'Checking signatures, disguises, macros and scripts']];
 
   /**

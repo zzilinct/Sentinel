@@ -40,7 +40,8 @@ const RDAP_HEADERS = { Accept: 'application/rdap+json', 'User-Agent': `Sentinel/
 // IANA publishes which RDAP server answers for each ending. Asking that registry directly is quicker than going
 // through a redirector, and no single middleman sees every lookup. rdap.org remains the fallback.
 let bootstrap = { at: 0, byTld: null, loading: null };
-async function rdapBase(registrable) {
+/** `listedOnly`: null for an ending IANA lists no registry for, instead of the redirector. */
+async function rdapBase(registrable, listedOnly = false) {
   const fresh = bootstrap.byTld && now() - bootstrap.at < 24 * 60 * 60 * 1000;
   if (!fresh && !bootstrap.loading) {
     bootstrap.loading = (async () => {
@@ -58,28 +59,32 @@ async function rdapBase(registrable) {
   }
   if (!bootstrap.byTld && bootstrap.loading) await bootstrap.loading;
   const tld = registrable.slice(registrable.lastIndexOf('.') + 1).toLowerCase();
-  return (bootstrap.byTld && bootstrap.byTld.get(tld)) || 'https://rdap.org/';
+  return (bootstrap.byTld && bootstrap.byTld.get(tld)) || (listedOnly ? null : 'https://rdap.org/');
 }
 
-async function rdap(registrable) {
+async function rdap(registrable, listedOnly = false) {
   if (config.isTest) return (testFacts.get(registrable) || {}).registration || { available: false, reason: 'offline in tests' };
   const hit = rdapCache.get(registrable);
   if (hit && now() - hit.at < 24 * 60 * 60 * 1000) return hit.value;
-  if (rdapInflight.has(registrable)) return rdapInflight.get(registrable);
+  // A scan that may use the redirector never joins a lookup that may not, or it would keep that one's "no registry".
+  const flight = `${registrable}${listedOnly ? '|listed' : ''}`;
+  if (rdapInflight.has(flight)) return rdapInflight.get(flight);
 
-  const job = fetchRdap(registrable);
-  rdapInflight.set(registrable, job);
+  const job = fetchRdap(registrable, listedOnly);
+  rdapInflight.set(flight, job);
   try {
     return await job;
   } finally {
-    rdapInflight.delete(registrable);
+    rdapInflight.delete(flight);
   }
 }
 
-async function fetchRdap(registrable) {
+async function fetchRdap(registrable, listedOnly) {
   let value;
   try {
-    const res = await fetch(`${await rdapBase(registrable)}domain/${encodeURIComponent(registrable)}`, {
+    const base = await rdapBase(registrable, listedOnly);
+    if (!base) return { available: false, reason: 'no_registry_listed' };
+    const res = await fetch(`${base}domain/${encodeURIComponent(registrable)}`, {
       headers: RDAP_HEADERS,
       redirect: 'follow',
       signal: AbortSignal.timeout(RDAP_TIMEOUT)
@@ -290,9 +295,21 @@ async function research(p, { lite = false, budgetMs = 0, onAnswer = () => {} } =
   }
 }
 
+/**
+ * For a text someone asked about: the registry IANA lists for the name's ending, and no one else. No DNS (whoever runs a
+ * scam's name server would see that its text was looked at), no redirector, no page, and the name is not written to the
+ * disk. What DNS would have said is unknown.
+ * @param {string} name the registrable name alone ("example.com")
+ */
+async function askRegistry(name, budgetMs) {
+  const registration = await within(rdap(name, true), budgetMs, { available: false, reason: 'not answered in time' });
+  return { performed: true, lite: true, registryOnly: true, checkedAt: now(), registration, dns: { ...DNS_UNKNOWN },
+    http: { ok: false, error: 'the page is not opened for a text', chain: [], tls: null, disposition: '', contentType: '' } };
+}
+
 /** Keep the cache row small: the checks re-read text and html, so trim them. */
 function slimPage(page) {
   return { ...page, text: page.text.slice(0, 60000), htmlLower: page.htmlLower.slice(0, 200000) };
 }
 
-module.exports = { research, setTestFacts, knownCreatedAt };
+module.exports = { research, askRegistry, setTestFacts, knownCreatedAt };

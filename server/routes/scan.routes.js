@@ -7,10 +7,12 @@
  *                      max:  same as pro                                 100/wk
  *  virus/malware scan  free 5/wk (no research) | pro 40 | max 100 (research)
  *  manual email scan   max only, researched: counts as a delicate scan
- *  text message scan   every plan, links checked by address only: counts as a fast link scan
+ *  text message scan   every plan, links checked by address; pro and up also the registry about each site's name
+ *                      (never its page): counts as a fast link scan
  *  live scanning       pro 24h/wk (no research) | max 96h/wk (research)
  *  live email marking  pro + max, uses live hours
  */
+const { domainToUnicode } = require('url');
 const { sendJson, HttpError, readJson, readBody } = require('../lib/http');
 const A = require('../lib/auth');
 const plans = require('../lib/plans');
@@ -42,7 +44,53 @@ const figures = require('../lib/figures');
 const ALL = ['scam', 'virus', 'malware'];
 /** Asked from this same computer (the Windows app and its own server). */
 const local = (req) => /^(127\.|::1$)/.test(String(req.socket.remoteAddress || '').replace(/^::ffff:/, ''));
-const UNMETERED = new Set(['texts', 'checkup', 'clipboard', 'download']);
+const UNMETERED = new Set(['texts', 'checkup', 'clipboard', 'download', 'screen']);
+
+// Delicate live scanning researches every result, and still has to answer while the person is looking at the
+// results page. Whatever research has not come back inside this budget is left out of that verdict (and is
+// not cached), so the answer is always on time. A text someone asks about gets the same.
+const DELICATE_BUDGET_MS = 4500;
+
+/**
+ * The links of a text someone ASKED Sentinel to check (the Check page, "Check something on screen"). On a plan with
+ * research, the domain registry is asked how old each site is, and no one else anything: no DNS, and the site is never
+ * opened. `names`: what may be asked about, by link (texts.js namesOf). Texts read by themselves (Phone Link, chats) do
+ * not come here.
+ */
+async function askedLinks(user, plan, urls, names, opts) {
+  const verdicts = await engine.scanUrls(urls, {
+    userId: user.id, planId: plan.id, detail: 'compact', recordFlagged: false, ...opts,
+    ...(plan.features.research ? { research: true, names, budgetMs: DELICATE_BUDGET_MS } : { research: false })
+  });
+  return verdicts.map(sayRecords);
+}
+
+/** A yellow or orange link's one reason is what the person reads. When the registry has something on the site, it is in there, in plain words. */
+function sayRecords(v) {
+  const found = v.ok && ['yellow', 'orange'].includes(v.overall.badge) && v.reasons.find((r) => /^R0[1-4]$/.test(r.id));
+  if (!found) return v;
+  const [first, ...rest] = v.reasons;
+  return { ...v, reasons: [{ ...first, text: [...new Set([first.plain, found.plain])].join(' ') }, ...rest] };
+}
+
+/** The names the app says may be asked about (snip.js, which has the words), held to what they are: each the plain name of its own link's site. */
+function namesFrom(given, urls) {
+  const names = {};
+  for (const url of urls) {
+    const name = given && Object.prototype.hasOwnProperty.call(given, url) ? String(given[url]) : '';
+    const [p, of] = [analyze(name), analyze(url)];
+    if (p && of && p.registrable === name && texts.plainName(name) && !texts.ENDS_HOST.test(domainToUnicode(name)) && !p.isIp && !p.hosting && (`.${of.host}.`).includes(`.${name}.`)) names[url] = name;
+  }
+  return names;
+}
+
+/** Of how many of all the links' sites the age is known from it: 'answered' (every one), 'some', 'silent' (none), or null when it was looked for of none. */
+function recordsOf(verdicts) {
+  const asked = verdicts.filter((v) => v.ok && v.research);
+  if (!asked.length) return null;
+  const aged = asked.filter((v) => v.research.domainAgeDays != null).length;
+  return aged === verdicts.length ? 'answered' : aged ? 'some' : 'silent';
+}
 
 /** Your week (week.js): how many links live scanning checked, how many were dangerous, how many copied your sites. */
 const lookalike = (v) => Boolean(v && v.ok && v.checklist && v.checklist.items.some((c) => c.id === 'Y01'));
@@ -262,9 +310,9 @@ function register(router) {
   /* ---------------------------------------------------- text message scan */
 
   // A text (SMS, WhatsApp, a DM), pasted in or read from a phone screenshot on the person's device. Judged by the same
-  // rules as texts in Phone Link (scan/texts.js); its links are checked by their address only, never opened. Like a
-  // pasted email it is counted by the checks it gets: an email is researched (a delicate scan), a text is not, so it
-  // is one fast link scan, on every plan. The message is read in memory: not stored, not in the history, not logged.
+  // rules as texts in Phone Link (scan/texts.js); its links are checked by their address and never opened, and on Pro and
+  // up their sites' names are looked up (askedLinks). It is one fast link scan, on every plan. The message is
+  // read in memory: not stored, not in the history, not logged.
   // A whole conversation can be pasted too: it is also read for the steps of a slow scam (scan/slowscam.js).
   router.post('/api/v1/scan/text', async (req, res) => {
     const user = A.requireAgreedUser(req);
@@ -282,14 +330,14 @@ function register(router) {
         let done = 0;
         const total = r.links.length;
         if (total) onStage('links', { done, total });
-        const verdicts = total ? await engine.scanUrls(r.links, {
-          userId: user.id, planId: plan.id, research: false, threats: plan.features.virusMalwareOnLinks ? ALL : ['scam'], mode: 'manual', detail: 'compact', recordFlagged: false,
+        const verdicts = total ? await askedLinks(user, plan, r.links, texts.namesOf(text, r.links), {
+          threats: plan.features.virusMalwareOnLinks ? ALL : ['scam'], mode: 'manual',
           onLink: () => onStage('links', { done: ++done, total })
         }) : [];
         const byUrl = {};
         for (const v of verdicts) byUrl[v.requested] = v;
         onStage('conversation');
-        return textanswer.answer({ from, text }, r, byUrl);
+        return { ...textanswer.answer({ from, text }, r, byUrl), records: recordsOf(verdicts) };
       });
       return withUsage(user, { text: result });
     });
@@ -297,27 +345,26 @@ function register(router) {
 
   /* --------------------------------------------------------- live scanning */
 
-  // Delicate live scanning researches every result, and still has to answer while the person is looking at the
-  // results page. Whatever research has not come back inside this budget is left out of that verdict (and is
-  // not cached), so the answer is always on time.
-  const DELICATE_BUDGET_MS = 4500;
-
   router.post('/api/v1/live/batch', async (req, res) => {
     const user = A.requireAgreedUser(req);
     const body = await readJson(req);
     const urls = Array.isArray(body.urls) ? body.urls.map(String).filter((u) => u.length < 4096).slice(0, 60) : [];
     if (!urls.length) throw new HttpError(400, 'missing_urls', 'Provide urls: string[]');
-    // Links found by the Windows app outside the browser (a text in Phone Link, the browser checkup, a copied link, the site a download came from)
+    // Links found by the Windows app outside the browser (a text in Phone Link, a box drawn on the screen, the browser checkup, a copied link, the site a download came from)
     // are not browsing: they get the fast, private check against the lists and never spend live-scanning minutes.
     // Only the Windows app's own scanner, on the same computer, may ask this way: anywhere else it would be a way
     // around the live-scanning meter.
     if (UNMETERED.has(body.purpose) && local(req)) {
       security.rateLimit(`links:${user.id}`, 30, 60 * 1000, 'Too many links to check in a minute. Wait a moment, then try again.');
       const plan = plans.planFor(user);
-      const verdicts = await engine.scanUrls(urls, { userId: user.id, planId: plan.id, research: false, threats: ALL, mode: 'live', detail: 'compact', recordFlagged: false });
+      // "Check something on screen" is asked for by the person, so it may look up the sites' names (askedLinks). The others
+      // run by themselves and ask nobody. Only the Windows app's own server takes that word, and never from a companion.
+      const asked = body.purpose === 'screen' && config.deviceAccounts && req._session.kind !== 'extension';
+      const verdicts = asked ? await askedLinks(user, plan, urls, namesFrom(body.names, urls), { threats: ALL, mode: 'live' })
+        : await engine.scanUrls(urls, { userId: user.id, planId: plan.id, research: false, threats: ALL, mode: 'live', detail: 'compact', recordFlagged: false });
       const byUrl = {};
       for (const v of verdicts) byUrl[v.requested] = v;
-      sendJson(res, 200, { byUrl, mode: 'fast', fellBack: null, researched: false, live: liveUsage(user, plan), lookRev: lookRev(user) });
+      sendJson(res, 200, { byUrl, mode: 'fast', fellBack: null, researched: recordsOf(verdicts) !== null, live: liveUsage(user, plan), lookRev: lookRev(user) });
       return;
     }
     security.rateLimit(`live:${user.id}`, 240, 60 * 1000);

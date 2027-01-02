@@ -328,7 +328,7 @@ function researchGaps(facts) {
   const gaps = [];
   if (!facts) return gaps;
   if (facts.registration.reason === 'not answered in time') gaps.push({ what: 'registration', text: 'when this site was created, because the record did not come back in time', retry: true });
-  if (facts.dns.unavailable) gaps.push({ what: 'dns', text: 'where this site lives, because the lookup did not answer in time', retry: true });
+  if (facts.dns.unavailable && !facts.registryOnly) gaps.push({ what: 'dns', text: 'where this site lives, because the lookup did not answer in time', retry: true });
   const http = facts.http;
   // The app never opens a page, on purpose. The person is told, but it is no failure: the answer is as full as it gets.
   if (facts.lite) gaps.push({ what: 'page', text: 'the page itself, because Sentinel does not open sites from this computer', retry: false, byDesign: true });
