@@ -19,6 +19,8 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Reflection;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
@@ -138,7 +140,7 @@ public static class Ransom {
     foreach (string d in wanted) if (Place(d, text)) placed.Add(d.ToLowerInvariant());
     decoys = placed;
     on = true;
-    if (worker == null) { worker = new Thread(Work); worker.IsBackground = true; worker.Priority = ThreadPriority.AboveNormal; worker.Start(); }
+    if (worker == null) { Warm(); worker = new Thread(Work); worker.IsBackground = true; worker.Priority = ThreadPriority.AboveNormal; worker.Start(); }
     foreach (string r in roots) { FileSystemWatcher f = Watch(r); if (f != null) watchers.Add(f); }
     Say(watchers.Count > 0 ? "on|" + watchers.Count + "|" + placed.Count : "off|nothing to watch");
     foreach (string b in before) Ask(b.Split('|'));
@@ -155,6 +157,23 @@ public static class Ransom {
     }
     if (found > 0) Say("paused|" + f[0] + "|" + f[1] + "|" + f[2] + "|0|again|" + f[3]); else Say("gone|" + f[0]);
   }
+
+  /// Before the watching begins: everything here is compiled, and a damaged file that does not exist is counted once. .NET
+  /// does both only when a method is first called, and reads what it needs from the disk: measured at the first damaged file
+  /// of 72 helpers, 7 ms as a rule and over half a second with a busy disk, and never again after it. Files go on being
+  /// changed meanwhile. What the count leaves behind is put back, and one file is too few for anybody to be paused.
+  static void Warm() {
+    try {
+      const BindingFlags all = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
+      List<Type> types = new List<Type>(typeof(Ransom).GetNestedTypes(all)); types.Add(typeof(Ransom));
+      foreach (Type t in types) foreach (MethodInfo m in t.GetMethods(all)) {
+        if ((m.Attributes & MethodAttributes.PinvokeImpl) != 0) Marshal.Prelink(m); else if (!m.IsAbstract) RuntimeHelpers.PrepareMethod(m.MethodHandle);
+      }
+      evAt = Now; Damage("", ""); Could(true); Nearest();
+    } catch { }
+    Forget(); damaged.Clear(); hurtAt = lastAt = firstAt = evAt = 0; askMs = 10; steps = 0; lastPath = null; Drop();
+  }
+  static void Drop() { if (progs != null) foreach (Prog p in progs.Values) CloseHandle(p.h); progs = null; }
 
   static void Stop() {
     on = false;
@@ -250,7 +269,7 @@ public static class Ransom {
     if (askedAt > 0 && t - askedAt > 2000) { askedAt = 0; if (t - unknownSaid > WindowMs) { unknownSaid = t; Say("unknown|" + when.Count + "|" + Nearest()); } Forget(); }
     if (trial != null && t >= trialAt) Next();
     if (totalAt > 0 && t > totalAt) { totalAt = 0; Say("total|" + total); Dump(); }
-    if (progs != null && t - progsAt > 15000 && askedAt == 0 && trial == null && (when.Count == 0 || t - lastAt > WindowMs)) { foreach (Prog p in progs.Values) CloseHandle(p.h); progs = null; }
+    if (progs != null && t - progsAt > 15000 && askedAt == 0 && trial == null && (when.Count == 0 || t - lastAt > WindowMs)) Drop();
     if (made.Count > 20000) made.Clear();       // the date a file was made still tells old from new
     if (judged.Count > 5000) judged.Clear();
     if (nests.Count > 500) nests.Clear();
