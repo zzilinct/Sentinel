@@ -170,7 +170,7 @@ function startChatSafety() {
         notify('Sentinel cannot read chat right now', 'Chat is not being watched. Sentinel keeps trying by itself. Click to see more.', () => showWindow('/app/settings#chat-safety'));
       }
     },
-    onCounted: (c) => { tally('chat_checked', c.checked); tally('chat_flagged', c.flagged); if (c.flagged && !c.mild) pause.sign('chat'); },
+    onCounted: (c) => { tally('chat_checked', c.checked); if (c.flagged && !c.mild) { tally('chat_flagged', c.flagged); pause.sign('chat'); } },
     // Links in texts, by address only. The scanner may still be starting: the words still count without it.
     api: (pathname, body) => (ORIGIN ? apiCall(pathname, body) : Promise.reject(new Error('scanner not ready')))
   });
@@ -2226,6 +2226,7 @@ async function boot() {
         onDown: (reason) => showError(reason),
         onRestart: (origin) => { ORIGIN = origin; if (win && win.isVisible()) openApp(); },
         onDrawn: (msg) => handover.drawn(msg),
+        onSiteMarked: () => chatwatch.forgetLinks(),
         someoneThere
       });
   } catch (err) {

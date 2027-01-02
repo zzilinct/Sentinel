@@ -320,7 +320,7 @@ test('Phone Link: a text whose link is only suspicious gets the Check page\'s ca
   const src = (f) => fs.readFileSync(path.join(__dirname, '..', 'desktop', 'src', f), 'utf8');
   assert.match(src('chatoverlay.js'), /f\.link \? \{ mild: true \}/);
   assert.match(src('pages/chat-page.js'), /mild: '#f5c542'/);
-  assert.match(src('main.js'), /c\.flagged && !c\.mild\) pause\.sign\('chat'\)/);
+  assert.match(src('main.js'), /c\.flagged && !c\.mild\) \{ tally\('chat_flagged', c\.flagged\); pause\.sign\('chat'\); \}/);
   const orange = await oneText('Your order is ready, details at https://orders-example.top/y', verdictOf('orange', 'U22', 'Uses a brand name'));
   assert.equal(orange.flags[0].title, 'This text links to a risky site');
   assert.equal(orange.flags[0].link, undefined);
@@ -396,4 +396,65 @@ test('joining a Roblox game after its chat was read changes the overlay at once,
     if (was === undefined) delete process.env.LOCALAPPDATA; else process.env.LOCALAPPDATA = was;
     fs.rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('Phone Link: a site marked as safe loses its card at the next look, and gets it back when unmarked; counted once', async () => {
+  let safe = false;
+  const counts = [];
+  let asked = 0;
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
+  setOpts({ log: () => {}, onState: () => {}, onCounted: (c) => counts.push(c), api: async (p, body) => { asked++; const v = verdictOf(safe ? null : 'yellow', 'U25', 'Address uses: verify'); return { byUrl: Object.fromEntries(body.urls.map((u) => [u, v(u)])) }; } });
+  try {
+    const msg = { text: 'Your order is ready, details at https://verify-parcel.example/marked', x: 1, y: 2, w: 3, h: 4 };
+    const look = async () => { judgeTexts('Corner Shop', [msg]); await tick(); return judgeTexts('Corner Shop', [msg]).length; };
+    assert.equal(await look(), 1);
+    assert.equal(await look(), 1);
+    assert.equal(asked, 1, 'asked once while nothing changed');
+    safe = true;
+    chatwatch.forgetLinks();
+    assert.equal(await look(), 0, 'marked as safe');
+    safe = false;
+    chatwatch.forgetLinks();
+    assert.equal(await look(), 1, 'unmarked');
+    assert.equal(asked, 3);
+    assert.equal(counts.filter((c) => c.flagged).length, 1);
+    assert.equal(counts.reduce((n, c) => n + c.checked, 0), 1);
+  } finally { setOpts(null); }
+  const read = (f) => fs.readFileSync(path.join(__dirname, '..', ...f.split('/')), 'utf8');
+  assert.match(read('server/routes/scan.routes.js'), /postMessage\(\{ type: 'site-marked' \}\)/);
+  assert.match(read('desktop/src/server.js'), /'site-marked'\) \{ if \(hooks\.onSiteMarked\)/);
+  assert.match(read('desktop/src/main.js'), /onSiteMarked: \(\) => chatwatch\.forgetLinks\(\)/);
+});
+
+test('the warnings drawn are the strongest, then the newest', () => {
+  const Module = require('module');
+  const load = Module._load;
+  Module._load = function (name, ...rest) { return name === 'electron' ? {} : load.call(this, name, ...rest); };
+  let firstSix;
+  try { ({ firstSix } = require('../desktop/src/chatoverlay')); } finally { Module._load = load; }
+  const mild = (n) => ({ level: 'warn', link: true, n });
+  const drawn = firstSix([mild(0), { level: 'danger', n: 1 }, mild(2), mild(3), { level: 'warn', n: 4 }, mild(5), mild(6), mild(7)]);
+  assert.deepEqual(drawn.map((f) => f.n), [1, 4, 7, 6, 5, 3]);
+});
+
+/** The cards chat-page.js puts on a page of 1024 x 720, each 130 px tall: [title, top]. */
+function drawCards(flags) {
+  let onState;
+  const shown = new Set();
+  const element = () => ({ classList: { toggle() {} }, style: {}, offsetHeight: 130, appendChild(el) { shown.add(el); }, remove() { shown.delete(this); } });
+  const named = {};
+  const document = { body: {}, getElementById: (id) => named[id] || (named[id] = element()), createElement: element };
+  const window = { SentinelMasks: { svg: () => '' }, sentinelChat: { onState: (f) => { onState = f; } }, innerWidth: 1024, innerHeight: 720 };
+  require('vm').runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'desktop', 'src', 'pages', 'chat-page.js'), 'utf8'), { window, document, Map, Math, Boolean, String });
+  const state = { app: 'phonelink', indicator: true, flags: flags.map((f) => ({ family: 'scam', detail: '', advice: '', ...f, rect: { x: 300, y: f.y, w: 400, h: 60 } })) };
+  onState(state); onState(state);   // a second look moves nothing
+  return [...shown].map((el) => [/<b>(.*?)<\/b>/.exec(el.innerHTML)[1], Number(/top:(-?\d+)px/.exec(el.style.cssText)[1])]);
+}
+test('a caution gives way: a real warning stands at its own text, and no card lies on another', () => {
+  assert.deepEqual(drawCards([{ title: 'red', level: 'danger', y: 200 }, { title: 'yellow', level: 'warn', mild: true, y: 140 }]), [['red', 200]], 'no room beside the red one');
+  assert.deepEqual(drawCards([{ title: 'red', level: 'danger', y: 300 }, { title: 'yellow', level: 'warn', mild: true, y: 100 }]), [['red', 300], ['yellow', 100]]);
+  // At the bottom of the window the second goes above the first, where it used to be pushed back onto it.
+  const low = drawCards([{ title: 'red', level: 'danger', y: 690 }, { title: 'orange', level: 'warn', y: 640 }, { title: 'orange 2', level: 'warn', y: 620 }]).sort((a, b) => a[1] - b[1]);
+  assert.equal(low.length, 3);
+  for (let i = 1; i < low.length; i++) assert.ok(low[i][1] >= low[i - 1][1] + 138, JSON.stringify(low));
 });

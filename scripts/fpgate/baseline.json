@@ -1191,6 +1191,13 @@
    "U22 Uses \"apple\" but is not apple.com"
   ]
  },
+ "imobile.com.cn": {
+  "badge": "orange",
+  "threat": "scam",
+  "rules": [
+   "U24 Near-identical spelling of t-mobile.com"
+  ]
+ },
  "instagrammernews.com": {
   "badge": "yellow",
   "threat": "scam",
@@ -2092,6 +2099,13 @@
   "threat": "scam",
   "rules": [
    "U22 Uses \"whatsapp\" but is not whatsapp.com"
+  ]
+ },
+ "qtmobile.jp": {
+  "badge": "orange",
+  "threat": "scam",
+  "rules": [
+   "U24 Near-identical spelling of t-mobile.com"
   ]
  },
  "quickbooks-payroll.org": {
@@ -3035,6 +3049,13 @@
   "rules": [
    "U48 \"ycrngcwt\" is a string of letters rather than a name, on an ending sold in bulk",
    "U10 .cc has a very high share of scam registrations"
+  ]
+ },
+ "ymobile.jp": {
+  "badge": "orange",
+  "threat": "scam",
+  "rules": [
+   "U24 Near-identical spelling of t-mobile.com"
   ]
  },
  "youtube-mp3.org": {

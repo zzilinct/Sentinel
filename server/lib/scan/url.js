@@ -324,27 +324,6 @@ function swapped(a, b) {
   return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
 }
 
-/**
- * The everyday word a name and a brand share, where that word is all that brings them near each other, or null.
- * "gmobile" is one letter from "tmobile" and "combank" one from "commbank", but "mobile" and "bank" only say what the
- * company is; what tells them apart is "g" and "t", "com" and "comm", and names that short are never near one another.
- * So the rest is measured alone, with the usual limits: one letter on five or more, two on nine or more.
- * `whole`: the whole name is near, or stands on a risky ending, which is a sign of its own. "inter" then counts for
- * nothing ("intercel" is another name, "interacs" and "intercel.top" are not). A copy doubles a letter ("cittibank"); one
- * the brand has and the name lacks ("combank") is not that.
- */
-function sharedWord(name, token, whole) {
-  for (const w of ['bank', 'mobile']) {
-    const at = name.lastIndexOf(w);
-    if (!token.endsWith(w) || at < 0 || (whole && !name.endsWith(w))) continue;
-    const mine = name.slice(0, at);
-    const theirs = token.slice(0, -w.length);
-    if (theirs.length < 5) return w;
-    return mine.includes(theirs) || levenshtein(mine, theirs) <= (theirs.length >= 9 ? 2 : 1) ? null : w;
-  }
-  return !whole && name.startsWith('inter') && token.startsWith('inter') && token.length < 10 ? 'inter' : null;
-}
-
 /** Shannon entropy per character - random-looking names score high. */
 function entropy(s) {
   if (!s) return 0;
@@ -593,8 +572,6 @@ function brandInfo(p, popular = popularSites()) {
           const eyeTwin = doubled || (part.length === t.length && il(part) === il(t));
           if (listed && !eyeTwin && !lookAlikeLetters(raw)) { if (!wordLike) wordLike = { brand, word: raw, why: 'popular' }; continue; }
           if (!near) { if (!wordLike) wordLike = { brand, word: raw }; continue; }
-          const shared = (!eyeTwin || part.length < t.length) && !swapped(part, t) && !lookAlikeLetters(raw) && sharedWord(part, t, whole <= maxDist || !wordsCount);
-          if (shared) { if (!wordLike) wordLike = { brand, word: raw, why: 'shared', shared }; continue; }
           lookalike = brand;
           visual = !real && eyeTwin;
           break;

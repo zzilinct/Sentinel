@@ -100,23 +100,39 @@ test('claims are capped at 120 characters each, four at most', () => {
   for (const c of pg.claims) assert.ok(c.length <= 120);
 });
 
-// Two names that share only the word for their trade ("bank", "mobile") or the front "inter": what is left is two or
-// three letters that are not near each other at all. Banks and phone companies of other countries were called copies.
-test('a shared trade word does not make another company a misspelling', () => {
-  for (const h of ['gmobile.vn', 'combank.lk', 'combanketh.et', 'idbank.am', 'citicbank.com', 'cotabank.com.tw', 'intercel.com.mx', 'interracu.com']) {
-    const c = ctx(h);
-    assert.equal(c.brand.lookalike, null, h);
-    assert.ok(c.brand.wordLike && c.brand.wordLike.shared, h);
-    const r = run('U24', c);
-    assert.equal(r.points, 12, h);
-    assert.match(r.detail, /but is another name$/, h);
+// Real banks and phone companies a letter or two from a brand are known by their exact address, and only there. A rule
+// that excused them for the word they share ("bank", "mobile") excused nearly every one-letter copy of Citibank too.
+test('a proven bank or phone company is no misspelling at its own address, and everywhere else it still is one', () => {
+  for (const h of ['combank.lk', 'combanketh.et', 'citicbank.com', 'cotabank.com.tw', 'idbank.am', 'gmobile.vn', 'interracu.com']) {
+    assert.equal(run('U24', ctx(h)).status, 'pass', h);
+    const copy = `${h.split('.')[0]}-login.com`;
+    assert.equal(run('U24', ctx(copy)).status, 'fail', copy);
   }
 });
-test('a copy of a bank or phone company is still a copy', () => {
-  // The brand's own part misspelled, a letter for its twin, doubled, swapped or a digit, and "inter" on a risky ending.
-  for (const h of ['scotlabank.com', 'scotabank.com', 'scotiabannk.com', 'citlbank.com', 'cittibank.com', 'ctiibank.com', 'c1tibank.com', 'commbannk.com', 'tmobi1e.com', 'tmoblle.com', 'interacs.ca', 'lnterac.ca', 'interacc.ca', 'intercel.top', 'scotiadebank.com']) {
-    assert.ok(ctx(h).brand.lookalike, h);
+test('one letter off a bank, phone company or Interac is marked; the few that are not are known', () => {
+  // One letter off in the brand's own part. Left unmarked before this test was written too: names made of ordinary words.
+  const KNOWN = ['titibank', 'zitibank', 'citebank', 'citybank', 'citicbank', 'cormbank', 'comabank', 'comembank', 'comebank', 'compbank', 'commabank', 'commybank',
+    'amisbank', 'anisbank', 'axesbank', 'axilsbank', 'axilbank', 'scoriabank', 'scotiasbank', 'mobile', 'intera', 'internc', 'interact', 'rnterac'];
+  const open = new Set();
+  for (const t of ['citibank', 'commbank', 'axisbank', 'scotiabank', 'tdbank', 'tmobile', 'interac']) {
+    for (let i = 0; i <= t.length; i++) {
+      for (const c of ['', ...'abcdefghijklmnopqrstuvwxyz']) {
+        for (const name of [t.slice(0, i) + c + t.slice(i), t.slice(0, i) + c + t.slice(i + 1)]) {
+          if (name === t || (/bank$|mobile$/.test(t) && !/bank$|mobile$/.test(name))) continue;
+          const b = ctx(`${name}.com`).brand;
+          if (!b.lookalike && !b.inDomain && !b.owner) open.add(name);
+        }
+      }
+    }
   }
-  // New and asking for a password: the near spelling counts again, as for an ordinary word.
-  assert.equal(run('U24', ctx('combank.lk', { ageDays: 10, html: SIGN_IN('Welcome') })).points, 36);
+  assert.deepEqual([...open].filter((n) => !KNOWN.includes(n)), []);
+});
+test('the same copies are caught as the sender of an email and as the link of a text', () => {
+  const { analyzeEmail } = require('../server/lib/scan/email');
+  const { judgeText } = require('../server/lib/scan/texts');
+  for (const d of ['citubank.com', 'comnbank.com', 'axusbank.com']) {
+    const mail = analyzeEmail({ from: `Service <help@${d}>`, subject: 'Hello', body: 'See you soon.' });
+    assert.equal(mail.checks.find((c) => c.id === 'E02').status, 'fail', d);
+    assert.ok(judgeText({ from: '', text: `${d.split('.')[0]}: your parcel is on hold. Pay the redelivery fee at https://${d}/a` }).flag, d);
+  }
 });

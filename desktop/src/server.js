@@ -171,6 +171,7 @@ function spawnNow(store) {
         try { me.postMessage({ type: 'there', id: msg.id, there }); } catch { /* it ended meanwhile */ }
         return;
       }
+      if (msg && msg.type === 'site-marked') { if (hooks.onSiteMarked) hooks.onSiteMarked(); return; }
       if (msg && msg.type === 'drawn') { if (hooks.onDrawn) hooks.onDrawn(msg); return; }
       if (!msg || settled) return;
       if (msg.type === 'listening') {
