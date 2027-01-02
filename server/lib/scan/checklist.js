@@ -360,6 +360,7 @@ const URL_CHECKS = [
         // New, and asking for a password or a sign-in code: then the near-spelling is doing work, read like a look-alike.
         const pg = page(ctx);
         if (days !== null && days < WORDLIKE_NEW_DAYS && pg && asksSecret(pg)) return fail(36, `Registered ${days} days ago, asks for a password or code, and has a similar spelling to ${home}`);
+        if (brand.wordLike.shared) return warn(12, `"${brand.wordLike.word}" shares "${brand.wordLike.shared}" with ${home}, but is another name`);
         return warn(12, `"${brand.wordLike.word}" is spelled like ${home}, but is an ordinary word`);
       }
       if (!brand.lookalike) return pass('No typosquatting');

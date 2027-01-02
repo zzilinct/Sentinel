@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- A stand-in for Phone Link's Messages tab (scripts/desktop-e2e.ps1), opened as ?c=scam, ?c=code or ?c=calls: the
+<!-- A stand-in for Phone Link's Messages tab (scripts/desktop-e2e.ps1), opened as ?c=scam, ?c=code, ?c=calls or ?c=careful: the
      tabs and the list of conversations on the left, the open conversation on the right with received texts against its
      left side and sent ones against its right, and the message box under it. The real Phone Link layout is not this
      page: it is a guess at the same accessible shape. -->
@@ -15,6 +15,7 @@ ol{list-style:none;margin:0;padding:0;flex:1}
 ol li{display:flex;margin:10px 0}ol li.sent{justify-content:flex-end}
 .b{max-width:60%;padding:10px 14px;border-radius:14px;background:#333}.sent .b{background:#2b5fb0}
 input{margin:16px 0 24px;padding:12px;font:inherit;background:#2a2a2a;color:#eee;border:1px solid #444;border-radius:8px}
+@media (prefers-color-scheme:light){body{background:#f3f3f3;color:#222}aside{border-color:#ddd}aside li{color:#555}[aria-selected=true]{background:#ddd}.b{background:#fff}.sent .b{background:#cfe0ff}input{background:#fff;color:#222;border-color:#ccc}}
 </style></head>
 <body>
 <aside>
@@ -37,6 +38,10 @@ input{margin:16px 0 24px;padding:12px;font:inherit;background:#2a2a2a;color:#eee
     code: { who: '72166', msgs: [
       ['in', 'Reply Y to activate text alerts. Msg & data rates may apply. Reply STOP to cancel'],
       ['out', 'Y']] },
+    // Ordinary words and a link whose address alone is suspicious, then one from a real parcel firm.
+    careful: { who: 'Corner Shop', msgs: [
+      ['in', 'Your order is ready, details at https://verify-parcel.example.top/x'],
+      ['in', 'Your parcel arrives today. Follow it at https://www.fedex.com/track/12']] },
     // The Calls tab is open: nothing here is read, even a scam.
     calls: { who: '+44 7700 900123', tab: 'calls', msgs: [
       ['in', 'Hi Mum, this is my new number, my phone broke. Can you send me money for a bill today?']] }

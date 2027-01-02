@@ -58,7 +58,7 @@ function show(state) {
     reading: state.reading !== false,
     inGame: Boolean(state.inGame),
     area: state.area ? local({ x: state.area[0], y: state.area[1], w: state.area[2], h: state.area[3] }) : null,
-    flags: (state.flags || []).slice(0, 6).map((f) => ({ level: f.level, family: f.family, title: f.title, detail: f.detail, advice: f.advice, rect: local(f.rect) }))
+    flags: (state.flags || []).slice(0, 6).map((f) => ({ level: f.level, ...(f.link ? { mild: true } : {}), family: f.family, title: f.title, detail: f.detail, advice: f.advice, rect: local(f.rect) }))
   };
   if (dryRun) { dryRun(`${last.app}: badge ${last.indicator ? 'on' : 'off'}, ${last.flags.length} warning(s)`); return; }
   const wnd = ensure();

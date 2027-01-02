@@ -26,7 +26,7 @@ const u24 = (d, research = null) => U24.run({ p: parse(d), brand: brandInfo(pars
 const KNOWN_REAL = [
   'allenpress.com aliexpress', 'elle.com zelle', 'elle.fr zelle', 'instagr.am instagram',
   'lacoste.com laposte', 'lexpress.fr aliexpress', 'pcloud.com icloud', 'pcloud.link icloud', 'qcloud.com icloud',
-  'tbank.ru tdbank', 'telegraphindia.com telegram'
+ 'telegraphindia.com telegram'
 ];
 // Ranked sites that are copies all the same, and stay flagged. None in today's list.
 const MUST_STAY = [];

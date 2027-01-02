@@ -35,6 +35,7 @@ const https = require('https');
 const { spawn } = require('child_process');
 const { conversation } = require('../shared/chat');
 const texts = require('../shared/texts');
+const { carefulLink } = require('../shared/textanswer');
 // The person's own calling code, from the computer's language (en-GB is 44): reads a sender Phone Link shows with no +.
 const HOME = require('../shared/numbercheck').homeOf(Intl.DateTimeFormat().resolvedOptions().locale);
 
@@ -531,7 +532,8 @@ let apps = ['discord', 'roblox'];
 let lastPhone = null;          // Phone Link's latest reading, drawn again when a link check comes back
 let saidNoList = false;
 // The person's week (main.js counts it): one message checked, and whether it was pointed out. Numbers only.
-function counted(checked, flagged) { if (opts && opts.onCounted) opts.onCounted({ checked, flagged }); }
+// `mild`: only a link to be careful with, which is no sign of a scam under way (main.js pay pause).
+function counted(checked, flagged, mild = false) { if (opts && opts.onCounted) opts.onCounted({ checked, flagged, mild }); }
 function noteSeen() { if (!seenTimer) seenTimer = setTimeout(() => { seenTimer = null; if (opts && opts.onSeen) opts.onSeen(); }, 3000); }
 
 function chatFor(key, context) {
@@ -562,7 +564,7 @@ function judge(app, key, context, messages) {
 /**
  * Texts in Phone Link: each received message judged once (server/lib/scan/texts.js, here on this computer), and its
  * links checked by address only, the way a copied link is: never opened. A link check that comes back dangerous makes
- * the text's warning stronger, and the warning is drawn again.
+ * the text's warning stronger, and the warning is drawn again. One that is only suspicious gets the Check page's caution.
  */
 function judgeTexts(who, messages) {
   const flags = [];
@@ -586,15 +588,22 @@ function judgeTexts(who, messages) {
   }
   return flags;
 }
+/**
+ * Nobody asked about this text, so a caution must stand on the address itself. One that rests on a listed name being
+ * near it (checks C01 and C02) is left to the Check page: the names scammers copy most are those of real banks and phone
+ * companies, and a copy on the lists is near the real one too.
+ */
+const standsAlone = (v) => !(v && v.reasons && v.reasons[0] && /^C0[12]$/.test(v.reasons[0].id));
 function checkLinks(id, result) {
   // Private: no history entry and nothing sent to a registry, as for a private browser window. `purpose`: checked
   // against the lists without spending live-scanning minutes, which are for browsing.
   opts.api('/api/v1/live/batch', { urls: result.links, private: true, mode: 'fast', purpose: 'texts' }).then((res) => {
     const entry = told.get(id);
     if (!entry) return;
-    const flag = texts.withLinks(result, res && res.byUrl);
+    const byUrl = (res && res.byUrl) || {};
+    const flag = texts.withLinks(result, byUrl) || carefulLink(result, Object.fromEntries(Object.entries(byUrl).filter(([, v]) => standsAlone(v))));
     if (flag === entry.flag) return;
-    if (!entry.flag && flag) { seen.phonelink.flagged++; counted(0, 1); }
+    if (!entry.flag && flag) { seen.phonelink.flagged++; counted(0, 1, Boolean(flag.link)); }
     if (entry.flag && !flag) seen.phonelink.flagged--;
     entry.flag = flag;
     noteSeen();

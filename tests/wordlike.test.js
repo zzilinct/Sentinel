@@ -99,3 +99,24 @@ test('claims are capped at 120 characters each, four at most', () => {
   assert.equal(pg.claims.length, 4);
   for (const c of pg.claims) assert.ok(c.length <= 120);
 });
+
+// Two names that share only the word for their trade ("bank", "mobile") or the front "inter": what is left is two or
+// three letters that are not near each other at all. Banks and phone companies of other countries were called copies.
+test('a shared trade word does not make another company a misspelling', () => {
+  for (const h of ['gmobile.vn', 'combank.lk', 'combanketh.et', 'idbank.am', 'citicbank.com', 'cotabank.com.tw', 'intercel.com.mx', 'interracu.com']) {
+    const c = ctx(h);
+    assert.equal(c.brand.lookalike, null, h);
+    assert.ok(c.brand.wordLike && c.brand.wordLike.shared, h);
+    const r = run('U24', c);
+    assert.equal(r.points, 12, h);
+    assert.match(r.detail, /but is another name$/, h);
+  }
+});
+test('a copy of a bank or phone company is still a copy', () => {
+  // The brand's own part misspelled, a letter for its twin, doubled, swapped or a digit, and "inter" on a risky ending.
+  for (const h of ['scotlabank.com', 'scotabank.com', 'scotiabannk.com', 'citlbank.com', 'cittibank.com', 'ctiibank.com', 'c1tibank.com', 'commbannk.com', 'tmobi1e.com', 'tmoblle.com', 'interacs.ca', 'lnterac.ca', 'interacc.ca', 'intercel.top', 'scotiadebank.com']) {
+    assert.ok(ctx(h).brand.lookalike, h);
+  }
+  // New and asking for a password: the near spelling counts again, as for an ordinary word.
+  assert.equal(run('U24', ctx('combank.lk', { ageDays: 10, html: SIGN_IN('Welcome') })).points, 36);
+});

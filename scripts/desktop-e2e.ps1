@@ -204,8 +204,31 @@ Shot 'phonelink-calls'
 Check 'texts-other-tab' ($ok -and $ts.checked -eq 3 -and $ts.flagged -eq 1) "with the Calls tab open: $($ts.checked) checked, $($ts.flagged) flagged (nothing new read)"
 if (-not ($ts.checked -eq 3)) { PlDiag }
 Get-Process PhoneExperienceHost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+Start-Sleep 3
+# A yellow link: a caution in yellow beside the one text, nothing beside the other. Seen over a light and a dark window.
+Say "Phone Link in front (a link to be careful with): $(Fake 'PhoneExperienceHost' 'phonelink.html?c=careful')"
+$ok = Until 40 { $script:ts = Texts; $script:ts.flagged -ge 2 -and $script:ts.checked -ge 5 }
+Start-Sleep 4; $ts = Texts
+Check 'texts-careful' ($ok -and $ts.checked -eq 5 -and $ts.flagged -eq 2) "with a suspicious link and a parcel firm's link: $($ts.checked) checked, $($ts.flagged) flagged (expected 5 and 2)"
+$o = (Cdp 'chat.html' "[...document.querySelectorAll('#cards .card')].map((c) => c.querySelector('b').textContent + '|' + getComputedStyle(c.querySelector('b')).color).join(';')").value
+Check 'texts-careful-yellow' ($o -eq 'Be careful with the link in this text|rgb(245, 197, 66)') "the card: $o"
+# The card's window leaves itself out of screen copies, so its own picture is laid over the shot where it stands.
+foreach ($look in @(@(0, 'dark'), @(1, 'light'))) {   # light last: the rest of this script runs in it
+  SetTheme $look[0]; Start-Sleep 4; Shot "phonelink-careful-$($look[1])"
+  $card = (Join-Path $env:TEMP "card-$($look[1]).png").Replace('\', '/')
+  $cb = [string](Cdp 'main' "(() => { const r = process.mainModule.require; const w = r('electron').BrowserWindow.getAllWindows().find((x) => x.isVisible() && x.webContents.getURL().includes('chat.html')); if (!w) return ''; w.webContents.capturePage().then((i) => r('fs').writeFileSync('$card', i.toPNG())); const b = w.getBounds(); return [b.x, b.y, b.width, b.height].join(','); })()").value
+  Start-Sleep 2
+  Check "texts-careful-seen-$($look[1])" ($cb -and (Test-Path $card)) "the card's window: $cb"
+  if ($cb -and (Test-Path $card)) {
+    $b = $cb -split ',' | ForEach-Object { [int]$_ }; $png = (Get-Item $script:lastShot).FullName
+    $bytes = [IO.File]::ReadAllBytes($png); $under = [System.Drawing.Bitmap]::FromStream((New-Object IO.MemoryStream (, $bytes))); $over = [System.Drawing.Bitmap]::FromFile($card)
+    $g = [System.Drawing.Graphics]::FromImage($under); $g.DrawImage($over, $b[0], $b[1], $b[2], $b[3]); $g.Dispose(); $over.Dispose(); $under.Save($png); $under.Dispose()
+  }
+}
+if (-not ($ts.checked -eq 5 -and $ts.flagged -eq 2)) { PlDiag }
+Get-Process PhoneExperienceHost -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 $log = AppLog
-Check 'chat-log-private' (-not ($log -match '876-555|robux-gen|our secret|Player1|Stranger|555-0199|usps-redeliver|72166|Hi Mum')) 'app.log holds no message, name or number'
+Check 'chat-log-private' (-not ($log -match 'parcel-tracking|Corner Shop|876-555|robux-gen|our secret|Player1|Stranger|555-0199|usps-redeliver|72166|Hi Mum')) 'app.log holds no message, name or number'
 Start-Sleep 2
 
 # 4. "Stop pasted commands": a browser in front, a ClickFix-shaped command copied (harmless: it would only print hi).
