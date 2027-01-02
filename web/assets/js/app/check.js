@@ -74,15 +74,16 @@
 
   /** What Sentinel saw and what it will do with it, as [the kind, the check and its cost]. */
   function says(r, file) {
+    const names = plan().features.research ? ' The names of the sites are also looked up in public internet directories.' : '';
     const deep = r.mode === 'delicate' ? ', and looks up how old the site is' : '';
     switch (r.kind) {
       case 'link': return ['A link.', `Sentinel checks it against the threat lists, the checklist and known scams${deep}. ${spends(r.meter)}`];
       case 'download': return ['A download link.', r.path === '/scan/threat'
         ? `Sentinel checks the address it comes from, not the file. Scan the file too once you have it. ${spends(r.meter)}`
         : `Sentinel checks the address it comes from${deep}. Scan the file too once you have it. ${spends(r.meter)}`];
-      case 'message': return ['A message.', `Sentinel reads its words for known scams and checks its links by their address, without opening them. ${spends(r.meter)}`];
+      case 'message': return ['A message.', `Sentinel reads its words for known scams and checks its links by their address, without opening them.${names} ${spends(r.meter)}`];
       case 'email': return ['An email.', r.limited
-        ? `Sentinel checks its words and links as a message. Checking who really sent it is part of Max. ${spends(r.meter)}`
+        ? `Sentinel checks its words and links as a message.${names} Checking who really sent it is part of Max. ${spends(r.meter)}`
         : `Sentinel checks the sender, the message, up to 60 links and 256 attachment names. Headers help verify who sent it. ${spends(r.meter)}`];
       case 'number': return ['A phone number.', 'Sentinel reads what the number shows, here on this device. Nothing is sent and no check is used. Sent you a message too? Paste the whole message instead.'];
       case 'file': return [`${file.name}, ${bytes(file.size)}.`, file.size > 25 * 1024 * 1024
@@ -913,6 +914,13 @@
 
   /* ============================================================ a text's result */
 
+  /** How the links were looked at, no more than was done: r.records is null when nobody was asked (scan.routes.js recordsOf). */
+  function linksNote(r) {
+    if (!r.links.length) return '';
+    if (!r.records) return 'Links were checked by their address only and were not opened. ';
+    return `Links were checked by their address and were not opened. ${r.records === 'answered' ? 'The names of their sites were also looked up in public internet directories.' : 'The public internet directories did not answer just now, so they added nothing.'} `;
+  }
+
   /** The verdict card for a text: what it is, why, what to do, and each link's own result. */
   function textResult(r, from) {
     const f = r.flag;
@@ -939,7 +947,7 @@
         ${scam ? `<p class="next-steps__more">${r.links.length ? 'Already tapped the link, paid or replied?' : 'Already paid or replied?'} <a href="/app/recover#happened=${happened}">Open the recovery guide</a> for every step, in order.</p>` : ''}</div>
       ${r.conversation ? slowSteps(r.conversation) : ''}
       ${reasons.length ? `<div class="reasons"><h3>Why</h3><ul>${reasons.map(([t, badge]) => `<li><span class="dot" ${status(badge)}></span>${esc(t)}</li>`).join('')}</ul></div>` : ''}
-      <div class="notes"><p>${r.links.length ? 'Links were checked by their address only and were not opened. ' : ''}The text was checked in memory and not kept, and it is not in your history.</p></div>
+      <div class="notes"><p>${linksNote(r)}The text was checked in memory and not kept, and it is not in your history.</p></div>
     </article>${scam && !f.check && canWarn(tone) ? warnRow() : ''}`;
   }
 

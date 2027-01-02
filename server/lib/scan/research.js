@@ -40,7 +40,8 @@ const RDAP_HEADERS = { Accept: 'application/rdap+json', 'User-Agent': `Sentinel/
 // IANA publishes which RDAP server answers for each ending. Asking that registry directly is quicker than going
 // through a redirector, and no single middleman sees every lookup. rdap.org remains the fallback.
 let bootstrap = { at: 0, byTld: null, loading: null };
-async function rdapBase(registrable) {
+/** `listedOnly`: null for an ending IANA lists no registry for, instead of the redirector. */
+async function rdapBase(registrable, listedOnly = false) {
   const fresh = bootstrap.byTld && now() - bootstrap.at < 24 * 60 * 60 * 1000;
   if (!fresh && !bootstrap.loading) {
     bootstrap.loading = (async () => {
@@ -58,16 +59,16 @@ async function rdapBase(registrable) {
   }
   if (!bootstrap.byTld && bootstrap.loading) await bootstrap.loading;
   const tld = registrable.slice(registrable.lastIndexOf('.') + 1).toLowerCase();
-  return (bootstrap.byTld && bootstrap.byTld.get(tld)) || 'https://rdap.org/';
+  return (bootstrap.byTld && bootstrap.byTld.get(tld)) || (listedOnly ? null : 'https://rdap.org/');
 }
 
-async function rdap(registrable) {
+async function rdap(registrable, listedOnly = false) {
   if (config.isTest) return (testFacts.get(registrable) || {}).registration || { available: false, reason: 'offline in tests' };
   const hit = rdapCache.get(registrable);
   if (hit && now() - hit.at < 24 * 60 * 60 * 1000) return hit.value;
   if (rdapInflight.has(registrable)) return rdapInflight.get(registrable);
 
-  const job = fetchRdap(registrable);
+  const job = fetchRdap(registrable, listedOnly);
   rdapInflight.set(registrable, job);
   try {
     return await job;
@@ -76,10 +77,12 @@ async function rdap(registrable) {
   }
 }
 
-async function fetchRdap(registrable) {
+async function fetchRdap(registrable, listedOnly) {
   let value;
   try {
-    const res = await fetch(`${await rdapBase(registrable)}domain/${encodeURIComponent(registrable)}`, {
+    const base = await rdapBase(registrable, listedOnly);
+    if (!base) return { available: false, reason: 'no_registry_listed' };
+    const res = await fetch(`${base}domain/${encodeURIComponent(registrable)}`, {
       headers: RDAP_HEADERS,
       redirect: 'follow',
       signal: AbortSignal.timeout(RDAP_TIMEOUT)
@@ -240,10 +243,12 @@ const within = (promise, ms, fallback, late = null) => (ms ? Promise.race([promi
 
 /**
  * `lite`     registration and DNS only: the site itself is never contacted.
+ * `registryOnly` the same for a text someone asked about, and stricter: only a registry IANA lists, never the redirector, and
+ *            the site's name is not written to the disk.
  * `budgetMs` live scanning's promise: whatever has not answered by then is reported as not available.
  * `onAnswer` told (done, total) each time one of the lookups below has come back.
  */
-async function research(p, { lite = false, budgetMs = 0, onAnswer = () => {} } = {}) {
+async function research(p, { registryOnly = false, lite = registryOnly, budgetMs = 0, onAnswer = () => {} } = {}) {
   // Page content can differ by scheme, port, path and query; fragments are local.
   const requestUrl = new URL(p.url);
   requestUrl.hash = '';
@@ -256,7 +261,7 @@ async function research(p, { lite = false, budgetMs = 0, onAnswer = () => {} } =
     return { ...JSON.parse(cached.payload), cached: true };
   }
   // A live scan (with a budget) never joins a full scan's job, which may take far longer than it promised.
-  const flightKey = budgetMs ? `${key}|b` : key;
+  const flightKey = `${key}${budgetMs ? '|b' : ''}${registryOnly ? '|n' : ''}`;
   if (inflight.has(flightKey)) return inflight.get(flightKey);
 
   const job = (async () => {
@@ -265,14 +270,14 @@ async function research(p, { lite = false, budgetMs = 0, onAnswer = () => {} } =
     const late = new AbortController();
     const answer = (lookup) => lookup.finally(() => onAnswer(++answered, lookups));
     const [registration, dnsInfo, http] = await Promise.all([
-      answer(p.isIp ? Promise.resolve({ available: false, reason: 'ip_address' }) : within(rdap(p.registrable), budgetMs, { available: false, reason: 'not answered in time' })),
+      answer(p.isIp ? Promise.resolve({ available: false, reason: 'ip_address' }) : within(rdap(p.registrable, registryOnly), budgetMs, { available: false, reason: 'not answered in time' })),
       answer(p.isIp ? Promise.resolve({ resolves: true, addresses: [p.host], privateAddress: !isPublicAddress(p.host.replace(/^\[|\]$/g, '')), mx: false, nameservers: [] }) : within(dnsFacts(p.host, p.registrable), budgetMs, { ...DNS_UNKNOWN })),
       lite ? Promise.resolve({ ok: false, error: 'the page is not opened during live scanning on this computer', chain: [], tls: null, disposition: '', contentType: '' }) : answer(within(fetchPage(requestUrl.href, late.signal), budgetMs, { ok: false, error: 'not answered in time', chain: [], tls: null, disposition: '', contentType: '' }, late))
     ]);
 
     const facts = { performed: true, lite, checkedAt: now(), registration, dns: dnsInfo, http };
     // A lookup that ran out of time is not a fact about the site: do not remember it for a day.
-    if (registration.reason === 'not answered in time' || http.error === 'not answered in time' || dnsInfo.unavailable) return facts;
+    if (registryOnly || registration.reason === 'not answered in time' || http.error === 'not answered in time' || dnsInfo.unavailable) return facts;
     const { download, ...cacheable } = http;
     // Downloads must be fetched again so a cache hit cannot skip their hash scan.
     // Failed and partial responses must not become twelve-hour clean results either.

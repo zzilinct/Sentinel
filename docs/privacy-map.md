@@ -21,7 +21,7 @@ Two set-ups matter:
 | Your IP address | `api.github.com` releases list | List the versions (models) you can choose | At most every 6 hours, only when Settings or your account asks which versions exist | No switch |
 | Your IP address | GitHub Releases | Download an older model's installer | Only when you choose that model in Settings | Do not choose one |
 | Nothing about you (a plain download) | Public threat lists: `openphish.com`, `data.phishtank.com`, `feodotracker.abuse.ch`, `hole.cert.pl`, `malware-filter.gitlab.io`, `raw.githubusercontent.com` | Keep the threat lists current | Each list every 6 to 24 hours | No switch |
-| A site's name (for example `example.com`), never the full link; your IP address | The domain registry IANA lists for that ending (via `data.iana.org`, once a day), or `rdap.org` | How old the site is | Delicate live scanning, and a link or page you ask to have checked (in the app a delicate scan; from the companion, on Pro and higher, every check you ask for). Never for a private window: the companion then sends `mode: fast` (`deepScan()` in `extension/src/background.js`). Delicate is off until chosen | Choose Fast (the default), and do not ask |
+| A site's name (for example `example.com`), never the full link; your IP address | The domain registry IANA lists for that ending (via `data.iana.org`, once a day), or `rdap.org` | How old the site is | Delicate live scanning, and a link or page you ask to have checked (in the app a delicate scan; from the companion, on Pro and higher, every check you ask for). Never for a private window: the companion then sends `mode: fast` (`deepScan()` in `extension/src/background.js`). Delicate is off until chosen. Also, on Pro and higher, the sites of the links in a text you ask to have checked: pasted on the Check page (`/api/v1/scan/text`) or in the box of Check something on screen (`purpose: 'screen'`, taken only by the app's own server and never from a companion; the box may lie over a private window, which Sentinel cannot tell). For those, `registryOnly` in `server/lib/scan/research.js`: only a registry IANA lists, never `rdap.org`, at most 4.5 seconds, and the name is not written to the disk | Choose Fast (the default), and do not ask |
 | A site's name | Your own DNS resolver | Does the site exist, does it have mail servers | As in the row above | As in the row above |
 | A game's place number only | `apis.roblox.com`, `games.roblox.com` (public game pages) | Know which game is being played, so ordinary game talk is not mistaken for danger | Chat safety on and a Roblox game in front. Chat safety is off until turned on | Turn chat safety off |
 | The first 5 of the 40 characters of a password's SHA-1 hash, never the rest (k-anonymity; the answer is padded) | `api.pwnedpasswords.com` (Have I Been Pwned) | Warn when a new password is in a known breach | At sign-up, a password reset and a password change | No switch |
@@ -57,11 +57,11 @@ the middle of the page, only so that it says its links' new places sooner: the a
 
 Check my texts (off until turned on): while Phone Link is in front with its Messages tab open, the received texts on
 screen are read and judged on the computer (`server/lib/scan/texts.js`). Of a text, only the web addresses in it go to the
-link check, also those written without `https://`. They are not opened, kept in the history or counted as live-scanning
+link check, also those written without `https://`. They are not opened, looked up with a registry or DNS, kept in the history or counted as live-scanning
 time (`desktop/src/chatwatch.js`).
 
 Never sent from the Windows app: page contents, what you type, chat messages, texts, emails, screenshots, file
-contents, clipboard text, your history, the addresses you visit (outside delicate scanning's site name), crash
+contents, clipboard text, your history, the addresses you visit or have checked (outside the site name of section 1), crash
 reports or analytics. There are none of the last two. The app never opens a suspicious page from your computer
 (`RESEARCH_ENABLED=0` in `desktop/src/server.js`).
 
@@ -127,7 +127,7 @@ there is a server, `/text` leads to the app's Check page instead.
 | What is sent | Where | Why | When |
 |---|---|---|---|
 | The page's address without the part after `?` (live scanning) or as given (a pasted link) | The site being checked | Research: read the page | Delicate scans only. From Sentinel's servers, never from your device. Nothing from your browser session |
-| A site's name | Its domain registry, DNS | How old it is, does it resolve | Delicate scans |
+| A site's name | Its domain registry, DNS | How old it is, does it resolve | Delicate scans, and on Pro and higher the links of a text you paste into the text scan (the site itself and Google Safe Browsing are not asked for those) |
 | The address being checked | Google Safe Browsing | A second opinion | Delicate scans only, and only if the operator sets a key; capped per day. Never in a fast scan, never in the Windows app |
 | Your email address and the message | Resend | Account emails (confirm, reset) | When one is sent |
 | A one-time sign-in code | Google | "Continue with Google" | Only when you choose it |
@@ -218,8 +218,8 @@ table and the tables above say where it goes.
 | `server/lib/scan/feeds.js` | `(top level)` | `fetch` | `url` | Public threat lists |
 | `server/lib/scan/netguard.js` | `guardedLookup` | `dns.lookup` | `hostname` | DNS, for the page being researched (hosted only) |
 | `server/lib/scan/netguard.js` | `requestOnce` | `lib.request` | `target` | The page being researched (hosted only; off in the Windows app) |
-| `server/lib/scan/research.js` | `dnsRecord` | `dns[method]` | `host` | DNS: the site name (delicate only) |
-| `server/lib/scan/research.js` | `fetchRdap` | `fetch` | `${await rdapBase(registrable)}domain/${e` | The domain registry for the site name (delicate only) |
+| `server/lib/scan/research.js` | `dnsRecord` | `dns[method]` | `host` | DNS: the site name (delicate, and a text you ask about) |
+| `server/lib/scan/research.js` | `fetchRdap` | `fetch` | `${base}domain/${encodeURIComponent(regis` | The domain registry for the site name (delicate, and a text you ask about) |
 | `server/lib/scan/research.js` | `rdapBase` | `fetch` | `https://data.iana.org/rdap/dns.json` | IANA: which registry answers for each ending (once a day) |
 | `server/lib/scan/safebrowsing.js` | `lookup` | `fetch` | `https://safebrowsing.googleapis.com/v4/threatMatches:find` | Google Safe Browsing (hosted, only with a key) |
 | `server/lib/security.js` | `breachedPassword` | `fetch` | `https://api.pwnedpasswords.com/range/` | Have I Been Pwned: 5 of the 40 characters of a SHA-1 hash |
