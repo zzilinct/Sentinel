@@ -887,8 +887,8 @@
   /* ======================================================= shared from a phone */
 
   // The phone's Share menu opens /app/share (manifest.webmanifest share_target): a link, words or a picture go to the
-  // Check page, which checks them at once (share.js decides which). The share
-  // box is emptied as it is read, so nothing shared stays on the device after this.
+  // Check page (share.js decides which it is). A link is checked at once, a picture is read at once, and words wait in
+  // the box for a press of Check. The share box is emptied as it is read, so nothing shared stays on the device after this.
   function shareView(el, params) {
     el.innerHTML = `${title('Shared with Sentinel', 'Opening the right check for what you shared.')}<div data-out aria-live="polite"></div>`;
     const fromQuery = state.shared && state.shared.query;
@@ -923,7 +923,7 @@
   function linksNote(r) {
     if (!r.links.length) return '';
     if (!r.records) return 'Links were checked by their address only and were not opened. ';
-    return `Links were checked by their address and were not opened. ${{ answered: 'How old their sites are was looked up too.', some: 'How old their sites are was looked up too, but could not be checked for all of them.' }[r.records] || 'How old their sites are could not be checked.'} `;
+    return `Links were checked by their address and were not opened. ${{ answered: 'How old their sites are was looked up too.', some: 'How old their sites are was looked up too, but not for all of them.' }[r.records] || 'How old their sites are could not be checked.'} `;
   }
 
   /** The verdict card for a text: what it is, why, what to do, and each link's own result. */

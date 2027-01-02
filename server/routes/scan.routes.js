@@ -12,6 +12,7 @@
  *  live scanning       pro 24h/wk (no research) | max 96h/wk (research)
  *  live email marking  pro + max, uses live hours
  */
+const { domainToUnicode } = require('url');
 const { sendJson, HttpError, readJson, readBody } = require('../lib/http');
 const A = require('../lib/auth');
 const plans = require('../lib/plans');
@@ -78,17 +79,17 @@ function namesFrom(given, urls) {
   for (const url of urls) {
     const name = given && Object.prototype.hasOwnProperty.call(given, url) ? String(given[url]) : '';
     const [p, of] = [analyze(name), analyze(url)];
-    if (p && of && p.registrable === name && !p.isIp && !p.hosting && (`.${of.host}.`).includes(`.${name}.`)) names[url] = name;
+    if (p && of && p.registrable === name && texts.plainName(name) && !texts.ENDS_HOST.test(domainToUnicode(name)) && !p.isIp && !p.hosting && (`.${of.host}.`).includes(`.${name}.`)) names[url] = name;
   }
   return names;
 }
 
-/** Of how many of the links' sites the age was looked for and found: 'answered' (all), 'some', 'silent' (none), or null when it was looked for of none. */
+/** Of how many of all the links' sites the age is known from it: 'answered' (every one), 'some', 'silent' (none), or null when it was looked for of none. */
 function recordsOf(verdicts) {
   const asked = verdicts.filter((v) => v.ok && v.research);
   if (!asked.length) return null;
   const aged = asked.filter((v) => v.research.domainAgeDays != null).length;
-  return aged === asked.length ? 'answered' : aged ? 'some' : 'silent';
+  return aged === verdicts.length ? 'answered' : aged ? 'some' : 'silent';
 }
 
 /** Your week (week.js): how many links live scanning checked, how many were dangerous, how many copied your sites. */

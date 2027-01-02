@@ -104,6 +104,29 @@ test('words of the message do not leave as if they were sites; a run-on sentence
   assert.deepEqual(Object.values(namesOf(text, judgeText({ text }).links)), ['user-orders.com']);
 });
 
+test('a host ends at a comma, a stroke or a long dash, and only a plain name is asked about', async () => {
+  const c = await user('pro');
+  const left = () => asked.filter((a) => !/iana/.test(a)).map((a) => a.replace('https://registry.example/domain/', ''));
+  for (const [link, name] of [['https://margaret,example-e.com/', null], ['https://example-al.com\u2014margaret.com', 'example-al.com'], ['https://example-am.com,margaret.com/a', 'example-am.com'],
+    ['https://example-an.com;margaret.com', 'example-an.com'], ['https://example-ao.com\u2026margaret.com', null], ['https://example-ap.com\u2013margaret.com', 'example-ap.com'], ['https://mar_garet$x.com/', null]]) {
+    asked.length = 0;
+    await scan(c, `See ${link}`);
+    assert.deepEqual(left(), name ? [name] : [], link);
+  }
+  asked.length = 0;
+  const { analyze } = require('../server/lib/scan/url');
+  for (const url of ['https://margaret,example-e.com/', analyze('https://example-aq.com\u2014margaret.com/').url]) await batch(c, [url], 'screen', { [url]: analyze(url).registrable });
+  assert.deepEqual(left(), []);
+});
+
+test('a link nobody was asked about counts: the answer never says every age was looked up', async () => {
+  const c = await user('pro');
+  net.age['counted-orders.com'] = 900;
+  const own = 'https://counted-orders.com/a';
+  assert.equal((await scan(c, `See ${own}`)).records, 'answered');
+  for (const other of ['https://margaret.github.io/x', 'https://www.paypal.com/', 'http://93.184.215.14/a']) assert.equal((await scan(c, `See ${own} and ${other}`)).records, 'some', other);
+});
+
 test('the screen check is asked only about names that are the sites of its own links', async () => {
   const c = await user('pro');
   const url = 'https://go.screen-orders.com/a';
@@ -266,6 +289,6 @@ test('the Check page says the links were looked up only when they were', () => {
   assert.match(linksNote({ links, records: 'answered' }), /How old their sites are was looked up too\. $/);
   assert.match(linksNote({ links, records: 'silent' }), /could not be checked\. $/);
   assert.doesNotMatch(linksNote({ links, records: 'silent' }), /looked up/);
-  assert.match(linksNote({ links, records: 'some' }), /could not be checked for all of them/);
+  assert.match(linksNote({ links, records: 'some' }), /looked up too, but not for all of them/);
   assert.equal(linksNote({ links: [], records: null }), '');
 });
