@@ -324,29 +324,6 @@ function swapped(a, b) {
   return a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2);
 }
 
-// Words of a sign-in page, in a name, in front of it or in the path: then a near spelling is doing work.
-const SIGN_IN = /log.?[io]n|sign.?[io]n|verif|valid|secur|account|auth|confirm|pass(?:word|code)|unlock|restor|recover|suspend|update|support|kyc|otp|acces|entrar|anmeld|connexion/i;
-/**
- * The everyday word a name and a brand share, where that word is all that brings them near each other, or null.
- * "cotabank" is two letters from "scotiabank", but "bank" only says what the company is; "cota" and "scotia" are not near.
- * So the rest is measured alone: one letter is near on four or more, two on nine or more ("cittbank" stays a copy).
- * "t" and "td" cannot be measured: every short name is one letter away ("gmobile" and "ymobile" are phone companies).
- * They pass only as the whole name, with no sign-in word about. So does "inter" where just a name's first letters are near
- * ("intercel", not "interacs"), and not on a risky ending, which is a sign of its own.
- */
-function sharedWord(name, token, whole, p) {
-  const signIn = SIGN_IN.test(`${p.subdomains.join('.')}.${p.sld}${p.path}${p.query || ''}`);
-  for (const w of ['bank', 'mobile']) {
-    const at = name.lastIndexOf(w);
-    if (!token.endsWith(w) || at < 0 || (whole && !name.endsWith(w))) continue;
-    const mine = name.slice(0, at);
-    const theirs = token.slice(0, -w.length);
-    if (theirs.length < 4) return name === deskin(p.sld) && name.endsWith(w) && !signIn ? w : null;
-    return mine.includes(theirs) || levenshtein(mine, theirs) <= (theirs.length >= 9 ? 2 : 1) ? null : w;
-  }
-  return !whole && !signIn && name.startsWith('inter') && token === 'interac' ? 'inter' : null;
-}
-
 /** Shannon entropy per character - random-looking names score high. */
 function entropy(s) {
   if (!s) return 0;
@@ -595,8 +572,6 @@ function brandInfo(p, popular = popularSites()) {
           const eyeTwin = doubled || (part.length === t.length && il(part) === il(t));
           if (listed && !eyeTwin && !lookAlikeLetters(raw)) { if (!wordLike) wordLike = { brand, word: raw, why: 'popular' }; continue; }
           if (!near) { if (!wordLike) wordLike = { brand, word: raw }; continue; }
-          const shared = !eyeTwin && !swapped(part, t) && !lookAlikeLetters(raw) && sharedWord(part, t, whole <= maxDist || !wordsCount, p);
-          if (shared) { if (!wordLike) wordLike = { brand, word: raw, why: 'shared', shared }; continue; }
           lookalike = brand;
           visual = !real && eyeTwin;
           break;
