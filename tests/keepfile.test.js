@@ -264,6 +264,20 @@ test('a newer state that can never be read: the file has to do, the other stays,
   assert.deepEqual([b.disk(), start(b.dir, [], told).get('defense'), told.length], [{ defense: false }, false, 1], 'older than the file by then: not asked for again');
 });
 
+test('a timer that ends early: the last look is made again at once, and nobody is told that the file is held', async (t) => {
+  const b = box(t); const told = []; const at = Date.now();
+  beside(b, at - 5000, '{"defense":true}', 'settings.json');
+  fs.mkdirSync(path.join(b.dir, `settings.json.${at}.tmp`));
+  // The first time the clock is read after the patience is over, it is still a moment before that.
+  const real = Date.now; const from = real(); let early = false;
+  t.after(() => { Date.now = real; });
+  Date.now = () => { const n = real(); if (early || n < from + 1500) return n; early = true; return from + 1490; };
+  const store = start(b.dir, [], told, 1500);
+  await until(() => store.known());
+  assert.deepEqual([early, store.get('defense'), told], [true, true, ['missed']]);
+  assert.ok(real() - from < 4000, 'not five seconds later');
+});
+
 test('what is told fails: whoever waits for the settings still goes on', async (t) => {
   const b = box(t); const said = [];
   fs.writeFileSync(b.file, '{"defense":true}');

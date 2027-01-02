@@ -204,9 +204,13 @@ function keepFile(file, text, { whole = Boolean, log = () => {}, patience = 1000
   async function askAgain(w) {
     while (waiting === w && !closed) {
       const left = w.until - Date.now();
-      await nap(left > 0 ? Math.min(left, 1000) : 5000);
-      if (waiting !== w || closed || tryRead(1)) return;
-      if (w.late || Date.now() < w.until) continue;
+      await nap(w.late ? 5000 : Math.max(0, Math.min(left, 1000)));
+      if (waiting !== w || closed) return;
+      // Looked at once, before the reading: a timer can end a millisecond early, and a last look that was still a patient
+      // one is no reason yet to say that the file is held.
+      const over = Date.now() >= w.until;
+      if (tryRead(1)) return;
+      if (w.late || !over) continue;
       w.late = true;
       w.tell('held');
       heard.forEach(safely); heard = [];
