@@ -162,6 +162,7 @@ public static class Ransom {
   /// does both only when a method is first called, and reads what it needs from the disk: measured at the first damaged file
   /// of 72 helpers, 7 ms as a rule and over half a second with a busy disk, and never again after it. Files go on being
   /// changed meanwhile. What the count leaves behind is put back, and one file is too few for anybody to be paused.
+  static bool warmed;   // went through to its end: for the test
   static void Warm() {
     try {
       const BindingFlags all = BindingFlags.Static | BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
@@ -169,7 +170,7 @@ public static class Ransom {
       foreach (Type t in types) foreach (MethodInfo m in t.GetMethods(all)) {
         if ((m.Attributes & MethodAttributes.PinvokeImpl) != 0) Marshal.Prelink(m); else if (!m.IsAbstract) RuntimeHelpers.PrepareMethod(m.MethodHandle);
       }
-      evAt = Now; Damage("", ""); Could(true); Nearest();
+      evAt = Now; Damage("", ""); Could(true); Nearest(); warmed = true;
     } catch { }
     Forget(); damaged.Clear(); hurtAt = lastAt = firstAt = evAt = 0; askMs = 10; steps = 0; lastPath = null; Drop();
   }

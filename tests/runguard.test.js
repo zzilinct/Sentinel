@@ -259,3 +259,28 @@ test('both guards compile with the compiler every Windows has', windows, () => {
     }
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
 });
+
+// Before it watches, the ransomware guard goes once through all it does at a first damaged file (Warm). That must not fail half
+// way without a word, say anything, or leave a count, a question or a list of programs behind.
+test('the ransomware guard gets ready without a word and leaves nothing behind', windows, () => {
+  const csc = path.join(process.env.windir, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-warm-'));
+  try {
+    const main = path.join(dir, 'main.cs');
+    fs.writeFileSync(main, `using System; using System.Collections; using System.Reflection;
+static class Main1 { static int Main() {
+  Type t = typeof(SB.Ransom); BindingFlags f = BindingFlags.Static | BindingFlags.NonPublic;
+  Func<string, object> get = n => t.GetField(n, f).GetValue(null);
+  string was = "", now = ""; string[] all = { "weight", "decoyHit", "firstAt", "lastAt", "pausedAt", "askedAt", "unknownSaid", "totalAt", "total", "steps", "trial", "trying", "hurtAt", "askMs", "settleAt", "lastPath", "baseAt", "evAt", "progs", "warmed" };
+  foreach (string n in all) if (n != "warmed" && n != "baseAt") was += n + "=" + get(n) + " ";
+  t.GetMethod("Warm", f).Invoke(null, null);
+  foreach (string n in all) if (n != "warmed" && n != "baseAt") now += n + "=" + get(n) + " ";
+  int left = 0; foreach (string n in new[] { "when", "damaged", "held", "q", "jobs", "answers" }) { object o = get(n); left += (int)o.GetType().GetProperty("Count").GetValue(o, null); }
+  Console.Write((was == now ? "same" : was + "/ " + now) + "|" + left + "|" + get("warmed")); return 0;
+} }`);
+    const exe = path.join(dir, 'warm.exe');
+    const r = require('child_process').spawnSync(csc, ['/nologo', `/out:${exe}`, main, path.join(__dirname, '..', 'desktop', 'src', 'ransomguard.cs')], { encoding: 'utf8', windowsHide: true });
+    assert.equal(r.status, 0, r.stdout);
+    assert.equal(require('child_process').spawnSync(exe, [], { encoding: 'utf8', windowsHide: true, timeout: 30000 }).stdout, 'same|0|True');
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
