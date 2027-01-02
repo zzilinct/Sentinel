@@ -575,35 +575,47 @@ function judgeTexts(who, messages) {
     let entry = told.get(id);
     if (entry === undefined) {
       const r = texts.judgeText({ from: who, text, home: HOME });
-      entry = { flag: r.flag, app: 'phonelink' };
+      entry = { flag: r.flag, app: 'phonelink', r, said: r.flag ? 2 : 0 };
       told.set(id, entry);
       seen.phonelink.checked++;
       if (r.flag) seen.phonelink.flagged++;
       counted(1, r.flag ? 1 : 0);
       noteSeen();
       if (told.size > 2000) told.delete(told.keys().next().value);
-      if (r.links.length && opts && opts.api) checkLinks(id, r);
+      entry.stale = r.links.length > 0;
     }
+    if (entry.stale && opts && opts.api) { entry.stale = false; checkLinks(id, entry.r); }
     if (entry && entry.flag) flags.push({ ...entry.flag, app: 'phonelink', rect: { x: m.x, y: m.y, w: m.w, h: m.h } });
   }
   return flags;
 }
+/** A site was marked as safe, blocked or unmarked: the links of each text are asked about again when it is next on screen. */
+function forgetLinks() {
+  for (const entry of told.values()) if (entry && entry.r && entry.r.links.length) { entry.stale = true; entry.asked = null; }
+  if (lastPhone && child) onMessage(lastPhone);
+}
 /**
- * Nobody asked about this text, so a caution must stand on the address itself. One that rests on a listed name being
+ * Nobody asked about this text, so a caution must stand on the address itself. One that rests on a LISTED name being
  * near it (checks C01 and C02) is left to the Check page: the names scammers copy most are those of real banks and phone
- * companies, and a copy on the lists is near the real one too.
+ * companies, and a copy on the lists is near the real one too. Only those two: a yellow because the address uses a
+ * brand's name (U22) or is spelled near one (U24) is about the address itself and is shown, real companies among them.
  */
 const standsAlone = (v) => !(v && v.reasons && v.reasons[0] && /^C0[12]$/.test(v.reasons[0].id));
 function checkLinks(id, result) {
+  const asked = {};
+  told.get(id).asked = asked;
   // Private: no history entry and nothing sent to a registry, as for a private browser window. `purpose`: checked
   // against the lists without spending live-scanning minutes, which are for browsing.
   opts.api('/api/v1/live/batch', { urls: result.links, private: true, mode: 'fast', purpose: 'texts' }).then((res) => {
     const entry = told.get(id);
-    if (!entry) return;
+    if (!entry || entry.asked !== asked) return;   // a site was marked meanwhile: asked again
     const byUrl = (res && res.byUrl) || {};
     const flag = texts.withLinks(result, byUrl) || carefulLink(result, Object.fromEntries(Object.entries(byUrl).filter(([, v]) => standsAlone(v))));
     if (flag === entry.flag) return;
-    if (!entry.flag && flag) { seen.phonelink.flagged++; counted(0, 1, Boolean(flag.link)); }
+    if (!entry.flag && flag) seen.phonelink.flagged++;
+    // Counted for the week once per text, and once more only when a caution turns into a real warning.
+    const weight = flag ? (flag.link ? 1 : 2) : 0;
+    if (weight > entry.said) { counted(0, 1, weight === 1); entry.said = weight; }
     if (entry.flag && !flag) seen.phonelink.flagged--;
     entry.flag = flag;
     noteSeen();
@@ -874,6 +886,6 @@ function stop() {
 }
 
 module.exports = {
-  start, stop, setApps, front, on: () => active, reader: () => reader, running: () => active && reader !== 'stopped', stats: () => JSON.parse(JSON.stringify(seen)),
+  start, stop, setApps, front, forgetLinks, on: () => active, reader: () => reader, running: () => active && reader !== 'stopped', stats: () => JSON.parse(JSON.stringify(seen)),
   _test: { followLog, state: () => ({ inGame: roblox.inGame, placeId: roblox.placeId, logFile: roblox.logFile, logAt: roblox.logAt, following, timer: Boolean(logTimer), child: Boolean(child) }), SCRIPT, LAUNCH, onMessage, robloxMessages, readLog, discordContext, judge, phonelinkMessages, receivedSide, judgeTexts, textOf, setOpts: (o) => { opts = o; } }
 };

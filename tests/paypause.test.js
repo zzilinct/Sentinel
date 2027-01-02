@@ -73,7 +73,7 @@ test('the Windows app and the companion say the one thing, calmly, with one way 
 test('the signs are wired: flagged pages, chat warnings, the shield, the call check; the log never says where', () => {
   const main = read('desktop/src/main.js');
   assert.match(main, /remote\.flaggedPage\(\);\s+pause\.sign\('page'\);/);
-  assert.match(main, /if \(c\.flagged && !c\.mild\) pause\.sign\('chat'\)/);
+  assert.match(main, /if \(c\.flagged && !c\.mild\) \{ tally\('chat_flagged', c\.flagged\); pause\.sign\('chat'\)/);
   assert.match(main, /!alarms\.length\) return;\s+pause\.sign\('remote'\);/);
   assert.match(main, /handle\('sentinel:call-hangup', \(\) => \{ pause\.sign\('call'\);/);
   assert.match(main, /appLog\(`pay pause: \$\{what\}, /);

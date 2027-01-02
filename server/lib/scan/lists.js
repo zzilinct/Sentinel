@@ -342,11 +342,15 @@ const SCAM_KITS = [
  * name in one piece, registered in 2012 or earlier, still read as borrowed by U22. Then read by hand: only those whose own
  * site answers under that name (Apple Bank's refuses machines; the FDIC's bank register gives its address). Whole
  * domains only, so "zoomcare-login.com", "zoomcares.com" and "nortoncare.com" stay borrowed names.
+ *
+ * Also three banks one letter from Commbank or Citibank: Commercial Bank of Ceylon, Commercial Bank of Ethiopia and China
+ * CITIC Bank, each proven by its own reports or by other organisations' pages. "combank.com" stays a near spelling.
  */
 const LONGER_NAMES = new Set([
   'zoomcare.com', 'nortonhealthcare.com', 'applebank.com', 'appleseeds.com', 'appleseeds.org', 'usapple.org', 'amazonteam.org',
   'portalamazonia.com', 'stripesstores.com', 'bridgewise.com', 'anthropics.com', 'steampunkworkshop.com', 'securityledger.com',
-  'theoutlookonline.com', 'thetelegram.com', 'columbustelegram.com', 'gctelegram.com', 'torringtontelegram.com'
+  'theoutlookonline.com', 'thetelegram.com', 'columbustelegram.com', 'gctelegram.com', 'torringtontelegram.com',
+  'combank.lk', 'combanketh.et', 'citicbank.com'
 ]);
 
 const OFFICIAL_ON_PLATFORMS = { 'googleblog.blogspot.com': 'google' };

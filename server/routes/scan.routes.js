@@ -580,6 +580,8 @@ function register(router) {
     if (body.action === 'clear') q.clearOverride.run(user.id, parsed.registrable);
     else if (body.action === 'allow' || body.action === 'block') q.setOverride.run(user.id, parsed.registrable, body.action, now());
     else throw new HttpError(400, 'bad_action', 'action must be allow, block or clear');
+    // The Windows app keeps its answers about texts: it asks again (desktop/src/chatwatch.js). Which site is not said.
+    if (config.deviceAccounts && process.parentPort) process.parentPort.postMessage({ type: 'site-marked' });
     sendJson(res, 200, { ok: true, host: parsed.registrable, action: body.action });
   });
 

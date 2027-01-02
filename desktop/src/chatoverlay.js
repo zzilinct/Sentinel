@@ -37,6 +37,10 @@ function ensure() {
   return win;
 }
 
+/** The six warnings there is room for: the strongest first, then the newest (the lowest on the screen). */
+const strength = (f) => (f.link ? 0 : f.level === 'danger' ? 2 : 1);
+const firstSix = (flags) => flags.map((f, i) => ({ f, i })).sort((a, b) => strength(b.f) - strength(a.f) || b.i - a.i).slice(0, 6).map((x) => x.f);
+
 /**
  * The state from chatwatch: { app: null } when neither app is in front; otherwise the app's client area (`win`, screen
  * pixels [x, y, w, h]), whether the badge shows, the chat box (Roblox), and the flagged messages with where they are.
@@ -58,7 +62,7 @@ function show(state) {
     reading: state.reading !== false,
     inGame: Boolean(state.inGame),
     area: state.area ? local({ x: state.area[0], y: state.area[1], w: state.area[2], h: state.area[3] }) : null,
-    flags: (state.flags || []).slice(0, 6).map((f) => ({ level: f.level, ...(f.link ? { mild: true } : {}), family: f.family, title: f.title, detail: f.detail, advice: f.advice, rect: local(f.rect) }))
+    flags: firstSix(state.flags || []).map((f) => ({ level: f.level, ...(f.link ? { mild: true } : {}), family: f.family, title: f.title, detail: f.detail, advice: f.advice, rect: local(f.rect) }))
   };
   if (dryRun) { dryRun(`${last.app}: badge ${last.indicator ? 'on' : 'off'}, ${last.flags.length} warning(s)`); return; }
   const wnd = ensure();
@@ -69,4 +73,4 @@ function show(state) {
 
 function destroy() { if (win && !win.isDestroyed()) win.destroy(); win = null; last = null; }
 
-module.exports = { show, destroy, setDryRun: (logger) => { dryRun = logger || null; } };
+module.exports = { show, destroy, firstSix, setDryRun: (logger) => { dryRun = logger || null; } };

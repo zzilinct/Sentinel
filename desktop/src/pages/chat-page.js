@@ -9,6 +9,19 @@
   document.getElementById('badgeMask').innerHTML = M.svg('logo');
   function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
+  // Where a card of height h goes so that it covers none of the `taken` ones: at y, or as near as there is room below or
+  // above them. A mild one is never moved for another: null when its place is gone, as when there is no room at all.
+  function place(y, h, taken, H, mild) {
+    var own = Math.max(8, Math.min(y, H - h - 8));
+    var tries = [own];
+    if (!mild) taken.forEach(function (t) { tries.push(t.y + t.h + 8, t.y - h - 8); });
+    tries = tries.filter(function (v) {
+      return v === own || (v >= 8 && v + h + 8 <= H);
+    }).filter(function (v) { return taken.every(function (t) { return v >= t.y + t.h + 8 || v + h + 8 <= t.y; }); });
+    tries.sort(function (a, b) { return Math.abs(a - y) - Math.abs(b - y); });
+    return tries.length ? tries[0] : null;
+  }
+
   window.sentinelChat.onState(function (s) {
     document.body.className = (s.app || '') + (s.inGame ? ' in-game' : '');
     badge.classList.toggle('is-on', Boolean(s.indicator));
@@ -19,6 +32,7 @@
     var W = window.innerWidth, H = window.innerHeight;
     var taken = [];
     var next = new Map();
+    // The strongest come first (chatoverlay.js), so a caution never takes a real warning's place.
     (s.flags || []).forEach(function (f) {
       var r = f.rect || { x: 20, y: 20, w: 0, h: 0 };
       var w = s.app === 'roblox' && s.inGame ? 250 : 300;
@@ -47,11 +61,11 @@
           + '</b><div class="what">' + esc(f.detail) + '</div><div class="do">' + esc(f.advice) + '</div></div>';
         cards.appendChild(el);
       }
-      // Cards do not cover each other: each goes below any card it would overlap, by its real height (a long piece of
+      // Cards do not cover each other: each goes beside any card it would overlap, by its real height (a long piece of
       // advice made a card taller than the 74 px once assumed, and the next card hid its words).
       var h = el.offsetHeight;
-      taken.forEach(function (t) { if (y < t.y + t.h + 8 && y + h + 8 > t.y) y = t.y + t.h + 8; });
-      y = Math.max(8, Math.min(y, H - h - 8));
+      y = place(y, h, taken, H, Boolean(f.mild));
+      if (y === null) { el.remove(); live.delete(key); return; }
       taken.push({ y: y, h: h });
       el.style.cssText = '--c:' + ((f.mild ? COLORS.mild : COLORS[f.level]) || COLORS.warn) + ';left:' + Math.round(x) + 'px;top:' + Math.round(y) + 'px';
       next.set(key, el);

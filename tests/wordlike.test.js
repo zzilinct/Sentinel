@@ -103,7 +103,7 @@ test('claims are capped at 120 characters each, four at most', () => {
 // Two names that share only the word for their trade ("bank", "mobile") or the front "inter": what is left is two or
 // three letters that are not near each other at all. Banks and phone companies of other countries were called copies.
 test('a shared trade word does not make another company a misspelling', () => {
-  for (const h of ['gmobile.vn', 'combank.lk', 'combanketh.et', 'idbank.am', 'citicbank.com', 'cotabank.com.tw', 'intercel.com.mx', 'interracu.com']) {
+  for (const h of ['gmobile.vn', 'idbank.am', 'cotabank.com.tw', 'intercel.com.mx', 'interracu.com']) {
     const c = ctx(h);
     assert.equal(c.brand.lookalike, null, h);
     assert.ok(c.brand.wordLike && c.brand.wordLike.shared, h);
@@ -118,5 +118,48 @@ test('a copy of a bank or phone company is still a copy', () => {
     assert.ok(ctx(h).brand.lookalike, h);
   }
   // New and asking for a password: the near spelling counts again, as for an ordinary word.
-  assert.equal(run('U24', ctx('combank.lk', { ageDays: 10, html: SIGN_IN('Welcome') })).points, 36);
+  assert.equal(run('U24', ctx('gmobile.vn', { ageDays: 10, html: SIGN_IN('Welcome') })).points, 36);
+});
+
+// Every one-letter slip of every brand that ends in such a word or begins with "inter", alone and with a sign-in word.
+const slips = (t) => {
+  const out = new Set();
+  for (let i = 0; i <= t.length; i++) {
+    if (i < t.length) out.add(t.slice(0, i) + t.slice(i + 1));
+    for (const c of 'abcdefghijklmnopqrstuvwxyz') {
+      out.add(t.slice(0, i) + c + t.slice(i));
+      if (i < t.length) out.add(t.slice(0, i) + c + t.slice(i + 1));
+    }
+  }
+  out.delete(t);
+  return [...out];
+};
+test('one letter off a bank, phone company or Interac is never excused by the word they share', () => {
+  const { PROTECTED_BRANDS } = require('../server/lib/scan/lists');
+  const brands = PROTECTED_BRANDS.map((b) => b.token).filter((t) => /(bank|mobile)$|^inter/.test(t));
+  assert.ok(brands.length >= 7, brands.join());
+  for (const t of brands) {
+    for (const name of slips(t)) {
+      for (const url of [`${name}.com/`, `${name}-login.com/`, `${name}login.com/`, `${name}.com/login`, `login.${name}.com/`]) {
+        const b = brandInfo(analyze(`https://${url}`));
+        if (!b.wordLike || !b.wordLike.shared) continue;
+        // The one exception: "t" and "td" are too short to measure, so the plain name passes ("gmobile.vn", "idbank.am").
+        assert.ok(['tmobile', 'tdbank'].includes(t) && url === `${name}.com/`, url);
+      }
+    }
+  }
+  for (const h of ['citubank.com', 'acitibank.com', 'comnbank.com', 'axusbank.com', 'combank.com', 'combank-login.com', 'citicbank-login.com', 'gmobile-login.com']) {
+    const r = run('U24', ctx(h));
+    assert.equal(r.points, 70, h);
+  }
+  for (const h of ['combank.lk', 'combanketh.et', 'citicbank.com']) assert.equal(run('U24', ctx(h)).status, 'pass', `${h}: proven, by its exact address`);
+});
+test('the same copies are caught as the sender of an email and as the link of a text', () => {
+  const { analyzeEmail } = require('../server/lib/scan/email');
+  const { judgeText } = require('../server/lib/scan/texts');
+  for (const d of ['citubank.com', 'comnbank.com', 'axusbank.com']) {
+    const mail = analyzeEmail({ from: `Service <help@${d}>`, subject: 'Hello', body: 'See you soon.' });
+    assert.equal(mail.checks.find((c) => c.id === 'E02').status, 'fail', d);
+    assert.ok(judgeText({ from: '', text: `${d.split('.')[0]}: your parcel is on hold. Pay the redelivery fee at https://${d}/a` }).flag, d);
+  }
 });
