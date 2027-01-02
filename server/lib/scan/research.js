@@ -66,14 +66,16 @@ async function rdap(registrable, listedOnly = false) {
   if (config.isTest) return (testFacts.get(registrable) || {}).registration || { available: false, reason: 'offline in tests' };
   const hit = rdapCache.get(registrable);
   if (hit && now() - hit.at < 24 * 60 * 60 * 1000) return hit.value;
-  if (rdapInflight.has(registrable)) return rdapInflight.get(registrable);
+  // A scan that may use the redirector never joins a lookup that may not, or it would keep that one's "no registry".
+  const flight = `${registrable}${listedOnly ? '|listed' : ''}`;
+  if (rdapInflight.has(flight)) return rdapInflight.get(flight);
 
   const job = fetchRdap(registrable, listedOnly);
-  rdapInflight.set(registrable, job);
+  rdapInflight.set(flight, job);
   try {
     return await job;
   } finally {
-    rdapInflight.delete(registrable);
+    rdapInflight.delete(flight);
   }
 }
 
@@ -243,12 +245,10 @@ const within = (promise, ms, fallback, late = null) => (ms ? Promise.race([promi
 
 /**
  * `lite`     registration and DNS only: the site itself is never contacted.
- * `registryOnly` the same for a text someone asked about, and stricter: only a registry IANA lists, never the redirector, and
- *            the site's name is not written to the disk.
  * `budgetMs` live scanning's promise: whatever has not answered by then is reported as not available.
  * `onAnswer` told (done, total) each time one of the lookups below has come back.
  */
-async function research(p, { registryOnly = false, lite = registryOnly, budgetMs = 0, onAnswer = () => {} } = {}) {
+async function research(p, { lite = false, budgetMs = 0, onAnswer = () => {} } = {}) {
   // Page content can differ by scheme, port, path and query; fragments are local.
   const requestUrl = new URL(p.url);
   requestUrl.hash = '';
@@ -261,7 +261,7 @@ async function research(p, { registryOnly = false, lite = registryOnly, budgetMs
     return { ...JSON.parse(cached.payload), cached: true };
   }
   // A live scan (with a budget) never joins a full scan's job, which may take far longer than it promised.
-  const flightKey = `${key}${budgetMs ? '|b' : ''}${registryOnly ? '|n' : ''}`;
+  const flightKey = budgetMs ? `${key}|b` : key;
   if (inflight.has(flightKey)) return inflight.get(flightKey);
 
   const job = (async () => {
@@ -270,14 +270,14 @@ async function research(p, { registryOnly = false, lite = registryOnly, budgetMs
     const late = new AbortController();
     const answer = (lookup) => lookup.finally(() => onAnswer(++answered, lookups));
     const [registration, dnsInfo, http] = await Promise.all([
-      answer(p.isIp ? Promise.resolve({ available: false, reason: 'ip_address' }) : within(rdap(p.registrable, registryOnly), budgetMs, { available: false, reason: 'not answered in time' })),
+      answer(p.isIp ? Promise.resolve({ available: false, reason: 'ip_address' }) : within(rdap(p.registrable), budgetMs, { available: false, reason: 'not answered in time' })),
       answer(p.isIp ? Promise.resolve({ resolves: true, addresses: [p.host], privateAddress: !isPublicAddress(p.host.replace(/^\[|\]$/g, '')), mx: false, nameservers: [] }) : within(dnsFacts(p.host, p.registrable), budgetMs, { ...DNS_UNKNOWN })),
       lite ? Promise.resolve({ ok: false, error: 'the page is not opened during live scanning on this computer', chain: [], tls: null, disposition: '', contentType: '' }) : answer(within(fetchPage(requestUrl.href, late.signal), budgetMs, { ok: false, error: 'not answered in time', chain: [], tls: null, disposition: '', contentType: '' }, late))
     ]);
 
     const facts = { performed: true, lite, checkedAt: now(), registration, dns: dnsInfo, http };
     // A lookup that ran out of time is not a fact about the site: do not remember it for a day.
-    if (registryOnly || registration.reason === 'not answered in time' || http.error === 'not answered in time' || dnsInfo.unavailable) return facts;
+    if (registration.reason === 'not answered in time' || http.error === 'not answered in time' || dnsInfo.unavailable) return facts;
     const { download, ...cacheable } = http;
     // Downloads must be fetched again so a cache hit cannot skip their hash scan.
     // Failed and partial responses must not become twelve-hour clean results either.
@@ -295,9 +295,21 @@ async function research(p, { registryOnly = false, lite = registryOnly, budgetMs
   }
 }
 
+/**
+ * For a text someone asked about: the registry IANA lists for the name's ending, and no one else. No DNS (whoever runs a
+ * scam's name server would see that its text was looked at), no redirector, no page, and the name is not written to the
+ * disk. What DNS would have said is unknown.
+ * @param {string} name the registrable name alone ("example.com")
+ */
+async function askRegistry(name, budgetMs) {
+  const registration = await within(rdap(name, true), budgetMs, { available: false, reason: 'not answered in time' });
+  return { performed: true, lite: true, registryOnly: true, checkedAt: now(), registration, dns: { ...DNS_UNKNOWN },
+    http: { ok: false, error: 'the page is not opened for a text', chain: [], tls: null, disposition: '', contentType: '' } };
+}
+
 /** Keep the cache row small: the checks re-read text and html, so trim them. */
 function slimPage(page) {
   return { ...page, text: page.text.slice(0, 60000), htmlLower: page.htmlLower.slice(0, 200000) };
 }
 
-module.exports = { research, setTestFacts, knownCreatedAt };
+module.exports = { research, askRegistry, setTestFacts, knownCreatedAt };

@@ -262,6 +262,32 @@ function judgeText(m) {
 }
 
 /**
+ * Of the links of a text, the name of each site that may be looked up with its registry when a person asks about the
+ * text, by link: the registrable name alone. Only for a link that was written as one, with http(s):// or as a bare
+ * address (bareSites): "Margaret.Smith/John" is judged here like a link, and is nobody's business. A sentence that ran
+ * on ("example.com.Please reply") is cut off. None for a bare IP address, or a page on a free host: the host's age says nothing.
+ */
+function namesOf(text, links) {
+  const raw = String(text || '');
+  const named = new Map();   // the host as the link has it -> the name
+  const note = (written) => {
+    const as = analyze(`https://${written}`);
+    if (!as) return;
+    const on = [...written.matchAll(/\.(?=\p{Lu})/gu)].map((m) => written.slice(0, m.index)).find((w) => /\.[^.\p{Lu}]+$/u.test(w));
+    const p = on ? analyze(`https://${on}`) : as;
+    if (p && !p.isIp && !p.hosting && p.registrable.includes('.')) named.set(as.host, p.registrable);
+  };
+  for (const m of raw.matchAll(/https?:\/\/([^\s/?#<>"'()\\]+)/gi)) note(m[1].split('@').pop().replace(/:\d*$/, '').replace(/[.,;:!]+$/, ''));
+  for (const word of new Set(raw.split(/\s+/))) if (word.includes('.') && !word.includes('://')) for (const u of bareSites(word)) note(analyze(u).host);
+  const out = {};
+  for (const url of links) {
+    const p = analyze(url);
+    if (p && named.has(p.host)) out[url] = named.get(p.host);
+  }
+  return out;
+}
+
+/**
  * A text's flag after its links were checked: a link the threat lists or the rules call dangerous makes the text
  * dangerous too, with the link's own reason. When every link is one Sentinel knows to be the real site (its trusted
  * list), a warning that came from the wording is lowered one step: a real toll agency or bank texting a link to its own
@@ -289,4 +315,4 @@ function withLinks(result, verdicts) {
   return { level, family: 'scam', title: level === 'danger' ? 'This text links to a dangerous site' : 'This text links to a risky site', detail: `${worst.v.host || 'The link'}: ${reason}`, advice: ADVICE[level] };
 }
 
-module.exports = { judgeText, withLinks, senderKind, WRONG_NUMBER };
+module.exports = { judgeText, namesOf, withLinks, senderKind, WRONG_NUMBER };

@@ -46,7 +46,14 @@ async function checkShareOdd() {
       await evalIn(browser, sid, `(() => { ${JSON.stringify(shares.map((_, n) => n))}.forEach((n) => document.getElementById('android-share-' + n).submit()); return true; })()`);
       await sleep(400);
     };
-    const text = (sid = s) => until(browser, sid, "(() => { const r = document.querySelector('[data-out] [data-text-result]'); return location.pathname === '/app/check' && r && { tone: r.dataset.textResult, title: r.querySelector('h2').textContent.trim(), why: r.innerText, box: document.querySelector('[data-check-text]').value, out: document.querySelector('[data-out]').innerText }; })()", 30000);
+    // A shared message waits in the box for a press (40-share.js proves that it waits): pressed, then its result.
+    const text = async (start, sid = s) => {
+      await until(browser, sid, "(() => { const b = document.querySelector('[data-check-text]'); return location.pathname === '/app/check' && b && b.value.startsWith(START) && { early: Boolean(document.querySelector('[data-out] [data-text-result]')) }; })()".replace('START', JSON.stringify(start)), 30000);
+      await sleep(600);
+      await evalIn(browser, sid, "(() => { const b = document.querySelector('.ask__go'); if (b) b.click(); return true; })()");
+      return resultOf(sid);
+    };
+    const resultOf = (sid) => until(browser, sid, "(() => { const r = document.querySelector('[data-out] [data-text-result]'); return location.pathname === '/app/check' && r && { tone: r.dataset.textResult, title: r.querySelector('h2').textContent.trim(), why: r.innerText, box: document.querySelector('[data-check-text]').value, out: document.querySelector('[data-out]').innerText }; })()", 30000);
     const freshApp = () => goto(browser, s, `${base}/app`, "document.querySelector('#view .view:not([data-shell=\"\"]) h1')");
 
     const email = `share-odd-${Date.now()}@example.com`;
@@ -61,20 +68,20 @@ async function checkShareOdd() {
 
     await freshApp();
     await post([{ title: '', text: `lol is this real?? ${SCAM} my bank never texts me`, url: '' }]);
-    const inText = await text();
+    const inText = await text('lol');
     await shot(browser, s, 'share-odd-link-in-text');
     result('share-odd: a link inside a message opens Check with the whole message, and the listed scam link makes it red',
       Boolean(inText) && /^lol is this real/.test(inText.box) && inText.tone === 'red' && /paypa1-secure-login\.com/.test(inText.why), inText && { tone: inText.tone, title: inText.title });
 
     await freshApp();
     await post([{ title: '', text: '\u{1F602}\u{1F64F}', url: '' }]);
-    const emoji = await text();
+    const emoji = await text('\u{1F602}');
     result('share-odd: a share of only an emoji opens Check, is checked, and is calmly found to be nothing',
       Boolean(emoji) && emoji.box === '\u{1F602}\u{1F64F}' && emoji.tone === 'clear', emoji && { tone: emoji.tone, title: emoji.title });
 
     await freshApp();
     await post([{ title: '', text: `Two links: https://www.wikipedia.org/ and ${SCAM}`, url: '' }]);
-    const two = await text();
+    const two = await text('Two links');
     result('share-odd: two links in one share: both are checked and named, the scam one makes it red',
       Boolean(two) && two.tone === 'red' && /wikipedia\.org/.test(two.why) && /paypa1-secure-login\.com/.test(two.why), two && { tone: two.tone, why: two.why.slice(-400) });
 
@@ -82,7 +89,7 @@ async function checkShareOdd() {
     const huge = `${'Hi, how was your day? Mine was fine, the weather is lovely here. '.repeat(1800)}\n${SMS}`;
     await freshApp();
     await post([{ title: '', text: huge, url: '' }]);
-    const big = await text();
+    const big = await text('Hi, how');
     await shot(browser, s, 'share-odd-huge');
     result(`share-odd: a huge share (${huge.length.toLocaleString('en')} letters) arrives whole, and its newest part is read: the scam link at its end is found and the page says it was long`,
       Boolean(big) && big.box.length >= huge.length - 2 && /usps-redeliver\.top/.test(big.why) && /very long/.test(big.out), big && { box: big.box.length, tone: big.tone, found: /usps-redeliver\.top/.test(big.why), note: /very long/.test(big.out) });
@@ -133,7 +140,7 @@ async function checkShareOdd() {
     // The second share arrives while the first one's check is still opening.
     await post([{ title: '', text: 'First share: see you at 5', url: '' }]);
     await post([{ title: '', text: `Second share: ${SMS}`, url: '' }]);
-    const twice = await text();
+    const twice = await text('Second share');
     await sleep(1500);
     const twiceAfter = await evalIn(browser, s, "({ at: location.pathname, box: (document.querySelector('[data-check-text]') || {}).value || '', results: document.querySelectorAll('[data-out] [data-text-result]').length })");
     const twiceBox = await box();
@@ -157,7 +164,7 @@ async function checkShareOdd() {
     // Signing in on the first tab: the share is checked there.
     if (await api(s, '/auth/login', { email, password }) !== 200) throw new Error('the test account could not sign in again');
     await browser.send('Page.navigate', { url: atLogin }, s);
-    const back = await text();
+    const back = await text('Signed out share');
     await shot(browser, s, 'share-odd-signed-out');
     result('share-odd: then, signed in, the share opens in Check, checked', Boolean(back) && /^Signed out share: USPS/.test(back.box) && /usps-redeliver\.top/.test(back.why), back && { box: back.box.slice(0, 50), tone: back.tone });
 
@@ -168,7 +175,7 @@ async function checkShareOdd() {
     await until(browser, s, "location.pathname === '/login'", 15000);
     if (await api(other.sessionId, '/auth/login', { email, password }) !== 200) throw new Error('the test account could not sign in in the other tab');
     await goto(browser, other.sessionId, `${base}/app`);
-    const there = await text(other.sessionId);
+    const there = await text('Second tab share', other.sessionId);
     await shot(browser, other.sessionId, 'share-odd-other-tab');
     result('share-odd: shared signed out, then signed in from another tab of the web app: that tab opens the check, not the overview',
       Boolean(there) && /^Second tab share: USPS/.test(there.box), there ? { box: there.box.slice(0, 50), tone: there.tone } : await evalIn(browser, other.sessionId, 'location.pathname'));

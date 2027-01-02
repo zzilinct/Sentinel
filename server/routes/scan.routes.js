@@ -7,12 +7,11 @@
  *                      max:  same as pro                                 100/wk
  *  virus/malware scan  free 5/wk (no research) | pro 40 | max 100 (research)
  *  manual email scan   max only, researched: counts as a delicate scan
- *  text message scan   every plan, links checked by address; pro and up also the registry and DNS about each site's
- *                      name (never its page): counts as a fast link scan
+ *  text message scan   every plan, links checked by address; pro and up also the registry about each site's name
+ *                      (never its page): counts as a fast link scan
  *  live scanning       pro 24h/wk (no research) | max 96h/wk (research)
  *  live email marking  pro + max, uses live hours
  */
-const { isIP } = require('net');
 const { sendJson, HttpError, readJson, readBody } = require('../lib/http');
 const A = require('../lib/auth');
 const plans = require('../lib/plans');
@@ -53,30 +52,43 @@ const DELICATE_BUDGET_MS = 4500;
 
 /**
  * The links of a text someone ASKED Sentinel to check (the Check page, "Check something on screen"). On a plan with
- * research, the registry and DNS are asked about each site's name, and only those two: the site is never opened. Texts
- * read by themselves (Phone Link, chats) do not come here.
+ * research, the domain registry is asked how old each site is, and no one else anything: no DNS, and the site is never
+ * opened. `names`: what may be asked about, by link (texts.js namesOf). Texts read by themselves (Phone Link, chats) do
+ * not come here.
  */
-async function askedLinks(user, plan, urls, opts) {
+async function askedLinks(user, plan, urls, names, opts) {
   const verdicts = await engine.scanUrls(urls, {
     userId: user.id, planId: plan.id, detail: 'compact', recordFlagged: false, ...opts,
-    ...(plan.features.research ? { research: true, registryOnly: true, budgetMs: DELICATE_BUDGET_MS } : { research: false })
+    ...(plan.features.research ? { research: true, names, budgetMs: DELICATE_BUDGET_MS } : { research: false })
   });
   return verdicts.map(sayRecords);
 }
 
-/** A yellow or orange link's one reason is what the person reads. When the registry or DNS has something on the site, it is in there, in plain words. */
+/** A yellow or orange link's one reason is what the person reads. When the registry has something on the site, it is in there, in plain words. */
 function sayRecords(v) {
-  const found = v.ok && ['yellow', 'orange'].includes(v.overall.badge) && v.reasons.find((r) => /^R0[1-7]$/.test(r.id));
+  const found = v.ok && ['yellow', 'orange'].includes(v.overall.badge) && v.reasons.find((r) => /^R0[1-4]$/.test(r.id));
   if (!found) return v;
   const [first, ...rest] = v.reasons;
   return { ...v, reasons: [{ ...first, text: [...new Set([first.plain, found.plain])].join(' ') }, ...rest] };
 }
 
-/** Whether those two were asked about any of the links (a bare IP address has no name to ask about), and whether anything came back: 'answered', 'silent' or null. */
+/** The names the app says may be asked about (snip.js, which has the words), held to what they are: each the plain name of its own link's site. */
+function namesFrom(given, urls) {
+  const names = {};
+  for (const url of urls) {
+    const name = given && Object.prototype.hasOwnProperty.call(given, url) ? String(given[url]) : '';
+    const [p, of] = [analyze(name), analyze(url)];
+    if (p && of && p.registrable === name && !p.isIp && !p.hosting && (`.${of.host}.`).includes(`.${name}.`)) names[url] = name;
+  }
+  return names;
+}
+
+/** Of how many of the links' sites the age was looked for and found: 'answered' (all), 'some', 'silent' (none), or null when it was looked for of none. */
 function recordsOf(verdicts) {
-  const asked = verdicts.filter((v) => v.ok && v.research && !isIP(v.host.replace(/^\[|\]$/g, '')));
+  const asked = verdicts.filter((v) => v.ok && v.research);
   if (!asked.length) return null;
-  return asked.some((v) => v.research.domainAgeDays != null || v.research.resolves != null) ? 'answered' : 'silent';
+  const aged = asked.filter((v) => v.research.domainAgeDays != null).length;
+  return aged === asked.length ? 'answered' : aged ? 'some' : 'silent';
 }
 
 /** Your week (week.js): how many links live scanning checked, how many were dangerous, how many copied your sites. */
@@ -317,7 +329,7 @@ function register(router) {
         let done = 0;
         const total = r.links.length;
         if (total) onStage('links', { done, total });
-        const verdicts = total ? await askedLinks(user, plan, r.links, {
+        const verdicts = total ? await askedLinks(user, plan, r.links, texts.namesOf(text, r.links), {
           threats: plan.features.virusMalwareOnLinks ? ALL : ['scam'], mode: 'manual',
           onLink: () => onStage('links', { done: ++done, total })
         }) : [];
@@ -347,7 +359,7 @@ function register(router) {
       // "Check something on screen" is asked for by the person, so it may look up the sites' names (askedLinks). The others
       // run by themselves and ask nobody. Only the Windows app's own server takes that word, and never from a companion.
       const asked = body.purpose === 'screen' && config.deviceAccounts && req._session.kind !== 'extension';
-      const verdicts = asked ? await askedLinks(user, plan, urls, { threats: ALL, mode: 'live' })
+      const verdicts = asked ? await askedLinks(user, plan, urls, namesFrom(body.names, urls), { threats: ALL, mode: 'live' })
         : await engine.scanUrls(urls, { userId: user.id, planId: plan.id, research: false, threats: ALL, mode: 'live', detail: 'compact', recordFlagged: false });
       const byUrl = {};
       for (const v of verdicts) byUrl[v.requested] = v;

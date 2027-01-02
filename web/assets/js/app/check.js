@@ -74,7 +74,7 @@
 
   /** What Sentinel saw and what it will do with it, as [the kind, the check and its cost]. */
   function says(r, file) {
-    const names = plan().features.research ? ' The names of the sites are also looked up in public internet directories.' : '';
+    const names = plan().features.research ? ' It also asks the public domain registries how old the sites are.' : '';
     const deep = r.mode === 'delicate' ? ', and looks up how old the site is' : '';
     switch (r.kind) {
       case 'link': return ['A link.', `Sentinel checks it against the threat lists, the checklist and known scams${deep}. ${spends(r.meter)}`];
@@ -538,13 +538,18 @@
         box.value = preset;
         choice = null;
         refresh();
-        if (!history.state || history.state.scanned !== preset) form.requestSubmit();
+        // A link only: words in the address wait for a press, as a shared message does below.
+        if (/^\/scan\/(link|threat)$/.test(pick().path) && (!history.state || history.state.scanned !== preset)) form.requestSubmit();
       } else if (handed && handed.text) {
         box.value = handed.text;
         $('[name=from]', form).value = '';
         choice = null;
         box.dispatchEvent(new Event('input', { bubbles: true }));
-        form.requestSubmit();
+        // What came from outside waits for a press: another web page can open this one with words of its own (an
+        // address, or a form sent here, which the service worker cannot tell from the phone's Share menu), and a check
+        // may ask a registry about the sites in them.
+        if (handed.wait) go.focus();
+        else form.requestSubmit();
       } else if (handed && handed.image) {
         refresh();
         readPicture(handed.image);
@@ -899,7 +904,7 @@
       const r = share ? Share.route({ ...share, image: Boolean(share.image) }) : { kind: 'empty' };
       const go = (href) => { history.replaceState({}, '', href); render(); };
       if (r.kind === 'link') return go(`/app/check?url=${encodeURIComponent(r.url)}`);
-      if (r.kind === 'text') { state.shared = { text: r.text }; return go('/app/check'); }
+      if (r.kind === 'text') { state.shared = { text: r.text, wait: true }; return go('/app/check'); }
       if (r.kind === 'image') { state.shared = { image: share.image }; return go('/app/check'); }
       const sub = $('.page-title p', el);
       if (sub) sub.textContent = 'Check a message or a link straight from another app.';
@@ -918,7 +923,7 @@
   function linksNote(r) {
     if (!r.links.length) return '';
     if (!r.records) return 'Links were checked by their address only and were not opened. ';
-    return `Links were checked by their address and were not opened. ${r.records === 'answered' ? 'The names of their sites were also looked up in public internet directories.' : 'The public internet directories did not answer just now, so they added nothing.'} `;
+    return `Links were checked by their address and were not opened. ${{ answered: 'How old their sites are was looked up too.', some: 'How old their sites are was looked up too, but could not be checked for all of them.' }[r.records] || 'How old their sites are could not be checked.'} `;
   }
 
   /** The verdict card for a text: what it is, why, what to do, and each link's own result. */

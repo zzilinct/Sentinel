@@ -757,7 +757,7 @@
           try { await desktop.forgetTrustedRemote(); toast('Sentinel will ask about remote-control programs again.', 'success'); ctx.refresh(); } catch (err) { toast(desktopError(err), 'error'); }
         });
       } }),
-    appSwitch({ id: 'snip', group: 'guards', label: 'Check something on screen', hint: 'Press the shortcut, or choose Check something on screen in the tray menu, then draw a box around a pop-up, an ad, a message, a QR code or a phone number. Sentinel reads it on this computer and tells you whether it looks like a scam. Only the links it finds are checked, and never opened. On Pro and higher, the names of their sites are also looked up in public internet directories. The picture and the words are never sent or kept.',
+    appSwitch({ id: 'snip', group: 'guards', label: 'Check something on screen', hint: 'Press the shortcut, or choose Check something on screen in the tray menu, then draw a box around a pop-up, an ad, a message, a QR code or a phone number. Sentinel reads it on this computer and tells you whether it looks like a scam. Only the links it finds are checked, and never opened. On Pro and higher, Sentinel also asks the public domain registries how old their sites are. The picture and the words are never sent or kept.',
       words: ['screenshot', 'snip', 'shortcut', 'keyboard', 'qr', 'popup', 'screen'], method: 'setSnip', hook: 'snip', on: (i) => i.snip.enabled, off: (i) => onWindows(i.snip && i.snip.supported),
       state: (i) => (i.snip.enabled && !i.snip.registered ? 'Another program already uses this shortcut. Choose another one.' : ''),
       save: (input, row) => desktop.setSnip(input.checked, $('[data-snip-key]', row).value),

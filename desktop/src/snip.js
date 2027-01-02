@@ -8,7 +8,7 @@
  * Sentinel's own reader (web/assets/js/qr.js). The words are judged here, on this computer, by the rules for texts
  * (server/lib/scan/texts.js, put together by textanswer.js as on the Check page) and chat (server/lib/scan/chat.js, for phone numbers). Only the links found are sent,
  * to this computer's own scanner, for the private check copied links get; the person asked for this one, so on Pro and up
- * the scanner also asks the domain registry and DNS about each site's name (askedLinks in server/routes/scan.routes.js).
+ * the scanner also asks the domain registry how old each site is, by its name (askedLinks in server/routes/scan.routes.js).
  * The picture and the words are never kept, sent or logged.
  *
  * The window is a transparent sheet over one screen with a crosshair, made when asked for and closed after: it never
@@ -238,8 +238,8 @@ async function pick(rect) {
     result = next;
   };
   // Private: no history, and not counted as live scanning (as a link in a text). `purpose`: asked for by the person, so on Pro
-  // and up the scanner looks up the sites' names, and only the names, in the registry and DNS. No site is opened.
-  opts.api('/api/v1/live/batch', { urls: result.links, private: true, mode: 'fast', purpose: 'screen' })
+  // and up the scanner asks the domain registry about `names`, and about nothing else. No site is opened.
+  opts.api('/api/v1/live/batch', { urls: result.links, names: texts.namesOf([words, code].filter(Boolean).join('\n'), result.links), private: true, mode: 'fast', purpose: 'screen' })
     .then((res) => done(res && res.byUrl))
     .catch((err) => done({}, err && err.status === 429 ? 'too many links to check just now' : "Sentinel's scanner could not be reached"));
 }
