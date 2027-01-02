@@ -389,7 +389,7 @@ public static class Later {
 }
 '@
 # A swap that lands inside the copy breaks the copy itself, Sentinel or not: 40 of 40 without it and 40 of 40 with it, and none
-# once the copy was over, which takes 0 to 6 ms (run 53207942838). On a machine that stands still, 10 ms can be inside. There
+# once the copy was over, which takes 0 to 6 ms. On a machine that stands still, 10 ms can be inside. There
 # is no first address to put back then, so it is no round: made again, but once only. Sentinel keeping the clipboard too long
 # would give the same error; the same copies with no swap are in clipboard-honest-copies.
 $oleWhy = @(); $oleAgain = 0
