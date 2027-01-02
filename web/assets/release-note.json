@@ -8,8 +8,9 @@
       "items": [
         "Texts in Phone Link: a suspicious link now gets a yellow \"Be careful with the link in this text\", as on the Check page. Nothing is sent for this.",
         "Check a text and Check something on screen: on paid plans, Sentinel now looks up how old the sites in a text are. Only the name of a site goes to its public registry, never the message or the full link, and the site is not opened.",
-        "Fewer false alarms: a company is no longer marked only because an ordinary word in its name, such as bank or mobile, is close to a known name.",
-        "Wallet guard: Settings now says to compare the whole address before you send money."
+        "Fewer false alarms: seven real banks and phone companies whose names are close to better known ones are no longer marked.",
+        "Wallet guard: Settings now says to compare the whole address before you send money.",
+        "Settings file: when it cannot be read for a moment, Sentinel no longer says by mistake that another program keeps it open."
       ]
     },
     {
