@@ -248,13 +248,13 @@ test('run guard: no way to load a fingerprint list for tests exists in the app, 
   assert.match(read('main.js'), /store\.get\('runGuard', true\)/, 'on by default');
 });
 
-// The helper compiles both guards on the person's own computer. An error in either only shows there, as a guard that never starts.
+// The helper compiles both guards on the person's own computer, with Add-Type, for which a warning is an error too. An error in either only shows there, as a guard that never starts.
 test('both guards compile with the compiler every Windows has', windows, () => {
   const csc = path.join(process.env.windir, 'Microsoft.NET', 'Framework64', 'v4.0.30319', 'csc.exe');
   const out = fs.mkdtempSync(path.join(os.tmpdir(), 'sentinel-csc-'));
   try {
     for (const f of ['runguard.cs', 'ransomguard.cs']) {
-      const r = require('child_process').spawnSync(csc, ['/nologo', '/t:library', `/out:${path.join(out, `${f}.dll`)}`, path.join(__dirname, '..', 'desktop', 'src', f)], { encoding: 'utf8', windowsHide: true });
+      const r = require('child_process').spawnSync(csc, ['/nologo', '/warnaserror', '/t:library', `/out:${path.join(out, `${f}.dll`)}`, path.join(__dirname, '..', 'desktop', 'src', f)], { encoding: 'utf8', windowsHide: true });
       assert.equal(r.status, 0, `${f}: ${r.stdout}${r.error || ''}`);
     }
   } finally { fs.rmSync(out, { recursive: true, force: true }); }
@@ -271,15 +271,15 @@ test('the ransomware guard gets ready without a word and leaves nothing behind',
 static class Main1 { static int Main() {
   Type t = typeof(SB.Ransom); BindingFlags f = BindingFlags.Static | BindingFlags.NonPublic;
   Func<string, object> get = n => t.GetField(n, f).GetValue(null);
-  string was = "", now = ""; string[] all = { "weight", "decoyHit", "firstAt", "lastAt", "pausedAt", "askedAt", "unknownSaid", "totalAt", "total", "steps", "trial", "trying", "hurtAt", "askMs", "settleAt", "lastPath", "baseAt", "evAt", "progs", "warmed" };
-  foreach (string n in all) if (n != "warmed" && n != "baseAt") was += n + "=" + get(n) + " ";
-  t.GetMethod("Warm", f).Invoke(null, null);
-  foreach (string n in all) if (n != "warmed" && n != "baseAt") now += n + "=" + get(n) + " ";
+  string was = "", now = ""; string[] all = { "weight", "decoyHit", "firstAt", "lastAt", "pausedAt", "askedAt", "unknownSaid", "totalAt", "total", "steps", "trial", "trying", "hurtAt", "askMs", "settleAt", "lastPath", "baseAt", "evAt", "progs" };
+  foreach (string n in all) if (n != "baseAt") was += n + "=" + get(n) + " ";
+  object done = t.GetMethod("Warm", f).Invoke(null, null);
+  foreach (string n in all) if (n != "baseAt") now += n + "=" + get(n) + " ";
   int left = 0; foreach (string n in new[] { "when", "damaged", "held", "q", "jobs", "answers" }) { object o = get(n); left += (int)o.GetType().GetProperty("Count").GetValue(o, null); }
-  Console.Write((was == now ? "same" : was + "/ " + now) + "|" + left + "|" + get("warmed")); return 0;
+  Console.Write((was == now ? "same" : was + "/ " + now) + "|" + left + "|" + done); return 0;
 } }`);
     const exe = path.join(dir, 'warm.exe');
-    const r = require('child_process').spawnSync(csc, ['/nologo', `/out:${exe}`, main, path.join(__dirname, '..', 'desktop', 'src', 'ransomguard.cs')], { encoding: 'utf8', windowsHide: true });
+    const r = require('child_process').spawnSync(csc, ['/nologo', '/warnaserror', `/out:${exe}`, main, path.join(__dirname, '..', 'desktop', 'src', 'ransomguard.cs')], { encoding: 'utf8', windowsHide: true });
     assert.equal(r.status, 0, r.stdout);
     assert.equal(require('child_process').spawnSync(exe, [], { encoding: 'utf8', windowsHide: true, timeout: 30000 }).stdout, 'same|0|True');
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
