@@ -213,16 +213,16 @@ Check 'texts-careful' ($ok -and $ts.checked -eq 5 -and $ts.flagged -eq 2) "with 
 $o = (Cdp 'chat.html' "[...document.querySelectorAll('#cards .card')].map((c) => c.querySelector('b').textContent + '|' + getComputedStyle(c.querySelector('b')).color).join(';')").value
 Check 'texts-careful-yellow' ($o -eq 'Be careful with the link in this text|rgb(245, 197, 66)') "the card: $o"
 # The card's window leaves itself out of screen copies, so its own picture is laid over the shot where it stands.
-foreach ($look in @(@(1, 'light'), @(0, 'dark'))) {
+foreach ($look in @(@(0, 'dark'), @(1, 'light'))) {   # light last: the rest of this script runs in it
   SetTheme $look[0]; Start-Sleep 4; Shot "phonelink-careful-$($look[1])"
   $card = (Join-Path $env:TEMP "card-$($look[1]).png").Replace('\', '/')
   $cb = [string](Cdp 'main' "(() => { const r = process.mainModule.require; const w = r('electron').BrowserWindow.getAllWindows().find((x) => x.isVisible() && x.webContents.getURL().includes('chat.html')); if (!w) return ''; w.webContents.capturePage().then((i) => r('fs').writeFileSync('$card', i.toPNG())); const b = w.getBounds(); return [b.x, b.y, b.width, b.height].join(','); })()").value
   Start-Sleep 2
   Check "texts-careful-seen-$($look[1])" ($cb -and (Test-Path $card)) "the card's window: $cb"
   if ($cb -and (Test-Path $card)) {
-    $b = $cb -split ',' | ForEach-Object { [int]$_ }; $shot = (Get-Item $script:lastShot).FullName
-    $bytes = [IO.File]::ReadAllBytes($shot); $under = [System.Drawing.Bitmap]::FromStream((New-Object IO.MemoryStream (, $bytes))); $over = [System.Drawing.Bitmap]::FromFile($card)
-    $g = [System.Drawing.Graphics]::FromImage($under); $g.DrawImage($over, $b[0], $b[1], $b[2], $b[3]); $g.Dispose(); $over.Dispose(); $under.Save($shot); $under.Dispose()
+    $b = $cb -split ',' | ForEach-Object { [int]$_ }; $png = (Get-Item $script:lastShot).FullName
+    $bytes = [IO.File]::ReadAllBytes($png); $under = [System.Drawing.Bitmap]::FromStream((New-Object IO.MemoryStream (, $bytes))); $over = [System.Drawing.Bitmap]::FromFile($card)
+    $g = [System.Drawing.Graphics]::FromImage($under); $g.DrawImage($over, $b[0], $b[1], $b[2], $b[3]); $g.Dispose(); $over.Dispose(); $under.Save($png); $under.Dispose()
   }
 }
 if (-not ($ts.checked -eq 5 -and $ts.flagged -eq 2)) { PlDiag }
