@@ -4,6 +4,7 @@
  * "new" is ransomguard.cs as it is, "old" the same without the call of Warm().
  * kinds: plain (Windows' file memory let go before the helper starts, npm install, then the round), busy (the same with
  * the disk kept busy), rest (the helper's own memory let go as well, just before the round).
+ * letgo: a file saved in between, and 23 s of rest: the list of programs was made and let go.
  * usage: node ransom-first.js <worktool.exe> <folder> <out> <minutes> [round kind which]
  */
 if (!process.env.GITHUB_ACTIONS) { console.error('Only on a GitHub machine.'); process.exit(2); }
@@ -14,14 +15,14 @@ const [tool, base, out, minutes, round, kind, which] = process.argv.slice(2);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const docs = path.join(base, 'Documents');
 const mem = path.join(base, 'mem.exe');
-const run = (cmd, args, opts = {}) => child.spawnSync(cmd, args, { windowsHide: true, timeout: 180000, encoding: 'utf8', ...opts });
-const KINDS = (process.env.KINDS || 'plain,busy,rest').split(',');
+const run = (cmd, args, opts = {}) => child.spawnSync(cmd, args, { windowsHide: true, timeout: 280000, encoding: 'utf8', ...opts });
+const KINDS = (process.env.KINDS || 'plain,busy,letgo').split(',');
 
 if (!round) {
   (async () => {
     fs.mkdirSync(docs, { recursive: true });
     console.log(run('powershell.exe', ['-NoProfile', '-Command', `Add-Type -Path '${path.join(__dirname, 'ransom-first.cs')}' -OutputAssembly '${mem}' -OutputType ConsoleApplication; (Get-MpComputerStatus).RealTimeProtectionEnabled`]).stdout.trim());
-    const most = 60; for (let i = 0; i < most; i++) run(tool, ['seed', path.join(docs, `set-${i}`), '400']);
+    const most = 60; for (let i = 0; i < most; i++) { run(tool, ['seed', path.join(docs, `set-${i}`), '400']); const d = path.join(docs, `set-${60 + i}`); fs.mkdirSync(d); fs.writeFileSync(path.join(d, 'note.txt'), 'some words of a note\n'.repeat(20)); }
     await sleep(125000);
     const end = Date.now() + Number(minutes) * 60000;
     for (let i = 0; i < most && Date.now() < end; i++) {
@@ -54,7 +55,7 @@ if (!round) {
     c = swap(c, 'else Judged(j); }', 'else { if (j.r == 2) M("judged", true); Judged(j); } }');
     c = swap(c, 'static void Damage(string path, string key) {', 'static void Damage(string path, string key) { M("damage", false);');
     c = swap(c, '    long s1 = Stopwatch.GetTimestamp();', '    M("before-list", false); long s1 = Stopwatch.GetTimestamp();');
-    c = swap(c, 'static void Respond(List<Prog> could) {', 'static void Respond(List<Prog> could) { M("respond", false);');
+    c = swap(c, 'static void Respond(List<Prog> could) {', 'static void Respond(List<Prog> could) { M("respond", false); T("fits", 0, could.Count + "|" + when.Count + "|" + steps + "|" + Nearest());');
     c = swap(c, 'Say("unknown|"', 'Dump(); Say("unknown|"');
     c = swap(c, '{ Warm(); worker = new Thread(Work);', which === 'old' ? '{ M("x", false); trace.Clear(); marks = 0; worker = new Thread(Work);' : '{ M("x", false); long w0 = Stopwatch.GetTimestamp(); Warm(); long w1 = Stopwatch.GetTimestamp(); trace.Clear(); marks = 0; T("warm", w0, ((w1 - w0) / 10000.0).ToString(System.Globalization.CultureInfo.InvariantCulture)); worker = new Thread(Work);');
     return c;
@@ -75,19 +76,20 @@ if (!round) {
     browsers.watch({ onChange: () => {}, others: { names: [], onChange: () => {} } });
     await sleep(6000);
     const s0 = Date.now(); await g.start();
-    while (!g.status().active && Date.now() - s0 < 40000) await sleep(20);
+    while (!g.status().active && Date.now() - s0 < 130000) await sleep(20);
     const on = Date.now() - s0;
     if (!g.status().active) throw new Error(`not started: ${log.join(';')}`);
     await sleep(3000);
     const p = path.join(docs, `project-${round}`); fs.mkdirSync(p); fs.writeFileSync(path.join(p, 'package.json'), '{}');
     run('cmd', ['/c', 'npm', 'install', '--no-audit', '--no-fund', 'typescript', 'date-fns'], { cwd: p, stdio: 'ignore' });
     await sleep(4000);
+    if (kind === 'letgo') { const f = path.join(docs, `set-${60 + Number(round)}`, 'note.txt'); fs.writeFileSync(f, 'saved again, in words\n'.repeat(20)); await sleep(23000); }
     let trim = '';
     if (kind === 'rest') { const h = run('powershell.exe', ['-NoProfile', '-Command', `(Get-CimInstance Win32_Process -Filter "Name='powershell.exe' AND ParentProcessId=${process.pid}" | Where-Object { $_.CommandLine -match 'EncodedCommand' } | Select-Object -First 1).ProcessId`]).stdout.trim(); trim = run(mem, ['trim', h]).stdout; await sleep(500); }
     const dir = path.join(docs, `set-${round}`);
     const exe = path.join(base, 'tools', `stranger-${round}.exe`); fs.mkdirSync(path.dirname(exe), { recursive: true }); fs.copyFileSync(tool, exe);
     const walk = (d) => fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(path.join(d, e.name)) : [path.join(d, e.name)]));
-    const files = walk(dir).map((f) => [f, fs.statSync(f).mtimeMs]);
+    const files = walk(dir).map((f) => { fs.readFileSync(f); return [f, fs.statSync(f).mtimeMs]; });   // read first, as the bench does: then the program is quick
     const w = child.spawn(exe, ['noise-over', dir, '0'], { stdio: 'ignore' });
     const t = Date.now();
     while (!asked.length && Date.now() - t < 15000) await sleep(20);
@@ -97,7 +99,7 @@ if (!round) {
     for (const h of g.status().held) await g.stop(h.pid);
     if (w.exitCode === null) w.kill();
     const T = fs.existsSync(trace) ? fs.readFileSync(trace, 'utf8').split(/\r?\n/).map((l) => l.split('|')) : [];
-    fs.rmSync(trace, { force: true });
+
     const heard = T.find((l) => l[0] === 'heard' && /\\item /.test(l[6]) && l[6].includes(`set-${round}\\`));
     const r2 = (x) => Math.round(x * 100) / 100;
     const o = { i: Number(round), k: kind, w: which, n, right: Boolean(right), state: asked[0] ? asked[0].state : 'none', others: asked.length - (right ? 1 : 0), on };
@@ -117,6 +119,9 @@ if (!round) {
       o.seq = m.slice(0, 5).map((x) => `${x.what}@${x.at}h${x.h}`).join(' ');
     }
     if (trim) o.trim = trim;
+    const wrote = Number((T.find((l) => l[0] === 'heard' && l[6].includes(`set-${60 + Number(round)}\\`)) || [])[1]); if (wrote && heard) o.restBefore = r2((Number(heard[3]) - wrote) / 1e7);
+    if (!right || n > 45 || o.pause > 100) { const z = heard ? Number(heard[3]) : 0; fs.writeFileSync(path.join(out, `trace-${round}-${kind}-${which}.txt`), T.filter((l) => Number(l[2]) >= z).map((l) => l.join('|')).join('\n')); }
+    fs.rmSync(trace, { force: true });
     if (!right) o.log = log.slice(-2);
     console.log(JSON.stringify(o));
     process.exit(0);
