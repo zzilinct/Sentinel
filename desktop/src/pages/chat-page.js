@@ -10,14 +10,17 @@
   function esc(s) { return String(s || '').replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   // Where a card of height h goes so that it covers none of the `taken` ones: at y, or as near as there is room below or
-  // above them. A mild one is never moved for another: null when its place is gone, as when there is no room at all.
+  // above them. A mild one goes round other mild ones, but never moves for a real warning: null when one stands in its
+  // place, as when there is no room at all.
   function place(y, h, taken, H, mild) {
     var own = Math.max(8, Math.min(y, H - h - 8));
     var tries = [own];
-    if (!mild) taken.forEach(function (t) { tries.push(t.y + t.h + 8, t.y - h - 8); });
+    var clear = function (v) { return function (t) { return v >= t.y + t.h + 8 || v + h + 8 <= t.y; }; };
+    if (mild && !taken.filter(function (t) { return !t.mild; }).every(clear(own))) return null;
+    taken.forEach(function (t) { tries.push(t.y + t.h + 8, t.y - h - 8); });
     tries = tries.filter(function (v) {
       return v === own || (v >= 8 && v + h + 8 <= H);
-    }).filter(function (v) { return taken.every(function (t) { return v >= t.y + t.h + 8 || v + h + 8 <= t.y; }); });
+    }).filter(function (v) { return taken.every(clear(v)); });
     tries.sort(function (a, b) { return Math.abs(a - y) - Math.abs(b - y); });
     return tries.length ? tries[0] : null;
   }
@@ -66,7 +69,7 @@
       var h = el.offsetHeight;
       y = place(y, h, taken, H, Boolean(f.mild));
       if (y === null) { el.remove(); live.delete(key); return; }
-      taken.push({ y: y, h: h });
+      taken.push({ y: y, h: h, mild: Boolean(f.mild) });
       el.style.cssText = '--c:' + ((f.mild ? COLORS.mild : COLORS[f.level]) || COLORS.warn) + ';left:' + Math.round(x) + 'px;top:' + Math.round(y) + 'px';
       next.set(key, el);
     });

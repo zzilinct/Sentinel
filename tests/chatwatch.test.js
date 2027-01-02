@@ -398,6 +398,29 @@ test('joining a Roblox game after its chat was read changes the overlay at once,
   }
 });
 
+test('Phone Link: a link check that failed after a site was marked is made again a minute later, not at every look', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let asked = 0; let fails = false; let badge = 'yellow';
+  const tick = () => new Promise((resolve) => setImmediate(resolve));
+  setOpts({ log: () => {}, onState: () => {}, api: async (p, body) => { asked++; if (fails) throw Object.assign(new Error('Too many links'), { status: 429 }); return { byUrl: Object.fromEntries(body.urls.map((u) => [u, verdictOf(badge, 'U25', 'Address uses: verify')(u)])) }; } });
+  try {
+    const msg = { text: 'Your order is ready, details at https://verify-parcel.example/again', x: 1, y: 2, w: 3, h: 4 };
+    const look = async () => { judgeTexts('Corner Shop', [msg]); await tick(); return judgeTexts('Corner Shop', [msg]).length; };
+    const before = chatwatch.stats().phonelink.unchecked;
+    assert.equal(await look(), 1);
+    fails = true; badge = null;
+    chatwatch.forgetLinks();
+    assert.equal(await look(), 1, 'not known yet');
+    await look();
+    assert.equal(asked, 2, 'not asked at every look');
+    assert.equal(chatwatch.stats().phonelink.unchecked, before + 1);
+    fails = false;
+    t.mock.timers.tick(60001);
+    assert.equal(await look(), 0, 'asked again, and gone');
+    assert.deepEqual([asked, chatwatch.stats().phonelink.unchecked], [3, before]);
+  } finally { setOpts(null); }
+});
+
 test('Phone Link: a site marked as safe loses its card at the next look, and gets it back when unmarked; counted once', async () => {
   let safe = false;
   const counts = [];
@@ -453,6 +476,10 @@ function drawCards(flags) {
 test('a caution gives way: a real warning stands at its own text, and no card lies on another', () => {
   assert.deepEqual(drawCards([{ title: 'red', level: 'danger', y: 200 }, { title: 'yellow', level: 'warn', mild: true, y: 140 }]), [['red', 200]], 'no room beside the red one');
   assert.deepEqual(drawCards([{ title: 'red', level: 'danger', y: 300 }, { title: 'yellow', level: 'warn', mild: true, y: 100 }]), [['red', 300], ['yellow', 100]]);
+  // Two cautions close together are both seen: the second goes round the first.
+  const two = drawCards([{ title: 'new', level: 'warn', mild: true, y: 280 }, { title: 'old', level: 'warn', mild: true, y: 200 }]).sort((a, b) => a[1] - b[1]);
+  assert.deepEqual(two.map((c) => c[0]), ['old', 'new']);
+  assert.ok(two[1][1] >= two[0][1] + 138, JSON.stringify(two));
   // At the bottom of the window the second goes above the first, where it used to be pushed back onto it.
   const low = drawCards([{ title: 'red', level: 'danger', y: 690 }, { title: 'orange', level: 'warn', y: 640 }, { title: 'orange 2', level: 'warn', y: 620 }]).sort((a, b) => a[1] - b[1]);
   assert.equal(low.length, 3);

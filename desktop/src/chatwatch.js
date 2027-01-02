@@ -609,6 +609,7 @@ function checkLinks(id, result) {
   opts.api('/api/v1/live/batch', { urls: result.links, private: true, mode: 'fast', purpose: 'texts' }).then((res) => {
     const entry = told.get(id);
     if (!entry || entry.asked !== asked) return;   // a site was marked meanwhile: asked again
+    if (entry.missed) { entry.missed = false; seen.phonelink.unchecked = Math.max(0, seen.phonelink.unchecked - result.links.length); }
     const byUrl = (res && res.byUrl) || {};
     const flag = texts.withLinks(result, byUrl) || carefulLink(result, Object.fromEntries(Object.entries(byUrl).filter(([, v]) => standsAlone(v))));
     if (flag === entry.flag) return;
@@ -621,8 +622,12 @@ function checkLinks(id, result) {
     noteSeen();
     if (lastPhone && child) onMessage(lastPhone);
   }).catch((err) => {
-    // The words still count; the links were not checked, and the panel says so and why.
-    seen.phonelink.unchecked += result.links.length;
+    // The words still count; the links were not checked, and the panel says so and why. Asked again a minute later, when
+    // the text is on screen: a card from before a site was marked as safe must not stay for good.
+    const entry = told.get(id);
+    if (!entry || entry.asked !== asked) return;
+    if (!entry.missed) { entry.missed = true; seen.phonelink.unchecked += result.links.length; }
+    setTimeout(() => { if (entry.asked === asked) entry.stale = true; }, 60000).unref();
     seen.phonelink.why = whyUnchecked(err);
     noteSeen();
   });
